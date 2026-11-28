@@ -67,5 +67,26 @@ class OutputPathIsTheSubject(unittest.TestCase):
         self.assertIn("missing.json", buffer.getvalue())
 
 
+class ProducedNoProgramIsABuildOutcome(unittest.TestCase):
+    """A tree that produced no program is a build outcome, not a load failure.
+
+    PFP-103: the runner records 'the rebuilt pristine tree holds no program'
+    at the load stage, but no program was ever produced, so the failure class
+    must be a build outcome.  The class is subject-specific because the failure
+    is attributed to whichever OpenSSL distribution the tree was rebuilt
+    against.
+    """
+
+    def test_subject_specific_build_outcome_class(self) -> None:
+        self.assertEqual(dr._runtime_build_failure_class("candidate"),
+                         "candidate-build-failure")
+        self.assertEqual(dr._runtime_build_failure_class("authority"),
+                         "authority-build-failure")
+        for subject in ("candidate", "authority"):
+            self.assertNotEqual(dr._runtime_build_failure_class(subject),
+                                "load-failure")
+            self.assertIn("build-failure", dr._runtime_build_failure_class(subject))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

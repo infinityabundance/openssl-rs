@@ -95,10 +95,14 @@ are measured at `1c03ec0a…`, and the committed consumer figure is **0/33
 families are below L7 (307 − 142), against **164** on the authority side; the
 measured asymmetry is the authority-only `xilinx-bootgen`. The authority count
 fell from **209** to **143** in the same run, and 67 of the 72 candidate
-failures are load failures whose reasons are byte-identical across both
-subjects, so the drop is a **measurement-reproducibility finding**, not evidence
-of a candidate-only regression; neither subject's change is claimed here as an
-improvement or a regression. *Superseded (2026-11-28): an earlier version
+failures are load failures, of which **58** have a reason byte-identical to the
+authority's, so the drop is a **measurement-reproducibility finding**, not
+evidence of a candidate-only regression; neither subject's change is claimed
+here as an improvement or a regression. *Superseded (2026-11-28): an earlier
+version read "67 of the 72 candidate failures are load failures whose reasons
+are byte-identical across both subjects"; the measured figure is 58 of 67
+reasons byte-identical to the authority's, so that wording is retained as a
+correction record rather than deleted.* *Superseded (2026-11-28): an earlier version
 recorded **100** candidate families below L7 (307 − 207) against **98** on the
 authority side, attributing the difference to the measured authority-only
 asymmetry `ewftools` and `xilinx-bootgen`; those figures are retained as a

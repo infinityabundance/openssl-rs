@@ -30,7 +30,7 @@ That identity is the finding: the failure does not distinguish the two libraries
 
 The harness is the *measurement instrument*, not the subject: a missing `-dev` package in the image makes a family unmeasurable for both subjects. This is an infrastructure requirement (court image), not a library defect.
 
-**Rebuilt tree holds no program (33).** The runner resolves a program path inside the pristine build tree and finds nothing. `workload` is null and `steps` is empty for these rows, so the failure is recorded at the load stage although the program was never produced — the build outcome and the load outcome are conflated. This is a harness classification defect: a build that produced no program should be a build outcome, not a load failure.
+**Rebuilt tree holds no program (35).** The runner resolves a program path inside the pristine build tree and finds nothing. `workload` is null and `steps` is empty for these rows, so the failure is recorded at the load stage although the program was never produced — the build outcome and the load outcome are conflated. This is a harness classification defect: a build that produced no program should be a build outcome, not a load failure.
 
 **Program did not start (4)** and **other (2)** remain unattributed.
 
@@ -41,5 +41,5 @@ No family is claimed repaired. Nothing here is evidence about OpenSSL-RS: the fa
 ## Required fix (not applied)
 
 1. Court image: install the `-dev` packages for the 28 harness-compile families (the header list above names the immediate ones). `docker/` is infrastructure scope and was not edited.
-2. Harness: classify 'the build produced no program' as a build outcome, so 33 rows stop masquerading as load failures.
+2. Harness: classify 'the build produced no program' as a build outcome, so 35 rows stop masquerading as load failures.
 3. Re-measure with `--output` and compare; only then may a corpus count be called stable on this venue.

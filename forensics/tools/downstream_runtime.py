@@ -13630,6 +13630,18 @@ def _aux_runtime_bin_dirs(recipe: dict, root: Path) -> list[str]:
     return dirs
 
 
+def _runtime_build_failure_class(subject: str) -> str:
+    """The build-outcome failure class for a runtime-stage build defect.
+
+    A runtime row whose program was never produced is a build outcome, not a
+    load failure (PFP-103): the pristine tree's build did not emit the expected
+    program, so the runner never reached the load stage.  The class is
+    subject-specific because the failure is attributed to whichever OpenSSL
+    distribution the tree was rebuilt against.
+    """
+    return "authority-build-failure" if subject == "authority" else "candidate-build-failure"
+
+
 def _measure_subject_runtime(fam: dict, recipe: dict, subject: str, prefix: Path,
                              authority_prefix: Path, root: Path, source_sha256: str | None,
                              source_root_hash: str | None, limits: dict) -> dict:
@@ -13756,7 +13768,7 @@ def _measure_subject_runtime(fam: dict, recipe: dict, subject: str, prefix: Path
     if not program.is_file():
         return _runtime_row(
             fam, recipe, subject, level=L4, outcome="failed", residual="runtime-failure",
-            failure_class="load-failure",
+            failure_class=_runtime_build_failure_class(subject),
             reason=f"the rebuilt pristine tree holds no program at {prog['program']}",
             specimen_id=spec_id, variant_id=variant_id, source_sha256=source_sha256,
             evidence=evidence, canvas=None, limits=limits, prefix=prefix,
