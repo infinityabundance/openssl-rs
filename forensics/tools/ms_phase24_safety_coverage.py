@@ -129,6 +129,10 @@ CENSUS = REPO_ROOT / "artifacts" / "phase25" / "source-census.json"
 PHASE24_CROSSWALK = REPO_ROOT / "artifacts" / "phase25" / "phase24-crosswalk.json"
 # 25.7's exposure classification: whether a site is externally reachable, and its risk tier.
 EXPOSURE = REPO_ROOT / "artifacts" / "phase25" / "exposure.json"
+# A site with no 25.7 entry has an *unknown* exposure, not a missing key.  Recording the
+# unknown explicitly keeps it out of every ordinary class and keeps the residual counts
+# sortable; coercing it to a string would invent a classification that was never made.
+EXPOSURE_UNCLASSIFIED = "unclassified"
 # 25.8's unsafe reduction: the post-reduction census counts the unreduced universe is tied to.
 UNSAFE_REDUCTION = REPO_ROOT / "artifacts" / "phase25" / "unsafe-reduction.json"
 
@@ -450,9 +454,13 @@ def derive(census_body: dict, authority: dict) -> dict:
 
     # The residuals. A partial join or a coverage gap is recorded, never zeroed or guessed.
     unobserved = sorted(reachable_set - observed)
-    unobserved_by_class = Counter((exp_sites.get(sid) or {}).get("e") for sid in unobserved)
+    unobserved_by_class = Counter(
+        (exp_sites.get(sid) or {}).get("e") or EXPOSURE_UNCLASSIFIED for sid in unobserved
+    )
     not_reachable = sorted(census_set - reachable_set)
-    not_reachable_by_class = Counter((exp_sites.get(sid) or {}).get("e") for sid in not_reachable)
+    not_reachable_by_class = Counter(
+        (exp_sites.get(sid) or {}).get("e") or EXPOSURE_UNCLASSIFIED for sid in not_reachable
+    )
 
     residuals: list = []
     for cls, n in sorted(unobserved_by_class.items()):
@@ -743,6 +751,21 @@ def crosswalk_findings(body: dict, census_body: dict, authority: dict) -> list:
     if len(census_set) != len(census_ids):
         problems.append("the census carries a duplicate site_id, so a coverage disposition is "
                         "ambiguous")
+
+    # 1b. Every census site must carry a 25.7 exposure classification.  A null class used to
+    # reach a Counter and then a sorted(), where it raised TypeError and took the whole court
+    # down.  Unknown exposure is now a typed finding: the record states that the classification
+    # is absent, rather than the instrument crashing or the site being coerced into a class.
+    exp_sites = _body(authority["exposure"]).get("sites") or {}
+    unclassified = sorted(
+        sid for sid in census_ids if not (exp_sites.get(sid) or {}).get("e")
+    )
+    if unclassified:
+        problems.append(
+            f"{len(unclassified)} census site(s) carry no 25.7 exposure classification "
+            f"(first: {', '.join(unclassified[:5])}); the exposure is recorded as "
+            f"{EXPOSURE_UNCLASSIFIED!r} and must be classified before a coverage claim is made"
+        )
 
     # 2. The unreduced universe is tied to 25.8's post-reduction count.
     red_counts = (_body(authority["unsafe_reduction"]).get("counts") or {})

@@ -19,8 +19,10 @@ SPDX-License-Identifier: Apache-2.0
 
 from __future__ import annotations
 
+import io
 import sys
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -113,6 +115,25 @@ class AlreadyCorrectReceiptIsNotRestamped(unittest.TestCase):
             r["registry_verification"]["download_verification"],
             f"RUN at {OLD_STAMP}: downloaded the payload",
         )
+
+
+class EmptyPopulation(unittest.TestCase):
+    """Absence is not success: a selection that verifies nothing must refuse."""
+
+    def test_an_unknown_version_is_refused(self) -> None:
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            code = vrp.main(["--check", "--version", "9.9.9"])
+        self.assertEqual(code, 1)
+        self.assertIn("REFUSED", buffer.getvalue())
+
+    def test_an_unknown_version_does_not_hide_behind_a_known_one(self) -> None:
+        buffer = io.StringIO()
+        with mock.patch.object(vrp, "ATLAS", Path("/nonexistent-atlas")):
+            with redirect_stdout(buffer):
+                code = vrp.main(["--check"])
+        self.assertEqual(code, 1)
+        self.assertIn("empty", buffer.getvalue())
 
 
 if __name__ == "__main__":

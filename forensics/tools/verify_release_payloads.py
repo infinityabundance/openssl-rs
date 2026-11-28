@@ -190,11 +190,21 @@ def main(argv: list[str]) -> int:
 
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     paths = sorted(ATLAS.glob("publish-*.json"))
-    if args.version:
-        wanted = set(args.version)
-        paths = [p for p in paths if p.stem[len("publish-"):] in wanted]
-
     failures = 0
+    if args.version:
+        wanted = list(dict.fromkeys(args.version))
+        present = {p.stem[len("publish-"):]: p for p in paths}
+        absent = [version for version in wanted if version not in present]
+        for version in absent:
+            print(f"{version}: REFUSED: no publish receipt for the requested version")
+            failures += 1
+        paths = [present[version] for version in wanted if version in present]
+    # Absence is not success.  An empty population (a typo, a renamed directory,
+    # or every requested version missing) verifies nothing, so it is a refusal
+    # with a non-zero exit rather than a clean run over zero subjects.
+    if not paths:
+        print("REFUSED: the selected population is empty; nothing was verified")
+        return 1
     for path in paths:
         version = path.stem[len("publish-"):]
         receipt = json.loads(path.read_text(encoding="utf-8"))
