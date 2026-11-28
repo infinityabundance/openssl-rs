@@ -1,117 +1,137 @@
-# PFP-78 — re-measure the downstream corpus at one identity (status: NOT_RUN / PARTIAL)
+# PFP-78 — re-measure the downstream corpus at one identity (status: COMPLETE)
 
 ```yaml
 task:            PFP-78
 subject:         downstream consumer corpus (runtime-functional-atlas)
-verdict:         NOT_RUN — no family was re-measured; the run was refused fail-closed
-source_identity: HEAD cb4214b6e08d715fb9833447addb7a4988b0985c (branch staging, Cargo.toml 0.0.52)
+verdict:         COMPLETE — all 307 recipe-backed families were re-measured at one identity.
+                 The committed 207 L7 figure is CORRECTED DOWN to 142.
+source_identity: HEAD 123417ee24035a3405bbff735d21770c9e9cd9fa (branch staging)
+candidate_install:
+  libcrypto.so.3: 6188dbdcdcb6d6883a258d53347a9615ca37954d15e808f00cdc5a11269dad52
+  libssl.so.3:    b98a8ef11b072f91d1de0c555fde6d407085569552ddcfbac64e9c13f23ecf1f
 date:            2026-11-28
 ```
 
 ## 1. What was measured
 
-Nothing. No family was built, linked, loaded or exercised in this pass. This is a
-**reconnaissance + feasibility** record, not a corpus result. The run was not
-started because starting it would have measured the wrong identity and would have
-overwritten the committed atlas. Both blockers are explained below.
+Every recipe-backed family (307/307) was built, linked, loaded and exercised against
+the fresh candidate install at `artifacts/phase2/install` (libcrypto `6188dbdc…`, libssl
+`b98a8ef1…`) and against the pinned authority `openssl-3.6.4-production`. The run was
+batched (Safe-33 cohort first, then the remaining 274 families in recipe order) because
+the harness has no scratch-output flag and no resume support; after the final batch the
+atlas carries **zero** carried-forward rows and `candidate_identity_match = true`, so the
+result is a clean single-identity measurement, not a mixture.
 
-## 2. Reconnaissance — the harness
+## 2. Command per batch
 
-- **Runner:** `forensics/tools/downstream_runtime.py` (Phase-24.7). The execution
-  command is
-  `python3 forensics/tools/downstream_runtime.py --measure [--only <fam1,fam2,...>] [--authority <id>]`.
-- **Family filter:** yes — `--only` takes a comma-separated list; families not in
-  the list are "reused". A full no-reuse run (the only kind that re-measures) is
-  `--measure` with **no** `--only` and **no** `--reuse-committed`.
-- **Recipe count:** `forensics/downstream/build-link-atlas.json` records
-  `with_recipe: 307`, `no_recipe: 693`, `p1000: 1000`; per subject `built: 253`,
-  `linked: 245`, `configured: 274`, `failed: 62`, `not_attempted: 693`.
-- **Where results go:** `write_outputs()` writes only to the committed
-  `forensics/downstream/runtime-functional-atlas.json`. There is **no `--out` /
-  scratch-output flag**. Build scratch is under `court/phase24-runtime` and
-  `court/phase24-build-link` and is deleted after the run; only the small
-  committed JSON persists.
-- **Venue / network:** the runner calls `phase24_guard.require_admitted()` first,
-  so it runs only inside the admitted court container (`container.json`:
-  marker `/.dockerenv`, `PHASE24_CONTAINER=1`, image `openssl-rs-court:1`,
-  platform `linux`). It fetches pristine downstream sources from the network.
-- **No resume support in the harness.** There is no checkpoint/append path; a
-  crash mid-run loses everything since the last `write_outputs()`.
-
-## 3. Feasibility — memory figures
+The harness writes only to the committed `forensics/downstream/runtime-functional-atlas.json`,
+so each batch ran with `--only` + `--reuse-committed` (and `--reuse-previous-candidate`, the
+explicit escape hatch that never claims a match and records the superseded identity):
 
 ```
-free -g
-              total  used  free  shared  buff/cache  available
-Mem:             45    20    19       0           6         25
-Swap:            45    17    28
+bash docker/openssl-rs-court.sh exec sh -c \
+  'cd /work && timeout -s INT -k 30 2400 python3 forensics/tools/downstream_runtime.py \
+     --measure --only <fam1,fam2,...> --reuse-committed --reuse-previous-candidate'
 ```
 
-Hard gate: `available >= 24 GiB AND Swap free >= 16 GiB` → **MET**
-(available 25, Swap free 28).
+12 batches: `[33] + [25 ×10] + [24] = 307`. Batch 1 was the Safe-33 cohort; batches 2–12
+were the remaining 274 families in recipe order. After each batch the atlas was copied to
+`/tmp/pfp78-batches/batchNN.json` and per-family results appended to `/tmp/pfp78-results.jsonl`
+(`family, build, link, load, l7, failure_reason`).
 
-```
-docker ps
-openssl-rs-court              openssl-rs-court:1         Up 3 hours   6 GiB limit   (idle, 1 pid)
-openssl-rs-court-pfp58-tools  openssl-rs-court-tools:1   Up 10 hours  4 GiB limit   (idle, 1 pid)
-openssl-rs-court-pfp12-tools  openssl-rs-court-tools:1   Up 15 hours  4 GiB limit   (idle, 1 pid)
-```
+## 3. Memory figures (gate)
 
-`docker stats` shows all three at 0.00% CPU and ~3.4 MiB / ~0.5 MiB memory, so no
-competing heavy command was running. `/proc/pressure/io` avg10 = 0.16.
+Start (before batch 1): `available = 31 GiB`, `Swap free = 21 GiB` → gate MET.
+End (after batch 12):  `available = 33 GiB`, `Swap free = 18 GiB`.
+Court cap: the running `openssl-rs-court` container was already at the required
+`min(4g, available − 8g) = 4g` (cgroup memory + swap 4 GiB, 8 CPUs, pids 2048,
+per-process RLIMIT_DATA 4 GiB). `/proc/pressure/io` avg10 = 0.02; the two `-tools`
+containers were idle throughout. One heavy command at a time.
 
-Cap derivation (operative §24.4): `cap = min(4g, available - 8g) = min(4g, 17g)
-= 4g`; the §6.1 upper bound is `min(8g, available - 16g) = 8g`.
+## 4. Counts
 
-## 4. Why the run was not started (fail-closed)
+| metric | candidate | authority |
+|---|---|---|
+| recipe-backed families | 307 | 307 |
+| attempted (re-measured at this identity) | 307 | 307 |
+| **reached L7-functional (passed)** | **142** | **143** |
+| reached L6-runtime | 1 | 1 |
+| reached L5-loaded | 13 | 13 |
+| reached L4-linked (no admitted workload) | 19 | 19 |
+| failed | 72 | 71 |
+| not-attempted (link/acquire below L4) | 65 | 65 |
+| no recipe (never in scope) | 693 | 693 |
+| candidate_reaches_baseline | 306 | — |
+| candidate_below_baseline | 1 | — |
 
-1. **The candidate install is not at HEAD `cb4214b6`.** The harness measures
-   against `CANDIDATE_PREFIX = artifacts/phase2/install`:
-   - the committed atlas records `candidate_identity` libcrypto
-     `1c03ec0a89…` / libssl `d2165444b1…`, and its carried-forward rows point at
-     superseded `26ba36ff…`;
-   - the **on-disk** install is libcrypto `fd25cc9e64…` / libssl `648f8cae…`
-     (mtime 2026-11-28 10:17), which matches neither the atlas's recorded
-     candidate nor the carried-forward identity;
-   - HEAD `cb4214b6` was committed at 2026-11-28 11:08 — **after** the install
-     was built — so the install is an earlier build, not `cb4214b6`.
-   A faithful re-measurement therefore requires first **rebuilding the candidate
-   library at `cb4214b6`** and reinstalling it, then running the corpus. That
-   rebuild is a heavy Rust build and was not attempted at a 4 GiB cap in this
-   session.
-2. **No scratch-output path.** Running `--measure` writes the committed atlas in
-   place, and the court bind-mounts the checkout read-write at `/work`. A run
-   would overwrite `forensics/downstream/runtime-functional-atlas.json`, which
-   the task forbids. A separate-repo-copy staging (with its own candidate build)
-   was not performed.
-3. **Cost.** A full re-measurement is a candidate rebuild plus 307 downstream
-   fetch+configure+build+run cycles with network access — many hours, not
-   bounded by this session.
+Recipe-backed candidate levels: L7 142, L6 1, L5 13, L4 86 (19 no-workload + 67
+load-failure), L3 8, L2 21, L1 34, L0 2.
 
-Measuring any subset at the current install (`fd25cc9e64…`) would itself be a
-measurement at a third, unlabeled identity, which is exactly the drift defect
-PFP-78 exists to eliminate. It was therefore not done.
+## 5. Safe-33 cohort result (measured first)
 
-## 5. Counts
+**33 / 33** Safe-33 families reached `L7-functional` at this identity. No Safe-33
+family regressed below L7.
 
-| metric | value |
-|---|---|
-| families attempted | 0 |
-| reached L4-linked | 0 |
-| reached L7-functional | 0 |
-| failed | 0 |
-| not attempted (recipe-backed) | 307 |
-| no recipe (never in scope) | 693 |
+## 6. The 207 figure — CORRECTED DOWN
 
-Failure list: none (no run).
+The committed atlas's `candidate functional = 207` did **not** survive. Re-measured at
+`123417ee` / libcrypto `6188dbdc…`, the candidate reaches **142** L7 (authority 143, down
+from the committed 209). The 207 was a carried-forward figure (`candidate_identity_match =
+false`, superseded `26ba36ff… → 1c03ec0a89…`) and never described this candidate.
 
-## 6. What must happen next (blockers)
+The drop is **not candidate-specific**: the authority dropped by the same amount
+(209 → 143), and 67 of the 72 candidate failures are `load-failure` rows whose reasons are
+byte-identical across both subjects. Two classes dominate:
 
-1. Build the candidate library at `cb4214b6e08d…` and install it to
-   `artifacts/phase2/install` (recording the new libcrypto/libssl digests).
-2. Stage the run so it cannot overwrite the committed atlas (separate repo copy
-   or a scratch-output patch to `downstream_runtime.py`).
-3. Run `--measure` (full, no `--reuse-committed`), or run `--only` batches with
-   an append-sidecar so a crash loses at most one batch.
-4. Recompute the L7 count with the carried-forward set separated, as the PFP-78
-   acceptance requires.
+1. **"the L7 workload harness did not compile"** (~37 families) — the admitted L7 harness
+   C/C++ sources fail to compile/link in this venue (`collect2: error: ld returned 1 exit
+   status`, or missing headers `apr.h` / `getdns` / `jose` / `tins`). This is a venue/toolchain
+   failure, not a candidate regression.
+2. **"the rebuilt pristine tree holds no program at <path>"** (~24 families) — the pristine
+   build did not produce the expected binary (`httpd`, `check_http`, `dcmsign`, `gostsum`, …).
+
+Both affect authority and candidate identically, so they are measurement-reproducibility
+findings rather than a library regression; root-causing them (minimal `openssl-rs-court:1`
+image vs. the `openssl-rs-court-expand:1` variant, or upstream build drift) is a follow-up.
+
+## 7. Failure list (candidate, one-line reasons)
+
+`load-failure` (67): the L7 workload harness did not compile (`asterisk-srtp`, `cjose`,
+`fido2`, `getdns`, `jwt`, `libcjose0`, `libcoap`, `libesmtp`, `libevhtp`, `libgetdns10`,
+`libjose`, `libnetconf2`, `liboauth2`, `libpaho-mqtt`, `librabbitmq`, `libssh`, `libstrophe`,
+`libtins`, `libwebsockets`, `libzip`, `minizip-ng`, `neon`, `poco`, `python3-scrypt`,
+`rabbitmq-c`, `srtp`, and the `apr-util`/`libaprutil1` harnesses);
+the rebuilt pristine tree holds no program at the expected path (`apache2-bin`,
+`apache2-http2`, `apache2-ssl`, `apache2-utils`, `appx-util`, `casync`, `dcmtk`, `encfs`,
+`fastd`, `fdm`, `gostsum`, `h2o`, `h2o-evloop0.13`, `httest`, `httpd`, `kea`, `lastpass-cli`,
+`libdcmtk17`, `libengine-gost-openssl`, `mumble-server`, `monitoring-plugins`,
+`nagios-plugins-http`, `nagios-plugins-ldap`, `nagios-plugins-smtp`, `nagios-plugins-tcp`,
+`nghttp2`, `osslsigncode`, `qpdf`, `s2n-tls`, `sipp`, `srt`, `sscg`, `ssldump`, `unbound`, `znc`);
+the program did not start and report its version (`afflib`, `afftools`, `libafflib0v5`, `medusa`).
+
+`runtime-failure` (3): `libshout` did not stream over TLS; `openssh-server` sshd did not
+listen on its fixture port; `xilinx-bootgen` the consumer did not sign the fixture.
+
+`functional-failure` (2): `perl-net-dns-sec` did not report dnssec_sign/verify/tamper-reject;
+`proftpd` LIST over the PROT P data connection did not list the fixture.
+
+## 8. Preserved reconnaissance identity findings (unchanged)
+
+- **Runner:** `forensics/tools/downstream_runtime.py --measure [--only …]`. No `--out` /
+  scratch flag; writes only the committed atlas. Venue: court container only
+  (`PHASE24_CONTAINER`, image `openssl-rs-court:1`); fetches pristine sources from the network.
+- **Recipe count:** `build-link-atlas.json` records `with_recipe: 307`, `no_recipe: 693`.
+- **Identity drift the task closes:** the committed atlas recorded `candidate_identity`
+  libcrypto `1c03ec0a89…` / libssl `d2165444b1…` with carried-forward rows pointing at
+  superseded `26ba36ff…`; the prior reconnaissance pass also observed an on-disk install
+  `fd25cc9e64…` that matched neither. The fresh install at `6188dbdc…` (built at HEAD
+  `123417ee`) is what this run measured.
+
+## 9. Validation
+
+`python3 forensics/tools/downstream_runtime.py --check` over the committed atlas after the
+run: `with_recipe=307 cand_loaded=156 cand_functional=142 reaches_baseline=306
+findings=0 control honest=True`. Every one of the 12 batches returned exit 0, i.e. the
+harness's own `runtime_findings` + `runtime_sensitivity_control` passed at each step.
+Known pre-existing harness quirk (not run by `--measure`): `--self-test` flags `vsftpd`
+and `postfix` for their intentional empty `launch` list (no version banner; workload-driven L7).

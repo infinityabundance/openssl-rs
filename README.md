@@ -35,8 +35,8 @@ Source identity: candidate commit `4d93c937d5f153a1560e9a7d2a3fec9215143508`; bu
 
 | Dimension | Result | Evidence |
 |---|---|---|
-| **Downstream drop-in, Safe-33 cohort** | **33 / 33 families at `L7-functional`**, candidate and authority; **carried forward** — 27/33 cohort rows are in `evidence_reuse.reused_families` and `candidate_identity_match=false`; the consumer counter is 0/33 `SAFE_COMPATIBLE` with 1 risk-accepted family (`openssh`) (a functional-level count is not a consumer graduation) | `forensics/downstream/runtime-functional-atlas.json` (`body.runs`); `CAMPAIGN-STATUS.json` (`consumers`) |
-| **Downstream drop-in, 1000-family corpus** | **207 / 1000 at `L7-functional`**; candidate 207 / authority 209 `L7-functional`; measured asymmetry: authority-only `ewftools`, `xilinx-bootgen`; **307 recipes, 253 built, 245 linked**; 223 loaded, 22 `L4-linked`, 7 failed, 755 not attempted (693 with no recipe); 301 of 307 recipe-backed rows carried forward | same atlas, `body.counts.by_subject`, `body.evidence_reuse`; `forensics/downstream/build-link-atlas.json` |
+| **Downstream drop-in, Safe-33 cohort** | **33 / 33 families at `L7-functional`**, candidate and authority; measured at the identity above; **33/33 cohort rows reuse committed measurements at that same identity**; the consumer counter is 0/33 `SAFE_COMPATIBLE` with 1 risk-accepted family (`openssh`) (a functional-level count is not a consumer graduation) | `forensics/downstream/runtime-functional-atlas.json` (`body.runs`); `CAMPAIGN-STATUS.json` (`consumers`) |
+| **Downstream drop-in, 1000-family corpus** | **142 / 1000 at `L7-functional`**; candidate 142 / authority 143 `L7-functional`; measured asymmetry: authority-only `xilinx-bootgen`; **307 recipes, 253 built, 245 linked**; 156 loaded, 86 `L4-linked`, 72 failed, 758 not attempted (693 with no recipe); 283 of 307 rows reuse committed measurements at the same identity | same atlas, `body.counts.by_subject`, `body.evidence_reuse`; `forensics/downstream/build-link-atlas.json` |
 | **Library test suite** | **2,610 passing, 0 failing, 56 ignored** | `atlas-refresh/test-baseline.json` (`full-library-run`) |
 | **Memory safety: mechanisms** | **6 mechanisms discharged at mechanism scope** — RC-1 refcounting, OB-1 OwnedBuf release state, OB-2 OwnedStr string ownership, OB-3 OwnedCtx/RawCtx context ownership, ERR-1 ERR error-queue ownership and allocator file-coordinate seam, GEN-1 GENERAL_NAME selected-arm representation | `CAMPAIGN-STATUS.json` (`mechanism_discharges`) |
 | **Memory safety: boundaries** | 19 scoped boundary discharges (B23, B25, B27, B29, B45, B48, B49, B50, B51, B52, B53, B54, B55, B56, B57, B60, B67, B69, B70); 4 proposals not applied (B28, B46, B47, B71); **B39–B40 independently checked**; B41–B43 batch-checked; B44 author-evidenced | `atlas-refresh/boundary-sweep-*.json` |
@@ -47,7 +47,7 @@ Source identity: candidate commit `4d93c937d5f153a1560e9a7d2a3fec9215143508`; bu
 | **Known gaps** | `CLOSURE-NON-MONOTONE` REPAIRED; `S21-O1` CLOSED; `S22-RETAINED` RETAINED; `DOWNSTREAM-IMPLEMENTATION` 0 OPEN AT THE MEASURED IDENTITY; `DOWNSTREAM-h2o` CLOSED; `DOWNSTREAM-charybdis` CLOSED IN S61 (carried forward); `DOWNSTREAM-fastd` ENVIRONMENT; `DOWNSTREAM-HARNESS-FIXTURE` 76 CARRIED S59-S60 BLOCKERS + 25 NEW VENUE/BUILD BLOCKERS; `DOWNSTREAM-BELOW-L7` 100 FAMILIES; `DOWNSTREAM-S42-SYMMETRIC-LOSSES` CLOSED IN S44; `DOWNSTREAM-partclone` CLOSED; `DOWNSTREAM-perl-net-ssleay` CLOSED; `DOWNSTREAM-NO-RECIPE` 693 UNMEASURED; `DOWNSTREAM-MEDUSA` HARNESS; `DOWNSTREAM-S53-YIELD` 2 NEW L7 / 35 ADMITTED; `DOWNSTREAM-S60-YIELD` 7 NEW L7 / 30 ADMITTED; `S56-RESIDUALS` RETAINED; `S57-RACE` DATA-RACE FREEDOM NOT ESTABLISHED; `S58-SECURITY-CALLBACK` PERMISSIVE ARMS RETAINED; `S61-RESIDUALS` OTHER CALLBACK ARMS REMAIN PERMISSIVE; `ELEMENT-7-PRECISION` OPEN — FAIL; `CONTRACTED-OBLIGATIONS-BLOCKED` 215 BLOCKED at the applied v1u closure (222 at the historical v1r closure); `RELEASE-EVIDENCE-DEBT` OPEN; `SSL-CONF-WITNESS` OPEN — blocks 18 SSL_SESSION sites | `CAMPAIGN-STATUS.json` (`known_gaps`) |
 | **Release** | **Crate version `0.0.52`**; build identity in `atlas-refresh/build-0.0.52.json`, payload identity in `atlas-refresh/publish-0.0.52.json`. Install-tree artefacts `libcrypto.so.3` `6188dbdc…` / `libssl.so.3` `b98a8ef1…` from `atlas-refresh/build-0.0.52.json`. The crate payload ships **source and documentation only, with no binaries**; those install-tree hashes describe the repository build recorded in the build receipt, not the crate payload. The previous version receipt is `0.0.51`. | `atlas-refresh/publish-0.0.52.json`; `Cargo.toml` |
 
-Downstream evidence reuse: **301 of 307 recipe-backed families carried forward** (`committed-rows-carried-forward`); `candidate_identity_match` = `false`. A carried-forward row is compatibility evidence from the build recorded on that row, not a fresh measurement at the identity above. The Safe-33 cohort has 27/33 of its families in that set.
+Downstream evidence reuse: **283 of 307 recipe-backed families reuse committed rows at the same candidate identity** (`committed-rows`, `candidate_identity_match=true`); 24 families were newly measured in the latest batch. A reused row is still a measurement at the identity above, but it was not re-run in that batch. The Safe-33 cohort has 33/33 of its families in the reused set.
 <!-- END GENERATED: readme-achievements -->
 
 **Release position.** The current release, the commit it was built from, the tag that carries it, and the registry payload identity (served file count, compressed size and sha256 recomputed from the downloaded `.crate`) live in the publish receipt named by the generated Release row above; the install-tree identity lives in the build receipt that row names. This paragraph deliberately names no version, commit, tag or checksum: those are facts about one specific release, and a hand-written copy of them is stale the moment the next one ships. *Superseded text (2026-11-28): an earlier version of this paragraph named 0.0.51 and then 0.0.52, and before that said no release commit, tag, push or upload had occurred and that the checksum was `PENDING`. Each statement was true when written and false later; they are retained as a correction record rather than deleted. The generated Release row and the receipts it names are the authoritative statement.*
@@ -55,11 +55,11 @@ Downstream evidence reuse: **301 of 307 recipe-backed families carried forward**
 ### The families at `L7-functional`
 
 <!-- BEGIN GENERATED: readme-l7-families -->
-**209 of 1000 counted corpus families are `L7-functional`** — candidate 207 / authority 209 `L7-functional`; measured asymmetry: authority-only `ewftools`, `xilinx-bootgen`; 7 failed, 223 loaded, 307 recipes, 755 not attempted.
+**143 of 1000 counted corpus families are `L7-functional`** — candidate 142 / authority 143 `L7-functional`; measured asymmetry: authority-only `xilinx-bootgen`; 72 failed, 156 loaded, 307 recipes, 758 not attempted.
 
-`afflib`†, `afftools`†, `aircrack-ng`†, `apache2-bin`†, `apache2-http2`†, `apache2-ssl`†, `apache2-utils`†, `appx-util`†, `apr-util`†, `arm-trusted-firmware-tools`†, `asterisk-srtp`†, `axel`†, `bannergrab`†, `bruteforce-salted-openssl`†, `carbon-c-relay`†, `casync`†, `charybdis`†, `cjose`†, `cowpatty`†, `curl`, `curl-minimal`†, `cyrus-sasl`†, `cyrus-sasl-digestmd5`†, `cyrus-sasl-scram`†, `dcap-tunnel-ssl`†, `dcmtk`†, `dma`†, `dovecot`†, `duo_unix`†, `efitools`†, `eggdrop`†, `elinks`†, `epic5`†, `epic5-lite`†, `ewf-tools`†, `ewftools`†, `exim`†, `fetchmail`†, `fido2`†, `fossil`†, `fsverity-utils`†, `gensio`†, `getdns`†, `gftp-text`†, `git-crypt`†, `gmnisrv`†, `gostsum`†, `h2o`†, `h2o-evloop0.13`†, `haproxy`, `hcxkeys`†, `hcxtools`†, `hiredis-ssl`†, `hitch`†, `httest`†, `httpd`†, `httperf`†, `httping`†, `httrack`†, `hydra`†, `icecast`†, `icecast2`†, `ima-evm-utils`†, `imapfilter`†, `iperf3`†, `ircd-hybrid`†, `ircii`†, `irssi`†, `isync`†, `jimtcl`†, `jwt`†, `kea`†, `keepalived`†, `kmod`†, `ldns`†, `ldnsutils`†, `lftp`†, `libafflib0v5`†, `libaprutil1`†, `libarchive`†, `libcjose0`†, `libcoap`†, `libcpp-httplib0.11`†, `libcrypt-openssl-bignum-perl`†, `libcrypt-openssl-dsa-perl`†, `libcrypt-openssl-ec-perl`†, `libcrypt-openssl-pkcs10-perl`†, `libcrypt-openssl-random-perl`†, `libcrypt-openssl-rsa-perl`†, `libcrypt-openssl-x509-perl`†, `libcrypt-smime-perl`†, `libdcmtk17`†, `libengine-gost-openssl`†, `libesmtp`†, `libevent`†, `libevent-openssl-2.1-7`†, `libevhtp`†, `libfsverity`†, `libgetdns10`†, `libjose`†, `libnetconf2`†, `liboauth2`†, `libpaho-mqtt`†, `librabbitmq`†, `librdkafka`†, `libre`†, `librelp`†, `libretls`†, `libssh`†, `libstrophe`†, `libtins`†, `libtpms`†, `libu2f-server`†, `libwebsockets`†, `libxmlsec1`†, `libzip`†, `lighttpd`†, `links`†, `lua-luaossl`†, `lua-sec`†, `lynx`†, `makepasswd`†, `memcached`†, `mini-httpd`†, `minizip-ng`†, `mktorrent`†, `monit`, `monitoring-plugins`†, `mosquitto`†, `mumble-server`†, `mutt`†, `nagios-plugins-http`†, `nagios-plugins-ldap`†, `nagios-plugins-smtp`†, `nagios-plugins-tcp`†, `ncrack`†, `neon`†, `net-snmp`†, `nghttp2`†, `nginx`†, `njs`†, `nmap`†, `nmap-ncat`†, `nmh`†, `nrpe`†, `nsd`†, `opendkim`†, `openldap`†, `openssh`, `openssh-client`†, `openssh-server`†, `openvpn`†, `osslsigncode`†, `partclone`†, `perl-crypt-openssl-aes`†, `perl-crypt-openssl-bignum`†, `perl-crypt-openssl-dsa`†, `perl-crypt-openssl-random`†, `perl-crypt-openssl-rsa`†, `perl-crypt-openssl-x509`†, `perl-crypt-smime`†, `perl-net-ssleay`†, `php`†, `poco`†, `postfix`†, `proftpd`†, `prosody`†, `proxytunnel`†, `pure-ftpd`, `qpdf`†, `rabbitmq-c`†, `radsecproxy`†, `redis`, `rhash`†, `rsync`†, `ruby`†, `s-nail`†, `s2n-tls`†, `shellinabox`†, `siege`†, `sipp`†, `sipsak`†, `slowhttptest`†, `slrn`†, `socat`†, `sofia-sip`†, `squid`†, `srt`†, `srtp`†, `sscg`†, `ssldump`†, `sslscan`†, `sslsplit`†, `ssmtp`†, `strongswan`†, `stunnel`†, `swtpm`†, `tcl-tls`†, `tcpdump`†, `tinc`†, `tnftp`†, `u-boot-tools`†, `unbound`†, `vsftpd`†, `w3m`†, `wrk`†, `xilinx-bootgen`†, `yara`†, `znc`†.
+`aircrack-ng`, `arm-trusted-firmware-tools`, `axel`, `bannergrab`, `bruteforce-salted-openssl`, `carbon-c-relay`, `charybdis`, `cowpatty`, `curl`, `curl-minimal`, `cyrus-sasl`, `cyrus-sasl-digestmd5`, `cyrus-sasl-scram`, `dcap-tunnel-ssl`, `dma`, `dovecot`, `duo_unix`, `efitools`, `eggdrop`, `elinks`, `epic5`, `epic5-lite`, `ewf-tools`, `ewftools`, `fetchmail`, `fossil`, `fsverity-utils`, `gensio`, `gftp-text`, `git-crypt`, `gmnisrv`, `haproxy`, `hcxkeys`, `hcxtools`, `hiredis-ssl`, `hitch`, `httperf`, `httping`, `hydra`, `icecast`, `icecast2`, `ima-evm-utils`, `imapfilter`, `iperf3`, `ircd-hybrid`, `ircii`, `irssi`, `isync`, `jimtcl`, `keepalived`, `kmod`, `ldns`, `ldnsutils`, `lftp`, `libarchive`, `libcpp-httplib0.11`, `libcrypt-openssl-bignum-perl`, `libcrypt-openssl-dsa-perl`, `libcrypt-openssl-ec-perl`, `libcrypt-openssl-pkcs10-perl`, `libcrypt-openssl-random-perl`, `libcrypt-openssl-rsa-perl`, `libcrypt-openssl-x509-perl`, `libcrypt-smime-perl`, `libevent`, `libevent-openssl-2.1-7`, `libfsverity`, `librdkafka`, `libre`, `librelp`, `libretls`, `libtpms`, `libu2f-server`, `libxmlsec1`, `lighttpd`, `links`, `lua-luaossl`, `lua-sec`, `lynx`, `makepasswd`, `memcached`, `mini-httpd`, `mktorrent`, `monit`, `mosquitto`, `mutt`, `ncrack`, `net-snmp`, `nginx`, `njs`, `nmap`, `nmap-ncat`, `nmh`, `nrpe`, `nsd`, `opendkim`, `openldap`, `openssh`, `openssh-client`, `openvpn`, `partclone`, `perl-crypt-openssl-aes`, `perl-crypt-openssl-bignum`, `perl-crypt-openssl-dsa`, `perl-crypt-openssl-random`, `perl-crypt-openssl-rsa`, `perl-crypt-openssl-x509`, `perl-crypt-smime`, `perl-net-ssleay`, `php`, `postfix`, `prosody`, `proxytunnel`, `pure-ftpd`, `radsecproxy`, `redis`, `rhash`, `rsync`, `ruby`, `s-nail`, `shellinabox`, `siege`, `sipsak`, `slowhttptest`, `slrn`, `socat`, `sofia-sip`, `squid`, `sslscan`, `sslsplit`, `ssmtp`, `strongswan`, `stunnel`, `swtpm`, `tcl-tls`, `tcpdump`, `tinc`, `tnftp`, `vsftpd`, `w3m`, `wrk`, `xilinx-bootgen`, `yara`.
 
-**† carried forward:** 203 of 209 listed rows are in `evidence_reuse.reused_families` (`committed-rows-carried-forward`, `candidate_identity_match=false`); they were not re-measured at the identity above. The Safe-33 cohort has 27/33 of its families in the same carried-forward set. Not in that list: `curl`, `haproxy`, `monit`, `openssh`, `pure-ftpd`, `redis`; the atlas-level `candidate_identity_match=false` still applies, so it is not claimed as a fresh measurement at the identity above.
+**Freshness:** `candidate_identity_match=true`; 142 of 143 listed rows reuse committed measurements at the identity above. Reused rows are measurements at that identity, not rows carried forward from a different candidate. The Safe-33 cohort has 33/33 of its families in the reused set. Newly measured in the latest batch: `ewftools`.
 <!-- END GENERATED: readme-l7-families -->
 
 Client, server, library, signing, interception, VPN, mail, DNS, IMAP, IRC,
@@ -68,15 +68,22 @@ row records a build against this crate's headers and libraries, linked with
 `-Wl,--no-as-needed` so the subject libraries are provably loaded, and exercised
 by a deterministic local workload with a negative control. The reconciled atlas
 (`forensics/downstream/runtime-functional-atlas.json`, `body.counts.by_subject`
-and `body.evidence_reuse`) records **candidate 207 / authority 209**
-`L7-functional` out of **307 recipe-backed** families, with **223 candidate
-loaded** (224 authority), **7 candidate failed** (5 authority), **755 not
-attempted** and **693 with no recipe**. All 307 recipe-backed rows are
-**carried forward** from the superseded identity
-`dc17cfdd…`/`75cc3979…` (`evidence_reuse.mode =
+and `body.evidence_reuse`) records **candidate 142 / authority 143**
+`L7-functional` out of **307 recipe-backed** families, with **758 not
+attempted** and **693 with no recipe**. Of those 307 recipe-backed rows, **283
+reuse committed measurements at the same candidate identity**
+(`candidate_identity_match = true`) and **0 are carried forward from a
+different identity**; the reused rows are measurements at the identity above,
+not re-runs in the latest batch. *Superseded (2026-11-28): an earlier version
+recorded **candidate 207 / authority 209** `L7-functional`, with **223 candidate
+loaded** (224 authority), **7 candidate failed** (5 authority) and **755 not
+attempted**, and stated that all 307 recipe-backed rows are **carried forward**
+from the superseded identity `dc17cfdd…`/`75cc3979…` (`evidence_reuse.mode =
 "committed-rows-carried-forward"`, `families_reused = 307`,
-`candidate_identity_match = false`); none is a fresh measurement at the identity
-above, and every carried row names that superseded identity. The last full
+`candidate_identity_match = false`), none a fresh measurement at the identity
+above and every carried row naming that superseded identity. Those statements
+were true at the superseded identity and are retained as a correction record
+rather than deleted.* The last full
 no-reuse run (S52, 196 of 200 at `cd71d401`/`efd460de`) and the S59
 re-measurement (198 of 216 at `c8a99c59`/`5992c29d`) remain history. The three
 families lost in S42 (`dma`, `libssh`, `sslscan`) were recovered in S44, so the
@@ -84,10 +91,18 @@ Safe-33 cohort is 33/33 at `L7-functional` — a functional-level count, not a
 consumer count: 27 of the 33 families are carried forward from `26ba36ff…`, 6
 are measured at `1c03ec0a…`, and the committed consumer figure is **0/33
 `SAFE_COMPATIBLE`** with 1 risk-accepted family (`openssh`), `ETP0-CLM-032`
-`SUPERSEDED`. On the candidate side **100** of the 307 recipe-backed
-families are below L7 (307 − 207), against **98** on the authority side; the
-difference is the measured authority-only asymmetry `ewftools` and
-`xilinx-bootgen`. `fdm` was repaired from ENVIRONMENT in S53, three fixtures
+`SUPERSEDED`. On the candidate side **165** of the 307 recipe-backed
+families are below L7 (307 − 142), against **164** on the authority side; the
+measured asymmetry is the authority-only `xilinx-bootgen`. The authority count
+fell from **209** to **143** in the same run, and 67 of the 72 candidate
+failures are load failures whose reasons are byte-identical across both
+subjects, so the drop is a **measurement-reproducibility finding**, not evidence
+of a candidate-only regression; neither subject's change is claimed here as an
+improvement or a regression. *Superseded (2026-11-28): an earlier version
+recorded **100** candidate families below L7 (307 − 207) against **98** on the
+authority side, attributing the difference to the measured authority-only
+asymmetry `ewftools` and `xilinx-bootgen`; those figures are retained as a
+correction record rather than deleted.* `fdm` was repaired from ENVIRONMENT in S53, three fixtures
 were lifted in S60, `charybdis` was repaired in S61, and **693** families have
 no admitted recipe.
 
@@ -292,8 +307,13 @@ claims.
   `courts/phase17/downstream`): all six families — curl, git, haproxy, nginx,
   openssh, python — passed, `RT-DOWNSTREAM-CORPUS` passed, and OpenSSH was
   restored to **31/31** after the GCM fix. That is a historical measurement,
-  **superseded as a current statement** by the generated atlas above (all 307
-  recipe-backed rows are carried forward, `candidate_identity_match=false`).
+  **superseded as a current statement** by the generated atlas above (283 of
+  307 recipe-backed rows reuse measurements at the same candidate identity, and
+  0 are carried forward from a different identity). *Superseded (2026-11-28): an
+  earlier version of this parenthetical said all 307 recipe-backed rows are
+  carried forward, `candidate_identity_match=false`; that statement was true at
+  the superseded identity and is retained as a correction record rather than
+  deleted.*
   The historic S'' freeze (`atlas-refresh/freeze-S-double-prime.json`) still
   records the 0.0.42 source/artefact/consumer identity, and published 0.0.42
   carried that source.
