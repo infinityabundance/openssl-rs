@@ -105,6 +105,7 @@ RS_TREE_EQUIVALENCE_UNPROVEN = "RS_TREE_EQUIVALENCE_UNPROVEN"
 RS_DOC_CONTRADICTS_LIFECYCLE = "RS_DOC_CONTRADICTS_LIFECYCLE"
 RS_LIFECYCLE_UNEARNED = "RS_LIFECYCLE_UNEARNED"
 RS_INSTRUMENT_DENIES_EVIDENCED_EVENT = "RS_INSTRUMENT_DENIES_EVIDENCED_EVENT"
+RS_BUILD_INPUT_MISMATCH = "RS_BUILD_INPUT_MISMATCH"
 
 CODES: tuple[str, ...] = (
     RS_PUBLISHED_WITH_PREPUBLICATION_CLAIM,
@@ -113,6 +114,7 @@ CODES: tuple[str, ...] = (
     RS_DOC_CONTRADICTS_LIFECYCLE,
     RS_LIFECYCLE_UNEARNED,
     RS_INSTRUMENT_DENIES_EVIDENCED_EVENT,
+    RS_BUILD_INPUT_MISMATCH,
 )
 
 GENERATED_BEGIN = re.compile(r"<!--\s*BEGIN GENERATED\b.*?-->")
@@ -708,6 +710,73 @@ def _stated_reconciliation(version: str, publish: dict, build: dict) -> bool:
     return False
 
 
+def _check_build_input_identity(
+    version: str, build: dict | None, root: Path
+) -> list[Finding]:
+    """The build receipt's build-input identity must match the manifest it names.
+
+    This is the cheap pre-filter in front of the reproducible DSO digest, and it
+    is checkable without a rebuild: the receipt names a committed manifest, and
+    the manifest carries the root over every input cargo recorded.  A receipt
+    that names a manifest whose root or input count disagrees is refused, because
+    the artefact then has no single build-input identity.
+    """
+    if not isinstance(build, dict):
+        return []
+    block = build.get("build_input_identity")
+    if block is None:
+        return []
+    if not isinstance(block, dict):
+        return [Finding(
+            RS_BUILD_INPUT_MISMATCH, version, "build_input_identity",
+            "the field is present but is not an object",
+        )]
+    name = block.get("manifest")
+    if not isinstance(name, str) or not name.strip():
+        return [Finding(
+            RS_BUILD_INPUT_MISMATCH, version, "build_input_identity.manifest",
+            "no build-input manifest is named",
+        )]
+    path = root / ATLAS / Path(name).name
+    if not path.is_file():
+        return [Finding(
+            RS_BUILD_INPUT_MISMATCH, version, "build_input_identity.manifest",
+            f"the named manifest {name!r} is absent",
+        )]
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        return [Finding(
+            RS_BUILD_INPUT_MISMATCH, version, "build_input_identity.manifest",
+            f"the manifest is unreadable: {error}",
+        )]
+    findings: list[Finding] = []
+    if document.get("schema") != "openssl-rs.build-input-identity/v1":
+        findings.append(Finding(
+            RS_BUILD_INPUT_MISMATCH, version, "build_input_identity.manifest",
+            f"the manifest schema is {document.get('schema')!r}",
+        ))
+    if str(document.get("root") or "") != str(block.get("root") or ""):
+        findings.append(Finding(
+            RS_BUILD_INPUT_MISMATCH, version, "build_input_identity.root",
+            f"the receipt records {block.get('root')!r}; the manifest records "
+            f"{document.get('root')!r}",
+        ))
+    if int(document.get("input_count") or -1) != int(block.get("input_count") or -2):
+        findings.append(Finding(
+            RS_BUILD_INPUT_MISMATCH, version, "build_input_identity.input_count",
+            f"the receipt records {block.get('input_count')!r}; the manifest records "
+            f"{document.get('input_count')!r}",
+        ))
+    if str(document.get("profile") or "") != str(block.get("profile") or ""):
+        findings.append(Finding(
+            RS_BUILD_INPUT_MISMATCH, version, "build_input_identity.profile",
+            f"the receipt records {block.get('profile')!r}; the manifest records "
+            f"{document.get('profile')!r}",
+        ))
+    return findings
+
+
 def _check_tree_equivalence(
     version: str,
     publish: dict,
@@ -832,6 +901,7 @@ def check_version(
     findings.extend(_check_registry_verification(version, publish))
     findings.extend(_check_lifecycle_evidence(version, publish))
     findings.extend(_check_instrument_ledger(version, publish))
+    findings.extend(_check_build_input_identity(version, build, REPO_ROOT))
     findings.extend(_check_tree_equivalence(version, publish, build, baseline))
     findings.extend(_check_readme(version, publish, readme_prose(readme)))
     return findings

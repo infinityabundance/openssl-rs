@@ -92,9 +92,9 @@ class PositiveControl(unittest.TestCase):
     def test_every_committed_receipt_passes(self) -> None:
         self.assertEqual(rs.check_root(ROOT), [])
 
-    def test_the_six_codes_are_distinct(self) -> None:
-        self.assertEqual(len(rs.CODES), 6)
-        self.assertEqual(len(set(rs.CODES)), 6)
+    def test_the_seven_codes_are_distinct(self) -> None:
+        self.assertEqual(len(rs.CODES), 7)
+        self.assertEqual(len(set(rs.CODES)), 7)
 
 
 class NegativeControls(unittest.TestCase):
@@ -228,6 +228,21 @@ class NegativeControls(unittest.TestCase):
         )
         self.assertIn(rs.RS_PUBLISHED_WITH_PREPUBLICATION_CLAIM,
                       codes(run(publish, real_build(), real_baseline(), real_readme())))
+
+
+    def test_build_input_root_mismatch_is_refused(self) -> None:
+        build = copy.deepcopy(real_build())
+        block = build.get("build_input_identity")
+        self.assertIsInstance(block, dict, "this release records a build-input identity")
+        block["root"] = "0" * 64
+        self.assertIn(rs.RS_BUILD_INPUT_MISMATCH,
+                      codes(run(real_publish(), build, real_baseline(), real_readme())))
+
+    def test_build_input_manifest_absence_is_refused(self) -> None:
+        build = copy.deepcopy(real_build())
+        build["build_input_identity"]["manifest"] = "atlas-refresh/absent-manifest.json"
+        self.assertIn(rs.RS_BUILD_INPUT_MISMATCH,
+                      codes(run(real_publish(), build, real_baseline(), real_readme())))
 
 
 class SupersedeRule(unittest.TestCase):
