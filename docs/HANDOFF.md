@@ -1,7 +1,7 @@
 # Handoff — next session
 
-Start here. Read `AGENTS.md`, then this file, then the queued rows in
-`docs/PERFORMANCE-FRONTIER-TODO.md`. Keep the orchestrator to `git commit` and
+Start here. The project rules (`AGENTS.md`) are loaded by the environment; do **not** edit that
+file. Read this file, then the queued rows in `docs/PERFORMANCE-FRONTIER-TODO.md`. Keep the orchestrator to `git commit` and
 `git push`; do the work in one subagent at a time, and give the subagent
 **paths**, never file contents — pasting the atlas or a receipt into a prompt is
 what exhausted the session context and made dispatch fail.
@@ -65,11 +65,29 @@ machine. Treat a corpus number without a stated environment as unmeasured.
 
 ## Running things
 
-Memory rule is a hard stop: `free -g`, require `available >= 24 GiB` **and**
-`Swap free >= 16 GiB`; one heavy command at a time; court cap
-`min(4g, available - 8g)` with a 2g floor. A run that OOMs is evidence, not noise.
+Memory budgets are per job class, not one blanket floor. The floor exists to prevent a
+host OOM, so each class gets the smallest cap that keeps headroom:
 
-Kani (already installed in the scratch venue, not in the repo):
+| job class | cap | precondition |
+|---|---|---|
+| build / test / corpus | `min(4g, available - 8g)`, floor 2g | `available >= 24 GiB` and `Swap free >= 16 GiB` |
+| Kani (a small harness) | 4g | `available >= 12 GiB`; CBMC on a 64-bit nonlinear query can still be intractable |
+| Python instruments | none | trivial |
+
+One heavy command at a time. A run that OOMs is evidence, not noise. A verdict read
+beside a failing unwinding assertion is not a verdict: CBMC reports `SUCCESS`
+vacuously when a truncated loop makes the assertion unreachable, which is how
+Lemma 1 first appeared to pass.
+
+Kani venue, as it actually stands. The bundle is at `/tmp/kani-dl/kani-0.68.0` with
+`nightly-2026-08-21` installed; its `kani-compiler` RUNPATH is
+`/tmp/kanienv/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib`,
+which is a symlink to the real nightly's `lib`. **Standalone mode works**
+(`kani-driver file.rs`). **Cargo mode does not**: the driver embeds
+`/home/runner/.rustup/.../bin/cargo`, absent here, and spawns it with a cleared
+environment. Do not chase that with `--allow-*`; either patch the embedded path to
+an equal-length existing path, or extract the function mechanically and prove the
+extracted text (labelled as such).
 
 ```
 export KANI_HOME=/tmp/kani-dl/kani-0.68.0
