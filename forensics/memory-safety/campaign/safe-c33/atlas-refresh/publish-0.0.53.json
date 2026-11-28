@@ -6,9 +6,10 @@
  "registry": "crates-io",
  "status": "PUBLISHED",
  "source_identity": {
-  "commit": "3b7aa6ca8c59af5e33b289d98d2d491dce6867a9",
-  "candidate_commit": "3b7aa6ca8c59af5e33b289d98d2d491dce6867a9",
-  "note": "PREPARED before upload. The release block in the embedded README names no commit and no checksum, so the upload cannot falsify it; post-upload facts belong to this receipt. The install-tree identity is atlas-refresh/build-0.0.53.json.",
+  "commit": "f8e749544e8820a7a3a47152e5b2835cc4ff6f6f",
+  "candidate_commit": "f8e749544e8820a7a3a47152e5b2835cc4ff6f6f",
+  "preparation_commit": "3b7aa6ca8c59af5e33b289d98d2d491dce6867a9",
+  "note": "Published from the packaged commit f8e749544e8820a7a3a47152e5b2835cc4ff6f6f (tag v0.0.53), named by release_process.tag; the receipt was prepared at 3b7aa6ca8c59af5e33b289d98d2d491dce6867a9, kept here as preparation_commit. PREPARED before upload. The release block in the embedded README names no commit and no checksum, so the upload cannot falsify it; post-upload facts belong to this receipt. The install-tree identity is atlas-refresh/build-0.0.53.json.",
   "tag": "v0.0.53"
  },
  "packaging": {

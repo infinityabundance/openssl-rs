@@ -188,6 +188,11 @@ OUT_OF_SCOPE_RESIDUAL_CLASS = "out_of_scope"
 # A site with no exposure classification is its own residual population: it is neither
 # reachable nor excluded, and must not be counted in the proven-excluded complement.
 UNCLASSIFIED_RESIDUAL_CLASS = "exposure_unclassified"
+# A site whose exposure class is nonempty but outside the exposure vocabulary is its own
+# residual population: it is neither reachable nor excluded. Its residual class is the schema's
+# `unknown` (a recorded last resort) because the closed residual vocabulary has no
+# "invalid exposure" member.
+INVALID_EXPOSURE_RESIDUAL_CLASS = "unknown"
 
 NON_CLAIMS = (
     "a downstream run's observation is a bounded differential result over the workload it drove: a "
@@ -294,6 +299,21 @@ def _candidate_levels(authority: dict) -> tuple[set, dict]:
     return functional, level
 
 
+def _exposure_vocabulary(exposure: dict) -> set[str]:
+    """The exposure classes the committed 25.7 exposure declares, plus the unknown marker.
+
+    The exposure artefact is the reachability authority and declares the closed set of ``e``
+    values it can assign in ``rule.exposure_classes``. A census site whose ``e`` is nonempty but
+    outside that vocabulary is a typed finding -- neither reachable nor excluded -- rather than
+    being folded into the excluded complement. The synthetic fixture carries no ``rule``, so the
+    shared schema vocabulary is the fallback there.
+    """
+    declared = (exposure.get("rule") or {}).get("exposure_classes")
+    if not declared:
+        declared = schemas.EXPOSURE_CLASSES
+    return {str(c) for c in declared} | {EXPOSURE_UNCLASSIFIED}
+
+
 # --------------------------------------------------------------------------------------------
 # the derivation
 # --------------------------------------------------------------------------------------------
@@ -316,6 +336,7 @@ def derive(census_body: dict, authority: dict) -> dict:
 
     exposure = _body(authority["exposure"])
     exp_sites = exposure.get("sites") or {}
+    exposure_vocabulary = _exposure_vocabulary(exposure)
     reachable = sorted(sid for sid in census_ids
                        if (exp_sites.get(sid) or {}).get("e") in
                        schemas.EXTERNALLY_REACHABLE_EXPOSURE)
@@ -467,7 +488,15 @@ def derive(census_body: dict, authority: dict) -> dict:
     unclassified_set = {
         sid for sid in census_set if not (exp_sites.get(sid) or {}).get("e")
     }
-    not_reachable = sorted(census_set - reachable_set - unclassified_set)
+    invalid_exposure = sorted(
+        sid for sid in census_ids
+        if (exp_sites.get(sid) or {}).get("e")
+        and (exp_sites.get(sid) or {}).get("e") not in exposure_vocabulary
+    )
+    invalid_exposure_set = set(invalid_exposure)
+    not_reachable = sorted(
+        census_set - reachable_set - unclassified_set - invalid_exposure_set
+    )
     not_reachable_by_class = Counter(
         (exp_sites.get(sid) or {}).get("e") or EXPOSURE_UNCLASSIFIED for sid in not_reachable
     )
@@ -519,6 +548,23 @@ def derive(census_body: dict, authority: dict) -> dict:
             "evidence": [EXPOSURE_REL, CENSUS_REL],
             "site_count": len(unclassified_set),
         })
+    if invalid_exposure_set:
+        offending = sorted({(exp_sites.get(sid) or {}).get("e") for sid in invalid_exposure_set})
+        residuals.append({
+            "residual_id": "rx:" + hashlib.sha256(
+                f"{INVALID_EXPOSURE_RESIDUAL_CLASS}|exposure|invalid".encode("utf-8")
+            ).hexdigest()[:16],
+            "subject": "census sites whose 25.7 exposure class is not a committed exposure class",
+            "class": INVALID_EXPOSURE_RESIDUAL_CLASS,
+            "disposition": "open",
+            "detail": ("the site carries a nonempty 25.7 exposure class the exposure artefact "
+                       "does not declare, so it is neither proven reachable nor proven "
+                       "excluded; it is held out of both populations until the exposure "
+                       f"artefact classifies it with a committed class (seen: "
+                       f"{', '.join(offending[:4])})"),
+            "evidence": [EXPOSURE_REL, CENSUS_REL],
+            "site_count": len(invalid_exposure_set),
+        })
     for instrument, run_families in ((RUNTIME_INSTRUMENT, functional_families),
                                      (P1000_INSTRUMENT, drop_in_pass_families)):
         unjoined = sorted(fid for fid in run_families if fid not in fingerprinted_set)
@@ -562,6 +608,7 @@ def derive(census_body: dict, authority: dict) -> dict:
         "reachable_unobserved_by_exposure": dict(sorted(unobserved_by_class.items())),
         "sites_not_reachable": len(not_reachable),
         "sites_unclassified": len(unclassified_set),
+        "sites_invalid_exposure": len(invalid_exposure_set),
         "not_reachable_by_exposure": dict(sorted(not_reachable_by_class.items())),
         "measured_consumers": len(consumers),
         "consumers_runtime_observed": sum(1 for c in consumers.values() if c["runtime_observed"]),
@@ -792,6 +839,23 @@ def crosswalk_findings(body: dict, census_body: dict, authority: dict) -> list:
             f"{len(unclassified)} census site(s) carry no 25.7 exposure classification "
             f"(first: {', '.join(unclassified[:5])}); the exposure is recorded as "
             f"{EXPOSURE_UNCLASSIFIED!r} and must be classified before a coverage claim is made"
+        )
+
+    # 1c. A nonempty exposure class must be one the exposure artefact declares. An invalid
+    # class used to be read as a valid non-reachable class and folded into the excluded
+    # complement; it is now a typed finding and is held out of both reachable and excluded.
+    exposure_vocabulary = _exposure_vocabulary(_body(authority["exposure"]))
+    invalid_exposure = sorted(
+        sid for sid in census_ids
+        if (exp_sites.get(sid) or {}).get("e")
+        and (exp_sites.get(sid) or {}).get("e") not in exposure_vocabulary
+    )
+    if invalid_exposure:
+        problems.append(
+            f"{len(invalid_exposure)} census site(s) carry a 25.7 exposure class not in "
+            f"the exposure vocabulary (first: {', '.join(invalid_exposure[:5])}); the "
+            f"class is neither reachable nor excluded and must be classified before a "
+            f"coverage claim is made"
         )
 
     # 2. The unreduced universe is tied to 25.8's post-reduction count.
@@ -1138,6 +1202,26 @@ def self_test() -> int:
     if not control["specificity_holds"] or control["caught"] != control["seeded"]:
         failures.append(f"the sensitivity control is not honest: {control}")
 
+    # The bogus-exposure control: a nonempty exposure class outside the exposure vocabulary
+    # is a typed finding and lands in neither reachable nor excluded (the excluded complement
+    # used to absorb it as a valid non-reachable class).
+    bogus = _synth_authority()
+    bogus["exposure"]["body"]["sites"]["us-s4"]["e"] = "banana"
+    bogus_census = bogus["census"]
+    bogus_body = build_body(bogus_census, bogus)
+    bogus_problems = crosswalk_findings(bogus_body, bogus_census, bogus)
+    if not any("not in the exposure vocabulary" in p for p in bogus_problems):
+        failures.append("the bogus exposure class is not a typed finding")
+    bogus_d = derive(bogus_census, bogus)
+    if "us-s4" in bogus_d["reachable_set"]:
+        failures.append("the bogus exposure class entered the reachable set")
+    if "banana" in bogus_d["not_reachable_by_class"]:
+        failures.append("the bogus exposure class entered the excluded population")
+    if bogus_d["counts"]["sites_invalid_exposure"] != 1:
+        failures.append("the bogus exposure class is not its own invalid-exposure population")
+    if bogus_d["counts"]["sites_not_reachable"] != 2:
+        failures.append("the bogus exposure class was not removed from the excluded population")
+
     if failures:
         print("[ms-phase24-safety-coverage] self-test FAILED")
         for f in failures:
@@ -1146,9 +1230,11 @@ def self_test() -> int:
     print("[ms-phase24-safety-coverage] self-test ok: the guard admits it as metadata-only; the "
           "synthetic coverage body is clean (3 reachable sites, 2 observed, 1 reachable-unobserved, "
           "3 out_of_scope, 2 run families with 1 unjoined, an `evidence_missing`, an `out_of_scope` "
-          "and a `join_evidence_missing` residual); and all six seeded mutations (a dropped site, a "
+          "and a `join_evidence_missing` residual); all six seeded mutations (a dropped site, a "
           "coverage claim with no runtime evidence, an inverse view that disagrees, a typed count, a "
-          "coverage gap with no residual and a typed tool state) are caught with specificity holding")
+          "coverage gap with no residual and a typed tool state) are caught with specificity "
+          "holding; and a bogus exposure class is a typed finding held out of both reachable and "
+          "excluded")
     return 0
 
 

@@ -20,6 +20,7 @@ import io
 import json
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -243,6 +244,46 @@ class NegativeControls(unittest.TestCase):
         build["build_input_identity"]["manifest"] = "atlas-refresh/absent-manifest.json"
         self.assertIn(rs.RS_BUILD_INPUT_MISMATCH,
                       codes(run(real_publish(), build, real_baseline(), real_readme())))
+
+    def test_build_input_consistent_edit_to_manifest_and_receipt_is_not_caught(self) -> None:
+        """Open gap: the checker compares records, not the built inputs.
+
+        Changing the receipt's `build_input_identity.root` and the manifest's
+        `root` together still passes, because the two records continue to
+        agree.  `_check_build_input_identity` cannot recompute the manifest
+        root over the actual build inputs, so a consistent edit to both is
+        invisible to it.  That is exactly why manifest-root recomputation is
+        open; this test must not be read as asserting the edit is correct.
+        """
+        manifest_name = real_build()["build_input_identity"]["manifest"]
+        manifest = load(Path(manifest_name).name)
+        build = copy.deepcopy(real_build())
+        bogus_root = "b" * 64
+        manifest["root"] = bogus_root
+        build["build_input_identity"]["root"] = bogus_root
+
+        with tempfile.TemporaryDirectory() as tmp:
+            atlas = Path(tmp) / rs.ATLAS
+            atlas.mkdir(parents=True)
+            (atlas / Path(manifest_name).name).write_text(
+                json.dumps(manifest, sort_keys=True), encoding="utf-8"
+            )
+            findings = rs._check_build_input_identity(VERSION, build, Path(tmp))
+        self.assertEqual(findings, [])
+
+    def test_build_input_block_removed_is_not_caught(self) -> None:
+        """Open gap: an absent `build_input_identity` block currently passes.
+
+        `_check_build_input_identity` treats a missing block as "no claim" and
+        returns no finding, so a build receipt with the whole block deleted
+        passes.  That is an open gap, not a proof that the identity is
+        present; this test records the gap rather than silently asserting the
+        absence is correct.
+        """
+        build = copy.deepcopy(real_build())
+        del build["build_input_identity"]
+        findings = rs._check_build_input_identity(VERSION, build, ROOT)
+        self.assertEqual(findings, [])
 
 
 class SupersedeRule(unittest.TestCase):
