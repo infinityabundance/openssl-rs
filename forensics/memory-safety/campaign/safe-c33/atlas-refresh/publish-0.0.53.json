@@ -1,0 +1,44 @@
+{
+ "receipt": "publish-0.0.53",
+ "date": "2026-11-28",
+ "crate": "openssl-rs",
+ "version": "0.0.53",
+ "registry": "crates-io",
+ "status": "PREPARED",
+ "source_identity": {
+  "commit": "3b7aa6ca8c59af5e33b289d98d2d491dce6867a9",
+  "candidate_commit": "3b7aa6ca8c59af5e33b289d98d2d491dce6867a9",
+  "note": "PREPARED before upload. The release block in the embedded README names no commit and no checksum, so the upload cannot falsify it; post-upload facts belong to this receipt. The install-tree identity is atlas-refresh/build-0.0.53.json.",
+  "tag": "v0.0.53"
+ },
+ "packaging": {
+  "status": "PREPARED",
+  "note": "The crate has not been uploaded. File count, compressed size and sha256 are recorded after the upload by forensics/tools/verify_release_payloads.py."
+ },
+ "artefacts": {
+  "note": "Install-tree hashes from atlas-refresh/build-0.0.53.json; the crate ships no binaries."
+ },
+ "evidence_position": {
+  "closure": "Not re-measured at 0.0.53. The downstream corpus was re-measured at 4d93c937 and the library suite at 4d93c937; this receipt binds packaging identity only.",
+  "safe_compatible": "0 of the 33 admitted cohort families carry a SAFE_COMPATIBLE graduation. `openssh` is the one risk-accepted family (ETP-T15, 2026-11-23); risk acceptance is not a graduation.",
+  "boundary_seal": "BOUNDARY and SEAL gates remain NOT_RUN for the S16-S61 cluster. Preparing a release discharges nothing."
+ },
+ "instruments_not_run_at_this_identity": [
+  "both consumer closures (not re-measured at 0.0.53)",
+  "ASan, TSan, dudect, authority differential, full forensic regeneration",
+  "independent review of the release itself",
+  "crates.io upload and download-checksum verification (not run; no upload performed)"
+ ],
+ "release_process": {
+  "merge": "Not yet performed.",
+  "tag": "Not yet created.",
+  "upload": "Not yet performed.",
+  "disclosure": "Written PREPARED. Every field that describes a post-upload event says so."
+ },
+ "non_claims": [
+  "This is not a verification event, a graduation, or a compatibility claim.",
+  "The crate ships source and documentation only; no shared object is distributed.",
+  "Publishing discharges no obligation and does not advance any mechanism to SAFETY_DISCHARGED.",
+  "The checksum and file count, once recorded, describe what the registry served; they are not evidence that the crate contents were audited."
+ ]
+}

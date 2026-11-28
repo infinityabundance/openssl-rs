@@ -30,10 +30,29 @@ sys.path.insert(0, str(TOOLS))
 import release_state as rs  # noqa: E402
 
 ATLAS = ROOT / "forensics/memory-safety/campaign/safe-c33/atlas-refresh"
-# The tests must describe the newest release, not a pinned one: the baseline is a
-# single current record, and `check_root` applies it only to the newest version.
-# Pinning a version made these tests stale the moment the next release shipped.
-VERSION = rs.versions(ROOT)[-1]
+
+
+def _newest_published() -> str:
+    """The newest receipt that is actually PUBLISHED, not merely prepared.
+
+    A release in progress adds a PREPARED receipt that has no registry block yet;
+    the controls that assert on a published payload must use the newest published
+    one, or the positive control tests a document that is not making a claim.
+    """
+    for version in reversed(rs.versions(ROOT)):
+        document = json.loads(
+            (ATLAS / f"publish-{version}.json").read_text(encoding="utf-8")
+        )
+        if str(document.get("status", "")).upper() == "PUBLISHED":
+            return version
+    raise RuntimeError("no published receipt to test against")
+
+
+# The tests must describe the newest *published* release, not a pinned one: the
+# baseline is a single current record, and `check_root` applies it only to the
+# newest version.  Pinning a version made these tests stale the moment the next
+# release shipped.
+VERSION = _newest_published()
 
 
 def load(name: str) -> dict:

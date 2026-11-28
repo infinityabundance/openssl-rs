@@ -1,0 +1,112 @@
+{
+ "receipt": "build-0.0.53",
+ "kind": "candidate-install-build",
+ "recorded_utc": "2026-11-28",
+ "crate": "openssl-rs",
+ "version": "0.0.53",
+ "status": "PREPARED",
+ "purpose": "Install-tree identity for the 0.0.52 candidate, rebuilt at HEAD 4d93c937 so a downstream corpus measurement (PFP-78) runs against a single labelled artifact at the exact commit it measures, instead of the stale install tree that predated HEAD. It is PREPARED, not RELEASED: no upload is performed and no release commit, tag or release-tree equivalence is claimed.",
+ "source_identity": {
+  "candidate_branch": "staging",
+  "measured_source_commit": "4d93c937d5f153a1560e9a7d2a3fec9215143508",
+  "measured_source_commit_subject": "PFP-78 (partial): reconnaissance and a fail-closed feasibility record",
+  "build_ran_at_head": "4d93c937d5f153a1560e9a7d2a3fec9215143508",
+  "measured_source_commit_note": "The build and every measurement ran against a clean working tree at HEAD (git status --porcelain empty). No uncommitted changes and no version bump accompany this receipt: the tree IS commit 4d93c937 alone, so the source-tree digest below binds the exact bytes that were measured and built.",
+  "measured_source_tree_digest": "6b1b03255ac69f7b83a15cc89c29ba3dfdfd3a0a772af6077a182a458df0d98f",
+  "build_source_tree_digest": "6b1b03255ac69f7b83a15cc89c29ba3dfdfd3a0a772af6077a182a458df0d98f",
+  "build_source_tree_digest_rule": "sha256 over canonical JSON of sorted [relpath, size, sha256] for src/, Cargo.toml, Cargo.lock, build.rs (forensics/tools/phase7_courts.py::_source_tree_digest)",
+  "working_tree_at_build": "clean (git status --porcelain empty at HEAD 4d93c937)"
+ },
+ "build": {
+  "recipe": "bash forensics/tools/build_phase2.sh",
+  "court_container": "openssl-rs-court",
+  "court_image": "openssl-rs-court:1",
+  "court_memory_cap": "4g",
+  "court_memory_swap": "4g",
+  "cargo_build_jobs": 2,
+  "exit_status": 0,
+  "completed_utc": "2026-11-28T16:27:26Z",
+  "toolchain": {
+   "rustc": "1.98.1 (48a229cea 2026-09-01)",
+   "cargo": "1.98.1 (797e8a9bc 2026-08-05)",
+   "cc": "cc (Debian 12.2.0-14+deb12u1) 12.2.0",
+   "python": "3.11.2",
+   "authority": "openssl-3.6.4-production"
+  },
+  "phase2_courts": {
+   "receipt": "artifacts/phase2/COURTS.json",
+   "all_pass": true,
+   "courts": 11,
+   "passed": 11
+  },
+  "rebuilt_for_this_release": true,
+  "why_rebuilt": "the install tree previously on disk predated HEAD by 51 minutes; this receipt binds the exact-HEAD artifact bytes so a downstream corpus measurement (PFP-78) runs against a single labelled candidate."
+ },
+ "artefacts": {
+  "libcrypto.so.3": {
+   "path": "artifacts/phase2/install/lib/libcrypto.so.3",
+   "sha256": "6188dbdcdcb6d6883a258d53347a9615ca37954d15e808f00cdc5a11269dad52",
+   "size": 17181008,
+   "soname": "libcrypto.so.3",
+   "needed": [
+    "libgcc_s.so.1",
+    "libc.so.6",
+    "ld-linux-x86-64.so.2"
+   ],
+   "runpath": null,
+   "dynamic_defined_symbols": 5906
+  },
+  "libssl.so.3": {
+   "path": "artifacts/phase2/install/lib/libssl.so.3",
+   "sha256": "b98a8ef11b072f91d1de0c555fde6d407085569552ddcfbac64e9c13f23ecf1f",
+   "size": 16894080,
+   "soname": "libssl.so.3",
+   "needed": [
+    "libcrypto.so.3",
+    "libgcc_s.so.1",
+    "libc.so.6",
+    "ld-linux-x86-64.so.2"
+   ],
+   "runpath": null,
+   "dynamic_defined_symbols": 608
+  },
+  "legacy.so": {
+   "path": "artifacts/phase2/install/lib/ossl-modules/legacy.so",
+   "sha256": "cd7490c2e324658b9f480b633ee7b5a943a0c010ce65307eb0aa8c6c9d3bdaaf",
+   "size": 16856984,
+   "runpath": "$ORIGIN/.."
+  },
+  "openssl": {
+   "path": "artifacts/phase2/install/bin/openssl",
+   "sha256": "0f9acc5caecbb56df3dd9934bbe8ce75d426b8af76aa2f8dc522d946ea7bc050",
+   "size": 12686528
+  }
+ },
+ "crate_package": {
+  "status": "PREPARED",
+  "note": "The registry payload is recorded in atlas-refresh/publish-0.0.53.json; no upload has been performed, so this receipt claims no served file count or checksum.",
+  "recipe": "cargo package --no-verify"
+ },
+ "evidence_carried_forward": {
+  "closure": "the applied closure is not re-measured at this candidate; this receipt binds build identity only.",
+  "closure_not_re_measured": true,
+  "why": "re-running the safety closure is a deliberate verification activity, not part of packaging.",
+  "safe_compatible": "not adjudicated by this receipt; the campaign counter records 0/33 SAFE_COMPATIBLE with 1 risk-accepted family (openssh), and no family is graduated here.",
+  "mechanism_discharges": "none claimed here; the ledger at measured_source_commit is the authority."
+ },
+ "non_claims": [
+  "No obligation is discharged by this receipt, and none is discharged by rebuilding.",
+  "The closure and downstream evidence are not re-measured at 0.0.52.",
+  "Passing the Phase 2 courts is an ABI/install-layout result, not a safety or cryptographic result.",
+  "The dynamic export counts are unchanged (libcrypto 5906, libssl 608); the artefact bytes differ from the prior 0.0.52 build because the source at HEAD differs, which is not a regression and not a safety result.",
+  "The recorded source identity is HEAD 4d93c937; no release commit, tag or upload is claimed for 0.0.52."
+ ],
+ "build_input_identity": {
+  "manifest": "atlas-refresh/build-inputs-0.0.52-release.json",
+  "root": "f7d24e3971ac8fe2246f1ffa44d70b36870a689d750e393bb506143074598cba",
+  "input_count": 908,
+  "profile": "release",
+  "note": "Derived by forensics/tools/build_identity.py from cargo's dep-info and the build script's rerun-if-changed declarations at this build.  The root is a content identity over every input the build declared; a source change moves it.  It is a pre-filter in front of the reproducible DSO digest, not a substitute."
+ },
+ "release_note": "The install tree was built at 4d93c937; the 0.0.53 crate changes version and documentation only, so the DSO digests here describe that build and are not rebuilt by the version bump."
+}

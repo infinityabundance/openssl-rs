@@ -431,6 +431,12 @@ _UPLOAD_NOT_RUN = re.compile(
     r"|\bno\s+upload\b[^.;]{0,20}?\b(?:performed|occurred|run|done)\b",
     re.IGNORECASE,
 )
+# The event's *key* already names it, so a value that negates the event ("Not yet
+# performed", "nothing was uploaded") must count as not-run even when the value
+# does not repeat the word "upload".  A bare "not" is enough: every positive
+# form the receipts use ("cargo publish succeeded", "the registry served the
+# payload") is written without it.
+_NEGATED = re.compile(r"\b(?:not|never|no|nothing|pending|unrun)\b", re.IGNORECASE)
 _REGISTRY_NOT_RUN = re.compile(
     r"\b(?:registry|download|checksum)\b[^.;]{0,50}?"
     r"\b(?:not[ _]run|PENDING|not\s+performed|not\s+verified)\b",
@@ -467,7 +473,7 @@ def evidenced_lifecycle(publish: dict) -> str:
 
     # TAGGED: a tag is named.  Older receipts carry it on the source identity.
     tag = _as_text(process.get("tag")) or _as_text(source.get("tag"))
-    if tag.strip() and not _NOT_RUN.search(tag):
+    if tag.strip() and not _NOT_RUN.search(tag) and not _NEGATED.search(tag):
         state = "TAGGED"
 
     # UPLOADED: the registry records the version, or the receipt records an
@@ -477,7 +483,11 @@ def evidenced_lifecycle(publish: dict) -> str:
     uploaded = bool(verification.get("published_at")) or _is_hex64(
         verification.get("checksum")
     ) or _is_hex64(packaging.get("crate_sha256"))
-    if (upload and not _UPLOAD_NOT_RUN.search(upload)) or uploaded:
+    if (
+        upload
+        and not _UPLOAD_NOT_RUN.search(upload)
+        and not _NEGATED.search(upload)
+    ) or uploaded:
         state = "UPLOADED"
 
     # VERIFIED: a registry checksum and a downloaded payload that was re-hashed
