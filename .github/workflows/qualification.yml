@@ -44,6 +44,11 @@ on:
         description: "Optional human label for this qualification run"
         required: false
         type: string
+      baseline:
+        description: "Pinned regression-baseline commit (must not be the candidate)"
+        required: false
+        type: string
+        default: "5e265b0a31c23b1c7eb40f0669928994d027456a"
   push:
     tags:
       - "qualif-*"
@@ -63,7 +68,7 @@ jobs:
   lint:
     # The same hard gate as `ci.yml`'s `lint` job: clippy enforces the
     # `undocumented_unsafe_blocks` / `missing_safety_doc` deny policy.
-    name: qualification: lints (clippy)
+    name: "qualification: lints (clippy)"
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -72,12 +77,26 @@ jobs:
           ref: ${{ inputs.commit || github.sha }}
 
       - name: Resolve and record the qualified commit
+        env:
+          COMMIT: ${{ inputs.commit || github.sha }}
+          QUALIFICATION_LABEL: ${{ inputs.label }}
         run: |
           set -euo pipefail
+          case "$COMMIT" in
+            [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
+            *)
+              echo "::error::commit must be a full 40-hex SHA, got: $COMMIT"
+              exit 1
+              ;;
+          esac
           resolved="$(git rev-parse HEAD)"
+          if [ "$resolved" != "$COMMIT" ]; then
+            echo "::error::checked-out commit $resolved does not match requested commit $COMMIT"
+            exit 1
+          fi
           echo "qualified commit: ${resolved}"
-          if [ -n "${{ inputs.label }}" ]; then
-            echo "qualification label: ${{ inputs.label }}"
+          if [ -n "${QUALIFICATION_LABEL:-}" ]; then
+            echo "qualification label: ${QUALIFICATION_LABEL}"
           fi
           echo "qualified commit: \`${resolved}\`" >> "$GITHUB_STEP_SUMMARY"
 
@@ -91,7 +110,7 @@ jobs:
 
   adversarial:
     # Negative-control probes, one process per probe, verbatim from ci.yml.
-    name: qualification: adversarial probes
+    name: "qualification: adversarial probes"
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -100,12 +119,26 @@ jobs:
           ref: ${{ inputs.commit || github.sha }}
 
       - name: Resolve and record the qualified commit
+        env:
+          COMMIT: ${{ inputs.commit || github.sha }}
+          QUALIFICATION_LABEL: ${{ inputs.label }}
         run: |
           set -euo pipefail
+          case "$COMMIT" in
+            [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
+            *)
+              echo "::error::commit must be a full 40-hex SHA, got: $COMMIT"
+              exit 1
+              ;;
+          esac
           resolved="$(git rev-parse HEAD)"
+          if [ "$resolved" != "$COMMIT" ]; then
+            echo "::error::checked-out commit $resolved does not match requested commit $COMMIT"
+            exit 1
+          fi
           echo "qualified commit: ${resolved}"
-          if [ -n "${{ inputs.label }}" ]; then
-            echo "qualification label: ${{ inputs.label }}"
+          if [ -n "${QUALIFICATION_LABEL:-}" ]; then
+            echo "qualification label: ${QUALIFICATION_LABEL}"
           fi
           echo "qualified commit: \`${resolved}\`" >> "$GITHUB_STEP_SUMMARY"
 
@@ -116,7 +149,7 @@ jobs:
         run: bash scripts/adv-probe.sh
 
   static:
-    name: qualification: static gates
+    name: "qualification: static gates"
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -128,12 +161,26 @@ jobs:
           fetch-depth: 0
 
       - name: Resolve and record the qualified commit
+        env:
+          COMMIT: ${{ inputs.commit || github.sha }}
+          QUALIFICATION_LABEL: ${{ inputs.label }}
         run: |
           set -euo pipefail
+          case "$COMMIT" in
+            [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
+            *)
+              echo "::error::commit must be a full 40-hex SHA, got: $COMMIT"
+              exit 1
+              ;;
+          esac
           resolved="$(git rev-parse HEAD)"
+          if [ "$resolved" != "$COMMIT" ]; then
+            echo "::error::checked-out commit $resolved does not match requested commit $COMMIT"
+            exit 1
+          fi
           echo "qualified commit: ${resolved}"
-          if [ -n "${{ inputs.label }}" ]; then
-            echo "qualification label: ${{ inputs.label }}"
+          if [ -n "${QUALIFICATION_LABEL:-}" ]; then
+            echo "qualification label: ${QUALIFICATION_LABEL}"
           fi
           echo "qualified commit: \`${resolved}\`" >> "$GITHUB_STEP_SUMMARY"
 
@@ -250,27 +297,51 @@ jobs:
       - name: Evidence portability (no host binutils)
         run: python3 forensics/tools/check_evidence_portability.py
 
+      # Earned-trust instruments (AGENTS.md §23 / docs/RELEASE_GATES.md §10):
+      # the release-admission gate's component checkers run here so they are
+      # never skipped by omission. The full admission gate itself
+      # (`release_gate.py --candidate ... --package ...`) is NOT run here: it
+      # requires the ETP-6 package and the qualified court venue
+      # (docs/RELEASE_GATES.md: "The gate is run in the qualified court venue";
+      # "Known gap: no automatic enforcement"), so its CI form is the documented
+      # `--self-test`, which proves the gate refuses each failure class without
+      # asserting against the current evidence state.
+      - name: "Earned trust: documentation consistency"
+        run: python3 forensics/tools/docs_consistency.py
+
+      - name: "Earned trust: release-state verifier"
+        run: python3 forensics/tools/release_state.py
+
+      - name: "Earned trust: kernel verification register"
+        run: python3 forensics/tools/kernel_verification.py check
+
+      - name: "Earned trust: release-admission gate self-test"
+        run: python3 forensics/tools/release_gate.py --self-test
+
+      # Network-bound: re-downloads every published payload from crates.io, so
+      # it runs only in the qualification lane, never on an ordinary push.
+      - name: Verify release payloads against the registry (network)
+        run: python3 forensics/tools/verify_release_payloads.py --check
+
       - name: Resolve trusted baseline ref
         id: baseline
+        env:
+          BASELINE_INPUT: ${{ inputs.baseline }}
         run: |
           set -eu
-          if [ -n "${GITHUB_BASE_REF:-}" ]; then
-            git fetch --no-tags origin "${GITHUB_BASE_REF}"
-            REF="$(git merge-base HEAD FETCH_HEAD)"
-          else
-            BEFORE="${{ github.event.before }}"
-            if [ -n "$BEFORE" ] && \
-               [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && \
-               git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
-              REF="$BEFORE"
-            else
-              git fetch --no-tags origin "${GITHUB_REF_NAME}"
-              REF="$(git merge-base HEAD FETCH_HEAD)"
-            fi
+          BASELINE="${BASELINE_INPUT:-5e265b0a31c23b1c7eb40f0669928994d027456a}"
+          git fetch --no-tags origin "$BASELINE"
+          if ! git cat-file -e "${BASELINE}^{commit}" 2>/dev/null; then
+            echo "::error::trusted baseline not found: $BASELINE"
+            exit 1
           fi
-          echo "ref=$REF" >> "$GITHUB_OUTPUT"
-          echo "trusted baseline ref: $REF"
-          git --no-pager log -1 --oneline "$REF"
+          if [ "$(git rev-parse "$BASELINE")" = "$(git rev-parse HEAD)" ]; then
+            echo "::error::trusted baseline must not be the candidate itself: $BASELINE"
+            exit 1
+          fi
+          echo "ref=$BASELINE" >> "$GITHUB_OUTPUT"
+          echo "trusted baseline ref: $BASELINE"
+          git --no-pager log -1 --oneline "$BASELINE"
 
       - name: Regression guard
         run: |
@@ -280,7 +351,7 @@ jobs:
             --allow-missing-baseline
 
   courts:
-    name: qualification: courts
+    name: "qualification: courts"
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -290,12 +361,26 @@ jobs:
           fetch-depth: 0
 
       - name: Resolve and record the qualified commit
+        env:
+          COMMIT: ${{ inputs.commit || github.sha }}
+          QUALIFICATION_LABEL: ${{ inputs.label }}
         run: |
           set -euo pipefail
+          case "$COMMIT" in
+            [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
+            *)
+              echo "::error::commit must be a full 40-hex SHA, got: $COMMIT"
+              exit 1
+              ;;
+          esac
           resolved="$(git rev-parse HEAD)"
+          if [ "$resolved" != "$COMMIT" ]; then
+            echo "::error::checked-out commit $resolved does not match requested commit $COMMIT"
+            exit 1
+          fi
           echo "qualified commit: ${resolved}"
-          if [ -n "${{ inputs.label }}" ]; then
-            echo "qualification label: ${{ inputs.label }}"
+          if [ -n "${QUALIFICATION_LABEL:-}" ]; then
+            echo "qualification label: ${QUALIFICATION_LABEL}"
           fi
           echo "qualified commit: \`${resolved}\`" >> "$GITHUB_STEP_SUMMARY"
 
@@ -348,24 +433,22 @@ jobs:
 
       - name: Resolve trusted baseline ref
         id: baseline
+        env:
+          BASELINE_INPUT: ${{ inputs.baseline }}
         run: |
           set -eu
-          if [ -n "${GITHUB_BASE_REF:-}" ]; then
-            git fetch --no-tags origin "${GITHUB_BASE_REF}"
-            REF="$(git merge-base HEAD FETCH_HEAD)"
-          else
-            BEFORE="${{ github.event.before }}"
-            if [ -n "$BEFORE" ] && \
-               [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && \
-               git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
-              REF="$BEFORE"
-            else
-              git fetch --no-tags origin "${GITHUB_REF_NAME}"
-              REF="$(git merge-base HEAD FETCH_HEAD)"
-            fi
+          BASELINE="${BASELINE_INPUT:-5e265b0a31c23b1c7eb40f0669928994d027456a}"
+          git fetch --no-tags origin "$BASELINE"
+          if ! git cat-file -e "${BASELINE}^{commit}" 2>/dev/null; then
+            echo "::error::trusted baseline not found: $BASELINE"
+            exit 1
           fi
-          echo "ref=$REF" >> "$GITHUB_OUTPUT"
-          echo "trusted baseline ref: $REF"
+          if [ "$(git rev-parse "$BASELINE")" = "$(git rev-parse HEAD)" ]; then
+            echo "::error::trusted baseline must not be the candidate itself: $BASELINE"
+            exit 1
+          fi
+          echo "ref=$BASELINE" >> "$GITHUB_OUTPUT"
+          echo "trusted baseline ref: $BASELINE"
 
       - name: Extract the trusted baseline
         run: |

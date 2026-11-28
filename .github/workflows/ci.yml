@@ -382,6 +382,26 @@ jobs:
           || github.event_name == 'workflow_dispatch'
         run: python3 forensics/tools/check_evidence_portability.py
 
+      # Earned-trust receipt checker and four-state release verifier. These run
+      # here (main / pull_request / workflow_dispatch) rather than only in the
+      # qualification lane, so they are not skipped when nobody remembers.
+      # `verify_release_payloads.py` is intentionally absent: it re-downloads
+      # every published payload from crates.io, so it is network-bound and lives
+      # only in the qualification lane (`.github/workflows/qualification.yml`).
+      - name: Documentation consistency (earned-trust receipt checker)
+        if: >-
+          github.ref == 'refs/heads/main'
+          || github.event_name == 'pull_request'
+          || github.event_name == 'workflow_dispatch'
+        run: python3 forensics/tools/docs_consistency.py
+
+      - name: Release-state verifier (four-state lifecycle)
+        if: >-
+          github.ref == 'refs/heads/main'
+          || github.event_name == 'pull_request'
+          || github.event_name == 'workflow_dispatch'
+        run: python3 forensics/tools/release_state.py
+
       - name: Resolve trusted baseline ref
         if: >-
           github.ref == 'refs/heads/main'
