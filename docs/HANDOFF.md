@@ -1,0 +1,101 @@
+# Handoff — next session
+
+Start here. Read `AGENTS.md`, then this file, then the queued rows in
+`docs/PERFORMANCE-FRONTIER-TODO.md`. Keep the orchestrator to `git commit` and
+`git push`; do the work in one subagent at a time, and give the subagent
+**paths**, never file contents — pasting the atlas or a receipt into a prompt is
+what exhausted the session context and made dispatch fail.
+
+## Identity
+
+| | |
+|---|---|
+| `staging` HEAD | `c51ea3d4` (this commit) |
+| `main` | promoted to the same tree at release points only |
+| published crate | `0.0.53`, tag `v0.0.53` -> `f8e74954` (the packaged commit) |
+| candidate install tree | built at `4d93c937`, `libcrypto.so.3` `6188dbdc…` |
+| corpus measurement ran at | `123417ee` |
+
+These are four different objects. They are recorded separately in
+`evidence/performance-frontier/campaigns/PFP-78/identity.json`; do not collapse
+them into one "current identity".
+
+## The finding that matters
+
+The fresh corpus run (`forensics/downstream/runtime-functional-atlas.json`) put
+the candidate at **142 / 143** of what the authority passes on this venue,
+`candidate_identity_match=true`, zero rows carried forward. The authority fell
+from 209 to 143 in the same run, and 58 of 67 shared load failures have
+byte-identical reasons across both subjects. **Nothing in openssl-rs regressed;
+the earlier 207 was not reproducible here, for OpenSSL either.** The honest
+number to show a maintainer is the relative one: `142 / 143` families, with one
+authority-only asymmetry (`xilinx-bootgen`).
+
+Until `PFP-101` is fixed, every absolute corpus count will drift with the
+machine. Treat a corpus number without a stated environment as unmeasured.
+
+## Open STOPs / obligations
+
+| id | state | what blocks it |
+|---|---|---|
+| PFP-101 | PARTIAL | 28 harness-compile families need `-dev` packages in the court image (`docker/` is infrastructure scope, not edited); 35 rows record "rebuilt tree holds no program" at the load stage, so a build outcome is being reported as a load failure |
+| PFP-96 | PARTIAL | the callback gate fails on GitHub but exits 0 locally with the same closure; compare the runner's closure bytes, source head and manifest against the local ones |
+| PFP-102 | TODO | `RS_BUILD_INPUT_MISMATCH` compares receipt to manifest; a consistent edit to both passes and the root is not recomputed. Needs recomputation plus a configuration root |
+| PFP-99 | PARTIAL | the manifest block is optional; the candidate DSO digest is not verified against the build receipt |
+| PFP-98 | PARTIAL | Kani runs (`0.68.0`, CBMC 6.11); Lemma 1 committed, `NOT_RUN` because `available` was 21 GiB against a 24 GiB floor. Five lemmas remain |
+| PFP-97 | PARTIAL | 19,445 census sites have no 25.7 exposure classification; reconcile against the census delta before classifying any |
+| PFP-80/81 | TODO | 0/33 `SAFE_COMPATIBLE`; S57 data-race freedom not established |
+| PFP-88 | TODO | promotion still needs branch protection lifted |
+| PFP-94/95/92 | TODO | prose figures, binary retention, detached attestations |
+
+## Order I would work in
+
+1. **PFP-88** — make `staging → main` a checked fast-forward with nothing lifted.
+   You have a fast-forward today, so the blocking rule is almost certainly the
+   pull-request requirement, not the status checks. A ruleset with a bypass for
+   the release identity, or dropping the PR requirement for `main`, is the fix.
+   This removes the only step that still needs an administrator.
+2. **PFP-101** — image packages and the build/load classification, then
+   re-measure with `--output`. This decides whether any corpus number means
+   anything.
+3. **PFP-96** — the remote-only callback failure. Fetch the runner log and diff
+   its inputs against a local run at the same SHA.
+4. **PFP-98** — run Lemma 1 when `available >= 24 GiB`, then Lemma 2 onward.
+5. **PFP-97** — reconcile the 19,445; then **PFP-80/81**.
+
+## Running things
+
+Memory rule is a hard stop: `free -g`, require `available >= 24 GiB` **and**
+`Swap free >= 16 GiB`; one heavy command at a time; court cap
+`min(4g, available - 8g)` with a 2g floor. A run that OOMs is evidence, not noise.
+
+Kani (already installed in the scratch venue, not in the repo):
+
+```
+export KANI_HOME=/tmp/kani-dl/kani-0.68.0
+export LD_LIBRARY_PATH=$KANI_HOME/lib:$KANI_HOME/lib/rustlib/x86_64-unknown-linux-gnu/lib:$HOME/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib
+export PATH=$KANI_HOME/bin:$PATH
+cargo kani --lib --harness mont_n0_negates_the_inverse
+```
+
+Corpus, without touching the committed atlas:
+
+```
+python3 forensics/tools/downstream_runtime.py --measure --only fam1,fam2 --output /tmp/atlas.json
+```
+
+## Local gate
+
+`python3 forensics/tools/render_docs.py --check`, `release_state.py`,
+`docs_consistency.py`, `verify_release_payloads.py --check`, and the named
+modules under `forensics/tools/tests/` (do not run full discovery). Library:
+`cargo test --lib -- --test-threads=4` in the court.
+
+## Do not
+
+- Do not read or modify `AGENTS.md`.
+- Do not publish `0.0.54` as another development checkpoint. The reviewer's
+  position is that the next release should earn promotion through the completed
+  qualification lane (`PFP-91`), not merely increment the version.
+- Do not rewrite `main`'s history to save space (`PFP-95` records the 493
+  committed builds; migrate future artefacts, keep the past).
