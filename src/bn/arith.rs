@@ -5562,3 +5562,23 @@ mod kani_proofs {
         assert_eq!(r_r_mod, prod_mod, "r * 2^256 ≡ a * b (mod m)");
     }
 }
+
+/// PFP-53 Lemma 1 — the Montgomery inverse constant.
+///
+/// `mont_n0` returns `-m0^-1 (mod 2^64)` for odd `m0`, which the CIOS reduction
+/// relies on so that the low limb cancels exactly.  Stated as a wrapping
+/// congruence it needs no modulus, no division and no loop over limbs, so CBMC
+/// has a tractable query: for every odd 64-bit `m0`, `m0 * n0 == -1 (mod 2^64)`.
+///
+/// Compiled only under `cfg(kani)`.  A pass covers the source compiled by Kani's
+/// rustc, not the shipped DSO digest.
+#[cfg(kani)]
+mod kani_proofs_lemma1 {
+    #[kani::proof]
+    fn mont_n0_negates_the_inverse() {
+        let m0: u64 = kani::any();
+        kani::assume(m0 & 1 == 1);
+        let n0 = super::mont_n0(m0);
+        assert_eq!(m0.wrapping_mul(n0), u64::MAX);
+    }
+}

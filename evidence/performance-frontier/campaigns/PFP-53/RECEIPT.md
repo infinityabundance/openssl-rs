@@ -130,3 +130,31 @@ cargo kani --harness cios4_equiv_full_width
 * `bin/kani-compiler --version` fails: `librustc_driver-59857489213b2a36.so: cannot open shared object file`. The bundle's `rust-toolchain-version` is `nightly-2026-08-21-x86_64-unknown-linux-gnu`, which is not installed on this venue.
 * **No proof was attempted.** The harness remains unrun; the register remains `NO_PROOF`.
 * Next: install the pinned nightly and decompose the harness into the six lemmas. The current oracle performs a fixed 256-iteration binary long division over symbolic limbs, which is expected to be intractable as a single CBMC query -- a negative expectation that is recorded here as a hypothesis, not a result.
+
+## Instrument now runs (2026-11-28, later)
+
+* Installed the pinned toolchain the bundle needs: `rustup toolchain install nightly-2026-08-21 --profile minimal` -> `rustc 1.100.0-nightly (8925ea358 2026-08-20)`.
+* Its `lib/librustc_driver-59857489213b2a36.so` has the exact hash the bundle expects, so `kani-compiler` loads with `LD_LIBRARY_PATH` extended by that toolchain's `lib`.
+* `cargo kani --version` -> `Kani Rust Verifier 0.68.0 (cargo plugin)`, `CBMC 6.11.0`.
+
+## Lemma 1 committed, not executed
+
+`src/bn/arith.rs` gains `cfg(kani) mod kani_proofs_lemma1` with
+`mont_n0_negates_the_inverse`: for every odd `m0`, `m0.wrapping_mul(mont_n0(m0)) == u64::MAX`,
+i.e. `n0 = -m0^-1 (mod 2^64)`. It states a wrapping congruence, so there is no division
+and no limb loop; it is the tractable shape the monolith is not.
+
+**Execution refused by the memory gate, not by the tool.** At the moment of the attempt
+`free -g` reported `available 21 GiB`, `Swap free 22 GiB`; the hard rule requires
+`available >= 24 GiB`. No compile was started, so this is `NOT_RUN`, not a failure.
+
+To run it when the gate is met:
+
+```
+export KANI_HOME=/tmp/kani-dl/kani-0.68.0
+export LD_LIBRARY_PATH=$KANI_HOME/lib:$KANI_HOME/lib/rustlib/x86_64-unknown-linux-gnu/lib:$HOME/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib
+export PATH=$KANI_HOME/bin:$PATH
+cargo kani --lib --harness mont_n0_negates_the_inverse
+```
+
+A pass covers the source compiled by Kani's rustc, not the shipped DSO digest.
