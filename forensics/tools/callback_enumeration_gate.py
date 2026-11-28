@@ -45,6 +45,7 @@ import re
 import subprocess
 import sys
 from collections import Counter, defaultdict
+from typing import NamedTuple
 
 SLOT_FIELDS = ("i2s", "s2i", "i2v", "v2i", "i2r", "r2i")
 AUX_SLOT_FIELDS = ("it", "ext_free", "d2i", "i2d", "ext_new")
@@ -1625,16 +1626,86 @@ def git_head(root: str) -> str | None:
         return None
 
 
-def src_tree_unchanged(root: str, base_commit: str | None) -> bool | None:
-    if not base_commit:
-        return None
+SOURCE_UNCHANGED = "SOURCE_UNCHANGED"
+SOURCE_CHANGED = "SOURCE_CHANGED"
+SOURCE_UNAVAILABLE = "SOURCE_UNAVAILABLE"
+SOURCE_COMPARISON_FAILED = "SOURCE_COMPARISON_FAILED"
+
+SOURCE_DRIFT_MESSAGE = {
+    SOURCE_UNCHANGED: "source tree matches inventory source head",
+    SOURCE_CHANGED: "source tree changed vs inventory source head",
+    SOURCE_UNAVAILABLE: (
+        "cannot resolve inventory source head: git cat-file -e "
+        "<base>^{commit} failed"),
+    SOURCE_COMPARISON_FAILED: (
+        "cannot compare source tree vs inventory source head: git comparison "
+        "failed"),
+}
+
+
+class SourceDrift(NamedTuple):
+    verdict: str
+    base_commit: str | None
+    git_exit_code: int | None
+    stderr: str
+
+
+def _git_run(root: str, args: list[str]) -> tuple[int | None, str]:
     try:
         out = subprocess.run(
-            ["git", "-C", root, "diff", "--quiet", base_commit, "--", "src"],
-            capture_output=True)
-        return out.returncode == 0
-    except Exception:
-        return None
+            ["git", "-C", root, *args], capture_output=True, text=True)
+        return out.returncode, out.stderr
+    except Exception as exc:
+        return None, f"git could not start: {exc}"
+
+
+def src_tree_status(root: str, base_commit: str | None) -> SourceDrift:
+    """Classify ``src/`` against ``base_commit`` without collapsing outcomes.
+
+    * ``SOURCE_UNCHANGED`` — the base resolves and ``src/`` is identical
+      (``git diff --quiet`` exit 0).
+    * ``SOURCE_CHANGED`` — the base resolves and ``src/`` differs
+      (``git diff --quiet`` exit 1).
+    * ``SOURCE_UNAVAILABLE`` — the base is absent/empty, or
+      ``git cat-file -e <base>^{commit}`` fails, so the base cannot be
+      resolved at all.
+    * ``SOURCE_COMPARISON_FAILED`` — ``git`` could not be started, the root is
+      not a git work tree, or the comparison exited with a code other than
+      0/1.
+
+    ``SOURCE_UNAVAILABLE`` and ``SOURCE_COMPARISON_FAILED`` are deliberately
+    distinct from both ``SOURCE_UNCHANGED`` and ``SOURCE_CHANGED``: neither
+    claims to know whether ``src/`` matches, because no comparison was made.
+    """
+    if not base_commit:
+        return SourceDrift(
+            SOURCE_UNAVAILABLE, base_commit, None,
+            "inventory_source_head is absent or empty")
+
+    # A directory that is not a git work tree cannot be compared at all; that
+    # is a comparison failure, not "base unavailable".
+    rc, err = _git_run(root, ["rev-parse", "--git-dir"])
+    if rc is None:
+        return SourceDrift(SOURCE_COMPARISON_FAILED, base_commit, None, err)
+    if rc != 0:
+        return SourceDrift(
+            SOURCE_COMPARISON_FAILED, base_commit, rc,
+            err.strip() or "not a git repository")
+
+    rc, err = _git_run(root, ["cat-file", "-e", base_commit + "^{commit}"])
+    if rc is None:
+        return SourceDrift(SOURCE_COMPARISON_FAILED, base_commit, None, err)
+    if rc != 0:
+        return SourceDrift(SOURCE_UNAVAILABLE, base_commit, rc, err.strip())
+
+    rc, err = _git_run(root, ["diff", "--quiet", base_commit, "--", "src"])
+    if rc is None:
+        return SourceDrift(SOURCE_COMPARISON_FAILED, base_commit, None, err)
+    if rc == 0:
+        return SourceDrift(SOURCE_UNCHANGED, base_commit, rc, "")
+    if rc == 1:
+        return SourceDrift(SOURCE_CHANGED, base_commit, rc, "")
+    return SourceDrift(SOURCE_COMPARISON_FAILED, base_commit, rc, err.strip())
 
 
 def write_json(path: str, payload: dict) -> bytes:
@@ -1785,10 +1856,20 @@ def main(argv: list[str] | None = None) -> int:
     source_head = git_head(args.root)
     inv_head = (closure.get("source_identity", {})
                 .get("inventory_source_head"))
-    drift = src_tree_unchanged(args.root, inv_head)
-    if drift is False and not args.allow_source_drift:
-        gate["pass"] = False
-        gate["exit_code"] = 1
+    drift = src_tree_status(args.root, inv_head)
+    if not args.allow_source_drift:
+        if drift.verdict in (SOURCE_CHANGED, SOURCE_UNAVAILABLE,
+                             SOURCE_COMPARISON_FAILED):
+            gate["pass"] = False
+            gate["exit_code"] = 1
+    source_drift = {
+        "verdict": drift.verdict,
+        "base_commit": drift.base_commit,
+        "git_exit_code": drift.git_exit_code,
+        "stderr": drift.stderr,
+        "message": SOURCE_DRIFT_MESSAGE[drift.verdict],
+        "enforced": not args.allow_source_drift,
+    }
 
     gated_regs = [r for r in gate["registration_results"]
                   if r["gated"] and r["source_defined"]
@@ -1871,7 +1952,7 @@ def main(argv: list[str] | None = None) -> int:
     source_identity = {
         "repository_head": source_head,
         "inventory_source_head": inv_head,
-        "src_tree_unchanged_vs_inventory_head": drift,
+        "source_drift": source_drift,
         "source_mode": ("worktree" if os.path.abspath(root) == os.path.abspath(
             os.getcwd()) else "fixture-root"),
         "instrument": {
@@ -2043,6 +2124,7 @@ def main(argv: list[str] | None = None) -> int:
     print(json.dumps({
         "pass": gate["pass"],
         "exit_code": gate["exit_code"],
+        "source_drift": source_drift,
         "registrations": manifest["summary"],
         "classification": gate["counts"],
         "missing_entry_count": gate["missing_entry_count"],
