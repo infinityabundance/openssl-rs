@@ -122,3 +122,11 @@ cargo kani --harness cios4_equiv_full_width
 * `forensics/tools/pfp53_cios_model.py` — the Python model + oracle.
 * `forensics/tools/tests/test_pfp53_cios_model.py` — unittest (3 tests, OK).
 * `docs/PERFORMANCE-FRONTIER-TODO.md` — PFP-53 row annotated `PARTIAL`.
+
+
+## Instrument provisioning (2026-11-28, later session)
+
+* Downloaded the prebuilt `kani-0.68.0-x86_64-unknown-linux-gnu.tar.gz` (134 MB) to a scratch directory. `bin/cbmc --version` = `6.11.0 (cbmc-6.11.0)`; `bin/kani-driver --version` = `Kani Rust Verifier 0.68.0 (standalone)`.
+* `bin/kani-compiler --version` fails: `librustc_driver-59857489213b2a36.so: cannot open shared object file`. The bundle's `rust-toolchain-version` is `nightly-2026-08-21-x86_64-unknown-linux-gnu`, which is not installed on this venue.
+* **No proof was attempted.** The harness remains unrun; the register remains `NO_PROOF`.
+* Next: install the pinned nightly and decompose the harness into the six lemmas. The current oracle performs a fixed 256-iteration binary long division over symbolic limbs, which is expected to be intractable as a single CBMC query -- a negative expectation that is recorded here as a hypothesis, not a result.
