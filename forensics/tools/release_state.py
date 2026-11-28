@@ -94,6 +94,7 @@ from typing import Any, Iterable
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from atlas_common import REPO_ROOT  # noqa: E402
+import build_identity  # noqa: E402
 
 ATLAS = Path("forensics/memory-safety/campaign/safe-c33/atlas-refresh")
 README = Path("README.md")
@@ -718,13 +719,25 @@ def _check_build_input_identity(
     This is the cheap pre-filter in front of the reproducible DSO digest, and it
     is checkable without a rebuild: the receipt names a committed manifest, and
     the manifest carries the root over every input cargo recorded.  A receipt
-    that names a manifest whose root or input count disagrees is refused, because
-    the artefact then has no single build-input identity.
+    that names a manifest whose root, input count or profile disagrees is
+    refused.  A manifest whose own ``inputs`` list does not re-hash to its
+    recorded ``root`` is refused as internally inconsistent, never trusted; a
+    consistent edit to the receipt and the manifest's ``root`` field alone can
+    therefore no longer pass.  A manifest present for the version under check
+    but unbound by the receipt is refused too: the artefact then has no single
+    build-input identity.
     """
     if not isinstance(build, dict):
         return []
     block = build.get("build_input_identity")
     if block is None:
+        # The block is mandatory only when a manifest exists for this version;
+        # an older release with no committed manifest is not made invalid.
+        if (root / ATLAS / f"build-inputs-{version}-release.json").is_file():
+            return [Finding(
+                RS_BUILD_INPUT_MISMATCH, version, "build_input_identity",
+                "the manifest exists but the receipt does not bind it",
+            )]
         return []
     if not isinstance(block, dict):
         return [Finding(
@@ -755,6 +768,32 @@ def _check_build_input_identity(
         findings.append(Finding(
             RS_BUILD_INPUT_MISMATCH, version, "build_input_identity.manifest",
             f"the manifest schema is {document.get('schema')!r}",
+        ))
+    # A manifest must be internally consistent: its own ``inputs`` list, re-hashed
+    # with the canonical root, must reproduce the recorded ``root``.  Otherwise a
+    # consistent edit to the receipt and the manifest's ``root`` field would pass
+    # without ever touching a built input.
+    inputs = document.get("inputs")
+    if isinstance(inputs, list) and all(
+        isinstance(item, dict)
+        and isinstance(item.get("path"), str)
+        and isinstance(item.get("sha256"), str)
+        for item in inputs
+    ):
+        recomputed = build_identity._root(
+            [(item["path"], item["sha256"]) for item in inputs]
+        )
+        if recomputed != str(document.get("root") or ""):
+            findings.append(Finding(
+                RS_BUILD_INPUT_MISMATCH, version, "build_input_identity.root",
+                f"the manifest's inputs do not hash to its recorded root: "
+                f"recomputed {recomputed[:16]}…, recorded "
+                f"{str(document.get('root'))[:16]}…",
+            ))
+    else:
+        findings.append(Finding(
+            RS_BUILD_INPUT_MISMATCH, version, "build_input_identity.manifest",
+            "the manifest has no well-formed inputs list",
         ))
     if str(document.get("root") or "") != str(block.get("root") or ""):
         findings.append(Finding(
