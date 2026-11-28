@@ -145,6 +145,11 @@ FAMILIES = REPO_ROOT / "forensics" / "downstream" / "families.json"
 FAMILY_FREEZE = REPO_ROOT / "forensics" / "downstream" / "family-freeze.json"
 BUILD_LINK_ATLAS = REPO_ROOT / "forensics" / "downstream" / "build-link-atlas.json"
 OUT = REPO_ROOT / "forensics" / "downstream" / "runtime-functional-atlas.json"
+# The atlas the run writes and, with --reuse-committed, resumes from.  The
+# default is the committed atlas; `--output` redirects it so an interrupted
+# campaign never overwrites the committed evidence, and a batch run that points
+# --output at its own partial file resumes where the last batch stopped.
+ATLAS_PATH = OUT
 
 CANDIDATE_PREFIX = bl.CANDIDATE_PREFIX
 
@@ -14266,7 +14271,7 @@ def write_outputs(body: dict, authority_id: str) -> None:
     doc = envelope(kind="downstream-runtime-functional-atlas", authority=authority_id,
                    inputs=inputs, body=body, generator=GENERATOR)
     doc["body_hash"] = content_hash(body)
-    write_json(OUT, doc)
+    write_json(ATLAS_PATH, doc)
 
 
 # --------------------------------------------------------------------------------------------
@@ -14274,9 +14279,9 @@ def write_outputs(body: dict, authority_id: str) -> None:
 # --------------------------------------------------------------------------------------------
 
 def _load_atlas() -> dict:
-    if not OUT.is_file():
+    if not ATLAS_PATH.is_file():
         return {}
-    return json.loads(OUT.read_text(encoding="utf-8")).get("body", {})
+    return json.loads(ATLAS_PATH.read_text(encoding="utf-8")).get("body", {})
 
 
 def _load_build_link() -> dict:
@@ -14607,7 +14612,7 @@ def cmd_measure(authority_id: str, only: set[str] | None = None,
           f"below_baseline={c['candidate_below_baseline']} "
           f"baseline_not_linked={c['candidate_baseline_not_linked']} "
           f"candidate_failures={c['candidate_failures']}")
-    print(f"  -> {rel(OUT)}")
+    print(f"  -> {rel(ATLAS_PATH)}")
     return 0
 
 
@@ -14739,6 +14744,10 @@ def main(argv: list[str]) -> int:
                           "candidate install and record the mismatch explicitly"))
     ap.add_argument("--check", action="store_true",
                     help="validate the committed atlas without rebuilding (in-container)")
+    ap.add_argument("--output", default="",
+                    help=("write the atlas here instead of the committed path; with "
+                          "--reuse-committed this also resumes from a previous partial "
+                          "run at the same path"))
     ap.add_argument("--self-test", action="store_true",
                     help="prove the pure functions over the committed evidence")
     args = ap.parse_args(argv)
@@ -14751,8 +14760,12 @@ def main(argv: list[str]) -> int:
         return self_test()
     if args.check:
         return cmd_check(args.authority)
+    global ATLAS_PATH
+    if args.output:
+        ATLAS_PATH = Path(args.output).expanduser().resolve()
+        ATLAS_PATH.parent.mkdir(parents=True, exist_ok=True)
     only = {s.strip() for s in str(args.only).split(",") if s.strip()} or None
-    reuse = _load_atlas() if args.reuse_committed and OUT.is_file() else None
+    reuse = _load_atlas() if args.reuse_committed and ATLAS_PATH.is_file() else None
     return cmd_measure(args.authority, only=only, reuse=reuse,
                        allow_superseded=bool(args.reuse_previous_candidate))
 

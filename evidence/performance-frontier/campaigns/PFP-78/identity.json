@@ -1,0 +1,8 @@
+{
+ "schema": "openssl-rs.pfp78.identity/v1",
+ "measurement_source_commit": "123417ee24035a3405bbff735d21770c9e9cd9fa",
+ "artifact_source_commit": "4d93c937d5f153a1560e9a7d2a3fec9215143508",
+ "libcrypto_sha256": "6188dbdcdcb6d6883a258d53347a9615ca37954d15e808f00cdc5a11269dad52",
+ "libssl_sha256": "b98a8ef11b072f91d1de0c555fde6d407085569552ddcfbac64e9c13f23ecf1f",
+ "note": "Two identities, deliberately separate: the corpus was measured by the harness at measurement_source_commit using an install tree built at artifact_source_commit. Reporting either one as 'the build identity' would conflate what was measured with what was run. A future re-measurement must state both."
+}
