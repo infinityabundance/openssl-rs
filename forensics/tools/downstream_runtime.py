@@ -14618,12 +14618,19 @@ def cmd_measure(authority_id: str, only: set[str] | None = None,
 
 def cmd_check(authority_id: str) -> int:
     del authority_id
-    if not (FAMILY_FREEZE.is_file() and BUILD_LINK_ATLAS.is_file() and OUT.is_file()):
-        print(f"[downstream-runtime] {rel(FAMILY_FREEZE)}, {rel(BUILD_LINK_ATLAS)} or {rel(OUT)} "
-              f"is absent")
+    if not (FAMILY_FREEZE.is_file() and BUILD_LINK_ATLAS.is_file() and ATLAS_PATH.is_file()):
+        print(f"[downstream-runtime] {rel(FAMILY_FREEZE)}, {rel(BUILD_LINK_ATLAS)} or "
+              f"{rel(ATLAS_PATH)} is absent")
         return 1
     freeze_body, families_body, build_link_body = _load_inputs()
     atlas_body = _load_atlas()
+    # A body without the required keys is a malformed subject, not a clean one.  It
+    # must be refused here, because every downstream derivation would otherwise
+    # raise and the traceback would be read as a tool crash rather than a verdict.
+    if not isinstance(atlas_body, dict) or "runs" not in atlas_body:
+        print(f"[downstream-runtime] {rel(ATLAS_PATH)} carries no 'runs' section; "
+              f"it is not a runtime atlas and cannot be checked")
+        return 1
     findings = runtime_findings(families_body, freeze_body, build_link_body, atlas_body)
     control = runtime_sensitivity_control(families_body, freeze_body, build_link_body, atlas_body)
     if findings:
@@ -14679,10 +14686,16 @@ def self_test() -> int:
         freeze_body, families_body, build_link_body = _load_inputs()
         if len(freeze_body.get("p1000") or []) != 1000:
             failures.append("the frozen P1000 does not carry 1000 family(ies)")
-        if not OUT.is_file():
-            failures.append(f"{rel(OUT)} is absent; run --measure")
+        if not ATLAS_PATH.is_file():
+            failures.append(f"{rel(ATLAS_PATH)} is absent; run --measure")
         else:
             atlas_body = _load_atlas()
+            if not isinstance(atlas_body, dict) or "runs" not in atlas_body:
+                failures.append(f"{rel(ATLAS_PATH)} carries no 'runs' section")
+                atlas_body = None
+        if atlas_body is None:
+            pass
+        else:
             findings = runtime_findings(families_body, freeze_body, build_link_body, atlas_body)
             if findings:
                 failures.append(f"the committed atlas has findings: {findings[:3]}")
@@ -14756,14 +14769,15 @@ def main(argv: list[str]) -> int:
     # execution entry point and a host invocation is refused.
     phase24_guard.require_admitted()
 
-    if args.self_test:
-        return self_test()
-    if args.check:
-        return cmd_check(args.authority)
     global ATLAS_PATH
     if args.output:
         ATLAS_PATH = Path(args.output).expanduser().resolve()
         ATLAS_PATH.parent.mkdir(parents=True, exist_ok=True)
+
+    if args.self_test:
+        return self_test()
+    if args.check:
+        return cmd_check(args.authority)
     only = {s.strip() for s in str(args.only).split(",") if s.strip()} or None
     reuse = _load_atlas() if args.reuse_committed and ATLAS_PATH.is_file() else None
     return cmd_measure(args.authority, only=only, reuse=reuse,
