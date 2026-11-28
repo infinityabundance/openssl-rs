@@ -4,7 +4,7 @@
  "crate": "openssl-rs",
  "version": "0.0.53",
  "registry": "crates-io",
- "status": "PREPARED",
+ "status": "PUBLISHED",
  "source_identity": {
   "commit": "3b7aa6ca8c59af5e33b289d98d2d491dce6867a9",
   "candidate_commit": "3b7aa6ca8c59af5e33b289d98d2d491dce6867a9",
@@ -12,8 +12,10 @@
   "tag": "v0.0.53"
  },
  "packaging": {
-  "status": "PREPARED",
-  "note": "The crate has not been uploaded. File count, compressed size and sha256 are recorded after the upload by forensics/tools/verify_release_payloads.py."
+  "status": "PUBLISHED",
+  "files": 1114,
+  "compressed_bytes": 9217826,
+  "note": "Uploaded by cargo publish; the registry accepted 1114 files, 8.8 MiB compressed. The sha256 is recorded from the downloaded payload by forensics/tools/verify_release_payloads.py, not read from the local package."
  },
  "artefacts": {
   "note": "Install-tree hashes from atlas-refresh/build-0.0.53.json; the crate ships no binaries."
@@ -27,18 +29,29 @@
   "both consumer closures (not re-measured at 0.0.53)",
   "ASan, TSan, dudect, authority differential, full forensic regeneration",
   "independent review of the release itself",
-  "crates.io upload and download-checksum verification (not run; no upload performed)"
+  "image index digest retrieval for the published container"
  ],
  "release_process": {
   "merge": "Not yet performed.",
   "tag": "Not yet created.",
-  "upload": "Not yet performed.",
-  "disclosure": "Written PREPARED. Every field that describes a post-upload event says so."
+  "upload": "cargo publish succeeded; the registry served the payload whose sha256 is recorded here.",
+  "disclosure": "Written PREPARED before the upload, then completed after it. Every field describing a post-upload event is filled only after that event."
  },
  "non_claims": [
   "This is not a verification event, a graduation, or a compatibility claim.",
   "The crate ships source and documentation only; no shared object is distributed.",
   "Publishing discharges no obligation and does not advance any mechanism to SAFETY_DISCHARGED.",
   "The checksum and file count, once recorded, describe what the registry served; they are not evidence that the crate contents were audited."
- ]
+ ],
+ "registry_verification": {
+  "checksum": "e0b37ed6c989e0d0f4ab4ef4bdf2f66323274386a66b0ab2c59410123ffe1683",
+  "checksum_prefix": "e0b37ed6",
+  "crate_size": 9217826,
+  "download_sha256_recomputed": "e0b37ed6c989e0d0f4ab4ef4bdf2f66323274386a66b0ab2c59410123ffe1683",
+  "download_verification": "RUN at 2026-11-28T20:06:17Z: downloaded https://static.crates.io/crates/openssl-rs/openssl-rs-0.0.53.crate, recomputed sha256 e0b37ed6c989e0d0\u2026 over 9217826 bytes; matches the registry API checksum and size",
+  "verified_at": "2026-11-28T20:06:17Z",
+  "verified_by": "forensics/tools/verify_release_payloads.py (PFP-87)",
+  "status": "VERIFIED",
+  "note": "The payload was downloaded from static.crates.io/crates/openssl-rs/openssl-rs-0.0.53.crate and re-hashed; the recomputed sha256 matches the registry checksum and crate_size recorded here."
+ }
 }
