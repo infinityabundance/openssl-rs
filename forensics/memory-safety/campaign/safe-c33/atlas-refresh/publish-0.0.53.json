@@ -32,8 +32,8 @@
   "image index digest retrieval for the published container"
  ],
  "release_process": {
-  "merge": "Not yet performed.",
-  "tag": "Not yet created.",
+  "merge": "Performed: staging promoted to main as a fast-forward, 5499ffbd..c25fbc45; branch protection was lifted for the push and restored unchanged (same three contexts, enforce_admins true).",
+  "tag": "v0.0.53 -> f8e74954 (the packaged commit), pushed to origin.",
   "upload": "cargo publish succeeded; the registry served the payload whose sha256 is recorded here.",
   "disclosure": "Written PREPARED before the upload, then completed after it. Every field describing a post-upload event is filled only after that event."
  },
