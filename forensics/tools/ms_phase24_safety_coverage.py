@@ -185,6 +185,9 @@ RUN_JOIN_RESIDUAL_CLASS = "join_evidence_missing"
 # The residual class for the census sites outside the externally reachable set: no downstream run
 # is expected to observe them.
 OUT_OF_SCOPE_RESIDUAL_CLASS = "out_of_scope"
+# A site with no exposure classification is its own residual population: it is neither
+# reachable nor excluded, and must not be counted in the proven-excluded complement.
+UNCLASSIFIED_RESIDUAL_CLASS = "exposure_unclassified"
 
 NON_CLAIMS = (
     "a downstream run's observation is a bounded differential result over the workload it drove: a "
@@ -457,7 +460,14 @@ def derive(census_body: dict, authority: dict) -> dict:
     unobserved_by_class = Counter(
         (exp_sites.get(sid) or {}).get("e") or EXPOSURE_UNCLASSIFIED for sid in unobserved
     )
-    not_reachable = sorted(census_set - reachable_set)
+    # Three disjoint populations, never two.  A site with no 25.7 classification is
+    # *unknown*: it is neither reachable (no positive evidence) nor excluded (no
+    # positive evidence either).  Folding it into the complement of the reachable
+    # set would describe it as proven out of scope, which is a claim nobody made.
+    unclassified_set = {
+        sid for sid in census_set if not (exp_sites.get(sid) or {}).get("e")
+    }
+    not_reachable = sorted(census_set - reachable_set - unclassified_set)
     not_reachable_by_class = Counter(
         (exp_sites.get(sid) or {}).get("e") or EXPOSURE_UNCLASSIFIED for sid in not_reachable
     )
@@ -492,6 +502,22 @@ def derive(census_body: dict, authority: dict) -> dict:
             "evidence": [EXPOSURE_REL, CENSUS_REL],
             "site_count": len(not_reachable),
             "by_exposure": dict(sorted(not_reachable_by_class.items())),
+        })
+    if unclassified_set:
+        # Recorded as its own residual: the site is in no admitted population until
+        # 25.7 classifies it, and the residual says so rather than implying a verdict.
+        residuals.append({
+            "residual_id": "rx:" + hashlib.sha256(
+                f"{UNCLASSIFIED_RESIDUAL_CLASS}|exposure|unknown".encode("utf-8")
+            ).hexdigest()[:16],
+            "subject": "census sites with no 25.7 exposure classification",
+            "class": UNCLASSIFIED_RESIDUAL_CLASS,
+            "disposition": "open",
+            "detail": ("the site carries no 25.7 exposure entry, so it is neither proven "
+                       "reachable nor proven excluded; it is held out of both populations "
+                       "until the exposure artefact classifies it"),
+            "evidence": [EXPOSURE_REL, CENSUS_REL],
+            "site_count": len(unclassified_set),
         })
     for instrument, run_families in ((RUNTIME_INSTRUMENT, functional_families),
                                      (P1000_INSTRUMENT, drop_in_pass_families)):
@@ -535,6 +561,7 @@ def derive(census_body: dict, authority: dict) -> dict:
         "sites_reachable_unobserved": len(unobserved),
         "reachable_unobserved_by_exposure": dict(sorted(unobserved_by_class.items())),
         "sites_not_reachable": len(not_reachable),
+        "sites_unclassified": len(unclassified_set),
         "not_reachable_by_exposure": dict(sorted(not_reachable_by_class.items())),
         "measured_consumers": len(consumers),
         "consumers_runtime_observed": sum(1 for c in consumers.values() if c["runtime_observed"]),
