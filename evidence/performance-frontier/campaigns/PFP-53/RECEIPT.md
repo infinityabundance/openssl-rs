@@ -158,3 +158,70 @@ cargo kani --lib --harness mont_n0_negates_the_inverse
 ```
 
 A pass covers the source compiled by Kani's rustc, not the shipped DSO digest.
+
+## Lemma 1 executed — standalone harness, 2026-11-28
+
+Exact command:
+
+```
+export KANI_HOME=/tmp/kani-dl/kani-0.68.0
+export PATH=$KANI_HOME/bin:/home/user/.cargo/bin:/usr/local/bin:/usr/bin:/bin
+kani-driver /tmp/lemma1_extract.rs
+```
+
+Verdict: **NOT A PROOF — verification does not complete.**
+
+* `#[kani::unwind(7)]` on the **harness** does not bind the loop. The
+  `for _ in 0..6` loop lives in the callee `mont_n0`, and the attribute is
+  harness-scoped (it refuses to attach to a non-`#[kani::proof]` function:
+  `error: the unwind attribute also requires the #[kani::proof] attribute`).
+  `kani-driver` still unwinds only 6 iterations and reports
+  `SAT checker: instance is SATISFIABLE`, then hangs in counterexample trace
+  generation; no `SUMMARY:`/`VERIFICATION:-` block is emitted.
+* Running CBMC 6.11.0 directly on the emitted GOTO binary with a **global**
+  `--unwind 7` does make the loop terminate. The loop-termination property
+  (`mont_n0.unreachable.1`, formerly `mont_n0.unwind.0`) reports, literally:
+
+```
+/tmp/lemma1_extract.rs function mont_n0
+[mont_n0.unreachable.1] line 10 unreachable code: SUCCESS
+** 0 of 1 failed (1 iterations)
+VERIFICATION SUCCESSFUL
+```
+
+* But the mathematical assertion
+  `mont_n0_negates_the_inverse.assertion.1` (`m0.wrapping_mul(n0) == u64::MAX`)
+  does **not** discharge. Checked in isolation under `--unwind 7`, CBMC stalls
+  at `Running propositional reduction` (the CNF conversion of six iterations of
+  64-bit modular multiplication) and returns nothing within the timeout; the
+  full-property run hangs in counterexample trace generation. No
+  `VERIFICATION SUCCESSFUL` for the lemma is ever produced.
+* For contrast, the earlier `--unwind 6` run reported the mathematical
+  assertion `SUCCESS` only because the loop was **truncated** by the
+  unwinding-assertion failure — a vacuous result, not a proof:
+
+```
+[mont_n0.unwind.0] line 10 unwinding assertion loop 0: FAILURE
+[mont_n0_negates_the_inverse.assertion.1] line 21 [KANI_CHECK_ID_lemma1_extract.aca7224d2a4b52e9::lemma1_extract_1] assertion failed: m0.wrapping_mul(n0) == u64::MAX: SUCCESS
+** 1 of 38 failed (2 iterations)
+VERIFICATION FAILED
+```
+
+The claim is true (reconfirmed independently in Python over many odd `m0`), but
+CBMC 6.11.0 cannot *prove* it at 64-bit width on this venue.
+
+This is **not** a machine-checked proof of the mechanically extracted source
+text, of `src/bn/arith.rs` lines 1592-1600 at `b0411a86`, of the crate, or of
+the DSO. The loop bound is now correct (7), but the 64-bit modular-inverse
+assertion is computationally intractable for the default CBMC backend here.
+
+The in-crate path (`cargo kani --lib --harness mont_n0_negates_the_inverse`)
+still fails before verification, verbatim:
+
+```
+error: Failed to get cargo metadata.: failed to start `cargo metadata`: No such file or directory (os error 2): No such file or directory (os error 2)
+```
+
+The driver resolves `cargo` to the CI build path
+`/home/runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/bin/cargo`
+(absent on this host), which is why the standalone extracted harness was used.

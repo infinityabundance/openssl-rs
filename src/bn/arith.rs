@@ -5575,6 +5575,7 @@ mod kani_proofs {
 #[cfg(kani)]
 mod kani_proofs_lemma1 {
     #[kani::proof]
+    #[kani::unwind(7)]
     fn mont_n0_negates_the_inverse() {
         let m0: u64 = kani::any();
         kani::assume(m0 & 1 == 1);
