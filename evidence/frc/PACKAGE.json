@@ -1,0 +1,104 @@
+{
+ "schema": "openssl-rs.frc-evidence-package/v1",
+ "purpose": "content-addressed FRC evidence: every file the queue cites, by digest. A second environment can verify the bytes; it cannot re-earn a verdict without the instrument that produced it.",
+ "roots": [
+  "evidence/frc",
+  "evidence/frc1",
+  "evidence/frc2",
+  "evidence/frc3",
+  "evidence/frc4",
+  "evidence/frc8",
+  "evidence/frc9",
+  "evidence/frc11",
+  "docs/FRC-TODO.md",
+  "forensics/frc/TOOLS.json"
+ ],
+ "files": [
+  {
+   "path": "docs/FRC-TODO.md",
+   "sha256": "a275bb09644c39b7dff3865f4733366c41eee810361670542d85a3a224086dcd"
+  },
+  {
+   "path": "evidence/frc/FRONTIER-GAPS.json",
+   "sha256": "09504b236d02c83f7f37df968ab07d892bfeeecc95fe216f2b1b4d96c78ca737"
+  },
+  {
+   "path": "evidence/frc/RECEIPT.md",
+   "sha256": "5fa8e641b325d4bd9a9b127508ae8081f1a8d14687af43b5a29d7d2d25541582"
+  },
+  {
+   "path": "evidence/frc/SPECIFICATION-HIERARCHY.json",
+   "sha256": "d081562de0d8596ef6cc8e08f846b13f9b70148d03c2be78b6bcf4b1cd0ae437"
+  },
+  {
+   "path": "evidence/frc/build_evidence.py",
+   "sha256": "43ee1434a9631145293d5058c1fc3d968d00f7a7ab3af99b13cb935013d12547"
+  },
+  {
+   "path": "evidence/frc1/RECEIPT.md",
+   "sha256": "d53ccd2d70a138effeca205c675fa519eabba49584c297b5f4269f131c9b6357"
+  },
+  {
+   "path": "evidence/frc1/mont_n0_base_harness.rs",
+   "sha256": "e23e7d215a76f4e73bcc0dbb900634a8417b81dd8490d9e89ea37983f884d75a"
+  },
+  {
+   "path": "evidence/frc1/mont_n0_step_harness.rs",
+   "sha256": "8234a853b550ce2ea74955b7b770c76ea6cd85727e89459a7469d7fa1edc806f"
+  },
+  {
+   "path": "evidence/frc1/mont_n0_step_harness_mutant.rs",
+   "sha256": "5caaac9ff1a8afab4ede8191aef0aaa3d1b274275409286b9fda688c14e526cf"
+  },
+  {
+   "path": "evidence/frc11/RECEIPT.md",
+   "sha256": "6eb808c0ea8b8d1e03a9cb932ffa41a0a696ab6d4c6a70cfa928093320c2cc30"
+  },
+  {
+   "path": "evidence/frc11/mul_add_carry_harness.rs",
+   "sha256": "89c8ce55490f1123ff29b1fc44538af7b0153795073d7bff7c4ea0e2cc6044e5"
+  },
+  {
+   "path": "evidence/frc11/mul_add_carry_harness_mutant.rs",
+   "sha256": "f21427994563b0bb80e85add05cbfc4849cc23af4039bffaad266189ea2272df"
+  },
+  {
+   "path": "evidence/frc2/RECEIPT.md",
+   "sha256": "9cc4ebaec2164c82b01348b138c88846763c6b4b855a97b7b2390d781fc90b59"
+  },
+  {
+   "path": "evidence/frc3/RECEIPT.md",
+   "sha256": "a653cf166e555a34f1e0d0a2abc8b250e8e1e0f6ed9fed4de424924701c69a35"
+  },
+  {
+   "path": "evidence/frc4/RECEIPT.md",
+   "sha256": "264dfdff386d983894f153f8743652eb1aa92ff0edac04f09279224272837a78"
+  },
+  {
+   "path": "evidence/frc8/DO178C-MATRIX.json",
+   "sha256": "fa20aaa146a38a34a633140414e6a767bd35df95d5c71f18b040c4b9f4b59309"
+  },
+  {
+   "path": "evidence/frc8/RECEIPT.md",
+   "sha256": "fcafd3c93fb5b4ff2570814b36c2a0c09bc88f48bbe95851da166d118aeb5ff0"
+  },
+  {
+   "path": "evidence/frc8/build_evidence.py",
+   "sha256": "789c331dda44630080d17eb3b8d28b59fb04bedaf51b4edf79d1dd0302dfb4fb"
+  },
+  {
+   "path": "evidence/frc9/LAB-RESULTS.json",
+   "sha256": "779875260b16f7153df1bc2c98b0035bb89c95e7f4a35d7687991e0d32c4aa82"
+  },
+  {
+   "path": "evidence/frc9/RECEIPT.md",
+   "sha256": "99e66408a4b5240327377ec6d4fd2beffb3735eb9c515c1b773e9c47b88ae3e2"
+  },
+  {
+   "path": "forensics/frc/TOOLS.json",
+   "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
+  }
+ ],
+ "file_count": 21,
+ "root": "61794b0c72c8a2d00aa807c1b42d9fc62387a2a59cade70d1e493b09043e8bc0"
+}
