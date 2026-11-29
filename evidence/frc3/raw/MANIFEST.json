@@ -6,11 +6,14 @@
  },
  "subject": {
   "path": "target/debug/deps/openssl_rs-5db681622f212b68",
-  "sha256": "7f337b00f48668bcc2d02298a2e3adc158ed3a1f8a5d8340582d39d0bcc7f76b",
+  "sha256": "28d0e7f08ba68f65ecf5e4d4afba5c8772bde1c481fdcdd8679a75cc8532209f",
+  "size_bytes": 119918216,
+  "source_commit": "e19aa6396c22259fdffa7abb41f5931d6d3cb2e6",
   "rustc": "1.98.1 (48a229cea 2026-09-01)",
   "cargo": "1.98.1 (797e8a9bc 2026-08-05)",
   "profile": "test (debug, opt-level 0, compile_kind host)",
   "valgrind": "3.19.0 (docker openssl-rs-court-tools:1)",
+  "venue": "docker/openssl-rs-court.sh exec in openssl-rs-court-t12frc3-tools (cap 4g)",
   "scope": "debug test binary; not the shipped DSO"
  },
  "dudect_raw_population": "absent",
@@ -56,6 +59,11 @@
    "bytes": 425
   },
   {
+   "path": "t12_build_identity-e19aa639.txt",
+   "sha256": "09d230a17735b4d942fd2afa537afac27e10dc5472311b0e967b93972be78e3a",
+   "bytes": 2802
+  },
+  {
    "path": "t12_build_identity.txt",
    "sha256": "853357debb7d64f33e9003d2f63ea778a0033985694918b1ccdfafb12aaa2e2a",
    "bytes": 2004
@@ -64,6 +72,11 @@
    "path": "t12_control-designB1.xml",
    "sha256": "47765399637932fd28fbeaeeb8f41f7887be4557500c198c483be92a252e52bd",
    "bytes": 3371551
+  },
+  {
+   "path": "t12_control-e19aa639.xml",
+   "sha256": "53c74b1b77a4cbd3720c59b89585ebd9c3acc53286ce058fd33d015f309e4f6a",
+   "bytes": 3438205
   },
   {
    "path": "t12_control-post-mech03-release.xml",
@@ -91,6 +104,11 @@
    "bytes": 1225220
   },
   {
+   "path": "t12_ex-e19aa639.xml",
+   "sha256": "6a47f055bcd96e8d6b971055ff7641ef38eaf90f737f7b5f07f838af3ed71bb5",
+   "bytes": 1245033
+  },
+  {
    "path": "t12_ex-post-mech03-release.xml",
    "sha256": "9cf8001540c0ddad82314a6c9372b529622d88cc92e502296decdc4da3bac6a9",
    "bytes": 231689
@@ -109,6 +127,11 @@
    "path": "t12_sign-designB1.xml",
    "sha256": "06facd0154b39cf0ba9540c9fd4b7f0e47dc05e6ff28ec1373cc5eef554d4043",
    "bytes": 3352466
+  },
+  {
+   "path": "t12_sign-e19aa639.xml",
+   "sha256": "d23be298632a74c2030c349397d2bfacd5df12b5128b2956a32e257438f2f27e",
+   "bytes": 3419119
   },
   {
    "path": "t12_sign-post-mech03-release.xml",

@@ -100,6 +100,10 @@
    "sha256": "6b4c0382bda6041091d1435a2ca49039af8a399ad9d02faf11d77a24cc1e80b3"
   },
   {
+   "path": "evidence/frc3/classification-e19aa639.json",
+   "sha256": "5bead96f51701850d4eff79a06b51b9d1b12e3a2133b7d0e995d28360cfc12ca"
+  },
+  {
    "path": "evidence/frc3/classification-post-mech03-release.json",
    "sha256": "c79d032aa74e6cd2e54007b627e00013539b71781616dc3b110bc1bbb9c6eec0"
   },
@@ -113,7 +117,7 @@
   },
   {
    "path": "evidence/frc3/raw/MANIFEST.json",
-   "sha256": "fed505c2fc86158223428e7fb3aa9b2d6d4d85f05de5f0869f4ad8d148ba0591"
+   "sha256": "dbe906f813fea147e2372ceb4e7a9f642d26120491fc82c7930e69de1f9b73e1"
   },
   {
    "path": "evidence/frc3/raw/ecdsa_ct_cmpcmp.log",
@@ -148,12 +152,20 @@
    "sha256": "8094b2065063ae929189ccfd2fe19e3e79fef6590a5405214ba73467db43b31d"
   },
   {
+   "path": "evidence/frc3/raw/t12_build_identity-e19aa639.txt",
+   "sha256": "09d230a17735b4d942fd2afa537afac27e10dc5472311b0e967b93972be78e3a"
+  },
+  {
    "path": "evidence/frc3/raw/t12_build_identity.txt",
    "sha256": "853357debb7d64f33e9003d2f63ea778a0033985694918b1ccdfafb12aaa2e2a"
   },
   {
    "path": "evidence/frc3/raw/t12_control-designB1.xml",
    "sha256": "47765399637932fd28fbeaeeb8f41f7887be4557500c198c483be92a252e52bd"
+  },
+  {
+   "path": "evidence/frc3/raw/t12_control-e19aa639.xml",
+   "sha256": "53c74b1b77a4cbd3720c59b89585ebd9c3acc53286ce058fd33d015f309e4f6a"
   },
   {
    "path": "evidence/frc3/raw/t12_control-post-mech03-release.xml",
@@ -176,6 +188,10 @@
    "sha256": "9bc09daa62190bdc10eee682d6f2d248701b6b2e0b9b1ae56296659904bee5b9"
   },
   {
+   "path": "evidence/frc3/raw/t12_ex-e19aa639.xml",
+   "sha256": "6a47f055bcd96e8d6b971055ff7641ef38eaf90f737f7b5f07f838af3ed71bb5"
+  },
+  {
    "path": "evidence/frc3/raw/t12_ex-post-mech03-release.xml",
    "sha256": "9cf8001540c0ddad82314a6c9372b529622d88cc92e502296decdc4da3bac6a9"
   },
@@ -190,6 +206,10 @@
   {
    "path": "evidence/frc3/raw/t12_sign-designB1.xml",
    "sha256": "06facd0154b39cf0ba9540c9fd4b7f0e47dc05e6ff28ec1373cc5eef554d4043"
+  },
+  {
+   "path": "evidence/frc3/raw/t12_sign-e19aa639.xml",
+   "sha256": "d23be298632a74c2030c349397d2bfacd5df12b5128b2956a32e257438f2f27e"
   },
   {
    "path": "evidence/frc3/raw/t12_sign-post-mech03-release.xml",
@@ -252,6 +272,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 59,
- "root": "2b3e2a314b9d273186130d199b30c8dac29ff3be1d1828979a7fe54699942247"
+ "file_count": 64,
+ "root": "eb4a800c775d62ae07925cd7c74ee8fd9aa18a9b2f2e2ddb865eac2b2c0290e7"
 }

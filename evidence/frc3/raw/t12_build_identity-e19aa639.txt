@@ -1,0 +1,53 @@
+T12 test-binary build identity — subject e19aa639
+==================================================
+
+test binary (rebuilt in the court from the committed source)
+  path   = target/debug/deps/openssl_rs-5db681622f212b68
+  sha256 = 28d0e7f08ba68f65ecf5e4d4afba5c8772bde1c481fdcdd8679a75cc8532209f
+  size   = 119918216 bytes
+  source = e19aa6396c22259fdffa7abb41f5931d6d3cb2e6 (staging)
+
+toolchain (court container == host toolchain)
+  rustc  = 1.98.1 (48a229cea 2026-09-01)
+  cargo  = 1.98.1 (797e8a9bc 2026-08-05)
+
+profile
+  = test profile (debug build, opt-level 0, compile_kind 0 = host)
+  produced by `CARGO_BUILD_JOBS=4 cargo test --lib --no-run` in the court.
+
+valgrind / venue
+  valgrind = 3.19.0 (docker openssl-rs-court-tools:1)
+  venue    = bash docker/openssl-rs-court.sh exec in openssl-rs-court-t12frc3-tools
+             (image openssl-rs-court-tools:1)
+  cap      = 4g  (OPENSSL_RS_COURT_MEM=4g, OPENSSL_RS_COURT_MEMSWAP=4g;
+                  container cgroup memory.max = 4294967296)
+  RLIMIT_DATA per process = 4194304 KiB = 4 GiB (court exec default)
+  host MemAvailable before the build/runs = 23.4-23.7 GiB (measured `free -g`
+             = 23; swap free ~158 MiB of ~45.86 GiB)
+  cap derivation: §24.4 operative formula cap = min(4g, available - 8g),
+             floor 2g -> min(4g, ~15.7g) = 4g; reusing the 4g-capped court,
+             declared peak 4g < half of MemAvailable (~11.8g). NOTE: this is
+             below §6.1's 24 GiB availability floor; see the receipt's
+             "memory-floor" note. The stricter §6.1 reading is recorded, not
+             silently overridden.
+
+identity vs the previous subject
+  prior subject (designB1) = 7f337b00f48668bcc2d02298a2e3adc158ed3a1f8a5d8340582d39d0bcc7f76b
+  this  subject           = 28d0e7f08ba68f65ecf5e4d4afba5c8772bde1c481fdcdd8679a75cc8532209f
+  The content hash CHANGED relative to 7f337b00, as expected for the commit
+  that adds the d < n admission gate and the test seam. The on-disk artifact
+  was confirmed to contain the e19aa639-only symbols
+  (ec::p256::fixed_base::probe::{record_slot_state,take_forced_redraw},
+  tests::{a_private_scalar_at_or_above_the_order_falls_back_to_the_generic_sequence,
+  a_forced_redraw_does_not_reuse_the_previous_typed_inverse}).
+
+  reproducibility: touching src/ec/ecdsa_ossl.rs and src/ec/p256/fixed_base.rs
+  and rebuilding in the court produced a byte-identical binary
+  (sha256 28d0e7f0..., same 119918216 bytes); the rebuild is deterministic.
+  The binary filename suffix 5db681622f212b68 is cargo's metadata hash and is
+  unchanged across source edits at the same toolchain/profile.
+
+scope
+  This is the debug-profile TEST binary, not the shipped DSO
+  artifacts/phase2/install/lib/libcrypto.so.3 (6188dbdc...). The three T12
+  counts bind to this test binary only.
