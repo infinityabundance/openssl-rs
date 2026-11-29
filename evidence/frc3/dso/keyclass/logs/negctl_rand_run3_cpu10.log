@@ -1,0 +1,7 @@
+dudect.raw exp=negctl mode=rand n0=30041 n1=29948 t=+0.3123
+dudect.executed exp=negctl mode=rand per_batch=60000 batches_run=2 total_measurements=120000
+dudect.done exp=negctl mode=rand state=1
+dudect.ops exp=negctl mode=rand failures=0
+keyclass.msg=030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc
+keyclass.validate.run class0=1 class1=1 exit_code=1
+meas:    0.03 M, max t:   +2.09, max tau: 1.26e-02, (5/tau)^2: 1.59e+05. For the moment, maybe constant time.

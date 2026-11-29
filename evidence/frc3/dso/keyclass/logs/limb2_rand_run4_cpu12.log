@@ -1,0 +1,11 @@
+dudect.raw exp=limb2 mode=rand n0=14814 n1=15175 t=-0.1641
+dudect.executed exp=limb2 mode=rand per_batch=30000 batches_run=2 total_measurements=60000
+dudect.done exp=limb2 mode=rand state=1
+dudect.ops exp=limb2 mode=rand failures=0
+keyclass.class0.d=8000000000000000000000000000000000000000000000000000000000000001
+keyclass.class1.d=0000000000000000000000000000000080000000000000000000000000000001
+keyclass.class0.bits=256 weight=2
+keyclass.class1.bits=128 weight=2
+keyclass.msg=030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc
+keyclass.validate.run class0=1 class1=1 exit_code=1
+meas:    0.02 M, max t:   +0.92, max tau: 6.42e-03, (5/tau)^2: 6.07e+05. For the moment, maybe constant time.

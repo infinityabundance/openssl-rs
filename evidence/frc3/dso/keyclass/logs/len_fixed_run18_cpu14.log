@@ -1,0 +1,13 @@
+dudect.raw exp=len mode=fixed n0=15008 n1=14981 t=+1.3300
+dudect.executed exp=len mode=fixed per_batch=30000 batches_run=2 total_measurements=60000
+dudect.done exp=len mode=fixed state=0
+dudect.ops exp=len mode=fixed failures=0
+keyclass.class0.d=8000000000000000000000000000000000000000000000000000000000000001
+keyclass.class1.d=0000000000000000000000008000000000000000000000000000000000000001
+keyclass.class0.bits=256 weight=2
+keyclass.class1.bits=160 weight=2
+keyclass.nonce.k=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
+keyclass.nonce.r=f68b1de0f5ce686192f4bd0fd34163863f2e89d385f8bcfb85979533a57ac9b0
+keyclass.msg=030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc
+keyclass.validate.run class0=1 class1=1 exit_code=1
+meas:    0.02 M, max t:  +14.18, max tau: 9.44e-02, (5/tau)^2: 2.81e+03. Probably not constant time.

@@ -1,0 +1,125 @@
+--------------------------------------------------------------------------------
+Profile data file '/tmp/cg_limb2_c0.out.1' (creator: callgrind-3.19.0)
+--------------------------------------------------------------------------------
+I1 cache: 
+D1 cache: 
+LL cache: 
+Timerange: Basic block 0 - 4533
+Trigger: Client Request
+Profiled target:  evidence/frc3/dso/keyclass/build/keyclass_dudect bench limb2 fixed 0 5 (PID 9244, part 1)
+Events recorded:  Ir
+Events shown:     Ir
+Event sort order: Ir
+Thresholds:       99
+Include dirs:     
+User annotated:   
+Auto-annotation:  on
+
+--------------------------------------------------------------------------------
+Ir              
+--------------------------------------------------------------------------------
+39,672 (100.0%)  PROGRAM TOTALS
+
+--------------------------------------------------------------------------------
+Ir               file:function
+--------------------------------------------------------------------------------
+10,360 (26.11%)  ???:openssl_rs::ec::p256::mont_reduce_into [/work/evidence/frc3/dso/lib/libcrypto.so.3]
+ 4,640 (11.70%)  ???:<openssl_rs::ec::p256::P256Scalar>::from_canonical_reduced [/work/evidence/frc3/dso/lib/libcrypto.so.3]
+ 3,565 ( 8.99%)  ???:openssl_rs::bn::bignum::from_bytes [/work/evidence/frc3/dso/lib/libcrypto.so.3]
+ 3,200 ( 8.07%)  ./malloc/./malloc/malloc.c:_int_free [/usr/lib/x86_64-linux-gnu/libc.so.6]
+ 2,510 ( 6.33%)  ???:openssl_rs::ec::p256::fixed_base::sign_adopted [/work/evidence/frc3/dso/lib/libcrypto.so.3]
+ 2,240 ( 5.65%)  ???:<openssl_rs::ec::p256::P256Scalar>::mul [/work/evidence/frc3/dso/lib/libcrypto.so.3]
+ 2,050 ( 5.17%)  ./malloc/./malloc/malloc.c:malloc [/usr/lib/x86_64-linux-gnu/libc.so.6]
+ 1,360 ( 3.43%)  ???:openssl_rs::ec::p256::fixed_base::import_scalar [/work/evidence/frc3/dso/lib/libcrypto.so.3]
+ 1,110 ( 2.80%)  ???:openssl_rs::ec::p256::fixed_base::try_sign_scalar [/work/evidence/frc3/dso/lib/libcrypto.so.3]
+ 1,050 ( 2.65%)  ./malloc/./malloc/malloc.c:free [/usr/lib/x86_64-linux-gnu/libc.so.6]
+ 1,000 ( 2.52%)  ???:<alloc::raw_vec::RawVecInner>::finish_grow [/work/evidence/frc3/dso/lib/libcrypto.so.3]
+   870 ( 2.19%)  ???:ossl_ecdsa_simple_sign_sig [/work/evidence/frc3/dso/lib/libcrypto.so.3]
+   815 ( 2.05%)  ???:openssl_rs::ec::p256::fixed_base::admits [/work/evidence/frc3/dso/lib/libcrypto.so.3]
+   490 ( 1.24%)  ???:<openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body [/work/evidence/frc3/dso/lib/libcrypto.so.3]
+   405 ( 1.02%)  ???:__rustc::__rdl_alloc [/work/evidence/frc3/dso/lib/libcrypto.so.3]
+   405 ( 1.02%)  ???:openssl_rs::ec::p256::fixed_base::adopts_scalar [/work/evidence/frc3/dso/lib/libcrypto.so.3]
+   380 ( 0.96%)  ???:BN_nnmod [/work/evidence/frc3/dso/lib/libcrypto.so.3]
+   345 ( 0.87%)  ???:openssl_rs::bn::limbs::divide_fallible [/work/evidence/frc3/dso/lib/libcrypto.so.3]
+   330 ( 0.83%)  ???:openssl_rs::ec::ecdsa_ossl::sign_sig_err [/work/evidence/frc3/dso/lib/libcrypto.so.3]
+   310 ( 0.78%)  ???:openssl_rs::bn::limbs::reserve_cleansed [/work/evidence/frc3/dso/lib/libcrypto.so.3]
+   285 ( 0.72%)  ???:BN_copy [/work/evidence/frc3/dso/lib/libcrypto.so.3]
+   210 ( 0.53%)  ???:BN_new [/work/evidence/frc3/dso/lib/libcrypto.so.3]
+   180 ( 0.45%)  ???:BN_num_bits [/work/evidence/frc3/dso/lib/libcrypto.so.3]
+   170 ( 0.43%)  ./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:__memcpy_avx_unaligned_erms [/usr/lib/x86_64-linux-gnu/libc.so.6]
+   165 ( 0.42%)  ???:BN_CTX_free [/work/evidence/frc3/dso/lib/libcrypto.so.3]
+   155 ( 0.39%)  ./string/../sysdeps/x86_64/multiarch/memset-vec-unaligned-erms.S:__memset_avx2_unaligned_erms [/usr/lib/x86_64-linux-gnu/libc.so.6]
+   155 ( 0.39%)  ???:CRYPTO_zalloc [/work/evidence/frc3/dso/lib/libcrypto.so.3]
+   150 ( 0.38%)  ./malloc/./malloc/arena.c:free
+   125 ( 0.32%)  ???:openssl_rs::bn::limbs::rem_fallible [/work/evidence/frc3/dso/lib/libcrypto.so.3]
+   115 ( 0.29%)  ???:BN_bin2bn [/work/evidence/frc3/dso/lib/libcrypto.so.3]
+    90 ( 0.23%)  ???:ECDSA_SIG_free [/work/evidence/frc3/dso/lib/libcrypto.so.3]
+    65 ( 0.16%)  evidence/frc3/dso/keyclass/harness/keyclass_dudect.c:sign_with [/work/evidence/frc3/dso/keyclass/build/keyclass_dudect]
+
+--------------------------------------------------------------------------------
+-- Auto-annotated source: evidence/frc3/dso/keyclass/harness/keyclass_dudect.c
+--------------------------------------------------------------------------------
+Ir          
+
+-- line 340 ----------------------------------------
+ .                   }
+ .                   acc = (unsigned char)(acc * 3u + b[i]);
+ .               }
+ .               return acc;
+ .           }
+ .           
+ .           static ECDSA_SIG *sign_with(int cls)
+ .           {
+15 ( 0.04%)      if (g_mode == M_FIXED)
+50 ( 0.13%)          return ECDSA_do_sign_ex(g_msg, 32, g_kinv, g_r, g_keys[cls]);
+36,725 (92.57%)  => ???:ECDSA_do_sign_ex (5x)
+ .               return ECDSA_do_sign(g_msg, 32, g_keys[cls]);
+ .           }
+ .           
+ .           uint8_t do_one_computation(uint8_t *data)
+ .           {
+ .               int cls = data[0] & 1;
+ .               int i, r = 0;
+ .           
+-- line 357 ----------------------------------------
+-- line 538 ----------------------------------------
+ .                   free_everything();
+ .                   return 0;
+ .               }
+ .           
+ .               if (bench) {
+ .                   size_t j;
+ .           
+ .                   CALLGRIND_ZERO_STATS;
+ 2 ( 0.01%)          CALLGRIND_START_INSTRUMENTATION;
+20 ( 0.05%)          for (j = 0; j < bench_k; j++) {
+10 ( 0.03%)              ECDSA_SIG *s = sign_with(bench_cls);
+36,790 (92.74%)  => evidence/frc3/dso/keyclass/harness/keyclass_dudect.c:sign_with (5x)
+10 ( 0.03%)              if (s == NULL)
+ .                           g_failures++;
+ .                       else
+15 ( 0.04%)                  ECDSA_SIG_free(s);
+2,825 ( 7.12%)  => ???:ECDSA_SIG_free (5x)
+ .                   }
+ .                   CALLGRIND_STOP_INSTRUMENTATION;
+ .                   CALLGRIND_DUMP_STATS;
+ .                   fprintf(stderr,
+ .                           "keyclass.bench exp=%s mode=%s class=%d k=%zu failures=%lu\n",
+ .                           exp_s, mode_s, bench_cls, bench_k, g_failures);
+ .                   free_everything();
+ .                   return g_failures == 0 ? 0 : 3;
+-- line 560 ----------------------------------------
+
+--------------------------------------------------------------------------------
+The following files chosen for auto-annotation could not be found:
+--------------------------------------------------------------------------------
+  ./malloc/./malloc/arena.c
+  ./malloc/./malloc/malloc.c
+  ./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S
+  ./string/../sysdeps/x86_64/multiarch/memset-vec-unaligned-erms.S
+
+--------------------------------------------------------------------------------
+Ir           
+--------------------------------------------------------------------------------
+122 ( 0.31%)  events annotated
+

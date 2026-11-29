@@ -62,7 +62,7 @@ use crate::ec::smpl::{
     store_coordinate,
 };
 use crate::ec::{EcGroup, EcLadderFn, EcPoint};
-use crate::runtime::constant_time::constant_time_lt_s;
+use crate::runtime::constant_time::{constant_time_lt_s, value_barrier};
 
 use super::*;
 
@@ -889,22 +889,37 @@ pub(crate) unsafe fn adopts_scalar(bn: *const BigNum) -> bool {
 /// Stage a live `BIGNUM`'s non-negative magnitude at the fixed four-limb width
 /// **without reducing it**.
 ///
-/// The destination is written exactly [`LIMBS`] times — the loop bound and the
-/// allocation shape are the public curve width, never the operand's normalised
-/// length — and an absent limb is written as zero. Presence is a constant-time
-/// mask (`constant_time_lt_s(i, n)`), not a select of the limb's value, so no
-/// branch, address or work count is selected by a secret limb.
+/// Every one of the [`LIMBS`] destination slots is written, and every one of the
+/// [`LIMBS`] source loads is performed, regardless of the operand's normalised
+/// limb count. The loop bound and the allocation shape are the public curve
+/// width, never the operand's length; presence is a constant-time mask
+/// (`constant_time_lt_s(i, n)`), not a select of the limb's value.
 ///
-/// **Residual, stated rather than hidden.** The source binds the operand's usable
-/// extent to its own (secret) normalised length, so `slice::get(i)` must test
-/// `i < len` to avoid an out-of-bounds read. That one presence test is
-/// irreducible at the generic `BIGNUM` ABI for the same reason documented on
-/// `bn::arith::stage_fixed_width_exponent`: the source stores only `len` limbs,
-/// so a public-width read would either index out of bounds or read uninitialised
-/// spare storage. What *is* removed is every length-sized operation: no
-/// secret-sized allocation, no `min()` length check, no length-sized memmove, and
-/// no value-dependent destination index. This is a finding, recorded here and in
-/// the MECH-03 receipt, not claimed as a fully width-independent ingress.
+/// **The ingress is length-independent in instruction count.** For a present limb
+/// the load reads `d[i]`; for an absent limb it reads `d[0]` and the presence mask
+/// discards it. Two things are required for that to survive optimisation, and both
+/// are present below: the *index* is selected with the presence mask rather than
+/// letting `slice::get(i)` take a different path when `i >= len`, and the 0/1
+/// presence bit passes through [`value_barrier`] so LLVM cannot reconstruct
+/// `i < n` and predicate the load on it. Every load is in bounds for a non-empty
+/// magnitude (`index` is `i < n` when present and `0 < n` when absent) and reads
+/// an already initialised limb of the operand, so no uninitialised spare capacity
+/// and no out-of-bounds byte is ever touched.
+///
+/// **Residual, stated rather than hidden.** The selected *address* still depends
+/// on the presence mask, hence on the operand's length: an absent limb reads
+/// `d[0]` instead of a fixed offset. The reads all lie inside the operand's own
+/// at-most-[`LIMBS`]-limb allocation (at most 32 bytes), and the method is no
+/// longer distinguishable by the *number* of loads, branches or executed
+/// instructions; it remains distinguishable in principle by the address pattern.
+/// This is recorded as a retained memory-access obligation, not claimed as a
+/// fully address-independent ingress. A literal four-limb read of the operand's
+/// spare capacity would remove even that, but is unsound for an externally
+/// produced `BIGNUM` unless every producer zero-initialises the spare limbs; it
+/// is therefore not used (AGENTS.md §2: reading uninitialised storage is UB, not
+/// a timing trade). A zero magnitude (empty slice) takes the same all-zero
+/// staging path for all four limbs; zero is public-invalid as a private scalar
+/// and is not a normalised-length class of the secret population.
 ///
 /// `None` means the operand is negative or wider than [`LIMBS`]; both are
 /// public-invalid for a P-256 order element and keep the caller on the generic
@@ -930,8 +945,26 @@ unsafe fn stage_limbs(bn: *const BigNum) -> Option<SecretLimbs4> {
         // The helper returns a `usize` mask; take its low bit and widen it to a
         // full `Limb` mask. Widening the all-ones `usize` directly would zero the
         // high half of every limb on a 32-bit target.
-        let present: Limb = Limb::MIN.wrapping_sub((constant_time_lt_s(i, n) & 1) as Limb);
-        let limb = src.get(i).copied().unwrap_or(0);
+        //
+        // The barrier is load-bearing and is applied to the 0/1 presence bit, not
+        // to the widened limb, so it is portable. Without it LLVM reconstructs
+        // `i < n` from the masked index and predicates the source load on it, so a
+        // shorter operand still executes fewer loads (that is the `limb2` channel
+        // this function exists to close). With the bit opaque the compiler must
+        // keep a general in-bounds load on every iteration; the guard
+        // (`index < n`) is always satisfied for a non-empty magnitude, so the same
+        // instructions run for 1, 2, 3 and 4 significant limbs.
+        let present_bit: Limb = value_barrier(constant_time_lt_s(i, n) & 1) as Limb;
+        let present = Limb::MIN.wrapping_sub(present_bit);
+        // Read a source limb on every iteration. `index` is `i` when limb `i` is
+        // present and `0` when it is absent: `0 < n` for every non-empty
+        // magnitude, so the load is unconditionally in bounds and performs the
+        // same work for 1, 2, 3 and 4 significant limbs. The absent case reads
+        // `d[0]`, an initialised limb of this same operand, and `present` zeroes
+        // it below. For an empty magnitude all four iterations take the same
+        // `get(0)`-on-empty path and stage zero.
+        let index = i & (present as usize);
+        let limb = src.get(index).copied().unwrap_or(0);
         *dst = limb & present;
     }
     Some(ordinary)
@@ -2305,5 +2338,48 @@ mod tests {
 
             println!("PFP-4 order inverse differential: {CASES} cases, 0 mismatches");
         }
+    }
+
+    /// The ingress must stage a value identically whatever its normalised limb
+    /// count is: the staged four-limb value is the zero-extension of the operand.
+    /// The companion structural property — that every one of the [`LIMBS`] source
+    /// loads is performed for every non-empty magnitude — is enforced by the
+    /// masked index plus the value barrier in `stage_limbs` and is measured on the
+    /// deployment DSO with callgrind (identical `import_scalar`/`adopts_scalar`
+    /// instruction counts for the 4-limb and 2-limb key classes), not by this
+    /// value test. This is the regression control for the keyclass `limb2` value.
+    #[test]
+    fn staging_is_a_fixed_four_limb_read_for_every_normalised_length() {
+        let values: [Vec<Limb>; 5] = [
+            Vec::new(),
+            vec![0x0123_4567_89ab_cdef],
+            vec![0x1111_2222_3333_4444, 0x5555_6666_7777_8888],
+            vec![1, 2, 3],
+            vec![1, 2, 3, 4],
+        ];
+        for value in values {
+            let b = bn(value.clone());
+            // SAFETY: `b` is a live, unmutated `BIGNUM` for this call.
+            let staged = unsafe { stage_limbs(&raw const b) }.expect("shape admitted");
+            let mut expected = [0u64; LIMBS];
+            expected[..value.len()].copy_from_slice(&value);
+            assert_eq!(staged.limbs(), &expected, "value {value:?}");
+        }
+    }
+
+    /// Shape refusals are public-invalid classes and stay unchanged: a negative
+    /// magnitude or one wider than [`LIMBS`] is not admitted to the typed path.
+    #[test]
+    fn staging_refuses_negative_and_wider_than_four_limbs() {
+        let mut negative = bn(vec![1]);
+        negative.neg = 1;
+        // SAFETY: live, unmutated operand.
+        assert!(unsafe { stage_limbs(&raw const negative) }.is_none());
+        let mut wide = bn(vec![1, 2, 3, 4, 5]);
+        // SAFETY: live, unmutated operand.
+        assert!(unsafe { stage_limbs(&raw const wide) }.is_none());
+        wide.neg = 0;
+        // SAFETY: live, unmutated operand.
+        assert!(unsafe { stage_limbs(&raw const wide) }.is_none());
     }
 }

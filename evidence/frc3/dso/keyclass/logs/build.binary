@@ -1,0 +1,7 @@
+== binary
+-rwxr-xr-x 1 root root 64512 Nov 29 21:18 /work/evidence/frc3/dso/keyclass/build/keyclass_dudect
+5bca388213aff1c4f732fa87d324e5d069ed74d4e026e498b25ac5097c275276  /work/evidence/frc3/dso/keyclass/build/keyclass_dudect
+== NEEDED
+ 0x0000000000000001 (NEEDED)             Shared library: [libcrypto.so.3]
+ 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]

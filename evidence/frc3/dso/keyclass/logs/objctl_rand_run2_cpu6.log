@@ -1,0 +1,11 @@
+dudect.raw exp=objctl mode=rand n0=30147 n1=29842 t=-0.5216
+dudect.executed exp=objctl mode=rand per_batch=60000 batches_run=2 total_measurements=120000
+dudect.done exp=objctl mode=rand state=1
+dudect.ops exp=objctl mode=rand failures=0
+keyclass.class0.d=8000000000000000000000000000000000000000000000000000000000000001
+keyclass.class1.d=8000000000000000000000000000000000000000000000000000000000000001
+keyclass.class0.bits=256 weight=2
+keyclass.class1.bits=256 weight=2
+keyclass.msg=030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc
+keyclass.validate.run class0=1 class1=1 exit_code=1
+meas:    0.02 M, max t:   +2.48, max tau: 1.66e-02, (5/tau)^2: 9.09e+04. For the moment, maybe constant time.

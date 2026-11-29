@@ -1,0 +1,11 @@
+dudect.raw exp=wt mode=rand n0=30060 n1=29929 t=-1.5986
+dudect.executed exp=wt mode=rand per_batch=60000 batches_run=2 total_measurements=120000
+dudect.done exp=wt mode=rand state=1
+dudect.ops exp=wt mode=rand failures=0
+keyclass.class0.d=8000000000000000000000000000000000000000000000000000000000000001
+keyclass.class1.d=d555555555555555555555555555555555555555555555555555555555555555
+keyclass.class0.bits=256 weight=2
+keyclass.class1.bits=256 weight=129
+keyclass.msg=030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc
+keyclass.validate.run class0=1 class1=1 exit_code=1
+meas:    0.05 M, max t:   +1.66, max tau: 7.27e-03, (5/tau)^2: 4.73e+05. For the moment, maybe constant time.

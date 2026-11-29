@@ -1,0 +1,11 @@
+== court
+Linux 7.3.5-2-cachyos x86_64
+model name	: 13th Gen Intel(R) Core(TM) i9-13900K
+nproc=30
+affinity=pid 10156's current affinity list: 0-29
+cc (Debian 12.2.0-14+deb12u1) 12.2.0
+valgrind-3.19.0
+cgroup memory.max=4294967296
+cgroup memory.events: low 0 high 0 max 0 oom 0 oom_kill 0 oom_group_kill 0 sock_throttled 0 
+cgroup memory.peak=3365355520
+date=2026-11-29T21:32:38Z

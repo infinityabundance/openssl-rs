@@ -1,0 +1,4 @@
+dudect.raw exp=negctl mode=cmpnaive n0=15184 n1=14805 t=-1449.6041
+dudect.executed exp=negctl mode=cmpnaive per_batch=30000 batches_run=2 total_measurements=60000
+dudect.done exp=negctl mode=cmpnaive state=0
+meas:    0.02 M, max t: +354173.62, max tau: 2.63e+03, (5/tau)^2: 3.61e-06. Definitely not constant time.

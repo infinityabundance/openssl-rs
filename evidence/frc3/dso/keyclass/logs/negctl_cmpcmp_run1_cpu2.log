@@ -1,0 +1,4 @@
+dudect.raw exp=negctl mode=cmpcmp n0=14798 n1=15191 t=-1.1682
+dudect.executed exp=negctl mode=cmpcmp per_batch=30000 batches_run=2 total_measurements=60000
+dudect.done exp=negctl mode=cmpcmp state=1
+meas:    0.03 M, max t:   +1.57, max tau: 9.60e-03, (5/tau)^2: 2.71e+05. For the moment, maybe constant time.

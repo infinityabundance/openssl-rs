@@ -1,0 +1,20 @@
+==9247== Callgrind, a call-graph generating cache profiler
+==9247== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==9247== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==9247== Command: evidence/frc3/dso/keyclass/build/keyclass_dudect bench limb2 fixed 1 5
+==9247== 
+==9247== For interactive control, run 'callgrind_control -h'.
+keyclass.bench exp=limb2 mode=fixed class=1 k=5 failures=0
+keyclass.class0.d=8000000000000000000000000000000000000000000000000000000000000001
+keyclass.class1.d=0000000000000000000000000000000080000000000000000000000000000001
+keyclass.class0.bits=256 weight=2
+keyclass.class1.bits=128 weight=2
+keyclass.nonce.k=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
+keyclass.nonce.r=f68b1de0f5ce686192f4bd0fd34163863f2e89d385f8bcfb85979533a57ac9b0
+keyclass.msg=030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc
+keyclass.validate.run class0=1 class1=1 exit_code=1
+==9247== 
+==9247== Events    : Ir
+==9247== Collected : 39642
+==9247== 
+==9247== I   refs:      39,642

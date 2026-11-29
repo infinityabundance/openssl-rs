@@ -1,0 +1,538 @@
+# callgrind format
+version: 1
+creator: callgrind-3.19.0
+pid: 8539
+cmd:  evidence/frc3/dso/keyclass/build/keyclass_dudect bench wt fixed 0 5
+part: 1
+
+
+desc: I1 cache: 
+desc: D1 cache: 
+desc: LL cache: 
+
+desc: Timerange: Basic block 0 - 4533
+desc: Trigger: Client Request
+
+positions: line
+events: Ir
+summary: 0
+
+
+ob=(2) /work/evidence/frc3/dso/lib/libcrypto.so.3
+fl=(3) ???
+fn=(8) ossl_ecdsa_sign_sig
+0 50
+cfn=(10) ossl_ecdsa_simple_sign_sig
+calls=5 0 
+0 36630
+
+fn=(12) CRYPTO_zalloc
+0 105
+cfn=(14) openssl_rs::runtime::mem::default_malloc
+calls=5 0 
+0 210
+0 50
+cob=(4) /usr/lib/x86_64-linux-gnu/libc.so.6
+cfi=(5) ./string/../sysdeps/x86_64/multiarch/memset-vec-unaligned-erms.S
+cfn=(18) __memset_avx2_unaligned_erms
+calls=5 167 
+0 50
+
+fn=(70) <openssl_rs::ec::p256::P256Scalar>::mul
+0 1440
+cfn=(66) openssl_rs::ec::p256::mont_reduce_into
+calls=10 0 
+0 2960
+0 800
+
+fn=(22) __rustc::__rust_no_alloc_shim_is_unstable_v2
+0 45
+
+fn=(40) openssl_rs::bn::limbs::divide_fallible
+0 265
+cfn=(28) <alloc::raw_vec::RawVecInner>::finish_grow
+calls=5 0 
+0 460
+0 75
+cob=(4)
+cfi=(6) ./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S
+cfn=(42) __memcpy_avx_unaligned_erms
+calls=5 264 
+0 55
+0 5
+
+fn=(68) openssl_rs::ec::p256::fixed_base::sign_adopted
+0 80
+cfn=(70)
+calls=5 0 
+0 2600
+0 435
+cfn=(70)
+calls=5 0 
+0 2600
+0 80
+cfn=(66)
+calls=5 0 
+0 1480
+0 715
+cfn=(72) openssl_rs::bn::limbs::reserve_cleansed
+calls=5 0 
+0 880
+0 1200
+
+fn=(26) __rustc::__rdl_alloc
+0 405
+cob=(4)
+cfi=(4) ./malloc/./malloc/malloc.c
+cfn=(16) malloc
+calls=45 3281 
+0 1845
+
+fn=(58) openssl_rs::ec::p256::fixed_base::try_sign_scalar
+0 180
+cfn=(60) openssl_rs::ec::p256::fixed_base::admits
+calls=5 0 
+0 815
+0 35
+cfn=(62) openssl_rs::ec::p256::fixed_base::import_scalar
+calls=5 0 
+0 2980
+0 45
+cfn=(62)
+calls=5 0 
+0 2980
+0 45
+cfn=(62)
+calls=5 0 
+0 2980
+0 45
+cfn=(62)
+calls=5 0 
+0 2980
+0 60
+cfn=(68)
+calls=5 0 
+0 10070
+0 700
+
+fn=(60)
+0 815
+
+fn=(10)
+0 145
+cfn=(12)
+calls=5 0 
+0 415
+0 25
+cfn=(20) BN_new
+calls=5 0 
+0 330
+0 10
+cfn=(20)
+calls=5 0 
+0 330
+0 120
+cfn=(28)
+calls=5 0 
+0 460
+0 25
+cfn=(22)
+calls=5 0 
+0 5
+0 15
+cfn=(24) __rustc::__rust_alloc
+calls=5 0 
+0 255
+0 70
+cfn=(20)
+calls=5 0 
+0 330
+0 40
+cfn=(30) BN_num_bits
+calls=5 0 
+0 180
+0 55
+cfn=(32) BN_bin2bn
+calls=5 0 
+0 4195
+0 55
+cfn=(36) BN_nnmod
+calls=5 0 
+0 1815
+0 90
+cfn=(54) BN_copy
+calls=5 0 
+0 800
+0 55
+cfn=(56) openssl_rs::ec::p256::fixed_base::adopts_scalar
+calls=5 0 
+0 405
+0 45
+cfn=(58)
+calls=5 0 
+0 23915
+0 85
+cfn=(74) core::ptr::drop_glue::<core::option::Option<openssl_rs::ec::p256::fixed_base::TypedSetup>>
+calls=5 0 
+0 30
+0 30
+cfn=(76) openssl_rs::ec::ecdsa_ossl::sign_sig_err
+calls=5 0 
+0 2295
+0 5
+
+fn=(46) __rustc::__rdl_dealloc
+0 45
+cob=(4)
+cfi=(4)
+cfn=(48) free
+calls=45 3350 
+0 3960
+
+fn=(66)
+0 10360
+
+fn=(24)
+0 45
+cfn=(26)
+calls=45 0 
+0 2250
+
+fn=(64) <openssl_rs::ec::p256::P256Scalar>::from_canonical_reduced
+0 2940
+cfn=(66)
+calls=20 0 
+0 5920
+0 1700
+
+fn=(82) ECDSA_SIG_free
+0 45
+cfn=(84) <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+calls=5 0 
+0 2290
+0 45
+cfn=(86) openssl_rs::runtime::mem::default_free
+calls=5 0 
+0 445
+
+fn=(20)
+0 30
+cfn=(22)
+calls=15 0 
+0 15
+0 45
+cfn=(24)
+calls=15 0 
+0 765
+0 135
+
+fn=(78) BN_CTX_free
+0 105
+cfn=(44) __rustc::__rust_dealloc
+calls=5 0 
+0 450
+0 60
+cfn=(44)
+calls=5 0 
+0 450
+
+fn=(36)
+0 145
+cfn=(38) openssl_rs::bn::limbs::rem_fallible
+calls=5 0 
+0 985
+0 195
+cfn=(44)
+calls=5 0 
+0 450
+0 40
+
+fn=(54)
+0 195
+cfn=(28)
+calls=5 0 
+0 460
+0 35
+cob=(4)
+cfi=(6)
+cfn=(42)
+calls=5 264 
+0 55
+0 55
+
+fn=(76)
+0 65
+cfn=(78)
+calls=5 0 
+0 1065
+0 200
+cfn=(44)
+calls=5 0 
+0 450
+0 20
+cfn=(44)
+calls=5 0 
+0 450
+0 45
+
+fn=(34) openssl_rs::bn::bignum::from_bytes
+0 105
+cfn=(28)
+calls=5 0 
+0 460
+0 70
+cob=(4)
+cfi=(5)
+cfn=(18)
+calls=5 167 
+0 55
+0 3390
+
+fn=(6) ECDSA_do_sign_ex
+0 45
+cfn=(8)
+calls=5 0 
+0 36680
+
+fn=(14)
+0 5
+cob=(4)
+cfi=(4)
+cfn=(16)
+calls=5 3281 
+0 205
+
+fn=(62)
+0 640
+cfn=(64)
+calls=20 0 
+0 10560
+0 720
+
+fn=(72)
+0 140
+cfn=(28)
+calls=5 0 
+0 460
+0 55
+cob=(4)
+cfi=(5)
+cfn=(18)
+calls=5 167 
+0 50
+0 60
+cob=(4)
+cfi=(6)
+cfn=(42)
+calls=5 264 
+0 60
+0 55
+
+fn=(86)
+0 5
+cob=(4)
+cfi=(4)
+cfn=(48)
+calls=5 3350 
+0 440
+
+fn=(56)
+0 405
+
+fn=(84)
+0 225
+cfn=(44)
+calls=5 0 
+0 450
+0 20
+cfn=(44)
+calls=5 0 
+0 450
+0 210
+cfn=(44)
+calls=5 0 
+0 450
+0 35
+cfn=(44)
+calls=5 0 
+0 450
+
+fn=(28)
+0 600
+cfn=(22)
+calls=25 0 
+0 25
+0 75
+cfn=(24)
+calls=25 0 
+0 1275
+0 325
+
+fn=(30)
+0 180
+
+fn=(32)
+0 75
+cfn=(34)
+calls=5 0 
+0 4080
+0 40
+
+fn=(38)
+0 45
+cfn=(40)
+calls=5 0 
+0 860
+0 80
+
+fn=(44)
+0 45
+cfn=(46)
+calls=45 0 
+0 4005
+
+fn=(74)
+0 30
+
+ob=(4)
+fl=(4)
+fn=(52) _int_free
+4417 400
++10 50
+-10 150
++10 100
++6 250
++1 100
++4 250
++8 250
+-1 100
++1 100
++9 50
++9 50
+-15 50
++6 100
++20 200
+4698 550
+3177 50
++2 50
+-4 50
++2 150
++1 50
++1 50
+4478 50
+
+fn=(16)
+3281 250
++7 100
+1338 100
++19 250
+3298 100
++2 200
++3 100
++2 150
+3187 100
++1 100
++2 50
++1 50
+-1 150
++1 50
++1 50
+3341 250
+
+fn=(48)
+3350 100
+-4 50
++14 50
+-14 100
++12 50
++4 50
+-4 50
++4 100
++17 150
+fi=(7) ./malloc/./malloc/arena.c
+162 150
+fe=(4)
+3385 100
+cfn=(52)
+calls=50 4417 
+* 3200
+
+ob=(1) /work/evidence/frc3/dso/keyclass/build/keyclass_dudect
+fl=(1) /work/evidence/frc3/dso/keyclass/harness/keyclass_dudect.c
+fn=(0) main
+518 2
++1 5
++5 10
+cob=(2)
+cfi=(3)
+cfn=(82)
+calls=5 0 
+* 2825
+* 5
+-5 15
++1 10
+cfn=(2) sign_with
+calls=5 323 
+* 36790
++1 10
+
+ob=(4)
+fl=(4)
+fn=(48)
+3388 50
++1 200
+
+fl=(6)
+fn=(42)
+264 15
++6 15
++1 15
++2 10
++1 10
++1 10
++3 10
++1 10
++1 10
++3 20
++30 5
++1 5
++2 5
++1 5
++2 5
++4 5
++1 5
++1 5
++8 5
+
+fl=(5)
+fn=(18)
+167 30
++5 15
++1 15
++1 5
++1 5
++1 5
++2 5
++1 5
++1 10
+345 10
++9 10
++1 10
++31 10
++1 10
++1 10
+
+ob=(1)
+fl=(1)
+fn=(2)
+323 15
+-1 15
++1 30
+cob=(2)
+cfi=(3)
+cfn=(6)
+calls=5 0 
+* 36725
+* 5
+
+totals: 39672

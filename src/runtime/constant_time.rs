@@ -108,8 +108,13 @@ pub(crate) fn constant_time_eq_8_s(a: usize, b: usize) -> u8 {
 /// `value_barrier(unsigned int a)` — `constant_time.h:278-288`, the optimisation barrier every
 /// `select` is written through. `black_box` is the crate's spelling of it (see the module note):
 /// best-effort, constraining optimisation but not the emitted instruction or its timing.
+///
+/// It is also used at the fixed-width scalar ingress (`ec::p256::fixed_base::stage_limbs`):
+/// barrier-ing the presence bit there stops the optimiser reconstructing `i < len` from the
+/// masked index and predicating the source limb load on it, which is the length-dependent
+/// work the keyclass `limb2` measurement attributed to that site.
 #[inline(always)]
-fn value_barrier(a: usize) -> usize {
+pub(crate) fn value_barrier(a: usize) -> usize {
     core::hint::black_box(a)
 }
 

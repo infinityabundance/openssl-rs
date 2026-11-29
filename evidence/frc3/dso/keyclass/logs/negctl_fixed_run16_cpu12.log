@@ -1,0 +1,9 @@
+dudect.raw exp=negctl mode=fixed n0=14839 n1=15150 t=+0.3769
+dudect.executed exp=negctl mode=fixed per_batch=30000 batches_run=2 total_measurements=60000
+dudect.done exp=negctl mode=fixed state=1
+dudect.ops exp=negctl mode=fixed failures=0
+keyclass.nonce.k=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
+keyclass.nonce.r=f68b1de0f5ce686192f4bd0fd34163863f2e89d385f8bcfb85979533a57ac9b0
+keyclass.msg=030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc
+keyclass.validate.run class0=1 class1=1 exit_code=1
+meas:    0.03 M, max t:   +1.89, max tau: 1.17e-02, (5/tau)^2: 1.81e+05. For the moment, maybe constant time.
