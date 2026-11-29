@@ -295,6 +295,51 @@
    "path": "t12_ex-detpop-b2.xml",
    "sha256": "128b58c6f3513da6733b3c418970fa287be2a21d1474996479be3dd80129af34",
    "bytes": 1244086
+  },
+  {
+   "path": "t13_sign-typednonce-guard-r1.xml",
+   "sha256": "48d5c8429c4a21ea3a1ba90e3bf7b86a31e807ed8f83b6499e56befee227c769",
+   "bytes": 932640
+  },
+  {
+   "path": "t13_sign-typednonce-guard-r2.xml",
+   "sha256": "63ca6a24de8ddaab76b1dc532312d80aba96204e5ff335fbf3163f4d8140313f",
+   "bytes": 932640
+  },
+  {
+   "path": "t13_sign-typednonce-guard-r3.xml",
+   "sha256": "d01b3702b2ea66fef741023278ae4ce7518aafba0756656f56cc478c78eb58f8",
+   "bytes": 932640
+  },
+  {
+   "path": "t13_control-typednonce-guard-r1.xml",
+   "sha256": "24e7f776f7ce2a4cbbcf9fcd5efb4cbade124b4d63219b6e973bfd3c1ecbec5b",
+   "bytes": 951731
+  },
+  {
+   "path": "t13_control-typednonce-guard-r2.xml",
+   "sha256": "3788fbc3bb83da68fc7b6a88b4d469cd12e620071230709bd61f14468dece5c5",
+   "bytes": 951731
+  },
+  {
+   "path": "t13_control-typednonce-guard-r3.xml",
+   "sha256": "d85bef1cd78b650f3a41f254cbaa34100b9d86bf219615e4bdbd60355b8dbea0",
+   "bytes": 951731
+  },
+  {
+   "path": "t13_ex-typednonce-guard-r1.xml",
+   "sha256": "c4b521584db8ad6cb62238057901f7b9e0d0e89f80c8694f471c168892cb1d20",
+   "bytes": 536997
+  },
+  {
+   "path": "t13_ex-typednonce-guard-r2.xml",
+   "sha256": "e84498b3b036d089bffe361ebf5da368d3d0cd4b83e96003ccdcd351eb9f279f",
+   "bytes": 536997
+  },
+  {
+   "path": "t13_ex-typednonce-guard-r3.xml",
+   "sha256": "1a57b51277970286144da49255638068346cf565194099fb2129b06bdf7dee96",
+   "bytes": 536997
   }
  ],
  "build_inputs": {
@@ -869,5 +914,296 @@
    "The remaining MECH-06 context (candidate acceptance) is the authority rejection decision; it is retained, not discharged.",
    "The generic path for every other curve, non-admitted key, method-provided mul/inverse and non-Mont kernel was left source-unchanged; its evidence is the unchanged ex run and the unmodified functions."
   ]
+ },
+ "typednonce_guard_remeasurement": {
+  "purpose": "Closure of REVIEW-typednonce.md items 5 and E1-E3 on the same fixed deterministic population. Item 5: the new nonce/d stack temporaries are now wiped by Drop guards on every exit, including unwind. Item E1: the predicate the draw actually calls (be32_lt) has its own six-boundary test. Item E3: a refusal test forces a method-provided mul and asserts the generic nonce draw. Item E2: the MECH-06 root cause is replaced with a line/address witness. Item 6 of the same brief records the binary retention policy.",
+  "review": "evidence/frc3/REVIEW-typednonce.md items 5, E1, E2, E3",
+  "source_identity": {
+   "base_commit": "ebeaf2d5b019c1aa363f853eda2ca6a64f28c3eb",
+   "base_tree": "ab614ea18b0e39e88cf75dc7463521f365c241a9",
+   "working_tree_files": [
+    {
+     "path": "src/bn/rand.rs",
+     "sha256": "b8eabe5f3ac252dd41d4e52deebeef94dc5ce24eb9e04c54163b369d02695e75"
+    },
+    {
+     "path": "src/ec/ecdsa_ossl.rs",
+     "sha256": "ff6ed63a59e22f90bca5b45ddaee9456800c95e2c6c0c378261a9a73e303471b"
+    },
+    {
+     "path": "src/ec/p256/fixed_base.rs",
+     "sha256": "5b4d3f731763cfbdf8598301a1e75895cbd39840674b5ccfd91bf4d4f5f8a2e3"
+    }
+   ],
+   "note": "uncommitted working tree on staging ebeaf2d5; the orchestrator binds the landing commit."
+  },
+  "changes": [
+   "src/bn/rand.rs: added the owning CleanseOnDrop<const N: usize> buffer guard; the typed KDF's random_bytes, digest, private_bytes and per-candidate buffer now wipe on the normal path, early returns and unwind; explicit cleanses removed so the mechanism does not depend on control flow. The guard owns its storage, so the constructor is safe and the cleanse target cannot outlive the buffer. The guard does not assert unwind is reachable: the typed body has no panicking operation and its EVP/RAND calls abort; the guard removes reliance on that reachability argument.",
+   "src/ec/p256/fixed_base.rs: draw_typed_nonce's 32-byte candidate is now an owning CleanseOnDrop<32>.",
+   "src/bn/rand.rs tests: be32_lt_is_the_typed_nonce_draws_range_decision exercises the predicate the KDF draw calls (0, 1, n-1, n, n+1, 2^256-1).",
+   "src/ec/ecdsa_ossl.rs tests: a_method_provided_mul_refuses_the_typed_nonce_path forces a local method-table copy with mul set, asserts typed_nonce_admits refuses and typed_draw_count is unchanged; the old admit_be_bytes test's doc now names its distinct predicate."
+  ],
+  "binary": {
+   "path": "court/frc3/typednonce-guard-binary/openssl_rs-f7189eb519a6b0ec",
+   "sha256": "9374d2ac6dd8bbdcaea9ec2372ae34fa5057577c0a27f7512045c4c6f4e2cf6d",
+   "size_bytes": 51141144,
+   "note": "debug test binary; NOT the shipped DSO. Retained under the gitignored court/ tree; an identical copy is at court/frc3/typednonce-guard-target/debug/deps/openssl_rs-f7189eb519a6b0ec (same digest). A touch-and-rebuild reproduced the digest exactly."
+  },
+  "rebuild_recipe": {
+   "command": "cd /work && CARGO_BUILD_JOBS=4 CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=court/frc3/typednonce-guard-target RUSTFLAGS='-C debuginfo=0' cargo test --lib --no-run",
+   "court_image": "openssl-rs-court:1 (container openssl-rs-court, cgroup memory.max=4294967296, RLIMIT_DATA=4 GiB)",
+   "environment_normalisation": "working directory /work; CARGO_MANIFEST_DIR=/work; relative target directory court/frc3/typednonce-guard-target; -C debuginfo=0; CARGO_INCREMENTAL=0; CARGO_BUILD_JOBS=4",
+   "rustc": "1.98.1 (48a229cea 2026-09-01)",
+   "expected_sha256": "9374d2ac6dd8bbdcaea9ec2372ae34fa5057577c0a27f7512045c4c6f4e2cf6d",
+   "reproduced": "2026-11-29: touch src/lib.rs then the same command rebuilt the crate and produced the same sha256 again; the retained copy is byte-identical."
+  },
+  "retention": {
+   "policy": "The measured binary is too large to commit (51,141,144 bytes), so it is not admitted to evidence/. It is retained on durable court disk at the path above (gitignored), outside target/ and outside the launcher hygiene block that deletes /work/target/debug. A measurement's identity is citable only if its sha256 is reproducible from the named source with the named recipe; the digest in this section is that identity. If the court tree is lost, the recipe reproduces the bytes; the source identity is the base commit plus the working-tree hashes above, bound to the landing commit by the orchestrator.",
+   "not_committed_because": "51,141,144 bytes exceeds a practical evidence-commit size and the binary is a debug test artefact, not the shipped DSO; keeping it in evidence/ would also duplicate a build output whose identity is already content-addressed by the recipe and digest."
+  },
+  "valgrind": "3.19.0 (docker openssl-rs-court-tools:1, container openssl-rs-frc3len-tools, cap 4g)",
+  "options": "--tool=memcheck --leak-check=no --error-exitcode=99 --error-limit=no --track-origins=yes --num-callers=40 --xml=yes",
+  "repeats": 3,
+  "files": [
+   {
+    "path": "evidence/frc3/raw/t13_sign-typednonce-guard-r1.xml",
+    "sha256": "48d5c8429c4a21ea3a1ba90e3bf7b86a31e807ed8f83b6499e56befee227c769",
+    "bytes": 932640
+   },
+   {
+    "path": "evidence/frc3/raw/t13_sign-typednonce-guard-r2.xml",
+    "sha256": "63ca6a24de8ddaab76b1dc532312d80aba96204e5ff335fbf3163f4d8140313f",
+    "bytes": 932640
+   },
+   {
+    "path": "evidence/frc3/raw/t13_sign-typednonce-guard-r3.xml",
+    "sha256": "d01b3702b2ea66fef741023278ae4ce7518aafba0756656f56cc478c78eb58f8",
+    "bytes": 932640
+   },
+   {
+    "path": "evidence/frc3/raw/t13_control-typednonce-guard-r1.xml",
+    "sha256": "24e7f776f7ce2a4cbbcf9fcd5efb4cbade124b4d63219b6e973bfd3c1ecbec5b",
+    "bytes": 951731
+   },
+   {
+    "path": "evidence/frc3/raw/t13_control-typednonce-guard-r2.xml",
+    "sha256": "3788fbc3bb83da68fc7b6a88b4d469cd12e620071230709bd61f14468dece5c5",
+    "bytes": 951731
+   },
+   {
+    "path": "evidence/frc3/raw/t13_control-typednonce-guard-r3.xml",
+    "sha256": "d85bef1cd78b650f3a41f254cbaa34100b9d86bf219615e4bdbd60355b8dbea0",
+    "bytes": 951731
+   },
+   {
+    "path": "evidence/frc3/raw/t13_ex-typednonce-guard-r1.xml",
+    "sha256": "c4b521584db8ad6cb62238057901f7b9e0d0e89f80c8694f471c168892cb1d20",
+    "bytes": 536997
+   },
+   {
+    "path": "evidence/frc3/raw/t13_ex-typednonce-guard-r2.xml",
+    "sha256": "e84498b3b036d089bffe361ebf5da368d3d0cd4b83e96003ccdcd351eb9f279f",
+    "bytes": 536997
+   },
+   {
+    "path": "evidence/frc3/raw/t13_ex-typednonce-guard-r3.xml",
+    "sha256": "1a57b51277970286144da49255638068346cf565194099fb2129b06bdf7dee96",
+    "bytes": 536997
+   }
+  ],
+  "classifications": {
+   "r1": {
+    "path": "evidence/frc3/classification-typednonce-guard-r1.json",
+    "sha256": "a80a2080546568f0fd29dbe923ec103e0545e72f089864a21155372159707762",
+    "bytes": 87413
+   },
+   "r2": {
+    "path": "evidence/frc3/classification-typednonce-guard-r2.json",
+    "sha256": "6264f8eede56c83fa55b3ceda688fd886f5a7150274ed6132a2042529784e675",
+    "bytes": 87413
+   },
+   "r3": {
+    "path": "evidence/frc3/classification-typednonce-guard-r3.json",
+    "sha256": "fc6f38579a4b849fa8bd3630650285d6c51f92ce4236c44996032dc4d99bc3db",
+    "bytes": 87413
+   }
+  },
+  "determinism": {
+   "repeats": 3,
+   "result": "identical canonical content in all three repeats: same context ids, per-context per-run contexts/errors, run totals and mechanism table. Raw XML differs only in pid/time and the recorded file path; XML <ip> values are stable for this binary.",
+   "canonical_sha256": "58e3049797024f161c8f4c5f348e027e9059e534adae8524280fb94d4c2e8670",
+   "method": "classification JSON with inputs_sha256, runs.*.file, top.ip, top.ips and ip_by_run removed, then json.dumps(sort_keys=True)"
+  },
+  "delta_vs_typednonce": {
+   "subject": "evidence/frc3/classification-typednonce-r1.json",
+   "subject_sha256": "56cfe98a7f624043865f4833edf818754e10a2a26b8e90550eb2118e2cf5cbeb",
+   "run_totals": {
+    "old": {
+     "sign": {
+      "contexts_total": 54,
+      "uninit_contexts": 18,
+      "uninit_errors": 172,
+      "errors_total": 208
+     },
+     "control": {
+      "contexts_total": 55,
+      "uninit_contexts": 19,
+      "uninit_errors": 173,
+      "errors_total": 209
+     },
+     "ex": {
+      "contexts_total": 42,
+      "uninit_contexts": 8,
+      "uninit_errors": 80,
+      "errors_total": 114
+     }
+    },
+    "new": {
+     "sign": {
+      "contexts_total": 54,
+      "uninit_contexts": 18,
+      "uninit_errors": 172,
+      "errors_total": 208
+     },
+     "control": {
+      "contexts_total": 55,
+      "uninit_contexts": 19,
+      "uninit_errors": 173,
+      "errors_total": 209
+     },
+     "ex": {
+      "contexts_total": 42,
+      "uninit_contexts": 8,
+      "uninit_errors": 80,
+      "errors_total": 114
+     }
+    }
+   },
+   "mechanism_table_old_new": {
+    "MECH-01": {
+     "old": {
+      "context_count": 5,
+      "sign": 136,
+      "control": 136,
+      "ex": 68
+     },
+     "new": {
+      "context_count": 5,
+      "sign": 136,
+      "control": 136,
+      "ex": 68
+     }
+    },
+    "MECH-05": {
+     "old": {
+      "context_count": 5,
+      "sign": 20,
+      "control": 20,
+      "ex": 8
+     },
+     "new": {
+      "context_count": 3,
+      "sign": 20,
+      "control": 20,
+      "ex": 8
+     }
+    },
+    "MECH-06": {
+     "old": {
+      "context_count": 1,
+      "sign": 4,
+      "control": 4,
+      "ex": 0
+     },
+     "new": {
+      "context_count": 1,
+      "sign": 4,
+      "control": 4,
+      "ex": 0
+     }
+    },
+    "MECH-08": {
+     "old": {
+      "context_count": 0,
+      "sign": 0,
+      "control": 0,
+      "ex": 0
+     },
+     "new": {
+      "context_count": 0,
+      "sign": 0,
+      "control": 0,
+      "ex": 0
+     }
+    },
+    "MECH-09": {
+     "old": {
+      "context_count": 1,
+      "sign": 0,
+      "control": 1,
+      "ex": 0
+     },
+     "new": {
+      "context_count": 1,
+      "sign": 0,
+      "control": 1,
+      "ex": 0
+     }
+    },
+    "MECH-10": {
+     "old": {
+      "context_count": 4,
+      "sign": 12,
+      "control": 12,
+      "ex": 4
+     },
+     "new": {
+      "context_count": 4,
+      "sign": 12,
+      "control": 12,
+      "ex": 4
+     }
+    }
+   },
+   "interpretation": "MECH-06 is unchanged at 1 context, weight 4 sign / 4 control / 0 ex: the surviving context is the authority's accept/redraw branch, now witnessed at src/bn/rand.rs:1346. All run totals are identical (sign 54/18/172/208, control 55/19/173/209, ex 42/8/80/114). The only table change is MECH-05's dedup count 5 -> 3 with identical weighted errors (20/20/8): the next<u64> contexts and the Iter::all is_zero contexts now share one stack signature (merged signatures 16 -> 14) because the guard/test codegen changed inlining. No tainted operation was removed or added; the weighted taint population is unchanged."
+  },
+  "control_27fc8d10a8e8c6f0": {
+   "control_run_contexts": 1,
+   "control_run_errors": 1,
+   "still_fires_exactly_once": true,
+   "sign_vs_control": "+1 context / +1 error (sign 54/172, control 55/173)"
+  },
+  "mech06_witness": {
+   "context": "a6c5be1b92c44c06",
+   "top_function": "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32::{closure#0}",
+   "symbol_range": "0x1c24410..0x1c24c53 (nm -C -S), PIE bias 0x108000",
+   "faulting_instruction": "0x1c2480d: jne 0x1c24823, reached by test $0x1,%al after the call to be32_lt at 0x1c247f6; the reject path calls drop_glue::<CleanseOnDrop<32>>",
+   "source_line": "src/bn/rand.rs:1346 (if accepted), predicate be32_lt called at src/bn/rand.rs:1345 and defined at :1191-1204 with no early exit",
+   "significance": "the branch reveals only the accept/redraw boolean; the magnitude comparison itself is branchless, so no magnitude/top-bit channel is added by this conversion."
+  },
+  "gate": {
+   "fmt": "cargo fmt --all -- --check, pass",
+   "clippy": "cargo clippy --all-targets -- -D warnings, pass",
+   "ec": "cargo test --lib -- --test-threads=4 ec:: -> 135 passed / 0 failed / 1 ignored",
+   "full": "cargo test --lib -- --test-threads=4 -> 2635 passed / 0 failed / 56 ignored (floor 2633, plus the two new tests)",
+   "mutations": [
+    "be32_lt: borrow != 0 -> borrow == 0 fails be32_lt_is_the_typed_nonce_draws_range_decision (0 < n case, left=false right=true); re-run and restored on the final owning-guard source.",
+    "typed_nonce_admits: dropping the method-provided mul condition fails a_method_provided_mul_refuses_the_typed_nonce_path at the !typed_nonce_admits assertion; re-run and restored on the final owning-guard source."
+   ]
+  },
+  "obligations_not_discharged": [
+   "The accept/redraw branch on the nonce candidate remains, as in the authority; it is a branch on the final boolean, not a magnitude-dependent predicate.",
+   "No dudect/ctgrind on optimised or release code; this is a debug test binary.",
+   "Unwind safety is provided by Drop guards for the new stack temporaries; the retained generic BN_bn2binpad function (non-admitted curves) still uses explicit end-of-function cleanses and is not changed here.",
+   "Allocation-failure differential NOT_RUN.",
+   "The shipped DSO is not measured; these results are scoped to the debug test binary.",
+   "The retained generic BN_bn2binpad function still relies on an explicit end-of-function cleanse; its unwind treatment is unchanged and not claimed as fixed. The accepted-path guard does not assert unwind is reachable in the typed body."
+  ],
+  "harnesses": {
+   "sign": "ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+   "control": "ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key with CTGRIND_CONTROL=1",
+   "ex": "ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_ex_taints_nonce_inverse"
+  },
+  "per_run_command": "valgrind --tool=memcheck --error-exitcode=99 --leak-check=no --error-limit=no --track-origins=yes --num-callers=40 --xml=yes --xml-file=<out>.xml <binary> --exact <harness> --nocapture"
  }
 }

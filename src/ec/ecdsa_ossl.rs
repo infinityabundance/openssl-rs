@@ -2680,6 +2680,98 @@ mod tests {
         }
     }
 
+    /// The nonce admission refuses a method-provided `mul`. With the standard
+    /// P-256 group otherwise unchanged, the group still passes the ladder
+    /// admission (`admits`) but fails `typed_nonce_admits`, so the generic nonce
+    /// draw and the generic sign must run and no typed value may enter the typed
+    /// pipeline.
+    ///
+    /// The patched method table is a local copy of the plain ladder table with
+    /// only its `mul` column set, and the function installed is exactly the one
+    /// `EC_POINT_mul` falls through to, so the generic sequence's own result is
+    /// preserved. The other two extra conditions of `typed_nonce_admits`
+    /// (`field_inverse_mod_ord`, `mont_data`) are refused by the same predicate
+    /// read.
+    #[test]
+    fn a_method_provided_mul_refuses_the_typed_nonce_path() {
+        let dgst = [0x5au8; 32];
+        // SAFETY: every object is created and released here; the method table is
+        // a local copy restored before the key is freed.
+        unsafe {
+            let ec = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
+            assert!(!ec.is_null());
+            let group = EC_KEY_get0_group(ec);
+            assert!(!group.is_null());
+            let group_mut = group.cast_mut();
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+
+            let d = fixed_bn(&fixed_be(0x11, 32));
+            assert!(!d.is_null());
+            assert_eq!(EC_KEY_set_private_key(ec, d), 1);
+
+            let public = EC_POINT_new(group);
+            assert!(!public.is_null());
+            assert_eq!(
+                EC_POINT_mul(group, public, d, ptr::null(), ptr::null(), ctx),
+                1
+            );
+            assert_eq!(EC_KEY_set_public_key(ec, public), 1);
+            EC_POINT_free(public);
+
+            assert!(crate::ec::p256::fixed_base::admits(group));
+            assert!(crate::ec::p256::fixed_base::typed_nonce_admits(group));
+
+            // A local copy of the method table with only `mul` set. `EcMethod`
+            // has no destructor and all its members are plain pointers, so a
+            // bitwise copy from the static table is a complete value.
+            let original_meth = (*group_mut).meth;
+            let mut patched: crate::ec::EcMethod = ptr::read(original_meth);
+            patched.mul = Some(crate::ec::mult::ossl_ec_wNAF_mul as crate::ec::EcPointMulFn);
+            (*group_mut).meth = &patched as *const crate::ec::EcMethod;
+
+            assert!(
+                crate::ec::p256::fixed_base::admits(group),
+                "the ladder admission must be unchanged"
+            );
+            assert!(
+                !crate::ec::p256::fixed_base::typed_nonce_admits(group),
+                "a method-provided mul must refuse the typed nonce path"
+            );
+
+            let typed_draw_before = crate::ec::p256::fixed_base::probe::typed_draw_count();
+            let typed_nonce_before = crate::ec::p256::fixed_base::probe::typed_nonce_count();
+
+            let sig = ECDSA_do_sign(dgst.as_ptr(), dgst.len() as c_int, ec);
+            assert!(!sig.is_null(), "the generic path must still sign");
+            assert_eq!(
+                crate::ec::p256::fixed_base::probe::typed_draw_count(),
+                typed_draw_before,
+                "no typed nonce may be drawn when the method provides mul"
+            );
+            // `adopt_typed_nonce` only runs when the generic path produced a
+            // non-null `BIGNUM k`, so an adoption proves the generic draw ran.
+            // (The mixed step-1/2 arm may still adopt that value and hand off a
+            // typed inverse; that is not the typed *draw* this predicate gates.)
+            assert!(
+                crate::ec::p256::fixed_base::probe::typed_nonce_count() > typed_nonce_before,
+                "the generic BIGNUM nonce must be the one adopted"
+            );
+
+            (*group_mut).meth = original_meth;
+            assert_eq!(
+                ECDSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, sig, ec),
+                1,
+                "the generic signature must verify"
+            );
+
+            ECDSA_SIG_free(sig);
+            BN_free(d);
+            BN_CTX_free(ctx);
+            EC_KEY_free(ec);
+        }
+    }
+
     /// The typed `k⁻¹` slot is scoped to one sign attempt. Force the authority's
     /// `s == 0` redraw on the first typed attempt and assert that the second
     /// attempt draws a fresh nonce, takes a fresh typed hand-off, and produces a
@@ -3180,10 +3272,14 @@ mod tests {
         }
     }
 
-    /// Design B step 3 — the typed candidate range decision is exactly
-    /// `BN_ucmp(candidate, order) < 0`: `n` and above are refused, `n - 1`, one and
-    /// zero are admitted (zero is later redrawn by the caller, as the authority
-    /// does).
+    /// Design B step 3 — `P256Scalar::admit_be_bytes`, the signing-entry
+    /// admission predicate (which uses `ct_ge`), is exactly
+    /// `BN_ucmp(candidate, order) < 0`: `n` and above are refused, `n - 1`, one
+    /// and zero are admitted (zero is later redrawn by the caller, as the
+    /// authority does).
+    ///
+    /// The typed nonce *draw* calls a different predicate, `bn::rand::be32_lt`;
+    /// that one is tested by `bn::rand::tests::be32_lt_is_the_typed_nonce_draws_range_decision`.
     #[test]
     fn the_typed_nonce_range_check_matches_bn_ucmp() {
         let order_be = crate::ec::p256::order_be_bytes();

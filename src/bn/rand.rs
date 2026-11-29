@@ -1136,6 +1136,52 @@ pub(crate) unsafe fn ossl_bn_gen_dsa_nonce_fixed_top(
 /// [`ossl_bn_gen_dsa_nonce_fixed_top`] computes from `BN_num_bits(range)`.
 const TYPED_NONCE_K_BYTES: usize = 33;
 
+/// A fixed-size stack buffer that wipes itself on drop.
+///
+/// The buffer is owned by the guard, so the cleanse target cannot outlive the
+/// storage it names: `Drop` runs before the guard's own storage is released, on
+/// the normal path, an early return and unwind. Owning the buffer (rather than
+/// borrowing it through a raw pointer) is what makes the constructor safe.
+pub(crate) struct CleanseOnDrop<const N: usize> {
+    buf: [u8; N],
+}
+
+impl<const N: usize> CleanseOnDrop<N> {
+    pub(crate) fn new() -> Self {
+        Self { buf: [0u8; N] }
+    }
+
+    pub(crate) fn as_array(&self) -> &[u8; N] {
+        &self.buf
+    }
+
+    pub(crate) fn as_mut_array(&mut self) -> &mut [u8; N] {
+        &mut self.buf
+    }
+}
+
+impl<const N: usize> core::ops::Deref for CleanseOnDrop<N> {
+    type Target = [u8];
+
+    fn deref(&self) -> &[u8] {
+        &self.buf
+    }
+}
+
+impl<const N: usize> core::ops::DerefMut for CleanseOnDrop<N> {
+    fn deref_mut(&mut self) -> &mut [u8] {
+        &mut self.buf
+    }
+}
+
+impl<const N: usize> Drop for CleanseOnDrop<N> {
+    fn drop(&mut self) {
+        // SAFETY: `self.buf` is this guard's own initialised storage and is live
+        // for the whole of `drop`.
+        unsafe { OPENSSL_cleanse(self.buf.as_mut_ptr().cast(), N) };
+    }
+}
+
 /// Big-endian `a < b` over equal-width byte strings, with no early exit.
 ///
 /// The authority's `BN_ucmp` is value-dependent; the typed draw keeps the same
@@ -1200,12 +1246,13 @@ pub(crate) unsafe fn ossl_bn_gen_dsa_nonce_fixed_top_be32(
 
     // SAFETY: `EVP_MD_CTX_new` takes no pointers.
     let mdctx: *mut EvpMdCtx = EVP_MD_CTX_new();
-    let mut random_bytes = [0u8; 64];
-    let mut digest = [0u8; SHA512_DIGEST_LENGTH as usize];
+    let mut random_bytes = CleanseOnDrop::<64>::new();
+    const DIGEST_LEN: usize = SHA512_DIGEST_LENGTH as usize;
+    let mut digest = CleanseOnDrop::<DIGEST_LEN>::new();
     // The authority's 96-byte `private_bytes`: `BN_bn2binpad(priv, ..., 96)` for
     // an admitted P-256 scalar writes the same 32 big-endian bytes at the end of
     // the buffer, with 64 leading zeros.
-    let mut private_bytes = [0u8; 96];
+    let mut private_bytes = CleanseOnDrop::<96>::new();
     private_bytes[64..].copy_from_slice(priv_be);
     let mut md: *mut EvpMd = core::ptr::null_mut();
     // SAFETY: `ctx` is null or live; the accessor reads the field `BN_CTX_new_ex` stored.
@@ -1285,7 +1332,7 @@ pub(crate) unsafe fn ossl_bn_gen_dsa_nonce_fixed_top_be32(
             // `0xff` top byte (bit 256) and every bit above it, so the value the
             // authority compares with `BN_ucmp` is `k_bytes[1..33]`.
             // SAFETY: `k_bytes` owns 33 initialised bytes.
-            let mut candidate = [0u8; 32];
+            let mut candidate = CleanseOnDrop::<32>::new();
             // SAFETY: `k_ptr` points at 33 initialised bytes owned by `k_bytes` and
             // `candidate` is a live local of 32 bytes; the ranges do not overlap.
             unsafe { core::ptr::copy_nonoverlapping(k_ptr.add(1), candidate.as_mut_ptr(), 32) };
@@ -1293,22 +1340,15 @@ pub(crate) unsafe fn ossl_bn_gen_dsa_nonce_fixed_top_be32(
             if let Some(forced) = typed_nonce_test_force::take() {
                 // Test-only: replace the *value* of this candidate while keeping
                 // the RNG/digest work and the loop position unchanged.
-                candidate = forced;
+                candidate.copy_from_slice(&forced);
             }
-            let accepted = be32_lt(&candidate, range_be);
+            let accepted = be32_lt(candidate.as_array(), range_be);
             if accepted {
                 out.copy_from_slice(&candidate);
-                // SAFETY: `candidate` is a live local of 32 bytes.
-                unsafe {
-                    OPENSSL_cleanse(candidate.as_mut_ptr().cast(), candidate.len());
-                }
+                // `candidate` wipes itself on this return.
                 return 1;
             }
-            // The candidate is secret-derived on either path.
-            // SAFETY: `candidate` is a live local of 32 bytes.
-            unsafe {
-                OPENSSL_cleanse(candidate.as_mut_ptr().cast(), candidate.len());
-            }
+            // `candidate` wipes the rejected value at the end of this iteration.
         }
         /* Failed to generate anything */
         // SAFETY: a compile-time-constant site.
@@ -1320,10 +1360,9 @@ pub(crate) unsafe fn ossl_bn_gen_dsa_nonce_fixed_top_be32(
     unsafe {
         EVP_MD_CTX_free(mdctx);
         EVP_MD_free(md);
-        OPENSSL_cleanse(digest.as_mut_ptr().cast(), digest.len());
-        OPENSSL_cleanse(random_bytes.as_mut_ptr().cast(), random_bytes.len());
-        OPENSSL_cleanse(private_bytes.as_mut_ptr().cast(), private_bytes.len());
     }
+    // `digest`, `private_bytes` and `random_bytes` wipe themselves on every
+    // exit, including an unwind.
     ret
 }
 
@@ -1487,6 +1526,57 @@ mod tests {
         assert_eq!(buf.as_mut_slice(), &[0u8; 16]);
         buf.as_mut_slice()[0] = 0x5A;
         assert_eq!(buf.as_mut_slice()[0], 0x5A);
+    }
+
+    /// `be32_lt` is the predicate the typed nonce draw actually calls. The
+    /// boundary decisions must match the authority's
+    /// `BN_ucmp(candidate, order) < 0` on the six named values.
+    ///
+    /// The `P256Scalar::admit_be_bytes` test in `ec::ecdsa_ossl` covers a
+    /// *different* predicate (the signing-entry admission, which uses `ct_ge`),
+    /// so both tests are retained.
+    #[test]
+    fn be32_lt_is_the_typed_nonce_draws_range_decision() {
+        let order_be = crate::ec::p256::order_be_bytes();
+
+        let mut n_minus_1 = order_be;
+        let mut i = 32;
+        while i > 0 {
+            i -= 1;
+            if n_minus_1[i] > 0 {
+                n_minus_1[i] -= 1;
+                break;
+            }
+            n_minus_1[i] = 0xff;
+        }
+        let mut n_plus_1 = order_be;
+        let mut i = 32;
+        while i > 0 {
+            i -= 1;
+            let (value, carry) = n_plus_1[i].overflowing_add(1);
+            n_plus_1[i] = value;
+            if !carry {
+                break;
+            }
+        }
+        let mut one = [0u8; 32];
+        one[31] = 1;
+
+        let cases: [([u8; 32], bool); 6] = [
+            ([0u8; 32], true),
+            (one, true),
+            (n_minus_1, true),
+            (order_be, false),
+            (n_plus_1, false),
+            ([0xffu8; 32], false),
+        ];
+        for (bytes, expected) in cases {
+            assert_eq!(
+                be32_lt(&bytes, &order_be),
+                expected,
+                "be32_lt must match BN_ucmp(value, order) < 0"
+            );
+        }
     }
 
     /// The packed code `ERR_peek_error` reports for a recorded site:

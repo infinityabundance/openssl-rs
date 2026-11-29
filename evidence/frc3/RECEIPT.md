@@ -690,3 +690,127 @@ Court `openssl-rs-court` (cap 4 GiB, `memory.max = 4294967296`; `memory.events`
 The two new tests each passed when run by name before and after the mutation
 experiment. The full-suite count is 2614 + 2; no test was removed and the
 `#[ignore]` population is unchanged.
+
+---
+
+## Type-nonce evidence closure (2026-11-29) — REVIEW-typednonce items 5 and E1–E3
+
+| field | value |
+|---|---|
+| source | `staging` `ebeaf2d5` + the working-tree edits below; the orchestrator binds the landing commit |
+| changed source | `src/bn/rand.rs`, `src/ec/ecdsa_ossl.rs`, `src/ec/p256/fixed_base.rs` |
+| measured binary | `court/frc3/typednonce-guard-binary/openssl_rs-f7189eb519a6b0ec`, sha256 `9374d2ac…`, 51,141,144 bytes |
+| machine receipt | `raw/MANIFEST.json` → `typednonce_guard_remeasurement`; `classification-typednonce-guard-r{1,2,3}.json` |
+| incident | `evidence/incidents/2026-11-29-1/RECEIPT.md` |
+| cap | host `available` 19–22 GiB; §24.4 cap `min(4g, available − 8g) = 4g`; §6.1 rule 2 would refuse, §24.4 operative |
+
+### Item 5 — unwind cleansing
+
+The new stack temporaries now have an owning `Drop` guard
+(`bn::rand::CleanseOnDrop<N>`): the typed KDF's `random_bytes`, `digest`,
+`private_bytes` and per-candidate `candidate`, and `draw_typed_nonce`'s
+`candidate`. The guard owns its buffer, so the constructor is safe and the
+cleanse target cannot outlive the storage. The explicit
+end-of-function/return cleanses were removed so the wipe does not depend on
+reaching a particular statement: it runs on the normal path, every early return
+and unwind. This does not change the values computed or the RNG/digest sequence.
+The retained generic `ossl_bn_gen_dsa_nonce_fixed_top` (non-admitted curves) is
+unchanged and still uses the explicit clean-up; its unwind treatment is the same
+as the pre-change authority and is recorded, not claimed. The guard does **not**
+assert that unwind is reachable in the typed body: that body contains no
+panicking operation, and the `EVP_*`/`RAND_*` calls are `extern "C"` and abort
+rather than unwind. The point is that cleansing no longer depends on that
+reachability argument (the old explicit-`end` style did); the generic path still
+does and is not claimed as fixed.
+
+### Item E1 — the draw predicate is now tested
+
+`bn::rand::tests::be32_lt_is_the_typed_nonce_draws_range_decision` checks the
+predicate the KDF draw actually calls on `0, 1, n−1, n, n+1, 2^256−1`.
+`ec::ecdsa_ossl::tests::the_typed_nonce_range_check_matches_bn_ucmp` is retained
+because it tests a distinct predicate, `P256Scalar::admit_be_bytes` (the
+signing-entry admission, `ct_ge`); its doc now names that predicate.
+**Mutation:** `be32_lt`'s final `borrow != 0` → `borrow == 0` makes the new test
+fail on the `0 < n` case (`left: false, right: true`); restored.
+
+### Item E3 — a refusal test for the nonce admission
+
+`ec::ecdsa_ossl::tests::a_method_provided_mul_refuses_the_typed_nonce_path`
+installs a method-provided `mul` on a local copy of the method table, asserts
+`admits` still holds and `typed_nonce_admits` refuses, and asserts the typed
+nonce **draw** does not run (`typed_draw_count` unchanged) while the generic
+BIGNUM nonce is the one adopted. **Mutation:** dropping the
+`(*group.meth).mul.is_some()` condition from `typed_nonce_admits` makes the
+test fail at the `!typed_nonce_admits` assertion; restored.
+
+### Item E2 — MECH-06 root cause, with a witness
+
+The stale `BN_bn2binpad`/`padded_bytes`/`BN_ucmp` account applies only to the
+retained generic path (`src/bn/rand.rs:905-972`), which is not in the admitted
+P-256 population. The surviving MECH-06 context `a6c5be1b92c44c06` has top frame
+`ossl_bn_gen_dsa_nonce_fixed_top_be32::{closure#0}` (symbol range
+`0x1c24410..0x1c24c53`); its faulting instruction is `0x1c2480d: jne`, the
+`if accepted` branch at **`src/bn/rand.rs:1346`**, reached from the branchless
+`be32_lt` call at **`src/bn/rand.rs:1345`** (`be32_lt` itself,
+`src/bn/rand.rs:1191-1204`, has no early exit). The branch therefore exposes only
+the accept/redraw boolean, not the candidate's magnitude or top-bit position.
+The mechanism text in `tools/frc3_classify.py` and the regenerated classification
+JSON now carry this account.
+
+### Re-measurement against the typednonce classification
+
+Same fixed deterministic population, both harnesses, 3 repeats, valgrind 3.19.0
+(`--error-limit=no --track-origins=yes --num-callers=40 --xml=yes`):
+
+| run | old contexts/errors | new contexts/errors |
+|---|---|---|
+| sign | 54 / 208 | 54 / 208 |
+| control | 55 / 209 | 55 / 209 |
+| ex | 42 / 114 | 42 / 114 |
+
+Per-mechanism (deduplicated signatures; weighted errors sign/control/ex):
+
+| mechanism | typednonce | typednonce-guard |
+|---|---|---|
+| MECH-01 | 5; 136/136/68 | 5; 136/136/68 |
+| MECH-05 | 5; 20/20/8 | **3; 20/20/8** |
+| MECH-06 | 1; 4/4/0 | 1; 4/4/0 |
+| MECH-08 | 0; 0/0/0 | 0; 0/0/0 |
+| MECH-09 | 1; 0/1/0 | 1; 0/1/0 |
+| MECH-10 | 4; 12/12/4 | 4; 12/12/4 |
+
+The only change is MECH-05's dedup count: the `next<u64>` and
+`Iter::all is_zero` contexts now share one stack signature (merged signatures
+16 → 14) because codegen/inlining changed; the weighted taint population is
+identical. Determinism: canonical digest `58e30497…` identical for r1/r2/r3.
+Control `27fc8d10a8e8c6f0` is still `control_only` with exactly 1 context /
+1 error.
+
+### Artefact retention
+
+The measured binary is too large to commit (51,141,144 bytes), so it is **not**
+in `evidence/`. It is retained on durable court disk, outside `target/` and
+outside the launcher's `/work/target/debug` hygiene, at
+`court/frc3/typednonce-guard-binary/openssl_rs-f7189eb519a6b0ec` (gitignored),
+with an identical copy under `court/frc3/typednonce-guard-target/`. Its identity
+is citable only if the digest is reproducible from the named source with the
+recorded recipe:
+
+```
+cd /work && CARGO_BUILD_JOBS=4 CARGO_INCREMENTAL=0 \
+  CARGO_TARGET_DIR=court/frc3/typednonce-guard-target \
+  RUSTFLAGS='-C debuginfo=0' cargo test --lib --no-run
+```
+
+Court `openssl-rs-court:1` (4 GiB), rustc 1.98.1, working directory `/work`
+(`CARGO_MANIFEST_DIR=/work`); expected sha256
+`9374d2ac6dd8bbdcaea9ec2372ae34fa5057577c0a27f7512045c4c6f4e2cf6d`. A
+touch-and-rebuild reproduced that digest exactly. If the court tree is lost, the
+recipe reproduces the bytes; the source identity is `ebeaf2d5` plus the three
+working-tree file hashes recorded in `raw/MANIFEST.json`.
+
+### Gate
+
+`cargo fmt --all -- --check` pass; `cargo clippy --all-targets -- -D warnings`
+pass; `ec::` **135 passed / 0 failed / 1 ignored**; full library **2635 passed /
+0 failed / 56 ignored** (floor 2633 plus the two new tests).

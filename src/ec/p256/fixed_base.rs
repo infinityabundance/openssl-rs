@@ -1296,12 +1296,12 @@ pub(crate) unsafe fn draw_typed_nonce(
     // `to_be_bytes` returns an owner that wipes the ordinary copy on drop.
     let d_bytes = d.to_be_bytes();
     let range = crate::ec::p256::order_be_bytes();
-    let mut candidate = [0u8; 32];
+    let mut candidate = crate::bn::rand::CleanseOnDrop::<32>::new();
     // SAFETY: `message` is NULL or readable for `message_len` bytes per the
     // caller's contract; `ctx` is NULL or live. `candidate` is this frame's own.
     let ok = unsafe {
         if message.is_null() {
-            ossl_bn_priv_rand_range_fixed_top_be32(&range, 0, ctx, &mut candidate)
+            ossl_bn_priv_rand_range_fixed_top_be32(&range, 0, ctx, candidate.as_mut_array())
         } else if nonce_type == 1 {
             0
         } else {
@@ -1311,7 +1311,7 @@ pub(crate) unsafe fn draw_typed_nonce(
                 message,
                 message_len,
                 ctx,
-                &mut candidate,
+                candidate.as_mut_array(),
             )
         }
     };
@@ -1319,7 +1319,7 @@ pub(crate) unsafe fn draw_typed_nonce(
         // The draw rejected every candidate `>= range`, so the value is below the
         // order; re-checking it here would branch on the same secret-derived
         // candidate a second time.
-        Some(P256Scalar::from_be_bytes_admitted(&candidate))
+        Some(P256Scalar::from_be_bytes_admitted(candidate.as_array()))
     } else {
         None
     };
@@ -1328,9 +1328,6 @@ pub(crate) unsafe fn draw_typed_nonce(
         // One nonce entered the typed pipeline; a redraw records a second.
         probe::record_typed_nonce();
     }
-    // The candidate is secret nonce material; cleanse it on every path.
-    // SAFETY: `candidate` is a live local of 32 bytes.
-    unsafe { crate::runtime::mem::OPENSSL_cleanse(candidate.as_mut_ptr().cast(), candidate.len()) };
 
     #[cfg(test)]
     if result.is_some() && probe::take_forced_nonce_zero() {
