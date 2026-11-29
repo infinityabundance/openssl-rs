@@ -565,12 +565,24 @@ pub(crate) unsafe fn admits(group: *const EcGroup) -> bool {
 
 #[cfg(test)]
 pub(crate) mod probe {
-    use core::cell::Cell;
+    use core::cell::{Cell, RefCell};
+
+    use crate::bn::bignum::BigNum;
 
     thread_local! {
         static TAKEN: Cell<u64> = const { Cell::new(0) };
         static SIGN_TAKEN: Cell<u64> = const { Cell::new(0) };
         static TYPED_KINV: Cell<u64> = const { Cell::new(0) };
+        // One-shot, test-only redraw seam: the next successful typed write is
+        // turned into the authority's `s == 0` retry. Never compiled outside
+        // `cfg(test)` and never reachable from production behaviour.
+        static FORCE_REDRAW: Cell<bool> = const { Cell::new(false) };
+        // The public `r` of every sign attempt, so a test can observe that a
+        // forced redraw drew a fresh nonce. `r` is published output, not secret.
+        static ATTEMPT_R: RefCell<Vec<[u64; 4]>> = const { RefCell::new(Vec::new()) };
+        // Whether the typed slot was `None` at the start of each sign attempt.
+        // The per-attempt scope is the clearing; a hoisted slot must be caught.
+        static SLOT_START: RefCell<Vec<bool>> = const { RefCell::new(Vec::new()) };
     }
 
     pub(super) fn record() {
@@ -595,6 +607,50 @@ pub(crate) mod probe {
 
     pub(crate) fn typed_kinv_count() -> u64 {
         TYPED_KINV.with(|c| c.get())
+    }
+
+    /// Arm the one-shot forced `s == 0` redraw.
+    pub(crate) fn arm_forced_redraw() {
+        FORCE_REDRAW.with(|c| c.set(true));
+    }
+
+    /// Consume the one-shot forced redraw; true exactly once after arming.
+    pub(crate) fn take_forced_redraw() -> bool {
+        FORCE_REDRAW.with(|c| c.replace(false))
+    }
+
+    pub(crate) fn clear_attempt_rs() {
+        ATTEMPT_R.with(|v| v.borrow_mut().clear());
+    }
+
+    /// Record one attempt's published `r`. Test-only; `r` is the signature's
+    /// public first component, never the nonce or the inverse.
+    pub(crate) fn record_attempt_r(r: *const BigNum) {
+        let mut limbs = [0u64; 4];
+        // SAFETY: test-only; `r` is the live signature component the caller owns.
+        if let Some(value) = unsafe { crate::bn::bignum::as_ref(r) } {
+            for (slot, limb) in limbs.iter_mut().zip(value.d.iter()) {
+                *slot = *limb;
+            }
+        }
+        ATTEMPT_R.with(|v| v.borrow_mut().push(limbs));
+    }
+
+    pub(crate) fn attempt_rs() -> Vec<[u64; 4]> {
+        ATTEMPT_R.with(|v| v.borrow().clone())
+    }
+
+    pub(crate) fn clear_slot_states() {
+        SLOT_START.with(|v| v.borrow_mut().clear());
+    }
+
+    /// Record whether the typed slot was `None` at the start of an attempt.
+    pub(crate) fn record_slot_state(is_none: bool) {
+        SLOT_START.with(|v| v.borrow_mut().push(is_none));
+    }
+
+    pub(crate) fn slot_states() -> Vec<bool> {
+        SLOT_START.with(|v| v.borrow().clone())
     }
 }
 
@@ -740,26 +796,82 @@ pub(crate) unsafe fn try_inverse_order(
     }
 }
 
-/// True when [`import_scalar`] would adopt this `BIGNUM`'s **shape**: a
-/// non-negative magnitude of at most [`LIMBS`] significant limbs.
+/// True when the typed signing entry may consume this `BIGNUM` as the private
+/// scalar: a non-negative magnitude of at most [`LIMBS`] significant limbs that
+/// is **numerically below the group order**.
 ///
-/// The internal typed hand-off consults this on the private scalar before it is
-/// chosen, so a key whose scalar the typed entry would refuse keeps the
-/// pre-change `BIGNUM` path end to end. The helper reads the same shape
-/// (`neg` and the normalised length) that `import_scalar` reads; it introduces no
-/// new class of observation.
+/// The shape half is the same `neg` and normalised-length test [`import_scalar`]
+/// performs. The range half is necessary because [`import_scalar`] reduces modulo
+/// the order ([`P256Scalar::from_canonical_reduced`]) whereas the pre-change
+/// `BIGNUM` Montgomery sequence consumes the magnitude unreduced. A
+/// non-canonical `d` must therefore keep the whole sign on that generic sequence
+/// instead of being silently reduced. Reading the value — not only the length —
+/// is one more observation site on `d`; it is recorded here, not claimed
+/// constant-time.
 ///
 /// # Safety
 ///
 /// `bn` is null or a live `BIGNUM` that is not mutated for the call.
 pub(crate) unsafe fn adopts_scalar(bn: *const BigNum) -> bool {
     // SAFETY: the caller guarantees `bn` is null or live and unmutated.
-    unsafe {
-        match crate::bn::bignum::as_ref(bn) {
-            Some(value) => value.neg == 0 && value.d.len() <= LIMBS,
-            None => false,
-        }
+    match unsafe { stage_limbs(bn) } {
+        // `ct_ge` is branchless; the comparison that follows selects the
+        // typed-vs-generic path from a secret value, which is the recorded
+        // observation site, not a constant-time claim.
+        Some(ordinary) => ct_ge(ordinary.limbs(), &ORDER_MODULUS) == 0,
+        None => false,
     }
+}
+
+/// Stage a live `BIGNUM`'s non-negative magnitude at the fixed four-limb width
+/// **without reducing it**.
+///
+/// The destination is written exactly [`LIMBS`] times — the loop bound and the
+/// allocation shape are the public curve width, never the operand's normalised
+/// length — and an absent limb is written as zero. Presence is a constant-time
+/// mask (`constant_time_lt_s(i, n)`), not a select of the limb's value, so no
+/// branch, address or work count is selected by a secret limb.
+///
+/// **Residual, stated rather than hidden.** The source binds the operand's usable
+/// extent to its own (secret) normalised length, so `slice::get(i)` must test
+/// `i < len` to avoid an out-of-bounds read. That one presence test is
+/// irreducible at the generic `BIGNUM` ABI for the same reason documented on
+/// `bn::arith::stage_fixed_width_exponent`: the source stores only `len` limbs,
+/// so a public-width read would either index out of bounds or read uninitialised
+/// spare storage. What *is* removed is every length-sized operation: no
+/// secret-sized allocation, no `min()` length check, no length-sized memmove, and
+/// no value-dependent destination index. This is a finding, recorded here and in
+/// the MECH-03 receipt, not claimed as a fully width-independent ingress.
+///
+/// `None` means the operand is negative or wider than [`LIMBS`]; both are
+/// public-invalid for a P-256 order element and keep the caller on the generic
+/// path.
+///
+/// # Safety
+///
+/// `bn` is null or a live `BIGNUM` that is not mutably aliased for the call.
+unsafe fn stage_limbs(bn: *const BigNum) -> Option<SecretLimbs4> {
+    // SAFETY: the caller guarantees `bn` is null or live and unmutated.
+    let value = unsafe { crate::bn::bignum::as_ref(bn) }?;
+    if value.neg != 0 {
+        return None;
+    }
+    let src = value.d.as_slice();
+    if src.len() > LIMBS {
+        return None;
+    }
+    let n = src.len();
+    // Secret-bearing staging: `SecretLimbs4`'s `Drop` wipes every path.
+    let mut ordinary = SecretLimbs4::zero();
+    for (i, dst) in ordinary.limbs_mut().iter_mut().enumerate() {
+        // The helper returns a `usize` mask; take its low bit and widen it to a
+        // full `Limb` mask. Widening the all-ones `usize` directly would zero the
+        // high half of every limb on a 32-bit target.
+        let present: Limb = Limb::MIN.wrapping_sub((constant_time_lt_s(i, n) & 1) as Limb);
+        let limb = src.get(i).copied().unwrap_or(0);
+        *dst = limb & present;
+    }
+    Some(ordinary)
 }
 
 /// Adopt a live `BIGNUM`'s magnitude as a fixed-width order scalar **and invert
@@ -804,29 +916,12 @@ pub(crate) unsafe fn typed_order_inverse(
     }
 }
 
-/// Stage a live `BIGNUM`'s magnitude into the order kernel at the engine's
-/// fixed four-limb width.
+/// Stage a live `BIGNUM`'s magnitude at the fixed four-limb width and reduce it
+/// modulo the group order.
 ///
-/// The destination is written exactly [`LIMBS`] times — the loop bound and the
-/// allocation shape are the public curve width, never the operand's normalised
-/// length — and an absent limb is written as zero. Presence is a constant-time
-/// mask (`constant_time_lt_s(i, n)`), not a select of the limb's value, so no
-/// branch, address or work count is selected by a secret limb.
-///
-/// **Residual, stated rather than hidden.** The source binds `d`'s usable extent
-/// to the value's own (secret) normalised length, so `slice::get(i)` must test
-/// `i < d.len()` to avoid an out-of-bounds read. That one presence test is
-/// irreducible at the generic `BIGNUM` ABI for the same reason documented on
-/// `bn::arith::stage_fixed_width_exponent`: the source stores only `len` limbs,
-/// so a public-width read would either index out of bounds or read uninitialised
-/// spare storage. What *is* removed is every length-sized operation: no
-/// secret-sized allocation, no `min()` length check, no length-sized memmove, and
-/// no value-dependent destination index. This is a finding, recorded here and in
-/// the MECH-03 receipt, not claimed as a fully width-independent ingress.
-///
-/// `None` means the operand is negative or wider than the curve width; both are
-/// public-invalid for a P-256 order element and keep the caller on the generic
-/// path. A value below `2^256` is reduced modulo the order by
+/// `None` means the operand is negative or wider than [`LIMBS`]; see
+/// [`stage_limbs`] for the staging bound and its stated residual. A value below
+/// `2^256` is reduced modulo the order by
 /// [`P256Scalar::from_canonical_reduced`], which is where the generic path's own
 /// Montgomery base reduction would leave it.
 ///
@@ -835,25 +930,7 @@ pub(crate) unsafe fn typed_order_inverse(
 /// `bn` is null or a live `BIGNUM` that is not mutably aliased for the call.
 unsafe fn import_scalar(bn: *const BigNum) -> Option<P256Scalar> {
     // SAFETY: the caller guarantees `bn` is null or live and unmutated.
-    let value = unsafe { crate::bn::bignum::as_ref(bn) }?;
-    if value.neg != 0 {
-        return None;
-    }
-    let src = value.d.as_slice();
-    if src.len() > LIMBS {
-        return None;
-    }
-    let n = src.len();
-    // Secret-bearing staging: `SecretLimbs4`'s `Drop` wipes every path.
-    let mut ordinary = SecretLimbs4::zero();
-    for (i, dst) in ordinary.limbs_mut().iter_mut().enumerate() {
-        // The helper returns a `usize` mask; take its low bit and widen it to a
-        // full `Limb` mask. Widening the all-ones `usize` directly would zero the
-        // high half of every limb on a 32-bit target.
-        let present: Limb = Limb::MIN.wrapping_sub((constant_time_lt_s(i, n) & 1) as Limb);
-        let limb = src.get(i).copied().unwrap_or(0);
-        *dst = limb & present;
-    }
+    let ordinary = unsafe { stage_limbs(bn) }?;
     Some(P256Scalar::from_canonical_reduced(ordinary.limbs()))
 }
 

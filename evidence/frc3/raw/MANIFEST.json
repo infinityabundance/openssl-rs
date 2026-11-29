@@ -5,8 +5,8 @@
   "sha256": "6188dbdcdcb6d6883a258d53347a9615ca37954d15e808f00cdc5a11269dad52"
  },
  "subject": {
-  "path": "target/debug/deps/openssl_rs-15836397857dcb1e",
-  "sha256": "96ed8327c491e2df2bf683361db64337ce380aa2719e5caa16f208ab5dbc1899",
+  "path": "target/debug/deps/openssl_rs-5db681622f212b68",
+  "sha256": "7f337b00f48668bcc2d02298a2e3adc158ed3a1f8a5d8340582d39d0bcc7f76b",
   "rustc": "1.98.1 (48a229cea 2026-09-01)",
   "cargo": "1.98.1 (797e8a9bc 2026-08-05)",
   "profile": "test (debug, opt-level 0, compile_kind host)",
@@ -61,6 +61,21 @@
    "bytes": 2004
   },
   {
+   "path": "t12_control-designB1.xml",
+   "sha256": "47765399637932fd28fbeaeeb8f41f7887be4557500c198c483be92a252e52bd",
+   "bytes": 3371551
+  },
+  {
+   "path": "t12_control-post-mech03-release.xml",
+   "sha256": "f124e084f8a0dec18033f2937ca8762208564290c7d48d908948639006cc0610",
+   "bytes": 943841
+  },
+  {
+   "path": "t12_control-post-mech03.xml",
+   "sha256": "eaa4ee18791a394ec30646234e496915072bc1acc8a0f3972f8c666132909815",
+   "bytes": 3498457
+  },
+  {
    "path": "t12_control.xml",
    "sha256": "b14735ca5eadfef2c38aa61160cc1eea7310f1e15bb9bb33de859147b5dd8a56",
    "bytes": 1357736
@@ -71,9 +86,39 @@
    "bytes": 2883
   },
   {
+   "path": "t12_ex-designB1.xml",
+   "sha256": "9bc09daa62190bdc10eee682d6f2d248701b6b2e0b9b1ae56296659904bee5b9",
+   "bytes": 1225220
+  },
+  {
+   "path": "t12_ex-post-mech03-release.xml",
+   "sha256": "9cf8001540c0ddad82314a6c9372b529622d88cc92e502296decdc4da3bac6a9",
+   "bytes": 231689
+  },
+  {
+   "path": "t12_ex-post-mech03.xml",
+   "sha256": "4e74ef45c508b6df7eeeda887c9496c70ecd1f6ba279316b76e81aad4dfe71de",
+   "bytes": 1223854
+  },
+  {
    "path": "t12_ex.xml",
    "sha256": "30b9bc4415e413206e156ca0b7a0e4e5759aadf0a3c071cbd4e4f8458e65e34f",
    "bytes": 614483
+  },
+  {
+   "path": "t12_sign-designB1.xml",
+   "sha256": "06facd0154b39cf0ba9540c9fd4b7f0e47dc05e6ff28ec1373cc5eef554d4043",
+   "bytes": 3352466
+  },
+  {
+   "path": "t12_sign-post-mech03-release.xml",
+   "sha256": "7803aac568b619508c56e800a61c8b645a17462c53b08b223c3b21f24df8f989",
+   "bytes": 939170
+  },
+  {
+   "path": "t12_sign-post-mech03.xml",
+   "sha256": "a64344820eae2f5d38181abc28709ec11887b8706ff52767d602020b54227986",
+   "bytes": 3479372
   },
   {
    "path": "t12_sign.xml",

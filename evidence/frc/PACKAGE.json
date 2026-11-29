@@ -68,16 +68,52 @@
    "sha256": "9cc4ebaec2164c82b01348b138c88846763c6b4b855a97b7b2390d781fc90b59"
   },
   {
+   "path": "evidence/frc3/CLASSIFICATION.md",
+   "sha256": "79bec041b0807a0f6dfe9c746192a81668477b38279583930859ee48dd7169d7"
+  },
+  {
+   "path": "evidence/frc3/DESIGN-B1-RECEIPT.md",
+   "sha256": "06202b2545c29ac5e6c7f44b1ae1d6e7a5a9eaeee977547c0456c0e8f8f60870"
+  },
+  {
+   "path": "evidence/frc3/MECH01-DESIGN.md",
+   "sha256": "77d7d94d670883a996456f765cfd5aa9150c7f95870480aea0d52b174bfb5aea"
+  },
+  {
    "path": "evidence/frc3/RECEIPT.md",
-   "sha256": "34f0f91e2fea649e8e5d0d28254e9bfad043f48dc6fbb05a6d5a4a4e43a0dbf2"
+   "sha256": "bec312e69f4a51d1062c817d838280ccb63b6eecfc2e97c6f89bcc97c8f71660"
+  },
+  {
+   "path": "evidence/frc3/REVIEW-designB1.md",
+   "sha256": "62a8ce1e3aef8dc22da9bf20c59d1fbb83cc812ecda5ac3c3138d0523ba76e95"
+  },
+  {
+   "path": "evidence/frc3/REVIEW-mech03.md",
+   "sha256": "7b5bcc407b25c818cc36f7e491f5eb9219a6068c747115722b3bd2c718fbbd30"
   },
   {
    "path": "evidence/frc3/TIMING.json",
    "sha256": "a796804ae72af2a5e09542f0bc5e334783099fddb2d61f61a7cfe80dbcb9246a"
   },
   {
+   "path": "evidence/frc3/classification-designB1.json",
+   "sha256": "6b4c0382bda6041091d1435a2ca49039af8a399ad9d02faf11d77a24cc1e80b3"
+  },
+  {
+   "path": "evidence/frc3/classification-post-mech03-release.json",
+   "sha256": "c79d032aa74e6cd2e54007b627e00013539b71781616dc3b110bc1bbb9c6eec0"
+  },
+  {
+   "path": "evidence/frc3/classification-post-mech03.json",
+   "sha256": "c6d6fe19be42f0c65fb4eb03d3ee7e350b83c0856c81a71c6cf8e09b116cda75"
+  },
+  {
+   "path": "evidence/frc3/classification.json",
+   "sha256": "e4ea6b70f28bf180682f034dbe558942e022028321a546475cdcf440f1e0d469"
+  },
+  {
    "path": "evidence/frc3/raw/MANIFEST.json",
-   "sha256": "7e77228a615c60f71c21e2c6d6cf6f9e1f26fd0ea1eeebe24fd74a85743c5562"
+   "sha256": "fed505c2fc86158223428e7fb3aa9b2d6d4d85f05de5f0869f4ad8d148ba0591"
   },
   {
    "path": "evidence/frc3/raw/ecdsa_ct_cmpcmp.log",
@@ -116,6 +152,18 @@
    "sha256": "853357debb7d64f33e9003d2f63ea778a0033985694918b1ccdfafb12aaa2e2a"
   },
   {
+   "path": "evidence/frc3/raw/t12_control-designB1.xml",
+   "sha256": "47765399637932fd28fbeaeeb8f41f7887be4557500c198c483be92a252e52bd"
+  },
+  {
+   "path": "evidence/frc3/raw/t12_control-post-mech03-release.xml",
+   "sha256": "f124e084f8a0dec18033f2937ca8762208564290c7d48d908948639006cc0610"
+  },
+  {
+   "path": "evidence/frc3/raw/t12_control-post-mech03.xml",
+   "sha256": "eaa4ee18791a394ec30646234e496915072bc1acc8a0f3972f8c666132909815"
+  },
+  {
    "path": "evidence/frc3/raw/t12_control.xml",
    "sha256": "b14735ca5eadfef2c38aa61160cc1eea7310f1e15bb9bb33de859147b5dd8a56"
   },
@@ -124,12 +172,40 @@
    "sha256": "def2f5b43b86f4243fcf9e6807a028281a657e9eff178102436fab0f09e81788"
   },
   {
+   "path": "evidence/frc3/raw/t12_ex-designB1.xml",
+   "sha256": "9bc09daa62190bdc10eee682d6f2d248701b6b2e0b9b1ae56296659904bee5b9"
+  },
+  {
+   "path": "evidence/frc3/raw/t12_ex-post-mech03-release.xml",
+   "sha256": "9cf8001540c0ddad82314a6c9372b529622d88cc92e502296decdc4da3bac6a9"
+  },
+  {
+   "path": "evidence/frc3/raw/t12_ex-post-mech03.xml",
+   "sha256": "4e74ef45c508b6df7eeeda887c9496c70ecd1f6ba279316b76e81aad4dfe71de"
+  },
+  {
    "path": "evidence/frc3/raw/t12_ex.xml",
    "sha256": "30b9bc4415e413206e156ca0b7a0e4e5759aadf0a3c071cbd4e4f8458e65e34f"
   },
   {
+   "path": "evidence/frc3/raw/t12_sign-designB1.xml",
+   "sha256": "06facd0154b39cf0ba9540c9fd4b7f0e47dc05e6ff28ec1373cc5eef554d4043"
+  },
+  {
+   "path": "evidence/frc3/raw/t12_sign-post-mech03-release.xml",
+   "sha256": "7803aac568b619508c56e800a61c8b645a17462c53b08b223c3b21f24df8f989"
+  },
+  {
+   "path": "evidence/frc3/raw/t12_sign-post-mech03.xml",
+   "sha256": "a64344820eae2f5d38181abc28709ec11887b8706ff52767d602020b54227986"
+  },
+  {
    "path": "evidence/frc3/raw/t12_sign.xml",
    "sha256": "fa4d390262e165ebda4fffec64113fc77bf03f855c5436fa1cc426fa595a602e"
+  },
+  {
+   "path": "evidence/frc3/tools/frc3_classify.py",
+   "sha256": "597e82f322e582d9297aefa117c783acd091828e97efc5946278c39ce1ac311c"
   },
   {
    "path": "evidence/frc4/INLINE-EXTENTS.json",
@@ -176,6 +252,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 40,
- "root": "614638f15172fb33c082fd2f80eaed10b5addbc0b3578795f234b8bc77f7253a"
+ "file_count": 59,
+ "root": "2b3e2a314b9d273186130d199b30c8dac29ff3be1d1828979a7fe54699942247"
 }
