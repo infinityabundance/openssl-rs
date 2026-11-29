@@ -60,6 +60,7 @@ use crate::ec::lib::{
     ossl_ec_group_do_inverse_ord, EC_GROUP_get0_order, EC_POINT_free,
     EC_POINT_get_affine_coordinates, EC_POINT_mul, EC_POINT_new,
 };
+use crate::ec::p256::P256Scalar;
 use crate::ec::{EcKey, EcPoint, EcdsaSig};
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
@@ -295,6 +296,9 @@ pub unsafe extern "C" fn ossl_ecdsa_deterministic_sign(
             digestname,
             libctx,
             propq,
+            // ABI path: `in_kinv` is handed to `ECDSA_do_sign_ex` below, so the
+            // inverse must be a real `BIGNUM`.
+            ptr::null_mut(),
         ) == 0
         {
             return 0;
@@ -336,6 +340,14 @@ pub unsafe extern "C" fn ossl_ecdsa_deterministic_sign(
 /// NULL. The call clears and replaces `*kinvp`/`*rp`, so two slots that aliased each other (or two
 /// slots holding the same `BIGNUM`) would be a double release. `dgst` is NULL or readable for
 /// `dlen` bytes when `dlen` is positive; `digestname`/`propq` are NULL or NUL-terminated.
+///
+/// `typed_kinv` is the **internal typed hand-off**. It is non-NULL only for
+/// `ossl_ecdsa_simple_sign_sig`, whose caller cannot observe a `BIGNUM` `k⁻¹`; every ABI entry
+/// point (`ossl_ecdsa_simple_sign_setup` behind `ECDSA_sign_setup`, and
+/// `ossl_ecdsa_deterministic_sign`) passes NULL and therefore keeps the `BIGNUM` path below
+/// unchanged. A non-NULL slot receives the typed inverse on success and `*kinvp` is left NULL, so
+/// no `BIGNUM` `k⁻¹` is ever written; on any other outcome the slot is untouched and the generic
+/// inverse runs exactly as before. It is NULL or a writable slot.
 #[allow(clippy::too_many_arguments)] // the authority's own static, `ecdsa_ossl.c:33`'s ten-parameter declaration, whose `digestname`/`libctx`/`propq` tail is read only in the `nonce_type == 1` arm -- and that arm is D333's recorded reduction, which is why three of the names are `_`-prefixed; the reader who lands `ossl_gen_deterministic_nonce_rfc6979` is the one who un-prefixes them
 unsafe fn ecdsa_sign_setup(
     eckey: *mut EcKey,
@@ -348,6 +360,7 @@ unsafe fn ecdsa_sign_setup(
     _digestname: *const c_char,
     _libctx: *mut c_void,
     _propq: *const c_char,
+    typed_kinv: *mut Option<P256Scalar>,
 ) -> c_int {
     // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
     unsafe {
@@ -486,6 +499,47 @@ unsafe fn ecdsa_sign_setup(
             }
         }
 
+        /*
+         * INTERNAL TYPED HAND-OFF — the ABI boundary of Design B step 1.
+         *
+         * `ossl_ecdsa_simple_sign_sig` passes a non-NULL `typed_kinv` because on
+         * that path the inverse is consumed by `try_sign_scalar_with_typed_inverse`
+         * and no caller can observe a `BIGNUM` `k⁻¹`. Every ABI entry point —
+         * `ECDSA_sign_setup` through `ossl_ecdsa_simple_sign_setup`, and
+         * `ossl_ecdsa_deterministic_sign` — passes NULL and keeps the `BIGNUM`
+         * below unchanged, so a caller that supplied `kinvp` still receives
+         * exactly the same value, with the same error semantics.
+         *
+         * The typed inverse is produced only where the generic inverse would
+         * have reached the typed order kernel: the same group admission, no
+         * method-provided `field_inverse_mod_ord`, `mont_data` present, and the
+         * same operand-shape refusals. The private scalar is checked for the shape
+         * the typed *signing* entry adopts, so a key whose scalar that entry would
+         * refuse keeps the pre-change `BIGNUM` path end to end. Otherwise the
+         * generic sequence below runs unchanged. `k` is wiped here instead of at
+         * the end of the caller, since it is no longer needed once its inverse is
+         * typed.
+         */
+        if !typed_kinv.is_null() && crate::ec::p256::fixed_base::adopts_scalar(priv_key) {
+            if let Some(inverse) = crate::ec::p256::fixed_base::typed_order_inverse(group, k) {
+                /* clear old values if necessary */
+                BN_clear_free(*rp);
+                BN_clear_free(*kinvp);
+                /* save the pre-computed r; k⁻¹ stays typed and never becomes a BIGNUM */
+                *rp = r;
+                *kinvp = ptr::null_mut();
+                // Assignment drops (and therefore wipes) any previous typed value.
+                *typed_kinv = Some(inverse);
+                r = ptr::null_mut();
+                BN_clear_free(k);
+                k = ptr::null_mut();
+                ret = 1;
+                #[cfg(test)]
+                crate::ec::p256::fixed_base::probe::record_typed_kinv();
+                return setup_err(ctx, ctx_in, k, r, x, tmp_point, ret);
+            }
+        }
+
         /* compute the inverse of k */
         if ossl_ec_group_do_inverse_ord(group, k, k, ctx) == 0 {
             // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:238`, ERR_R_BN_LIB).
@@ -568,6 +622,8 @@ pub unsafe extern "C" fn ossl_ecdsa_simple_sign_setup(
             ptr::null(),
             ptr::null_mut(),
             ptr::null(),
+            // ABI path: the caller's `kinvp` must receive a real `BIGNUM`.
+            ptr::null_mut(),
         )
     }
 }
@@ -704,6 +760,13 @@ pub unsafe extern "C" fn ossl_ecdsa_simple_sign_sig(
             return sign_sig_err(ret, ctx, m, kinv, ok);
         }
         loop {
+            // The internal typed `k⁻¹` hand-off, scoped to this attempt so a
+            // redraw can never reuse a previous inverse. It stays `Some` only for
+            // a signature whose nonce was drawn by `ecdsa_sign_setup` on the typed
+            // order kernel; a caller-supplied `(kinv, r)` leaves it `None` and
+            // keeps the generic `BIGNUM` operand. `P256Scalar` wipes on `Drop`, so
+            // success, error, each redraw and an unwind all cleanse it.
+            let mut typed_kinv: Option<P256Scalar> = None;
             let ckinv: *const BigNum;
             if in_kinv.is_null() || in_r.is_null() {
                 let mut kinvp: *mut BigNum = kinv;
@@ -719,6 +782,9 @@ pub unsafe extern "C" fn ossl_ecdsa_simple_sign_sig(
                     ptr::null(),
                     ptr::null_mut(),
                     ptr::null(),
+                    // Internal path: `k⁻¹` is consumed below as a typed scalar and
+                    // is never exposed to a caller, so no `BIGNUM` is built for it.
+                    &raw mut typed_kinv,
                 ) == 0
                 {
                     // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:341`, ERR_R_ECDSA_LIB).
@@ -738,28 +804,44 @@ pub unsafe extern "C" fn ossl_ecdsa_simple_sign_sig(
             }
 
             /*
-             * MECH-03: compute the whole sequence over the fixed-width P-256 order
-             * kernel when the group is the standard one. The generic sequence below
-             * is retained unchanged for every other group, and the admission test
-             * (`admits`) is the same public predicate the typed `k·G` and inverse
-             * arms use, so a custom curve, generator or method keeps its own
-             * semantics.
+             * MECH-03 / Design B step 1: compute the whole sequence over the
+             * fixed-width P-256 order kernel when the group is the standard one.
+             * The generic sequence below is retained unchanged for every other
+             * group, and the admission test (`admits`) is the same public predicate
+             * the typed `k·G` and inverse arms use, so a custom curve, generator or
+             * method keeps its own semantics.
              *
-             * The typed arm computes `s = k⁻¹(m + r·d) mod n` entirely inside
-             * `P256Scalar`: no operand crosses into the variable-length `BIGNUM`
-             * Montgomery form, and the only `BIGNUM` write is the final
-             * declassification of the published output. A write-back failure (the
-             * single allocation on the path) is reported at the first generic
-             * Montgomery coordinate it replaces.
+             * When the nonce was drawn on this path, `typed_kinv` already holds
+             * `k⁻¹` as a `P256Scalar`, produced by the typed inverse and never
+             * written to a `BIGNUM`; the typed arm consumes it directly, so no
+             * secret-derived length is staged for it. A caller-supplied
+             * `(kinv, r)` leaves `typed_kinv` `None` and takes the unchanged
+             * `BIGNUM` entry. The typed arm computes `s = k⁻¹(m + r·d) mod n`
+             * entirely inside `P256Scalar`: no operand crosses into the
+             * variable-length `BIGNUM` Montgomery form, and the only `BIGNUM` write
+             * is the final declassification of the published output. A write-back
+             * failure (the single allocation on the path) is reported at the first
+             * generic Montgomery coordinate it replaces.
              */
-            match crate::ec::p256::fixed_base::try_sign_scalar(
-                group,
-                s,
-                (*ret).r,
-                priv_key,
-                ckinv,
-                m,
-            ) {
+            let outcome = match typed_kinv.as_ref() {
+                Some(inverse) => crate::ec::p256::fixed_base::try_sign_scalar_with_typed_inverse(
+                    group,
+                    s,
+                    (*ret).r,
+                    priv_key,
+                    inverse,
+                    m,
+                ),
+                None => crate::ec::p256::fixed_base::try_sign_scalar(
+                    group,
+                    s,
+                    (*ret).r,
+                    priv_key,
+                    ckinv,
+                    m,
+                ),
+            };
+            match outcome {
                 Some(1) => {}
                 Some(_) => {
                     // A non-success answer is the write-back failure; the typed
@@ -770,6 +852,19 @@ pub unsafe extern "C" fn ossl_ecdsa_simple_sign_sig(
                     return sign_sig_err(ret, ctx, m, kinv, ok);
                 }
                 None => {
+                    /*
+                     * The typed hand-off was taken only for a group the typed
+                     * kernel admits and a private scalar the typed signing entry
+                     * adopts, and `r`/`m` are `BN_nnmod` results in `[0, order)`.
+                     * A `None` from the typed entry is therefore unreachable by
+                     * construction; if it ever happened, `ckinv` is NULL and the
+                     * generic sequence below could not run. Stop with the typed
+                     * entry's own failure coordinate rather than dereference it.
+                     */
+                    if ckinv.is_null() {
+                        raise_site(&err_sites::ECDSA_OSSL_362);
+                        return sign_sig_err(ret, ctx, m, kinv, ok);
+                    }
                     /*
                      * With only one multiplicant being in Montgomery domain multiplication
                      * yields real result without post-conversion. Also note that all operations
@@ -1119,10 +1214,10 @@ mod tests {
     use crate::bn::arith::{BN_add, BN_mod_add};
     use crate::bn::bignum::{BN_dup, BN_free, BN_get_flags, BN_set_flags, BN_FLG_CONSTTIME};
     use crate::ec::curve::EC_GROUP_new_by_curve_name;
-    use crate::ec::ecdsa::{ECDSA_SIG_get0, ECDSA_do_sign, ECDSA_sign_setup};
+    use crate::ec::ecdsa::{ECDSA_SIG_get0, ECDSA_SIG_set0, ECDSA_do_sign, ECDSA_sign_setup};
     use crate::ec::key::{
         EC_KEY_free, EC_KEY_generate_key, EC_KEY_get0_private_key, EC_KEY_new_by_curve_name,
-        EC_KEY_set_private_key,
+        EC_KEY_set_private_key, EC_KEY_set_public_key,
     };
     use crate::ec::lib::EC_GROUP_free;
     use crate::runtime::obj::NID_X9_62_prime256v1;
@@ -1545,6 +1640,395 @@ mod tests {
 
             BN_CTX_free(ctx);
             EC_GROUP_free(group);
+        }
+    }
+
+    /// A private scalar the typed signing entry cannot adopt (five limbs) must
+    /// keep the whole sign on the pre-change `BIGNUM` path: no typed inverse is
+    /// handed off, the generic sequence runs, and the sign still answers.
+    #[test]
+    fn a_non_adopted_private_scalar_falls_back_to_the_generic_sequence() {
+        let dgst = [0x5au8; 32];
+        // SAFETY: every object is created and released here.
+        unsafe {
+            let ec = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
+            assert!(!ec.is_null());
+            let group = EC_KEY_get0_group(ec);
+            assert!(!group.is_null());
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+
+            // 40 bytes => five limbs, so the typed `import_scalar` refuses it.
+            let d = fixed_bn(&fixed_be(0x01, 40));
+            assert!(!d.is_null());
+            assert_eq!((*d).d.len(), 5, "the private scalar must have five limbs");
+            assert_eq!(EC_KEY_set_private_key(ec, d), 1);
+
+            let public = EC_POINT_new(group);
+            assert!(!public.is_null());
+            assert_eq!(
+                EC_POINT_mul(group, public, d, ptr::null(), ptr::null(), ctx),
+                1
+            );
+            assert_eq!(EC_KEY_set_public_key(ec, public), 1);
+            EC_POINT_free(public);
+
+            let typed_before = crate::ec::p256::fixed_base::probe::typed_kinv_count();
+            let before = crate::ec::p256::fixed_base::probe::sign_count();
+            let sig = ECDSA_do_sign(dgst.as_ptr(), dgst.len() as c_int, ec);
+            assert!(!sig.is_null(), "the pre-change path must still sign");
+            assert_eq!(
+                crate::ec::p256::fixed_base::probe::typed_kinv_count(),
+                typed_before,
+                "a non-adoptable private scalar must keep the hand-off on the BIGNUM path"
+            );
+            assert_eq!(
+                crate::ec::p256::fixed_base::probe::sign_count(),
+                before,
+                "the typed arm must not have run"
+            );
+            assert_eq!(BN_is_zero((*sig).s), 0, "s is non-zero");
+
+            ECDSA_SIG_free(sig);
+            BN_free(d);
+            BN_CTX_free(ctx);
+            EC_KEY_free(ec);
+        }
+    }
+
+    /// Design B step 1 — the typed `k⁻¹` hand-off is value-identical to the
+    /// pre-change path, and the ABI `kinvp` contract is unchanged.
+    ///
+    /// **Fixed synthetic population.** For each fixed nonce `k` the typed inverse
+    /// ([`typed_order_inverse`]) is compared byte for byte with the pre-change
+    /// `ossl_ec_group_do_inverse_ord` result on the *same* `k`, over a population
+    /// spanning one limb, two limbs, four limbs and a value at or above the order.
+    /// `r`, the two signing arms and the authority's defining formula are then
+    /// evaluated on those same fixed values, and the typed signature is verified
+    /// end to end against `Q = d·G`. This reference is not derived from the typed
+    /// value, so a missing inversion is detected.
+    ///
+    /// **Live populations.** The internal hand-off (`ecdsa_sign_setup` with the
+    /// typed slot, which must leave the `BIGNUM` `kinvp` NULL) and the ABI path
+    /// (`ECDSA_sign_setup` with a caller `kinvp`, which must still receive a real
+    /// `BIGNUM`) are each exercised for three draws; both produced signatures
+    /// verify.
+    ///
+    /// *What makes this fail:* dropping the inversion (`Some(scalar)` instead of
+    /// `Some(scalar.invert())`) breaks `typed_inv == generic_inv` and the
+    /// end-to-end verify; writing a `BIGNUM` `k⁻¹` on the internal path breaks
+    /// `kinv_bn.is_null()`; making the ABI path take the typed hand-off breaks
+    /// `!kinv_abi.is_null()`; replacing `r = BN_nnmod(x(R))` breaks
+    /// `(*sig).r == r_abi` and the verify.
+    #[test]
+    fn the_typed_inverse_hand_off_matches_the_bignum_path() {
+        let dgst = [0x5au8; 32];
+        // SAFETY: every object and buffer is created and released here; the
+        // private `ecdsa_sign_setup` is called with this test's own slots.
+        unsafe {
+            let ec = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
+            assert!(!ec.is_null());
+            let group = EC_KEY_get0_group(ec);
+            let order = EC_GROUP_get0_order(group);
+            assert!(!order.is_null());
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+            let d = fixed_bn(&fixed_be(0x11, 32));
+            assert!(!d.is_null());
+            assert_eq!(EC_KEY_set_private_key(ec, d), 1);
+
+            // Publish `Q = d·G` so the produced signatures can be verified.
+            let public = EC_POINT_new(group);
+            assert!(!public.is_null());
+            assert_eq!(
+                EC_POINT_mul(group, public, d, ptr::null(), ptr::null(), ctx),
+                1
+            );
+            assert_eq!(EC_KEY_set_public_key(ec, public), 1);
+            EC_POINT_free(public);
+
+            // `m` exactly as `ossl_ecdsa_simple_sign_sig` forms it.
+            let m = fixed_bn(&dgst);
+            assert!(!m.is_null());
+            assert_eq!(BN_nnmod(m, m, order, ctx), 1);
+
+            // --- fixed population: typed inverse against the pre-change inverse ---
+            let fixed_k: [&[u8]; 4] =
+                [&[1], &fixed_be(0x22, 8), &fixed_be(0x33, 32), &[0xffu8; 32]];
+            for (case, k_bytes) in fixed_k.iter().enumerate() {
+                let k = fixed_bn(k_bytes);
+                assert!(!k.is_null());
+
+                // `r = x(k·G) mod n`, the coordinate the setup publishes.
+                let point = EC_POINT_new(group);
+                let x = BN_new();
+                let r = BN_new();
+                assert!(!point.is_null() && !x.is_null() && !r.is_null());
+                assert_eq!(
+                    EC_POINT_mul(group, point, k, ptr::null(), ptr::null(), ctx),
+                    1
+                );
+                assert_eq!(
+                    EC_POINT_get_affine_coordinates(group, point, x, ptr::null_mut(), ctx),
+                    1
+                );
+                assert_eq!(BN_nnmod(r, x, order, ctx), 1);
+
+                // The pre-change inverse on the same `k`.
+                let generic_inv = BN_new();
+                assert!(!generic_inv.is_null());
+                assert_eq!(
+                    ossl_ec_group_do_inverse_ord(group, generic_inv, k, ctx),
+                    1,
+                    "case {case}: the pre-change inverse must succeed"
+                );
+
+                // The typed hand-off: adopt `k` once and invert in the typed kernel.
+                let typed = crate::ec::p256::fixed_base::typed_order_inverse(group, k);
+                assert!(
+                    typed.is_some(),
+                    "case {case}: the typed inverse must be admitted"
+                );
+                let Some(typed_inverse) = typed.as_ref() else {
+                    continue;
+                };
+                let typed_inv_bn = fixed_bn(typed_inverse.to_be_bytes().as_bytes());
+                assert!(!typed_inv_bn.is_null());
+                assert_eq!(
+                    BN_ucmp(typed_inv_bn, generic_inv),
+                    0,
+                    "case {case}: the typed inverse must equal the pre-change inverse"
+                );
+
+                // Both signing entries and the defining formula, same values.
+                let s_typed = BN_new();
+                let s_staged = BN_new();
+                assert!(!s_typed.is_null() && !s_staged.is_null());
+                assert_eq!(
+                    crate::ec::p256::fixed_base::try_sign_scalar_with_typed_inverse(
+                        group,
+                        s_typed,
+                        r,
+                        d,
+                        typed_inverse,
+                        m,
+                    ),
+                    Some(1),
+                    "case {case}: the typed hand-off must be admitted"
+                );
+                assert_eq!(
+                    crate::ec::p256::fixed_base::try_sign_scalar(
+                        group,
+                        s_staged,
+                        r,
+                        d,
+                        generic_inv,
+                        m,
+                    ),
+                    Some(1),
+                    "case {case}: the pre-change entry must be admitted"
+                );
+                assert_eq!(
+                    BN_ucmp(s_typed, s_staged),
+                    0,
+                    "case {case}: typed k^-1 must give the pre-change s"
+                );
+
+                let t = BN_new();
+                let s_formula = BN_new();
+                assert!(!t.is_null() && !s_formula.is_null());
+                assert_eq!(BN_mod_mul(t, r, d, order, ctx), 1);
+                assert_eq!(BN_mod_add(t, t, m, order, ctx), 1);
+                assert_eq!(BN_mod_mul(s_formula, t, generic_inv, order, ctx), 1);
+                assert_eq!(
+                    BN_ucmp(s_typed, s_formula),
+                    0,
+                    "case {case}: the typed hand-off must equal the defining formula"
+                );
+
+                // End to end: the typed signature verifies against `Q = d·G`.
+                let sig = ECDSA_SIG_new();
+                assert!(!sig.is_null());
+                assert_eq!(ECDSA_SIG_set0(sig, BN_dup(r), BN_dup(s_typed)), 1);
+                assert_eq!(
+                    ECDSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, sig, ec),
+                    1,
+                    "case {case}: the typed (r, s) must verify under Q"
+                );
+                ECDSA_SIG_free(sig);
+
+                EC_POINT_free(point);
+                BN_free(x);
+                BN_free(t);
+                BN_free(s_formula);
+                BN_free(s_typed);
+                BN_free(s_staged);
+                BN_free(typed_inv_bn);
+                BN_free(generic_inv);
+                BN_free(r);
+                BN_free(k);
+            }
+
+            for case in 0..3 {
+                // --- live population 1: the internal typed hand-off ---
+                let mut kinv_bn: *mut BigNum = ptr::null_mut();
+                let mut rp: *mut BigNum = ptr::null_mut();
+                let mut typed: Option<P256Scalar> = None;
+                let typed_before = crate::ec::p256::fixed_base::probe::typed_kinv_count();
+                assert_eq!(
+                    ecdsa_sign_setup(
+                        ec,
+                        ctx,
+                        &raw mut kinv_bn,
+                        &raw mut rp,
+                        dgst.as_ptr(),
+                        dgst.len() as c_int,
+                        0,
+                        ptr::null(),
+                        ptr::null_mut(),
+                        ptr::null(),
+                        &raw mut typed,
+                    ),
+                    1,
+                    "case {case}: the internal setup must succeed"
+                );
+                assert_eq!(
+                    crate::ec::p256::fixed_base::probe::typed_kinv_count(),
+                    typed_before + 1,
+                    "case {case}: the internal path must hand off a typed inverse"
+                );
+                assert!(
+                    kinv_bn.is_null(),
+                    "case {case}: the internal path must not materialise a BIGNUM k^-1"
+                );
+                assert!(!rp.is_null(), "case {case}: r must be written");
+                assert_eq!(BN_is_zero(rp), 0, "case {case}: r is non-zero");
+                assert!(
+                    typed.is_some(),
+                    "case {case}: the internal path must hand back a typed k^-1"
+                );
+                let Some(typed_inverse) = typed.as_ref() else {
+                    continue;
+                };
+
+                let s_typed = BN_new();
+                assert!(!s_typed.is_null());
+                let before = crate::ec::p256::fixed_base::probe::sign_count();
+                assert_eq!(
+                    crate::ec::p256::fixed_base::try_sign_scalar_with_typed_inverse(
+                        group,
+                        s_typed,
+                        rp,
+                        d,
+                        typed_inverse,
+                        m,
+                    ),
+                    Some(1),
+                    "case {case}: the typed hand-off must be admitted"
+                );
+                assert_eq!(
+                    crate::ec::p256::fixed_base::probe::sign_count(),
+                    before + 1,
+                    "case {case}: the typed arm must have run"
+                );
+
+                // The canonical `BIGNUM` of the same inverse: the operand the
+                // pre-change hand-off would have written through
+                // `store_coordinate`. The pre-change entry must agree on it.
+                let kinv_bn_ref = fixed_bn(typed_inverse.to_be_bytes().as_bytes());
+                let s_staged = BN_new();
+                assert!(!kinv_bn_ref.is_null() && !s_staged.is_null());
+                assert_eq!(
+                    crate::ec::p256::fixed_base::try_sign_scalar(
+                        group,
+                        s_staged,
+                        rp,
+                        d,
+                        kinv_bn_ref,
+                        m,
+                    ),
+                    Some(1)
+                );
+                assert_eq!(
+                    BN_ucmp(s_typed, s_staged),
+                    0,
+                    "case {case}: typed k^-1 must give the pre-change s"
+                );
+
+                let sig = ECDSA_SIG_new();
+                assert!(!sig.is_null());
+                assert_eq!(ECDSA_SIG_set0(sig, BN_dup(rp), BN_dup(s_typed)), 1);
+                assert_eq!(
+                    ECDSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, sig, ec),
+                    1,
+                    "case {case}: the internal typed signature must verify"
+                );
+                ECDSA_SIG_free(sig);
+
+                BN_free(s_staged);
+                BN_free(kinv_bn_ref);
+                BN_free(s_typed);
+                BN_clear_free(rp);
+                // `typed` drops here and wipes its limbs.
+
+                // --- live population 2: the ABI path with a caller `kinvp` ---
+                let mut kinv_abi: *mut BigNum = ptr::null_mut();
+                let mut r_abi: *mut BigNum = ptr::null_mut();
+                let typed_before = crate::ec::p256::fixed_base::probe::typed_kinv_count();
+                assert_eq!(
+                    ECDSA_sign_setup(ec, ctx, &raw mut kinv_abi, &raw mut r_abi),
+                    1,
+                    "case {case}: ECDSA_sign_setup must succeed"
+                );
+                assert_eq!(
+                    crate::ec::p256::fixed_base::probe::typed_kinv_count(),
+                    typed_before,
+                    "case {case}: the ABI path must not hand off a typed inverse"
+                );
+                assert!(
+                    !kinv_abi.is_null(),
+                    "case {case}: a non-NULL kinvp must receive a BIGNUM k^-1"
+                );
+                assert!(!r_abi.is_null());
+
+                let sig = ECDSA_do_sign_ex(dgst.as_ptr(), dgst.len() as c_int, kinv_abi, r_abi, ec);
+                assert!(
+                    !sig.is_null(),
+                    "case {case}: the supplied-nonce sign must succeed"
+                );
+                assert_eq!(
+                    BN_ucmp((*sig).r, r_abi),
+                    0,
+                    "case {case}: the published r is the setup's r"
+                );
+                let s_abi_formula = BN_new();
+                let t_abi = BN_new();
+                assert!(!s_abi_formula.is_null() && !t_abi.is_null());
+                assert_eq!(BN_mod_mul(t_abi, r_abi, d, order, ctx), 1);
+                assert_eq!(BN_mod_add(t_abi, t_abi, m, order, ctx), 1);
+                assert_eq!(BN_mod_mul(s_abi_formula, t_abi, kinv_abi, order, ctx), 1);
+                assert_eq!(
+                    BN_ucmp((*sig).s, s_abi_formula),
+                    0,
+                    "case {case}: the ABI (r, s) must equal the defining formula"
+                );
+                assert_eq!(
+                    ECDSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, sig, ec),
+                    1,
+                    "case {case}: the ABI signature must verify"
+                );
+
+                ECDSA_SIG_free(sig);
+                BN_free(s_abi_formula);
+                BN_free(t_abi);
+                BN_clear_free(kinv_abi);
+                BN_clear_free(r_abi);
+            }
+
+            BN_free(m);
+            BN_free(d);
+            BN_CTX_free(ctx);
+            EC_KEY_free(ec);
         }
     }
 

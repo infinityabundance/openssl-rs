@@ -570,6 +570,7 @@ pub(crate) mod probe {
     thread_local! {
         static TAKEN: Cell<u64> = const { Cell::new(0) };
         static SIGN_TAKEN: Cell<u64> = const { Cell::new(0) };
+        static TYPED_KINV: Cell<u64> = const { Cell::new(0) };
     }
 
     pub(super) fn record() {
@@ -580,12 +581,20 @@ pub(crate) mod probe {
         SIGN_TAKEN.with(|c| c.set(c.get() + 1));
     }
 
+    pub(crate) fn record_typed_kinv() {
+        TYPED_KINV.with(|c| c.set(c.get() + 1));
+    }
+
     pub(crate) fn count() -> u64 {
         TAKEN.with(|c| c.get())
     }
 
     pub(crate) fn sign_count() -> u64 {
         SIGN_TAKEN.with(|c| c.get())
+    }
+
+    pub(crate) fn typed_kinv_count() -> u64 {
+        TYPED_KINV.with(|c| c.get())
     }
 }
 
@@ -731,6 +740,70 @@ pub(crate) unsafe fn try_inverse_order(
     }
 }
 
+/// True when [`import_scalar`] would adopt this `BIGNUM`'s **shape**: a
+/// non-negative magnitude of at most [`LIMBS`] significant limbs.
+///
+/// The internal typed hand-off consults this on the private scalar before it is
+/// chosen, so a key whose scalar the typed entry would refuse keeps the
+/// pre-change `BIGNUM` path end to end. The helper reads the same shape
+/// (`neg` and the normalised length) that `import_scalar` reads; it introduces no
+/// new class of observation.
+///
+/// # Safety
+///
+/// `bn` is null or a live `BIGNUM` that is not mutated for the call.
+pub(crate) unsafe fn adopts_scalar(bn: *const BigNum) -> bool {
+    // SAFETY: the caller guarantees `bn` is null or live and unmutated.
+    unsafe {
+        match crate::bn::bignum::as_ref(bn) {
+            Some(value) => value.neg == 0 && value.d.len() <= LIMBS,
+            None => false,
+        }
+    }
+}
+
+/// Adopt a live `BIGNUM`'s magnitude as a fixed-width order scalar **and invert
+/// it**, for the internal signing path only.
+///
+/// This is the one adoption boundary Design B step 1 introduces. The nonce `k`
+/// produced by `ecdsa_sign_setup` is read here exactly once — its `neg` flag, its
+/// normalised length and the masked limb staging inside [`import_scalar`] — and
+/// thereafter exists only as a [`P256Scalar`], which has no length field. The
+/// inverse never becomes a `BIGNUM`, so neither `store_coordinate`'s
+/// value-derived `set_len` nor a later `import_scalar(kinv)` can observe it.
+///
+/// `None` means the typed hand-off is **not** admissible and the caller must use
+/// the generic `BIGNUM` inverse unchanged. That is exactly the condition under
+/// which `ossl_ec_group_do_inverse_ord` would not reach [`try_inverse_order`]:
+/// a group [`admits`] refuses, a method that supplies its own
+/// `field_inverse_mod_ord` (which must keep precedence), a missing `mont_data`
+/// (the generic inverse refuses without it), or an operand that is negative or
+/// wider than four limbs.
+///
+/// # Safety
+///
+/// `group` is a live group; `x` is null or a live `BIGNUM` that is not mutably
+/// aliased for the call.
+pub(crate) unsafe fn typed_order_inverse(
+    group: *const EcGroup,
+    x: *const BigNum,
+) -> Option<P256Scalar> {
+    // SAFETY: the caller guarantees the live objects above; `admits` re-checks
+    // the group identity, and `import_scalar` re-checks the operand shape.
+    unsafe {
+        if x.is_null() || !admits(group) {
+            return None;
+        }
+        // `ossl_ec_group_do_inverse_ord` dispatches a method-provided inverse
+        // first and `ec_field_inverse_mod_ord` refuses without `mont_data`;
+        // both must keep that behaviour rather than be bypassed here.
+        if (*(*group).meth).field_inverse_mod_ord.is_some() || (*group).mont_data.is_null() {
+            return None;
+        }
+        Some(import_scalar(x)?.invert())
+    }
+}
+
 /// Stage a live `BIGNUM`'s magnitude into the order kernel at the engine's
 /// fixed four-limb width.
 ///
@@ -845,12 +918,89 @@ pub(crate) unsafe fn try_sign_scalar(
         let kinv_s = import_scalar(kinv)?;
         let m_s = import_scalar(m)?;
 
+        sign_adopted(s_out, &r_s, &d_s, &kinv_s, &m_s)
+    }
+}
+
+/// As [`try_sign_scalar`], but the nonce inverse is already the fixed-width typed
+/// value produced by `ecdsa_sign_setup`'s typed hand-off.
+///
+/// The `BIGNUM` `k⁻¹` is never constructed on this path: no `store_coordinate`
+/// write-back installs a value-derived length, and no `import_scalar(kinv)`
+/// stages it back from the variable-length representation. `r`, `d` and `m` keep
+/// the same adoption boundary and the same refusals as [`try_sign_scalar`], so a
+/// non-admissible operand still answers `None` and the caller keeps the generic
+/// sequence unchanged.
+///
+/// `None` means the call is not admitted — a group, generator, curve or method
+/// [`admits`] refuses, a missing Montgomery context the generic sequence would
+/// itself require, or a negative / wider-than-four-limb `r`, `d` or `m` — and
+/// the caller must keep the generic sequence unchanged. `Some(1)` is a written
+/// result; `Some(0)` is a write-back failure with `s_out` left unchanged.
+///
+/// # Safety
+///
+/// `group` is a live group; `s_out` is a live, uniquely-owned `BIGNUM`; `r`, `d`
+/// and `m` are live `BIGNUM`s; `kinv` is the typed inverse of the nonce for this
+/// signature. `s_out` may alias none of the operands.
+pub(crate) unsafe fn try_sign_scalar_with_typed_inverse(
+    group: *const EcGroup,
+    s_out: *mut BigNum,
+    r: *const BigNum,
+    d: *const BigNum,
+    kinv: &P256Scalar,
+    m: *const BigNum,
+) -> Option<c_int> {
+    // SAFETY: the caller's contract covers every pointer; `admits` re-checks the
+    // group identity and each read below is of a live member.
+    unsafe {
+        if s_out.is_null() || r.is_null() || d.is_null() || m.is_null() {
+            return None;
+        }
+        if !admits(group) {
+            return None;
+        }
+        // The generic sequence needs `mont_data`; refusing admission when it is
+        // absent preserves that failure answer instead of silently succeeding.
+        if (*group).mont_data.is_null() {
+            return None;
+        }
+
+        // `SecretLimbs4` wipes on `Drop`; `kinv` is owned by the caller, whose
+        // own `Drop` wipes it on every exit.
+        let r_s = import_scalar(r)?;
+        let d_s = import_scalar(d)?;
+        let m_s = import_scalar(m)?;
+
+        sign_adopted(s_out, &r_s, &d_s, kinv, &m_s)
+    }
+}
+
+/// The shared typed sequence `s = k⁻¹·(m + r·d) mod n` over adopted operands.
+///
+/// Both entries above reach it with every operand in the fixed-width domain, so
+/// the arithmetic is the same whether `k⁻¹` arrived as a `BIGNUM` or directly as
+/// a [`P256Scalar`]. The final write is the only declassification.
+///
+/// # Safety
+///
+/// `s_out` is a live, uniquely-owned `BIGNUM` that aliases none of the operands.
+unsafe fn sign_adopted(
+    s_out: *mut BigNum,
+    r_s: &P256Scalar,
+    d_s: &P256Scalar,
+    kinv_s: &P256Scalar,
+    m_s: &P256Scalar,
+) -> Option<c_int> {
+    // SAFETY: `s_out` is live and uniquely owned per the caller's contract; every
+    // operand is a live typed scalar.
+    unsafe {
         let mut t = P256Scalar::zero();
-        r_s.mul(&d_s, &mut t);
+        r_s.mul(d_s, &mut t);
         let mut u = P256Scalar::zero();
-        t.add(&m_s, &mut u);
+        t.add(m_s, &mut u);
         let mut out = P256Scalar::zero();
-        u.mul(&kinv_s, &mut out);
+        u.mul(kinv_s, &mut out);
         let canonical = out.to_canonical();
 
         if !declassify_coordinate(s_out, &canonical) {
