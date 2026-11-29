@@ -235,3 +235,44 @@ The recipe is PFP-54's, unchanged:
 `Swap free 17 GiB`; the build class requires `available >= 24 GiB`. The refusal is
 the memory gate, not the tool. A later attempt must re-measure and, if the figure
 is still short, wait rather than lower the floor.
+
+## The release-debug rebuild, measured (2026-11-28)
+
+The build was run at last, under a calibrated floor (`available 21 GiB`, 4 GiB
+cap, one command at a time), and it produced two findings that change the
+problem.
+
+### 1. The rebuild is not byte-reproducible
+
+| property | shipped artefact | rebuilt with `CARGO_PROFILE_RELEASE_DEBUG=1` |
+|---|---|---|
+| whole-file sha256 | `6188dbdc…` | `57871b76…` |
+| stripped sha256 | `6188dbdc…` | `fce7ca73…` |
+| `.text` sha256 | `d9078cbb…` | `ff905c89…` |
+| GNU build-id | `929a451c…` | `12ecd362…` |
+
+PFP-54's correspondence precondition is that `.text` and the build-id are
+identical before and after stripping. Here **neither matches the shipped
+artefact**. So even if the extents were resolved in this build, they would not
+describe the bytes that ship. A detached-DWARF proof cannot bind to `6188dbdc`
+until the build is reproducible or the artefact is rebuilt from the exact
+recorded inputs and that new digest becomes the shipped one.
+
+### 2. `debug = 1` emits no inline DIEs for these symbols
+
+The debug build is 36.69 MB and its DWARF names `openssl_rs` 25,596 times, so
+crate debug info is present. But `mont_n0` appears **0 times in 3,870,656
+lines** of `readelf --debug-dump=info`: `-C debuginfo=1` gives line tables, not
+inlined-subroutine DIEs. PFP-54's note that `debug = 1` "carries inlined-subroutine
+DIEs" does not hold for these symbols in this build.
+
+The next attempt needs `CARGO_PROFILE_RELEASE_DEBUG=2` (or
+`-C debuginfo=2`), and it needs the reproducibility question answered first,
+because a proof about a non-reproducible build is a proof about nothing that
+ships.
+
+### State
+
+`artifacts/phase2` was restored to the shipped bytes after the build; the debug
+object and the full DWARF dump are at `/tmp/frc4-debug-libcrypto.so.3` and
+`/tmp/frc4-dwarf.txt`. No extents are claimed.
