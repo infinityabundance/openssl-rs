@@ -80,12 +80,20 @@
    "sha256": "d08be9b84a4932cb2d8cb06bd118d423057a1613b78a7f50a1d6c7a21f33bacf"
   },
   {
+   "path": "evidence/frc3/DETPOP-RESOLUTION.md",
+   "sha256": "84bc842411293e8628823e487ccc5d3a17f0f29061558a70fdd5986f68fd7a2b"
+  },
+  {
    "path": "evidence/frc3/MECH01-DESIGN.md",
    "sha256": "77d7d94d670883a996456f765cfd5aa9150c7f95870480aea0d52b174bfb5aea"
   },
   {
    "path": "evidence/frc3/RECEIPT.md",
    "sha256": "bec312e69f4a51d1062c817d838280ccb63b6eecfc2e97c6f89bcc97c8f71660"
+  },
+  {
+   "path": "evidence/frc3/REVIEW-declass.md",
+   "sha256": "b1c4a291c7b12d56d8673d927eb6a0eb9cbb48be7856eb837f4871b9d8682ce2"
   },
   {
    "path": "evidence/frc3/REVIEW-designB1.md",
@@ -112,6 +120,14 @@
    "sha256": "2502a22731558709c040fa527132b8af0f9bb356b487e146028bfcc6f62c5d3e"
   },
   {
+   "path": "evidence/frc3/classification-detpop-b2.json",
+   "sha256": "212d504d9d96d9fb807f0626e85eb84d755a22bc30365a2b3d939707d357fad3"
+  },
+  {
+   "path": "evidence/frc3/classification-detpop-declass.json",
+   "sha256": "b47e770c98792d839173289af3bd98e5e8a650013920a5054d2027046148b6d0"
+  },
+  {
    "path": "evidence/frc3/classification-e19aa639.json",
    "sha256": "5bead96f51701850d4eff79a06b51b9d1b12e3a2133b7d0e995d28360cfc12ca"
   },
@@ -129,7 +145,7 @@
   },
   {
    "path": "evidence/frc3/raw/MANIFEST.json",
-   "sha256": "945cd1ff14ae8e30ead426926e767489ccf56aadc1d0a444fdd9cd5bb225f98e"
+   "sha256": "a4461bcbd6dab2f88937b02f3ca6a61930848209a78c9ec3a8fa51b937f38f84"
   },
   {
    "path": "evidence/frc3/raw/ecdsa_ct_cmpcmp.log",
@@ -184,6 +200,14 @@
    "sha256": "bc744f0c0414d8c0b06d7bf718a11c7dee50c7278780b4e5fba25bc1161b8885"
   },
   {
+   "path": "evidence/frc3/raw/t12_control-detpop-b2.xml",
+   "sha256": "7739b1f58107545edfa872600f644672c7ea873f8d3104f5e3e5624342b088a4"
+  },
+  {
+   "path": "evidence/frc3/raw/t12_control-detpop.xml",
+   "sha256": "bb9fae26ee0a9ce43e7f3d6fab8eaede3fdd6e56cf6e918215fe0b9e9cb5ed7e"
+  },
+  {
    "path": "evidence/frc3/raw/t12_control-e19aa639.xml",
    "sha256": "53c74b1b77a4cbd3720c59b89585ebd9c3acc53286ce058fd33d015f309e4f6a"
   },
@@ -216,6 +240,14 @@
    "sha256": "ef6c9ffaed315bcac00ade69508619849165cadee0c2481f0b9fcfc3a73ad8d1"
   },
   {
+   "path": "evidence/frc3/raw/t12_ex-detpop-b2.xml",
+   "sha256": "128b58c6f3513da6733b3c418970fa287be2a21d1474996479be3dd80129af34"
+  },
+  {
+   "path": "evidence/frc3/raw/t12_ex-detpop.xml",
+   "sha256": "40a7f6ecad731824d7475353fe06748d8dc613f7986d2a2201d96c61a21cab07"
+  },
+  {
    "path": "evidence/frc3/raw/t12_ex-e19aa639.xml",
    "sha256": "6a47f055bcd96e8d6b971055ff7641ef38eaf90f737f7b5f07f838af3ed71bb5"
   },
@@ -242,6 +274,14 @@
   {
    "path": "evidence/frc3/raw/t12_sign-designB2.xml",
    "sha256": "c9024ba35e04f1d4b472faad12371a2c81fe6f7ee5078e056d2c2580a6bee02c"
+  },
+  {
+   "path": "evidence/frc3/raw/t12_sign-detpop-b2.xml",
+   "sha256": "b36a7ba60453613b50ed38493056828c48bd7dc1cadc57ca93f677fd9c15eaa0"
+  },
+  {
+   "path": "evidence/frc3/raw/t12_sign-detpop.xml",
+   "sha256": "86193ee3468bfe82e36d09fd6ab93f46dccad3afba545e25cd567b484a3bfc0f"
   },
   {
    "path": "evidence/frc3/raw/t12_sign-e19aa639.xml",
@@ -308,6 +348,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 73,
- "root": "a4c382774dbfe854adab893b45078921cdb0e68e305723fbe43f42a118c641d3"
+ "file_count": 83,
+ "root": "421960865c330bfffe4dbb2deb747c3aae7633f1699e410bca6482d5617487d3"
 }

@@ -910,6 +910,72 @@ pub extern "C" fn RAND_status() -> c_int {
 // The bytes front: `RAND_bytes_ex` / `RAND_priv_bytes_ex` and their wrappers
 // ---------------------------------------------------------------------------------------------
 
+/// A strictly test-only deterministic byte source at the `RAND_*_bytes_ex` boundary.
+///
+/// The ctgrind harnesses must measure a *controlled input population* (AGENTS.md §5/§11).
+/// Before this seam every run generated a fresh random EC key and drew a fresh nonce, so a
+/// per-context weight difference between two builds could not be told apart from key and
+/// nonce variance. Arming this source for the current thread makes `RAND_bytes_ex` and
+/// `RAND_priv_bytes_ex` answer a fixed xorshift stream until the [`ArmedStream`] guard drops,
+/// which fixes both the nonce derivation's random input and the EC blinding draws.
+///
+/// It is unreachable from production and release builds twice over: the module is declared
+/// `#[cfg(test)]`, so a normal or release build does not compile it at all, and its only call
+/// site is a `#[cfg(test)]` block inside [`rand_bytes_ex_get0`]. When the thread is not armed
+/// the function is exactly the previous path; production randomness is untouched.
+///
+/// It is not a DRBG reseed. The armed thread bypasses the DRBG and receives the bytes a DRBG
+/// would have supplied; that is sufficient to fix the signing population because
+/// `ossl_bn_gen_dsa_nonce_fixed_top` mixes each draw into a key- and message-bound SHA-512
+/// derivation.
+#[cfg(test)]
+pub(crate) mod deterministic_test_source {
+    use core::cell::Cell;
+
+    std::thread_local! {
+        static STREAM: Cell<Option<u64>> = const { Cell::new(None) };
+    }
+
+    /// Arms the current thread with a fixed stream. The returned guard disarms it on drop,
+    /// including during unwinding, so a panicking test cannot leak the override to a later
+    /// test on the same thread.
+    pub(crate) fn arm(seed: u64) -> ArmedStream {
+        STREAM.with(|s| s.set(Some(seed | 1)));
+        ArmedStream
+    }
+
+    /// Disarms the current thread, restoring the DRBG path.
+    pub(crate) fn disarm() {
+        STREAM.with(|s| s.set(None));
+    }
+
+    /// Fills `buf` from the armed stream, answering `false` when the thread is not armed.
+    pub(crate) fn fill(buf: &mut [u8]) -> bool {
+        STREAM.with(|s| match s.get() {
+            None => false,
+            Some(mut state) => {
+                for b in buf.iter_mut() {
+                    state ^= state << 13;
+                    state ^= state >> 7;
+                    state ^= state << 17;
+                    *b = state as u8;
+                }
+                s.set(Some(state));
+                true
+            }
+        })
+    }
+
+    /// Restores the DRBG path when it drops.
+    pub(crate) struct ArmedStream;
+
+    impl Drop for ArmedStream {
+        fn drop(&mut self) {
+            disarm();
+        }
+    }
+}
+
 /// The shared body of `RAND_bytes_ex` / `RAND_priv_bytes_ex` **after** the caller's libctx has
 /// been resolved to its `RAND_GLOBAL`.
 ///
@@ -927,6 +993,17 @@ pub(crate) unsafe fn rand_bytes_ex_get0(
     strength: c_uint,
     which: c_int,
 ) -> c_int {
+    // Test-only deterministic source (see `deterministic_test_source`). The whole block is
+    // compiled out of every non-test build, so the production path below is unchanged.
+    #[cfg(test)]
+    if !buf.is_null() {
+        // SAFETY: `buf` is writable for `num` bytes per this function's contract.
+        let bytes = unsafe { core::slice::from_raw_parts_mut(buf, num) };
+        if deterministic_test_source::fill(bytes) {
+            return 1;
+        }
+    }
+
     // `if (dgbl->random_provider != NULL)`, the `#ifndef FIPS_MODULE` arm.
     // SAFETY: `dgbl` is live per the contract.
     let prov = unsafe { (*dgbl).random_provider };
@@ -2358,3 +2435,40 @@ pub unsafe extern "C" fn RAND_file_name(buf: *mut c_char, size: usize) -> *const
 // OB-3 obligation (b): execute every shared `CtxDestroy` body on an all-zero block.
 #[cfg(test)]
 crate::runtime::bio::zero_state::zero_state_sweep!(RandGlobal => zero_state_sweep_rand_global);
+
+#[cfg(test)]
+mod deterministic_test_source_tests {
+    use super::deterministic_test_source::{arm, fill};
+
+    /// The seam is deterministic per seed and thread-scoped: the same seed replays the same
+    /// stream, a different seed does not, and dropping the guard restores the DRBG path.
+    #[test]
+    fn the_test_source_replays_per_seed_and_disarms_on_drop() {
+        const SEED: u64 = 0x0d15_ea5e_1234_5678;
+        assert!(
+            !fill(&mut [0u8; 1]),
+            "an unarmed thread must not be intercepted"
+        );
+
+        let mut first = [0u8; 64];
+        {
+            let _guard = arm(SEED);
+            assert!(fill(&mut first));
+        }
+        assert!(!fill(&mut [0u8; 1]), "the guard disarms on drop");
+
+        let mut second = [0u8; 64];
+        {
+            let _guard = arm(SEED);
+            assert!(fill(&mut second));
+        }
+        assert_eq!(first, second, "the same seed must replay the same stream");
+
+        let mut other = [0u8; 64];
+        {
+            let _guard = arm(SEED ^ 0xffff);
+            assert!(fill(&mut other));
+        }
+        assert_ne!(first, other, "a different seed must not replay the stream");
+    }
+}

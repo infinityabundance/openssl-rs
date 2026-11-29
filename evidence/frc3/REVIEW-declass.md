@@ -202,6 +202,21 @@ population is byte-identical" is **REFUTED** as a global statement; the
 enumerated MECH-01/06/08 claims and "no sign-side context vanished" are
 confirmed.
 
+**Resolution (2026-11-29).** The population is now controlled. Both candidates
+were re-measured with a fixed, test-only input population (three scalars
+including `d = n - 1`, two digests including one longer than the order, and a
+fixed nonce from a `#[cfg(test)]` deterministic `RAND_*_bytes_ex` source). Three
+repeats per candidate are byte-identical in context set, per-context weight and
+totals. The two MECH-05 weights reproduce at exactly the original ratio
+(`47affa3e4f952935` 5→1 per sign; `51e2b8d4ffeb8232` 2→1), so the shift is a
+build/source effect, **not** key or nonce variance. The four signatures are
+byte-identical between the two builds and `BN_is_zero` is called once per sign
+on the same value, so the shift is a compiled-debug-artefact taint observation,
+not a signing change; the compiler-level cause is recorded as undetermined.
+Evidence and the matched table: `DETPOP-RESOLUTION.md`,
+`classification-detpop-b2.json`, `classification-detpop-declass.json`, and the
+`t12_*-detpop*.xml` files.
+
 ## 6. Gate re-run — CONFIRMED
 
 Inside `openssl-rs-review-declass` (minimal image, cap 4g, `oom=0`):
@@ -262,6 +277,17 @@ result is on the same binary whose XMLs are the evidence — not a rebuild.
   B2 frames containing `try_sign_scalar_typed`, which `git log -S` shows was
   introduced exactly in `3f9e4da7` (so `4201c28d` cannot be from `42118303`),
   but it has no binary/build-log witness. Mark: plausible, not binary-witnessed.
+
+**Resolution (2026-11-29).** The identity half is now witnessed: a pristine
+checkout of `fe41bc1f` rebuilt at `/work` in a fresh target directory
+reproduces `6d7be78c5375aec6b15138ee1c6a863946536889f3921629310cf8d8e05a23a8`
+and 120,020,728 bytes exactly. (A build from a differently named directory does
+not, because the debug artefact embeds its build path.) `raw/MANIFEST.json` now
+names `fe41bc1f` (tree `86fec8b0...`) with that digest, and
+`evidence/frc/PACKAGE.json` was regenerated (`--write`, then `--check` exit 0).
+B2's original binary `4201c28d` remains unrecoverable, so the matched B2
+comparison uses a rebuild of `3f9e4da7` with the same test-only population;
+that limitation is recorded, not papered over. See `DETPOP-RESOLUTION.md` §6.
 
 ---
 

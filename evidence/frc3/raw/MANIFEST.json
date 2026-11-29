@@ -18,11 +18,14 @@
  },
  "declassification_remeasurement": {
   "purpose": "follow-up to the B2 MECH-04/MECH-05 increase: the published components' representation length word is declassified at the public-output boundary, so verify no longer branches on taint from a public length",
-  "source_identity": "3f9e4da7287b24756d71e22be7b65d60aacae7c5 plus a test-only working-tree diff to src/ec/ecdsa_ossl.rs; the orchestrator binds the landing commit (production code unchanged)",
+  "source_identity": "fe41bc1fdfde079931298d95281886e4144145fa (tree 86fec8b074dd461086e82dc39e5a63338dac9dfc); production code is unchanged from 3f9e4da7, the commit adds only test-module code to src/ec/ecdsa_ossl.rs",
+  "source_commit": "fe41bc1fdfde079931298d95281886e4144145fa",
+  "source_tree": "86fec8b074dd461086e82dc39e5a63338dac9dfc",
   "binary": {
    "path": "target/debug/deps/openssl_rs-5db681622f212b68",
    "sha256": "6d7be78c5375aec6b15138ee1c6a863946536889f3921629310cf8d8e05a23a8",
-   "size_bytes": 120020728
+   "size_bytes": 120020728,
+   "rebuild": "2026-11-29 clean rebuild at /work from a pristine checkout of fe41bc1f, target directory court/frc3/identity-work-target, `CARGO_BUILD_JOBS=4 cargo test --lib --no-run`; sha256 and size reproduce the recorded values exactly (AGENTS.md §22). The same build in a differently named directory (court/frc3/identity) gave 6854728f... because the debug artifact embeds the build path; the /work build is the recorded identity."
   },
   "files": [
    "t12_sign-declass.xml",
@@ -33,6 +36,58 @@
    "path": "evidence/frc3/classification-declass.json",
    "sha256": "8c74bf6f3df9091601541da767cc09f9cd81a03a1206093c930a84e7e0a52470"
   }
+ },
+ "matched_remeasurement": {
+  "purpose": "re-measure the B2 and declass populations under a fixed, test-only input population so a per-context weight difference can be attributed to the build rather than to key or nonce variance (closes REVIEW-declass.md §5 and the population half of §8)",
+  "population": {
+   "kind": "fixed synthetic, test-only",
+   "private_scalars": ["d=1 (one limb)", "canonical random-looking d < n", "d=n-1"],
+   "digests": ["32-byte (order width)", "48-byte (longer than the order; exercises truncation)"],
+   "nonce": "fixed: the complete-sign arm arms a strictly #[cfg(test)] deterministic RAND_*_bytes_ex source (src/rand/rand_lib.rs) for the signing call; the nonce KDF mixes those bytes with the fixed scalar and digest",
+   "test_only_proof": "the seam is declared in a #[cfg(test)] module and its only call site is a #[cfg(test)] block in rand_bytes_ex_get0; a release build does not compile it (structural), and the unarmed path is byte-for-byte the previous production path"
+  },
+  "candidates": {
+   "designB2": {
+    "source_commit": "3f9e4da7287b24756d71e22be7b65d60aacae7c5",
+    "source_tree": "c45a608b116f060a618d6599b75f35cd04cafed7",
+    "binary": {
+     "path": "court/frc3/b2-target/debug/deps/openssl_rs-5db681622f212b68",
+     "sha256": "a736bfc4d0e02173ed0a4c888dce865d06a0abb43e3779ff88dfdbd3e890d894"
+    }
+   },
+   "declass": {
+    "source_commit": "fe41bc1fdfde079931298d95281886e4144145fa",
+    "source_tree": "86fec8b074dd461086e82dc39e5a63338dac9dfc",
+    "binary": {
+     "path": "court/frc3/declass-target/debug/deps/openssl_rs-5db681622f212b68",
+     "sha256": "a0592f48941d0578d6b6f9a00b0239a7eec8f2bfd92b8cef516e8bf0ad7f59fb"
+    }
+   }
+  },
+  "source_identity": "each candidate commit plus the same test-only harness diff: the fixed population and the deterministic RAND source. The harness bodies are identical across the two candidates; each keeps its own declare_signature_public helper, which is the change under test. Patch files: src/rand/rand_lib.rs sha256 c6dd302b277c21f9cbea38efaaa5b98d0310996efce8e49b4f57e2e81d856f67 and src/ec/ecdsa_ossl.rs (declass form) sha256 f9d9216b19876cc217321d3e42651279a46aaa34a698129e9e7c333503ed3caa.",
+  "determinism": {
+   "repeats": 3,
+   "result": "byte-identical canonical execution content across the three repeats for both candidates: same context ids, same per-context per-run occurrence weights, same run totals. Raw XML differs only in pid/time/path fields.",
+   "canonical_sha256": {
+    "designB2": "4038dede557f2283",
+    "declass": "bcf1c36de4c7097b"
+   }
+  },
+  "inputs": {
+   "designB2": ["t12_sign-detpop-b2.xml", "t12_control-detpop-b2.xml", "t12_ex-detpop-b2.xml"],
+   "declass": ["t12_sign-detpop.xml", "t12_control-detpop.xml", "t12_ex-detpop.xml"]
+  },
+  "classifications": {
+   "designB2": {
+    "path": "evidence/frc3/classification-detpop-b2.json",
+    "sha256": "212d504d9d96d9fb807f0626e85eb84d755a22bc30365a2b3d939707d357fad3"
+   },
+   "declass": {
+    "path": "evidence/frc3/classification-detpop-declass.json",
+    "sha256": "b47e770c98792d839173289af3bd98e5e8a650013920a5054d2027046148b6d0"
+   }
+  },
+  "mech05_resolution": "the retained BN_is_zero(s) sign/ex weights move 5->1 and 2->1 under matched inputs too (20 vs 4 over four signs; ex 8 vs 4). Inputs are fixed, and a dump of the four signatures is byte-identical between the two builds, so the shift is a compiled-artefact effect of the test-only change, not key or nonce variance."
  },
  "dudect_raw_population": "absent",
  "files": [
@@ -195,6 +250,36 @@
    "path": "t12_ex-declass.xml",
    "sha256": "9eaec064f7ba7caa41158a396f38f0a55177710e387e3fcdd432edf42d84c940",
    "bytes": 731750
+  },
+  {
+   "path": "t12_sign-detpop.xml",
+   "sha256": "86193ee3468bfe82e36d09fd6ab93f46dccad3afba545e25cd567b484a3bfc0f",
+   "bytes": 1331900
+  },
+  {
+   "path": "t12_control-detpop.xml",
+   "sha256": "bb9fae26ee0a9ce43e7f3d6fab8eaede3fdd6e56cf6e918215fe0b9e9cb5ed7e",
+   "bytes": 1352005
+  },
+  {
+   "path": "t12_ex-detpop.xml",
+   "sha256": "40a7f6ecad731824d7475353fe06748d8dc613f7986d2a2201d96c61a21cab07",
+   "bytes": 723495
+  },
+  {
+   "path": "t12_sign-detpop-b2.xml",
+   "sha256": "b36a7ba60453613b50ed38493056828c48bd7dc1cadc57ca93f677fd9c15eaa0",
+   "bytes": 2466521
+  },
+  {
+   "path": "t12_control-detpop-b2.xml",
+   "sha256": "7739b1f58107545edfa872600f644672c7ea873f8d3104f5e3e5624342b088a4",
+   "bytes": 2486356
+  },
+  {
+   "path": "t12_ex-detpop-b2.xml",
+   "sha256": "128b58c6f3513da6733b3c418970fa287be2a21d1474996479be3dd80129af34",
+   "bytes": 1244086
   }
  ]
 }

@@ -1329,7 +1329,9 @@ mod tests {
     use super::*;
 
     use crate::bn::arith::{BN_add, BN_mod_add};
-    use crate::bn::bignum::{BN_dup, BN_free, BN_get_flags, BN_set_flags, BN_FLG_CONSTTIME};
+    use crate::bn::bignum::{
+        BN_dup, BN_free, BN_get_flags, BN_set_flags, BN_FLG_CONSTTIME, BN_FLG_SECURE,
+    };
     use crate::ec::curve::EC_GROUP_new_by_curve_name;
     use crate::ec::ecdsa::{ECDSA_SIG_get0, ECDSA_SIG_set0, ECDSA_do_sign, ECDSA_sign_setup};
     use crate::ec::key::{
@@ -1445,6 +1447,104 @@ mod tests {
                 valgrind_make_mem_defined(header, core::mem::size_of_val(d));
                 valgrind_make_mem_defined(limbs as *mut u8, limbs_len * 8);
             }
+        }
+    }
+
+    /// Deterministic test bytes: `out[i] = start + i*step` (wrapping).
+    ///
+    /// A `const fn` so the fixed population below is spelled once and cannot drift at
+    /// runtime.
+    const fn ct_bytes<const N: usize>(start: u8, step: u8) -> [u8; N] {
+        let mut out = [0u8; N];
+        let mut i = 0usize;
+        while i < N {
+            out[i] = start.wrapping_add((i as u8).wrapping_mul(step));
+            i += 1;
+        }
+        out
+    }
+
+    /// `d = 1`: the smallest canonical private scalar, one limb wide.
+    const CT_D_SMALL: [u8; 32] = [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 1,
+    ];
+    /// A fixed canonical random-looking scalar, below `n` because its top byte is `0x3f`.
+    const CT_D_CANONICAL: [u8; 32] = [
+        0x3f, 0x6a, 0x1c, 0x9e, 0x5b, 0x7d, 0x20, 0x48, 0xa1, 0xc3, 0xe5, 0xf7, 0x09, 0x2b, 0x4d,
+        0x6e, 0x8f, 0x0a, 0x1c, 0x2b, 0x3d, 0x4e, 0x5f, 0x60, 0x71, 0x82, 0x93, 0xa4, 0xb5, 0xc6,
+        0xd7, 0xe8,
+    ];
+    /// `n - 1` for the P-256 order: the top of the legal scalar range, four limbs wide.
+    const CT_D_NEAR_N: [u8; 32] = [
+        0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+        0xff, 0xbc, 0xe6, 0xfa, 0xad, 0xa7, 0x17, 0x9e, 0x84, 0xf3, 0xb9, 0xca, 0xc2, 0xfc, 0x63,
+        0x25, 0x50,
+    ];
+    /// A 32-byte digest (the order width).
+    const CT_DIGEST_32: [u8; 32] = ct_bytes(0x5a, 37);
+    /// A 48-byte digest, longer than the 32-byte order, so the truncation path runs.
+    const CT_DIGEST_48: [u8; 48] = ct_bytes(0xa5, 29);
+
+    /// The fixed synthetic input population for the T12 ctgrind cases.
+    ///
+    /// Before this population the harnesses generated a fresh random EC key and (complete
+    /// signing) drew a fresh random nonce on every run, so a per-context occurrence weight
+    /// could move with the key and a difference between two builds could not be attributed
+    /// to the build (AGENTS.md §5/§11). The entries are fixed, test-owned values: a small
+    /// scalar, a canonical random-looking scalar, `n - 1`, and a digest longer than the
+    /// order so the truncation arm runs. Every scalar is in `[1, n)`.
+    const CTGRIND_POPULATION: &[(&str, &[u8], &[u8])] = &[
+        ("d=1, dgst32", &CT_D_SMALL, &CT_DIGEST_32),
+        ("d=canonical, dgst32", &CT_D_CANONICAL, &CT_DIGEST_32),
+        ("d=n-1, dgst32", &CT_D_NEAR_N, &CT_DIGEST_32),
+        ("d=canonical, dgst48", &CT_D_CANONICAL, &CT_DIGEST_48),
+    ];
+
+    /// Build the P-256 key for one population entry with **no** DRBG draw: the fixed scalar
+    /// as the private key and `scalar * G` as the public point. The synthetic scalar is
+    /// test-owned secret material, so the key's copy carries `BN_FLG_SECURE` and takes the
+    /// secure-release path the harness asserts on.
+    ///
+    /// # Safety
+    ///
+    /// The returned key is owned by the caller, which frees it with `EC_KEY_free`.
+    #[cfg(target_arch = "x86_64")]
+    unsafe fn ctgrind_key(scalar: &[u8]) -> *mut EcKey {
+        // SAFETY: every object is created and released here; the returned key is the only
+        // live value that escapes.
+        unsafe {
+            let ec = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
+            assert!(!ec.is_null(), "the P-256 key must allocate");
+            let d = fixed_bn(scalar);
+            assert!(!d.is_null(), "the fixed scalar must convert");
+            assert_eq!(
+                EC_KEY_set_private_key(ec, d),
+                1,
+                "the fixed scalar is admitted"
+            );
+            let priv_key = EC_KEY_get0_private_key(ec);
+            assert!(!priv_key.is_null());
+            // `EC_KEY_set_private_key` sets `BN_FLG_CONSTTIME`; the fixed scalar is also
+            // secret-bearing storage, so give it the secure-release flag as well.
+            BN_set_flags(priv_key as *mut BigNum, BN_FLG_SECURE);
+
+            let group = EC_KEY_get0_group(ec);
+            assert!(!group.is_null());
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+            let public = EC_POINT_new(group);
+            assert!(!public.is_null());
+            assert_eq!(
+                EC_POINT_mul(group, public, d, ptr::null(), ptr::null(), ctx),
+                1,
+                "the fixed scalar must have a public point"
+            );
+            assert_eq!(EC_KEY_set_public_key(ec, public), 1);
+            EC_POINT_free(public);
+            BN_CTX_free(ctx);
+            BN_free(d);
+            ec
         }
     }
 
@@ -2797,11 +2897,13 @@ mod tests {
     /// branch, an address, a loop bound, an allocation size or a distinguishable error
     /// path through one complete sign.
     ///
-    /// The nonce in this arm is drawn by `ossl_bn_gen_dsa_nonce_fixed_top`, whose every
-    /// candidate is `SHA-512(i || priv_padded || dgst || random)`; tainting the private
-    /// key's limbs therefore taints the nonce as well, and the private scalar's second
-    /// use — `s = k⁻¹ (m + r·d)` — is covered by the same taint. The digest is public
-    /// and stays defined, so this case does not conflate the two axes.
+    /// The input population is fixed by [`CTGRIND_POPULATION`], and the nonce is fixed by
+    /// the test-only deterministic `RAND_*_bytes_ex` source: `ossl_bn_gen_dsa_nonce_fixed_top`
+    /// derives each candidate as `SHA-512(i || priv_padded || dgst || random)`, so a fixed
+    /// scalar, digest and random draw fix the nonce. Tainting the private key's limbs
+    /// therefore taints the nonce as well, and the private scalar's second use —
+    /// `s = k⁻¹ (m + r·d)` — is covered by the same taint. Digests are public and stay
+    /// defined, so this case does not conflate the two axes.
     ///
     /// The signature is declassified before the assertions, so the case measures the
     /// signing interior; `ECDSA_do_verify` on the declassified output is the
@@ -2814,80 +2916,90 @@ mod tests {
     #[cfg(target_arch = "x86_64")]
     #[test]
     fn ctgrind_ecdsa_sign_taints_nonce_and_key() {
-        let dgst = [0x5au8; 32];
-        // SAFETY: every pointer below is a fresh object this test owns, null-checked,
-        // and every length is the buffer's own.
-        unsafe {
-            let ec = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
-            assert!(!ec.is_null());
-            assert_eq!(EC_KEY_generate_key(ec), 1);
-            let priv_key = EC_KEY_get0_private_key(ec);
-            assert!(!priv_key.is_null());
-            assert!(
-                BN_get_flags(priv_key, crate::bn::bignum::BN_FLG_SECURE) != 0,
-                "the private scalar is secure-flagged storage"
-            );
+        for (index, &(label, scalar, dgst)) in CTGRIND_POPULATION.iter().enumerate() {
+            // SAFETY: every pointer below is this iteration's own object, null-checked,
+            // and every length is the buffer's own.
+            unsafe {
+                let ec = ctgrind_key(scalar);
+                let priv_key = EC_KEY_get0_private_key(ec);
+                assert!(!priv_key.is_null());
+                assert!(
+                    BN_get_flags(priv_key, BN_FLG_SECURE) != 0,
+                    "the private scalar is secure-flagged storage"
+                );
 
-            taint_magnitude(priv_key);
-            if std::env::var_os("CTGRIND_CONTROL").is_some() {
-                // Negative control: memcheck must flag a branch on a marked limb.
-                //
-                // Requirement 5: the control itself must survive optimisation. A
-                // bare `if limb & 1 == 1 { acc += 1 }` is if-converted to a
-                // branchless select at `-O`, so the release control was dead and
-                // its counts uncertified. Two `#[inline(never)]` arms consuming
-                // the value through `black_box` keep a real conditional jump on
-                // the undefined limb in both profiles.
-                #[inline(never)]
-                fn control_odd(x: u64) -> u64 {
-                    core::hint::black_box(x.wrapping_add(1))
+                taint_magnitude(priv_key);
+                if index == 0 && std::env::var_os("CTGRIND_CONTROL").is_some() {
+                    // Negative control: memcheck must flag a branch on a marked limb.
+                    //
+                    // Requirement 5: the control itself must survive optimisation. A
+                    // bare `if limb & 1 == 1 { acc += 1 }` is if-converted to a
+                    // branchless select at `-O`, so the release control was dead and
+                    // its counts uncertified. Two `#[inline(never)]` arms consuming
+                    // the value through `black_box` keep a real conditional jump on
+                    // the undefined limb in both profiles. It runs once, on the first
+                    // population entry, so its weight stays the fixed width of that key.
+                    #[inline(never)]
+                    fn control_odd(x: u64) -> u64 {
+                        core::hint::black_box(x.wrapping_add(1))
+                    }
+                    #[inline(never)]
+                    fn control_even(x: u64) -> u64 {
+                        core::hint::black_box(x.wrapping_sub(1))
+                    }
+                    let mut acc = 0u64;
+                    for &limb in &(*priv_key).d {
+                        acc = if core::hint::black_box(limb & 1) == 1 {
+                            control_odd(acc)
+                        } else {
+                            control_even(acc)
+                        };
+                    }
+                    core::hint::black_box(acc);
                 }
-                #[inline(never)]
-                fn control_even(x: u64) -> u64 {
-                    core::hint::black_box(x.wrapping_sub(1))
-                }
-                let mut acc = 0u64;
-                for &limb in &(*priv_key).d {
-                    acc = if core::hint::black_box(limb & 1) == 1 {
-                        control_odd(acc)
-                    } else {
-                        control_even(acc)
-                    };
-                }
-                core::hint::black_box(acc);
+
+                // The armed guard covers the whole sign; the KDF's random draw and the
+                // field-blinding draws are therefore the same on every run.
+                let sig = {
+                    let _source = crate::rand::rand_lib::deterministic_test_source::arm(
+                        0x5a5a_1f1f_c3c3_0909,
+                    );
+                    ECDSA_do_sign(dgst.as_ptr(), dgst.len() as c_int, ec)
+                };
+                assert!(
+                    !sig.is_null(),
+                    "{label}: the sign over a tainted key must succeed"
+                );
+
+                let mut r: *const BigNum = ptr::null();
+                let mut s: *const BigNum = ptr::null();
+                ECDSA_SIG_get0(sig, &mut r, &mut s);
+                assert!(!r.is_null() && !s.is_null());
+                // Narrowness proof for the declassification boundary: it marks only the
+                // objects the returned signature owns. If either component aliased the
+                // private key, the boundary would reach secret storage, so the run would
+                // not establish that it is narrow. This is checked before the
+                // declassification is applied.
+                assert!(
+                    !core::ptr::eq(r, priv_key) && !core::ptr::eq(s, priv_key),
+                    "the published components must not alias the private key object"
+                );
+                assert!(
+                    !core::ptr::eq(r, s),
+                    "the published components are distinct objects"
+                );
+                declare_signature_public(sig);
+                assert_eq!(BN_is_zero(r), 0, "{label}: r is non-zero");
+                assert_eq!(BN_is_zero(s), 0, "{label}: s is non-zero");
+                assert_eq!(
+                    ECDSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, sig, ec),
+                    1,
+                    "{label}: the declassified signature verifies against its key"
+                );
+
+                ECDSA_SIG_free(sig);
+                EC_KEY_free(ec);
             }
-
-            let sig = ECDSA_do_sign(dgst.as_ptr(), dgst.len() as c_int, ec);
-            assert!(!sig.is_null(), "the sign over a tainted key must succeed");
-
-            let mut r: *const BigNum = ptr::null();
-            let mut s: *const BigNum = ptr::null();
-            ECDSA_SIG_get0(sig, &mut r, &mut s);
-            assert!(!r.is_null() && !s.is_null());
-            // Narrowness proof for the declassification boundary: it marks only the
-            // objects the returned signature owns. If either component aliased the
-            // private key, the boundary would reach secret storage, so the run would
-            // not establish that it is narrow. This is checked before the
-            // declassification is applied.
-            assert!(
-                !core::ptr::eq(r, priv_key) && !core::ptr::eq(s, priv_key),
-                "the published components must not alias the private key object"
-            );
-            assert!(
-                !core::ptr::eq(r, s),
-                "the published components are distinct objects"
-            );
-            declare_signature_public(sig);
-            assert_eq!(BN_is_zero(r), 0, "r is non-zero");
-            assert_eq!(BN_is_zero(s), 0, "s is non-zero");
-            assert_eq!(
-                ECDSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, sig, ec),
-                1,
-                "the declassified signature verifies against its key"
-            );
-
-            ECDSA_SIG_free(sig);
-            EC_KEY_free(ec);
         }
     }
 
@@ -2939,7 +3051,9 @@ mod tests {
     /// `ossl_bn_priv_rand_range_fixed_top` and the nonce inverse is independent of the
     /// private key; tainting it explicitly is the only way to cover this arm's nonce.
     /// Both secrets — `kinv` and the private scalar — are marked, and the same
-    /// declassify-then-verify pattern closes the case.
+    /// declassify-then-verify pattern closes the case. The key and the `setup` draw come
+    /// from [`CTGRIND_POPULATION`] and the test-only deterministic `RAND_*_bytes_ex`
+    /// source, so the nonce inverse is fixed rather than sampled.
     ///
     /// Gate: `valgrind --tool=memcheck --error-exitcode=99 <test-bin> --exact
     /// ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_ex_taints_nonce_inverse
@@ -2947,57 +3061,64 @@ mod tests {
     #[cfg(target_arch = "x86_64")]
     #[test]
     fn ctgrind_ecdsa_sign_ex_taints_nonce_inverse() {
-        let dgst = [0xa5u8; 32];
-        // SAFETY: as the complete-sign case above.
-        unsafe {
-            let ec = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
-            assert!(!ec.is_null());
-            assert_eq!(EC_KEY_generate_key(ec), 1);
+        for &(label, scalar, dgst) in CTGRIND_POPULATION {
+            // SAFETY: as the complete-sign case above.
+            unsafe {
+                let ec = ctgrind_key(scalar);
 
-            let mut kinv: *mut BigNum = ptr::null_mut();
-            let mut rp: *mut BigNum = ptr::null_mut();
-            assert_eq!(
-                ECDSA_sign_setup(ec, ptr::null_mut(), &mut kinv, &mut rp),
-                1,
-                "the nonce draw succeeds"
-            );
-            assert!(!kinv.is_null() && !rp.is_null());
+                let mut kinv: *mut BigNum = ptr::null_mut();
+                let mut rp: *mut BigNum = ptr::null_mut();
+                {
+                    let _source = crate::rand::rand_lib::deterministic_test_source::arm(
+                        0xa5a5_2e2e_d4d4_0a0a,
+                    );
+                    assert_eq!(
+                        ECDSA_sign_setup(ec, ptr::null_mut(), &mut kinv, &mut rp),
+                        1,
+                        "{label}: the nonce draw succeeds"
+                    );
+                }
+                assert!(!kinv.is_null() && !rp.is_null());
 
-            let priv_key = EC_KEY_get0_private_key(ec);
-            assert!(!priv_key.is_null());
-            taint_magnitude(priv_key);
-            taint_magnitude(kinv);
+                let priv_key = EC_KEY_get0_private_key(ec);
+                assert!(!priv_key.is_null());
+                taint_magnitude(priv_key);
+                taint_magnitude(kinv);
 
-            let sig = ECDSA_do_sign_ex(dgst.as_ptr(), dgst.len() as c_int, kinv, rp, ec);
-            assert!(!sig.is_null(), "the sign over tainted secrets must succeed");
-            // Narrowness proof: the declassification marks only the signature's own
-            // components. Here both supplied secrets are live, so the assertion can
-            // show that neither published component aliases the private key, the
-            // nonce inverse, or the supplied `r`.
-            let mut sr: *const BigNum = ptr::null();
-            let mut ss: *const BigNum = ptr::null();
-            ECDSA_SIG_get0(sig, &mut sr, &mut ss);
-            assert!(!sr.is_null() && !ss.is_null());
-            assert!(
-                !core::ptr::eq(sr, priv_key)
-                    && !core::ptr::eq(ss, priv_key)
-                    && !core::ptr::eq(sr, kinv as *const BigNum)
-                    && !core::ptr::eq(ss, kinv as *const BigNum)
-                    && !core::ptr::eq(sr, rp as *const BigNum)
-                    && !core::ptr::eq(ss, rp as *const BigNum),
-                "the published components must not alias the private key or nonce objects"
-            );
-            declare_signature_public(sig);
-            assert_eq!(
-                ECDSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, sig, ec),
-                1,
-                "the declassified signature verifies against its key"
-            );
+                let sig = ECDSA_do_sign_ex(dgst.as_ptr(), dgst.len() as c_int, kinv, rp, ec);
+                assert!(
+                    !sig.is_null(),
+                    "{label}: the sign over tainted secrets must succeed"
+                );
+                // Narrowness proof: the declassification marks only the signature's own
+                // components. Here both supplied secrets are live, so the assertion can
+                // show that neither published component aliases the private key, the
+                // nonce inverse, or the supplied `r`.
+                let mut sr: *const BigNum = ptr::null();
+                let mut ss: *const BigNum = ptr::null();
+                ECDSA_SIG_get0(sig, &mut sr, &mut ss);
+                assert!(!sr.is_null() && !ss.is_null());
+                assert!(
+                    !core::ptr::eq(sr, priv_key)
+                        && !core::ptr::eq(ss, priv_key)
+                        && !core::ptr::eq(sr, kinv as *const BigNum)
+                        && !core::ptr::eq(ss, kinv as *const BigNum)
+                        && !core::ptr::eq(sr, rp as *const BigNum)
+                        && !core::ptr::eq(ss, rp as *const BigNum),
+                    "the published components must not alias the private key or nonce objects"
+                );
+                declare_signature_public(sig);
+                assert_eq!(
+                    ECDSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, sig, ec),
+                    1,
+                    "{label}: the declassified signature verifies against its key"
+                );
 
-            ECDSA_SIG_free(sig);
-            BN_clear_free(kinv);
-            BN_clear_free(rp);
-            EC_KEY_free(ec);
+                ECDSA_SIG_free(sig);
+                BN_clear_free(kinv);
+                BN_clear_free(rp);
+                EC_KEY_free(ec);
+            }
         }
     }
 
