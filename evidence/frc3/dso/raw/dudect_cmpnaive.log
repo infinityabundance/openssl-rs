@@ -1,0 +1,4 @@
+dudect.raw mode=cmpnaive n0=100132 n1=99857 t=-24917.9264
+dudect.executed mode=cmpnaive per_batch=200000 batches_run=2 total_measurements=400000
+dudect.done mode=cmpnaive state=0
+meas:    0.13 M, max t: +806164.82, max tau: 2.25e+03, (5/tau)^2: 4.95e-06. Definitely not constant time.

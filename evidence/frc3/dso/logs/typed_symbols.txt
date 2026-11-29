@@ -1,0 +1,11 @@
+== typed symbols in the stripped DSO (symtab) ==
+00000000002c7980 t openssl_rs::ec::p256::fixed_base::rcb_add::<openssl_rs::ec::p256::Mont<openssl_rs::ec::p256::FieldDomain>>
+00000000002cd070 t openssl_rs::ec::p256::fixed_base::table_mul::<openssl_rs::ec::p256::Mont<openssl_rs::ec::p256::FieldDomain>>
+00000000002d0e20 t <openssl_rs::ec::p256::fixed_base::TypedNonce>::into_setup
+00000000002d4d50 t <openssl_rs::ec::p256::P256Scalar>::invert
+00000000002fd090 t openssl_rs::ec::p256::fixed_base::adopts_scalar
+00000000002fd200 t openssl_rs::ec::p256::fixed_base::import_scalar
+00000000002fdbe0 t openssl_rs::ec::p256::fixed_base::draw_typed_nonce
+00000000002fe2f0 t openssl_rs::ec::p256::fixed_base::typed_base_mul_x
+00000000002fefe0 t openssl_rs::ec::p256::fixed_base::adopt_typed_nonce
+00000000002ffc70 t openssl_rs::ec::p256::fixed_base::typed_nonce_admits

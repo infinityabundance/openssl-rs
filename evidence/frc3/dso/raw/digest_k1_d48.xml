@@ -1,0 +1,1006 @@
+<?xml version="1.0"?>
+
+<valgrindoutput>
+
+<protocolversion>4</protocolversion>
+<protocoltool>memcheck</protocoltool>
+
+<preamble>
+  <line>Memcheck, a memory error detector</line>
+  <line>Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.</line>
+  <line>Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info</line>
+  <line>Command: evidence/frc3/dso/build/ctgrind_dso digest 1 48</line>
+</preamble>
+
+<pid>8147</pid>
+<ppid>8078</ppid>
+<tool>memcheck</tool>
+
+<args>
+  <vargv>
+    <exe>/usr/bin/valgrind.bin</exe>
+    <arg>--error-limit=no</arg>
+    <arg>--track-origins=yes</arg>
+    <arg>--num-callers=40</arg>
+    <arg>--xml=yes</arg>
+    <arg>--leak-check=no</arg>
+    <arg>--show-leak-kinds=none</arg>
+    <arg>--xml-file=evidence/frc3/dso/raw/digest_k1_d48.xml</arg>
+  </vargv>
+  <argv>
+    <exe>evidence/frc3/dso/build/ctgrind_dso</exe>
+    <arg>digest</arg>
+    <arg>1</arg>
+    <arg>48</arg>
+  </argv>
+</args>
+
+<status>
+  <state>RUNNING</state>
+  <time>00:00:00:00.021 </time>
+</status>
+
+<error>
+  <unique>0x0</unique>
+  <tid>1</tid>
+  <kind>UninitCondition</kind>
+  <what>Conditional jump or move depends on uninitialised value(s)</what>
+  <stack>
+    <frame>
+      <ip>0x49B62C6</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>openssl_rs::bn::bignum::from_bytes</fn>
+    </frame>
+    <frame>
+      <ip>0x4B9BE68</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>BN_bin2bn</fn>
+    </frame>
+    <frame>
+      <ip>0x4B99425</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>ossl_ecdsa_simple_sign_sig</fn>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>356</line>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+  <auxwhat>Uninitialised value was created by a client request</auxwhat>
+  <stack>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>354</line>
+    </frame>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+</error>
+
+<error>
+  <unique>0x1</unique>
+  <tid>1</tid>
+  <kind>UninitCondition</kind>
+  <what>Conditional jump or move depends on uninitialised value(s)</what>
+  <stack>
+    <frame>
+      <ip>0x4C9561E</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>openssl_rs::bn::limbs::divide_fallible</fn>
+    </frame>
+    <frame>
+      <ip>0x4C94E5A</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>openssl_rs::bn::limbs::rem_fallible</fn>
+    </frame>
+    <frame>
+      <ip>0x4DE7889</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>BN_nnmod</fn>
+    </frame>
+    <frame>
+      <ip>0x4B99478</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>ossl_ecdsa_simple_sign_sig</fn>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>356</line>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+  <auxwhat>Uninitialised value was created by a client request</auxwhat>
+  <stack>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>354</line>
+    </frame>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+</error>
+
+<error>
+  <unique>0x2</unique>
+  <tid>1</tid>
+  <kind>UninitCondition</kind>
+  <what>Conditional jump or move depends on uninitialised value(s)</what>
+  <stack>
+    <frame>
+      <ip>0x4C95644</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>openssl_rs::bn::limbs::divide_fallible</fn>
+    </frame>
+    <frame>
+      <ip>0x4C94E5A</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>openssl_rs::bn::limbs::rem_fallible</fn>
+    </frame>
+    <frame>
+      <ip>0x4DE7889</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>BN_nnmod</fn>
+    </frame>
+    <frame>
+      <ip>0x4B99478</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>ossl_ecdsa_simple_sign_sig</fn>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>356</line>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+  <auxwhat>Uninitialised value was created by a client request</auxwhat>
+  <stack>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>354</line>
+    </frame>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+</error>
+
+<error>
+  <unique>0x3</unique>
+  <tid>1</tid>
+  <kind>UninitCondition</kind>
+  <what>Conditional jump or move depends on uninitialised value(s)</what>
+  <stack>
+    <frame>
+      <ip>0x4C95654</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>openssl_rs::bn::limbs::divide_fallible</fn>
+    </frame>
+    <frame>
+      <ip>0x4C94E5A</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>openssl_rs::bn::limbs::rem_fallible</fn>
+    </frame>
+    <frame>
+      <ip>0x4DE7889</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>BN_nnmod</fn>
+    </frame>
+    <frame>
+      <ip>0x4B99478</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>ossl_ecdsa_simple_sign_sig</fn>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>356</line>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+  <auxwhat>Uninitialised value was created by a client request</auxwhat>
+  <stack>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>354</line>
+    </frame>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+</error>
+
+<error>
+  <unique>0x4</unique>
+  <tid>1</tid>
+  <kind>UninitValue</kind>
+  <what>Use of uninitialised value of size 8</what>
+  <stack>
+    <frame>
+      <ip>0x4C95656</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>openssl_rs::bn::limbs::divide_fallible</fn>
+    </frame>
+    <frame>
+      <ip>0x4C94E5A</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>openssl_rs::bn::limbs::rem_fallible</fn>
+    </frame>
+    <frame>
+      <ip>0x4DE7889</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>BN_nnmod</fn>
+    </frame>
+    <frame>
+      <ip>0x4B99478</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>ossl_ecdsa_simple_sign_sig</fn>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>356</line>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+  <auxwhat>Uninitialised value was created by a client request</auxwhat>
+  <stack>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>354</line>
+    </frame>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+</error>
+
+<error>
+  <unique>0x5</unique>
+  <tid>1</tid>
+  <kind>UninitValue</kind>
+  <what>Use of uninitialised value of size 8</what>
+  <stack>
+    <frame>
+      <ip>0x4C9565B</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>openssl_rs::bn::limbs::divide_fallible</fn>
+    </frame>
+    <frame>
+      <ip>0x4C94E5A</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>openssl_rs::bn::limbs::rem_fallible</fn>
+    </frame>
+    <frame>
+      <ip>0x4DE7889</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>BN_nnmod</fn>
+    </frame>
+    <frame>
+      <ip>0x4B99478</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>ossl_ecdsa_simple_sign_sig</fn>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>356</line>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+  <auxwhat>Uninitialised value was created by a client request</auxwhat>
+  <stack>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>354</line>
+    </frame>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+</error>
+
+<error>
+  <unique>0x6</unique>
+  <tid>1</tid>
+  <kind>UninitCondition</kind>
+  <what>Conditional jump or move depends on uninitialised value(s)</what>
+  <stack>
+    <frame>
+      <ip>0x4C9565F</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>openssl_rs::bn::limbs::divide_fallible</fn>
+    </frame>
+    <frame>
+      <ip>0x4C94E5A</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>openssl_rs::bn::limbs::rem_fallible</fn>
+    </frame>
+    <frame>
+      <ip>0x4DE7889</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>BN_nnmod</fn>
+    </frame>
+    <frame>
+      <ip>0x4B99478</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>ossl_ecdsa_simple_sign_sig</fn>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>356</line>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+  <auxwhat>Uninitialised value was created by a client request</auxwhat>
+  <stack>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>354</line>
+    </frame>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+</error>
+
+<error>
+  <unique>0x7</unique>
+  <tid>1</tid>
+  <kind>UninitCondition</kind>
+  <what>Conditional jump or move depends on uninitialised value(s)</what>
+  <stack>
+    <frame>
+      <ip>0x4C95661</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>openssl_rs::bn::limbs::divide_fallible</fn>
+    </frame>
+    <frame>
+      <ip>0x4C94E5A</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>openssl_rs::bn::limbs::rem_fallible</fn>
+    </frame>
+    <frame>
+      <ip>0x4DE7889</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>BN_nnmod</fn>
+    </frame>
+    <frame>
+      <ip>0x4B99478</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>ossl_ecdsa_simple_sign_sig</fn>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>356</line>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+  <auxwhat>Uninitialised value was created by a client request</auxwhat>
+  <stack>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>354</line>
+    </frame>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+</error>
+
+<error>
+  <unique>0x8</unique>
+  <tid>1</tid>
+  <kind>UninitCondition</kind>
+  <what>Conditional jump or move depends on uninitialised value(s)</what>
+  <stack>
+    <frame>
+      <ip>0x4DE7975</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>BN_nnmod</fn>
+    </frame>
+    <frame>
+      <ip>0x4B99478</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>ossl_ecdsa_simple_sign_sig</fn>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>356</line>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+  <auxwhat>Uninitialised value was created by a client request</auxwhat>
+  <stack>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>354</line>
+    </frame>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+</error>
+
+<error>
+  <unique>0x9</unique>
+  <tid>1</tid>
+  <kind>UninitCondition</kind>
+  <what>Conditional jump or move depends on uninitialised value(s)</what>
+  <stack>
+    <frame>
+      <ip>0x4BB35F4</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32</fn>
+    </frame>
+    <frame>
+      <ip>0x4B4FF78</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>openssl_rs::ec::p256::fixed_base::draw_typed_nonce</fn>
+    </frame>
+    <frame>
+      <ip>0x4B79D34</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup</fn>
+    </frame>
+    <frame>
+      <ip>0x4B99507</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>ossl_ecdsa_simple_sign_sig</fn>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>356</line>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+  <auxwhat>Uninitialised value was created by a client request</auxwhat>
+  <stack>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>354</line>
+    </frame>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+</error>
+
+<error>
+  <unique>0xa</unique>
+  <tid>1</tid>
+  <kind>UninitCondition</kind>
+  <what>Conditional jump or move depends on uninitialised value(s)</what>
+  <stack>
+    <frame>
+      <ip>0x4B79D7E</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup</fn>
+    </frame>
+    <frame>
+      <ip>0x4B99507</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>ossl_ecdsa_simple_sign_sig</fn>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>356</line>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+  <auxwhat>Uninitialised value was created by a client request</auxwhat>
+  <stack>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>354</line>
+    </frame>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+</error>
+
+<error>
+  <unique>0xb</unique>
+  <tid>1</tid>
+  <kind>UninitCondition</kind>
+  <what>Conditional jump or move depends on uninitialised value(s)</what>
+  <stack>
+    <frame>
+      <ip>0x4B50645</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>openssl_rs::ec::p256::fixed_base::typed_base_mul_x</fn>
+    </frame>
+    <frame>
+      <ip>0x4B79D91</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup</fn>
+    </frame>
+    <frame>
+      <ip>0x4B99507</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>ossl_ecdsa_simple_sign_sig</fn>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>356</line>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+  <auxwhat>Uninitialised value was created by a client request</auxwhat>
+  <stack>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>354</line>
+    </frame>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+</error>
+
+<error>
+  <unique>0xc</unique>
+  <tid>1</tid>
+  <kind>UninitCondition</kind>
+  <what>Conditional jump or move depends on uninitialised value(s)</what>
+  <stack>
+    <frame>
+      <ip>0x4B79DDB</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup</fn>
+    </frame>
+    <frame>
+      <ip>0x4B99507</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>ossl_ecdsa_simple_sign_sig</fn>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>356</line>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+  <auxwhat>Uninitialised value was created by a client request</auxwhat>
+  <stack>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>354</line>
+    </frame>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+</error>
+
+<error>
+  <unique>0xd</unique>
+  <tid>1</tid>
+  <kind>UninitCondition</kind>
+  <what>Conditional jump or move depends on uninitialised value(s)</what>
+  <stack>
+    <frame>
+      <ip>0x4B9969D</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>ossl_ecdsa_simple_sign_sig</fn>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>356</line>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+  <auxwhat>Uninitialised value was created by a client request</auxwhat>
+  <stack>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>354</line>
+    </frame>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+</error>
+
+<error>
+  <unique>0xe</unique>
+  <tid>1</tid>
+  <kind>UninitCondition</kind>
+  <what>Conditional jump or move depends on uninitialised value(s)</what>
+  <stack>
+    <frame>
+      <ip>0x4B996A8</ip>
+      <obj>/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348</obj>
+      <fn>ossl_ecdsa_simple_sign_sig</fn>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>356</line>
+    </frame>
+    <frame>
+      <ip>0x109715</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+  <auxwhat>Uninitialised value was created by a client request</auxwhat>
+  <stack>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>run_digest</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>354</line>
+    </frame>
+    <frame>
+      <ip>0x1096FA</ip>
+      <obj>/work/evidence/frc3/dso/build/ctgrind_dso</obj>
+      <fn>main</fn>
+      <dir>/work/evidence/frc3/dso/harness</dir>
+      <file>ctgrind_dso.c</file>
+      <line>483</line>
+    </frame>
+  </stack>
+</error>
+
+
+<status>
+  <state>FINISHED</state>
+  <time>00:00:00:00.883 </time>
+</status>
+
+<errorcounts>
+  <pair>
+    <count>1</count>
+    <unique>0xe</unique>
+  </pair>
+  <pair>
+    <count>1</count>
+    <unique>0xd</unique>
+  </pair>
+  <pair>
+    <count>1</count>
+    <unique>0xc</unique>
+  </pair>
+  <pair>
+    <count>1</count>
+    <unique>0xb</unique>
+  </pair>
+  <pair>
+    <count>1</count>
+    <unique>0xa</unique>
+  </pair>
+  <pair>
+    <count>1</count>
+    <unique>0x9</unique>
+  </pair>
+  <pair>
+    <count>1</count>
+    <unique>0x8</unique>
+  </pair>
+  <pair>
+    <count>1</count>
+    <unique>0x7</unique>
+  </pair>
+  <pair>
+    <count>1</count>
+    <unique>0x6</unique>
+  </pair>
+  <pair>
+    <count>1</count>
+    <unique>0x5</unique>
+  </pair>
+  <pair>
+    <count>1</count>
+    <unique>0x4</unique>
+  </pair>
+  <pair>
+    <count>1</count>
+    <unique>0x3</unique>
+  </pair>
+  <pair>
+    <count>1</count>
+    <unique>0x2</unique>
+  </pair>
+  <pair>
+    <count>1</count>
+    <unique>0x1</unique>
+  </pair>
+  <pair>
+    <count>1</count>
+    <unique>0x0</unique>
+  </pair>
+</errorcounts>
+
+<suppcounts>
+</suppcounts>
+
+</valgrindoutput>
+

@@ -1,0 +1,10 @@
+== binaries
+-rwxr-xr-x 1 root root 46296 Nov 29 20:56 /work/evidence/frc3/dso/build/ctgrind_dso
+-rwxr-xr-x 1 root root 45112 Nov 29 20:56 /work/evidence/frc3/dso/build/dudect_dso
+-rwxr-xr-x 1 root root 27832 Nov 29 20:56 /work/evidence/frc3/dso/build/select
+4c63c283e9c1f28487b3862fab53be75ebc1e02f48c2688401e076d8bb34c547  /work/evidence/frc3/dso/build/ctgrind_dso
+7259724ecf6b93560a32f361d3cd283283df9a21d483d52b61e29e82735a1718  /work/evidence/frc3/dso/build/dudect_dso
+b1410875b9668f2398a384d5eaf96779e04e16d1ed0052cab25d612b140f987a  /work/evidence/frc3/dso/build/select
+== dynamic NEEDED
+ 0x0000000000000001 (NEEDED)             Shared library: [libcrypto.so.3]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]

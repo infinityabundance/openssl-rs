@@ -1,0 +1,5 @@
+dudect.raw mode=ecdsa n0=100119 n1=99870 t=-9.3124
+dudect.executed mode=ecdsa per_batch=200000 batches_run=2 total_measurements=400000
+dudect.done mode=ecdsa state=0
+dudect.ops mode=ecdsa failures=0
+meas:    0.06 M, max t:  +17.57, max tau: 7.17e-02, (5/tau)^2: 4.87e+03. Probably not constant time.

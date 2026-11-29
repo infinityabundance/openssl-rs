@@ -1,0 +1,22 @@
+== per-run ==
+sign     ctx=  42 uninit_ctx=  42 uninit_err=  42 leak_ctx=  0 sig_full=  4 sig12=  4 kinds={'UninitCondition': 42}
+control  ctx=  42 uninit_ctx=  42 uninit_err=  42 leak_ctx=  0 sig_full=  4 sig12=  4 kinds={'UninitCondition': 42}
+ex       ctx=  12 uninit_ctx=  12 uninit_err=  12 leak_ctx=  0 sig_full=  1 sig12=  1 kinds={'UninitCondition': 12}
+
+== merged signatures ==
+total unique full-stack signatures: 5
+
+-- M-ec-generic: 1 signatures, 36 weighted errors --
+  49832f83fb525202 [sign:18,control:18] openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup  ips=0x4B79A76;0x4B79D7E;0x4B79DDB
+
+-- M-runtime-other: 2 signatures, 36 weighted errors --
+  7c6a3393817fa0e6 [sign:12,control:12] ossl_ecdsa_simple_sign_sig  ips=0x4B9969D;0x4B996A8
+  a288a139388feee5 [ex:12] ossl_ecdsa_simple_sign_sig  ips=0x4B9969D;0x4B996A8
+
+-- M-nonce-draw: 1 signatures, 12 weighted errors --
+  eeb69ae4ab18f304 [sign:6,control:6] openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32  ips=0x4BB35F4
+        nearest: openssl_rs::ec::p256::fixed_base::draw_typed_nonce
+
+-- M-p256-kernel: 1 signatures, 12 weighted errors --
+  5af61c624fc28771 [sign:6,control:6] openssl_rs::ec::p256::fixed_base::typed_base_mul_x  ips=0x4B50645
+        nearest: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup

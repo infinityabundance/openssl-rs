@@ -1,0 +1,13 @@
+select.ECDSA_do_sign=0x4c6c9c0 dli_sname=ECDSA_do_sign dli_fname=/work/evidence/frc3/dso/lib/libcrypto.so.3 dli_fbase=0x483c000
+select.ECDSA_do_sign_ex=0x4c6ca00 dli_sname=ECDSA_do_sign_ex dli_fname=/work/evidence/frc3/dso/lib/libcrypto.so.3 dli_fbase=0x483c000
+select.CRYPTO_memcmp=0x4a641b0 dli_sname=CRYPTO_memcmp dli_fname=/work/evidence/frc3/dso/lib/libcrypto.so.3 dli_fbase=0x483c000
+maps: 0483c000-0499d000 r--p 00000000 00:23 3345104                            /work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348
+maps: 0499d000-04eaf000 r-xp 00161000 00:23 3345104                            /work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348
+maps: 04eaf000-0504e000 r--p 00673000 00:23 3345104                            /work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348
+maps: 0504e000-0512f000 r--p 00812000 00:23 3345104                            /work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348
+maps: 0512f000-0513d000 rw-p 008f3000 00:23 3345104                            /work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348
+select.curve=P-384
+select.method=0x5132f48
+select.sign=0x4b83000 dli_sname=(null) dli_fname=/work/evidence/frc3/dso/lib/libcrypto.so.3 dli_fbase=0x483c000
+select.sign_setup=0x4b83160 dli_sname=(null) dli_fname=/work/evidence/frc3/dso/lib/libcrypto.so.3 dli_fbase=0x483c000
+select.sign_sig=0x4b831a0 dli_sname=(null) dli_fname=/work/evidence/frc3/dso/lib/libcrypto.so.3 dli_fbase=0x483c000

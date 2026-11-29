@@ -1,0 +1,12 @@
+==8250== Callgrind, a call-graph generating cache profiler
+==8250== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==8250== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==8250== Command: evidence/frc3/dso/build/select p384
+==8250== 
+==8250== For interactive control, run 'callgrind_control -h'.
+select.sign_ok=1
+==8250== 
+==8250== Events    : Ir
+==8250== Collected : 28266327
+==8250== 
+==8250== I   refs:      28,266,327

@@ -1,0 +1,144 @@
+--------------------------------------------------------------------------------
+Profile data file 'evidence/frc3/dso/raw/callgrind.select.p384.data' (creator: callgrind-3.19.0)
+--------------------------------------------------------------------------------
+I1 cache: 
+D1 cache: 
+LL cache: 
+Timerange: Basic block 0 - 4660787
+Trigger: Client Request
+Profiled target:  evidence/frc3/dso/build/select p384 (PID 8250, part 1)
+Events recorded:  Ir
+Events shown:     Ir
+Event sort order: Ir
+Thresholds:       99.9
+Include dirs:     
+User annotated:   
+Auto-annotation:  on
+
+--------------------------------------------------------------------------------
+Ir                  
+--------------------------------------------------------------------------------
+28,266,327 (100.0%)  PROGRAM TOTALS
+
+--------------------------------------------------------------------------------
+Ir                   file:function
+--------------------------------------------------------------------------------
+28,266,327 (100.0%)  evidence/frc3/dso/harness/select.c:main [/work/evidence/frc3/dso/build/select]
+28,266,321 (100.0%)  ???:0x00000000001091c8 [???]
+28,266,320 (100.0%)  ???:ECDSA_do_sign [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+28,266,308 (100.0%)  ???:ossl_ecdsa_sign_sig [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+28,266,298 (100.0%)  ???:ossl_ecdsa_simple_sign_sig [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+28,247,015 (99.93%)  ???:openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+27,117,165 (95.93%)  ???:EC_POINT_mul [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+27,117,096 (95.93%)  ???:openssl_rs::ec::mult::ossl_ec_wNAF_mul [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+27,116,983 (95.93%)  ???:openssl_rs::ec::mult::ossl_ec_scalar_mul_ladder [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+26,263,062 (92.91%)  ???:openssl_rs::ec::mult::ec_point_ladder_step [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+26,257,302 (92.89%)  ???:openssl_rs::ec::smpl::ossl_ec_GFp_simple_ladder_step [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+21,417,519 (75.77%)  ???:BN_mod_mul_montgomery [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+13,978,797 (49.45%)  ???:openssl_rs::ec::mont::ossl_ec_GFp_mont_field_mul [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+12,440,170 (44.01%)  ???:openssl_rs::bn::solinas::mont_mul_p384_fallible [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+ 7,506,100 (26.55%)  ???:openssl_rs::ec::mont::ossl_ec_GFp_mont_field_sqr [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+ 6,098,610 (21.58%)  ???:openssl_rs::bn::solinas::redc_p384_in_place [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+ 5,223,676 (18.48%)  ???:<alloc::raw_vec::RawVecInner>::finish_grow [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+ 5,063,138 (17.91%)  ???:__rustc::__rust_dealloc [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+ 5,006,893 (17.71%)  ???:__rustc::__rdl_dealloc [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+ 4,953,900 (17.53%)  ./malloc/./malloc/malloc.c:free [/usr/lib/x86_64-linux-gnu/libc.so.6]
+ 3,603,220 (12.75%)  ./malloc/./malloc/malloc.c:_int_free [/usr/lib/x86_64-linux-gnu/libc.so.6]
+ 2,912,143 (10.30%)  ???:__rustc::__rust_alloc [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+ 2,855,738 (10.10%)  ???:__rustc::__rdl_alloc [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+ 2,371,325 ( 8.39%)  ./malloc/./malloc/malloc.c:malloc [/usr/lib/x86_64-linux-gnu/libc.so.6]
+ 1,663,224 ( 5.88%)  ???:BN_mod_sub_quick [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+ 1,647,706 ( 5.83%)  ???:openssl_rs::bn::limbs::sub_fallible [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+ 1,616,585 ( 5.72%)  ???:BN_sub [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+ 1,187,844 ( 4.20%)  ???:openssl_rs::runtime::alloc::try_zeroed::<u64> [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+ 1,037,217 ( 3.67%)  ???:BN_mod_add_quick [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   943,008 ( 3.34%)  ???:BN_mod_exp_mont_consttime [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   941,111 ( 3.33%)  ???:openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   938,181 ( 3.32%)  ???:openssl_rs::bn::arith::run_mont_ladder [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   934,970 ( 3.31%)  ???:BN_uadd [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   806,850 ( 2.85%)  ???:openssl_rs::bn::arith::mont_mul_ladder_into [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   802,475 ( 2.84%)  ???:BN_mod_lshift_quick [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   799,387 ( 2.83%)  ???:openssl_rs::bn::arith::mod_lshift_quick_impl [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   650,473 ( 2.30%)  ???:openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   630,841 ( 2.23%)  ???:BN_lshift [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   625,606 ( 2.21%)  ???:openssl_rs::evp::fetch::inner_evp_generic_fetch [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   621,963 ( 2.20%)  ???:openssl_rs::evp::algorithm::ossl_algorithm_do_all [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   621,940 ( 2.20%)  ???:openssl_rs::provider::activate::ossl_provider_doall_activated [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   620,680 ( 2.20%)  ???:openssl_rs::evp::algorithm::algorithm_do_this [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   619,625 ( 2.19%)  ???:openssl_rs::evp::method_store::ossl_method_construct_this [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   543,630 ( 1.92%)  ???:BN_add [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   531,100 ( 1.88%)  ???:openssl_rs::ec::smpl::ossl_ec_GFp_simple_ladder_post [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   526,126 ( 1.86%)  ???:BN_mod_lshift1_quick [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   524,432 ( 1.86%)  ???:BN_usub [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   502,707 ( 1.78%)  ???:openssl_rs::evp::fetch::construct_evp_method [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   472,866 ( 1.67%)  ???:openssl_rs::ec::mont::ossl_ec_GFp_mont_field_inv [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   471,921 ( 1.67%)  ???:ossl_ec_group_do_inverse_ord [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   398,324 ( 1.41%)  ???:openssl_rs::bn::limbs::shl_fallible [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   349,823 ( 1.24%)  ./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:__memcpy_avx_unaligned_erms [/usr/lib/x86_64-linux-gnu/libc.so.6]
+   293,204 ( 1.04%)  ???:openssl_rs::evp::digest::evp_md_from_algorithm [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   255,180 ( 0.90%)  ???:openssl_rs::ec::mult::ec_point_cswap [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   245,977 ( 0.87%)  ???:openssl_rs::context::namemap::ossl_namemap_doall_names [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   239,625 ( 0.85%)  ???:BN_consttime_swap [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   225,568 ( 0.80%)  ???:openssl_rs::evp::digest::set_legacy_nid [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   224,770 ( 0.80%)  ???:OBJ_NAME_get [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   220,627 ( 0.78%)  ???:openssl_rs::runtime::obj::name_find [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   201,349 ( 0.71%)  ???:openssl_rs::context::namemap::ossl_namemap_add_names [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   196,189 ( 0.69%)  ./string/../sysdeps/x86_64/multiarch/memset-vec-unaligned-erms.S:__memset_avx2_unaligned_erms [/usr/lib/x86_64-linux-gnu/libc.so.6]
+   184,904 ( 0.65%)  ???:openssl_rs::bn::mont::solinas384_active [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   176,907 ( 0.63%)  ???:BN_CTX_get [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   168,843 ( 0.60%)  ./malloc/./malloc/arena.c:free
+   115,379 ( 0.41%)  ???:openssl_rs::evp::fetch::put_evp_method_in_store [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+   103,698 ( 0.37%)  ???:openssl_rs::context::namemap::namemap_add_name [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+    73,309 ( 0.26%)  ???:openssl_rs::property::store::ossl_method_store_add [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+    70,413 ( 0.25%)  ???:<alloc::raw_vec::RawVec<u8>>::grow_one [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+    56,405 ( 0.20%)  ???:__rustc::__rust_no_alloc_shim_is_unstable_v2 [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+    49,217 ( 0.17%)  ./malloc/./malloc/malloc.c:_int_malloc [/usr/lib/x86_64-linux-gnu/libc.so.6]
+    47,255 ( 0.17%)  ???:openssl_rs::bn::limbs::reserve_cleansed [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+    45,957 ( 0.16%)  ???:openssl_rs::ec::mult::ec_point_ladder_pre [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+    45,942 ( 0.16%)  ???:openssl_rs::ec::smpl::ossl_ec_GFp_simple_ladder_pre [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+    43,333 ( 0.15%)  ???:<std::hash::random::RandomState as core::hash::BuildHasher>::hash_one::<&alloc::vec::Vec<u8>> [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+    30,824 ( 0.11%)  ???:openssl_rs::bn::mont::mersenne521_active [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+    30,424 ( 0.11%)  ???:openssl_rs::context::namemap::name2num_inner [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+    28,841 ( 0.10%)  ???:CRYPTO_THREAD_unlock [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+    23,846 ( 0.08%)  ???:__rustc::__rust_realloc [/work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348]
+
+--------------------------------------------------------------------------------
+-- Auto-annotated source: evidence/frc3/dso/harness/select.c
+--------------------------------------------------------------------------------
+Ir         
+
+-- line 143 ----------------------------------------
+.                       report_ptr("select.sign_setup", (void *)sign_setup);
+.                       report_ptr("select.sign_sig", (void *)sign_sig);
+.                   }
+.               }
+.           
+.               memset(msg, 0x42, sizeof(msg));
+.           
+.               CALLGRIND_ZERO_STATS;
+2 ( 0.00%)      CALLGRIND_START_INSTRUMENTATION;
+4 ( 0.00%)      sig = ECDSA_do_sign(msg, (int)sizeof(msg), k);
+28,266,321 (100.0%)  => ???:0x00000000001091c8 (1x)
+.               CALLGRIND_STOP_INSTRUMENTATION;
+.               CALLGRIND_DUMP_STATS;
+.           
+.               if (sig == NULL) {
+.                   fprintf(stderr, "select: sign failed\n");
+.                   EC_KEY_free(k);
+.                   return 2;
+.               }
+-- line 160 ----------------------------------------
+
+--------------------------------------------------------------------------------
+The following files chosen for auto-annotation could not be found:
+--------------------------------------------------------------------------------
+  ./malloc/./malloc/arena.c
+  ./malloc/./malloc/malloc.c
+  ./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S
+  ./string/../sysdeps/x86_64/multiarch/memset-vec-unaligned-erms.S
+
+--------------------------------------------------------------------------------
+Ir         
+--------------------------------------------------------------------------------
+6 ( 0.00%)  events annotated
+

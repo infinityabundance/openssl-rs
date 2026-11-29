@@ -1,0 +1,8 @@
+contexts=5 merged=5 mismatches=5
+MECH-05 ctx=  1 errs={'sign': 18, 'control': 18, 'ex': 0} prohibited=['undetermined'] route=generic
+MECH-06 ctx=  1 errs={'sign': 6, 'control': 6, 'ex': 0} prohibited=['yes'] route=typed (admitted P-256); generic elsewhere
+MECH-08 ctx=  0 errs={'sign': 0, 'control': 0, 'ex': 0} prohibited=['not observed'] route=typed
+MECH-10 ctx=  3 errs={'sign': 18, 'control': 18, 'ex': 18} prohibited=['undetermined'] route=unknown
+  undetermined: 5af61c624fc28771 openssl_rs::ec::p256::fixed_base::typed_base_mul_x
+  undetermined: 7c6a3393817fa0e6 ossl_ecdsa_simple_sign_sig
+  undetermined: a288a139388feee5 ossl_ecdsa_simple_sign_sig

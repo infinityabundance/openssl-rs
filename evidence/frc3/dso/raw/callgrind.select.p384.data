@@ -1,0 +1,4720 @@
+# callgrind format
+version: 1
+creator: callgrind-3.19.0
+pid: 8250
+cmd:  evidence/frc3/dso/build/select p384
+part: 1
+
+
+desc: I1 cache: 
+desc: D1 cache: 
+desc: LL cache: 
+
+desc: Timerange: Basic block 0 - 4660787
+desc: Trigger: Client Request
+
+positions: line
+events: Ir
+summary: 0
+
+
+ob=(4) ???
+fl=(2) ???
+fn=(2) 0x00000000001091c8
+0 1
+cob=(3) /work/court/frc4/canonical-candidate/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348
+cfi=(3) ???
+cfn=(4) ECDSA_do_sign
+calls=1 0 
+0 28266320
+
+ob=(3)
+fl=(3)
+fn=(44) __rustc::__rdl_dealloc
+0 56245
+cob=(2) /usr/lib/x86_64-linux-gnu/libc.so.6
+cfi=(4) ./malloc/./malloc/malloc.c
+cfn=(46) free
+calls=56245 3350 
+0 4950648
+
+fn=(128) openssl_rs::evp::method_store::ossl_method_construct_reserve_store
+0 9
+cfn=(130) openssl_rs::evp::fetch::reserve_evp_method_store
+calls=1 0 
+0 132
+
+fn=(140) openssl_rs::context::namemap::ossl_namemap_add_names
+0 459
+cfn=(142) CRYPTO_strdup
+calls=27 0 
+0 9985
+0 189
+cfn=(132) CRYPTO_THREAD_write_lock
+calls=27 0 
+0 1809
+0 461
+cfn=(144) <alloc::raw_vec::RawVec<usize>>::grow_one
+calls=28 0 
+0 4595
+0 20886
+cfn=(102) <alloc::raw_vec::RawVec<u8>>::grow_one
+calls=131 0 
+0 23502
+0 1125
+cfn=(106) <std::hash::random::RandomState as core::hash::BuildHasher>::hash_one::<&alloc::vec::Vec<u8>>
+calls=71 0 
+0 15263
+0 2110
+cob=(2)
+cfi=(12) ./string/../sysdeps/x86_64/multiarch/memcmp-avx2-movbe.S
+cfn=(110) __memcmp_avx2_movbe
+calls=38 80 
+0 694
+0 1043
+cfn=(42) __rustc::__rust_dealloc
+calls=71 0 
+0 6390
+0 1191
+cfn=(156) openssl_rs::context::namemap::namemap_add_name
+calls=71 0 
+0 103698
+0 530
+cfn=(42)
+calls=27 0 
+0 2430
+0 81
+cfn=(92) CRYPTO_THREAD_unlock
+calls=27 0 
+0 2025
+0 216
+cfn=(164) openssl_rs::runtime::mem::default_free
+calls=27 0 
+0 2424
+0 243
+
+fn=(142)
+0 8934
+cfn=(12) openssl_rs::runtime::mem::default_malloc
+calls=60 0 
+0 4613
+0 660
+cob=(2)
+cfi=(6) ./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S
+cfn=(40) __memcpy_avx_unaligned_erms
+calls=60 264 
+0 700
+0 120
+
+fn=(156)
+0 11952
+cfn=(102)
+calls=131 0 
+0 25482
+0 1054
+cfn=(106)
+calls=71 0 
+0 15263
+0 2181
+cob=(2)
+cfi=(12)
+cfn=(110)
+calls=38 80 
+0 692
+0 526
+cfn=(42)
+calls=33 0 
+0 2970
+0 522
+cfn=(142)
+calls=26 0 
+0 3889
+0 182
+cfn=(158) OPENSSL_sk_insert
+calls=26 0 
+0 2563
+0 318
+cfn=(42)
+calls=38 0 
+0 3420
+0 121
+cfn=(208) OPENSSL_sk_new_null
+calls=7 0 
+0 832
+0 56
+cfn=(142)
+calls=7 0 
+0 1153
+0 49
+cfn=(158)
+calls=7 0 
+0 1901
+0 56
+cfn=(158)
+calls=7 0 
+0 567
+0 4485
+cfn=(102)
+calls=54 0 
+0 12159
+0 417
+cfn=(162) <hashbrown::map::HashMap<alloc::vec::Vec<u8>, i32, std::hash::random::RandomState>>::insert
+calls=33 0 
+0 10216
+0 672
+
+fn=(224) openssl_rs::provider::digest::sha384::get_params
+0 4
+cfn=(180) openssl_rs::provider::digest::ossl_digest_default_get_params
+calls=1 0 
+0 718
+
+fn=(332) EVP_CIPHER_CTX_get_iv_length
+0 21
+
+fn=(336) openssl_rs::provider::cipher::cipher_generic_init_internal
+0 219
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=3 264 
+0 30
+0 12
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=3 264 
+0 30
+0 93
+cfn=(362) openssl_rs::provider::cipher::cipher_hw_aes_initkey
+calls=6 0 
+0 3396
+0 78
+cfn=(338) openssl_rs::provider::cipher::ossl_cipher_generic_set_ctx_params
+calls=6 0 
+0 108
+0 30
+cfn=(338)
+calls=3 0 
+0 54
+
+fn=(346) CRYPTO_ctr128_encrypt
+0 99
+cfn=(348) openssl_rs::evp::e_aes::aes_encrypt_block
+calls=3 0 
+0 339
+0 28
+cfn=(348)
+calls=7 0 
+0 791
+0 1209
+
+fn=(348)
+0 19
+cfn=(350) AES_encrypt
+calls=19 0 
+0 2128
+
+fn=(378) SHA512_Update
+0 99
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=2 264 
+0 32
+0 19
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=2 264 
+0 30
+0 40
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=1 264 
+0 10
+0 22
+cfn=(380) openssl_rs::digest::sha2::sha512_block
+calls=1 0 
+0 5985
+0 4
+
+fn=(380)
+0 11970
+
+fn=(394) openssl_rs::bn::limbs::sub_fallible
+0 202510
+cfn=(26) <alloc::raw_vec::RawVecInner>::finish_grow
+calls=5786 0 
+0 532446
+0 75218
+cob=(2)
+cfi=(5) ./string/../sysdeps/x86_64/multiarch/memset-vec-unaligned-erms.S
+cfn=(16) __memset_avx2_unaligned_erms
+calls=5786 167 
+0 63646
+0 773886
+
+fn=(404) openssl_rs::evp::digest::evp_md_ctx_clear_digest
+0 18
+cfn=(406) openssl_rs::provider::digest::sha512_224::freectx
+calls=1 0 
+0 397
+0 41
+
+fn=(420) openssl_rs::ec::smpl::ossl_ec_GFp_simple_point_copy
+0 8
+cfn=(422) BN_copy
+calls=1 0 
+0 160
+0 6
+cfn=(422)
+calls=1 0 
+0 160
+0 5
+cfn=(422)
+calls=1 0 
+0 159
+0 12
+
+fn=(438) openssl_rs::ec::smpl::ossl_ec_GFp_simple_ladder_pre
+0 34
+cfn=(440) openssl_rs::ec::mont::ossl_ec_GFp_mont_field_sqr
+calls=1 0 
+0 3458
+0 8
+cfn=(454) BN_mod_sub_quick
+calls=1 0 
+0 950
+0 8
+cfn=(440)
+calls=1 0 
+0 2788
+0 10
+cfn=(458) openssl_rs::ec::mont::ossl_ec_GFp_mont_field_mul
+calls=1 0 
+0 2789
+0 7
+cfn=(460) BN_mod_lshift_quick
+calls=1 0 
+0 1554
+0 8
+cfn=(454)
+calls=1 0 
+0 484
+0 8
+cfn=(466) BN_mod_add_quick
+calls=1 0 
+0 891
+0 10
+cfn=(458)
+calls=1 0 
+0 2789
+0 7
+cfn=(466)
+calls=1 0 
+0 891
+0 8
+cfn=(460)
+calls=1 0 
+0 558
+0 9
+cfn=(472) BN_priv_rand_range_ex
+calls=1 0 
+0 7821
+0 25
+cfn=(472)
+calls=1 0 
+0 7821
+0 29
+cfn=(480) openssl_rs::ec::mont::ossl_ec_GFp_mont_field_encode
+calls=1 0 
+0 2274
+0 10
+cfn=(480)
+calls=1 0 
+0 2274
+0 16
+cfn=(458)
+calls=1 0 
+0 2789
+0 9
+cfn=(458)
+calls=1 0 
+0 2789
+0 10
+cfn=(458)
+calls=1 0 
+0 2789
+0 17
+
+fn=(482) BN_to_montgomery
+0 135
+cfn=(42)
+calls=5 0 
+0 450
+0 85
+cfn=(26)
+calls=5 0 
+0 460
+0 35
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=5 264 
+0 55
+0 50
+cfn=(26)
+calls=5 0 
+0 460
+0 50
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=5 167 
+0 55
+0 35
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=5 264 
+0 55
+0 71
+cfn=(42)
+calls=4 0 
+0 360
+0 60
+cfn=(42)
+calls=5 0 
+0 450
+0 79
+cfn=(484) openssl_rs::bn::solinas::is_p384
+calls=3 0 
+0 51
+0 24
+cfn=(450) openssl_rs::bn::solinas::mont_mul_p384_fallible
+calls=3 0 
+0 4842
+0 19
+cfn=(514) openssl_rs::bn::arith::mont_mul_fallible
+calls=2 0 
+0 4674
+0 82
+
+fn=(492) BN_mod_lshift1_quick
+0 5383
+cfn=(464) BN_lshift
+calls=769 0 
+0 316610
+0 27355
+cfn=(456) BN_sub
+calls=366 0 
+0 176778
+
+fn=(506) BN_mod_exp_mont_consttime
+0 56
+cfn=(42)
+calls=2 0 
+0 222
+0 44
+cfn=(26)
+calls=2 0 
+0 184
+0 14
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=2 264 
+0 22
+0 32
+cfn=(26)
+calls=2 0 
+0 184
+0 18
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=2 264 
+0 22
+0 58
+cfn=(508) openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared
+calls=2 0 
+0 941111
+0 24
+cfn=(520) openssl_rs::bn::bignum::store_consttime
+calls=2 0 
+0 603
+0 38
+cfn=(42)
+calls=2 0 
+0 222
+0 154
+
+fn=(544) core::ptr::drop_glue::<core::option::Option<openssl_rs::ec::p256::fixed_base::TypedNonce>>
+0 3
+
+fn=(554) openssl_rs::bn::arith::mod_add_reduced_ct
+0 44
+cfn=(26)
+calls=1 0 
+0 92
+0 11
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=1 167 
+0 11
+0 139
+cfn=(26)
+calls=1 0 
+0 92
+0 9
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=1 167 
+0 11
+0 245
+cfn=(42)
+calls=1 0 
+0 90
+0 8
+cfn=(520)
+calls=1 0 
+0 262
+0 1
+
+fn=(20) __rustc::__rust_no_alloc_shim_is_unstable_v2
+0 56405
+
+fn=(164)
+0 36
+cob=(2)
+cfi=(4)
+cfn=(46)
+calls=36 3350 
+0 3252
+
+fn=(196) EVP_MD_up_ref
+0 406
+
+fn=(262) openssl_rs::provider::digest::md5_sha1::get_params
+0 4
+cfn=(180)
+calls=1 0 
+0 718
+
+fn=(268) openssl_rs::provider::digest::nullmd::get_params
+0 4
+cfn=(180)
+calls=1 0 
+0 718
+
+fn=(300) RAND_priv_bytes_ex
+0 33
+cfn=(302) RAND_get_rand_method
+calls=3 0 
+0 750
+0 24
+cfn=(78) openssl_rs::context::lib_ctx_get_data
+calls=3 0 
+0 180
+0 27
+cfn=(304) openssl_rs::rand::rand_lib::ossl_rand_get0_private
+calls=3 0 
+0 672
+0 27
+cfn=(308) openssl_rs::provider::rand::ossl_drbg_lock
+calls=3 0 
+0 6
+0 30
+cfn=(310) openssl_rs::evp::rand::evp_rand_generate_locked
+calls=3 0 
+0 16657
+0 21
+cfn=(326) openssl_rs::provider::rand::ossl_drbg_unlock
+calls=3 0 
+0 3
+0 27
+
+fn=(312) openssl_rs::provider::rand::drbg_ctr_get_ctx_params
+0 216
+cob=(2)
+cfi=(13) ./string/../sysdeps/x86_64/multiarch/strlen-avx2.S
+cfn=(182) __strlen_avx2
+calls=6 65 
+0 78
+0 57
+cob=(2)
+cfi=(12)
+cfn=(110)
+calls=3 80 
+0 63
+0 18
+cob=(2)
+cfi=(12)
+cfn=(110)
+calls=3 80 
+0 63
+0 18
+cob=(2)
+cfi=(12)
+cfn=(110)
+calls=3 80 
+0 54
+0 30
+cob=(2)
+cfi=(12)
+cfn=(110)
+calls=3 80 
+0 54
+0 39
+cfn=(184) OSSL_PARAM_locate
+calls=6 0 
+0 144
+0 30
+cfn=(184)
+calls=6 0 
+0 144
+0 30
+cfn=(184)
+calls=6 0 
+0 144
+0 24
+cfn=(184)
+calls=6 0 
+0 144
+0 24
+cfn=(184)
+calls=6 0 
+0 414
+0 30
+cfn=(184)
+calls=6 0 
+0 180
+0 24
+cfn=(184)
+calls=6 0 
+0 252
+0 24
+cfn=(184)
+calls=6 0 
+0 180
+0 24
+cfn=(184)
+calls=6 0 
+0 252
+0 24
+cfn=(184)
+calls=6 0 
+0 252
+0 24
+cfn=(184)
+calls=6 0 
+0 252
+0 24
+cfn=(184)
+calls=6 0 
+0 486
+0 30
+cfn=(184)
+calls=6 0 
+0 324
+0 24
+cfn=(184)
+calls=6 0 
+0 324
+0 24
+cfn=(184)
+calls=6 0 
+0 324
+0 36
+cfn=(186) OSSL_PARAM_set_uint64
+calls=3 0 
+0 90
+0 27
+cfn=(324) OSSL_PARAM_set_uint32
+calls=3 0 
+0 93
+0 105
+
+fn=(86) openssl_rs::context::namemap::ossl_namemap_stored
+0 738
+cfn=(78)
+calls=82 0 
+0 3138
+0 410
+cfn=(88) CRYPTO_THREAD_read_lock
+calls=82 0 
+0 6150
+0 410
+cfn=(92)
+calls=82 0 
+0 11644
+0 902
+
+fn=(166) openssl_rs::evp::digest::evp_md_from_algorithm
+0 378
+cfn=(10) CRYPTO_zalloc
+calls=27 0 
+0 6156
+0 270
+cfn=(86)
+calls=27 0 
+0 7398
+0 135
+cfn=(168) openssl_rs::context::namemap::ossl_namemap_doall_names
+calls=27 0 
+0 245977
+0 2168
+cfn=(176) CRYPTO_strndup
+calls=27 0 
+0 4743
+0 6004
+cfn=(268)
+calls=1 0 
+0 722
+cfn=(266) openssl_rs::provider::digest::ripemd160::get_params
+calls=1 0 
+0 722
+cfn=(262)
+calls=1 0 
+0 722
+cfn=(260) openssl_rs::provider::digest::md5::get_params
+calls=1 0 
+0 722
+cfn=(258) openssl_rs::provider::digest::sm3::get_params
+calls=1 0 
+0 722
+cfn=(256) openssl_rs::provider::digest::blake2::blake2b512::get_params
+calls=1 0 
+0 722
+cfn=(254) openssl_rs::provider::digest::blake2::blake2s256::get_params
+calls=1 0 
+0 722
+cfn=(252) openssl_rs::provider::digest::sha3::shake_256::get_params
+calls=1 0 
+0 722
+cfn=(250) openssl_rs::provider::digest::sha3::shake_128::get_params
+calls=1 0 
+0 722
+cfn=(248) openssl_rs::provider::digest::sha3::keccak_kmac_256::get_params
+calls=1 0 
+0 722
+cfn=(246) openssl_rs::provider::digest::sha3::keccak_kmac_128::get_params
+calls=1 0 
+0 722
+cfn=(244) openssl_rs::provider::digest::sha3::keccak_512::get_params
+calls=1 0 
+0 722
+cfn=(242) openssl_rs::provider::digest::sha3::keccak_384::get_params
+calls=1 0 
+0 722
+cfn=(240) openssl_rs::provider::digest::sha3::keccak_256::get_params
+calls=1 0 
+0 722
+cfn=(238) openssl_rs::provider::digest::sha3::sha3_512::get_params
+calls=1 0 
+0 722
+cfn=(236) openssl_rs::provider::digest::sha3::sha3_384::get_params
+calls=1 0 
+0 722
+cfn=(234) openssl_rs::provider::digest::sha3::sha3_256::get_params
+calls=1 0 
+0 722
+cfn=(232) openssl_rs::provider::digest::sha3::keccak_224::get_params
+calls=2 0 
+0 1444
+cfn=(230) openssl_rs::provider::digest::sha512_256::get_params
+calls=1 0 
+0 722
+cfn=(228) openssl_rs::provider::digest::sha512_224::get_params
+calls=1 0 
+0 722
+cfn=(226) openssl_rs::provider::digest::sha512::get_params
+calls=1 0 
+0 722
+cfn=(224)
+calls=1 0 
+0 722
+cfn=(222) openssl_rs::provider::digest::sha256_192_internal::get_params
+calls=1 0 
+0 722
+cfn=(220) openssl_rs::provider::digest::sha256::get_params
+calls=1 0 
+0 722
+cfn=(218) openssl_rs::provider::digest::sha224::get_params
+calls=1 0 
+0 722
+cfn=(178) openssl_rs::provider::digest::sha1::get_params
+calls=1 0 
+0 722
+0 481
+
+fn=(208)
+0 170
+cfn=(20)
+calls=34 0 
+0 34
+0 102
+cfn=(22) __rustc::__rust_alloc
+calls=34 0 
+0 2048
+0 476
+
+fn=(238)
+0 4
+cfn=(180)
+calls=1 0 
+0 718
+
+fn=(246)
+0 4
+cfn=(180)
+calls=1 0 
+0 718
+
+fn=(334) openssl_rs::provider::cipher::ossl_cipher_generic_einit
+0 27
+cfn=(336)
+calls=9 0 
+0 4050
+0 18
+
+fn=(350)
+0 494
+cfn=(352) openssl_rs::aes::aes_encrypt_ni
+calls=19 0 
+0 1520
+0 114
+
+fn=(372) openssl_rs::provider::digest::sha512::internal_init
+0 30
+
+fn=(390) openssl_rs::bn::bignum::ossl_bn_mask_bits_fixed_top
+0 23
+cfn=(392) openssl_rs::bn::limbs::shl_fallible
+calls=1 0 
+0 174
+0 10
+cfn=(394)
+calls=1 0 
+0 435
+0 11
+cfn=(396) openssl_rs::bn::limbs::and_fallible
+calls=1 0 
+0 349
+0 64
+cfn=(42)
+calls=1 0 
+0 90
+0 19
+cfn=(42)
+calls=1 0 
+0 90
+0 14
+cfn=(42)
+calls=1 0 
+0 90
+
+fn=(418) EC_POINT_copy
+0 25
+cfn=(420)
+calls=1 0 
+0 510
+
+fn=(430) BN_add
+0 61016
+cfn=(26)
+calls=2 0 
+0 318
+0 22
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=2 167 
+0 22
+0 7319
+cfn=(394)
+calls=1172 0 
+0 321128
+0 25816
+cfn=(42)
+calls=1174 0 
+0 105660
+0 22329
+
+fn=(452) openssl_rs::bn::solinas::redc_p384_in_place
+0 6098610
+
+fn=(464)
+0 32361
+cfn=(392)
+calls=1541 0 
+0 398150
+0 32361
+cfn=(42)
+calls=1541 0 
+0 138690
+0 29279
+
+fn=(500) openssl_rs::bn::solinas::mont_reduce_p384_fallible
+0 69
+cfn=(26)
+calls=3 0 
+0 276
+0 48
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=3 264 
+0 32
+0 9
+cfn=(452)
+calls=3 0 
+0 2373
+0 18
+cfn=(42)
+calls=3 0 
+0 270
+0 27
+cfn=(26)
+calls=3 0 
+0 276
+0 483
+
+fn=(504) BN_set_word
+0 58
+cfn=(26)
+calls=1 0 
+0 226
+0 8
+
+fn=(172) OBJ_NAME_get
+0 2257
+cfn=(174) openssl_rs::runtime::obj::name_find
+calls=75 0 
+0 220627
+0 1886
+
+fn=(260)
+0 4
+cfn=(180)
+calls=1 0 
+0 718
+
+fn=(266)
+0 4
+cfn=(180)
+calls=1 0 
+0 718
+
+fn=(298) <alloc::raw_vec::RawVec<(u64, usize)>>::grow_one
+0 15
+cfn=(26)
+calls=1 0 
+0 92
+0 9
+
+fn=(302)
+0 18
+cob=(2)
+cfi=(8) ./nptl/./nptl/pthread_once.c
+cfn=(82) pthread_once@@GLIBC_2.34
+calls=3 139 
+0 15
+0 42
+cfn=(88)
+calls=3 0 
+0 225
+0 15
+cfn=(92)
+calls=3 0 
+0 426
+0 9
+
+fn=(306) openssl_rs::runtime::threads_common::CRYPTO_THREAD_get_local_ex
+0 36
+cob=(2)
+cfi=(8)
+cfn=(82)
+calls=3 139 
+0 15
+0 30
+cob=(2)
+cfi=(9) ./nptl/./nptl/pthread_getspecific.c
+cfn=(84) pthread_getspecific@@GLIBC_2.34
+calls=3 29 
+0 51
+0 357
+
+fn=(38) openssl_rs::bn::limbs::divide_fallible
+0 100
+cfn=(26)
+calls=2 0 
+0 184
+0 30
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=2 264 
+0 22
+0 2
+
+fn=(100) openssl_rs::context::namemap::name2num_inner
+0 3903
+cfn=(102)
+calls=42 0 
+0 9270
+0 294
+cfn=(88)
+calls=28 0 
+0 2100
+0 196
+cfn=(106)
+calls=28 0 
+0 5860
+0 1135
+cob=(2)
+cfi=(12)
+cfn=(110)
+calls=28 80 
+0 504
+0 246
+cfn=(92)
+calls=28 0 
+0 3976
+0 168
+cfn=(42)
+calls=28 0 
+0 2520
+0 252
+
+fn=(160) openssl_rs::runtime::stack::sk_reserve
+0 2611
+cfn=(26)
+calls=34 0 
+0 4334
+0 252
+cfn=(26)
+calls=1 0 
+0 411
+0 8
+
+fn=(176)
+0 1993
+cfn=(12)
+calls=27 0 
+0 1926
+0 243
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=27 264 
+0 338
+0 243
+
+fn=(212) openssl_rs::runtime::sparse_array::ossl_sa_set
+0 1965
+cfn=(10)
+calls=28 0 
+0 6384
+0 326
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=54 264 
+0 1566
+0 2091
+cfn=(10)
+calls=26 0 
+0 5928
+0 349
+
+fn=(228)
+0 4
+cfn=(180)
+calls=1 0 
+0 718
+
+fn=(236)
+0 4
+cfn=(180)
+calls=1 0 
+0 718
+
+fn=(342) openssl_rs::provider::cipher::ossl_cipher_generic_stream_update
+0 45
+cfn=(344) openssl_rs::provider::cipher::ossl_cipher_hw_generic_ctr
+calls=3 0 
+0 2541
+0 36
+
+fn=(436) openssl_rs::ec::mult::ec_point_ladder_pre
+0 15
+cfn=(438)
+calls=1 0 
+0 45942
+
+fn=(444) openssl_rs::runtime::alloc::try_zeroed::<u64>
+0 131070
+cfn=(26)
+calls=7710 0 
+0 709588
+0 347186
+
+fn=(458)
+0 50120
+cfn=(442) BN_mod_mul_montgomery
+calls=5012 0 
+0 13928677
+
+fn=(460)
+0 1544
+cfn=(462) openssl_rs::bn::arith::mod_lshift_quick_impl
+calls=386 0 
+0 799387
+0 1544
+
+fn=(524) BN_CTX_free
+0 45
+cfn=(532) BN_free
+calls=1 0 
+0 223
+0 20
+cfn=(532)
+calls=10 0 
+0 2398
+0 43
+cfn=(42)
+calls=1 0 
+0 90
+0 7
+cfn=(42)
+calls=1 0 
+0 111
+0 9
+cfn=(42)
+calls=1 0 
+0 90
+0 24
+
+fn=(530) openssl_rs::ec::smpl::ossl_ec_GFp_simple_point_finish
+0 14
+cfn=(532)
+calls=2 0 
+0 467
+0 4
+cfn=(532)
+calls=2 0 
+0 467
+0 12
+cfn=(532)
+calls=2 0 
+0 467
+
+fn=(76) openssl_rs::evp::fetch::inner_evp_generic_fetch
+0 17
+cfn=(78)
+calls=1 0 
+0 60
+0 3
+cfn=(86)
+calls=1 0 
+0 307
+0 18
+cfn=(100)
+calls=1 0 
+0 933
+0 56
+cfn=(114) openssl_rs::evp::algorithm::ossl_algorithm_do_all
+calls=1 0 
+0 621963
+0 16
+cfn=(276) openssl_rs::evp::fetch::get_evp_method_from_store
+calls=1 0 
+0 1260
+0 25
+cfn=(292) openssl_rs::property::store::ossl_method_store_cache_set
+calls=1 0 
+0 639
+0 13
+cfn=(112) openssl_rs::property::store::ossl_method_store_cache_get
+calls=1 0 
+0 289
+0 7
+
+fn=(94) <alloc::vec::Vec<(u64, usize)>>::remove
+0 3979
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=173 264 
+0 2076
+0 1730
+
+fn=(102)
+0 5370
+cfn=(26)
+calls=358 0 
+0 61463
+0 3580
+
+fn=(114)
+0 18
+cfn=(116) openssl_rs::provider::activate::ossl_provider_doall_activated
+calls=1 0 
+0 621940
+0 5
+
+fn=(122) OPENSSL_sk_dup
+0 448
+cfn=(20)
+calls=28 0 
+0 28
+0 84
+cfn=(22)
+calls=28 0 
+0 3015
+0 196
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=28 264 
+0 302
+0 168
+cfn=(20)
+calls=28 0 
+0 28
+0 84
+cfn=(22)
+calls=28 0 
+0 2341
+0 560
+
+fn=(126) openssl_rs::provider::digest::deflt_query
+0 14
+
+fn=(136) openssl_rs::evp::method_store::ossl_method_construct_this
+0 378
+cfn=(138) openssl_rs::evp::fetch::construct_evp_method
+calls=27 0 
+0 502707
+0 378
+cfn=(190) openssl_rs::evp::fetch::put_evp_method_in_store
+calls=27 0 
+0 115379
+0 270
+cfn=(214) openssl_rs::evp::fetch::destruct_evp_method
+calls=27 0 
+0 513
+
+fn=(218)
+0 4
+cfn=(180)
+calls=1 0 
+0 718
+
+fn=(258)
+0 4
+cfn=(180)
+calls=1 0 
+0 718
+
+fn=(24) __rustc::__rdl_alloc
+0 507645
+cob=(2)
+cfi=(4)
+cfn=(14) malloc
+calls=56405 3281 
+0 2348093
+
+fn=(52) openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup
+0 34
+cfn=(54) openssl_rs::ec::p256::fixed_base::adopts_scalar
+calls=1 0 
+0 9
+0 14
+cfn=(56) BN_secure_new
+calls=1 0 
+0 66
+0 3
+cfn=(18) BN_new
+calls=1 0 
+0 66
+0 2
+cfn=(18)
+calls=1 0 
+0 66
+0 17
+cfn=(10)
+calls=1 0 
+0 84
+0 14
+cfn=(58) openssl_rs::ec::smpl::ossl_ec_GFp_simple_point_init
+calls=1 0 
+0 465
+0 7
+cfn=(28) BN_num_bits
+calls=1 0 
+0 36
+0 12
+cfn=(64) BN_set_bit
+calls=1 0 
+0 271
+0 10
+cfn=(64)
+calls=1 0 
+0 271
+0 7
+cfn=(64)
+calls=1 0 
+0 271
+0 27
+cfn=(70) openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top
+calls=1 0 
+0 650473
+0 88
+cfn=(408) EC_POINT_mul
+calls=1 0 
+0 27117165
+0 8
+cfn=(538) EC_POINT_get_affine_coordinates
+calls=1 0 
+0 3886
+0 7
+cfn=(34) BN_nnmod
+calls=1 0 
+0 363
+0 14
+cfn=(544)
+calls=1 0 
+0 3
+0 11
+cfn=(546) ossl_ec_group_do_inverse_ord
+calls=1 0 
+0 471921
+0 6
+cfn=(550) BN_clear_free
+calls=1 0 
+0 124
+0 3
+cfn=(550)
+calls=1 0 
+0 5
+0 12
+cfn=(552) openssl_rs::ec::ecdsa_ossl::setup_err
+calls=1 0 
+0 1170
+0 4
+
+fn=(54)
+0 18
+
+fn=(66) openssl_rs::bn::limbs::set_bit
+0 54
+cfn=(68) openssl_rs::bn::limbs::reserve_cleansed
+calls=3 0 
+0 531
+0 60
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=3 167 
+0 33
+0 84
+
+fn=(174)
+0 220627
+
+fn=(216) EVP_MD_free
+0 486
+
+fn=(234)
+0 4
+cfn=(180)
+calls=1 0 
+0 718
+
+fn=(326)
+0 6
+
+fn=(328) openssl_rs::provider::rand::drbg_ctr_generate
+0 574
+cfn=(330) openssl_rs::evp::cipher_ctx::evp_cipher_init_internal
+calls=3 0 
+0 561
+0 69
+cfn=(340) EVP_EncryptUpdate
+calls=3 0 
+0 2766
+0 54
+cfn=(354) openssl_rs::provider::rand::ctr_update
+calls=3 0 
+0 6699
+0 30
+
+fn=(352)
+0 1520
+
+fn=(356) openssl_rs::provider::cipher::ossl_cipher_generic_block_update
+0 147
+cfn=(358) openssl_rs::provider::cipher::ossl_cipher_hw_generic_ecb
+calls=3 0 
+0 1200
+0 45
+
+fn=(364) AES_set_encrypt_key
+0 168
+cfn=(366) openssl_rs::aes::aes_expand_ni
+calls=6 0 
+0 1662
+0 1386
+
+fn=(366)
+0 1662
+
+fn=(374) EVP_DigestUpdate
+0 96
+cfn=(376) openssl_rs::provider::digest::sha512_224::update
+calls=4 0 
+0 6273
+
+fn=(408)
+0 51
+cfn=(410) openssl_rs::ec::mult::ossl_ec_wNAF_mul
+calls=1 0 
+0 27117096
+0 3
+cfn=(524)
+calls=1 0 
+0 13
+0 2
+
+fn=(422)
+0 10856
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=385 264 
+0 4234
+0 5470
+cfn=(26)
+calls=4 0 
+0 368
+0 28
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=4 264 
+0 43
+0 44
+
+fn=(426) BN_mul
+0 26
+cfn=(428) openssl_rs::bn::limbs::mul_fallible
+calls=1 0 
+0 463
+0 38
+
+fn=(434) openssl_rs::ec::smpl::ec_method_field_is_plain
+0 16
+
+fn=(462)
+0 5400
+cfn=(422)
+calls=384 0 
+0 20459
+0 5388
+cfn=(456)
+calls=769 0 
+0 371427
+0 57050
+cfn=(464)
+calls=771 0 
+0 313815
+0 25848
+
+fn=(488) openssl_rs::ec::mult::ec_point_ladder_step
+0 5760
+cfn=(490) openssl_rs::ec::smpl::ossl_ec_GFp_simple_ladder_step
+calls=384 0 
+0 26257302
+
+fn=(512) openssl_rs::bn::arith::run_mont_ladder
+0 64
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=2 264 
+0 22
+0 18
+cfn=(514)
+calls=2 0 
+0 4942
+0 158
+cfn=(42)
+calls=2 0 
+0 201
+0 34
+cfn=(26)
+calls=2 0 
+0 318
+0 188
+cfn=(42)
+calls=2 0 
+0 201
+0 16
+cfn=(26)
+calls=2 0 
+0 184
+0 166
+cfn=(42)
+calls=2 0 
+0 201
+0 18
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=2 167 
+0 22
+0 34
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=2 167 
+0 22
+0 22
+cfn=(26)
+calls=2 0 
+0 561
+0 28
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=2 167 
+0 22
+0 20
+cfn=(26)
+calls=2 0 
+0 184
+0 18
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=2 167 
+0 36
+0 18
+cfn=(26)
+calls=2 0 
+0 318
+0 306
+cfn=(42)
+calls=2 0 
+0 180
+0 162
+cfn=(42)
+calls=2 0 
+0 201
+0 28
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=2 167 
+0 22
+0 20
+cfn=(26)
+calls=2 0 
+0 318
+0 22
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=2 167 
+0 22
+0 46
+cfn=(444)
+calls=2 0 
+0 544
+0 26
+cfn=(444)
+calls=2 0 
+0 442
+0 46
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=2 264 
+0 22
+0 20
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=2 264 
+0 22
+0 978
+cfn=(516) openssl_rs::bn::arith::mont_mul_ladder_into
+calls=28 0 
+0 22820
+0 120
+cfn=(42)
+calls=2 0 
+0 180
+0 162
+cfn=(42)
+calls=2 0 
+0 180
+0 26
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=2 264 
+0 22
+0 36
+cfn=(516)
+calls=2 0 
+0 1630
+0 12
+cfn=(518) core::ptr::drop_glue::<openssl_rs::runtime::secret::SecretBuf<u64>>
+calls=2 0 
+0 344
+0 6
+cfn=(518)
+calls=2 0 
+0 2324
+0 22182
+cfn=(516)
+calls=192 0 
+0 156480
+0 11520
+cfn=(516)
+calls=576 0 
+0 469440
+0 11136
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=192 167 
+0 2112
+0 67200
+cfn=(516)
+calls=192 0 
+0 156480
+0 2306
+
+fn=(514)
+0 156
+cfn=(26)
+calls=6 0 
+0 552
+0 54
+cfn=(26)
+calls=6 0 
+0 686
+0 918
+cfn=(42)
+calls=6 0 
+0 540
+0 102
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=6 167 
+0 66
+0 60
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=6 167 
+0 108
+0 60
+cfn=(26)
+calls=6 0 
+0 686
+0 60
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=6 167 
+0 66
+0 96
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=6 167 
+0 108
+0 9420
+cfn=(42)
+calls=6 0 
+0 540
+0 12
+
+fn=(536) openssl_rs::ec::smpl::ossl_ec_GFp_simple_point_clear_finish
+0 53
+cfn=(42)
+calls=1 0 
+0 111
+0 4
+cfn=(42)
+calls=1 0 
+0 90
+0 53
+cfn=(42)
+calls=1 0 
+0 111
+0 4
+cfn=(42)
+calls=1 0 
+0 90
+0 49
+cfn=(42)
+calls=1 0 
+0 111
+0 4
+cfn=(42)
+calls=1 0 
+0 90
+0 5
+
+fn=(548) openssl_rs::ec::p256::fixed_base::try_inverse_order
+0 12
+cfn=(412) openssl_rs::ec::p256::fixed_base::admits
+calls=1 0 
+0 39
+0 8
+
+fn=(558) openssl_rs::ec::ecdsa_ossl::sign_sig_err
+0 13
+cfn=(524)
+calls=1 0 
+0 3008
+0 40
+cfn=(42)
+calls=1 0 
+0 111
+0 4
+cfn=(42)
+calls=1 0 
+0 111
+0 48
+cfn=(42)
+calls=1 0 
+0 111
+0 4
+cfn=(42)
+calls=1 0 
+0 111
+0 7
+
+fn=(22)
+0 56405
+cfn=(24)
+calls=56405 0 
+0 2855738
+
+fn=(42)
+0 56245
+cfn=(44)
+calls=56245 0 
+0 5006893
+
+fn=(132)
+0 627
+cob=(2)
+cfi=(10) ./nptl/./nptl/pthread_self.c
+cfn=(90) pthread_self
+calls=57 25 
+0 114
+0 3071
+
+fn=(186)
+0 1710
+
+fn=(198) openssl_rs::property::defn_cache::ossl_prop_defn_get
+0 216
+cfn=(78)
+calls=27 0 
+0 729
+0 216
+cfn=(88)
+calls=27 0 
+0 2025
+0 216
+cfn=(200) OPENSSL_LH_retrieve
+calls=27 0 
+0 13149
+0 135
+cfn=(92)
+calls=27 0 
+0 3834
+0 243
+
+fn=(214)
+0 27
+cfn=(216)
+calls=27 0 
+0 486
+
+fn=(274) openssl_rs::evp::fetch::unreserve_evp_method_store
+0 6
+cfn=(78)
+calls=1 0 
+0 60
+0 6
+cfn=(92)
+calls=1 0 
+0 75
+
+fn=(278) openssl_rs::property::store::ossl_method_store_fetch
+0 29
+cob=(2)
+cfi=(8)
+cfn=(82)
+calls=1 139 
+0 5
+0 13
+cfn=(118) OPENSSL_init_crypto
+calls=1 0 
+0 19
+0 4
+cfn=(88)
+calls=1 0 
+0 75
+0 81
+cfn=(280) openssl_rs::property::parse::ossl_parse_query
+calls=1 0 
+0 527
+0 16
+cob=(2)
+cfi=(9)
+cfn=(84)
+calls=1 29 
+0 13
+0 6
+cfn=(78)
+calls=1 0 
+0 27
+0 19
+cfn=(196)
+calls=1 0 
+0 14
+0 31
+cfn=(290) openssl_rs::property::parse::ossl_property_match_count
+calls=1 0 
+0 16
+0 4
+cfn=(92)
+calls=1 0 
+0 142
+0 10
+cfn=(164)
+calls=1 0 
+0 89
+0 1
+
+fn=(292)
+0 24
+cfn=(132)
+calls=1 0 
+0 67
+0 80
+cob=(2)
+cfi=(13)
+cfn=(182)
+calls=1 65 
+0 13
+0 7
+cfn=(72) CRYPTO_malloc
+calls=1 0 
+0 68
+0 19
+cfn=(196)
+calls=1 0 
+0 14
+0 7
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=1 264 
+0 15
+0 4
+cfn=(294) OPENSSL_LH_insert
+calls=1 0 
+0 220
+0 4
+cfn=(92)
+calls=1 0 
+0 75
+0 22
+
+fn=(296) openssl_rs::property::store::query_hash
+0 11
+
+fn=(304)
+0 48
+cob=(2)
+cfi=(8)
+cfn=(82)
+calls=3 139 
+0 15
+0 36
+cob=(2)
+cfi=(9)
+cfn=(84)
+calls=3 29 
+0 39
+0 18
+cfn=(306)
+calls=3 0 
+0 489
+0 27
+
+fn=(308)
+0 12
+
+fn=(314) openssl_rs::provider::rand::drbg_ctr_generate_wrapper
+0 12
+cfn=(316) openssl_rs::provider::rand::ossl_prov_drbg_generate
+calls=3 0 
+0 13942
+0 6
+
+fn=(8) ossl_ecdsa_simple_sign_sig
+0 29
+cfn=(10)
+calls=1 0 
+0 83
+0 5
+cfn=(18)
+calls=1 0 
+0 66
+0 2
+cfn=(18)
+calls=1 0 
+0 66
+0 24
+cfn=(26)
+calls=1 0 
+0 92
+0 5
+cfn=(20)
+calls=1 0 
+0 1
+0 3
+cfn=(22)
+calls=1 0 
+0 51
+0 14
+cfn=(18)
+calls=1 0 
+0 66
+0 8
+cfn=(28)
+calls=1 0 
+0 36
+0 11
+cfn=(30) BN_bin2bn
+calls=1 0 
+0 839
+0 11
+cfn=(34)
+calls=1 0 
+0 357
+0 29
+cfn=(52)
+calls=1 0 
+0 28247015
+0 15
+cfn=(54)
+calls=1 0 
+0 9
+0 9
+cfn=(482)
+calls=1 0 
+0 2874
+0 8
+cfn=(442)
+calls=1 0 
+0 3485
+0 7
+cfn=(554)
+calls=1 0 
+0 1015
+0 7
+cfn=(482)
+calls=1 0 
+0 2968
+0 8
+cfn=(442)
+calls=1 0 
+0 3485
+0 14
+cfn=(556) core::ptr::drop_glue::<core::option::Option<openssl_rs::ec::p256::fixed_base::TypedSetup>>
+calls=1 0 
+0 6
+0 6
+cfn=(558)
+calls=1 0 
+0 3568
+0 1
+
+fn=(64)
+0 36
+cfn=(66)
+calls=3 0 
+0 762
+0 15
+
+fn=(124) openssl_rs::evp::algorithm::algorithm_do_this
+0 28
+cfn=(126)
+calls=1 0 
+0 14
+0 7
+cfn=(128)
+calls=1 0 
+0 141
+0 11
+cfn=(134) openssl_rs::evp::method_store::ossl_method_construct_precondition
+calls=1 0 
+0 255
+0 15
+cfn=(136)
+calls=1 0 
+0 27716
+0 130
+cfn=(136)
+calls=26 0 
+0 591909
+0 90
+cfn=(270) openssl_rs::evp::method_store::ossl_method_construct_postcondition
+calls=1 0 
+0 185
+0 5
+cfn=(272) openssl_rs::evp::method_store::ossl_method_construct_unreserve_store
+calls=1 0 
+0 153
+0 21
+
+fn=(146) __rustc::__rust_realloc
+0 157
+cfn=(148) __rustc::__rdl_realloc
+calls=157 0 
+0 23689
+
+fn=(188) OSSL_PARAM_set_int32
+0 1728
+
+fn=(232)
+0 8
+cfn=(180)
+calls=2 0 
+0 1436
+
+fn=(324)
+0 93
+
+fn=(330)
+0 543
+cfn=(360) EVP_CIPHER_CTX_get_key_length
+calls=6 0 
+0 66
+0 39
+cfn=(332)
+calls=3 0 
+0 21
+0 75
+cfn=(334)
+calls=9 0 
+0 4095
+0 90
+
+fn=(344)
+0 54
+cfn=(346)
+calls=3 0 
+0 2466
+0 21
+
+fn=(368) openssl_rs::evp::digest::evp_md_init_internal
+0 61
+cfn=(372)
+calls=1 0 
+0 30
+0 10
+cfn=(370) openssl_rs::provider::digest::sha512_224::newctx
+calls=1 0 
+0 232
+0 14
+
+fn=(384) EVP_MD_CTX_get_size_ex
+0 40
+
+fn=(386) openssl_rs::provider::digest::sha512::internal_final
+0 11
+cfn=(388) SHA512_Final
+calls=1 0 
+0 6103
+0 9
+
+fn=(392)
+0 40099
+cfn=(26)
+calls=1 0 
+0 92
+0 10
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=1 167 
+0 11
+0 8
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=1 264 
+0 12
+0 13873
+cfn=(26)
+calls=1541 0 
+0 141772
+0 12328
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=1541 167 
+0 16951
+0 173168
+
+fn=(398) BN_ucmp
+0 33
+
+fn=(400) openssl_rs::bn::rand::dsa_nonce_end
+0 14
+cfn=(402) openssl_rs::evp::digest::evp_md_ctx_reset_ex
+calls=1 0 
+0 555
+0 8
+cfn=(164)
+calls=1 0 
+0 89
+0 243
+
+fn=(410)
+0 55
+cfn=(412)
+calls=1 0 
+0 39
+0 17
+cfn=(414) openssl_rs::ec::mult::ossl_ec_scalar_mul_ladder
+calls=1 0 
+0 27116983
+0 2
+
+fn=(424) BN_CTX_get
+0 35141
+cfn=(18)
+calls=11 0 
+0 2200
+0 139566
+
+fn=(490)
+0 5376
+cfn=(416) BN_CTX_start
+calls=384 0 
+0 7296
+0 1152
+cfn=(424)
+calls=384 0 
+0 24371
+0 1152
+cfn=(424)
+calls=384 0 
+0 25903
+0 1152
+cfn=(424)
+calls=384 0 
+0 25903
+0 1152
+cfn=(424)
+calls=384 0 
+0 25903
+0 1152
+cfn=(424)
+calls=384 0 
+0 24371
+0 1152
+cfn=(424)
+calls=384 0 
+0 24371
+0 1152
+cfn=(424)
+calls=384 0 
+0 24371
+0 7680
+cfn=(458)
+calls=384 0 
+0 1070881
+0 3072
+cfn=(458)
+calls=384 0 
+0 1071015
+0 3072
+cfn=(458)
+calls=384 0 
+0 1071015
+0 3072
+cfn=(458)
+calls=384 0 
+0 1071015
+0 3456
+cfn=(458)
+calls=384 0 
+0 1071015
+0 3072
+cfn=(468) BN_uadd
+calls=384 0 
+0 155436
+0 13206
+cfn=(470) BN_usub
+calls=206 0 
+0 92494
+0 2332
+cfn=(468)
+calls=384 0 
+0 155568
+0 10952
+cfn=(470)
+calls=184 0 
+0 82616
+0 2672
+cfn=(458)
+calls=384 0 
+0 1071110
+0 3072
+cfn=(440)
+calls=384 0 
+0 1070592
+0 3072
+cfn=(460)
+calls=384 0 
+0 800363
+0 3072
+cfn=(458)
+calls=384 0 
+0 1071110
+0 2304
+cfn=(492)
+calls=384 0 
+0 263775
+0 3072
+cfn=(454)
+calls=384 0 
+0 275794
+0 2688
+cfn=(440)
+calls=384 0 
+0 1070592
+0 3456
+cfn=(458)
+calls=384 0 
+0 1070976
+0 3072
+cfn=(466)
+calls=384 0 
+0 260304
+0 3072
+cfn=(454)
+calls=384 0 
+0 279988
+0 3456
+cfn=(440)
+calls=384 0 
+0 1070592
+0 2688
+cfn=(440)
+calls=384 0 
+0 1070592
+0 3072
+cfn=(458)
+calls=384 0 
+0 1070976
+0 3072
+cfn=(466)
+calls=384 0 
+0 259770
+0 2688
+cfn=(440)
+calls=384 0 
+0 1070726
+0 2688
+cfn=(454)
+calls=384 0 
+0 279056
+0 2688
+cfn=(454)
+calls=384 0 
+0 273464
+0 2688
+cfn=(454)
+calls=384 0 
+0 269270
+0 2688
+cfn=(440)
+calls=384 0 
+0 1070592
+0 3072
+cfn=(458)
+calls=384 0 
+0 1070976
+0 3072
+cfn=(458)
+calls=384 0 
+0 1070976
+0 3072
+cfn=(454)
+calls=384 0 
+0 282318
+0 2688
+cfn=(466)
+calls=384 0 
+0 254584
+0 2688
+cfn=(440)
+calls=384 0 
+0 1070592
+0 3072
+cfn=(458)
+calls=384 0 
+0 1070976
+0 3072
+cfn=(458)
+calls=384 0 
+0 1070976
+0 2304
+cfn=(492)
+calls=384 0 
+0 261420
+0 3456
+cfn=(466)
+calls=384 0 
+0 258104
+0 8064
+
+fn=(494) openssl_rs::ec::smpl::ossl_ec_GFp_simple_ladder_post
+0 39
+cfn=(416)
+calls=1 0 
+0 19
+0 3
+cfn=(424)
+calls=1 0 
+0 63
+0 3
+cfn=(424)
+calls=1 0 
+0 67
+0 3
+cfn=(424)
+calls=1 0 
+0 67
+0 3
+cfn=(424)
+calls=1 0 
+0 67
+0 3
+cfn=(424)
+calls=1 0 
+0 63
+0 3
+cfn=(424)
+calls=1 0 
+0 63
+0 4
+cfn=(424)
+calls=1 0 
+0 63
+0 27
+cfn=(464)
+calls=1 0 
+0 416
+0 50
+cfn=(458)
+calls=1 0 
+0 2789
+0 11
+cfn=(458)
+calls=1 0 
+0 2789
+0 9
+cfn=(458)
+calls=1 0 
+0 2789
+0 8
+cfn=(492)
+calls=1 0 
+0 931
+0 9
+cfn=(458)
+calls=1 0 
+0 2789
+0 8
+cfn=(440)
+calls=1 0 
+0 2788
+0 8
+cfn=(458)
+calls=1 0 
+0 2789
+0 9
+cfn=(458)
+calls=1 0 
+0 2789
+0 9
+cfn=(458)
+calls=1 0 
+0 2789
+0 8
+cfn=(466)
+calls=1 0 
+0 891
+0 9
+cfn=(458)
+calls=1 0 
+0 2789
+0 9
+cfn=(458)
+calls=1 0 
+0 2789
+0 9
+cfn=(466)
+calls=1 0 
+0 891
+0 8
+cfn=(458)
+calls=1 0 
+0 2789
+0 8
+cfn=(466)
+calls=1 0 
+0 891
+0 9
+cfn=(454)
+calls=1 0 
+0 950
+0 7
+cfn=(440)
+calls=1 0 
+0 2788
+0 9
+cfn=(458)
+calls=1 0 
+0 2789
+0 8
+cfn=(454)
+calls=1 0 
+0 950
+0 9
+cfn=(458)
+calls=1 0 
+0 2789
+0 8
+cfn=(458)
+calls=1 0 
+0 2789
+0 10
+cfn=(496) openssl_rs::ec::mont::ossl_ec_GFp_mont_field_decode
+calls=1 0 
+0 1706
+0 7
+cfn=(502) openssl_rs::ec::mont::ossl_ec_GFp_mont_field_inv
+calls=1 0 
+0 472866
+0 10
+cfn=(480)
+calls=1 0 
+0 2274
+0 9
+cfn=(458)
+calls=1 0 
+0 2789
+0 9
+cfn=(458)
+calls=1 0 
+0 2789
+0 11
+cfn=(526) openssl_rs::ec::mont::ossl_ec_GFp_mont_field_set_to_one
+calls=1 0 
+0 65
+0 20
+
+fn=(498) BN_from_montgomery
+0 165
+cfn=(500)
+calls=3 0 
+0 3881
+0 95
+cfn=(26)
+calls=3 0 
+0 276
+0 21
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=3 264 
+0 32
+0 30
+cfn=(42)
+calls=3 0 
+0 270
+0 33
+cfn=(42)
+calls=3 0 
+0 270
+0 36
+
+fn=(522) openssl_rs::bn::limbs::normalise_consttime
+0 384
+
+fn=(532)
+0 289
+cfn=(42)
+calls=17 0 
+0 1824
+0 85
+cfn=(42)
+calls=17 0 
+0 1824
+
+fn=(534) EC_POINT_clear_free
+0 11
+cfn=(536)
+calls=1 0 
+0 775
+0 57
+cfn=(164)
+calls=1 0 
+0 110
+
+fn=(552)
+0 24
+cfn=(530)
+calls=1 0 
+0 747
+0 8
+cfn=(164)
+calls=1 0 
+0 110
+0 46
+cfn=(42)
+calls=1 0 
+0 111
+0 4
+cfn=(42)
+calls=1 0 
+0 111
+0 9
+
+fn=(34)
+0 58
+cfn=(36) openssl_rs::bn::limbs::rem_fallible
+calls=2 0 
+0 388
+0 78
+cfn=(42)
+calls=2 0 
+0 180
+0 16
+
+fn=(96) <std::sync::poison::condvar::Condvar>::notify_all
+0 1610
+cob=(2)
+cfi=(11) ./misc/../sysdeps/unix/sysv/linux/x86_64/syscall.S
+cfn=(98) syscall
+calls=230 30 
+0 2530
+
+fn=(106)
+0 4669
+cfn=(108) <std::hash::random::DefaultHasher as core::hash::Hasher>::write
+calls=203 0 
+0 11368
+0 812
+cfn=(108)
+calls=203 0 
+0 12071
+0 14413
+
+fn=(184)
+0 13644
+
+fn=(204) openssl_rs::property::defn_cache::property_defn_cmp
+0 81
+cob=(2)
+cfi=(15) ./string/../sysdeps/x86_64/multiarch/strcmp-avx2.S
+cfn=(206) __strcmp_avx2
+calls=27 249 
+0 837
+
+fn=(256)
+0 4
+cfn=(180)
+calls=1 0 
+0 718
+
+fn=(276)
+0 35
+cfn=(78)
+calls=1 0 
+0 60
+0 12
+cfn=(278)
+calls=1 0 
+0 1141
+0 12
+
+fn=(284) openssl_rs::property::parse::stack_to_property_list
+0 20
+cfn=(72)
+calls=1 0 
+0 202
+0 5
+cfn=(286) OPENSSL_sk_sort
+calls=1 0 
+0 25
+0 14
+
+fn=(294)
+0 64
+cfn=(298)
+calls=1 0 
+0 116
+0 25
+cfn=(296)
+calls=1 0 
+0 11
+0 4
+
+fn=(18)
+0 50
+cfn=(20)
+calls=25 0 
+0 25
+0 75
+cfn=(22)
+calls=25 0 
+0 3796
+0 225
+
+fn=(68)
+0 44273
+cfn=(26)
+calls=13 0 
+0 2000
+0 143
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=13 167 
+0 143
+0 156
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=13 264 
+0 153
+0 181
+cfn=(42)
+calls=2 0 
+0 180
+0 26
+
+fn=(78)
+0 1551
+cfn=(80) OSSL_LIB_CTX_get_data
+calls=145 0 
+0 4443
+
+fn=(120) openssl_rs::provider::activate::provider_activate_fallbacks
+0 10
+cfn=(88)
+calls=1 0 
+0 75
+0 6
+cfn=(92)
+calls=1 0 
+0 142
+0 13
+
+fn=(130)
+0 6
+cfn=(78)
+calls=1 0 
+0 60
+0 6
+cfn=(132)
+calls=1 0 
+0 60
+
+fn=(178)
+0 4
+cfn=(180)
+calls=1 0 
+0 718
+
+fn=(202) openssl_rs::property::defn_cache::property_defn_hash
+0 10314
+
+fn=(230)
+0 4
+cfn=(180)
+calls=1 0 
+0 718
+
+fn=(244)
+0 4
+cfn=(180)
+calls=1 0 
+0 718
+
+fn=(248)
+0 4
+cfn=(180)
+calls=1 0 
+0 718
+
+fn=(338)
+0 162
+
+fn=(358)
+0 165
+cfn=(348)
+calls=9 0 
+0 1017
+0 18
+
+fn=(370)
+0 4
+cfn=(10)
+calls=1 0 
+0 228
+
+fn=(402)
+0 21
+cfn=(404)
+calls=1 0 
+0 456
+0 78
+
+fn=(414)
+0 44
+cfn=(416)
+calls=1 0 
+0 140
+0 9
+cfn=(10)
+calls=1 0 
+0 84
+0 12
+cfn=(58)
+calls=1 0 
+0 624
+0 18
+cfn=(10)
+calls=1 0 
+0 84
+0 12
+cfn=(58)
+calls=1 0 
+0 624
+0 13
+cfn=(530)
+calls=1 0 
+0 684
+0 8
+cfn=(164)
+calls=1 0 
+0 110
+0 2
+cfn=(534)
+calls=1 0 
+0 953
+0 15
+cfn=(418)
+calls=1 0 
+0 535
+0 44
+cfn=(424)
+calls=1 0 
+0 242
+0 3
+cfn=(424)
+calls=1 0 
+0 242
+0 3
+cfn=(424)
+calls=1 0 
+0 242
+0 9
+cfn=(426)
+calls=1 0 
+0 527
+0 4
+cfn=(28)
+calls=1 0 
+0 36
+0 21
+cfn=(68)
+calls=1 0 
+0 177
+0 9
+cfn=(68)
+calls=1 0 
+0 177
+0 6
+cfn=(422)
+calls=1 0 
+0 53
+0 5
+cfn=(28)
+calls=1 0 
+0 36
+0 9
+cfn=(430)
+calls=1 0 
+0 549
+0 7
+cfn=(430)
+calls=1 0 
+0 445
+0 22
+cfn=(432) BN_consttime_swap
+calls=1 0 
+0 615
+0 18
+cfn=(68)
+calls=1 0 
+0 177
+0 10
+cfn=(68)
+calls=1 0 
+0 311
+0 10
+cfn=(68)
+calls=1 0 
+0 311
+0 9
+cfn=(68)
+calls=1 0 
+0 311
+0 9
+cfn=(68)
+calls=1 0 
+0 311
+0 9
+cfn=(68)
+calls=1 0 
+0 311
+0 23
+cfn=(68)
+calls=1 0 
+0 423
+0 7
+cfn=(434)
+calls=1 0 
+0 16
+0 18
+cfn=(436)
+calls=1 0 
+0 45957
+0 6541
+cfn=(486) openssl_rs::ec::mult::ec_point_cswap
+calls=384 0 
+0 254394
+0 3072
+cfn=(488)
+calls=384 0 
+0 26263062
+0 2310
+cfn=(486)
+calls=1 0 
+0 786
+0 10
+cfn=(494)
+calls=1 0 
+0 531100
+0 4
+cfn=(528) core::ptr::drop_glue::<core::option::Option<openssl_rs::ec::field::ScalarLadderWorkspace>>
+calls=1 0 
+0 3
+0 6
+
+fn=(416)
+0 3894
+cfn=(144)
+calls=1 0 
+0 116
+0 3502
+
+fn=(432)
+0 26588
+cfn=(68)
+calls=1156 0 
+0 21964
+0 5780
+cfn=(68)
+calls=1156 0 
+0 22251
+0 163042
+
+fn=(456)
+0 183683
+cfn=(394)
+calls=2273 0 
+0 653447
+0 20670
+cfn=(394)
+calls=1172 0 
+0 321128
+0 62152
+cfn=(42)
+calls=3445 0 
+0 310050
+0 65455
+
+fn=(470)
+0 25696
+cfn=(394)
+calls=1168 0 
+0 351568
+0 24528
+cfn=(42)
+calls=1168 0 
+0 105120
+0 17520
+
+fn=(472)
+0 18
+cfn=(474) openssl_rs::bn::rand::bnrand_range
+calls=2 0 
+0 15616
+0 8
+
+fn=(478) BN_cmp
+0 76
+
+fn=(484)
+0 51
+
+fn=(496)
+0 27
+cfn=(498)
+calls=3 0 
+0 5109
+
+fn=(510) openssl_rs::bn::arith::select_window_bits
+0 1758
+
+fn=(540) openssl_rs::ec::smpl::ossl_ec_GFp_simple_is_at_infinity
+0 36
+
+fn=(32) openssl_rs::bn::bignum::from_bytes
+0 84
+cfn=(26)
+calls=4 0 
+0 502
+0 56
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=4 167 
+0 44
+0 3680
+cfn=(42)
+calls=3 0 
+0 270
+0 56
+
+fn=(92)
+0 2530
+cob=(2)
+cfi=(10)
+cfn=(90)
+calls=230 25 
+0 460
+0 7366
+cfn=(94)
+calls=173 0 
+0 7785
+0 2249
+cfn=(96)
+calls=173 0 
+0 3114
+0 171
+cfn=(96)
+calls=57 0 
+0 1026
+0 4140
+
+fn=(116)
+0 12
+cfn=(78)
+calls=1 0 
+0 60
+0 10
+cfn=(120)
+calls=1 0 
+0 246
+0 5
+cfn=(88)
+calls=1 0 
+0 75
+0 4
+cfn=(122)
+calls=1 0 
+0 168
+0 17
+cfn=(92)
+calls=1 0 
+0 142
+0 11
+cfn=(88)
+calls=1 0 
+0 75
+0 15
+cfn=(118)
+calls=1 0 
+0 19
+0 5
+cfn=(92)
+calls=1 0 
+0 142
+0 17
+cfn=(124)
+calls=1 0 
+0 620680
+0 44
+cfn=(42)
+calls=1 0 
+0 90
+0 4
+cfn=(42)
+calls=1 0 
+0 90
+0 9
+
+fn=(254)
+0 4
+cfn=(180)
+calls=1 0 
+0 718
+
+fn=(310)
+0 111
+cfn=(312)
+calls=3 0 
+0 2472
+0 69
+cfn=(314)
+calls=3 0 
+0 13960
+0 45
+
+fn=(56)
+0 2
+cfn=(20)
+calls=1 0 
+0 1
+0 3
+cfn=(22)
+calls=1 0 
+0 51
+0 9
+
+fn=(72)
+0 608
+cfn=(12)
+calls=32 0 
+0 1478
+0 224
+
+fn=(74) BN_bn2binpad
+0 1220
+
+fn=(118)
+0 38
+
+fn=(134)
+0 13
+cfn=(88)
+calls=1 0 
+0 75
+0 15
+cfn=(92)
+calls=1 0 
+0 142
+0 10
+
+fn=(138)
+0 297
+cfn=(86)
+calls=27 0 
+0 7398
+0 135
+cfn=(140)
+calls=27 0 
+0 201349
+0 162
+cfn=(166)
+calls=27 0 
+0 293204
+0 162
+
+fn=(168)
+0 621
+cfn=(88)
+calls=27 0 
+0 2025
+0 351
+cfn=(122)
+calls=27 0 
+0 7086
+0 81
+cfn=(92)
+calls=27 0 
+0 3834
+0 598
+cfn=(170) openssl_rs::evp::digest::set_legacy_nid
+calls=71 0 
+0 225568
+0 716
+cfn=(42)
+calls=27 0 
+0 2430
+0 189
+cfn=(42)
+calls=27 0 
+0 2451
+0 27
+
+fn=(170)
+0 284
+cfn=(172)
+calls=71 0 
+0 224770
+0 514
+
+fn=(242)
+0 4
+cfn=(180)
+calls=1 0 
+0 718
+
+fn=(354)
+0 576
+cfn=(340)
+calls=3 0 
+0 1536
+0 33
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=3 264 
+0 33
+0 78
+cfn=(330)
+calls=3 0 
+0 2181
+0 36
+cfn=(330)
+calls=3 0 
+0 2187
+0 39
+
+fn=(362)
+0 114
+cfn=(364)
+calls=6 0 
+0 3216
+0 66
+
+fn=(376)
+0 8
+cfn=(378)
+calls=4 0 
+0 6241
+0 24
+
+fn=(388)
+0 19
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=1 167 
+0 11
+0 26
+cfn=(380)
+calls=1 0 
+0 5985
+0 62
+
+fn=(412)
+0 78
+
+fn=(442)
+0 362182
+cfn=(26)
+calls=7706 0 
+0 709086
+0 53942
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=7706 264 
+0 84766
+0 100178
+cfn=(26)
+calls=7706 0 
+0 709086
+0 53942
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=7706 264 
+0 84766
+0 77040
+cfn=(42)
+calls=7701 0 
+0 693090
+0 92467
+cfn=(42)
+calls=7706 0 
+0 693540
+0 53942
+cfn=(42)
+calls=7706 0 
+0 693540
+0 146414
+cfn=(26)
+calls=7706 0 
+0 709086
+0 77060
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=7706 167 
+0 84766
+0 61648
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=7706 264 
+0 84766
+0 46236
+cfn=(444)
+calls=7706 0 
+0 1186858
+0 131002
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=7706 264 
+0 84766
+0 15412
+cfn=(446) openssl_rs::bn::mont::mersenne521_active
+calls=7706 0 
+0 30824
+0 38530
+cfn=(448) openssl_rs::bn::mont::solinas384_active
+calls=7706 0 
+0 184904
+0 69342
+cfn=(450)
+calls=7704 0 
+0 12435328
+0 7722
+cfn=(514)
+calls=2 0 
+0 4674
+0 100180
+cfn=(42)
+calls=7706 0 
+0 693540
+0 38530
+cfn=(42)
+calls=7706 0 
+0 693540
+0 30824
+
+fn=(446)
+0 30824
+
+fn=(448)
+0 184904
+
+fn=(468)
+0 66961
+cfn=(26)
+calls=2309 0 
+0 212428
+0 23090
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=2309 167 
+0 25399
+0 362428
+cfn=(42)
+calls=2308 0 
+0 207720
+0 36944
+
+fn=(476) openssl_rs::bn::rand::bnrand
+0 106
+cfn=(72)
+calls=2 0 
+0 136
+0 16
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=2 167 
+0 22
+0 14
+cfn=(300)
+calls=2 0 
+0 12134
+0 38
+cfn=(30)
+calls=2 0 
+0 2498
+0 170
+cfn=(164)
+calls=2 0 
+0 178
+0 2
+
+fn=(480)
+0 27
+cfn=(482)
+calls=3 0 
+0 6795
+
+fn=(502)
+0 19
+cfn=(416)
+calls=1 0 
+0 19
+0 2
+cfn=(424)
+calls=1 0 
+0 242
+0 6
+cfn=(504)
+calls=1 0 
+0 269
+0 6
+cfn=(456)
+calls=1 0 
+0 456
+0 9
+cfn=(506)
+calls=1 0 
+0 471790
+0 25
+cfn=(524)
+calls=1 0 
+0 13
+0 10
+
+fn=(518)
+0 2308
+cfn=(42)
+calls=4 0 
+0 360
+
+fn=(528)
+0 3
+
+fn=(550)
+0 20
+cfn=(42)
+calls=1 0 
+0 109
+
+fn=(88)
+0 1903
+cob=(2)
+cfi=(10)
+cfn=(90)
+calls=173 25 
+0 346
+0 10726
+
+fn=(194) openssl_rs::property::store::ossl_method_store_add
+0 756
+cfn=(72)
+calls=27 0 
+0 1836
+0 270
+cfn=(196)
+calls=27 0 
+0 378
+0 135
+cfn=(132)
+calls=27 0 
+0 1809
+0 1122
+cfn=(198)
+calls=27 0 
+0 20763
+0 1176
+cfn=(10)
+calls=27 0 
+0 2241
+0 108
+cfn=(208)
+calls=27 0 
+0 1998
+0 108
+cfn=(210) OPENSSL_LH_new
+calls=27 0 
+0 13014
+0 297
+cfn=(212)
+calls=27 0 
+0 18609
+0 351
+cfn=(158)
+calls=27 0 
+0 5935
+0 108
+cfn=(92)
+calls=27 0 
+0 2025
+0 270
+
+fn=(252)
+0 4
+cfn=(180)
+calls=1 0 
+0 718
+
+fn=(270)
+0 20
+cfn=(132)
+calls=1 0 
+0 67
+0 14
+cfn=(92)
+calls=1 0 
+0 75
+0 9
+
+fn=(288) OPENSSL_sk_pop_free
+0 38
+cfn=(42)
+calls=1 0 
+0 90
+
+fn=(316)
+0 42
+cob=(2)
+cfi=(16) ./posix/../sysdeps/unix/syscall-template.S
+cfn=(318) getpid
+calls=3 91 
+0 9
+0 18
+cob=(2)
+cfi=(17) ./time/../sysdeps/unix/sysv/linux/time.c
+cfn=(320) time_syscall
+calls=3 32 
+0 15
+0 114
+cfn=(322) openssl_rs::provider::rand::get_parent_reseed_count
+calls=3 0 
+0 2904
+0 36
+cfn=(328)
+calls=3 0 
+0 10753
+0 51
+
+fn=(4)
+0 12
+cfn=(6) ossl_ecdsa_sign_sig
+calls=1 0 
+0 28266308
+
+fn=(12)
+0 233
+cob=(2)
+cfi=(4)
+cfn=(14)
+calls=233 3281 
+0 23232
+
+fn=(80)
+0 769
+cob=(2)
+cfi=(8)
+cfn=(82)
+calls=63 139 
+0 315
+0 756
+cob=(2)
+cfi=(9)
+cfn=(84)
+calls=63 29 
+0 819
+0 1784
+
+fn=(108)
+0 23439
+
+fn=(162)
+0 429
+cfn=(106)
+calls=33 0 
+0 6947
+0 2840
+
+fn=(220)
+0 4
+cfn=(180)
+calls=1 0 
+0 718
+
+fn=(240)
+0 4
+cfn=(180)
+calls=1 0 
+0 718
+
+fn=(340)
+0 240
+cfn=(356)
+calls=3 0 
+0 1392
+cfn=(342)
+calls=3 0 
+0 2622
+0 48
+
+fn=(428)
+0 33
+cfn=(26)
+calls=1 0 
+0 226
+0 10
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=1 167 
+0 11
+0 183
+
+fn=(486)
+0 6545
+cfn=(432)
+calls=385 0 
+0 79670
+0 1925
+cfn=(432)
+calls=385 0 
+0 79670
+0 1925
+cfn=(432)
+calls=385 0 
+0 79670
+0 5775
+
+fn=(516)
+0 806850
+
+fn=(526)
+0 7
+cfn=(422)
+calls=1 0 
+0 52
+0 6
+
+fn=(538)
+0 33
+cfn=(540)
+calls=1 0 
+0 18
+0 16
+cfn=(542) openssl_rs::ec::smpl::ossl_ec_GFp_simple_point_get_affine_coordinates
+calls=1 0 
+0 3819
+
+fn=(542)
+0 30
+cfn=(540)
+calls=1 0 
+0 18
+0 8
+cfn=(416)
+calls=1 0 
+0 19
+0 3
+cfn=(424)
+calls=1 0 
+0 67
+0 3
+cfn=(424)
+calls=1 0 
+0 50
+0 3
+cfn=(424)
+calls=1 0 
+0 50
+0 3
+cfn=(424)
+calls=1 0 
+0 63
+0 13
+cfn=(496)
+calls=1 0 
+0 1724
+0 21
+cfn=(496)
+calls=1 0 
+0 1706
+0 14
+cfn=(524)
+calls=1 0 
+0 13
+0 11
+
+fn=(58)
+0 18
+cfn=(18)
+calls=3 0 
+0 709
+0 6
+cfn=(18)
+calls=3 0 
+0 466
+0 6
+cfn=(18)
+calls=3 0 
+0 466
+0 42
+
+fn=(70)
+0 17
+cfn=(10)
+calls=1 0 
+0 91
+0 13
+cfn=(28)
+calls=1 0 
+0 36
+0 26
+cfn=(72)
+calls=1 0 
+0 68
+0 8
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=1 167 
+0 11
+0 5
+cfn=(74)
+calls=1 0 
+0 1220
+0 22
+cfn=(76)
+calls=1 0 
+0 625606
+0 21
+cfn=(300)
+calls=1 0 
+0 6323
+0 7
+cfn=(368)
+calls=1 0 
+0 347
+0 6
+cfn=(374)
+calls=1 0 
+0 81
+0 6
+cfn=(374)
+calls=1 0 
+0 93
+0 8
+cfn=(374)
+calls=1 0 
+0 6112
+0 6
+cfn=(374)
+calls=1 0 
+0 83
+0 6
+cfn=(382) EVP_DigestFinal_ex
+calls=1 0 
+0 6209
+0 12
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=1 264 
+0 11
+0 10
+cfn=(30)
+calls=1 0 
+0 1447
+0 8
+cfn=(28)
+calls=1 0 
+0 36
+0 3
+cfn=(390)
+calls=1 0 
+0 1369
+0 3
+cfn=(398)
+calls=1 0 
+0 33
+0 5
+cfn=(164)
+calls=1 0 
+0 89
+0 16
+cfn=(400)
+calls=1 0 
+0 909
+0 91
+
+fn=(144)
+0 435
+cfn=(26)
+calls=29 0 
+0 4015
+0 261
+
+fn=(148)
+0 3454
+cob=(2)
+cfi=(4)
+cfn=(150) realloc
+calls=157 3394 
+0 20235
+
+fn=(190)
+0 486
+cob=(2)
+cfi=(14) ./string/../sysdeps/x86_64/multiarch/strchr-avx2.S
+cfn=(192) __strchr_avx2
+calls=27 55 
+0 540
+0 129
+cob=(2)
+cfi=(13)
+cfn=(182)
+calls=6 65 
+0 78
+0 18
+cfn=(86)
+calls=6 0 
+0 1842
+0 42
+cfn=(86)
+calls=21 0 
+0 6447
+0 189
+cfn=(100)
+calls=27 0 
+0 29491
+0 567
+cfn=(78)
+calls=27 0 
+0 1620
+0 324
+cfn=(194)
+calls=27 0 
+0 73309
+0 297
+
+fn=(250)
+0 4
+cfn=(180)
+calls=1 0 
+0 718
+
+fn=(282) OPENSSL_sk_new
+0 6
+cfn=(20)
+calls=1 0 
+0 1
+0 3
+cfn=(22)
+calls=1 0 
+0 51
+0 16
+
+fn=(286)
+0 25
+
+fn=(26)
+0 1176684
+cfn=(146)
+calls=2 0 
+0 527
+0 168094
+cfn=(20)
+calls=56030 0 
+0 56030
+0 168090
+cfn=(22)
+calls=56030 0 
+0 2864376
+0 733841
+cfn=(146)
+calls=155 0 
+0 23319
+0 919
+cfn=(20)
+calls=203 0 
+0 203
+0 609
+cfn=(22)
+calls=203 0 
+0 26640
+0 4344
+
+fn=(28)
+0 288
+
+fn=(30)
+0 60
+cfn=(32)
+calls=4 0 
+0 4692
+0 32
+
+fn=(36)
+0 18
+cfn=(38)
+calls=2 0 
+0 338
+0 32
+
+fn=(200)
+0 729
+cfn=(202)
+calls=27 0 
+0 10314
+0 864
+cfn=(204)
+calls=27 0 
+0 918
+0 324
+
+fn=(226)
+0 4
+cfn=(180)
+calls=1 0 
+0 718
+
+fn=(322)
+0 84
+cfn=(308)
+calls=3 0 
+0 6
+0 24
+cfn=(312)
+calls=3 0 
+0 2745
+0 27
+cfn=(326)
+calls=3 0 
+0 3
+0 15
+
+fn=(360)
+0 66
+
+fn=(382)
+0 15
+cfn=(384)
+calls=1 0 
+0 40
+0 17
+cfn=(386)
+calls=1 0 
+0 6123
+0 14
+
+fn=(396)
+0 38
+cfn=(26)
+calls=1 0 
+0 226
+0 12
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=1 167 
+0 11
+0 62
+
+fn=(406)
+0 308
+cfn=(164)
+calls=1 0 
+0 89
+
+fn=(440)
+0 24228
+cfn=(442)
+calls=2692 0 
+0 7481872
+
+fn=(450)
+0 223503
+cfn=(26)
+calls=7707 0 
+0 709044
+0 2643501
+cfn=(452)
+calls=7707 0 
+0 6096237
+0 46242
+cfn=(42)
+calls=7707 0 
+0 693630
+0 69363
+cfn=(26)
+calls=7707 0 
+0 710116
+0 1248534
+
+fn=(454)
+0 20772
+cfn=(456)
+calls=2308 0 
+0 1067468
+0 25532
+cfn=(430)
+calls=1172 0 
+0 542636
+0 6816
+
+fn=(466)
+0 9246
+cfn=(468)
+calls=1541 0 
+0 623966
+0 54683
+cfn=(470)
+calls=778 0 
+0 349322
+
+fn=(474)
+0 76
+cfn=(28)
+calls=2 0 
+0 72
+0 54
+cfn=(476)
+calls=2 0 
+0 15314
+0 14
+cfn=(478)
+calls=2 0 
+0 76
+0 10
+
+fn=(508)
+0 72
+cfn=(26)
+calls=2 0 
+0 184
+0 24
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=2 167 
+0 22
+0 136
+cfn=(510)
+calls=2 0 
+0 1758
+0 48
+cfn=(512)
+calls=2 0 
+0 938181
+0 164
+cfn=(42)
+calls=2 0 
+0 220
+0 20
+cfn=(26)
+calls=2 0 
+0 184
+0 22
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=2 167 
+0 22
+0 20
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=2 264 
+0 22
+0 12
+
+fn=(520)
+0 30
+cfn=(522)
+calls=3 0 
+0 384
+0 91
+cfn=(42)
+calls=3 0 
+0 312
+0 48
+
+fn=(546)
+0 18
+cfn=(548)
+calls=1 0 
+0 59
+0 9
+cfn=(416)
+calls=1 0 
+0 19
+0 2
+cfn=(424)
+calls=1 0 
+0 63
+0 6
+cfn=(504)
+calls=1 0 
+0 23
+0 6
+cfn=(456)
+calls=1 0 
+0 456
+0 8
+cfn=(506)
+calls=1 0 
+0 471218
+0 11
+cfn=(524)
+calls=1 0 
+0 13
+0 10
+
+fn=(556)
+0 6
+
+fn=(6)
+0 10
+cfn=(8)
+calls=1 0 
+0 28266298
+
+fn=(10)
+0 2394
+cfn=(12)
+calls=114 0 
+0 15448
+0 1140
+cob=(2)
+cfi=(5)
+cfn=(16)
+calls=114 167 
+0 2381
+
+fn=(112)
+0 24
+cfn=(88)
+calls=1 0 
+0 75
+0 39
+cfn=(92)
+calls=1 0 
+0 142
+0 9
+
+fn=(158)
+0 1876
+cfn=(160)
+calls=67 0 
+0 7616
+0 1474
+
+fn=(180)
+0 1404
+cob=(2)
+cfi=(13)
+cfn=(182)
+calls=108 65 
+0 1404
+0 1998
+cfn=(184)
+calls=27 0 
+0 2646
+0 135
+cfn=(186)
+calls=27 0 
+0 810
+0 135
+cfn=(184)
+calls=27 0 
+0 1728
+0 135
+cfn=(186)
+calls=27 0 
+0 810
+0 135
+cfn=(184)
+calls=27 0 
+0 1674
+0 189
+cfn=(188)
+calls=27 0 
+0 864
+0 135
+cfn=(184)
+calls=27 0 
+0 3780
+0 216
+cfn=(188)
+calls=27 0 
+0 864
+0 324
+
+fn=(210)
+0 162
+cfn=(20)
+calls=27 0 
+0 27
+0 81
+cfn=(22)
+calls=27 0 
+0 4887
+0 1755
+cfn=(20)
+calls=27 0 
+0 27
+0 81
+cfn=(22)
+calls=27 0 
+0 4887
+0 189
+cob=(2)
+cfi=(6)
+cfn=(40)
+calls=27 264 
+0 783
+0 135
+
+fn=(222)
+0 4
+cfn=(180)
+calls=1 0 
+0 718
+
+fn=(272)
+0 6
+cfn=(274)
+calls=1 0 
+0 147
+
+fn=(280)
+0 14
+cfn=(282)
+calls=1 0 
+0 77
+0 22
+cfn=(284)
+calls=1 0 
+0 266
+0 11
+cfn=(288)
+calls=1 0 
+0 128
+0 9
+
+fn=(290)
+0 16
+
+ob=(2)
+fl=(8)
+fn=(82)
+139 73
++1 146
++4 146
+
+fl=(14)
+fn=(192)
+55 27
++1 27
++1 27
++1 27
++1 27
++3 27
++1 27
++4 27
++1 27
++1 27
++1 27
++1 27
++1 27
++1 27
++1 27
++3 27
++8 27
++2 21
++2 42
++4 6
++1 12
+
+fl=(16)
+fn=(318)
+91 6
++2 3
+
+fl=(13)
+fn=(182)
+65 121
++1 121
++1 121
++3 121
++2 121
++1 121
++3 121
++1 121
++8 121
++1 121
++1 121
++5 242
+
+fl=(12)
+fn=(110)
+80 116
++1 116
++75 6
++10 6
++1 6
++1 6
++3 12
+401 116
++1 116
++5 116
++1 116
++1 116
++1 116
++1 116
++3 112
++1 112
++1 112
++1 112
++3 112
++1 112
++1 106
++1 212
++6 4
++1 4
++2 3
++1 3
++43 3
++1 3
++1 3
++1 3
++1 3
++1 3
++1 3
++2 3
++2 3
++26 1
++1 1
++1 1
++1 1
++1 1
++4 1
++1 1
++1 1
++1 1
++1 1
++1 1
++2 1
++2 1
+
+fl=(9)
+fn=(84)
+29 140
++1 280
++24 70
++1 140
++4 18
++5 140
+-28 134
+
+fl=(4)
+fn=(14)
+3281 283190
++7 113276
+1338 113276
++19 282968
+3298 112832
++2 226552
++3 113276
++10 748
++28 1870
+-36 169914
+3187 112528
++1 112528
++2 56264
++1 56264
+-1 168792
++1 56264
++1 56264
+3341 281320
+-26 1496
+cfn=(60) _int_malloc
+calls=374 1338 
+* 49085
++1 1870
+fi=(7) ./malloc/./malloc/arena.c
+162 748
+fe=(4)
+
+fn=(104) alloc_perturb
+1999 1104
++2 368
+
+fn=(50) _int_free
+4417 450256
++10 56282
+-10 168846
++10 112564
++6 281410
++1 112564
++4 281410
++8 281410
+-1 112564
++1 112564
++9 56282
++9 56282
+-15 56282
++6 112564
++20 225128
++14 112
++11 224
++2 168
+2006 168
+4523 56
++1 56
++4 112
++2 56
+-2 56
++2 56
++4 112
++2 224
++1 56
++19 220
+4698 619102
+3177 56226
++2 56226
+-4 56226
++2 168678
++1 56226
++1 56226
+4478 56226
+
+fn=(60)
+1338 750
+3766 3000
+1357 375
+3766 375
+1357 996
+3807 492
++27 492
++2 660
++3 110
++2 220
++2 14
+-6 7
++9 14
++1 35
++5 14
++1 14
++7 7
+-1 14
++1 35
++5 7
++1 7
+3177 7
+3866 7
++5 234
+3175 78
++2 39
++2 39
+-2 78
++2 39
+-8 39
++8 39
+3865 39
++1 201
++2 78
++2 78
++27 272
++83 368
+-1 368
+-1 368
++1 736
++1 1472
++4 368
++6 1472
+3807 258
++27 258
++66 368
++2 368
+-2 368
++2 736
+-68 387
+1357 129
+3839 258
++2 1362
+1999 21
+4409 3375
+4179 736
++73 368
++1 368
++1 368
+-1 368
++1 368
++1 736
++1 1104
++5 736
+3899 408
+4140 736
+4268 4416
+-3 4416
+4365 368
++1 736
++2 736
++3 1104
++34 1472
+cfn=(104)
+calls=368 1999 
+* 1472
+* 736
+-29 368
+-2 368
++2 368
+-1 368
++1 368
+-3 368
++8 368
+-5 368
++2 368
+-2 1472
++2 368
++4 368
+
+fn=(150)
+3394 1413
++6 314
++4 314
++7 314
++11 157
+-2 157
++5 157
+-3 314
++2 314
++4 471
+fi=(7)
+162 471
+fe=(4)
+3436 628
++1 314
+1338 314
++19 942
+3447 314
++31 314
++2 942
+cfn=(154) _int_realloc
+calls=157 4814 
+* 8774
+* 157
++1 785
+fi=(7)
+162 628
+fe=(4)
+3481 314
++29 1413
+
+fn=(154)
+4814 1099
++11 628
++1 628
++6 314
++2 314
++1 628
++2 628
++3 314
++14 123
++53 246
+-53 246
++57 123
+-57 123
++57 246
+-2 246
++2 246
++1 123
++16 123
++1 1413
+-79 68
++12 2
++12 3
+cfn=(60)
+calls=1 1338 
+* 132
+* 1
++1 2
++3 1
++1 1
++5 2
++8 1
+-1 1
++4 1
+-3 6
++3 1
+cfi=(6)
+cfn=(40)
+calls=1 264 
+* 11
+* 1
++1 4
+cfn=(50)
+calls=1 4417 
+* 64
++2 1
+-47 33
++1 33
+-2 66
++4 132
++2 33
+-2 33
++2 33
+-2 66
++1 33
+-1 66
++4 33
+-3 33
++1 33
++2 33
+
+fn=(46)
+3350 112562
+-4 56281
++14 56281
+-14 112562
++12 56281
++4 56281
+-4 56281
++4 112562
++17 168843
+fi=(7)
+162 168843
+fe=(4)
+3385 112562
+cfn=(50)
+calls=56281 4417 
+* 3603156
++3 56281
++1 225124
+
+fl=(11)
+fn=(98)
+30 230
++1 230
++1 230
++1 230
++1 230
++1 230
++1 230
++1 230
++1 230
++1 230
++1 230
+
+fl=(15)
+fn=(206)
+249 27
++25 27
++1 27
++1 27
++2 27
++1 27
++4 27
++4 27
++2 27
++2 27
++3 27
++9 27
++1 54
++4 27
++10 27
++1 27
++3 27
++4 54
+953 27
++1 27
++3 27
++1 27
++1 27
++1 27
++2 27
++3 27
++1 27
++4 27
++1 27
+
+fl=(17)
+fn=(320)
+32 12
++1 3
+
+fl=(6)
+fn=(40)
+264 31645
++6 31645
++1 31645
++2 31356
++1 31356
++1 31356
++3 31274
++1 31274
++1 31274
++3 62548
++30 289
++1 289
++2 259
++1 259
++2 195
++4 195
++1 189
++1 189
++1 5
++1 5
++1 2
++1 2
++2 2
++2 2
+-2 3
++2 187
++6 6
++1 6
++1 6
++1 6
++1 6
++7 30
++1 30
++1 30
++1 30
++2 30
++17 64
++1 64
++1 64
++1 64
++1 64
++7 1
++1 1
++1 1
++1 1
++1 1
++1 1
++1 2
++5 82
++1 82
++5 82
++1 82
++2 82
++1 82
++1 82
++2 81
++1 81
++1 81
++1 81
++1 81
++1 81
++1 81
++1 81
++1 81
++1 81
++1 81
++1 81
++1 81
++1 81
++1 162
+
+fl=(5)
+fn=(16)
+167 35448
++5 17724
++1 17724
++1 17696
++1 17696
++1 17696
++2 17599
++1 17599
++1 35198
++9 15
++1 15
++2 30
++53 97
++1 97
++6 97
++1 97
++12 97
++3 97
++1 97
++12 82
++1 82
++13 82
++1 82
++2 82
++18 82
++1 82
++1 82
++1 82
++3 164
++23 28
++9 28
++1 28
++31 28
++1 28
++1 28
+
+fl=(10)
+fn=(90)
+25 920
+
+ob=(1) /work/evidence/frc3/dso/build/select
+fl=(1) /work/evidence/frc3/dso/harness/select.c
+fn=(0) main
+152 1
+-1 1
++1 2
+-1 1
++1 1
+cob=(4)
+cfi=(2)
+cfn=(2)
+calls=1 0 
+* 28266321
+
+totals: 28266327

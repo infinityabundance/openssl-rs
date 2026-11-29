@@ -1,0 +1,12 @@
+==7982== Callgrind, a call-graph generating cache profiler
+==7982== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==7982== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==7982== Command: ./evidence/frc3/dso/build/select quiet
+==7982== 
+==7982== For interactive control, run 'callgrind_control -h'.
+select.sign_ok=1
+==7982== 
+==7982== Events    : Ir
+==7982== Collected : 13085912
+==7982== 
+==7982== I   refs:      13,085,912

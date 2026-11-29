@@ -1,0 +1,9 @@
+date_utc=2026-11-29T20:57:14Z
+uname=Linux 82ba57032b3c 7.3.5-2-cachyos #1 SMP PREEMPT_DYNAMIC Fri, 20 Nov 2026 19:34:15 +0000 x86_64 GNU/Linux
+nproc=30
+cpu_model=13th Gen Intel(R) Core(TM) i9-13900K
+valgrind=valgrind-3.19.0
+cc=cc (Debian 12.2.0-14+deb12u1) 12.2.0
+callgrind_annotate=callgrind_annotate-3.19.0
+court=82ba57032b3c
+cgroup_mem_max=4294967296
