@@ -28,6 +28,44 @@ SAMPLES = 64
 SEED = 1
 WARMUP = 5
 
+# Subprocess subjects for the integrity controls.  They are run as real
+# subprocesses so the exit-status and stdout-verification seams are exercised
+# through the same path the CLI uses.
+SUBJECT_EXIT = "sh -c 'echo boom >&2; exit 3'"
+SUBJECT_HELLO = "python3 -c 'import sys; sys.stdout.write(\"hello\")'"
+SUBJECT_LEAKY = (
+    "python3 -c 'import sys; b=sys.stdin.buffer.read(1); n=b[0]; "
+    "s=sum(range(n * 4000))'"
+)
+
+
+def _build_document(
+    command,
+    *,
+    expect_stdout=None,
+    subject_samples=8,
+    length=1,
+    warmup=0,
+    trim_fraction=0.0,
+    min_samples=2,
+):
+    return lab.build_document(
+        command=command,
+        length=length,
+        subject_samples=subject_samples,
+        control_samples=4,
+        seed=SEED,
+        warmup=warmup,
+        trim_fraction=trim_fraction,
+        band=BAND,
+        min_samples=min_samples,
+        cpu_pressure_threshold=0.5,
+        expect_sha256=None,
+        expect_stdout=expect_stdout,
+        pressure={"some_avg10": 0.0},
+        mem_available_gib=None,
+    )
+
 
 class DetectorControls(unittest.TestCase):
     def test_negative_control_exceeds_the_band(self) -> None:
@@ -47,19 +85,19 @@ class DetectorControls(unittest.TestCase):
             min_samples=10,
             trim_fraction=0.05,
         )
-        self.assertEqual(summary["verdict"], "CLEAN")
+        self.assertEqual(summary["verdict"], "NO_LEAK_DETECTED")
         self.assertLess(abs(summary["t"]), BAND)
 
 
 class RefusalControls(unittest.TestCase):
-    def test_few_samples_refuses_to_report(self) -> None:
+    def test_few_samples_is_inconclusive(self) -> None:
         summary = lab.summarize(
             lab.run_control("negative", 20, seed=SEED, warmup=0),
             band=BAND,
             min_samples=30,
             trim_fraction=0.0,
         )
-        self.assertEqual(summary["verdict"], "REFUSED")
+        self.assertEqual(summary["verdict"], "INCONCLUSIVE")
 
     def test_loaded_machine_refuses(self) -> None:
         ok, refusal = lab.check_load({"some_avg10": 0.9}, threshold=0.5)
@@ -81,6 +119,37 @@ class RefusalControls(unittest.TestCase):
         with self.assertRaises(lab.Refusal) as caught:
             lab.trim([1.0, 2.0], 0.6)
         self.assertEqual(caught.exception.code, lab.LAB_BAD_TRIM)
+
+
+class SubjectIntegrityControls(unittest.TestCase):
+    def test_subject_nonzero_exit_refuses(self) -> None:
+        with self.assertRaises(lab.Refusal) as caught:
+            _build_document(SUBJECT_EXIT)
+        self.assertEqual(caught.exception.code, lab.LAB_SUBJECT_FAILED)
+        self.assertIn("3", caught.exception.detail)
+        self.assertIn("boom", caught.exception.detail)
+
+    def test_expected_output_mismatch_refuses(self) -> None:
+        wrong = hashlib.sha256(b"goodbye").hexdigest()
+        with self.assertRaises(lab.Refusal) as caught:
+            _build_document(SUBJECT_HELLO, expect_stdout=wrong)
+        self.assertEqual(caught.exception.code, lab.LAB_OUTPUT_MISMATCH)
+
+    def test_expected_output_match_proceeds(self) -> None:
+        right = hashlib.sha256(b"hello").hexdigest()
+        document = _build_document(SUBJECT_HELLO, expect_stdout=right)
+        self.assertIn("verdict", document["subject"])
+
+    def test_deliberate_leak_in_subject_is_leak(self) -> None:
+        document = _build_document(
+            SUBJECT_LEAKY,
+            subject_samples=SAMPLES,
+            length=1,
+            warmup=WARMUP,
+            trim_fraction=0.05,
+            min_samples=10,
+        )
+        self.assertEqual(document["subject"]["verdict"], "LEAK")
 
 
 class ParsingControls(unittest.TestCase):

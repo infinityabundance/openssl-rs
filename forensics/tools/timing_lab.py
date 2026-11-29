@@ -24,11 +24,24 @@ Leakage model (named, so the claim never exceeds the instrument)
   any per-instruction or per-address leakage.  The artefact's machine code is
   **not analysed**.
 - **Statistical honesty.**  A low ``|t|`` is **not** a proof of constant time
-  (absence of evidence is not evidence of absence); the fixed-cost subject is
-  expected to be clean, and the measurement can only fail to find a difference.
-  A high ``|t|`` is a *detectable* timing difference between classes — it does
-  not, by itself, prove the difference is secret-dependent rather than a
-  confound.
+  (absence of evidence is not evidence of absence).  A high ``|t|`` is a
+  *detectable* timing difference between classes — it does not, by itself, prove
+  the difference is secret-dependent rather than a confound.
+
+Verdicts
+--------
+
+- ``NO_LEAK_DETECTED`` — no difference detected by *this instrument under this
+  model*: ``|t| < band`` with enough samples.  It is **not** a constant-time
+  claim and not a claim about cache-set, branch-predictor, speculative or
+  address-level leakage, which this instrument cannot see.
+- ``LEAK`` — ``|t| >= band`` (a detectable difference, not necessarily a
+  secret-dependent one).
+- ``INCONCLUSIVE`` — the measurement ran but too few samples survived per class
+  to draw a conclusion; deliberately distinct from ``NO_LEAK_DETECTED``.
+- ``REFUSED`` (a raised ``Refusal``, never a verdict) — the subject exited
+  nonzero, its output failed verification, the machine is loaded, or the trim
+  fraction is invalid.  A refusal produces no verdict about timing.
 
 Method
 ------
@@ -37,8 +50,21 @@ For each measurement the input class is chosen from a deterministic, seeded,
 interleaved order (one RNG stream); the random-class content is drawn from a
 second, independently-seeded stream so the class order does not shift when the
 content changes.  A warmup is run and discarded, then ``samples`` measurements
-are taken, the top and bottom ``trim`` fraction of *each class* is discarded,
-and the Welch t-statistic is reported together with per-class mean and variance.
+are taken.  The raw samples are kept on disk (``--raw-out``) and the per-class
+mean, variance and count of the **raw** samples are the primary figures; the
+Welch t-statistic is computed on the raw samples.  The same statistic computed
+after the top and bottom ``trim`` fraction of each class is discarded is
+reported only as a secondary *sensitivity* figure — trimming is a sensitivity
+choice, not a substitute for characterising the distribution.
+
+Subject integrity
+-----------------
+
+Every subject invocation is validated: a nonzero exit status is a refusal (the
+exit code and first stderr bytes are named), never a sample.  When
+``--expect-stdout <sha256>`` is given, the subject's stdout for a representative
+input of *each* class is hashed and compared outside the timed region; a
+mismatch is a refusal.
 
 Controls
 --------
@@ -95,11 +121,12 @@ DEFAULT_MIN_SAMPLES = 30
 DEFAULT_CPU_PRESSURE = 0.5
 DEFAULT_TRIM = 0.1
 
-# Refusal codes (stable identifiers, one firing control each in the test).
+# Refusal codes (stable identifiers).
 LAB_LOADED = "TIMING_LAB_LOADED"
-LAB_FEW_SAMPLES = "TIMING_LAB_FEW_SAMPLES"
 LAB_BAD_TRIM = "TIMING_LAB_BAD_TRIM"
 LAB_DIGEST_MISMATCH = "TIMING_LAB_DIGEST_MISMATCH"
+LAB_SUBJECT_FAILED = "TIMING_LAB_SUBJECT_FAILED"
+LAB_OUTPUT_MISMATCH = "TIMING_LAB_OUTPUT_MISMATCH"
 
 # Payload constants for the in-tool controls.
 _MUL = 6364136223846793005
@@ -176,37 +203,50 @@ def welch_t(a: list[float], b: list[float]) -> float:
     return (mean_a - mean_b) / denom
 
 
+def _stats(values: list[float]) -> dict:
+    mean, var = _mean_var(values)
+    return {"n": len(values), "mean_ns": mean, "variance_ns2": var}
+
+
 def summarize(
     timings: dict[int, list[float]],
     band: float,
     min_samples: int,
     trim_fraction: float,
 ) -> dict:
-    a = trim(timings.get(0, []), trim_fraction)
-    b = trim(timings.get(1, []), trim_fraction)
-    n_a, n_b = len(a), len(b)
-    mean_a, var_a = _mean_var(a)
-    mean_b, var_b = _mean_var(b)
-    t = welch_t(a, b)
+    raw_a = timings.get(0, [])
+    raw_b = timings.get(1, [])
+    n_a, n_b = len(raw_a), len(raw_b)
+    t_raw = welch_t(raw_a, raw_b)
+    trimmed_a = trim(raw_a, trim_fraction)
+    trimmed_b = trim(raw_b, trim_fraction)
+    t_trim = welch_t(trimmed_a, trimmed_b)
+
     if n_a < min_samples or n_b < min_samples:
-        verdict = "REFUSED"
-    elif math.isinf(t):
+        verdict = "INCONCLUSIVE"
+    elif math.isinf(t_raw):
         verdict = "LEAK"
-    elif math.isnan(t):
-        verdict = "REFUSED"
-    elif abs(t) >= band:
+    elif math.isnan(t_raw):
+        verdict = "INCONCLUSIVE"
+    elif abs(t_raw) >= band:
         verdict = "LEAK"
     else:
-        verdict = "CLEAN"
+        verdict = "NO_LEAK_DETECTED"
+
     return {
         "band": band,
         "min_samples": min_samples,
         "trim_fraction": trim_fraction,
-        "t": None if (math.isnan(t) or math.isinf(t)) else t,
+        "t": None if (math.isnan(t_raw) or math.isinf(t_raw)) else t_raw,
         "verdict": verdict,
-        "classes": {
-            "fixed": {"n": n_a, "mean_ns": mean_a, "variance_ns2": var_a},
-            "random": {"n": n_b, "mean_ns": mean_b, "variance_ns2": var_b},
+        "raw": {
+            "fixed": _stats(raw_a),
+            "random": _stats(raw_b),
+        },
+        "trimmed": {
+            "t": None if (math.isnan(t_trim) or math.isinf(t_trim)) else t_trim,
+            "fixed": _stats(trimmed_a),
+            "random": _stats(trimmed_b),
         },
     }
 
@@ -234,38 +274,91 @@ def measure(
     return timings
 
 
+def _run_subject(
+    argv: list[str],
+    *,
+    data: bytes,
+    uses_file: bool,
+    capture_stdout: bool,
+) -> bytes:
+    """Run the subject once; return its stdout (``b""`` when not captured).
+
+    A nonzero exit status is a refusal of the whole measurement, never a sample:
+    the exit code and the first stderr bytes are named in the error.
+    """
+    if uses_file:
+        fd, path = tempfile.mkstemp()
+        try:
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(data)
+            completed = subprocess.run(
+                [token.replace("{path}", path) for token in argv],
+                stdout=subprocess.PIPE if capture_stdout else subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+        finally:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+    else:
+        completed = subprocess.run(
+            argv,
+            input=data,
+            stdout=subprocess.PIPE if capture_stdout else subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+    if completed.returncode != 0:
+        first = completed.stderr[:256] if completed.stderr else b""
+        raise Refusal(
+            LAB_SUBJECT_FAILED,
+            f"subject exited with code {completed.returncode}; first stderr bytes: {first!r}",
+        )
+    return completed.stdout
+
+
 def make_subject_runner(command: str) -> tuple[Callable[[bytes], None], bool]:
     """Build a runner that feeds ``bytes`` to the command; ``(runner, uses_file)``."""
     argv = shlex.split(command)
     uses_file = "{path}" in command
 
     def runner(data: bytes) -> None:
-        if uses_file:
-            fd, path = tempfile.mkstemp()
-            try:
-                with os.fdopen(fd, "wb") as handle:
-                    handle.write(data)
-                subprocess.run(
-                    [token.replace("{path}", path) for token in argv],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    check=False,
-                )
-            finally:
-                try:
-                    os.unlink(path)
-                except OSError:
-                    pass
-        else:
-            subprocess.run(
-                argv,
-                input=data,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                check=False,
-            )
+        _run_subject(argv, data=data, uses_file=uses_file, capture_stdout=False)
 
     return runner, uses_file
+
+
+def verify_subject_output(
+    command: str,
+    length: int,
+    seed: int,
+    expect_stdout: str | Callable[[bytes, bytes], bool] | None,
+) -> None:
+    """Verify the subject's stdout for a representative input of each class.
+
+    Runs outside the timed region, once per input class (fixed = zeros, random =
+    deterministic bytes).  ``expect_stdout`` is either a lowercase hex SHA-256 of
+    the expected stdout, or a predicate ``(input_bytes, stdout_bytes) -> bool``.
+    A mismatch is a refusal; the subject's exit status is also validated here.
+    """
+    if expect_stdout is None:
+        return
+    argv = shlex.split(command)
+    uses_file = "{path}" in command
+    content_rng = random.Random(seed ^ 0x9E3779B97F4A7C15)
+    for cls, data in ((0, bytes(length)), (1, content_rng.randbytes(length))):
+        stdout = _run_subject(argv, data=data, uses_file=uses_file, capture_stdout=True)
+        if callable(expect_stdout):
+            ok = bool(expect_stdout(data, stdout))
+        else:
+            ok = hashlib.sha256(stdout).hexdigest() == expect_stdout
+        if not ok:
+            raise Refusal(
+                LAB_OUTPUT_MISMATCH,
+                f"subject stdout for input class {cls} does not match --expect-stdout",
+            )
 
 
 def run_control(kind: str, samples: int, seed: int, warmup: int) -> dict[int, list[float]]:
@@ -331,6 +424,25 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _write_raw_samples(raw_blocks: dict, path: str) -> None:
+    """Write the untrimmed per-class nanosecond samples to ``path`` (JSON)."""
+    document: dict = {
+        "schema": "openssl-rs.timing-lab.raw/v1",
+        "note": "untrimmed per-class wall-clock samples in nanoseconds; class 0 = fixed, 1 = random",
+    }
+    for label, timings in raw_blocks.items():
+        if timings is None:
+            document[label] = None
+        else:
+            document[label] = {
+                "fixed": timings.get(0, []),
+                "random": timings.get(1, []),
+            }
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")
+
+
 def build_document(
     *,
     command: str | None,
@@ -344,8 +456,10 @@ def build_document(
     min_samples: int,
     cpu_pressure_threshold: float,
     expect_sha256: str | None,
-    pressure: dict | None,
-    mem_available_gib: float | None,
+    expect_stdout: str | Callable[[bytes, bytes], bool] | None = None,
+    raw_out: str | None = None,
+    pressure: dict | None = None,
+    mem_available_gib: float | None = None,
 ) -> dict:
     doc: dict = {
         "schema": SCHEMA,
@@ -395,6 +509,8 @@ def build_document(
         ],
     }
 
+    raw_blocks: dict = {"subject": None}
+
     if command:
         argv = shlex.split(command)
         executable = Path(argv[0])
@@ -404,54 +520,79 @@ def build_document(
                 LAB_DIGEST_MISMATCH,
                 f"subject digest {digest} does not match --expect-sha256 {expect_sha256}",
             )
+        verify_subject_output(command, length, seed, expect_stdout)
         runner, uses_file = make_subject_runner(command)
         timings = measure(runner, length, subject_samples, seed, warmup)
+        raw_blocks["subject"] = timings
         doc["subject"] = {
             "command": command,
             "input_mode": "file" if uses_file else "stdin",
             "input_length_bytes": length,
             "executable_sha256": digest,
             "expect_sha256": expect_sha256,
+            "expect_stdout": (
+                expect_stdout
+                if isinstance(expect_stdout, str)
+                else ("<predicate>" if expect_stdout is not None else None)
+            ),
             "samples_requested": subject_samples,
             "warmup": warmup,
             "seed": seed,
             **summarize(timings, band, min_samples, trim_fraction),
         }
 
+    negative_timings = run_control("negative", control_samples, seed, warmup)
+    positive_timings = run_control("positive", control_samples, seed, warmup)
+    raw_blocks["negative_control"] = negative_timings
+    raw_blocks["positive_control"] = positive_timings
+
     doc["negative_control"] = {
         "description": "in-tool data-dependent loop; iteration count is a function of the input byte",
         "samples_requested": control_samples,
         "warmup": warmup,
         "seed": seed,
-        **summarize(run_control("negative", control_samples, seed, warmup), band, min_samples, trim_fraction),
+        **summarize(negative_timings, band, min_samples, trim_fraction),
     }
     doc["positive_control"] = {
         "description": "in-tool fixed-cost loop; iteration count is independent of the input byte",
         "samples_requested": control_samples,
         "warmup": warmup,
         "seed": seed,
-        **summarize(run_control("positive", control_samples, seed, warmup), band, min_samples, trim_fraction),
+        **summarize(positive_timings, band, min_samples, trim_fraction),
     }
+
+    if raw_out:
+        _write_raw_samples(raw_blocks, raw_out)
     return doc
+
+
+def _fmt_stats(stats: dict | None) -> str:
+    stats = stats or {}
+    return (
+        f"n={stats.get('n')} mean={stats.get('mean_ns', 0.0):.1f}ns "
+        f"var={stats.get('variance_ns2', 0.0):.1f}"
+    )
 
 
 def _render(block: dict | None) -> list[str]:
     if block is None:
         return []
     lines = []
-    classes = block.get("classes", {})
-    fixed = classes.get("fixed", {})
-    random = classes.get("random", {})
+    raw = block.get("raw", {})
+    trimmed = block.get("trimmed", {})
     t = block.get("t")
-    lines.append(f"  verdict={block.get('verdict')}  band={block.get('band')}  t={t if t is None else round(t, 3)}")
+    t_trim = trimmed.get("t")
     lines.append(
-        f"  fixed : n={fixed.get('n')} mean={fixed.get('mean_ns', 0.0):.1f}ns "
-        f"var={fixed.get('variance_ns2', 0.0):.1f}"
+        f"  verdict={block.get('verdict')}  band={block.get('band')}  "
+        f"t_raw={t if t is None else round(t, 3)}"
     )
+    lines.append(f"  raw      fixed : {_fmt_stats(raw.get('fixed'))}")
+    lines.append(f"  raw      random: {_fmt_stats(raw.get('random'))}")
     lines.append(
-        f"  random: n={random.get('n')} mean={random.get('mean_ns', 0.0):.1f}ns "
-        f"var={random.get('variance_ns2', 0.0):.1f}"
+        f"  trimmed  (sensitivity) t={t_trim if t_trim is None else round(t_trim, 3)}"
     )
+    lines.append(f"  trimmed  fixed : {_fmt_stats(trimmed.get('fixed'))}")
+    lines.append(f"  trimmed  random: {_fmt_stats(trimmed.get('random'))}")
     return lines
 
 
@@ -465,9 +606,15 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--warmup", type=int, default=25, help="warmup measurements (discarded)")
     parser.add_argument("--trim", type=float, default=DEFAULT_TRIM, dest="trim_fraction", help="tail fraction to discard per class")
     parser.add_argument("--band", type=float, default=DEFAULT_BAND, help="|t| threshold for the LEAK verdict")
-    parser.add_argument("--min-samples", type=int, default=DEFAULT_MIN_SAMPLES, help="refuse below this many samples per class")
+    parser.add_argument("--min-samples", type=int, default=DEFAULT_MIN_SAMPLES, help="report INCONCLUSIVE below this many samples per class")
     parser.add_argument("--cpu-pressure", type=float, default=DEFAULT_CPU_PRESSURE, help="refuse when some.avg10 exceeds this")
     parser.add_argument("--expect-sha256", default=None, help="expected sha256 of the subject executable")
+    parser.add_argument(
+        "--expect-stdout",
+        default=None,
+        help="expected sha256 of the subject stdout, verified for both input classes outside the timed region",
+    )
+    parser.add_argument("--raw-out", default=None, help="write the untrimmed per-class samples to this JSON path")
     parser.add_argument("--json", default=None, help="write the measurement document to this path ('-' = stdout)")
     args = parser.parse_args(argv)
 
@@ -491,6 +638,8 @@ def main(argv: list[str]) -> int:
             min_samples=args.min_samples,
             cpu_pressure_threshold=args.cpu_pressure,
             expect_sha256=args.expect_sha256,
+            expect_stdout=args.expect_stdout,
+            raw_out=args.raw_out,
             pressure=pressure,
             mem_available_gib=mem_available_gib,
         )

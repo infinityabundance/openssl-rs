@@ -42,7 +42,7 @@
   "min_samples": 30,
   "trim_fraction": 0.1,
   "t": 3.15561802166126,
-  "verdict": "CLEAN",
+  "verdict": "NO_LEAK_DETECTED",
   "classes": {
    "fixed": {
     "n": 394,
@@ -88,7 +88,7 @@
   "min_samples": 30,
   "trim_fraction": 0.1,
   "t": 2.0457867233621845,
-  "verdict": "CLEAN",
+  "verdict": "NO_LEAK_DETECTED",
   "classes": {
    "fixed": {
     "n": 117,
@@ -106,6 +106,7 @@
   "a low |t| is not a proof of constant time",
   "the artefact's machine code is not analysed",
   "the observation is aggregate wall-clock, so cache-set, branch-predictor, speculative and address-level leakage is invisible",
-  "for the subprocess subject, process startup and file I/O are inside the timed region and dilute the operation signal"
+  "for the subprocess subject, process startup and file I/O are inside the timed region and dilute the operation signal",
+  "this record was produced by the pre-fix timing_lab: per-class raw samples were discarded (the measurement-integrity defect), so the raw mean/variance/n figure required by the post-fix schema is absent and the `classes` figures are the post-trim statistics"
  ]
 }

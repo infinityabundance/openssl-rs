@@ -111,7 +111,7 @@ signal.
 | control | verdict | t | band |
 |---|---|---|---|
 | negative (in-tool data-dependent loop) | `LEAK` | −21.84 | 4.5 |
-| positive (in-tool fixed-cost loop) | `CLEAN` | 2.05 | 4.5 |
+| positive (in-tool fixed-cost loop) | `NO_LEAK_DETECTED` | 2.05 | 4.5 |
 
 The detector fires on the data-dependent loop and stays quiet on the fixed-cost
 loop, so the harness discriminates the class it is meant to detect.
@@ -128,7 +128,7 @@ fixed class = all-zero bytes, random class = random bytes. Digest verified first
 | fixed | 394 | 2 321 282 ns | 180 339 249 760 |
 | random | 408 | 2 225 866 ns | 186 274 041 794 |
 
-- **t = 3.16, band = 4.5 → verdict `CLEAN`** (below the band).
+- **t = 3.16, band = 4.5 → verdict `NO_LEAK_DETECTED`** (below the band).
 - 1 000 requested samples, warmup 25, trim 0.1, seed 42, min-samples 30.
 
 This is a *qualified instrument result*, not a constant-time proof: `|t| < band`
@@ -145,3 +145,48 @@ channel below its detection sensitivity.
 - `MemAvailable` ≈ 20.0 GiB.
 
 Machine record: `evidence/frc3/TIMING.json`.
+
+---
+
+## 8. Third slice (2026-11-29): measurement-integrity fix
+
+### 8.1 Defect
+
+The first timing-lab run executed the subject with
+`subprocess.run(..., stdout=DEVNULL, stderr=DEVNULL, check=False)` and never
+validated the return code. A subject that failed on every input (or emitted no
+meaningful output) could therefore have produced a `CLEAN` verdict — a verdict
+about nothing.
+
+### 8.2 Fix
+
+- **Exit-status validation.** Every subject invocation now raises
+  `Refusal(TIMING_LAB_SUBJECT_FAILED)` on a nonzero exit, naming the exit code
+  and the first stderr bytes. A nonzero exit is a refusal of the whole
+  measurement, never a sample.
+- **Output verification.** `--expect-stdout <sha256>` (or a predicate callable
+  in the API) verifies the subject's stdout for a representative input of
+  *both* input classes, outside the timed region. A mismatch is
+  `Refusal(TIMING_LAB_OUTPUT_MISMATCH)`.
+- **Raw-sample retention.** `--raw-out <path>` keeps the untrimmed per-class
+  samples on disk; mean/variance/n are now reported on the raw samples, with the
+  trimmed statistic reported only as a secondary sensitivity figure.
+
+### 8.3 Verdict vocabulary
+
+| verdict | meaning |
+|---|---|
+| `NO_LEAK_DETECTED` | no difference detected by this instrument under this model; **not** a constant-time claim |
+| `LEAK` | `\|t\| >= band` (a detectable difference, not necessarily secret-dependent) |
+| `INCONCLUSIVE` | the measurement ran but too few samples survived per class; distinct from `NO_LEAK_DETECTED` |
+| `REFUSED` | a raised refusal (subject failed, output mismatch, loaded machine, bad trim); no verdict |
+
+### 8.4 Measured subject
+
+The measured subject is **SHA-256 over the released CLI**
+(`artifacts/phase2/openssl dgst -sha256 {path}`), **not P-256 signing** and not
+any secret-key operation. Its output is the digest of public input bytes. This
+neither establishes nor measures constant-time behaviour for P-256 signing or
+any other secret path: a `NO_LEAK_DETECTED` result for this subject is a
+statement about aggregate wall-clock latency of a public-data digest under the
+named model, nothing more.
