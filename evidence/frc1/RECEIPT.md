@@ -227,3 +227,28 @@ sound, but it is not machine-checked at 64 bits.
 What would settle it: a proof assistant with a ring tactic (Isabelle/HOL, Coq,
 Lean), or an SMT encoding of bit-vector ring identities that does not bit-blast
 the multiplication, neither of which is installed.
+
+## The residual connection, decided symbolically (2026-11-28)
+
+CBMC could not settle the identity at 16 or 64 bits, because bit-blasting
+multiplies truth tables rather than expanding a polynomial. The identity is a
+polynomial identity, so `forensics/tools/ring_identity.py` decides it by
+normalising both sides over `Z[m,x]`:
+
+```
+left  normal form: -m^2*x^2 + 2*m*x
+right normal form: -m^2*x^2 + 2*m*x
+```
+
+Equal as polynomials over the integers implies equality in **every commutative
+ring**, including `Z/2^64`, where Rust's `wrapping_mul`, `wrapping_sub` and
+`wrapping_add` are exactly the ring operations. For this class of statement that
+is a complete decision procedure, not sampling: CBMC's 0.52 s `u8` success and
+its timeouts at wider widths are now superseded by a proof at all widths.
+
+**Caveat, stated because it bounds the claim.** The decision procedure covers
+`+`, `-`, `*`, integer constants and the two variables. It refuses division,
+modulus, shifts and comparisons (`RING_OUTSIDE_POLYNOMIAL_CLASS`) rather than
+misreading them. If a property needs carries, truncation to a width, or the
+specific modulus, it is not a pure polynomial identity and must be stated with
+explicit hypotheses before the ring argument applies; this one does not.

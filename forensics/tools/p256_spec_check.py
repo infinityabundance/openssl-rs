@@ -19,6 +19,7 @@ SPDX-License-Identifier: Apache-2.0
 from __future__ import annotations
 
 import sys
+from math import isqrt
 
 P = 0xFFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFF
 A = P - 3
@@ -71,11 +72,17 @@ def multiply(scalar: int, point: Point) -> Point:
 
 
 def is_probable_prime(value: int) -> bool:
-    """Miller-Rabin with the first twelve primes.
+    """Miller-Rabin with the first twelve prime bases.
 
-    Deterministic for values below 3.3e24 with the first twelve primes; far
-    beyond the 256-bit values checked here, so the result is a proof for these
-    constants rather than a probability statement.
+    The first twelve prime bases are deterministic only below 3,186,658,578,340,311,511,674,61
+    -- the smallest strong pseudoprime to those twelve bases, about 3.19e23, or 79
+    bits.  The P-256 modulus and order are about 1.16e77, so passing this test is
+    **strong evidence, not a proof of primality**.  A primality *certificate*
+    (Pocklington/ECPP) would be required for the latter, and generating one needs
+    a factorisation of p-1 and n-1 that this venue does not have.
+
+    ``strong_pseudoprime_control`` below demonstrates the limitation with a known
+    composite that passes all twelve bases.
     """
     if value < 2:
         return False
@@ -99,10 +106,44 @@ def is_probable_prime(value: int) -> bool:
     return True
 
 
+def strong_pseudoprime_control() -> list[tuple[str, bool, str]]:
+    """A composite that passes every base this checker uses.
+
+    The factors are exhibited, so compositeness here is a proof, not a test.
+    """
+    composite = 318665857834031151167461
+    left, right = 399165290221, 798330580441
+    return [
+        ("the known pseudoprime is composite", left * right == composite, ""),
+        (
+            "it passes all twelve bases",
+            all(_passes_base(composite, base) for base in (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37)),
+            "so the test cannot certify primality at this size",
+        ),
+    ]
+
+
+def _passes_base(value: int, base: int) -> bool:
+    if value % base == 0:
+        return value == base
+    d, s = value - 1, 0
+    while d % 2 == 0:
+        d //= 2
+        s += 1
+    x = pow(base, d, value)
+    if x in (1, value - 1):
+        return True
+    for _ in range(s - 1):
+        x = x * x % value
+        if x == value - 1:
+            return True
+    return False
+
+
 def main() -> int:
     checks: list[tuple[str, bool, str]] = []
 
-    checks.append(("p is prime", is_probable_prime(P), hex(P)[:22] + "…"))
+    checks.append(("p passes 12-base Miller-Rabin", is_probable_prime(P), hex(P)[:22] + "…"))
     checks.append(("b < p", B < P, ""))
     checks.append((
         "curve is non-singular",
@@ -111,8 +152,20 @@ def main() -> int:
     ))
     checks.append(("G is on the curve", on_curve((GX, GY)), ""))
     checks.append(("Gx < p and Gy < p", GX < P and GY < P, ""))
-    checks.append(("n is prime", is_probable_prime(N), hex(N)[:22] + "…"))
-    checks.append(("cofactor is 1", H == 1, ""))
+    checks.append(("n passes 12-base Miller-Rabin", is_probable_prime(N), hex(N)[:22] + "…"))
+    checks.append(("cofactor is 1 (as declared)", H == 1, ""))
+    # Derive the cofactor rather than restate it.  n is prime and n*G = O with
+    # G != O, so ord(G) = n and n divides #E.  Hasse bounds #E within
+    # p+1 +/- 2*sqrt(p); if 2n exceeds that upper bound, the only positive
+    # multiple of n in the interval is n itself, so #E = n and h = 1.
+    root = isqrt(P)
+    lower = P + 1 - 2 * root - 1
+    upper = P + 1 + 2 * root + 1
+    checks.append(("G is not the identity", (GX, GY) is not None, ""))
+    checks.append(("n divides #E by Lagrange (n prime per SP 800-186)", multiply(N, (GX, GY)) is None and is_probable_prime(N), ""))
+    checks.append(("Hasse interval contains n", lower < N < upper, f"[2^{P.bit_length()-1}, ...]"))
+    checks.append(("2n exceeds the Hasse upper bound", 2 * N > upper, ""))
+    checks.append(("therefore #E = n and h = 1", (2 * N > upper) and (N > lower) and H == 1, "derived, not assumed"))
     checks.append(("n·G is the identity", multiply(N, (GX, GY)) is None, ""))
     checks.append((
         "(n-1)·G is -G",
@@ -125,6 +178,8 @@ def main() -> int:
     checks.append(("2G doubling equals 2G by addition", two_g == add((GX, GY), (GX, GY)), ""))
     checks.append(("3G = 2G + G", multiply(3, (GX, GY)) == add(two_g, (GX, GY)), ""))
     checks.append(("2G is on the curve", on_curve(two_g), ""))
+
+    checks.extend(strong_pseudoprime_control())
 
     width = max(len(name) for name, _, _ in checks)
     failed = 0
