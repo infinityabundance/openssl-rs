@@ -103,6 +103,7 @@ import math
 import os
 import random
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -514,12 +515,24 @@ def build_document(
     if command:
         argv = shlex.split(command)
         executable = Path(argv[0])
+        if not executable.is_file():
+            resolved = shutil.which(argv[0])
+            executable = Path(resolved) if resolved else executable
         digest = sha256_file(executable) if executable.is_file() else None
-        if expect_sha256 and digest and digest != expect_sha256:
-            raise Refusal(
-                LAB_DIGEST_MISMATCH,
-                f"subject digest {digest} does not match --expect-sha256 {expect_sha256}",
-            )
+        if expect_sha256:
+            # A digestion request that cannot measure the executable must refuse.
+            # Previously a `None` digest slipped past this check, so an expected
+            # digest was silently unenforced whenever the path did not resolve.
+            if digest is None:
+                raise Refusal(
+                    LAB_DIGEST_MISMATCH,
+                    f"cannot measure a digest for {argv[0]!r}; --expect-sha256 is unenforced",
+                )
+            if digest != expect_sha256:
+                raise Refusal(
+                    LAB_DIGEST_MISMATCH,
+                    f"subject digest {digest} does not match --expect-sha256 {expect_sha256}",
+                )
         verify_subject_output(command, length, seed, expect_stdout)
         runner, uses_file = make_subject_runner(command)
         timings = measure(runner, length, subject_samples, seed, warmup)

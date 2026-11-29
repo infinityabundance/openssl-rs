@@ -190,3 +190,26 @@ neither establishes nor measures constant-time behaviour for P-256 signing or
 any other secret path: a `NO_LEAK_DETECTED` result for this subject is a
 statement about aggregate wall-clock latency of a public-data digest under the
 named model, nothing more.
+
+## Remaining integrity gaps (2026-11-28)
+
+**Fixed: the digest bypass.** `if expect_sha256 and digest and ...` let a `None`
+digest — an executable not found at the literal path — pass without enforcing the
+requested digest. The path is now resolved through `PATH` when necessary, and a
+request whose digest cannot be measured is refused rather than ignored.
+
+**Open: output verification is per class, not per operation.** The predicate runs
+on one representative input per class, outside the timed region. Correct
+cryptographic outputs differ between inputs, so a single stdout digest cannot
+cover both classes in general; the callable predicate can, but it is currently
+invoked once per class rather than on every measured sample.
+
+**Open: sample count is not sensitivity.** `INCONCLUSIVE` is decided by a minimum
+sample count, which is necessary but not sufficient: a large sample can still be
+blind to a small effect. A calibrated sensitivity floor (inject a known delay of
+size δ and require detection) is the missing instrument, and it is not
+implemented.
+
+Neither open item changes a verdict already recorded here: the SHA-256 subject
+reported `NO_LEAK_DETECTED` under a wall-clock model, which is all that was
+claimed.
