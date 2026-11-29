@@ -1445,6 +1445,109 @@ mod tests {
         }
     }
 
+    /// MECH-03 D1: the typed sign entry must reproduce the generic Montgomery
+    /// sequence for operands **at or above** the group order.
+    ///
+    /// ECDSA operands are not required to be pre-reduced: the generic sequence's
+    /// Montgomery products reduce every product modulo `n`, and the typed ingress
+    /// reduces each staged operand with `P256Scalar::from_canonical_reduced`. This
+    /// case pins that agreement for `d`, `kinv` and `r` individually in
+    /// `[n, 2^256)`, and for all three together. Each case asserts that at least
+    /// one operand really is `>= n`, so it cannot pass by silently using a
+    /// below-order value.
+    #[test]
+    fn the_typed_scalar_path_matches_the_generic_sequence_at_or_above_the_order() {
+        // `2^256 - 1`, `2^256 - 2` and `2^256 - 3` — all strictly above P-256's
+        // order. `fixed_be`'s top byte is always `seed`, so its 32-byte values
+        // stay below `0x8000…` and therefore below `n`.
+        let max = [0xffu8; 32];
+        let mut max_minus_1 = max;
+        max_minus_1[31] = 0xfe;
+        let mut max_minus_2 = max;
+        max_minus_2[31] = 0xfd;
+        let small_d = fixed_be(0x11, 32);
+        let small_k = fixed_be(0x22, 32);
+        let small_r = fixed_be(0x33, 32);
+        let small_m = fixed_be(0x44, 32);
+
+        // `(d, kinv, r)`; at least one value in every case is `>= n`.
+        let cases: [(&[u8], &[u8], &[u8]); 4] = [
+            (&max_minus_2[..], &small_k[..], &small_r[..]),
+            (&small_d[..], &max_minus_1[..], &small_r[..]),
+            (&small_d[..], &small_k[..], &max[..]),
+            (&max_minus_2[..], &max_minus_1[..], &max[..]),
+        ];
+        // SAFETY: every object is created and released here.
+        unsafe {
+            let group = EC_GROUP_new_by_curve_name(NID_X9_62_prime256v1);
+            assert!(!group.is_null());
+            let order = EC_GROUP_get0_order(group);
+            assert!(!order.is_null());
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+
+            for (case, &(d_bytes, k_bytes, r_bytes)) in cases.iter().enumerate() {
+                let d = fixed_bn(d_bytes);
+                let kinv = fixed_bn(k_bytes);
+                let r = fixed_bn(r_bytes);
+                let m = fixed_bn(&small_m);
+                assert!(!d.is_null() && !kinv.is_null() && !r.is_null() && !m.is_null());
+                assert!(
+                    BN_ucmp(d, order) >= 0 || BN_ucmp(kinv, order) >= 0 || BN_ucmp(r, order) >= 0,
+                    "case {case}: at least one operand must be >= n"
+                );
+                assert_eq!(BN_nnmod(m, m, order, ctx), 1, "case {case}: reduce m");
+
+                // Old path: the exact Montgomery sequence MECH-03 replaces. Its
+                // products reduce each operand modulo `n`, so an operand in
+                // `[n, 2^256)` is in the generic path's domain.
+                let old = BN_new();
+                assert!(!old.is_null());
+                assert_eq!(BN_to_montgomery(old, r, (*group).mont_data, ctx), 1);
+                assert_eq!(
+                    BN_mod_mul_montgomery(old, old, d, (*group).mont_data, ctx),
+                    1
+                );
+                assert!(mod_add_reduced_ct(old, old, m, order), "case {case}: add");
+                assert_eq!(BN_to_montgomery(old, old, (*group).mont_data, ctx), 1);
+                assert_eq!(
+                    BN_mod_mul_montgomery(old, old, kinv, (*group).mont_data, ctx),
+                    1
+                );
+
+                // New path: the typed entry, on the same operands.
+                let new = BN_new();
+                assert!(!new.is_null());
+                let before = crate::ec::p256::fixed_base::probe::sign_count();
+                assert_eq!(
+                    crate::ec::p256::fixed_base::try_sign_scalar(group, new, r, d, kinv, m),
+                    Some(1),
+                    "case {case}: an admitted operand at or above n must still take the typed arm"
+                );
+                assert_eq!(
+                    crate::ec::p256::fixed_base::probe::sign_count(),
+                    before + 1,
+                    "case {case}: the typed arm must have run, not fallen back"
+                );
+                assert_eq!(
+                    BN_ucmp(new, old),
+                    0,
+                    "case {case}: typed s must equal the generic sequence for operands >= n"
+                );
+
+                BN_free(old);
+                BN_free(new);
+                BN_free(d);
+                BN_free(kinv);
+                BN_free(r);
+                BN_free(m);
+            }
+
+            BN_CTX_free(ctx);
+            EC_GROUP_free(group);
+        }
+    }
+
     /// Requirement 3 — the signing scalar arithmetic reduces modulo the group
     /// **order** `n`, never the field prime `p`.
     ///

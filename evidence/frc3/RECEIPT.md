@@ -528,3 +528,165 @@ interchangeable. The dudect raw population is **absent**: the FRC-3 dudect
 harness (`courts/phase18/timing/ecdsa_dudect.c`) computes Welch t-statistics in
 memory and prints only summary stats, so no raw per-measurement samples were
 persisted in `evidence/` or `/tmp` (recorded in the raw manifest).
+
+## MECH-03 (`9402e2ce`) — post-review corrections (2026-11-29)
+
+Subject `9402e2ce` *“FRC-3 MECH-03: sign inside the typed scalar domain
+(PARTIAL)”*, parent `461474b0`; source files `src/ec/ecdsa_ossl.rs`,
+`src/ec/p256/fixed_base.rs`. This section records the independent adversarial
+review `REVIEW-mech03.md` and the corrections made in response to its D1–D4
+findings. The corrections are on top of `staging` `66b672ad` (the review commit)
+and are uncommitted when this section is written; the orchestrator binds them to
+the landing commit.
+
+**Who reviewed what.** The review was performed by an independent adversarial
+reviewer (§15) who is not the author of `9402e2ce`. The reviewer re-ran the
+gate, audited the typed arm, the generic fallback, `import_scalar`, the
+secret lifetime and the source ABI surface, and performed one recorded,
+reverted mutation experiment. The two tests added for D1 are authored by the
+conversion subagent; `REVIEW-mech03.md` and the source diff are the evidence,
+and the reviewer remains the independent adjudicator of the D1 closure (the
+author of a safety claim is not its sole authority, §15).
+
+### Review verdicts folded into this receipt
+
+| # | Item | Reviewer verdict |
+|---|------|------------------|
+| 1 | Gate re-run; counts; test-population integrity; non-vacuity of +4 | **CONFIRMED** |
+| 2 | `the_scalar_arithmetic_…` fails if the moduli are swapped | **CONFIRMED** (demonstrated by mutation) |
+| 3 | Fallback is behaviourally identical to the parent | **CONFIRMED** (token-identical body; read-only `None` path; fallback exercised by P-384/P-521 sign tests) |
+| 4 | `import_scalar` correctness for the six operand shapes; secret-length bound | **CONFIRMED** for correctness/safety; bounds test exists; two shapes untested (**D1**) |
+| 5 | Soundness of the typed arm / `admits` / write-back | **CONFIRMED** |
+| 6 | Zeroization on success, error, `None` and write-failure paths | **CONFIRMED** at owner granularity; single-limb kernel temporaries pre-existing and unwiped (**D6**) |
+| 7 | No ABI drift | **CONFIRMED** for the source surface; emitted `.dynsym` not rebuilt |
+| 8 | Timing of `try_sign_scalar` / `invert` | **UNDETERMINED** as a constant-time claim (none is made) |
+
+### D1 — typed-entry coverage (MODERATE) — closed
+
+Two `#[test]` functions added (neither ignored):
+
+1. `ec::ecdsa_ossl::tests::the_typed_scalar_path_matches_the_generic_sequence_at_or_above_the_order`
+   exercises `d`, `kinv` and `r` in `[n, 2^256)` — each individually and all
+   three together — through `try_sign_scalar`, and compares the result with the
+   generic Montgomery sequence. It asserts that at least one operand really is
+   `>= n` (so the case cannot silently use a below-order value), that the typed
+   arm returns `Some(1)` and advances `probe::sign_count()`, and that the typed
+   `s` equals the generic `s`.
+   *What makes it fail:* refusing an operand `>= n` in `import_scalar` (the
+   regression this test exists to catch) makes the `Some(1)` assertion fail; a
+   `from_canonical_reduced` that stops reducing makes the equality assertion
+   fail; byte patterns below `n` trip the precondition assertion.
+   **Demonstrated (targeted):** temporarily adding
+   `if ct_ge(ordinary.limbs(), &ORDER_MODULUS) != 0 { return None; }` to
+   `import_scalar` failed this test at
+   `case 0: an admitted operand at or above n must still take the typed arm`
+   (`left: None  right: Some(1)`), while the pre-existing
+   `the_typed_scalar_path_matches_the_generic_montgomery_sequence` (all
+   operands `< n`) still passed. **Demonstrated (general):** replacing
+   `Self::KERNEL.from_limbs(...)` with a plain `copy_from_slice` in
+   `src/ec/p256.rs` failed the equality assertion (`left: 1  right: 0`). Both
+   mutations were reverted; `git diff -- src/ec/p256.rs` is empty and the batch
+   diff contains only the intended test and D3 changes.
+2. `ec::p256::fixed_base::tests::an_admitted_group_refuses_negative_and_wide_scalar_operands`
+   holds the P-256 group **admitted** and varies one operand position
+   (`r`, `d`, `kinv`, `m`) at a time to a negative value (`neg = 1`) or a
+   five-limb value. It asserts `try_sign_scalar` returns `None`, the typed probe
+   does not advance, and `s_out` is byte-identical to its previous magnitude.
+   *What makes it fail:* deleting the `value.neg != 0` refusal stages the
+   negative magnitude and returns `Some(1)`; deleting the `src.len() > LIMBS`
+   refusal silently truncates a five-limb operand and returns `Some(1)`; writing
+   `s_out` on refusal breaks the unchanged-output assertion. Each of these would
+   fail the `assert_eq!(…, None)` or the `out.d` assertion.
+
+### D2 — receipt accuracy (LOW) — corrected
+
+The `9402e2ce` commit message says “New tests include … and
+`secret_storage_is_cleansed_on_every_exit`.” That is **incorrect** and this
+section supersedes it:
+
+- `secret_storage_is_cleansed_on_every_exit` is **pre-existing**
+  (`src/ec/p256/tests.rs:647`), is not path-specific (it tests `SecretLimbs4`
+  generically, not `try_sign_scalar`’s exits), and `src/ec/p256/tests.rs` is
+  unchanged by `9402e2ce` (absent from `git diff 461474b0..9402e2ce --stat`).
+- The “refusal assertions for modified generator, foreign method and other
+  curve” are **one added assertion inside the pre-existing `refusal_case`
+  helper**, invoked by four pre-existing tests; they are not a new test.
+
+The actual `#[test]` functions added by `9402e2ce` (source diff and test-name
+set) are:
+
+1. `the_typed_scalar_path_matches_the_generic_montgomery_sequence`
+2. `a_one_limb_perturbation_changes_the_reference`
+3. `the_scalar_arithmetic_reduces_mod_order_not_the_field_prime`
+4. `the_sign_entry_routes_the_standard_group_through_the_typed_arm`
+
+This follow-up adds the two D1 tests above, so relative to `461474b0` the suite
+grows by **six** test functions, not four. `#[ignore]` is unchanged at 56 and no
+test was removed.
+
+### D3 — 32-bit mask truncation (LOW) — fixed
+
+`import_scalar` previously wrote `constant_time_lt_s(i, n) as Limb`. On a
+32-bit target the all-ones `usize` mask widened to `0x0000_0000_FFFF_FFFF`,
+zeroing the high half of every 64-bit limb. It now derives the mask
+width-explicitly:
+
+```rust
+let present: Limb = Limb::MIN.wrapping_sub((constant_time_lt_s(i, n) & 1) as Limb);
+```
+
+The value is unchanged on the sealed 64-bit platform and is a full `Limb` mask
+on a 32-bit one. `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D
+warnings` and the full library suite are green (counts below).
+
+### D4 — allocation-failure divergence (LOW) — recorded as deliberate
+
+- **Divergence class:** allocation-failure / error-path behaviour, observable
+  only under memory exhaustion (environmental/implementation delta, §17). It is
+  not a memory-safety defect and does not change a successful signature.
+- **Delta:** the typed arm performs exactly one allocation — the output
+  write-back (`declassify_coordinate` → `store_coordinate` →
+  `reserve_cleansed`) — and reports its failure as `ECDSA_OSSL_362`. The parent
+  generic sequence allocates at several points (`362`, `366`, `375`). Under OOM
+  the typed arm can (a) report `362` where the parent would have reported `366`
+  or `375`, and (b) **succeed where the parent would have failed**, because it
+  allocates once at the output boundary instead of in the middle of the
+  sequence.
+- **Consequence:** with available memory, successful `s` values are identical
+  (the equivalence tests prove this). The divergence is confined to failure
+  coordinates and to success under a parent-side mid-sequence allocation
+  failure. Callers must not rely on the parent’s intermediate failure
+  coordinate under exhaustion.
+- **Rationale:** a single allocation at the output boundary is what makes the
+  write-back atomic — a failed reservation leaves `s` unchanged and a partial
+  write is unreachable. Consolidating mid-sequence allocations into the final
+  write is intrinsic to the typed arm, and `362` is deliberately the parent’s
+  first allocation-failure coordinate.
+- **Status:** recorded, not silent. Allocation-failure injection is `NOT_RUN`
+  at this level; it is a BOUNDARY/SEAL item.
+
+### Items still `UNDETERMINED`
+
+| Item | Why |
+|------|-----|
+| Timing / constant-time of `try_sign_scalar` and `invert` | No constant-time claim is made; the ingress still branches on a secret-derived length (D5), and the optimiser’s lowering of the source constructs was not measured. A zero top-frame count is not evidence of constant time (§8, §11). |
+| Shipped `.dynsym` / version nodes | The no-ABI-drift check covers the **source** symbol/layout surface only; no release rebuild and `dynsym` diff was performed (SEAL-level). |
+| Release control liveness | The two `#[inline(never)]` arms are a genuine fix to a dead control, but the release-profile taint profiles were not re-run by the reviewer. |
+| Underlying valgrind/ctgrind populations | Internal consistency of the committed JSON/XML was checked; the valgrind runs themselves were not independently re-executed. |
+
+### Gate for this correction (2026-11-29)
+
+Court `openssl-rs-court` (cap 4 GiB, `memory.max = 4294967296`; `memory.events`
+`oom=2, oom_kill=2` unchanged before and after), host `available` 22–24 GiB;
+`CARGO_BUILD_JOBS=4`, one heavy command at a time.
+
+| Command | Result |
+|---|---|
+| `cargo fmt --all -- --check` | pass, no output |
+| `cargo clippy --all-targets -- -D warnings` | pass (`Finished dev profile … in 21.66s`) |
+| `cargo test --lib -- --test-threads=4 ec::` | **119 passed; 0 failed; 1 ignored** (pre-existing `adv_probe`) |
+| `cargo test --lib -- --test-threads=4` | **2616 passed; 0 failed; 56 ignored** (`finished in 159.37s`) |
+
+The two new tests each passed when run by name before and after the mutation
+experiment. The full-suite count is 2614 + 2; no test was removed and the
+`#[ignore]` population is unchanged.

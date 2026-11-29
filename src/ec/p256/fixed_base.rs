@@ -774,7 +774,10 @@ unsafe fn import_scalar(bn: *const BigNum) -> Option<P256Scalar> {
     // Secret-bearing staging: `SecretLimbs4`'s `Drop` wipes every path.
     let mut ordinary = SecretLimbs4::zero();
     for (i, dst) in ordinary.limbs_mut().iter_mut().enumerate() {
-        let present = constant_time_lt_s(i, n) as Limb;
+        // The helper returns a `usize` mask; take its low bit and widen it to a
+        // full `Limb` mask. Widening the all-ones `usize` directly would zero the
+        // high half of every limb on a 32-bit target.
+        let present: Limb = Limb::MIN.wrapping_sub((constant_time_lt_s(i, n) & 1) as Limb);
         let limb = src.get(i).copied().unwrap_or(0);
         *dst = limb & present;
     }
@@ -1247,6 +1250,67 @@ mod tests {
             assert!(!group.is_null());
             refusal_case(group);
             EC_GROUP_free(group);
+        }
+    }
+
+    /// MECH-03 D1: on an **admitted** group, a scalar operand that is negative or
+    /// wider than [`LIMBS`] must be refused before anything is staged or written.
+    ///
+    /// The pre-existing refusal tests only exercise non-admitted groups, where
+    /// `admits` short-circuits before the operand checks. This case holds the
+    /// group admitted and varies one operand position at a time, so the `neg` and
+    /// `len > LIMBS` branches in [`import_scalar`] are the reason for each `None`.
+    /// It also confirms the refusal is side-effect-free: the probe does not
+    /// advance and `s_out` keeps its previous magnitude.
+    #[test]
+    fn an_admitted_group_refuses_negative_and_wide_scalar_operands() {
+        // SAFETY: all objects live for the test and are released here.
+        unsafe {
+            let c = Ctx::new();
+            assert!(admits(c.group), "the standard group must be admitted");
+
+            let valid = bn(vec![0x1234_5678_9abc_def0, 0x0fed_cba9_8765_4321]);
+            let mut negative = bn(vec![0x1234_5678_9abc_def0]);
+            negative.neg = 1;
+            let wide = bn(vec![1, 2, 3, 4, 5]);
+            assert_eq!(negative.neg, 1, "the operand must be negative");
+            assert_eq!(
+                wide.d.len(),
+                LIMBS + 1,
+                "the operand must be wider than LIMBS"
+            );
+
+            // One operand position (`r`, `d`, `kinv`, `m`) at a time.
+            for position in 0..4 {
+                for (label, bad) in [("negative", &negative), ("wide", &wide)] {
+                    let mut operands: [&BigNum; 4] = [&valid, &valid, &valid, &valid];
+                    operands[position] = bad;
+                    let mut out = bn(vec![0xdead_beef]);
+                    let before = probe::sign_count();
+                    assert_eq!(
+                        try_sign_scalar(
+                            c.group,
+                            &mut out,
+                            operands[0],
+                            operands[1],
+                            operands[2],
+                            operands[3],
+                        ),
+                        None,
+                        "position {position}: a {label} operand must be refused on an admitted group"
+                    );
+                    assert_eq!(
+                        probe::sign_count(),
+                        before,
+                        "position {position}: the typed arm must not run for a {label} operand"
+                    );
+                    assert_eq!(
+                        out.d,
+                        vec![0xdead_beef],
+                        "position {position}: a refused operand must leave s_out unchanged"
+                    );
+                }
+            }
         }
     }
 
