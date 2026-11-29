@@ -213,3 +213,132 @@ implemented.
 Neither open item changes a verdict already recorded here: the SHA-256 subject
 reported `NO_LEAK_DETECTED` under a wall-clock model, which is all that was
 claimed.
+
+---
+
+## Real instruments (2026-11-28)
+
+`valgrind` is present; `ctgrind` and `dudect` are **not** standalone binaries.
+This project's established meaning for both (per
+`courts/phase18/timing/README.md`) is: **ctgrind = stock Valgrind + the
+`VALGRIND_MAKE_MEM_UNDEFINED` client request**, and **dudect = the vendored
+`dudect.h`** single header. Both were therefore exercised as C harnesses linking
+the shipped DSO, exactly as the phase-18 timing court does. The result is a
+**real finding, not a clean pass**: both instruments detect a message-dependent
+timing channel in the P-256 ECDSA signing path.
+
+### 9.1 Tool versions and paths
+
+| tool | version / identity | path |
+|---|---|---|
+| valgrind | `valgrind-3.25.1` | `/usr/bin/valgrind` |
+| valgrind client-request headers | `VALGRIND_MAKE_MEM_UNDEFINED`/`_DEFINED` present | `/usr/include/valgrind/memcheck.h` (L120/L127) |
+| ctgrind | no binary, no `ctgrind.h`; technique = stock memcheck + client request | harness `courts/phase18/timing/ecdsa_ct.c` (new); binary `/tmp/ecdsa_ct` sha256 `450efb247101c6668044295288ae1d41089be5088b2ae9d577b5630ea542c32b` |
+| dudect | vendored `dudect.h`, commit `dc269651fb2567e46755cfb2a13d3875592968b5` (matches the `git ls-remote` HEAD at measurement time) | `courts/phase18/timing/third_party/dudect/dudect.h`; harness `courts/phase18/timing/ecdsa_dudect.c` (new); binary `/tmp/ecdsa_dudect` sha256 `7c9ccd1ed02e46b5e311f817beee263047c6d2b76f281f001cf02be61007e767` |
+
+Network was available (a `git ls-remote https://github.com/oreparaz/dudect.git`
+returned `dc269651… HEAD`), but no clone/build was needed: the vendored
+`dudect.h` is already tracked in-tree at exactly that commit.
+
+### 9.2 Artefact identity
+
+- `sha256(artifacts/phase2/install/lib/libcrypto.so.3)` =
+  `6188dbdcdcb6d6883a258d53347a9615ca37954d15e808f00cdc5a11269dad52` (the FRC-3
+  target digest).
+- `sha256(artifacts/phase2/openssl)` =
+  `0f9acc5caecbb56df3dd9934bbe8ce75d426b8af76aa2f8dc522d946ea7bc050`.
+- Both harnesses link `libcrypto.so.3` from the shipped tree
+  (`-Wl,-rpath,…/artifacts/phase2/install/lib`); `ldd` confirms the only
+  `libcrypto.so.3` is the shipped one.
+
+### 9.3 Leakage model (named)
+
+| axis | value |
+|---|---|
+| secret (tainted) | the 32-byte **message digest** passed to `ECDSA_do_sign` (class 0 = `0x00…`, class 1 = `0xff…`); marked undefined with one client request, `ecdsa_ct.c:97` |
+| fixed | the P-256 **private key** (deterministic `{1..32}`) and its precomputed public key — **not** tainted |
+| observed (ctgrind) | conditional jumps / moves that depend on the tainted bytes |
+| observed (dudect) | per-operation `rdtsc` cycle count (dudect's `cpucycles`), Welch t-test across the two classes |
+| in scope | secret-dependent control flow (ctgrind) and aggregate latency difference (dudect) |
+| out of scope | cache sets / cache-line addresses, branch-predictor state, speculative execution, the compiled machine code (not analysed), power/EM, OS scheduling |
+| **not tainted (residual)** | the ECDSA **nonce k** (RNG-derived via `ossl_bn_gen_dsa_nonce_fixed_top`) and the **private key d** — the actual per-signature/long-term secrets |
+
+A branch on the message is **not**, by itself, a nonce/private-key leak: in the
+standard ECDSA threat model the message digest is public. The finding below is
+that the sign path's control flow depends on the message bits (and that the
+difference is large enough to be statistically detected); it does **not**
+demonstrate that the nonce or the private key leaks, because neither was tainted.
+
+### 9.4 Commands (exact)
+
+```sh
+cc -O1 -g -I/usr/include/valgrind -Iartifacts/phase2/install/include \
+   courts/phase18/timing/ecdsa_ct.c -L artifacts/phase2/install/lib -lcrypto \
+   -Wl,-rpath,$PWD/artifacts/phase2/install/lib -o /tmp/ecdsa_ct
+cc -O2 -g -Iartifacts/phase2/install/include -Icourts/phase18/timing \
+   courts/phase18/timing/ecdsa_dudect.c -L artifacts/phase2/install/lib \
+   -lcrypto -lm -Wl,-rpath,$PWD/artifacts/phase2/install/lib -o /tmp/ecdsa_dudect
+
+LD_LIBRARY_PATH=$PWD/artifacts/phase2/install/lib \
+  valgrind --tool=memcheck --error-exitcode=99 --leak-check=no --num-callers=24 \
+  --log-file=/tmp/ecdsa_ct_ecdsa.log /tmp/ecdsa_ct ecdsa
+# controls:
+LD_LIBRARY_PATH=$PWD/artifacts/phase2/install/lib \
+  valgrind --tool=memcheck --error-exitcode=99 --leak-check=no \
+  --log-file=/tmp/ecdsa_ct_cmpcmp.log /tmp/ecdsa_ct cmpcmp
+LD_LIBRARY_PATH=$PWD/artifacts/phase2/install/lib \
+  valgrind --tool=memcheck --error-exitcode=99 --leak-check=no \
+  --log-file=/tmp/ecdsa_ct_cmpnaive.log /tmp/ecdsa_ct cmpnaive
+
+taskset -c 1 env LD_LIBRARY_PATH=$PWD/artifacts/phase2/install/lib \
+  /tmp/ecdsa_dudect ecdsa        # 3 × 20 000 = 60 000 measurements
+# controls: /tmp/ecdsa_dudect cmpcmp ; /tmp/ecdsa_dudect cmpnaive
+```
+
+### 9.5 ctgrind result — **LEAK DETECTED**
+
+`ecdsa` (message tainted), valgrind exit `99`:
+
+- **`Conditional jump or move depends on uninitialised value(s)` × 114**
+- `Use of uninitialised value` × 4
+- `ERROR SUMMARY: 124 errors from 118 contexts (suppressed: 0 from 0)`
+
+Concentrated in the variable-time BN path, reached from
+`ossl_ecdsa_simple_sign_sig` / `ecdsa_sign_setup` (and from
+`openssl_rs::bn::bignum::from_bytes` → `BN_bin2bn` on the digest):
+`BN_nnmod`, `BN_mod_mul_montgomery`, `BN_to_montgomery`, `BN_ucmp`,
+`openssl_rs::bn::limbs::divide_fallible`,
+`openssl_rs::ec::smpl::ossl_ec_GFp_simple_is_at_infinity`,
+`EC_POINT_get_affine_coordinates`. These are the same `BN_FLG_CONSTTIME`-ungated
+variable-time kernels the phase-18 BN court already separated out.
+
+Controls: `cmpcmp` (CRYPTO_memcmp) → **0** errors, exit 0 (must not fire);
+`cmpnaive` (early-exit comparator) → `ERROR SUMMARY: 4096 errors from 1
+contexts`, exit 99 (must fire). The instrument discriminates.
+
+### 9.6 dudect result — **LEAK DETECTED**
+
+`ecdsa`, pinned core 1, 3 × 20 000 = 60 000 measurements, 0 sign failures:
+
+- batch 1: `max t: +2.95, max tau: 2.09e-02 … maybe constant time`
+- batch 2: `max t: +23.03, max tau: 1.62e-01, (5/tau)^2: 9.55e+02. Probably not constant time.`
+- `dudect.done … state=0` (`DUDECT_LEAKAGE_FOUND`), exit 0.
+
+Controls: `cmpcmp` → `max t +2.90`, state 1 (no leak, must not fire);
+`cmpnaive` → `max t +214062.68`, state 0 (leak, must fire).
+
+### 9.7 Verdict
+
+`LEAK_DETECTED` by both instruments, consistently. The P-256 ECDSA signing path
+through the shipped DSO (`6188dbdc…`) is **not** constant-time with respect to
+the message digest: ctgrind reports 114 conditional branches on the tainted
+message, and dudect detects a statistically significant timing difference
+(`max |t| = 23.03`). This contradicts the relational property FRC-3 exists to
+establish, so FRC-3 remains **PARTIAL**, not DONE.
+
+**Not established, and named:** the strongest claim available is “a leak was
+detected by ctgrind and dudect under the stated model” — it is **not** a claim
+about the nonce k or the private key d (neither was tainted), and it is **not**
+a constant-time result for any other secret. The channels NOT covered remain:
+cache sets, branch-predictor state, speculation, the specific machine code, and
+power/EM.
