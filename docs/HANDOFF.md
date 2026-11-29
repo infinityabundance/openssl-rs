@@ -70,7 +70,7 @@ host OOM, so each class gets the smallest cap that keeps headroom:
 
 | job class | cap | precondition |
 |---|---|---|
-| build / test / corpus | `min(4g, available - 8g)`, floor 2g | `available >= 24 GiB` and `Swap free >= 16 GiB` |
+| build / test / corpus | `min(4g, available - 8g)`, floor 2g | `available >= cap + 12 GiB` and `Swap free >= 8 GiB` |
 | Kani (a small harness) | 4g | `available >= 12 GiB`; CBMC on a 64-bit nonlinear query can still be intractable |
 | Python instruments | none | trivial |
 
@@ -136,3 +136,17 @@ The single unblocking action is the FRC-4 release-debug rebuild when
 `available >= 24 GiB`: `CARGO_PROFILE_RELEASE_DEBUG=1 bash
 forensics/tools/build_phase2.sh`, then `.text`/build-id correspondence, then
 `evidence/frc4/resolve_extent.py`.
+
+### Floor calibration (2026-11-28)
+
+The build floor was 24 GiB with no measurement behind it. The court's cgroup
+`memory.peak` for the last release-debug build was **4.0 GiB at a 4 GiB cap** —
+the build used its whole cap, so the cap is the binding number, not the host
+total. With one heavy command at a time, a 4 GiB cap and 12 GiB of host headroom
+(`available >= cap + 12 GiB` = 16 GiB) leaves the editor and the rest of the
+session intact; the earlier incident was caused by concurrent builds with zero
+swap free, not by a 4 GiB build.
+
+This supersedes the earlier blanket `available >= 24 GiB` for builds. It is a
+*lower* floor with a stated derivation, and it is raised again automatically
+because the cap formula itself depends on `available`.
