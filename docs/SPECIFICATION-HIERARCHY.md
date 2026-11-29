@@ -202,7 +202,7 @@ the refinement argument that link requires.
 ## 3. Tool admission
 
 `forensics/frc/TOOLS.json` declares the pinned toolchain (`1.98.1`, from
-`rust-toolchain.toml`) and **15 candidate tools or mechanisms**. Admission
+`rust-toolchain.toml`) and **25 candidate tools or mechanisms**. Admission
 requires a pinned version and digest, the theorem class the tool is entitled to
 establish, its TCB, a positive control, a negative control, and the rustc/target
 compatibility it actually supports. A tool is admitted for the theorem class its
@@ -227,8 +227,18 @@ pinned build or the shipped DSO.
 | `Translation validation` | machine-code proof | `REFUSED` | no implementation selected; not tested |
 | `Candle` | independent kernel checking | `REFUSED` | not installed, not tested |
 | `Proof-trace checkers` | independent kernel checking | `REFUSED` | not installed, not tested |
+| `Crucible` | machine-code proof (LLVM symbolic execution; SAW's engine) | `REFUSED` | not installed, not tested |
+| `HOL4` | machine-code proof | `REFUSED` | not installed, not tested |
+| `Hax` | Rust source verification (extraction to F*/Coq/Lean) | `REFUSED` | not installed, not tested |
+| `F*` | cryptographic specification and symbolic equivalence | `REFUSED` | not installed, not tested |
+| `RefinedC` | C source verification (not a Rust instrument) | `REFUSED` | not installed, not tested |
+| `BAP` | machine-code analysis | `REFUSED` | not installed, not tested |
+| `radare2` | machine-code disassembly | `REFUSED` | not installed, not tested |
+| `Ghidra` | machine-code decompilation | `REFUSED` | not installed, not tested |
+| `objdump` | machine-code disassembly | `REFUSED` | present; a disassembler, not a prover |
+| `llvm-mca` | machine-code performance analysis | `REFUSED` | present; a timing analyzer, not a prover |
 
-**1 admitted, 14 refused.** Kani is admitted; z3 is the one refusal that rests
+**1 admitted, 24 refused.** Kani is admitted; z3 is the one refusal that rests
 on a recorded observation (`RECORDED_BY_THIS_PROJECT`):
 
 * `Kani` 0.68.0 with CBMC 6.11.0 is **admitted** in standalone mode for
@@ -242,7 +252,7 @@ on a recorded observation (`RECORDED_BY_THIS_PROJECT`):
 * `z3` 4.8.12 was installed, its digest is recorded in the same receipt, and it
   was admitted for nothing because it has no Rust front-end.
 
-The other thirteen refusals are **denial by default**: the tool was not
+The other twenty-three refusals are **denial by default**: the tool was not
 installed and no admission test was run, so nothing about it was measured. A
 tool that was not tested is not admitted. Its row records the theorem class it
 would be entitled to establish, the reason it is refused, and the settling

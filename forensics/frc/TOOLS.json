@@ -362,6 +362,196 @@
         "state": "UNVERIFIED",
         "witness": "docs/FORMAL-REFINEMENT-CERTIFICATION.md"
       }
+    },
+    {
+      "admission": "REFUSED",
+      "digests": [],
+      "name": "Crucible",
+      "negative_control": null,
+      "pinned_version": null,
+      "positive_control": null,
+      "purpose": "machine-code proof (LLVM symbolic execution; SAW's verification engine)",
+      "refusal_reason": "not installed on this venue (`command -v crucible` exit 1, 2026-11-28) and no admission test was run, so nothing about it was measured; denial by default",
+      "source": "docs/FORMAL-REFINEMENT-CERTIFICATION.md",
+      "supported_rustc": null,
+      "tcb": [],
+      "theorem_class": "symbolic execution of LLVM bitcode to establish equivalence or refinement; a result is about the lifted model, not the deployed bytes",
+      "verification": {
+        "settling_method": "Install the tool at a pinned version, record its digest and TCB, and run a positive control (a true refinement it proves) and a negative control (a false near-miss it refuses) against the exact artefact in the court.",
+        "state": "UNVERIFIED",
+        "witness": "docs/FORMAL-REFINEMENT-CERTIFICATION.md"
+      }
+    },
+    {
+      "admission": "REFUSED",
+      "digests": [],
+      "name": "HOL4",
+      "negative_control": null,
+      "pinned_version": null,
+      "positive_control": null,
+      "purpose": "machine-code proof",
+      "refusal_reason": "not installed on this venue (`command -v hol4` exit 1, 2026-11-28) and no admission test was run, so nothing about it was measured; denial by default",
+      "source": "docs/FORMAL-REFINEMENT-CERTIFICATION.md",
+      "supported_rustc": null,
+      "tcb": [],
+      "theorem_class": "higher-order logic with a small LCF kernel; a proof is about the formalised model, not the hardware",
+      "verification": {
+        "settling_method": "Install the tool at a pinned version, record its digest and TCB, and run a positive control (a true instruction-sequence theorem it proves) and a negative control (a false near-miss it refuses) against the exact artefact in the court.",
+        "state": "UNVERIFIED",
+        "witness": "docs/FORMAL-REFINEMENT-CERTIFICATION.md"
+      }
+    },
+    {
+      "admission": "REFUSED",
+      "digests": [],
+      "name": "Hax",
+      "negative_control": null,
+      "pinned_version": null,
+      "positive_control": null,
+      "purpose": "Rust source verification (extraction to F*/Coq/Lean)",
+      "refusal_reason": "not installed on this venue (`command -v hax` exit 1, 2026-11-28) and no admission test was run, so nothing about it was measured; denial by default",
+      "source": "docs/FORMAL-REFINEMENT-CERTIFICATION.md",
+      "supported_rustc": null,
+      "tcb": [],
+      "theorem_class": "translation of Rust source into a proof assistant's model; a proof is about the extracted model, not the deployed bytes",
+      "verification": {
+        "settling_method": "Install the tool at a pinned version, record its digest and TCB, read its supported rustc range, and run a positive control (a true theorem it proves) and a negative control (a false near-miss it refuses) against the pinned 1.98.1 in the court.",
+        "state": "UNVERIFIED",
+        "witness": "docs/FORMAL-REFINEMENT-CERTIFICATION.md"
+      }
+    },
+    {
+      "admission": "REFUSED",
+      "digests": [],
+      "name": "F*",
+      "negative_control": null,
+      "pinned_version": null,
+      "positive_control": null,
+      "purpose": "cryptographic specification and symbolic equivalence",
+      "refusal_reason": "not installed on this venue (`command -v fstar` exit 1, 2026-11-28) and no admission test was run, so nothing about it was measured; denial by default",
+      "source": "docs/FORMAL-REFINEMENT-CERTIFICATION.md",
+      "supported_rustc": null,
+      "tcb": [],
+      "theorem_class": "dependent type theory with SMT automation; a proof is about the F* model, not the deployed bytes",
+      "verification": {
+        "settling_method": "Install the tool at a pinned version, record its digest and TCB, and run a positive control (a true theorem it proves) and a negative control (a false near-miss it refuses) in the court.",
+        "state": "UNVERIFIED",
+        "witness": "docs/FORMAL-REFINEMENT-CERTIFICATION.md"
+      }
+    },
+    {
+      "admission": "REFUSED",
+      "digests": [],
+      "name": "RefinedC",
+      "negative_control": null,
+      "pinned_version": null,
+      "positive_control": null,
+      "purpose": "C source verification (refinement typing; not a Rust instrument)",
+      "refusal_reason": "not installed on this venue (`command -v refinedc` exit 1, 2026-11-28) and no admission test was run, so nothing about it was measured; denial by default",
+      "source": "docs/FORMAL-REFINEMENT-CERTIFICATION.md",
+      "supported_rustc": null,
+      "tcb": [],
+      "theorem_class": "refinement typing of C source against annotated specifications; it has no Rust front-end, so it establishes nothing about the crate",
+      "verification": {
+        "settling_method": "Install the tool at a pinned version, record its digest and TCB, and run a positive and a negative control against a C boundary, not against Rust; it is not a candidate for Rust admission.",
+        "state": "UNVERIFIED",
+        "witness": "docs/FORMAL-REFINEMENT-CERTIFICATION.md"
+      }
+    },
+    {
+      "admission": "REFUSED",
+      "digests": [],
+      "name": "BAP",
+      "negative_control": null,
+      "pinned_version": null,
+      "positive_control": null,
+      "purpose": "machine-code analysis",
+      "refusal_reason": "not installed on this venue (`command -v bap` exit 1, 2026-11-28) and no admission test was run, so nothing about it was measured; denial by default",
+      "source": "docs/FORMAL-REFINEMENT-CERTIFICATION.md",
+      "supported_rustc": null,
+      "tcb": [],
+      "theorem_class": "binary lifting and analysis; it establishes structure and disassembly, not source-to-binary refinement",
+      "verification": {
+        "settling_method": "Install the tool at a pinned version, record its digest and TCB, and run a positive and a negative control; it is an analysis aid, not a refinement prover, so it cannot discharge FRC-4 by itself.",
+        "state": "UNVERIFIED",
+        "witness": "docs/FORMAL-REFINEMENT-CERTIFICATION.md"
+      }
+    },
+    {
+      "admission": "REFUSED",
+      "digests": [],
+      "name": "radare2",
+      "negative_control": null,
+      "pinned_version": null,
+      "positive_control": null,
+      "purpose": "machine-code disassembly",
+      "refusal_reason": "not installed on this venue (`command -v radare2` exit 1, 2026-11-28) and no admission test was run, so nothing about it was measured; denial by default",
+      "source": "docs/FORMAL-REFINEMENT-CERTIFICATION.md",
+      "supported_rustc": null,
+      "tcb": [],
+      "theorem_class": "disassembly and binary analysis; it establishes object-code identity and extent, never refinement",
+      "verification": {
+        "settling_method": "Install the tool at a pinned version and record its digest; it is a disassembler, not a proof tool, so it cannot discharge FRC-4 by itself.",
+        "state": "UNVERIFIED",
+        "witness": "docs/FORMAL-REFINEMENT-CERTIFICATION.md"
+      }
+    },
+    {
+      "admission": "REFUSED",
+      "digests": [],
+      "name": "Ghidra",
+      "negative_control": null,
+      "pinned_version": null,
+      "positive_control": null,
+      "purpose": "machine-code decompilation",
+      "refusal_reason": "not installed on this venue (`command -v ghidra` exit 1, 2026-11-28) and no admission test was run, so nothing about it was measured; denial by default",
+      "source": "docs/FORMAL-REFINEMENT-CERTIFICATION.md",
+      "supported_rustc": null,
+      "tcb": [],
+      "theorem_class": "decompilation and binary analysis; it establishes structure, never source-to-binary refinement",
+      "verification": {
+        "settling_method": "Install the tool at a pinned version and record its digest; it is a decompiler, not a proof tool, so it cannot discharge FRC-4 by itself.",
+        "state": "UNVERIFIED",
+        "witness": "docs/FORMAL-REFINEMENT-CERTIFICATION.md"
+      }
+    },
+    {
+      "admission": "REFUSED",
+      "digests": [],
+      "name": "objdump",
+      "negative_control": null,
+      "pinned_version": null,
+      "positive_control": null,
+      "purpose": "machine-code disassembly",
+      "refusal_reason": "present on this venue (`/usr/bin/objdump`, `command -v objdump` exit 0, 2026-11-28) but it is a disassembler, not a machine-code proof instrument; it establishes object-code identity and extent, never refinement, so it is admitted for nothing as a prover",
+      "source": "docs/FORMAL-REFINEMENT-CERTIFICATION.md",
+      "supported_rustc": null,
+      "tcb": [],
+      "theorem_class": "disassembler; it decodes instruction bytes but proves no property about them",
+      "verification": {
+        "settling_method": "Use it to establish symbol and extent identity of the exact artefact, then discharge FRC-4 with a machine-code proof tool (HOL Light/Isabelle/HOL) or translation validation; objdump alone settles nothing.",
+        "state": "UNVERIFIED",
+        "witness": "docs/FORMAL-REFINEMENT-CERTIFICATION.md"
+      }
+    },
+    {
+      "admission": "REFUSED",
+      "digests": [],
+      "name": "llvm-mca",
+      "negative_control": null,
+      "pinned_version": null,
+      "positive_control": null,
+      "purpose": "machine-code performance analysis",
+      "refusal_reason": "present on this venue (`/usr/bin/llvm-mca`, `command -v llvm-mca` exit 0, 2026-11-28) but it is a performance/timing analyzer, not a machine-code proof instrument; it is admitted for nothing as a refinement prover",
+      "source": "docs/FORMAL-REFINEMENT-CERTIFICATION.md",
+      "supported_rustc": null,
+      "tcb": [],
+      "theorem_class": "static scheduling and throughput analysis; it estimates timing, never source-to-binary refinement",
+      "verification": {
+        "settling_method": "Use it for scheduling/timing estimates at the exact artefact; it cannot discharge FRC-4. A machine-code proof tool or translation validation is required.",
+        "state": "UNVERIFIED",
+        "witness": "docs/FORMAL-REFINEMENT-CERTIFICATION.md"
+      }
     }
   ]
 }
