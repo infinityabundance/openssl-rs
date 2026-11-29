@@ -454,23 +454,37 @@ That resolves the method-table target; it does not bind the debug test binary
 used by the T12 harnesses, and it does not turn those counts into a claim about
 the shipped DSO. Resolver output: `/tmp/resolve_signer.out`.
 
-## T12 secret-taint harnesses executed (2026-11-29)
+## T12 secret-taint harnesses executed (2026-11-29; complete counts 2026-11-29)
 
 Three ctgrind runs (stock memcheck plus `VALGRIND_MAKE_MEM_UNDEFINED`) were
 executed against the debug-profile test binary
 `target/debug/deps/openssl_rs-15836397857dcb1e`, sha256
-`96ed8327c491e2df2bf683361db64337ce380aa2719e5caa16f208ab5dbc1899`.
-Logs: `/tmp/t12_sign.log`, `/tmp/t12_control.log`, `/tmp/t12_ex.log`.
+`96ed8327c491e2df2bf683361db64337ce380aa2719e5caa16f208ab5dbc1899`
+(recorded as-is, **not rebuilt**). valgrind 3.19.0 in
+`docker/openssl-rs-court-tools:1`, cap 4 GiB (host available 16 GiB).
+Runs used `--error-limit=no --track-origins=yes --num-callers=40 --xml=yes`.
 
 | run | tainted inputs | conditional jumps | uninitialised uses | memcheck exit | test result |
 |---|---|---|---|---|---|
-| `ctgrind_ecdsa_sign_taints_nonce_and_key` | private-scalar limbs; the nonce and `s` inherit the mark | 117 | 7 | 99 | `ok`, 1 passed |
-| same, `CTGRIND_CONTROL=1` | as above plus a deliberate branch on a marked key limb | 117 | 7 | 99 | `ok`, 1 passed |
+| `ctgrind_ecdsa_sign_taints_nonce_and_key` | private-scalar limbs; the nonce and `s` inherit the mark | 123 | 8 | 99 | `ok`, 1 passed |
+| same, `CTGRIND_CONTROL=1` | as above plus a deliberate branch on a marked key limb | 124 | 8 | 99 | `ok`, 1 passed |
 | `ctgrind_ecdsa_sign_ex_taints_nonce_inverse` | caller-supplied `kinv` and the private scalar | 42 | 0 | 99 | `ok`, 1 passed |
 
-Counts are matching diagnostic lines in the named logs. The two complete-sign
-logs stop after `More than 100 errors detected` and contain no final
-`ERROR SUMMARY` line; the exit-99 status is the run's recorded exit.
+Complete `ERROR SUMMARY` lines (reconstructed from the XML `<errorcounts>` plus
+the leak records; XML mode emits no text summary line):
+
+- sign:    `ERROR SUMMARY: 344 errors from 167 contexts (suppressed: 0 from 0)`
+- control: `ERROR SUMMARY: 348 errors from 168 contexts (suppressed: 0 from 0)`
+- ex:      `ERROR SUMMARY: 77 errors from 76 contexts (suppressed: 0 from 0)`
+
+The `ERROR SUMMARY` total is the `<errorcounts>` memcheck-core total plus the
+leak records (sign/control: 35 possibly-lost + 1 definitely-lost; ex: 33 + 1);
+the `<errorcounts>` memcheck-core totals alone are 308/131, 312/132, 43/42.
+The earlier `117/7` and `42/0` figures were the truncated, error-limited view
+(Valgrind's default 100-error limit); the table above is complete. Durable
+evidence (the three XML files, the derived summary, build identity, and the
+resolve_signer output) is under `evidence/frc3/raw/`; the manifest there names
+the test binary as the `subject`, not the shipped DSO.
 
 ### Three separate populations
 
@@ -488,17 +502,29 @@ logs stop after `More than 100 errors detected` and contain no final
    final scalar arithmetic only: **not** nonce generation, **not** `kG`, **not**
    inversion. Randomness and rejection are not exercised.
 
-### Control anomaly
+### Control resolved (complete counts)
 
-`CTGRIND_CONTROL=1` produced exactly the same counts as the control-free run
-(117 conditional jumps, 7 uninitialised uses). The added branch on marked limbs
-should have added reports, so this run does **not** demonstrate that the
-negative control fires. Recorded as an anomaly; it is not evidence that the
-control discriminates.
+With `--error-limit=no`, `CTGRIND_CONTROL=1` adds exactly one context and one
+`UninitCondition` (123 → 124), located directly in the test function's control
+block (`src/ec/ecdsa_ossl.rs` L1270-1279, the `for &limb in &(*priv_key).d` loop
+branching on `limb & 1 == 1`). The control-free run has 97 unique
+`<stack><frame><fn>` signatures (first 12 frames); the control run has 98, and
+the single control-only signature is that deliberate branch. The multiset of
+per-context `<errorcounts>` counts differs by exactly one new context of
+count 4 — the branch firing once per limb (4 limbs) at one deduplicated site —
+which is also why the memcheck-core total rises by 4 (308 → 312) while the
+context count rises by 1 (131 → 132). The negative control therefore **fires**.
+The earlier "control added nothing" anomaly was an artefact of Valgrind's
+default 100-error limit: both complete-sign logs were truncated to the same
+error-limited view, hiding the one added context. No disassembly was needed:
+the control does not add zero.
 
 ### Scope
 
 These results apply to the **debug test binary** named above, not to the shipped
 DSO `artifacts/phase2/install/lib/libcrypto.so.3` (`6188dbdc…`). They are not
 evidence about the shipped artefact, and the three populations are not
-interchangeable.
+interchangeable. The dudect raw population is **absent**: the FRC-3 dudect
+harness (`courts/phase18/timing/ecdsa_dudect.c`) computes Welch t-statistics in
+memory and prints only summary stats, so no raw per-measurement samples were
+persisted in `evidence/` or `/tmp` (recorded in the raw manifest).

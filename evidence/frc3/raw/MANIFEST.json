@@ -4,6 +4,16 @@
   "path": "artifacts/phase2/install/lib/libcrypto.so.3",
   "sha256": "6188dbdcdcb6d6883a258d53347a9615ca37954d15e808f00cdc5a11269dad52"
  },
+ "subject": {
+  "path": "target/debug/deps/openssl_rs-15836397857dcb1e",
+  "sha256": "96ed8327c491e2df2bf683361db64337ce380aa2719e5caa16f208ab5dbc1899",
+  "rustc": "1.98.1 (48a229cea 2026-09-01)",
+  "cargo": "1.98.1 (797e8a9bc 2026-08-05)",
+  "profile": "test (debug, opt-level 0, compile_kind host)",
+  "valgrind": "3.19.0 (docker openssl-rs-court-tools:1)",
+  "scope": "debug test binary; not the shipped DSO"
+ },
+ "dudect_raw_population": "absent",
  "files": [
   {
    "path": "ecdsa_ct_cmpcmp.log",
@@ -39,6 +49,36 @@
    "path": "nonce_taint_shim.c",
    "sha256": "c90348668d8fb2902b6504ab79d05a3f831251812de47341fd96b8cb20ef0ff7",
    "bytes": 1517
+  },
+  {
+   "path": "resolve_signer.out",
+   "sha256": "8094b2065063ae929189ccfd2fe19e3e79fef6590a5405214ba73467db43b31d",
+   "bytes": 425
+  },
+  {
+   "path": "t12_build_identity.txt",
+   "sha256": "853357debb7d64f33e9003d2f63ea778a0033985694918b1ccdfafb12aaa2e2a",
+   "bytes": 2004
+  },
+  {
+   "path": "t12_control.xml",
+   "sha256": "b14735ca5eadfef2c38aa61160cc1eea7310f1e15bb9bb33de859147b5dd8a56",
+   "bytes": 1357736
+  },
+  {
+   "path": "t12_error_summary.txt",
+   "sha256": "def2f5b43b86f4243fcf9e6807a028281a657e9eff178102436fab0f09e81788",
+   "bytes": 2883
+  },
+  {
+   "path": "t12_ex.xml",
+   "sha256": "30b9bc4415e413206e156ca0b7a0e4e5759aadf0a3c071cbd4e4f8458e65e34f",
+   "bytes": 614483
+  },
+  {
+   "path": "t12_sign.xml",
+   "sha256": "fa4d390262e165ebda4fffec64113fc77bf03f855c5436fa1cc426fa595a602e",
+   "bytes": 1352263
   }
  ]
 }

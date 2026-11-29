@@ -1,0 +1,63 @@
+T12 ctgrind re-run — complete counts, no error limit
+=====================================================
+
+Command (identical for all three, differing only in test name / env):
+  valgrind --tool=memcheck --error-limit=no --track-origins=yes \
+    --num-callers=40 --error-exitcode=99 --xml=yes --xml-file=<xml> \
+    <bin> --exact <test> --nocapture
+
+  test binary = target/debug/deps/openssl_rs-15836397857dcb1e
+  valgrind    = 3.19.0 (docker openssl-rs-court-tools:1)
+  venue       = docker/openssl-rs-court.sh exec, container cap 4g
+                (host available 16 GiB at start)
+
+Final ERROR SUMMARY lines (reconstructed from the XML: <errorcounts> plus the
+leak <error> records; valgrind XML mode does not emit a text summary line):
+
+  sign    (ctgrind_ecdsa_sign_taints_nonce_and_key)      exit 99
+          ERROR SUMMARY: 344 errors from 167 contexts (suppressed: 0 from 0)
+
+  control (same test, CTGRIND_CONTROL=1)                 exit 99
+          ERROR SUMMARY: 348 errors from 168 contexts (suppressed: 0 from 0)
+
+  ex      (ctgrind_ecdsa_sign_ex_taints_nonce_inverse)   exit 99
+          ERROR SUMMARY: 77 errors from 76 contexts (suppressed: 0 from 0)
+
+Every test reported "test result: ok. 1 passed; ... 2665 filtered out"; the
+exit 99 is valgrind's --error-exitcode (errors detected), not a test failure.
+
+Memcheck core (uninitialised-value / ctgrind) counts from <errorcounts>:
+
+  run     UninitCondition  UninitValue  errors  contexts
+  sign        123              8          308      131
+  control     124              8          312      132
+  ex           42              0           43       42
+
+Leak <error> records (harness noise, identical across complete-sign runs,
+not taint-related):
+
+  sign/control: 35 Leak_PossiblyLost + 1 Leak_DefinitelyLost
+  ex:           33 Leak_PossiblyLost + 1 Leak_DefinitelyLost
+
+Per-context control comparison (unique <stack><frame><fn> signature, first 12
+frames; valgrind's internal <unique> ids are not stable across runs):
+
+  baseline unique fn-stack signatures: 97
+  control  unique fn-stack signatures: 98
+  control-only: 1
+
+  control-only context:
+    openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key
+    <- ...::{closure#0} <- <... as FnOnce<()>>::call_once
+    <- test harness backtrace frames
+
+  This is the deliberate branch in the CTGRIND_CONTROL block
+  (src/ec/ecdsa_ossl.rs L1270-1279: for &limb in &(*priv_key).d { if limb & 1
+  == 1 { acc += 1 } }). It adds exactly one UninitCondition context, so the
+  negative control fires. The earlier "control added nothing" anomaly was an
+  artefact of the 100-error default limit, which is now disabled.
+
+dudect raw population: ABSENT. The FRC-3 dudect harness
+(courts/phase18/timing/ecdsa_dudect.c) computes Welch t-statistics in memory
+and prints only summary stats; no raw per-measurement samples were persisted
+in evidence/ or /tmp.
