@@ -1,0 +1,63 @@
+{
+ "schema": "openssl-rs.frc10.chain/v1",
+ "operation": "P-256 ECDSA signing through the OpenSSL-compatible API, executed by an OpenSSH consumer",
+ "rule": "a complete chain, not nine separate passes; any UNKNOWN or BLOCKED link keeps the campaign incomplete",
+ "steps": [
+  {
+   "step": 1,
+   "objective": "formalise P-256 field and scalar arithmetic",
+   "state": "UNKNOWN",
+   "evidence_note": "no independent P-256 specification document is committed; the arithmetic is described only by its implementation"
+  },
+  {
+   "step": 2,
+   "objective": "prove the optimised Rust arithmetic correct",
+   "state": "PARTIAL",
+   "evidence_note": "evidence/frc1/ proves only mont_n0, by decomposition; the field and scalar kernels are not proved"
+  },
+  {
+   "step": 3,
+   "objective": "verify memory and secret-lifetime invariants",
+   "state": "PARTIAL",
+   "evidence_note": "evidence/frc2/ 38 Miri tests; no per-boundary contract with a control per contract class"
+  },
+  {
+   "step": 4,
+   "objective": "prove signing-path composition",
+   "state": "BLOCKED",
+   "evidence_note": "evidence/frc5/ 0 DISCHARGED, 51 BLOCKED, 36 EXCLUDED; gated on steps 2 and 3"
+  },
+  {
+   "step": 5,
+   "objective": "establish binary-level leakage properties",
+   "state": "PARTIAL",
+   "evidence_note": "evidence/frc3/ in-house Welch t harness with controls; model is wall-clock, machine code not analysed"
+  },
+  {
+   "step": 6,
+   "objective": "reproduce equivalent OpenSSL-visible behaviour",
+   "state": "PARTIAL",
+   "evidence_note": "differential courts exist at recorded identities, not at the shipped 6188dbdc digest"
+  },
+  {
+   "step": 7,
+   "objective": "execute through the exact OpenSSH-loaded DSO",
+   "state": "UNKNOWN",
+   "evidence_note": "evidence/frc6/ 0 EXECUTED witnesses; static direct-call reachability finds no path through EVP dispatch"
+  },
+  {
+   "step": 8,
+   "objective": "measure against qualified frontier competitors",
+   "state": "PARTIAL",
+   "evidence_note": "P-256 sign 10.20x recorded; SCOPED_OBSERVATION, not bare metal"
+  },
+  {
+   "step": 9,
+   "objective": "publish independently checkable evidence",
+   "state": "PARTIAL",
+   "evidence_note": "evidence/frc/PACKAGE.json binds the FRC evidence by digest; no second-environment reconstruction"
+  }
+ ],
+ "complete": false,
+ "reason": "steps 1, 2, 3, 4 and 7 are not at their acceptance; the chain therefore cannot compose"
+}
