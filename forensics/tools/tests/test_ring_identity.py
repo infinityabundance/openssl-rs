@@ -35,7 +35,7 @@ class Identities(unittest.TestCase):
     def test_division_is_outside_the_class(self) -> None:
         with self.assertRaises(ri.Refusal) as raised:
             ri.normalise("m/x")
-        self.assertEqual(raised.exception.code, ri.RI_OUTSIDE_POLYNOMIAL_CLASS)
+        self.assertEqual(raised.exception.code, ri.RI_OUTSIDE_CLASS)
 
     def test_modulus_is_outside_the_class(self) -> None:
         with self.assertRaises(ri.Refusal):
