@@ -105,3 +105,20 @@ line is cited; no `proved`/`verified` language is claimed.
 | `cargo fmt` / `cargo clippy` / full `cargo test --lib` | `NOT_RUN` (not part of this instrument-admission slice) |
 | sanitizers (ASan/TSan/UBSan/MSan) over the DSO | `NOT_RUN` |
 | negative controls for each contract class | `NOT_RUN` |
+
+## Coverage widened (2026-11-28, later)
+
+| boundary group | command filter | result |
+|---|---|---|
+| allocator/ownership TCB | `miri_tcb` | 9 passed, 0 failed |
+| ASN.1 owned blocks | `asn1::owned` | 3 passed, 0 failed |
+| BIO owned blocks | `runtime::bio::owned` | 26 passed, 0 failed |
+
+Total under Miri: **38 tests**, all passing, no Miri refusal on these paths.
+Miri interprets the MIR built by its own nightly; it does not check the compiled
+artefact, and it still cannot see the libc allocator branch, DSO/dlopen,
+`ucontext` fibres, `getrandom`/`rdtsc`, `FILE*` BIO or `thread_arch`.
+
+FRC-2 is not closed: 38 tests are a sample of the boundary surface, not a
+per-boundary contract with a negative control for each contract class. The
+per-boundary table above remains the acceptance shape.
