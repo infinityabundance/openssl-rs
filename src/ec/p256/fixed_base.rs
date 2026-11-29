@@ -573,10 +573,16 @@ pub(crate) mod probe {
         static TAKEN: Cell<u64> = const { Cell::new(0) };
         static SIGN_TAKEN: Cell<u64> = const { Cell::new(0) };
         static TYPED_KINV: Cell<u64> = const { Cell::new(0) };
+        // One adoption of the nonce into the typed pipeline, so a test can count
+        // the loop attempts a redraw produced.
+        static TYPED_NONCE: Cell<u64> = const { Cell::new(0) };
         // One-shot, test-only redraw seam: the next successful typed write is
         // turned into the authority's `s == 0` retry. Never compiled outside
         // `cfg(test)` and never reachable from production behaviour.
         static FORCE_REDRAW: Cell<bool> = const { Cell::new(false) };
+        // One-shot, test-only seam: the next typed `r` is treated as the
+        // authority's `r == 0` rejection, so the setup must redraw the nonce.
+        static FORCE_R_ZERO: Cell<bool> = const { Cell::new(false) };
         // The public `r` of every sign attempt, so a test can observe that a
         // forced redraw drew a fresh nonce. `r` is published output, not secret.
         static ATTEMPT_R: RefCell<Vec<[u64; 4]>> = const { RefCell::new(Vec::new()) };
@@ -609,6 +615,14 @@ pub(crate) mod probe {
         TYPED_KINV.with(|c| c.get())
     }
 
+    pub(crate) fn record_typed_nonce() {
+        TYPED_NONCE.with(|c| c.set(c.get() + 1));
+    }
+
+    pub(crate) fn typed_nonce_count() -> u64 {
+        TYPED_NONCE.with(|c| c.get())
+    }
+
     /// Arm the one-shot forced `s == 0` redraw.
     pub(crate) fn arm_forced_redraw() {
         FORCE_REDRAW.with(|c| c.set(true));
@@ -617,6 +631,16 @@ pub(crate) mod probe {
     /// Consume the one-shot forced redraw; true exactly once after arming.
     pub(crate) fn take_forced_redraw() -> bool {
         FORCE_REDRAW.with(|c| c.replace(false))
+    }
+
+    /// Arm the one-shot forced `r == 0` rejection.
+    pub(crate) fn arm_forced_r_zero() {
+        FORCE_R_ZERO.with(|c| c.set(true));
+    }
+
+    /// Consume the one-shot forced `r == 0`; true exactly once after arming.
+    pub(crate) fn take_forced_r_zero() -> bool {
+        FORCE_R_ZERO.with(|c| c.replace(false))
     }
 
     pub(crate) fn clear_attempt_rs() {
@@ -916,6 +940,161 @@ pub(crate) unsafe fn typed_order_inverse(
     }
 }
 
+/// A nonce adopted into the typed signing pipeline, before `r` acceptance.
+///
+/// `k` is read from the caller's `BIGNUM` exactly once, at [`adopt_typed_nonce`],
+/// and thereafter exists only as a [`P256Scalar`], which has no length field and
+/// wipes on `Drop`. `r` is `x(k·G) mod n` computed by [`typed_base_mul_x`] when
+/// the typed comb is available; it is `None` when only the typed inverse is
+/// admissible (the Design B step 1 state), and the caller then keeps the generic
+/// `k·G`/`x`/`BN_nnmod` sequence and takes the mixed signing arm.
+pub(crate) struct TypedNonce {
+    k: P256Scalar,
+    r: Option<P256Scalar>,
+}
+
+impl TypedNonce {
+    /// `r = x(k·G) mod n`, the published first signature component, when the
+    /// typed comb was admitted for this nonce.
+    pub(crate) fn r(&self) -> Option<&P256Scalar> {
+        self.r.as_ref()
+    }
+
+    /// True when the accepted `r` is the order's zero residue. The check is a
+    /// branchless mask over the typed limbs; the accept/redraw branch it selects
+    /// is the authority's own `r == 0` predicate, and `r` is published output.
+    pub(crate) fn r_is_zero(&self) -> bool {
+        self.r.as_ref().is_some_and(|r| r.is_zero_mask() != 0)
+    }
+
+    /// Finish the hand-off: the typed inverse of the same accepted nonce, joined
+    /// with the typed `r` (when one was computed).
+    pub(crate) fn into_setup(self) -> TypedSetup {
+        TypedSetup {
+            r: self.r,
+            kinv: self.k.invert(),
+        }
+    }
+}
+
+/// The completed typed hand-off from `ecdsa_sign_setup` to
+/// `ossl_ecdsa_simple_sign_sig`.
+///
+/// Both members are [`P256Scalar`]s and wipe on `Drop`. `r` is the published
+/// component; `kinv` is secret and never becomes a `BIGNUM` on this path.
+pub(crate) struct TypedSetup {
+    r: Option<P256Scalar>,
+    kinv: P256Scalar,
+}
+
+impl TypedSetup {
+    pub(crate) fn r(&self) -> Option<&P256Scalar> {
+        self.r.as_ref()
+    }
+
+    pub(crate) fn kinv(&self) -> &P256Scalar {
+        &self.kinv
+    }
+}
+
+/// Adopt the nonce `k` for the internal signing pipeline and compute
+/// `x(k·G) mod n` in the typed domain when the typed comb is available.
+///
+/// This is the one adoption of `k` on the typed path: its `neg` flag, its
+/// normalised length and the masked limb staging inside [`import_scalar`] are
+/// read here, and every later use (`k·G` and the inverse) works on the typed
+/// value. The admission conditions are those under which the generic sequence
+/// would have reached the typed kernels:
+///
+/// * [`admits`] — the standard P-256 group and tracked generator;
+/// * no method-provided `field_inverse_mod_ord`, and `mont_data` present — the
+///   generic order inverse refuses without them, so the typed inverse must not
+///   be taken;
+/// * for `x(k·G)`: the group's `mul` column is NULL, i.e. `EC_POINT_mul` falls
+///   through to `ossl_ec_wNAF_mul`, whose generator arm is the typed comb's
+///   caller. A method-provided multiplication keeps its own semantics and this
+///   function returns `r = None` so the caller runs it unchanged.
+///
+/// `None` means the typed inverse is not admissible and the whole sign must stay
+/// on the generic sequence. `Some` with `r = None` means only step 1 applies.
+///
+/// # Safety
+///
+/// `group` is a live group; `k` is null or a live `BIGNUM` that is not mutably
+/// aliased for the call.
+pub(crate) unsafe fn adopt_typed_nonce(
+    group: *const EcGroup,
+    k: *const BigNum,
+) -> Option<TypedNonce> {
+    // SAFETY: the caller guarantees `group` and `k` are live (or null); `admits`
+    // re-checks the group identity and `import_scalar` re-checks the operand shape.
+    unsafe {
+        if k.is_null() || !admits(group) {
+            return None;
+        }
+        // `ossl_ec_group_do_inverse_ord` dispatches a method-provided inverse
+        // first and `ec_field_inverse_mod_ord` refuses without `mont_data`;
+        // both must keep that behaviour rather than be bypassed here.
+        if (*(*group).meth).field_inverse_mod_ord.is_some() || (*group).mont_data.is_null() {
+            return None;
+        }
+        let scalar = import_scalar(k)?;
+        // `EC_POINT_mul` calls the method's own `mul` when the column is
+        // non-NULL; only the fall-through to `ossl_ec_wNAF_mul` reaches the comb.
+        let r = if (*(*group).meth).mul.is_none() {
+            typed_base_mul_x(&scalar)
+        } else {
+            None
+        };
+        let nonce = TypedNonce { k: scalar, r };
+        #[cfg(test)]
+        probe::record_typed_nonce();
+        Some(nonce)
+    }
+}
+
+/// `x(k·G) mod n` on the fixed-base comb, entirely in the typed domain.
+///
+/// The nonce's canonical residue in `[0, n)` is the comb's scalar input, and the
+/// affine `x` coordinate (a canonical field element in `[0, p)`) is reduced
+/// modulo the group **order** — never the field prime — and returned as a
+/// [`P256Scalar`]. This is the value the published `r` must equal:
+/// `r = x(k·G) mod n`.
+///
+/// `None` when the build's field kernel is not the Montgomery one (the same
+/// condition `try_fixed_base_mul` refuses on) or the result is the point at
+/// infinity. `k ≡ 0 (mod n)` is excluded by the caller's non-zero nonce, so the
+/// infinity case is unreachable; returning `None` keeps the generic sequence's
+/// own answer rather than inventing a coordinate.
+fn typed_base_mul_x(scalar: &P256Scalar) -> Option<P256Scalar> {
+    let SelectedFieldKernel::Mont(kernel) = select_field_kernel() else {
+        return None;
+    };
+    let ca = P256Field::from_canonical(&kernel, &p_minus_3());
+    let cb = P256Field::from_canonical(&kernel, &tracked_b());
+    // The comb consumes the ordinary bit representation. `Canonical4` scrubs the
+    // residue on drop, so the plaintext copy is a short-lived owner.
+    let canonical = scalar.to_canonical();
+    let proj = table_mul(&kernel, &ca, &cb, mont_table(), canonical.as_array());
+    let affine = to_affine(&kernel, &proj);
+    if affine.infinity != 0 {
+        return None;
+    }
+    Some(typed_r_from_x(affine.x.as_array()))
+}
+
+/// Reduce an affine `x` coordinate modulo the group order: `r = x mod n`.
+///
+/// This is the typed replacement for `BN_nnmod(r, x, order)`. `from_limbs`
+/// reduces an arbitrary value below `2^256` (a P-256 field element is below `p`,
+/// and `p < 2^256 < 2n` in this domain), so both `x < n` and `x >= n` land on
+/// the ordinary canonical residue the generic reduction produces. The
+/// `BIGNUM`'s normalised length is reproduced at the declassification boundary
+/// (`declassify_coordinate` → `store_coordinate`), not here.
+pub(crate) fn typed_r_from_x(x: &[Limb; LIMBS]) -> P256Scalar {
+    P256Scalar::from_canonical_reduced(x)
+}
+
 /// Stage a live `BIGNUM`'s magnitude at the fixed four-limb width and reduce it
 /// modulo the group order.
 ///
@@ -1050,6 +1229,51 @@ pub(crate) unsafe fn try_sign_scalar_with_typed_inverse(
         let m_s = import_scalar(m)?;
 
         sign_adopted(s_out, &r_s, &d_s, kinv, &m_s)
+    }
+}
+
+/// The fully typed signing entry: `r` and `k⁻¹` are already [`P256Scalar`]s.
+///
+/// Design B step 2. `r` was computed as `x(k·G) mod n` by the typed comb and
+/// published by the setup, so it is not staged back from a `BIGNUM`; only `d`
+/// and `m` keep the `import_scalar` adoption boundary. The sequence and the
+/// single declassification of `s` are [`sign_adopted`]'s, unchanged.
+///
+/// `None` means the call is not admitted — a group, generator, curve or method
+/// [`admits`] refuses, a missing Montgomery context, or a non-adoptable `d`/`m` —
+/// and the caller must keep the generic sequence unchanged. `Some(1)` is a
+/// written result; `Some(0)` is a write-back failure with `s_out` unchanged.
+///
+/// # Safety
+///
+/// `group` is a live group; `s_out` is a live, uniquely-owned `BIGNUM`; `d` and
+/// `m` are live `BIGNUM`s; `r` is the typed `x(k·G) mod n` for this signature and
+/// `kinv` its typed inverse. `s_out` may alias none of the operands.
+pub(crate) unsafe fn try_sign_scalar_typed(
+    group: *const EcGroup,
+    s_out: *mut BigNum,
+    r: &P256Scalar,
+    d: *const BigNum,
+    kinv: &P256Scalar,
+    m: *const BigNum,
+) -> Option<c_int> {
+    // SAFETY: the caller's contract covers every pointer; `admits` re-checks the
+    // group identity and each read below is of a live member.
+    unsafe {
+        if s_out.is_null() || d.is_null() || m.is_null() {
+            return None;
+        }
+        if !admits(group) {
+            return None;
+        }
+        if (*group).mont_data.is_null() {
+            return None;
+        }
+
+        let d_s = import_scalar(d)?;
+        let m_s = import_scalar(m)?;
+
+        sign_adopted(s_out, r, &d_s, kinv, &m_s)
     }
 }
 

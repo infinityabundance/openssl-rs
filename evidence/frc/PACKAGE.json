@@ -76,6 +76,10 @@
    "sha256": "06202b2545c29ac5e6c7f44b1ae1d6e7a5a9eaeee977547c0456c0e8f8f60870"
   },
   {
+   "path": "evidence/frc3/DESIGN-B2-RECEIPT.md",
+   "sha256": "9d65a21893c2160991cfc8dec0771b296b2720384f6dcf58c88a0aa52dbba239"
+  },
+  {
    "path": "evidence/frc3/MECH01-DESIGN.md",
    "sha256": "77d7d94d670883a996456f765cfd5aa9150c7f95870480aea0d52b174bfb5aea"
   },
@@ -100,6 +104,10 @@
    "sha256": "6b4c0382bda6041091d1435a2ca49039af8a399ad9d02faf11d77a24cc1e80b3"
   },
   {
+   "path": "evidence/frc3/classification-designB2.json",
+   "sha256": "2502a22731558709c040fa527132b8af0f9bb356b487e146028bfcc6f62c5d3e"
+  },
+  {
    "path": "evidence/frc3/classification-e19aa639.json",
    "sha256": "5bead96f51701850d4eff79a06b51b9d1b12e3a2133b7d0e995d28360cfc12ca"
   },
@@ -117,7 +125,7 @@
   },
   {
    "path": "evidence/frc3/raw/MANIFEST.json",
-   "sha256": "dbe906f813fea147e2372ceb4e7a9f642d26120491fc82c7930e69de1f9b73e1"
+   "sha256": "ab8e91c547b8243fde9edeede0e9e05916ced12f615371b809bd1b0150615ff7"
   },
   {
    "path": "evidence/frc3/raw/ecdsa_ct_cmpcmp.log",
@@ -164,6 +172,10 @@
    "sha256": "47765399637932fd28fbeaeeb8f41f7887be4557500c198c483be92a252e52bd"
   },
   {
+   "path": "evidence/frc3/raw/t12_control-designB2.xml",
+   "sha256": "bc744f0c0414d8c0b06d7bf718a11c7dee50c7278780b4e5fba25bc1161b8885"
+  },
+  {
    "path": "evidence/frc3/raw/t12_control-e19aa639.xml",
    "sha256": "53c74b1b77a4cbd3720c59b89585ebd9c3acc53286ce058fd33d015f309e4f6a"
   },
@@ -188,6 +200,10 @@
    "sha256": "9bc09daa62190bdc10eee682d6f2d248701b6b2e0b9b1ae56296659904bee5b9"
   },
   {
+   "path": "evidence/frc3/raw/t12_ex-designB2.xml",
+   "sha256": "ef6c9ffaed315bcac00ade69508619849165cadee0c2481f0b9fcfc3a73ad8d1"
+  },
+  {
    "path": "evidence/frc3/raw/t12_ex-e19aa639.xml",
    "sha256": "6a47f055bcd96e8d6b971055ff7641ef38eaf90f737f7b5f07f838af3ed71bb5"
   },
@@ -206,6 +222,10 @@
   {
    "path": "evidence/frc3/raw/t12_sign-designB1.xml",
    "sha256": "06facd0154b39cf0ba9540c9fd4b7f0e47dc05e6ff28ec1373cc5eef554d4043"
+  },
+  {
+   "path": "evidence/frc3/raw/t12_sign-designB2.xml",
+   "sha256": "c9024ba35e04f1d4b472faad12371a2c81fe6f7ee5078e056d2c2580a6bee02c"
   },
   {
    "path": "evidence/frc3/raw/t12_sign-e19aa639.xml",
@@ -272,6 +292,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 64,
- "root": "eb4a800c775d62ae07925cd7c74ee8fd9aa18a9b2f2e2ddb865eac2b2c0290e7"
+ "file_count": 69,
+ "root": "933bbb72749944265bf5e80af85810c49f39e0d896eedf7779e5c3abd7a624c6"
 }

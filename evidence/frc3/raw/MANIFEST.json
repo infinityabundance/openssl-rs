@@ -6,9 +6,9 @@
  },
  "subject": {
   "path": "target/debug/deps/openssl_rs-5db681622f212b68",
-  "sha256": "28d0e7f08ba68f65ecf5e4d4afba5c8772bde1c481fdcdd8679a75cc8532209f",
-  "size_bytes": 119918216,
-  "source_commit": "e19aa6396c22259fdffa7abb41f5931d6d3cb2e6",
+  "sha256": "4201c28d521a6f56e6305586e7333f0d48ce7aef01f9ccfcf84571df11ec43d4",
+  "size_bytes": 119987520,
+  "source_commit": "42118303d2b19372f903b7a95fc7a7a54a9605c1",
   "rustc": "1.98.1 (48a229cea 2026-09-01)",
   "cargo": "1.98.1 (797e8a9bc 2026-08-05)",
   "profile": "test (debug, opt-level 0, compile_kind host)",
@@ -147,6 +147,21 @@
    "path": "t12_sign.xml",
    "sha256": "fa4d390262e165ebda4fffec64113fc77bf03f855c5436fa1cc426fa595a602e",
    "bytes": 1352263
+  },
+  {
+   "path": "t12_sign-designB2.xml",
+   "sha256": "c9024ba35e04f1d4b472faad12371a2c81fe6f7ee5078e056d2c2580a6bee02c",
+   "bytes": 2318959
+  },
+  {
+   "path": "t12_control-designB2.xml",
+   "sha256": "bc744f0c0414d8c0b06d7bf718a11c7dee50c7278780b4e5fba25bc1161b8885",
+   "bytes": 2338044
+  },
+  {
+   "path": "t12_ex-designB2.xml",
+   "sha256": "ef6c9ffaed315bcac00ade69508619849165cadee0c2481f0b9fcfc3a73ad8d1",
+   "bytes": 1245039
   }
  ]
 }

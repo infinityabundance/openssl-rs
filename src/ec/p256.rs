@@ -307,6 +307,12 @@ impl Canonical4 {
         &self.0
     }
 
+    /// The fixed-width limb array, for a consumer that contracts on exactly
+    /// [`LIMBS`] limbs (the comb's scalar input).
+    pub(crate) fn as_array(&self) -> &[Limb; LIMBS] {
+        &self.0
+    }
+
     fn limbs_mut(&mut self) -> &mut [Limb; LIMBS] {
         &mut self.0
     }

@@ -60,7 +60,7 @@ use crate::ec::lib::{
     ossl_ec_group_do_inverse_ord, EC_GROUP_get0_order, EC_POINT_free,
     EC_POINT_get_affine_coordinates, EC_POINT_mul, EC_POINT_new,
 };
-use crate::ec::p256::P256Scalar;
+use crate::ec::p256::fixed_base::TypedSetup;
 use crate::ec::{EcKey, EcPoint, EcdsaSig};
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
@@ -341,13 +341,16 @@ pub unsafe extern "C" fn ossl_ecdsa_deterministic_sign(
 /// slots holding the same `BIGNUM`) would be a double release. `dgst` is NULL or readable for
 /// `dlen` bytes when `dlen` is positive; `digestname`/`propq` are NULL or NUL-terminated.
 ///
-/// `typed_kinv` is the **internal typed hand-off**. It is non-NULL only for
-/// `ossl_ecdsa_simple_sign_sig`, whose caller cannot observe a `BIGNUM` `k⁻¹`; every ABI entry
-/// point (`ossl_ecdsa_simple_sign_setup` behind `ECDSA_sign_setup`, and
-/// `ossl_ecdsa_deterministic_sign`) passes NULL and therefore keeps the `BIGNUM` path below
-/// unchanged. A non-NULL slot receives the typed inverse on success and `*kinvp` is left NULL, so
-/// no `BIGNUM` `k⁻¹` is ever written; on any other outcome the slot is untouched and the generic
-/// inverse runs exactly as before. It is NULL or a writable slot.
+/// `typed_setup` is the **internal typed hand-off**. It is non-NULL only for
+/// `ossl_ecdsa_simple_sign_sig`, whose caller cannot observe the intermediate
+/// values; every ABI entry point (`ossl_ecdsa_simple_sign_setup` behind
+/// `ECDSA_sign_setup`, and `ossl_ecdsa_deterministic_sign`) passes NULL and
+/// therefore keeps the `BIGNUM` path below unchanged. A non-NULL slot receives
+/// the typed `k⁻¹` (and, when the typed comb is admitted, the typed
+/// `r = x(k·G) mod n`) on success and `*kinvp` is left NULL, so no `BIGNUM` `k⁻¹`
+/// is ever written; the published `r` `BIGNUM` is still written, as the output
+/// boundary. On any other outcome the slot is untouched and the generic sequence
+/// runs exactly as before. It is NULL or a writable slot.
 #[allow(clippy::too_many_arguments)] // the authority's own static, `ecdsa_ossl.c:33`'s ten-parameter declaration, whose `digestname`/`libctx`/`propq` tail is read only in the `nonce_type == 1` arm -- and that arm is D333's recorded reduction, which is why three of the names are `_`-prefixed; the reader who lands `ossl_gen_deterministic_nonce_rfc6979` is the one who un-prefixes them
 unsafe fn ecdsa_sign_setup(
     eckey: *mut EcKey,
@@ -360,7 +363,7 @@ unsafe fn ecdsa_sign_setup(
     _digestname: *const c_char,
     _libctx: *mut c_void,
     _propq: *const c_char,
-    typed_kinv: *mut Option<P256Scalar>,
+    typed_setup: *mut Option<TypedSetup>,
 ) -> c_int {
     // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
     unsafe {
@@ -438,6 +441,12 @@ unsafe fn ecdsa_sign_setup(
             return setup_err(ctx, ctx_in, k, r, x, tmp_point, ret);
         }
 
+        // Whether this call may hand back typed values at all. The conditions are
+        // fixed for the whole loop (nothing here depends on the drawn nonce).
+        let want_typed =
+            !typed_setup.is_null() && crate::ec::p256::fixed_base::adopts_scalar(priv_key);
+        let mut typed_nonce: Option<crate::ec::p256::fixed_base::TypedNonce> = None;
+
         loop {
             /* get random or deterministic value of k */
             loop {
@@ -476,42 +485,114 @@ unsafe fn ecdsa_sign_setup(
                 }
             }
 
-            /* compute r the x-coordinate of generator * k */
-            if EC_POINT_mul(group, tmp_point, k, ptr::null(), ptr::null(), ctx) == 0 {
-                // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:221`, ERR_R_EC_LIB).
-                raise_site(&err_sites::ECDSA_OSSL_221);
-                return setup_err(ctx, ctx_in, k, r, x, tmp_point, ret);
+            /*
+             * Design B step 2 — typed `x(k·G) mod n`.
+             *
+             * On the internal path the nonce is adopted once into the typed
+             * pipeline, `x(k·G)` is produced by the typed comb and reduced
+             * modulo the group order in the typed domain. No `BIGNUM` holds `x`
+             * or the reduced `r`: the published `r` is written below, at the
+             * output boundary, from the typed residue. When the typed comb is not
+             * admissible (`adopt_typed_nonce` returns `r == None`, e.g. a
+             * method-provided multiplication or a non-Montgomery field kernel)
+             * the unchanged generic sequence below runs and, if the typed inverse
+             * was admitted, the mixed step-1 signing arm consumes it.
+             *
+             * `r == 0` is the authority's redraw condition. The typed test is a
+             * branchless mask over the fixed-width limbs and the accept/redraw
+             * branch is the same predicate the generic `BN_is_zero(r)` below
+             * selects on; `r` is the published component, so the predicate
+             * reveals public output, not a secret.
+             */
+            let mut typed_accepted = false;
+            let mut attempt: Option<crate::ec::p256::fixed_base::TypedNonce> = None;
+            if want_typed {
+                attempt = crate::ec::p256::fixed_base::adopt_typed_nonce(group, k);
+                if let Some(nonce) = attempt.as_ref() {
+                    if nonce.r().is_some() {
+                        #[cfg(test)]
+                        let forced_zero = crate::ec::p256::fixed_base::probe::take_forced_r_zero();
+                        #[cfg(not(test))]
+                        let forced_zero = false;
+                        if nonce.r_is_zero() || forced_zero {
+                            // A redrawn nonce, exactly as the generic `r == 0`
+                            // branch below; nothing is published for this attempt.
+                            continue;
+                        }
+                        typed_accepted = true;
+                    }
+                }
             }
 
-            if EC_POINT_get_affine_coordinates(group, tmp_point, x, ptr::null_mut(), ctx) == 0 {
-                // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:226`, ERR_R_EC_LIB).
-                raise_site(&err_sites::ECDSA_OSSL_226);
-                return setup_err(ctx, ctx_in, k, r, x, tmp_point, ret);
+            if !typed_accepted {
+                /* compute r the x-coordinate of generator * k */
+                if EC_POINT_mul(group, tmp_point, k, ptr::null(), ptr::null(), ctx) == 0 {
+                    // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:221`, ERR_R_EC_LIB).
+                    raise_site(&err_sites::ECDSA_OSSL_221);
+                    return setup_err(ctx, ctx_in, k, r, x, tmp_point, ret);
+                }
+
+                if EC_POINT_get_affine_coordinates(group, tmp_point, x, ptr::null_mut(), ctx) == 0 {
+                    // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:226`, ERR_R_EC_LIB).
+                    raise_site(&err_sites::ECDSA_OSSL_226);
+                    return setup_err(ctx, ctx_in, k, r, x, tmp_point, ret);
+                }
+
+                if BN_nnmod(r, x, order, ctx) == 0 {
+                    // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:231`, ERR_R_BN_LIB).
+                    raise_site(&err_sites::ECDSA_OSSL_231);
+                    return setup_err(ctx, ctx_in, k, r, x, tmp_point, ret);
+                }
+                if BN_is_zero(r) == 0 {
+                    break;
+                }
+                // A rejected `r` redraws the nonce; a typed nonce for this
+                // attempt is dropped (and wiped) with `attempt`.
+                continue;
             }
 
-            if BN_nnmod(r, x, order, ctx) == 0 {
-                // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:231`, ERR_R_BN_LIB).
-                raise_site(&err_sites::ECDSA_OSSL_231);
-                return setup_err(ctx, ctx_in, k, r, x, tmp_point, ret);
-            }
-            if BN_is_zero(r) == 0 {
-                break;
+            typed_nonce = attempt;
+            break;
+        }
+
+        /*
+         * Design B step 2 — publish `r` at the output boundary.
+         *
+         * When the typed residue exists, the signature's first component is the
+         * one-way declassification of the typed `r` into the `BIGNUM` the ABI
+         * returns. `store_coordinate` writes the canonical value and installs the
+         * normalised, value-derived length the pre-change `BN_nnmod` produced, so
+         * a caller-observable `r` is byte-identical. This is the only place the
+         * typed `r` becomes a `BIGNUM`, and the value is never read back into the
+         * typed interior.
+         */
+        if let Some(nonce) = typed_nonce.as_ref() {
+            if let Some(r_typed) = nonce.r() {
+                if !crate::ec::smpl::declassify_coordinate(r, &r_typed.to_canonical()) {
+                    // The published component's write. `r` was pre-grown with
+                    // `BN_set_bit(r, order_bits)`, so this cannot allocate; a
+                    // refusal is reported at the generic reduction's coordinate.
+                    // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:231`, ERR_R_BN_LIB).
+                    raise_site(&err_sites::ECDSA_OSSL_231);
+                    return setup_err(ctx, ctx_in, k, r, x, tmp_point, ret);
+                }
             }
         }
 
         /*
-         * INTERNAL TYPED HAND-OFF — the ABI boundary of Design B step 1.
+         * INTERNAL TYPED HAND-OFF — the ABI boundary of Design B steps 1–2.
          *
-         * `ossl_ecdsa_simple_sign_sig` passes a non-NULL `typed_kinv` because on
-         * that path the inverse is consumed by `try_sign_scalar_with_typed_inverse`
-         * and no caller can observe a `BIGNUM` `k⁻¹`. Every ABI entry point —
-         * `ECDSA_sign_setup` through `ossl_ecdsa_simple_sign_setup`, and
-         * `ossl_ecdsa_deterministic_sign` — passes NULL and keeps the `BIGNUM`
-         * below unchanged, so a caller that supplied `kinvp` still receives
-         * exactly the same value, with the same error semantics.
+         * `ossl_ecdsa_simple_sign_sig` passes a non-NULL `typed_setup` because on
+         * that path the inverse (and, when the typed comb ran, `r`) is consumed by
+         * a typed signing entry and no caller can observe a `BIGNUM` `k⁻¹`. Every
+         * ABI entry point — `ECDSA_sign_setup` through
+         * `ossl_ecdsa_simple_sign_setup`, and `ossl_ecdsa_deterministic_sign` —
+         * passes NULL and keeps the `BIGNUM` path below unchanged, so a caller
+         * that supplied `kinvp` still receives exactly the same value, with the
+         * same error semantics.
          *
-         * The typed inverse is produced only where the generic inverse would
-         * have reached the typed order kernel: the same group admission, no
+         * The typed values are produced only where the generic sequence would
+         * have reached the typed kernels: the same group admission, no
          * method-provided `field_inverse_mod_ord`, `mont_data` present, and the
          * same operand-shape refusals. The private scalar is checked for the shape
          * **and the canonical range (`d < n`)** the typed *signing* entry adopts,
@@ -520,24 +601,22 @@ unsafe fn ecdsa_sign_setup(
          * below runs unchanged. `k` is wiped here instead of at the end of the
          * caller, since it is no longer needed once its inverse is typed.
          */
-        if !typed_kinv.is_null() && crate::ec::p256::fixed_base::adopts_scalar(priv_key) {
-            if let Some(inverse) = crate::ec::p256::fixed_base::typed_order_inverse(group, k) {
-                /* clear old values if necessary */
-                BN_clear_free(*rp);
-                BN_clear_free(*kinvp);
-                /* save the pre-computed r; k⁻¹ stays typed and never becomes a BIGNUM */
-                *rp = r;
-                *kinvp = ptr::null_mut();
-                // Assignment drops (and therefore wipes) any previous typed value.
-                *typed_kinv = Some(inverse);
-                r = ptr::null_mut();
-                BN_clear_free(k);
-                k = ptr::null_mut();
-                ret = 1;
-                #[cfg(test)]
-                crate::ec::p256::fixed_base::probe::record_typed_kinv();
-                return setup_err(ctx, ctx_in, k, r, x, tmp_point, ret);
-            }
+        if let Some(nonce) = typed_nonce {
+            /* clear old values if necessary */
+            BN_clear_free(*rp);
+            BN_clear_free(*kinvp);
+            /* save the pre-computed r; k⁻¹ stays typed and never becomes a BIGNUM */
+            *rp = r;
+            *kinvp = ptr::null_mut();
+            // Assignment drops (and therefore wipes) any previous typed value.
+            *typed_setup = Some(nonce.into_setup());
+            r = ptr::null_mut();
+            BN_clear_free(k);
+            k = ptr::null_mut();
+            ret = 1;
+            #[cfg(test)]
+            crate::ec::p256::fixed_base::probe::record_typed_kinv();
+            return setup_err(ctx, ctx_in, k, r, x, tmp_point, ret);
         }
 
         /* compute the inverse of k */
@@ -760,15 +839,15 @@ pub unsafe extern "C" fn ossl_ecdsa_simple_sign_sig(
             return sign_sig_err(ret, ctx, m, kinv, ok);
         }
         loop {
-            // The internal typed `k⁻¹` hand-off, scoped to this attempt so a
-            // redraw can never reuse a previous inverse. It stays `Some` only for
-            // a signature whose nonce was drawn by `ecdsa_sign_setup` on the typed
-            // order kernel; a caller-supplied `(kinv, r)` leaves it `None` and
-            // keeps the generic `BIGNUM` operand. `P256Scalar` wipes on `Drop`, so
-            // success, error, each redraw and an unwind all cleanse it.
-            let mut typed_kinv: Option<P256Scalar> = None;
+            // The internal typed hand-off, scoped to this attempt so a redraw can
+            // never reuse a previous inverse. It stays `Some` only for a signature
+            // whose nonce was drawn by `ecdsa_sign_setup` on the typed kernels; a
+            // caller-supplied `(kinv, r)` leaves it `None` and keeps the generic
+            // `BIGNUM` operand. `P256Scalar` wipes on `Drop`, so success, error,
+            // each redraw and an unwind all cleanse it.
+            let mut typed_setup: Option<TypedSetup> = None;
             #[cfg(test)]
-            crate::ec::p256::fixed_base::probe::record_slot_state(typed_kinv.is_none());
+            crate::ec::p256::fixed_base::probe::record_slot_state(typed_setup.is_none());
             let ckinv: *const BigNum;
             if in_kinv.is_null() || in_r.is_null() {
                 let mut kinvp: *mut BigNum = kinv;
@@ -784,9 +863,10 @@ pub unsafe extern "C" fn ossl_ecdsa_simple_sign_sig(
                     ptr::null(),
                     ptr::null_mut(),
                     ptr::null(),
-                    // Internal path: `k⁻¹` is consumed below as a typed scalar and
-                    // is never exposed to a caller, so no `BIGNUM` is built for it.
-                    &raw mut typed_kinv,
+                    // Internal path: `k⁻¹` (and, when the typed comb ran, `r`) is
+                    // consumed below as a typed scalar and is never exposed to a
+                    // caller, so no `BIGNUM` is built for the inverse.
+                    &raw mut typed_setup,
                 ) == 0
                 {
                     // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:341`, ERR_R_ECDSA_LIB).
@@ -806,34 +886,48 @@ pub unsafe extern "C" fn ossl_ecdsa_simple_sign_sig(
             }
 
             /*
-             * MECH-03 / Design B step 1: compute the whole sequence over the
+             * MECH-03 / Design B steps 1–2: compute the whole sequence over the
              * fixed-width P-256 order kernel when the group is the standard one.
              * The generic sequence below is retained unchanged for every other
              * group, and the admission test (`admits`) is the same public predicate
              * the typed `k·G` and inverse arms use, so a custom curve, generator or
              * method keeps its own semantics.
              *
-             * When the nonce was drawn on this path, `typed_kinv` already holds
-             * `k⁻¹` as a `P256Scalar`, produced by the typed inverse and never
-             * written to a `BIGNUM`; the typed arm consumes it directly, so no
-             * secret-derived length is staged for it. A caller-supplied
-             * `(kinv, r)` leaves `typed_kinv` `None` and takes the unchanged
-             * `BIGNUM` entry. The typed arm computes `s = k⁻¹(m + r·d) mod n`
-             * entirely inside `P256Scalar`: no operand crosses into the
-             * variable-length `BIGNUM` Montgomery form, and the only `BIGNUM` write
-             * is the final declassification of the published output. A write-back
-             * failure (the single allocation on the path) is reported at the first
-             * generic Montgomery coordinate it replaces.
+             * When the nonce was drawn on this path, `typed_setup` holds `k⁻¹` as
+             * a `P256Scalar`, produced by the typed inverse and never written to a
+             * `BIGNUM`, and — when the typed comb ran — `r = x(k·G) mod n` as a
+             * typed residue that was never written back to a `BIGNUM` and read
+             * again. The fully typed arm consumes both directly, so no
+             * secret-derived length is staged for either. If only the inverse is
+             * typed (a field kernel or `mul` column the comb refuses), the mix
+             * arm stages `r` from its published `BIGNUM` exactly as step 1 did. A
+             * caller-supplied `(kinv, r)` leaves `typed_setup` `None` and takes
+             * the unchanged `BIGNUM` entry. Every typed arm computes
+             * `s = k⁻¹(m + r·d) mod n` entirely inside `P256Scalar`: no operand
+             * crosses into the variable-length `BIGNUM` Montgomery form, and the
+             * only `BIGNUM` write is the final declassification of the published
+             * output. A write-back failure (the single allocation on the path) is
+             * reported at the first generic Montgomery coordinate it replaces.
              */
-            let outcome = match typed_kinv.as_ref() {
-                Some(inverse) => crate::ec::p256::fixed_base::try_sign_scalar_with_typed_inverse(
-                    group,
-                    s,
-                    (*ret).r,
-                    priv_key,
-                    inverse,
-                    m,
-                ),
+            let outcome = match typed_setup.as_ref() {
+                Some(setup) => match setup.r() {
+                    Some(r_typed) => crate::ec::p256::fixed_base::try_sign_scalar_typed(
+                        group,
+                        s,
+                        r_typed,
+                        priv_key,
+                        setup.kinv(),
+                        m,
+                    ),
+                    None => crate::ec::p256::fixed_base::try_sign_scalar_with_typed_inverse(
+                        group,
+                        s,
+                        (*ret).r,
+                        priv_key,
+                        setup.kinv(),
+                        m,
+                    ),
+                },
                 // The private scalar is admitted only when it is a canonical
                 // order element (`d < n`). The typed entry reduces `d` modulo `n`,
                 // while the pre-change `BIGNUM` Montgomery sequence below consumes
@@ -1407,6 +1501,26 @@ mod tests {
         unsafe { BN_bin2bn(bytes.as_ptr(), bytes.len() as c_int, ptr::null_mut()) }
     }
 
+    /// An owning `BIGNUM` from little-endian limbs, normalised as a caller's
+    /// value is.
+    ///
+    /// # Safety
+    ///
+    /// The result is a fresh object the caller owns and must free.
+    unsafe fn bn_from_limbs(limbs: &[u64]) -> *mut BigNum {
+        // SAFETY: `BN_new` is called with no live aliases; the result is checked.
+        let bn = unsafe { BN_new() };
+        assert!(!bn.is_null());
+        // SAFETY: `bn` is a fresh, live object this helper owns.
+        unsafe {
+            (*bn).d.clear();
+            (*bn).d.extend_from_slice(limbs);
+            crate::bn::limbs::normalise_branchless(&mut (*bn).d);
+            (*bn).neg = 0;
+        }
+        bn
+    }
+
     /// MECH-03 equivalence: the fixed-width order arm must reproduce the generic
     /// Montgomery sequence bit for bit, over a fixed synthetic population whose
     /// operands span every normalised limb width.
@@ -1896,7 +2010,7 @@ mod tests {
                 // --- live population 1: the internal typed hand-off ---
                 let mut kinv_bn: *mut BigNum = ptr::null_mut();
                 let mut rp: *mut BigNum = ptr::null_mut();
-                let mut typed: Option<P256Scalar> = None;
+                let mut typed: Option<TypedSetup> = None;
                 let typed_before = crate::ec::p256::fixed_base::probe::typed_kinv_count();
                 assert_eq!(
                     ecdsa_sign_setup(
@@ -1930,9 +2044,37 @@ mod tests {
                     typed.is_some(),
                     "case {case}: the internal path must hand back a typed k^-1"
                 );
-                let Some(typed_inverse) = typed.as_ref() else {
+                let Some(setup) = typed.as_ref() else {
                     continue;
                 };
+                let typed_inverse = setup.kinv();
+
+                // Design B step 2: the typed `r` the setup computed is exactly
+                // the published component, including its normalised length.
+                assert!(
+                    setup.r().is_some(),
+                    "case {case}: the typed comb must be admitted"
+                );
+                let Some(r_typed) = setup.r() else {
+                    continue;
+                };
+                let typed_r_bn = BN_new();
+                assert!(!typed_r_bn.is_null());
+                assert!(
+                    crate::ec::smpl::declassify_coordinate(typed_r_bn, &r_typed.to_canonical()),
+                    "case {case}: the typed r must declassify"
+                );
+                assert_eq!(
+                    BN_ucmp(typed_r_bn, rp),
+                    0,
+                    "case {case}: the typed r must equal the published r"
+                );
+                assert_eq!(
+                    (*typed_r_bn).d,
+                    (*rp).d,
+                    "case {case}: the published r must keep the same normalised limbs"
+                );
+                BN_free(typed_r_bn);
 
                 let s_typed = BN_new();
                 assert!(!s_typed.is_null());
@@ -2236,6 +2378,251 @@ mod tests {
             ECDSA_SIG_free(sig);
             BN_free(d);
             BN_CTX_free(ctx);
+            EC_KEY_free(ec);
+        }
+    }
+
+    /// Design B step 2 — the typed `r` reduction must equal the pre-change
+    /// `BN_nnmod(r, x, order)` for every shape of `x(k·G)`.
+    ///
+    /// **Fixed population.** A value with fewer than four significant limbs
+    /// (zero and a one-limb value), a two-limb value, `2^255`, `n - 1` (the
+    /// largest `x < n`), and values at or above `n` (`n`, `n + 1`, `p - 1`), plus
+    /// the all-ones value. For each, the typed residue is declassified through
+    /// the same boundary the sign uses and compared with `BN_nnmod` on the same
+    /// `BIGNUM` value. Both the value (`BN_ucmp`) and the normalised limb vector
+    /// are compared, so a wrong length fails and not only a wrong value.
+    ///
+    /// *What makes this fail:* dropping the reduction (the `x >= n` cases: `n`
+    /// must reduce to zero and `p - 1` must change), or staging fewer than four
+    /// limbs (`from_canonical_reduced(&[x[0], x[1], 0, 0])`, which the two-limb
+    /// and four-limb cases detect).
+    #[test]
+    fn the_typed_r_reduction_matches_bn_nnmod() {
+        let order = crate::ec::p256::ORDER_MODULUS;
+        let p = crate::ec::p256::FIELD_MODULUS;
+        let mut n_minus_1 = order;
+        // `n`'s low limb is odd, so no borrow propagates.
+        n_minus_1[0] -= 1;
+        let mut n_plus_1 = order;
+        n_plus_1[0] += 1;
+        let mut p_minus_1 = p;
+        p_minus_1[0] -= 1;
+        let cases: [(&str, [u64; 4]); 9] = [
+            ("zero (fewer than four limbs)", [0, 0, 0, 0]),
+            ("one limb", [5, 0, 0, 0]),
+            (
+                "two limbs",
+                [0x0123_4567_89ab_cdef, 0x0000_0000_fedc_ba98, 0, 0],
+            ),
+            ("2^255", [0, 0, 0, 0x8000_0000_0000_0000]),
+            ("n - 1", n_minus_1),
+            ("n", order),
+            ("n + 1", n_plus_1),
+            ("p - 1", p_minus_1),
+            ("2^256 - 1", [u64::MAX; 4]),
+        ];
+        // SAFETY: every pointer is a fresh object this test owns and null-checks.
+        unsafe {
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+            let order_bn = bn_from_limbs(&order);
+
+            for (name, x) in cases {
+                let x_bn = bn_from_limbs(&x);
+                let reference = BN_new();
+                assert!(!reference.is_null());
+                assert_eq!(
+                    BN_nnmod(reference, x_bn, order_bn, ctx),
+                    1,
+                    "{name}: the reference reduction must succeed"
+                );
+
+                let typed = crate::ec::p256::fixed_base::typed_r_from_x(&x);
+                let typed_bn = BN_new();
+                assert!(!typed_bn.is_null());
+                assert!(
+                    crate::ec::smpl::declassify_coordinate(typed_bn, &typed.to_canonical()),
+                    "{name}: the typed residue must declassify"
+                );
+
+                assert_eq!(
+                    BN_ucmp(typed_bn, reference),
+                    0,
+                    "{name}: the typed r must equal BN_nnmod"
+                );
+                assert_eq!(
+                    (*typed_bn).d,
+                    (*reference).d,
+                    "{name}: the typed r must keep the normalised limbs"
+                );
+                assert_eq!((*typed_bn).neg, 0, "{name}: r is non-negative");
+
+                // Non-vacuity: the cases really straddle the order.
+                match name {
+                    "one limb" => assert_eq!((*typed_bn).d, vec![5u64]),
+                    "n" => assert_eq!(BN_is_zero(typed_bn), 1, "n reduces to zero"),
+                    "p - 1" => assert_ne!(
+                        BN_ucmp(typed_bn, x_bn),
+                        0,
+                        "p - 1 is above n, so the residue must change"
+                    ),
+                    _ => {}
+                }
+
+                BN_free(x_bn);
+                BN_free(reference);
+                BN_free(typed_bn);
+            }
+
+            BN_free(order_bn);
+            BN_CTX_free(ctx);
+        }
+    }
+
+    /// Design B step 2 — the typed comb's `x(k·G) mod n` is the value the
+    /// generic `EC_POINT_mul` → `EC_POINT_get_affine_coordinates` → `BN_nnmod`
+    /// sequence produces, for a fixed nonce population.
+    ///
+    /// *What makes this fail:* reading `affine.y` instead of `affine.x` in the
+    /// typed arm, or returning an unreduced `x` — either makes `BN_ucmp` differ
+    /// on every case.
+    #[test]
+    fn the_typed_k_times_g_x_matches_the_generic_path() {
+        let fixed_k: [&[u8]; 5] = [
+            &[1],
+            &fixed_be(0x22, 8),
+            &fixed_be(0x33, 32),
+            &[0x7fu8; 32],
+            &[0xffu8; 32],
+        ];
+        // SAFETY: every object is created and released here.
+        unsafe {
+            let group = EC_GROUP_new_by_curve_name(NID_X9_62_prime256v1);
+            assert!(!group.is_null());
+            let order = EC_GROUP_get0_order(group);
+            assert!(!order.is_null());
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+
+            for (case, k_bytes) in fixed_k.iter().enumerate() {
+                let k = fixed_bn(k_bytes);
+                assert!(!k.is_null());
+
+                let point = EC_POINT_new(group);
+                let x = BN_new();
+                let reference = BN_new();
+                assert!(!point.is_null() && !x.is_null() && !reference.is_null());
+                assert_eq!(
+                    EC_POINT_mul(group, point, k, ptr::null(), ptr::null(), ctx),
+                    1,
+                    "case {case}: the generic multiplication must succeed"
+                );
+                assert_eq!(
+                    EC_POINT_get_affine_coordinates(group, point, x, ptr::null_mut(), ctx),
+                    1
+                );
+                assert_eq!(BN_nnmod(reference, x, order, ctx), 1);
+
+                let nonce = crate::ec::p256::fixed_base::adopt_typed_nonce(group, k);
+                assert!(
+                    nonce.is_some(),
+                    "case {case}: the typed nonce pipeline must be admitted"
+                );
+                assert!(
+                    nonce.is_some(),
+                    "case {case}: the typed nonce pipeline must be admitted"
+                );
+                let Some(nonce) = nonce else {
+                    return;
+                };
+                assert!(
+                    nonce.r().is_some(),
+                    "case {case}: the typed comb must be admitted"
+                );
+                let Some(typed_r) = nonce.r() else {
+                    return;
+                };
+                let typed_bn = BN_new();
+                assert!(!typed_bn.is_null());
+                assert!(crate::ec::smpl::declassify_coordinate(
+                    typed_bn,
+                    &typed_r.to_canonical()
+                ));
+                assert_eq!(
+                    BN_ucmp(typed_bn, reference),
+                    0,
+                    "case {case}: the typed x(k·G) mod n must equal the generic sequence"
+                );
+                assert_eq!(
+                    (*typed_bn).d,
+                    (*reference).d,
+                    "case {case}: the residues must have the same normalised limbs"
+                );
+
+                EC_POINT_free(point);
+                BN_free(x);
+                BN_free(reference);
+                BN_free(typed_bn);
+                BN_free(k);
+            }
+
+            BN_CTX_free(ctx);
+            EC_GROUP_free(group);
+        }
+    }
+
+    /// Design B step 2 — a forced typed `r == 0` redraws the nonce, exactly like
+    /// the authority's `BN_is_zero(r)` branch, and publishes no zero component.
+    ///
+    /// The forced zero is a **test-only** seam
+    /// (`fixed_base::probe::arm_forced_r_zero`), compiled only under `cfg(test)`.
+    /// Two typed nonce adoptions are observed (the rejected attempt and the
+    /// redraw), one hand-off (only the accepted attempt), and exactly one
+    /// published `r`, which is non-zero; the signature verifies.
+    #[test]
+    fn a_forced_zero_r_redraws_the_nonce() {
+        let dgst = [0x7du8; 32];
+        // SAFETY: every object is created and released here.
+        unsafe {
+            let ec = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
+            assert!(!ec.is_null());
+            assert_eq!(EC_KEY_generate_key(ec), 1);
+
+            // Clear any state a previous test on this thread left behind.
+            let _ = crate::ec::p256::fixed_base::probe::take_forced_r_zero();
+            crate::ec::p256::fixed_base::probe::clear_attempt_rs();
+            crate::ec::p256::fixed_base::probe::clear_slot_states();
+            let nonce_before = crate::ec::p256::fixed_base::probe::typed_nonce_count();
+            let kinv_before = crate::ec::p256::fixed_base::probe::typed_kinv_count();
+            crate::ec::p256::fixed_base::probe::arm_forced_r_zero();
+
+            let sig = ECDSA_do_sign(dgst.as_ptr(), dgst.len() as c_int, ec);
+            assert!(!sig.is_null(), "the redrawn signature must be produced");
+            assert_eq!(
+                crate::ec::p256::fixed_base::probe::typed_nonce_count(),
+                nonce_before + 2,
+                "the forced zero r must redraw the nonce exactly once"
+            );
+            assert_eq!(
+                crate::ec::p256::fixed_base::probe::typed_kinv_count(),
+                kinv_before + 1,
+                "only the accepted attempt is handed off"
+            );
+            let rs = crate::ec::p256::fixed_base::probe::attempt_rs();
+            assert_eq!(rs.len(), 1, "only the accepted attempt publishes r");
+            assert_ne!(rs[0], [0u64; 4], "the published r must not be zero");
+            assert!(
+                !crate::ec::p256::fixed_base::probe::take_forced_r_zero(),
+                "the seam is one-shot"
+            );
+            assert_eq!(
+                ECDSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, sig, ec),
+                1,
+                "the redrawn signature must verify"
+            );
+
+            ECDSA_SIG_free(sig);
             EC_KEY_free(ec);
         }
     }
