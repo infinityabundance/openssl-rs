@@ -204,3 +204,26 @@ kani-driver evidence/frc1/mont_n0_base_harness.rs
 kani-driver evidence/frc1/mont_n0_step_harness.rs
 kani-driver evidence/frc1/mont_n0_step_harness_mutant.rs
 ```
+
+## The residual↔nested connection (2026-11-28, attempted)
+
+The composition argument above connects the residual map `r -> r*(2-r)` to the
+source's nested form `inv -> inv*(2 - m*inv)` by associativity of
+`wrapping_mul`. That step was prose. It is now measured:
+
+| width | query | result |
+|---|---|---|
+| `u8`  | `m*(inv*(2-r)) == (m*inv)*(2-r)` | **VERIFICATION SUCCESSFUL**, 0.52 s |
+| `u16` | same | **no verdict**, 300 s timeout |
+| `u64` | same | **no verdict**, 600 s timeout |
+
+The 8-bit instance proves the identity in `Z/2^8`. It does **not** prove it in
+`Z/2^64`, and the timeout at 16 bits means a width ladder is not a path to the
+64-bit statement at this venue. The connection therefore remains *argued* for the
+production width: it is the ring law (associativity and commutativity of
+multiplication, and `2 - x` computed in the same ring), and the argument is
+sound, but it is not machine-checked at 64 bits.
+
+What would settle it: a proof assistant with a ring tactic (Isabelle/HOL, Coq,
+Lean), or an SMT encoding of bit-vector ring identities that does not bit-blast
+the multiplication, neither of which is installed.
