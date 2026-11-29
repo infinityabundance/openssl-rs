@@ -1,0 +1,111 @@
+{
+ "schema": "openssl-rs.timing-lab/v1",
+ "generated_at": "2026-11-29T03:24:41.409110+00:00",
+ "tool": "forensics/tools/timing_lab.py",
+ "leakage_model": {
+  "observation": "wall-clock time per operation via time.perf_counter_ns(); one scalar per operation",
+  "operation": "one subprocess invocation (subject) or one in-tool payload call (controls)",
+  "threat_model": "same-core, sequential, user-mode local attacker; no cache eviction, no co-located cache-set probing, no speculative/branch-predictor cross-talk",
+  "in_scope": [
+   "aggregate operation latency (mean/variance difference between input classes)"
+  ],
+  "out_of_scope": [
+   "cache sets / cache-line addresses",
+   "branch predictor state",
+   "speculative execution",
+   "compiled machine code (not analysed)",
+   "memory-access addresses",
+   "power / electromagnetic emanations",
+   "OS scheduling internals",
+   "instruction-level leakage"
+  ],
+  "statistical_note": "a low |t| is not a proof of constant time; a high |t| is a detectable timing difference, not necessarily a secret-dependent leak"
+ },
+ "machine": {
+  "cpu_pressure_some_avg10": 0.0,
+  "cpu_pressure_some_avg60": 0.0,
+  "cpu_pressure_some_avg300": 0.0,
+  "cpu_pressure_full_avg10": 0.0,
+  "cpu_pressure_threshold": 0.5,
+  "mem_available_gib": 20.016712188720703
+ },
+ "subject": {
+  "command": "artifacts/phase2/openssl dgst -sha256 {path}",
+  "input_mode": "file",
+  "input_length_bytes": 1048576,
+  "executable_sha256": "0f9acc5caecbb56df3dd9934bbe8ce75d426b8af76aa2f8dc522d946ea7bc050",
+  "expect_sha256": "0f9acc5caecbb56df3dd9934bbe8ce75d426b8af76aa2f8dc522d946ea7bc050",
+  "samples_requested": 1000,
+  "warmup": 25,
+  "seed": 42,
+  "band": 4.5,
+  "min_samples": 30,
+  "trim_fraction": 0.1,
+  "t": 3.15561802166126,
+  "verdict": "CLEAN",
+  "classes": {
+   "fixed": {
+    "n": 394,
+    "mean_ns": 2321281.659898477,
+    "variance_ns2": 180339249759.83313
+   },
+   "random": {
+    "n": 408,
+    "mean_ns": 2225865.6715686275,
+    "variance_ns2": 186274041793.77393
+   }
+  }
+ },
+ "negative_control": {
+  "description": "in-tool data-dependent loop; iteration count is a function of the input byte",
+  "samples_requested": 300,
+  "warmup": 25,
+  "seed": 42,
+  "band": 4.5,
+  "min_samples": 30,
+  "trim_fraction": 0.1,
+  "t": -21.84254993603244,
+  "verdict": "LEAK",
+  "classes": {
+   "fixed": {
+    "n": 117,
+    "mean_ns": 30034.504273504273,
+    "variance_ns2": 34423.73489537282
+   },
+   "random": {
+    "n": 125,
+    "mean_ns": 3978602.512,
+    "variance_ns2": 4084910818177.752
+   }
+  }
+ },
+ "positive_control": {
+  "description": "in-tool fixed-cost loop; iteration count is independent of the input byte",
+  "samples_requested": 300,
+  "warmup": 25,
+  "seed": 42,
+  "band": 4.5,
+  "min_samples": 30,
+  "trim_fraction": 0.1,
+  "t": 2.0457867233621845,
+  "verdict": "CLEAN",
+  "classes": {
+   "fixed": {
+    "n": 117,
+    "mean_ns": 9523056.094017094,
+    "variance_ns2": 275586531.1031536
+   },
+   "random": {
+    "n": 125,
+    "mean_ns": 9518451.12,
+    "variance_ns2": 338919791.79999995
+   }
+  }
+ },
+ "limitations": [
+  "a low |t| is not a proof of constant time",
+  "the artefact's machine code is not analysed",
+  "the observation is aggregate wall-clock, so cache-set, branch-predictor, speculative and address-level leakage is invisible",
+  "for the subprocess subject, process startup and file I/O are inside the timed region and dilute the operation signal"
+ ]
+}

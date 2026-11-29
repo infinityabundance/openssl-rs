@@ -80,3 +80,68 @@ the timing instruments (ctgrind, dudect) remain absent.
 - ± timing controls and residual-channel naming — `NOT_RUN`.
 - a memcheck run over the released DSO's secret paths (keygen/sign/scalar-mult) —
   `NOT_RUN` (only `version` and one debug test ran).
+
+---
+
+## 7. Second slice (2026-11-28): in-house Welch t-test timing lab
+
+`ctgrind` and `dudect` remain absent, so the measurement half of a relational
+timing test is built in-house as `forensics/tools/timing_lab.py` (dudect-style
+Welch t-test with a named leakage model, warmup, per-class tail trimming, and a
+negative + positive control). It observes one scalar per operation — wall-clock
+time via `time.perf_counter_ns()` — and the machine code of the artefact is
+**not analysed**.
+
+### 7.1 Leakage model (named)
+
+| axis | value |
+|---|---|
+| observation | wall-clock per operation, `perf_counter_ns()`, one scalar |
+| threat model | same-core, sequential, user-mode local attacker |
+| in scope | aggregate latency: Welch t difference in class means |
+| out of scope | cache sets, branch predictor, speculation, machine code, addresses, power/EM, OS scheduling |
+
+A low `|t|` is **not a proof of constant time**; a high `|t|` is a *detectable*
+timing difference, not necessarily a secret-dependent leak. For the subprocess
+subject, process startup and file I/O sit inside the timed region and dilute the
+signal.
+
+### 7.2 Controls (must-fire / must-not-fire)
+
+| control | verdict | t | band |
+|---|---|---|---|
+| negative (in-tool data-dependent loop) | `LEAK` | −21.84 | 4.5 |
+| positive (in-tool fixed-cost loop) | `CLEAN` | 2.05 | 4.5 |
+
+The detector fires on the data-dependent loop and stays quiet on the fixed-cost
+loop, so the harness discriminates the class it is meant to detect.
+
+### 7.3 Subject — `dgst -sha256` over equal-length inputs
+
+`artifacts/phase2/openssl dgst -sha256 {path}` over 1 048 576-byte inputs,
+fixed class = all-zero bytes, random class = random bytes. Digest verified first:
+`0f9acc5caecbb56df3dd9934bbe8ce75d426b8af76aa2f8dc522d946ea7bc050` (matches
+§3.1).
+
+| class | n (post-trim) | mean | variance |
+|---|---|---|---|
+| fixed | 394 | 2 321 282 ns | 180 339 249 760 |
+| random | 408 | 2 225 866 ns | 186 274 041 794 |
+
+- **t = 3.16, band = 4.5 → verdict `CLEAN`** (below the band).
+- 1 000 requested samples, warmup 25, trim 0.1, seed 42, min-samples 30.
+
+This is a *qualified instrument result*, not a constant-time proof: `|t| < band`
+means no mean difference was detected at this band; it says nothing about
+cache-set, branch-predictor or speculative leakage, and the artefact's machine
+code was not analysed. The small nonzero t (3.16) is consistent with
+subprocess/file noise, but this harness cannot rule out a weak secret-dependent
+channel below its detection sensitivity.
+
+### 7.4 Machine load
+
+- CPU pressure `/proc/pressure/cpu`: `some avg10=0.00 avg60=0.00 avg300=0.00`;
+  `full avg10=0.00`.
+- `MemAvailable` ≈ 20.0 GiB.
+
+Machine record: `evidence/frc3/TIMING.json`.
