@@ -1,0 +1,201 @@
+{
+ "schema": "openssl-rs.frc4.inline-extents/v1",
+ "purpose": "name the inlined object-code extents of the FRC-1 kernel mont_n0 and the FRC-11 primitive mul_add_carry inside the shipped DSO. Extent resolution is not refinement: this record names address ranges, it proves nothing about the bytes.",
+ "dso": {
+  "path": "artifacts/phase2/install/lib/libcrypto.so.3",
+  "sha256": "6188dbdcdcb6d6883a258d53347a9615ca37954d15e808f00cdc5a11269dad52",
+  "build_id": "929a451c16f821efeabe38bd17f06ccf96193b6c",
+  "dwarf_version": 4,
+  "dwarf_producers": [
+   "clang LLVM (rustc version 1.98.1 (48a229cea 2026-09-01))",
+   "clang version 22.1.0-rc2"
+  ]
+ },
+ "method": "PFP-54 embedded-DWARF inlined-extent resolution",
+ "correspondence": "EXTENT_UNRESOLVED_EMBEDDED_DWARF_ABSENT",
+ "not_claimed": "EXTENT_RESOLVED_ONLY",
+ "symbols": {
+  "mont_n0": {
+   "dwarf_abstract_subprogram_count": 0,
+   "dwarf_inlined_subroutine_count": 0,
+   "instances": [],
+   "callers": [],
+   "ranges": [],
+   "combined_bytes": 0,
+   "resolution": "REFUSED_NO_DWARF",
+   "abstract_subprogram_offsets": [],
+   "inlined_subroutine_offsets": []
+  },
+  "mul_add_carry": {
+   "dwarf_abstract_subprogram_count": 0,
+   "dwarf_inlined_subroutine_count": 0,
+   "instances": [],
+   "callers": [],
+   "ranges": [],
+   "combined_bytes": 0,
+   "resolution": "REFUSED_NO_DWARF",
+   "abstract_subprogram_offsets": [],
+   "inlined_subroutine_offsets": []
+  }
+ },
+ "embedded_dwarf_scope": {
+  "compilation_unit_count": 644,
+  "compilation_units_dump": "/tmp/frc4_embedded_dwarf_cus.txt",
+  "distinct_comp_dirs": [
+   "/rust/deps/hashbrown-0.17.1",
+   "/rust/deps/libc-0.2.185",
+   "/rust/deps/memchr-2.7.6",
+   "/rustc/48a229ceaefd4985c50990b14116b6d856af0985",
+   "/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/compiler-builtins/compiler-builtins"
+  ],
+  "distinct_source_files": [
+   "./lib/builtins/absvdi2.c",
+   "./lib/builtins/absvsi2.c",
+   "./lib/builtins/absvti2.c",
+   "./lib/builtins/addvdi3.c",
+   "./lib/builtins/addvsi3.c",
+   "./lib/builtins/addvti3.c",
+   "./lib/builtins/cmpdi2.c",
+   "./lib/builtins/cmpti2.c",
+   "./lib/builtins/divdc3.c",
+   "./lib/builtins/divsc3.c",
+   "./lib/builtins/ffsti2.c",
+   "./lib/builtins/int_util.c",
+   "./lib/builtins/muldc3.c",
+   "./lib/builtins/mulsc3.c",
+   "./lib/builtins/mulvdi3.c",
+   "./lib/builtins/mulvsi3.c",
+   "./lib/builtins/mulvti3.c",
+   "./lib/builtins/negdf2.c",
+   "./lib/builtins/negdi2.c",
+   "./lib/builtins/negsf2.c",
+   "./lib/builtins/negti2.c",
+   "./lib/builtins/negvdi2.c",
+   "./lib/builtins/negvsi2.c",
+   "./lib/builtins/negvti2.c",
+   "./lib/builtins/paritydi2.c",
+   "./lib/builtins/paritysi2.c",
+   "./lib/builtins/parityti2.c",
+   "./lib/builtins/popcountdi2.c",
+   "./lib/builtins/popcountsi2.c",
+   "./lib/builtins/popcountti2.c",
+   "./lib/builtins/subvdi3.c",
+   "./lib/builtins/subvsi3.c",
+   "./lib/builtins/subvti3.c",
+   "./lib/builtins/ucmpdi2.c",
+   "./lib/builtins/ucmpti2.c",
+   "/rust/deps/hashbrown-0.17.1/src/lib.rs",
+   "/rust/deps/libc-0.2.185/src/lib.rs",
+   "/rust/deps/memchr-2.7.6/src/lib.rs",
+   "/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/lib.rs",
+   "/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/compiler-builtins/compiler-builtins/src/lib.rs",
+   "/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/lib.rs",
+   "/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/panic_unwind/src/lib.rs",
+   "/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/std/src/lib.rs",
+   "/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/std_detect/src/lib.rs"
+  ],
+  "openssl_rs_covered": false,
+  "openssl_rs_crate_hash_in_dwarf_info": false,
+  "openssl_rs_crate_hash_in_whole_dso": true
+ },
+ "source_level_callers": {
+  "note": "from source inspection (src/bn/arith.rs), not from DWARF; test-module call sites are not compiled into the shipped DSO",
+  "mont_n0": [
+   {
+    "file": "src/bn/arith.rs",
+    "line": 2530,
+    "caller": "mod_exp_core_consttime_staged",
+    "production": true
+   }
+  ],
+  "mul_add_carry": [
+   {
+    "file": "src/bn/arith.rs",
+    "line": 1879,
+    "caller": "redc_into",
+    "production": true
+   },
+   {
+    "file": "src/bn/arith.rs",
+    "line": 1936,
+    "caller": "mont_mul_sos_into",
+    "production": true
+   },
+   {
+    "file": "src/bn/arith.rs",
+    "line": 1985,
+    "caller": "mont_mul_cios_into",
+    "production": true
+   },
+   {
+    "file": "src/bn/arith.rs",
+    "line": 1996,
+    "caller": "mont_mul_cios_into",
+    "production": true
+   },
+   {
+    "file": "src/bn/arith.rs",
+    "line": 1999,
+    "caller": "mont_mul_cios_into",
+    "production": true
+   },
+   {
+    "file": "src/bn/arith.rs",
+    "line": 2080,
+    "caller": "mont_mul_cios_fixed",
+    "production": true
+   },
+   {
+    "file": "src/bn/arith.rs",
+    "line": 2091,
+    "caller": "mont_mul_cios_fixed",
+    "production": true
+   },
+   {
+    "file": "src/bn/arith.rs",
+    "line": 2094,
+    "caller": "mont_mul_cios_fixed",
+    "production": true
+   }
+  ]
+ },
+ "cross_check": {
+  "note": "manual objdump observation, NOT a DWARF-measured extent; boundaries are inferred by arithmetic pattern, not by the compiler",
+  "mont_n0": {
+   "production_caller": "mod_exp_core_consttime_staged",
+   "caller_symbol": "_RNvNtNtCs9b9li1tRnxb_10openssl_rs2bn5arith29mod_exp_core_consttime_staged",
+   "caller_addr": "0x195360",
+   "caller_size": "0x38f",
+   "observed_newton_sequence": [
+    "0x19545a",
+    "0x1954ca"
+   ],
+   "observed_bytes": 112,
+   "imul_count": 12,
+   "sub_or_add_count": 6,
+   "verdict": "12 imul + 6 sub/add over 6 rounds = the 6-iteration Newton body with wrapping_neg folded into round 6; plausible, not measured"
+  }
+ },
+ "raw_byte_hits": {
+  "mont_n0": 0,
+  "mul_add_carry": 0,
+  "5arith7mont_n0": 0,
+  "5arith13mul_add_carry": 0,
+  "7mont_n0": 0,
+  "13mul_add_carry": 0
+ },
+ "full_dwarf_dump": "/tmp/frc4_embedded_dwarf_info.txt",
+ "tools": {
+  "readelf": "GNU readelf (GNU Binutils) 2.47",
+  "objdump": "GNU objdump (GNU Binutils) 2.47",
+  "nm": "GNU nm (GNU Binutils) 2.47",
+  "python": "3.14.10"
+ },
+ "limits": [
+  "extent resolution is not refinement; no byte-level semantics is claimed",
+  "the embedded DWARF is the only authority for inlined ranges; no range is inferred from disassembly",
+  "a symbol with zero DWARF records is reported as refused, never as a guessed extent",
+  "the cross_check is a manual observation, not a resolved extent",
+  "only this DSO digest and these two symbols are covered"
+ ]
+}

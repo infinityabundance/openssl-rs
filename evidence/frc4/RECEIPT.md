@@ -184,3 +184,37 @@ python3 forensics/tools/frc_registers.py check
   1.98.1 that built this DSO).
 - Nothing here moves `evidence/frc/RECEIPT.md` or the registers to a discharged
   state; FRC-4 stays `TODO` with the dated `PARTIAL` note below it in the queue.
+
+## 8. Inlined-extent resolution — refused, no embedded DWARF for `openssl_rs`
+
+`python3 evidence/frc4/resolve_extent.py` applied PFP-54's inlined-extent method
+(`evidence/performance-frontier/campaigns/PFP-54/resolve_extent.py`) to the
+**embedded** DWARF of this DSO (no detached companion exists for `6188dbdc…`).
+The method is measured, and the measured answer is a refusal:
+
+- the embedded `.debug_info` is DWARF4 and holds **644** compilation units, from
+  two producers — `clang LLVM (rustc version 1.98.1 …)` (the `std`/`core`/`alloc`/
+  `panic_unwind`/`std_detect`/`hashbrown`/`libc`/`memchr` `.rs` crates) and
+  `clang version 22.1.0-rc2` (the `compiler-builtins` C files);
+- **no** compilation unit names `openssl_rs`, and the crate disambiguator
+  `9b9li1tRnxb` is absent from the DWARF info (`openssl_rs_crate_hash_in_dwarf_info = false`;
+  it is present only in the non-stripped `.symtab`, hence the earlier
+  `wide_mul_x86` name via `addr2line -f`);
+- consequently **`mont_n0` has 0 abstract subprograms and 0 inlined subroutines,
+  and `mul_add_carry` has 0 and 0** in the embedded DWARF — there is no
+  `DW_AT_low_pc`/`DW_AT_high_pc`/`DW_AT_ranges` instance to collect, and no
+  concrete caller to attribute;
+- the raw DSO bytes contain the substrings `mont_n0`, `mul_add_carry`, `7mont_n0`,
+  `13mul_add_carry`, `5arith7mont_n0`, `5arith13mul_add_carry` **0 times each** —
+  neither symbol nor DWARF carries the names.
+
+So the extent is **not resolved**; `INLINE-EXTENTS.json` records
+`correspondence: "EXTENT_UNRESOLVED_EMBEDDED_DWARF_ABSENT"` and
+`not_claimed: "EXTENT_RESOLVED_ONLY"`. A disassembly cross-check observes the
+6-round Newton `imul` sequence of `mont_n0` inside its single production caller
+`mod_exp_core_consttime_staged` (`0x195360`, size `0x38f`): 12 `imul` + 6
+`sub`/`add` over `0x19545a..0x1954ca`, matching `inv = inv * (2 - m0*inv)` with
+`wrapping_neg` folded into round 6. That is a pattern observation of a plausible
+body, **not** a measured extent and **not** refinement. The proved primitives
+still have no named object-code extent, and FRC-1/FRC-11 still cannot name a
+range inside the artefact.
