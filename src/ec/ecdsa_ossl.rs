@@ -738,42 +738,78 @@ pub unsafe extern "C" fn ossl_ecdsa_simple_sign_sig(
             }
 
             /*
-             * With only one multiplicant being in Montgomery domain multiplication yields real
-             * result without post-conversion. Also note that all operations but last are performed
-             * with zero-padded vectors. Last operation, BN_mod_mul_montgomery below, returns
-             * user-visible value with removed zero padding.
+             * MECH-03: compute the whole sequence over the fixed-width P-256 order
+             * kernel when the group is the standard one. The generic sequence below
+             * is retained unchanged for every other group, and the admission test
+             * (`admits`) is the same public predicate the typed `k·G` and inverse
+             * arms use, so a custom curve, generator or method keeps its own
+             * semantics.
              *
-             * `bn_to_mont_fixed_top`/`bn_mul_mont_fixed_top`/`bn_mod_add_fixed_top` are modelled
-             * by `BN_to_montgomery`/`BN_mod_mul_montgomery`/`mod_add_reduced_ct`; see the module
-             * documentation. The fixed-pattern add writes `s` in place, so it is handed the same
-             * object as its first operand.
+             * The typed arm computes `s = k⁻¹(m + r·d) mod n` entirely inside
+             * `P256Scalar`: no operand crosses into the variable-length `BIGNUM`
+             * Montgomery form, and the only `BIGNUM` write is the final
+             * declassification of the published output. A write-back failure (the
+             * single allocation on the path) is reported at the first generic
+             * Montgomery coordinate it replaces.
              */
-            if BN_to_montgomery(s, (*ret).r, (*group).mont_data, ctx) == 0
-                || BN_mod_mul_montgomery(s, s, priv_key, (*group).mont_data, ctx) == 0
-            {
-                // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:362`, ERR_R_BN_LIB).
-                raise_site(&err_sites::ECDSA_OSSL_362);
-                return sign_sig_err(ret, ctx, m, kinv, ok);
-            }
-            // SAFETY: `s`, `m` and `order` are live objects this function owns and
-            // `s` is uniquely owned here; `mod_add_reduced_ct` supports `r == a`, and
-            // both addends are in `[0, order)` by the reduction above and by the
-            // Montgomery product's range. `m` remains a read-only operand.
-            if !mod_add_reduced_ct(s, s, m, order) {
-                // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:366`, ERR_R_BN_LIB).
-                raise_site(&err_sites::ECDSA_OSSL_366);
-                return sign_sig_err(ret, ctx, m, kinv, ok);
-            }
-            /*
-             * |s| can still be larger than modulus, because |m| can be. In such case we count on
-             * Montgomery reduction to tie it up.
-             */
-            if BN_to_montgomery(s, s, (*group).mont_data, ctx) == 0
-                || BN_mod_mul_montgomery(s, s, ckinv, (*group).mont_data, ctx) == 0
-            {
-                // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:375`, ERR_R_BN_LIB).
-                raise_site(&err_sites::ECDSA_OSSL_375);
-                return sign_sig_err(ret, ctx, m, kinv, ok);
+            match crate::ec::p256::fixed_base::try_sign_scalar(
+                group,
+                s,
+                (*ret).r,
+                priv_key,
+                ckinv,
+                m,
+            ) {
+                Some(1) => {}
+                Some(_) => {
+                    // A non-success answer is the write-back failure; the typed
+                    // entry only ever returns `Some(0)` or `Some(1)`. Reported at
+                    // the first generic Montgomery coordinate it replaces.
+                    // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:362`, ERR_R_BN_LIB).
+                    raise_site(&err_sites::ECDSA_OSSL_362);
+                    return sign_sig_err(ret, ctx, m, kinv, ok);
+                }
+                None => {
+                    /*
+                     * With only one multiplicant being in Montgomery domain multiplication
+                     * yields real result without post-conversion. Also note that all operations
+                     * but last are performed with zero-padded vectors. Last operation,
+                     * BN_mod_mul_montgomery below, returns user-visible value with removed zero
+                     * padding.
+                     *
+                     * `bn_to_mont_fixed_top`/`bn_mul_mont_fixed_top`/`bn_mod_add_fixed_top` are
+                     * modelled by `BN_to_montgomery`/`BN_mod_mul_montgomery`/`mod_add_reduced_ct`;
+                     * see the module documentation. The fixed-pattern add writes `s` in place, so
+                     * it is handed the same object as its first operand.
+                     */
+                    if BN_to_montgomery(s, (*ret).r, (*group).mont_data, ctx) == 0
+                        || BN_mod_mul_montgomery(s, s, priv_key, (*group).mont_data, ctx) == 0
+                    {
+                        // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:362`, ERR_R_BN_LIB).
+                        raise_site(&err_sites::ECDSA_OSSL_362);
+                        return sign_sig_err(ret, ctx, m, kinv, ok);
+                    }
+                    // SAFETY: `s`, `m` and `order` are live objects this function owns and
+                    // `s` is uniquely owned here; `mod_add_reduced_ct` supports `r == a`, and
+                    // both addends are in `[0, order)` by the reduction above and by the
+                    // Montgomery product's range. `m` remains a read-only operand.
+                    if !mod_add_reduced_ct(s, s, m, order) {
+                        // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:366`, ERR_R_BN_LIB).
+                        raise_site(&err_sites::ECDSA_OSSL_366);
+                        return sign_sig_err(ret, ctx, m, kinv, ok);
+                    }
+                    /*
+                     * |s| can still be larger than modulus, because |m| can be. In such case we
+                     * count on Montgomery reduction to tie it up.
+                     */
+                    if BN_to_montgomery(s, s, (*group).mont_data, ctx) == 0
+                        || BN_mod_mul_montgomery(s, s, ckinv, (*group).mont_data, ctx) == 0
+                    {
+                        // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:375`, ERR_R_BN_LIB).
+                        raise_site(&err_sites::ECDSA_OSSL_375);
+                        return sign_sig_err(ret, ctx, m, kinv, ok);
+                    }
+                }
             }
 
             if BN_is_zero(s) != 0 {
@@ -1080,12 +1116,15 @@ pub unsafe extern "C" fn ossl_ecdsa_simple_verify_sig(
 mod tests {
     use super::*;
 
-    use crate::bn::arith::BN_mod_add;
+    use crate::bn::arith::{BN_add, BN_mod_add};
     use crate::bn::bignum::{BN_dup, BN_free, BN_get_flags, BN_set_flags, BN_FLG_CONSTTIME};
+    use crate::ec::curve::EC_GROUP_new_by_curve_name;
     use crate::ec::ecdsa::{ECDSA_SIG_get0, ECDSA_do_sign, ECDSA_sign_setup};
     use crate::ec::key::{
         EC_KEY_free, EC_KEY_generate_key, EC_KEY_get0_private_key, EC_KEY_new_by_curve_name,
+        EC_KEY_set_private_key,
     };
+    use crate::ec::lib::EC_GROUP_free;
     use crate::runtime::obj::NID_X9_62_prime256v1;
 
     /// `VALGRIND_MAKE_MEM_UNDEFINED` as the amd64 client request.
@@ -1231,6 +1270,324 @@ mod tests {
         }
     }
 
+    /// Deterministic big-endian bytes. Fixed by construction, not random; `len`
+    /// is chosen per case so the operand's normalised width (1, 2, 3 or 4 limbs)
+    /// is exercised directly.
+    fn fixed_be(seed: u8, len: usize) -> Vec<u8> {
+        (0..len)
+            .map(|i| seed.wrapping_add((i as u8).wrapping_mul(37)))
+            .collect()
+    }
+
+    /// An owning `BIGNUM` from fixed bytes.
+    ///
+    /// # Safety
+    ///
+    /// `bytes` is readable for its length; the result is null-checked by the caller.
+    unsafe fn fixed_bn(bytes: &[u8]) -> *mut BigNum {
+        // SAFETY: the caller guarantees the source is readable for `len`.
+        unsafe { BN_bin2bn(bytes.as_ptr(), bytes.len() as c_int, ptr::null_mut()) }
+    }
+
+    /// MECH-03 equivalence: the fixed-width order arm must reproduce the generic
+    /// Montgomery sequence bit for bit, over a fixed synthetic population whose
+    /// operands span every normalised limb width.
+    ///
+    /// The reference is the sequence the typed arm replaces
+    /// (`BN_to_montgomery`/`BN_mod_mul_montgomery`/`mod_add_reduced_ct`), evaluated
+    /// through the public `BIGNUM` API on the same values. Every case is checked on
+    /// both secret populations in the sense that matters for the arithmetic: the
+    /// typed entry takes `d` and `kinv` (the `_ex` taint pair) as independent fixed
+    /// values, and the same entry is what the complete-sign arm reaches after a
+    /// setup-derived `(kinv, r)`. The test also asserts the typed arm ran, so a
+    /// silent fallback cannot make the equality vacuous.
+    #[test]
+    fn the_typed_scalar_path_matches_the_generic_montgomery_sequence() {
+        // `(d, kinv, r, m)` as `(seed, byte length)`. Every 32-byte seed has a top
+        // byte below 0x80, so every operand is below n and therefore valid.
+        type Operand = (u8, usize);
+        let cases: [(Operand, Operand, Operand, Operand); 7] = [
+            ((1, 1), (1, 1), (1, 1), (2, 1)),
+            ((2, 1), (5, 1), (3, 1), (7, 1)),
+            ((0x11, 8), (0x22, 8), (0x33, 8), (0x44, 8)),
+            ((0x11, 16), (0x22, 16), (0x33, 16), (0x44, 16)),
+            ((0x11, 24), (0x22, 24), (0x33, 24), (0x44, 24)),
+            ((0x11, 32), (0x22, 32), (0x33, 32), (0x44, 32)),
+            ((0x7f, 32), (0x01, 32), (0x02, 32), (0x03, 32)),
+        ];
+        // SAFETY: every object is created and released here.
+        unsafe {
+            let group = EC_GROUP_new_by_curve_name(NID_X9_62_prime256v1);
+            assert!(!group.is_null());
+            let order = EC_GROUP_get0_order(group);
+            assert!(!order.is_null());
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+
+            for (case, &((ds, dl), (ks, kl), (rs, rl), (ms, ml))) in cases.iter().enumerate() {
+                let d = fixed_bn(&fixed_be(ds, dl));
+                let kinv = fixed_bn(&fixed_be(ks, kl));
+                let r = fixed_bn(&fixed_be(rs, rl));
+                let m = fixed_bn(&fixed_be(ms, ml));
+                assert!(!d.is_null() && !kinv.is_null() && !r.is_null() && !m.is_null());
+                assert_eq!(BN_nnmod(m, m, order, ctx), 1, "case {case}: reduce m");
+
+                // Old path: the exact Montgomery sequence MECH-03 replaces.
+                let old = BN_new();
+                assert!(!old.is_null());
+                assert_eq!(BN_to_montgomery(old, r, (*group).mont_data, ctx), 1);
+                assert_eq!(
+                    BN_mod_mul_montgomery(old, old, d, (*group).mont_data, ctx),
+                    1
+                );
+                assert!(mod_add_reduced_ct(old, old, m, order), "case {case}: add");
+                assert_eq!(BN_to_montgomery(old, old, (*group).mont_data, ctx), 1);
+                assert_eq!(
+                    BN_mod_mul_montgomery(old, old, kinv, (*group).mont_data, ctx),
+                    1
+                );
+
+                // New path: the typed entry, on the same operands.
+                let new = BN_new();
+                assert!(!new.is_null());
+                let before = crate::ec::p256::fixed_base::probe::sign_count();
+                assert_eq!(
+                    crate::ec::p256::fixed_base::try_sign_scalar(group, new, r, d, kinv, m),
+                    Some(1),
+                    "case {case}: the typed arm must be admitted"
+                );
+                assert_eq!(
+                    crate::ec::p256::fixed_base::probe::sign_count(),
+                    before + 1,
+                    "case {case}: the typed arm must have run, not fallen back"
+                );
+                assert_eq!(
+                    BN_ucmp(new, old),
+                    0,
+                    "case {case}: typed s must equal the generic Montgomery sequence"
+                );
+
+                BN_free(old);
+                BN_free(new);
+                BN_free(d);
+                BN_free(kinv);
+                BN_free(r);
+                BN_free(m);
+            }
+
+            BN_CTX_free(ctx);
+            EC_GROUP_free(group);
+        }
+    }
+
+    /// Mutation control for the equivalence test: perturbing one operand by one
+    /// must change the reference, so the equality above can fail.
+    #[test]
+    fn a_one_limb_perturbation_changes_the_reference() {
+        // SAFETY: every object is created and released here.
+        unsafe {
+            let group = EC_GROUP_new_by_curve_name(NID_X9_62_prime256v1);
+            assert!(!group.is_null());
+            let order = EC_GROUP_get0_order(group);
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+            let one = fixed_bn(&[1]);
+            assert!(!one.is_null());
+
+            let d = fixed_bn(&fixed_be(0x11, 32));
+            let kinv = fixed_bn(&fixed_be(0x22, 32));
+            let r = fixed_bn(&fixed_be(0x33, 32));
+            let m = fixed_bn(&fixed_be(0x44, 32));
+            assert!(!d.is_null() && !kinv.is_null() && !r.is_null() && !m.is_null());
+
+            let typed = BN_new();
+            assert_eq!(
+                crate::ec::p256::fixed_base::try_sign_scalar(group, typed, r, d, kinv, m),
+                Some(1)
+            );
+
+            // The reference with `d + 1` instead of `d`.
+            let d_mut = BN_new();
+            assert!(!d_mut.is_null());
+            assert_eq!(BN_add(d_mut, d, one), 1);
+            let mutated = BN_new();
+            assert!(!mutated.is_null());
+            assert_eq!(BN_to_montgomery(mutated, r, (*group).mont_data, ctx), 1);
+            assert_eq!(
+                BN_mod_mul_montgomery(mutated, mutated, d_mut, (*group).mont_data, ctx),
+                1
+            );
+            assert!(mod_add_reduced_ct(mutated, mutated, m, order));
+            assert_eq!(
+                BN_to_montgomery(mutated, mutated, (*group).mont_data, ctx),
+                1
+            );
+            assert_eq!(
+                BN_mod_mul_montgomery(mutated, mutated, kinv, (*group).mont_data, ctx),
+                1
+            );
+            assert_ne!(
+                BN_ucmp(typed, mutated),
+                0,
+                "the mutation control must be detected by the equality test"
+            );
+
+            BN_free(typed);
+            BN_free(d_mut);
+            BN_free(mutated);
+            BN_free(d);
+            BN_free(kinv);
+            BN_free(r);
+            BN_free(m);
+            BN_free(one);
+            BN_CTX_free(ctx);
+            EC_GROUP_free(group);
+        }
+    }
+
+    /// Requirement 3 — the signing scalar arithmetic reduces modulo the group
+    /// **order** `n`, never the field prime `p`.
+    ///
+    /// The same fixed operands are evaluated three ways: by the production sign
+    /// (typed, mod `n`), by the defining formula modulo `n`, and by the same
+    /// formula modulo `p`. The first two must agree and the third must differ, so
+    /// this test fails outright if the two moduli were swapped.
+    #[test]
+    fn the_scalar_arithmetic_reduces_mod_order_not_the_field_prime() {
+        let dgst = [0x5au8; 32];
+        // SAFETY: every object and buffer is created and released here.
+        unsafe {
+            let ec = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
+            assert!(!ec.is_null());
+            assert_eq!(EC_KEY_generate_key(ec), 1);
+            let group = EC_KEY_get0_group(ec);
+            let order = EC_GROUP_get0_order(group);
+            assert!(!order.is_null());
+            let prime = (*group).field;
+            assert!(!prime.is_null());
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+
+            let d = fixed_bn(&[0x2b]);
+            let kinv = fixed_bn(&[0x1d]);
+            let r = fixed_bn(&[0x07]);
+            let one = fixed_bn(&[1]);
+            assert!(!d.is_null() && !kinv.is_null() && !r.is_null() && !one.is_null());
+            assert_eq!(EC_KEY_set_private_key(ec, d), 1);
+
+            let before = crate::ec::p256::fixed_base::probe::sign_count();
+            let sig = ECDSA_do_sign_ex(dgst.as_ptr(), dgst.len() as c_int, kinv, r, ec);
+            assert!(!sig.is_null());
+            assert_eq!(
+                crate::ec::p256::fixed_base::probe::sign_count(),
+                before + 1,
+                "the production sign must take the typed arm"
+            );
+            let s = (*sig).s;
+
+            // `m` as the sign sequence forms it: the fixed digest reduced mod n.
+            let m = fixed_bn(&dgst);
+            assert!(!m.is_null());
+            assert_eq!(BN_nnmod(m, m, order, ctx), 1);
+
+            let expected_n = BN_new();
+            let expected_p = BN_new();
+            let t = BN_new();
+            let t_swapped = BN_new();
+            assert!(!expected_n.is_null() && !expected_p.is_null());
+            assert!(!t.is_null() && !t_swapped.is_null());
+
+            assert_eq!(BN_mod_mul(t, r, d, order, ctx), 1);
+            assert_eq!(BN_mod_add(t, t, m, order, ctx), 1);
+            assert_eq!(BN_mod_mul(expected_n, t, kinv, order, ctx), 1);
+
+            assert_eq!(BN_mod_mul(t_swapped, r, d, prime, ctx), 1);
+            assert_eq!(BN_mod_add(t_swapped, t_swapped, m, prime, ctx), 1);
+            assert_eq!(BN_mod_mul(expected_p, t_swapped, kinv, prime, ctx), 1);
+
+            assert_eq!(
+                BN_ucmp(s, expected_n),
+                0,
+                "s must be the formula reduced modulo the order n"
+            );
+            assert_ne!(
+                BN_ucmp(s, expected_p),
+                0,
+                "using the field prime p instead of n must change s"
+            );
+
+            ECDSA_SIG_free(sig);
+            BN_free(expected_n);
+            BN_free(expected_p);
+            BN_free(t);
+            BN_free(t_swapped);
+            BN_free(m);
+            BN_free(d);
+            BN_free(kinv);
+            BN_free(r);
+            BN_free(one);
+            BN_CTX_free(ctx);
+            EC_KEY_free(ec);
+        }
+    }
+
+    /// The production sign entry routes the standard P-256 group through the
+    /// typed arm and still answers the generic sequence's value.
+    #[test]
+    fn the_sign_entry_routes_the_standard_group_through_the_typed_arm() {
+        let dgst = [0x5au8; 32];
+        // SAFETY: every object and buffer is created and released here.
+        unsafe {
+            let ec = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
+            assert!(!ec.is_null());
+            assert_eq!(EC_KEY_generate_key(ec), 1);
+            let group = EC_KEY_get0_group(ec);
+            let order = EC_GROUP_get0_order(group);
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+
+            let d = fixed_bn(&fixed_be(0x11, 32));
+            let kinv = fixed_bn(&fixed_be(0x22, 32));
+            let r = fixed_bn(&fixed_be(0x33, 32));
+            assert!(!d.is_null() && !kinv.is_null() && !r.is_null());
+            assert_eq!(EC_KEY_set_private_key(ec, d), 1);
+
+            let m = fixed_bn(&dgst);
+            assert_eq!(BN_nnmod(m, m, order, ctx), 1);
+            let old = BN_new();
+            assert_eq!(BN_to_montgomery(old, r, (*group).mont_data, ctx), 1);
+            assert_eq!(
+                BN_mod_mul_montgomery(old, old, d, (*group).mont_data, ctx),
+                1
+            );
+            assert!(mod_add_reduced_ct(old, old, m, order));
+            assert_eq!(BN_to_montgomery(old, old, (*group).mont_data, ctx), 1);
+            assert_eq!(
+                BN_mod_mul_montgomery(old, old, kinv, (*group).mont_data, ctx),
+                1
+            );
+
+            let before = crate::ec::p256::fixed_base::probe::sign_count();
+            let sig = ECDSA_do_sign_ex(dgst.as_ptr(), dgst.len() as c_int, kinv, r, ec);
+            assert!(!sig.is_null());
+            assert_eq!(
+                crate::ec::p256::fixed_base::probe::sign_count(),
+                before + 1,
+                "the typed arm must have run"
+            );
+            assert_eq!(BN_ucmp((*sig).s, old), 0, "the routed value is unchanged");
+
+            ECDSA_SIG_free(sig);
+            BN_free(old);
+            BN_free(m);
+            BN_free(d);
+            BN_free(kinv);
+            BN_free(r);
+            BN_CTX_free(ctx);
+            EC_KEY_free(ec);
+        }
+    }
+
     /// ctgrind case for T12: the ECDSA nonce and the private scalar must not reach a
     /// branch, an address, a loop bound, an allocation size or a distinguishable error
     /// path through one complete sign.
@@ -1268,12 +1625,29 @@ mod tests {
 
             taint_magnitude(priv_key);
             if std::env::var_os("CTGRIND_CONTROL").is_some() {
-                // Negative control: memcheck must flag this branch on a marked limb.
+                // Negative control: memcheck must flag a branch on a marked limb.
+                //
+                // Requirement 5: the control itself must survive optimisation. A
+                // bare `if limb & 1 == 1 { acc += 1 }` is if-converted to a
+                // branchless select at `-O`, so the release control was dead and
+                // its counts uncertified. Two `#[inline(never)]` arms consuming
+                // the value through `black_box` keep a real conditional jump on
+                // the undefined limb in both profiles.
+                #[inline(never)]
+                fn control_odd(x: u64) -> u64 {
+                    core::hint::black_box(x.wrapping_add(1))
+                }
+                #[inline(never)]
+                fn control_even(x: u64) -> u64 {
+                    core::hint::black_box(x.wrapping_sub(1))
+                }
                 let mut acc = 0u64;
                 for &limb in &(*priv_key).d {
-                    if limb & 1 == 1 {
-                        acc = acc.wrapping_add(1);
-                    }
+                    acc = if core::hint::black_box(limb & 1) == 1 {
+                        control_odd(acc)
+                    } else {
+                        control_even(acc)
+                    };
                 }
                 core::hint::black_box(acc);
             }

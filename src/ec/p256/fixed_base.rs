@@ -56,8 +56,12 @@ use core::ffi::c_int;
 use std::sync::OnceLock;
 
 use crate::bn::bignum::BigNum;
-use crate::ec::smpl::{ec_method_field_is_plain, ossl_ec_GFp_simple_ladder_step, store_coordinate};
+use crate::ec::smpl::{
+    declassify_coordinate, ec_method_field_is_plain, ossl_ec_GFp_simple_ladder_step,
+    store_coordinate,
+};
 use crate::ec::{EcGroup, EcLadderFn, EcPoint};
+use crate::runtime::constant_time::constant_time_lt_s;
 
 use super::*;
 
@@ -560,19 +564,28 @@ pub(crate) unsafe fn admits(group: *const EcGroup) -> bool {
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
-mod probe {
+pub(crate) mod probe {
     use core::cell::Cell;
 
     thread_local! {
         static TAKEN: Cell<u64> = const { Cell::new(0) };
+        static SIGN_TAKEN: Cell<u64> = const { Cell::new(0) };
     }
 
     pub(super) fn record() {
         TAKEN.with(|c| c.set(c.get() + 1));
     }
 
+    pub(super) fn record_sign() {
+        SIGN_TAKEN.with(|c| c.set(c.get() + 1));
+    }
+
     pub(crate) fn count() -> u64 {
         TAKEN.with(|c| c.get())
+    }
+
+    pub(crate) fn sign_count() -> u64 {
+        SIGN_TAKEN.with(|c| c.get())
     }
 }
 
@@ -714,6 +727,134 @@ pub(crate) unsafe fn try_inverse_order(
         if !store_coordinate(r, canonical.as_limbs()) {
             return Some(0);
         }
+        Some(1)
+    }
+}
+
+/// Stage a live `BIGNUM`'s magnitude into the order kernel at the engine's
+/// fixed four-limb width.
+///
+/// The destination is written exactly [`LIMBS`] times — the loop bound and the
+/// allocation shape are the public curve width, never the operand's normalised
+/// length — and an absent limb is written as zero. Presence is a constant-time
+/// mask (`constant_time_lt_s(i, n)`), not a select of the limb's value, so no
+/// branch, address or work count is selected by a secret limb.
+///
+/// **Residual, stated rather than hidden.** The source binds `d`'s usable extent
+/// to the value's own (secret) normalised length, so `slice::get(i)` must test
+/// `i < d.len()` to avoid an out-of-bounds read. That one presence test is
+/// irreducible at the generic `BIGNUM` ABI for the same reason documented on
+/// `bn::arith::stage_fixed_width_exponent`: the source stores only `len` limbs,
+/// so a public-width read would either index out of bounds or read uninitialised
+/// spare storage. What *is* removed is every length-sized operation: no
+/// secret-sized allocation, no `min()` length check, no length-sized memmove, and
+/// no value-dependent destination index. This is a finding, recorded here and in
+/// the MECH-03 receipt, not claimed as a fully width-independent ingress.
+///
+/// `None` means the operand is negative or wider than the curve width; both are
+/// public-invalid for a P-256 order element and keep the caller on the generic
+/// path. A value below `2^256` is reduced modulo the order by
+/// [`P256Scalar::from_canonical_reduced`], which is where the generic path's own
+/// Montgomery base reduction would leave it.
+///
+/// # Safety
+///
+/// `bn` is null or a live `BIGNUM` that is not mutably aliased for the call.
+unsafe fn import_scalar(bn: *const BigNum) -> Option<P256Scalar> {
+    // SAFETY: the caller guarantees `bn` is null or live and unmutated.
+    let value = unsafe { crate::bn::bignum::as_ref(bn) }?;
+    if value.neg != 0 {
+        return None;
+    }
+    let src = value.d.as_slice();
+    if src.len() > LIMBS {
+        return None;
+    }
+    let n = src.len();
+    // Secret-bearing staging: `SecretLimbs4`'s `Drop` wipes every path.
+    let mut ordinary = SecretLimbs4::zero();
+    for (i, dst) in ordinary.limbs_mut().iter_mut().enumerate() {
+        let present = constant_time_lt_s(i, n) as Limb;
+        let limb = src.get(i).copied().unwrap_or(0);
+        *dst = limb & present;
+    }
+    Some(P256Scalar::from_canonical_reduced(ordinary.limbs()))
+}
+
+/// Attempt the final ECDSA scalar arithmetic `s = k⁻¹·(m + r·d) mod n` on the
+/// fixed-width P-256 order kernel.
+///
+/// This is the authority's own sequence — `to_mont(r)·d`, the fixed-pattern add
+/// of `m`, then `to_mont(·)·kinv` — carried out entirely over [`P256Scalar`].
+/// Every operand is encoded as `x·R` by [`P256Scalar::from_canonical_reduced`],
+/// so the two Montgomery products cancel their `R⁻¹` factors and, after
+/// [`P256Scalar::to_canonical`], the ordinary value is exactly the one the
+/// generic path leaves in `s`:
+///
+/// ```text
+///   t = (rR)·(dR)·R⁻¹ = R·(r·d)
+///   u = t + (mR)      = R·(r·d + m)      (mod n)
+///   s = u·(kinvR)·R⁻¹ = R·(r·d + m)·kinv ;  to_canonical(s) = (r·d + m)·kinv
+/// ```
+///
+/// All modulus arithmetic is against the **order** (`OrderDomain`), never the
+/// field prime; the two domains share no conversion. The final write is the only
+/// declassification, through [`declassify_coordinate`], and it is the only
+/// allocation on the path.
+///
+/// `None` means the call is not admitted — a group, generator, curve or method
+/// [`admits`] refuses, a missing Montgomery context the generic sequence would
+/// itself require, or a negative / wider-than-four-limb operand — and the caller
+/// must keep the generic sequence unchanged. `Some(1)` is a written result;
+/// `Some(0)` is a write-back failure with `s_out` left unchanged.
+///
+/// # Safety
+///
+/// `group` is a live group; `s_out` is a live, uniquely-owned `BIGNUM`; `r`, `d`,
+/// `kinv` and `m` are live `BIGNUM`s. `s_out` may alias none of the operands.
+pub(crate) unsafe fn try_sign_scalar(
+    group: *const EcGroup,
+    s_out: *mut BigNum,
+    r: *const BigNum,
+    d: *const BigNum,
+    kinv: *const BigNum,
+    m: *const BigNum,
+) -> Option<c_int> {
+    // SAFETY: the caller's contract covers every pointer; `admits` re-checks the
+    // group identity and each read below is of a live member.
+    unsafe {
+        if s_out.is_null() || r.is_null() || d.is_null() || kinv.is_null() || m.is_null() {
+            return None;
+        }
+        if !admits(group) {
+            return None;
+        }
+        // The generic sequence needs `mont_data`; refusing admission when it is
+        // absent preserves that failure answer instead of silently succeeding.
+        if (*group).mont_data.is_null() {
+            return None;
+        }
+
+        // Every fixed-width intermediate below is a `P256Scalar`, whose
+        // `SecretLimbs4` wipes on `Drop` — success, early return or unwind.
+        let r_s = import_scalar(r)?;
+        let d_s = import_scalar(d)?;
+        let kinv_s = import_scalar(kinv)?;
+        let m_s = import_scalar(m)?;
+
+        let mut t = P256Scalar::zero();
+        r_s.mul(&d_s, &mut t);
+        let mut u = P256Scalar::zero();
+        t.add(&m_s, &mut u);
+        let mut out = P256Scalar::zero();
+        u.mul(&kinv_s, &mut out);
+        let canonical = out.to_canonical();
+
+        if !declassify_coordinate(s_out, &canonical) {
+            return Some(0);
+        }
+        #[cfg(test)]
+        probe::record_sign();
         Some(1)
     }
 }
@@ -982,6 +1123,12 @@ mod tests {
                 try_inverse_order(group, &mut inverse, &operand),
                 None,
                 "the inverse arm must be refused on the same predicate"
+            );
+            let mut signed = bn(Vec::new());
+            assert_eq!(
+                try_sign_scalar(group, &mut signed, &operand, &operand, &operand, &operand),
+                None,
+                "the scalar-sign arm must be refused on the same predicate"
             );
 
             let scalar = bn(vec![0x1234_5678_9abc_def0, 0x0fed_cba9_8765_4321]);

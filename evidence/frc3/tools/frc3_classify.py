@@ -18,6 +18,14 @@ that layer occurs anywhere in the stack.
 Usage:
   python3 frc3_classify.py --dump          # analysis to stdout
   python3 frc3_classify.py --write         # write classification.json
+
+Optional overrides (defaults are the committed T12 run):
+  --raw-dir DIR          directory holding the XML inputs
+  --sign FILE --control FILE --ex FILE
+  --binary PATH          the exact test binary for `nm` symbolisation
+  --subject-sha SHA256   the binary identity recorded in the output
+  --pie-bias 0xNNN       PIE load bias (default 0x108000)
+  --out PATH             output path for --write
 """
 
 import hashlib
@@ -800,7 +808,41 @@ def dump():
                 print(f"        nearest: {nl}")
 
 
+def _option(flag, default=None):
+    """Return the value following `flag`, or `default` when absent."""
+    if flag not in sys.argv:
+        return default
+    i = sys.argv.index(flag)
+    if i + 1 >= len(sys.argv):
+        return default
+    return sys.argv[i + 1]
+
+
 def main():
+    # Optional overrides so a post-change run can be classified without
+    # disturbing the committed defaults. With no options the behaviour is
+    # exactly the committed one (the three `t12_*.xml` files against the
+    # recorded debug test binary).
+    global RAW, BIN, BIN_REL, BIN_SHA, PIE_BIAS, _NM
+    raw_dir = _option("--raw-dir")
+    if raw_dir:
+        RAW = raw_dir
+    for run in RUNS:
+        value = _option(f"--{run}")
+        if value:
+            RUNS[run] = value
+    binary = _option("--binary")
+    if binary:
+        BIN = binary
+        BIN_REL = os.path.relpath(binary, REPO)
+        _NM = None
+    subject_sha = _option("--subject-sha")
+    if subject_sha:
+        BIN_SHA = subject_sha
+    pie_bias = _option("--pie-bias")
+    if pie_bias:
+        PIE_BIAS = int(pie_bias, 0)
+
     if "--dump" in sys.argv:
         dump()
     elif "--ips" in sys.argv:
@@ -811,7 +853,7 @@ def main():
         list_contexts()
     elif "--write" in sys.argv:
         out = build_output()
-        path = os.path.join(FRS3, "classification.json")
+        path = _option("--out", os.path.join(FRS3, "classification.json"))
         with open(path, "w") as f:
             json.dump(out, f, indent=2, sort_keys=False)
             f.write("\n")

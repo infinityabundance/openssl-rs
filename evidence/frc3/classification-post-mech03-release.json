@@ -1,0 +1,3824 @@
+{
+  "schema": "openssl-rs.frc3.context-classification/v1",
+  "subject": {
+    "path": "target/release/deps/openssl_rs-dadbbb71ae3eb5b7",
+    "sha256": "1fd6046949763d9ee5e4a53fe743d0ce3d824c2a41af4748a2fd26f16a3b8f2a",
+    "scope": "debug test binary; NOT the shipped DSO 6188dbdc...",
+    "debug_info": "no .debug_info/.debug_line sections; function names from .symtab only"
+  },
+  "inputs_sha256": {
+    "t12_sign-post-mech03-release.xml": "7803aac568b619508c56e800a61c8b645a17462c53b08b223c3b21f24df8f989",
+    "t12_control-post-mech03-release.xml": "f124e084f8a0dec18033f2937ca8762208564290c7d48d908948639006cc0610",
+    "t12_ex-post-mech03-release.xml": "9cf8001540c0ddad82314a6c9372b529622d88cc92e502296decdc4da3bac6a9"
+  },
+  "method": {
+    "dedup_key": "ordered tuple of <stack><frame><fn> strings (full stack); valgrind <unique> ids deliberately not used",
+    "weighting": "per-context <errorcounts> occurrence count; control run repeats the sign population and is excluded from sign_plus_ex",
+    "symbolisation": "nm -C --defined-only against the exact binary; PIE load bias 0x108000; function-relative offsets only",
+    "leaks_excluded": true,
+    "uninit_kinds": [
+      "UninitCondition",
+      "UninitValue"
+    ]
+  },
+  "runs": {
+    "sign": {
+      "file": "t12_sign-post-mech03-release.xml",
+      "errors_total": 288,
+      "memcheck_core_errors": 257,
+      "contexts_total": 178,
+      "uninit_contexts": 147,
+      "uninit_errors": 257,
+      "leak_contexts": 31,
+      "kinds": {
+        "UninitCondition": 125,
+        "UninitValue": 22,
+        "Leak_PossiblyLost": 30,
+        "Leak_DefinitelyLost": 1
+      },
+      "signatures_full": 42,
+      "signatures_12": 42
+    },
+    "control": {
+      "file": "t12_control-post-mech03-release.xml",
+      "errors_total": 292,
+      "memcheck_core_errors": 261,
+      "contexts_total": 179,
+      "uninit_contexts": 148,
+      "uninit_errors": 261,
+      "leak_contexts": 31,
+      "kinds": {
+        "UninitCondition": 126,
+        "UninitValue": 22,
+        "Leak_PossiblyLost": 30,
+        "Leak_DefinitelyLost": 1
+      },
+      "signatures_full": 42,
+      "signatures_12": 42
+    },
+    "ex": {
+      "file": "t12_ex-post-mech03-release.xml",
+      "errors_total": 45,
+      "memcheck_core_errors": 16,
+      "contexts_total": 45,
+      "uninit_contexts": 16,
+      "uninit_errors": 16,
+      "leak_contexts": 29,
+      "kinds": {
+        "UninitCondition": 13,
+        "UninitValue": 3,
+        "Leak_PossiblyLost": 28,
+        "Leak_DefinitelyLost": 1
+      },
+      "signatures_full": 5,
+      "signatures_12": 5
+    }
+  },
+  "dedup": {
+    "merged_signatures": 47,
+    "sign_signatures": 42,
+    "control_signatures": 42,
+    "ex_signatures": 5,
+    "control_only": []
+  },
+  "symbol_resolution_mismatches": [],
+  "contexts": [
+    {
+      "id": "7b2152c4c54b0d1c",
+      "top": {
+        "function": "BN_copy",
+        "ip": "0x1119C8D",
+        "ips": [
+          "0x1119C8D",
+          "0x1119C92"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x2d",
+        "resolved_symbol": "BN_copy",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 2,
+          "errors": 2
+        },
+        "control": {
+          "contexts": 2,
+          "errors": 2
+        }
+      },
+      "function_stack": [
+        "BN_copy",
+        "openssl_rs::ec::smpl::ossl_ec_GFp_simple_point_get_affine_coordinates",
+        "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "ossl_ecdsa_simple_sign_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "D",
+        "D",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": false,
+      "nearest_crate_frame": "openssl_rs::ec::smpl::ossl_ec_GFp_simple_point_get_affine_coordinates",
+      "phase": "sign-setup",
+      "mechanism": "MECH-01",
+      "mechanism_name": "variable-length BIGNUM storage (secret-derived top/len)",
+      "provenance": "coordinates of R = k*G copied out of the projective point (nonce-derived)",
+      "observation_type": "conditional branch",
+      "prohibited": "undetermined",
+      "repair": "keep secrets in fixed-width typed storage; construct a normalised BIGNUM only at the public boundary; do not derive len from limb values",
+      "regression_control": "must-fire d.len()/BN_num_bits-on-tainted-scalar canary; secret-interior ctgrind must go to zero",
+      "debug_only_observation": false
+    },
+    {
+      "id": "e096a6ddb125f6eb",
+      "top": {
+        "function": "memmove",
+        "ip": "0x484B2B3",
+        "ips": [
+          "0x484B2B3",
+          "0x484B32B",
+          "0x484B37D",
+          "0x484B394",
+          "0x484B3D5"
+        ],
+        "obj": "vgpreload_memcheck-amd64-linux.so",
+        "function_offset": null,
+        "resolved_symbol": null,
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 5,
+          "errors": 5
+        },
+        "control": {
+          "contexts": 5,
+          "errors": 5
+        }
+      },
+      "function_stack": [
+        "memmove",
+        "BN_copy",
+        "openssl_rs::ec::smpl::ossl_ec_GFp_simple_point_get_affine_coordinates",
+        "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "ossl_ecdsa_simple_sign_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "E",
+        "D",
+        "D",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": false,
+      "nearest_crate_frame": "openssl_rs::ec::smpl::ossl_ec_GFp_simple_point_get_affine_coordinates",
+      "phase": "sign-setup",
+      "mechanism": "MECH-01",
+      "mechanism_name": "variable-length BIGNUM storage (secret-derived top/len)",
+      "provenance": "coordinates of R = k*G copied out of the projective point (nonce-derived)",
+      "observation_type": "memory length/address (allocation or copy sized by a secret-derived length)",
+      "prohibited": "undetermined",
+      "repair": "keep secrets in fixed-width typed storage; construct a normalised BIGNUM only at the public boundary; do not derive len from limb values",
+      "regression_control": "must-fire d.len()/BN_num_bits-on-tainted-scalar canary; secret-interior ctgrind must go to zero",
+      "debug_only_observation": false
+    },
+    {
+      "id": "07a50998309bf320",
+      "top": {
+        "function": "malloc",
+        "ip": "0x484175D",
+        "ips": [
+          "0x484175D"
+        ],
+        "obj": "vgpreload_memcheck-amd64-linux.so",
+        "function_offset": null,
+        "resolved_symbol": null,
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 1,
+          "errors": 1
+        },
+        "control": {
+          "contexts": 1,
+          "errors": 1
+        }
+      },
+      "function_stack": [
+        "malloc",
+        "<alloc::raw_vec::RawVecInner>::finish_grow",
+        "openssl_rs::bn::limbs::divide_fallible",
+        "openssl_rs::bn::limbs::rem_fallible",
+        "BN_nnmod",
+        "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "ossl_ecdsa_simple_sign_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "E",
+        "C",
+        "C",
+        "E",
+        "D",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": true,
+      "nearest_crate_frame": "openssl_rs::bn::limbs::divide_fallible",
+      "phase": "sign-setup",
+      "mechanism": "MECH-02",
+      "mechanism_name": "generic variable-length division / reduction",
+      "provenance": "x(R) (nonce-derived) reduced modulo the order; r=0 rejection afterward",
+      "observation_type": "memory length/address (allocation or copy sized by a secret-derived length)",
+      "prohibited": "yes",
+      "repair": "reduce P-256 order/field values in P256Scalar rather than BN_nnmod; keep generic reduction for public digest only",
+      "regression_control": "tainted BN_nnmod must-fire canary plus differential reduction vs the authority",
+      "debug_only_observation": false
+    },
+    {
+      "id": "082f99bcd7603526",
+      "top": {
+        "function": "openssl_rs::bn::bignum::store",
+        "ip": "0x1141476",
+        "ips": [
+          "0x1141476",
+          "0x1141480",
+          "0x1141486"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x16",
+        "resolved_symbol": "openssl_rs::bn::bignum::store",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition",
+        "UninitValue"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 3,
+          "errors": 3
+        },
+        "control": {
+          "contexts": 3,
+          "errors": 3
+        }
+      },
+      "function_stack": [
+        "openssl_rs::bn::bignum::store",
+        "BN_nnmod",
+        "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "ossl_ecdsa_simple_sign_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "C",
+        "E",
+        "D",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": true,
+      "nearest_crate_frame": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+      "phase": "sign-setup",
+      "mechanism": "MECH-02",
+      "mechanism_name": "generic variable-length division / reduction",
+      "provenance": "x(R) (nonce-derived) reduced modulo the order; r=0 rejection afterward",
+      "observation_type": "conditional branch",
+      "prohibited": "yes",
+      "repair": "reduce P-256 order/field values in P256Scalar rather than BN_nnmod; keep generic reduction for public digest only",
+      "regression_control": "tainted BN_nnmod must-fire canary plus differential reduction vs the authority",
+      "debug_only_observation": false
+    },
+    {
+      "id": "0ec0e780e7c367ec",
+      "top": {
+        "function": "memmove",
+        "ip": "0x484B2B3",
+        "ips": [
+          "0x484B2B3",
+          "0x484B2DF",
+          "0x484B32B",
+          "0x484B37D",
+          "0x484B394",
+          "0x484B3D5"
+        ],
+        "obj": "vgpreload_memcheck-amd64-linux.so",
+        "function_offset": null,
+        "resolved_symbol": null,
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 6,
+          "errors": 6
+        },
+        "control": {
+          "contexts": 6,
+          "errors": 6
+        }
+      },
+      "function_stack": [
+        "memmove",
+        "openssl_rs::bn::limbs::divide_fallible",
+        "openssl_rs::bn::limbs::rem_fallible",
+        "BN_nnmod",
+        "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "ossl_ecdsa_simple_sign_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "C",
+        "C",
+        "E",
+        "D",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": true,
+      "nearest_crate_frame": "openssl_rs::bn::limbs::divide_fallible",
+      "phase": "sign-setup",
+      "mechanism": "MECH-02",
+      "mechanism_name": "generic variable-length division / reduction",
+      "provenance": "x(R) (nonce-derived) reduced modulo the order; r=0 rejection afterward",
+      "observation_type": "memory length/address (allocation or copy sized by a secret-derived length)",
+      "prohibited": "yes",
+      "repair": "reduce P-256 order/field values in P256Scalar rather than BN_nnmod; keep generic reduction for public digest only",
+      "regression_control": "tainted BN_nnmod must-fire canary plus differential reduction vs the authority",
+      "debug_only_observation": false
+    },
+    {
+      "id": "2b89e305051a713d",
+      "top": {
+        "function": "malloc",
+        "ip": "0x484175D",
+        "ips": [
+          "0x484175D"
+        ],
+        "obj": "vgpreload_memcheck-amd64-linux.so",
+        "function_offset": null,
+        "resolved_symbol": null,
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 1,
+          "errors": 1
+        },
+        "control": {
+          "contexts": 1,
+          "errors": 1
+        }
+      },
+      "function_stack": [
+        "malloc",
+        "<alloc::raw_vec::RawVecInner>::finish_grow",
+        "openssl_rs::bn::limbs::divide_fallible",
+        "openssl_rs::bn::limbs::rem_fallible",
+        "BN_nnmod",
+        "ossl_ecdsa_simple_verify_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "E",
+        "C",
+        "C",
+        "E",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": true,
+      "nearest_crate_frame": "openssl_rs::bn::limbs::divide_fallible",
+      "phase": "verify",
+      "mechanism": "MECH-02",
+      "mechanism_name": "generic variable-length division / reduction",
+      "provenance": "public key Q = d*G (derived from d but published) and the public signature r,s; the harness over-taints because Q was not declassified",
+      "observation_type": "memory length/address (allocation or copy sized by a secret-derived length)",
+      "prohibited": "no",
+      "repair": "reduce P-256 order/field values in P256Scalar rather than BN_nnmod; keep generic reduction for public digest only",
+      "regression_control": "tainted BN_nnmod must-fire canary plus differential reduction vs the authority",
+      "debug_only_observation": false
+    },
+    {
+      "id": "37c2365367fe8dbd",
+      "top": {
+        "function": "openssl_rs::bn::bignum::store",
+        "ip": "0x114158C",
+        "ips": [
+          "0x114158C"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x12c",
+        "resolved_symbol": "openssl_rs::bn::bignum::store",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 1,
+          "errors": 1
+        },
+        "control": {
+          "contexts": 1,
+          "errors": 1
+        }
+      },
+      "function_stack": [
+        "openssl_rs::bn::bignum::store",
+        "BN_nnmod",
+        "ossl_ecdsa_simple_verify_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "C",
+        "E",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": true,
+      "nearest_crate_frame": "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+      "phase": "verify",
+      "mechanism": "MECH-02",
+      "mechanism_name": "generic variable-length division / reduction",
+      "provenance": "public key Q = d*G (derived from d but published) and the public signature r,s; the harness over-taints because Q was not declassified",
+      "observation_type": "conditional branch",
+      "prohibited": "no",
+      "repair": "reduce P-256 order/field values in P256Scalar rather than BN_nnmod; keep generic reduction for public digest only",
+      "regression_control": "tainted BN_nnmod must-fire canary plus differential reduction vs the authority",
+      "debug_only_observation": false
+    },
+    {
+      "id": "5c8dd0683ca5b7ee",
+      "top": {
+        "function": "openssl_rs::bn::limbs::divide_fallible",
+        "ip": "0x128D757",
+        "ips": [
+          "0x128D757",
+          "0x128D759",
+          "0x128D75E",
+          "0x128D784",
+          "0x128D794",
+          "0x128D796",
+          "0x128D79B",
+          "0x128D79F",
+          "0x128D7A1",
+          "0x128D7A6"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x37",
+        "resolved_symbol": "openssl_rs::bn::limbs::divide_fallible",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition",
+        "UninitValue"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 10,
+          "errors": 10
+        },
+        "control": {
+          "contexts": 10,
+          "errors": 10
+        }
+      },
+      "function_stack": [
+        "openssl_rs::bn::limbs::divide_fallible",
+        "openssl_rs::bn::limbs::rem_fallible",
+        "BN_nnmod",
+        "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "ossl_ecdsa_simple_sign_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "C",
+        "C",
+        "E",
+        "D",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": true,
+      "nearest_crate_frame": "openssl_rs::bn::limbs::rem_fallible",
+      "phase": "sign-setup",
+      "mechanism": "MECH-02",
+      "mechanism_name": "generic variable-length division / reduction",
+      "provenance": "x(R) (nonce-derived) reduced modulo the order; r=0 rejection afterward",
+      "observation_type": "conditional branch / loop bound (quotient-estimate correction)",
+      "prohibited": "yes",
+      "repair": "reduce P-256 order/field values in P256Scalar rather than BN_nnmod; keep generic reduction for public digest only",
+      "regression_control": "tainted BN_nnmod must-fire canary plus differential reduction vs the authority",
+      "debug_only_observation": false
+    },
+    {
+      "id": "5f4c99f34acbada0",
+      "top": {
+        "function": "<alloc::raw_vec::RawVecInner>::finish_grow",
+        "ip": "0x13D4BC8",
+        "ips": [
+          "0x13D4BC8",
+          "0x13D4BF9"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x38",
+        "resolved_symbol": "<alloc::raw_vec::RawVecInner>::finish_grow",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 2,
+          "errors": 2
+        },
+        "control": {
+          "contexts": 2,
+          "errors": 2
+        }
+      },
+      "function_stack": [
+        "<alloc::raw_vec::RawVecInner>::finish_grow",
+        "openssl_rs::bn::limbs::divide_fallible",
+        "openssl_rs::bn::limbs::rem_fallible",
+        "BN_nnmod",
+        "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "ossl_ecdsa_simple_sign_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "C",
+        "C",
+        "E",
+        "D",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": true,
+      "nearest_crate_frame": "openssl_rs::bn::limbs::divide_fallible",
+      "phase": "sign-setup",
+      "mechanism": "MECH-02",
+      "mechanism_name": "generic variable-length division / reduction",
+      "provenance": "x(R) (nonce-derived) reduced modulo the order; r=0 rejection afterward",
+      "observation_type": "memory length/address (allocation or copy sized by a secret-derived length)",
+      "prohibited": "yes",
+      "repair": "reduce P-256 order/field values in P256Scalar rather than BN_nnmod; keep generic reduction for public digest only",
+      "regression_control": "tainted BN_nnmod must-fire canary plus differential reduction vs the authority",
+      "debug_only_observation": false
+    },
+    {
+      "id": "6cca18f21580d6ae",
+      "top": {
+        "function": "memmove",
+        "ip": "0x484B2B3",
+        "ips": [
+          "0x484B2B3",
+          "0x484B2DF",
+          "0x484B32B",
+          "0x484B37D",
+          "0x484B394",
+          "0x484B3D5"
+        ],
+        "obj": "vgpreload_memcheck-amd64-linux.so",
+        "function_offset": null,
+        "resolved_symbol": null,
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 6,
+          "errors": 7
+        },
+        "control": {
+          "contexts": 6,
+          "errors": 7
+        }
+      },
+      "function_stack": [
+        "memmove",
+        "openssl_rs::bn::limbs::divide_fallible",
+        "openssl_rs::bn::limbs::rem_fallible",
+        "BN_nnmod",
+        "ossl_ecdsa_simple_verify_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "C",
+        "C",
+        "E",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": true,
+      "nearest_crate_frame": "openssl_rs::bn::limbs::divide_fallible",
+      "phase": "verify",
+      "mechanism": "MECH-02",
+      "mechanism_name": "generic variable-length division / reduction",
+      "provenance": "public key Q = d*G (derived from d but published) and the public signature r,s; the harness over-taints because Q was not declassified",
+      "observation_type": "memory length/address (allocation or copy sized by a secret-derived length)",
+      "prohibited": "no",
+      "repair": "reduce P-256 order/field values in P256Scalar rather than BN_nnmod; keep generic reduction for public digest only",
+      "regression_control": "tainted BN_nnmod must-fire canary plus differential reduction vs the authority",
+      "debug_only_observation": false
+    },
+    {
+      "id": "992dc6abb7ce4147",
+      "top": {
+        "function": "<openssl_rs::runtime::secret::SecretBuf<u64> as core::ops::drop::Drop>::drop",
+        "ip": "0x14BFB83",
+        "ips": [
+          "0x14BFB83",
+          "0x14BFC36"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x83",
+        "resolved_symbol": "<openssl_rs::runtime::secret::SecretBuf<u64> as core::ops::drop::Drop>::drop",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 2,
+          "errors": 10
+        },
+        "control": {
+          "contexts": 2,
+          "errors": 10
+        }
+      },
+      "function_stack": [
+        "<openssl_rs::runtime::secret::SecretBuf<u64> as core::ops::drop::Drop>::drop",
+        "openssl_rs::bn::limbs::divide_fallible",
+        "openssl_rs::bn::limbs::rem_fallible",
+        "BN_nnmod",
+        "ossl_ecdsa_simple_verify_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "C",
+        "C",
+        "E",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": true,
+      "nearest_crate_frame": "openssl_rs::bn::limbs::divide_fallible",
+      "phase": "verify",
+      "mechanism": "MECH-02",
+      "mechanism_name": "generic variable-length division / reduction",
+      "provenance": "public key Q = d*G (derived from d but published) and the public signature r,s; the harness over-taints because Q was not declassified",
+      "observation_type": "conditional branch",
+      "prohibited": "no",
+      "repair": "reduce P-256 order/field values in P256Scalar rather than BN_nnmod; keep generic reduction for public digest only",
+      "regression_control": "tainted BN_nnmod must-fire canary plus differential reduction vs the authority",
+      "debug_only_observation": false
+    },
+    {
+      "id": "a4ae8af75d3760d9",
+      "top": {
+        "function": "<alloc::raw_vec::RawVecInner>::finish_grow",
+        "ip": "0x13D4BC8",
+        "ips": [
+          "0x13D4BC8",
+          "0x13D4BF9"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x38",
+        "resolved_symbol": "<alloc::raw_vec::RawVecInner>::finish_grow",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 2,
+          "errors": 2
+        },
+        "control": {
+          "contexts": 2,
+          "errors": 2
+        }
+      },
+      "function_stack": [
+        "<alloc::raw_vec::RawVecInner>::finish_grow",
+        "openssl_rs::bn::limbs::divide_fallible",
+        "openssl_rs::bn::limbs::rem_fallible",
+        "BN_nnmod",
+        "ossl_ecdsa_simple_verify_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "C",
+        "C",
+        "E",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": true,
+      "nearest_crate_frame": "openssl_rs::bn::limbs::divide_fallible",
+      "phase": "verify",
+      "mechanism": "MECH-02",
+      "mechanism_name": "generic variable-length division / reduction",
+      "provenance": "public key Q = d*G (derived from d but published) and the public signature r,s; the harness over-taints because Q was not declassified",
+      "observation_type": "memory length/address (allocation or copy sized by a secret-derived length)",
+      "prohibited": "no",
+      "repair": "reduce P-256 order/field values in P256Scalar rather than BN_nnmod; keep generic reduction for public digest only",
+      "regression_control": "tainted BN_nnmod must-fire canary plus differential reduction vs the authority",
+      "debug_only_observation": false
+    },
+    {
+      "id": "c2ddfe8e28d07d94",
+      "top": {
+        "function": "memset",
+        "ip": "0x484B20B",
+        "ips": [
+          "0x484B20B",
+          "0x484B242",
+          "0x484B254",
+          "0x484B293"
+        ],
+        "obj": "vgpreload_memcheck-amd64-linux.so",
+        "function_offset": null,
+        "resolved_symbol": null,
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 4,
+          "errors": 5
+        },
+        "control": {
+          "contexts": 4,
+          "errors": 5
+        }
+      },
+      "function_stack": [
+        "memset",
+        "openssl_rs::bn::limbs::divide_fallible",
+        "openssl_rs::bn::limbs::rem_fallible",
+        "BN_nnmod",
+        "ossl_ecdsa_simple_verify_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "C",
+        "C",
+        "E",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": true,
+      "nearest_crate_frame": "openssl_rs::bn::limbs::divide_fallible",
+      "phase": "verify",
+      "mechanism": "MECH-02",
+      "mechanism_name": "generic variable-length division / reduction",
+      "provenance": "public key Q = d*G (derived from d but published) and the public signature r,s; the harness over-taints because Q was not declassified",
+      "observation_type": "conditional branch",
+      "prohibited": "no",
+      "repair": "reduce P-256 order/field values in P256Scalar rather than BN_nnmod; keep generic reduction for public digest only",
+      "regression_control": "tainted BN_nnmod must-fire canary plus differential reduction vs the authority",
+      "debug_only_observation": false
+    },
+    {
+      "id": "cc3d994f45a82c12",
+      "top": {
+        "function": "__rustc::__rdl_alloc",
+        "ip": "0x15784E2",
+        "ips": [
+          "0x15784E2"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x12",
+        "resolved_symbol": "__rustc::__rdl_alloc",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 1,
+          "errors": 1
+        },
+        "control": {
+          "contexts": 1,
+          "errors": 1
+        }
+      },
+      "function_stack": [
+        "__rustc::__rdl_alloc",
+        "<alloc::raw_vec::RawVecInner>::finish_grow",
+        "openssl_rs::bn::limbs::divide_fallible",
+        "openssl_rs::bn::limbs::rem_fallible",
+        "BN_nnmod",
+        "ossl_ecdsa_simple_verify_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "E",
+        "C",
+        "C",
+        "E",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": true,
+      "nearest_crate_frame": "openssl_rs::bn::limbs::divide_fallible",
+      "phase": "verify",
+      "mechanism": "MECH-02",
+      "mechanism_name": "generic variable-length division / reduction",
+      "provenance": "public key Q = d*G (derived from d but published) and the public signature r,s; the harness over-taints because Q was not declassified",
+      "observation_type": "conditional branch",
+      "prohibited": "no",
+      "repair": "reduce P-256 order/field values in P256Scalar rather than BN_nnmod; keep generic reduction for public digest only",
+      "regression_control": "tainted BN_nnmod must-fire canary plus differential reduction vs the authority",
+      "debug_only_observation": false
+    },
+    {
+      "id": "cdab07bb1b58112c",
+      "top": {
+        "function": "openssl_rs::bn::limbs::divide_fallible",
+        "ip": "0x128D757",
+        "ips": [
+          "0x128D757",
+          "0x128D759",
+          "0x128D784",
+          "0x128D7A1",
+          "0x128D929",
+          "0x128DAEB",
+          "0x128DB11",
+          "0x128DCE9",
+          "0x128DCF6",
+          "0x128DD01",
+          "0x128DD0A",
+          "0x128DD10",
+          "0x128DD5C",
+          "0x128DD85",
+          "0x128DDFC",
+          "0x128DE09",
+          "0x128DE46",
+          "0x128DF07"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x37",
+        "resolved_symbol": "openssl_rs::bn::limbs::divide_fallible",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition",
+        "UninitValue"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 18,
+          "errors": 92
+        },
+        "control": {
+          "contexts": 18,
+          "errors": 92
+        }
+      },
+      "function_stack": [
+        "openssl_rs::bn::limbs::divide_fallible",
+        "openssl_rs::bn::limbs::rem_fallible",
+        "BN_nnmod",
+        "ossl_ecdsa_simple_verify_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "C",
+        "C",
+        "E",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": true,
+      "nearest_crate_frame": "openssl_rs::bn::limbs::rem_fallible",
+      "phase": "verify",
+      "mechanism": "MECH-02",
+      "mechanism_name": "generic variable-length division / reduction",
+      "provenance": "public key Q = d*G (derived from d but published) and the public signature r,s; the harness over-taints because Q was not declassified",
+      "observation_type": "conditional branch / loop bound (quotient-estimate correction)",
+      "prohibited": "no",
+      "repair": "reduce P-256 order/field values in P256Scalar rather than BN_nnmod; keep generic reduction for public digest only",
+      "regression_control": "tainted BN_nnmod must-fire canary plus differential reduction vs the authority",
+      "debug_only_observation": false
+    },
+    {
+      "id": "decaf4820b4e25c7",
+      "top": {
+        "function": "BN_nnmod",
+        "ip": "0x111FC03",
+        "ips": [
+          "0x111FC03"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x73",
+        "resolved_symbol": "BN_nnmod",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 1,
+          "errors": 1
+        },
+        "control": {
+          "contexts": 1,
+          "errors": 1
+        }
+      },
+      "function_stack": [
+        "BN_nnmod",
+        "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "ossl_ecdsa_simple_sign_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "D",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": false,
+      "nearest_crate_frame": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+      "phase": "sign-setup",
+      "mechanism": "MECH-02",
+      "mechanism_name": "generic variable-length division / reduction",
+      "provenance": "x(R) (nonce-derived) reduced modulo the order; r=0 rejection afterward",
+      "observation_type": "conditional branch",
+      "prohibited": "yes",
+      "repair": "reduce P-256 order/field values in P256Scalar rather than BN_nnmod; keep generic reduction for public digest only",
+      "regression_control": "tainted BN_nnmod must-fire canary plus differential reduction vs the authority",
+      "debug_only_observation": false
+    },
+    {
+      "id": "f7012096cd934a9f",
+      "top": {
+        "function": "__rustc::__rdl_alloc",
+        "ip": "0x15784E2",
+        "ips": [
+          "0x15784E2"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x12",
+        "resolved_symbol": "__rustc::__rdl_alloc",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 1,
+          "errors": 1
+        },
+        "control": {
+          "contexts": 1,
+          "errors": 1
+        }
+      },
+      "function_stack": [
+        "__rustc::__rdl_alloc",
+        "<alloc::raw_vec::RawVecInner>::finish_grow",
+        "openssl_rs::bn::limbs::divide_fallible",
+        "openssl_rs::bn::limbs::rem_fallible",
+        "BN_nnmod",
+        "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "ossl_ecdsa_simple_sign_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "E",
+        "C",
+        "C",
+        "E",
+        "D",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": true,
+      "nearest_crate_frame": "openssl_rs::bn::limbs::divide_fallible",
+      "phase": "sign-setup",
+      "mechanism": "MECH-02",
+      "mechanism_name": "generic variable-length division / reduction",
+      "provenance": "x(R) (nonce-derived) reduced modulo the order; r=0 rejection afterward",
+      "observation_type": "conditional branch",
+      "prohibited": "yes",
+      "repair": "reduce P-256 order/field values in P256Scalar rather than BN_nnmod; keep generic reduction for public digest only",
+      "regression_control": "tainted BN_nnmod must-fire canary plus differential reduction vs the authority",
+      "debug_only_observation": false
+    },
+    {
+      "id": "192edb640bcca179",
+      "top": {
+        "function": "malloc",
+        "ip": "0x484175D",
+        "ips": [
+          "0x484175D"
+        ],
+        "obj": "vgpreload_memcheck-amd64-linux.so",
+        "function_offset": null,
+        "resolved_symbol": null,
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 1,
+          "errors": 1
+        },
+        "control": {
+          "contexts": 1,
+          "errors": 1
+        }
+      },
+      "function_stack": [
+        "malloc",
+        "<alloc::raw_vec::RawVecInner>::finish_grow",
+        "openssl_rs::bn::limbs::mul_fallible",
+        "BN_mul",
+        "BN_mod_mul",
+        "ossl_ecdsa_simple_verify_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "E",
+        "C",
+        "E",
+        "E",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": true,
+      "nearest_crate_frame": "openssl_rs::bn::limbs::mul_fallible",
+      "phase": "verify",
+      "mechanism": "MECH-04",
+      "mechanism_name": "generic variable-length multiplication (verification only in this population)",
+      "provenance": "public key Q = d*G (derived from d but published) and the public signature r,s; the harness over-taints because Q was not declassified",
+      "observation_type": "memory length/address (allocation or copy sized by a secret-derived length)",
+      "prohibited": "no",
+      "repair": "no product repair; verification is public-data processing",
+      "regression_control": "declassify Q after keygen; verification must then report no contexts",
+      "debug_only_observation": false
+    },
+    {
+      "id": "6525bb6ca849efb1",
+      "top": {
+        "function": "__rustc::__rdl_alloc",
+        "ip": "0x15784E2",
+        "ips": [
+          "0x15784E2"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x12",
+        "resolved_symbol": "__rustc::__rdl_alloc",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 1,
+          "errors": 1
+        },
+        "control": {
+          "contexts": 1,
+          "errors": 1
+        }
+      },
+      "function_stack": [
+        "__rustc::__rdl_alloc",
+        "<alloc::raw_vec::RawVecInner>::finish_grow",
+        "openssl_rs::bn::limbs::mul_fallible",
+        "BN_mul",
+        "BN_mod_mul",
+        "ossl_ecdsa_simple_verify_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "E",
+        "C",
+        "E",
+        "E",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": true,
+      "nearest_crate_frame": "openssl_rs::bn::limbs::mul_fallible",
+      "phase": "verify",
+      "mechanism": "MECH-04",
+      "mechanism_name": "generic variable-length multiplication (verification only in this population)",
+      "provenance": "public key Q = d*G (derived from d but published) and the public signature r,s; the harness over-taints because Q was not declassified",
+      "observation_type": "conditional branch",
+      "prohibited": "no",
+      "repair": "no product repair; verification is public-data processing",
+      "regression_control": "declassify Q after keygen; verification must then report no contexts",
+      "debug_only_observation": false
+    },
+    {
+      "id": "88872ee979c03bfe",
+      "top": {
+        "function": "BN_mul",
+        "ip": "0x111F7F8",
+        "ips": [
+          "0x111F7F8"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x68",
+        "resolved_symbol": "BN_mul",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 1,
+          "errors": 1
+        },
+        "control": {
+          "contexts": 1,
+          "errors": 1
+        }
+      },
+      "function_stack": [
+        "BN_mul",
+        "BN_mod_mul",
+        "ossl_ecdsa_simple_verify_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "E",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": false,
+      "nearest_crate_frame": "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+      "phase": "verify",
+      "mechanism": "MECH-04",
+      "mechanism_name": "generic variable-length multiplication (verification only in this population)",
+      "provenance": "public key Q = d*G (derived from d but published) and the public signature r,s; the harness over-taints because Q was not declassified",
+      "observation_type": "conditional branch",
+      "prohibited": "no",
+      "repair": "no product repair; verification is public-data processing",
+      "regression_control": "declassify Q after keygen; verification must then report no contexts",
+      "debug_only_observation": false
+    },
+    {
+      "id": "a06e49950e87e5bc",
+      "top": {
+        "function": "openssl_rs::bn::bignum::store",
+        "ip": "0x1141476",
+        "ips": [
+          "0x1141476",
+          "0x1141480"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x16",
+        "resolved_symbol": "openssl_rs::bn::bignum::store",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition",
+        "UninitValue"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 2,
+          "errors": 2
+        },
+        "control": {
+          "contexts": 2,
+          "errors": 2
+        }
+      },
+      "function_stack": [
+        "openssl_rs::bn::bignum::store",
+        "BN_mul",
+        "BN_mod_mul",
+        "ossl_ecdsa_simple_verify_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "C",
+        "E",
+        "E",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": true,
+      "nearest_crate_frame": "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+      "phase": "verify",
+      "mechanism": "MECH-04",
+      "mechanism_name": "generic variable-length multiplication (verification only in this population)",
+      "provenance": "public key Q = d*G (derived from d but published) and the public signature r,s; the harness over-taints because Q was not declassified",
+      "observation_type": "conditional branch",
+      "prohibited": "no",
+      "repair": "no product repair; verification is public-data processing",
+      "regression_control": "declassify Q after keygen; verification must then report no contexts",
+      "debug_only_observation": false
+    },
+    {
+      "id": "cc38589990e54297",
+      "top": {
+        "function": "openssl_rs::bn::limbs::mul_fallible",
+        "ip": "0x128CD79",
+        "ips": [
+          "0x128CD79",
+          "0x128CE1F",
+          "0x128CE6F",
+          "0x128CE93",
+          "0x128CECF",
+          "0x128CEF4"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x19",
+        "resolved_symbol": "openssl_rs::bn::limbs::mul_fallible",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition",
+        "UninitValue"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 6,
+          "errors": 27
+        },
+        "control": {
+          "contexts": 6,
+          "errors": 27
+        }
+      },
+      "function_stack": [
+        "openssl_rs::bn::limbs::mul_fallible",
+        "BN_mul",
+        "BN_mod_mul",
+        "ossl_ecdsa_simple_verify_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "C",
+        "E",
+        "E",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": true,
+      "nearest_crate_frame": "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+      "phase": "verify",
+      "mechanism": "MECH-04",
+      "mechanism_name": "generic variable-length multiplication (verification only in this population)",
+      "provenance": "public key Q = d*G (derived from d but published) and the public signature r,s; the harness over-taints because Q was not declassified",
+      "observation_type": "loop bound / conditional branch (zero-skip and carry loop)",
+      "prohibited": "no",
+      "repair": "no product repair; verification is public-data processing",
+      "regression_control": "declassify Q after keygen; verification must then report no contexts",
+      "debug_only_observation": false
+    },
+    {
+      "id": "cd1fb6b61eb56173",
+      "top": {
+        "function": "<alloc::raw_vec::RawVecInner>::finish_grow",
+        "ip": "0x13D4BC8",
+        "ips": [
+          "0x13D4BC8",
+          "0x13D4BF9"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x38",
+        "resolved_symbol": "<alloc::raw_vec::RawVecInner>::finish_grow",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 2,
+          "errors": 2
+        },
+        "control": {
+          "contexts": 2,
+          "errors": 2
+        }
+      },
+      "function_stack": [
+        "<alloc::raw_vec::RawVecInner>::finish_grow",
+        "openssl_rs::bn::limbs::mul_fallible",
+        "BN_mul",
+        "BN_mod_mul",
+        "ossl_ecdsa_simple_verify_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "C",
+        "E",
+        "E",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": true,
+      "nearest_crate_frame": "openssl_rs::bn::limbs::mul_fallible",
+      "phase": "verify",
+      "mechanism": "MECH-04",
+      "mechanism_name": "generic variable-length multiplication (verification only in this population)",
+      "provenance": "public key Q = d*G (derived from d but published) and the public signature r,s; the harness over-taints because Q was not declassified",
+      "observation_type": "memory length/address (allocation or copy sized by a secret-derived length)",
+      "prohibited": "no",
+      "repair": "no product repair; verification is public-data processing",
+      "regression_control": "declassify Q after keygen; verification must then report no contexts",
+      "debug_only_observation": false
+    },
+    {
+      "id": "f3175c78230b78bf",
+      "top": {
+        "function": "memset",
+        "ip": "0x484B20B",
+        "ips": [
+          "0x484B20B",
+          "0x484B242",
+          "0x484B254",
+          "0x484B25E",
+          "0x484B274",
+          "0x484B27A",
+          "0x484B283"
+        ],
+        "obj": "vgpreload_memcheck-amd64-linux.so",
+        "function_offset": null,
+        "resolved_symbol": null,
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition",
+        "UninitValue"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 7,
+          "errors": 9
+        },
+        "control": {
+          "contexts": 7,
+          "errors": 9
+        }
+      },
+      "function_stack": [
+        "memset",
+        "openssl_rs::bn::limbs::mul_fallible",
+        "BN_mul",
+        "BN_mod_mul",
+        "ossl_ecdsa_simple_verify_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "C",
+        "E",
+        "E",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": true,
+      "nearest_crate_frame": "openssl_rs::bn::limbs::mul_fallible",
+      "phase": "verify",
+      "mechanism": "MECH-04",
+      "mechanism_name": "generic variable-length multiplication (verification only in this population)",
+      "provenance": "public key Q = d*G (derived from d but published) and the public signature r,s; the harness over-taints because Q was not declassified",
+      "observation_type": "conditional branch",
+      "prohibited": "no",
+      "repair": "no product repair; verification is public-data processing",
+      "regression_control": "declassify Q after keygen; verification must then report no contexts",
+      "debug_only_observation": false
+    },
+    {
+      "id": "01cabb8a7c6fe195",
+      "top": {
+        "function": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "ip": "0x1454D14",
+        "ips": [
+          "0x1454D14",
+          "0x1454D8F",
+          "0x1454D9E"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x224",
+        "resolved_symbol": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 3,
+          "errors": 3
+        },
+        "control": {
+          "contexts": 3,
+          "errors": 3
+        }
+      },
+      "function_stack": [
+        "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "ossl_ecdsa_simple_sign_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "D",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": false,
+      "nearest_crate_frame": "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+      "phase": "sign-setup",
+      "mechanism": "MECH-05",
+      "mechanism_name": "variable-time comparison and value predicates",
+      "provenance": "either k (nonce) for k==0 or r (published) for r==0; the XML has no line/offset to distinguish the two inlined branches",
+      "observation_type": "conditional branch (length dispatch / rejection)",
+      "prohibited": "undetermined",
+      "repair": "use constant-time zero/equality tests on fixed-width values for secret operands; branch only on the final mask",
+      "regression_control": "paired equal-length operands with different leading-zero structure; tainted-branch must-fire control",
+      "debug_only_observation": false
+    },
+    {
+      "id": "ad05432e3ab16edf",
+      "top": {
+        "function": "BN_ucmp",
+        "ip": "0x1121D87",
+        "ips": [
+          "0x1121D87",
+          "0x1121D89",
+          "0x1121DA0",
+          "0x1121DAE",
+          "0x1121DB3",
+          "0x1121DC4",
+          "0x1121DC6",
+          "0x1121DCA"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x47",
+        "resolved_symbol": "BN_ucmp",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition",
+        "UninitValue"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 15,
+          "errors": 15
+        },
+        "control": {
+          "contexts": 15,
+          "errors": 15
+        }
+      },
+      "function_stack": [
+        "BN_ucmp",
+        "ossl_ecdsa_simple_verify_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": false,
+      "nearest_crate_frame": "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+      "phase": "verify",
+      "mechanism": "MECH-05",
+      "mechanism_name": "variable-time comparison and value predicates",
+      "provenance": "public key Q = d*G (derived from d but published) and the public signature r,s; the harness over-taints because Q was not declassified",
+      "observation_type": "conditional branch",
+      "prohibited": "no",
+      "repair": "use constant-time zero/equality tests on fixed-width values for secret operands; branch only on the final mask",
+      "regression_control": "paired equal-length operands with different leading-zero structure; tainted-branch must-fire control",
+      "debug_only_observation": false
+    },
+    {
+      "id": "b6ba287d5a3a338f",
+      "top": {
+        "function": "BN_ucmp",
+        "ip": "0x1121D87",
+        "ips": [
+          "0x1121D87",
+          "0x1121D89",
+          "0x1121DB3",
+          "0x1121DC4",
+          "0x1121DC6",
+          "0x1121DCA"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x47",
+        "resolved_symbol": "BN_ucmp",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition",
+        "UninitValue"
+      ],
+      "runs": {
+        "ex": {
+          "contexts": 6,
+          "errors": 6
+        }
+      },
+      "function_stack": [
+        "BN_ucmp",
+        "ossl_ecdsa_simple_verify_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_ex_taints_nonce_inverse",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_ex_taints_nonce_inverse::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": false,
+      "nearest_crate_frame": "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_ex_taints_nonce_inverse",
+      "phase": "verify",
+      "mechanism": "MECH-05",
+      "mechanism_name": "variable-time comparison and value predicates",
+      "provenance": "public key Q = d*G (derived from d but published) and the public signature r,s; the harness over-taints because Q was not declassified",
+      "observation_type": "conditional branch",
+      "prohibited": "no",
+      "repair": "use constant-time zero/equality tests on fixed-width values for secret operands; branch only on the final mask",
+      "regression_control": "paired equal-length operands with different leading-zero structure; tainted-branch must-fire control",
+      "debug_only_observation": false
+    },
+    {
+      "id": "0cffcf785feb8fb5",
+      "top": {
+        "function": "BN_ucmp",
+        "ip": "0x1121D8E",
+        "ips": [
+          "0x1121D8E",
+          "0x1121DCE"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x4e",
+        "resolved_symbol": "BN_ucmp",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 2,
+          "errors": 2
+        },
+        "control": {
+          "contexts": 2,
+          "errors": 2
+        }
+      },
+      "function_stack": [
+        "BN_ucmp",
+        "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top",
+        "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "ossl_ecdsa_simple_sign_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "C",
+        "D",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": true,
+      "nearest_crate_frame": "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top",
+      "phase": "sign-setup-nonce",
+      "mechanism": "MECH-06",
+      "mechanism_name": "nonce derivation: private-scalar serialisation and candidate rejection",
+      "provenance": "d (private scalar) serialised into the SHA-512 nonce derivation; k inherits the taint",
+      "observation_type": "conditional branch",
+      "prohibited": "yes",
+      "repair": "serialise d at fixed width without bit_len; make the fixed-top mask preserve width; CT candidate comparison",
+      "regression_control": "vary d's top-bit position and require an identical trace; tainted-d nonce test must go to zero",
+      "debug_only_observation": false
+    },
+    {
+      "id": "48d596f37ce27eac",
+      "top": {
+        "function": "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top",
+        "ip": "0x1136705",
+        "ips": [
+          "0x1136705"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x3c5",
+        "resolved_symbol": "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 1,
+          "errors": 1
+        },
+        "control": {
+          "contexts": 1,
+          "errors": 1
+        }
+      },
+      "function_stack": [
+        "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top",
+        "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "ossl_ecdsa_simple_sign_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "C",
+        "D",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": true,
+      "nearest_crate_frame": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+      "phase": "sign-setup-nonce",
+      "mechanism": "MECH-06",
+      "mechanism_name": "nonce derivation: private-scalar serialisation and candidate rejection",
+      "provenance": "d (private scalar) serialised into the SHA-512 nonce derivation; k inherits the taint",
+      "observation_type": "conditional branch",
+      "prohibited": "yes",
+      "repair": "serialise d at fixed width without bit_len; make the fixed-top mask preserve width; CT candidate comparison",
+      "regression_control": "vary d's top-bit position and require an identical trace; tainted-d nonce test must go to zero",
+      "debug_only_observation": false
+    },
+    {
+      "id": "673fe12585e6a3fd",
+      "top": {
+        "function": "openssl_rs::bn::bignum::store",
+        "ip": "0x1141486",
+        "ips": [
+          "0x1141486"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x26",
+        "resolved_symbol": "openssl_rs::bn::bignum::store",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 1,
+          "errors": 1
+        },
+        "control": {
+          "contexts": 1,
+          "errors": 1
+        }
+      },
+      "function_stack": [
+        "openssl_rs::bn::bignum::store",
+        "openssl_rs::bn::bignum::ossl_bn_mask_bits_fixed_top",
+        "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top",
+        "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "ossl_ecdsa_simple_sign_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "C",
+        "C",
+        "C",
+        "D",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": true,
+      "nearest_crate_frame": "openssl_rs::bn::bignum::ossl_bn_mask_bits_fixed_top",
+      "phase": "sign-setup-nonce",
+      "mechanism": "MECH-06",
+      "mechanism_name": "nonce derivation: private-scalar serialisation and candidate rejection",
+      "provenance": "d (private scalar) serialised into the SHA-512 nonce derivation; k inherits the taint",
+      "observation_type": "conditional branch",
+      "prohibited": "yes",
+      "repair": "serialise d at fixed width without bit_len; make the fixed-top mask preserve width; CT candidate comparison",
+      "regression_control": "vary d's top-bit position and require an identical trace; tainted-d nonce test must go to zero",
+      "debug_only_observation": false
+    },
+    {
+      "id": "a4073e508f1e58dc",
+      "top": {
+        "function": "openssl_rs::bn::limbs::and_fallible",
+        "ip": "0x128CCF8",
+        "ips": [
+          "0x128CCF8"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x198",
+        "resolved_symbol": "openssl_rs::bn::limbs::and_fallible",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 1,
+          "errors": 1
+        },
+        "control": {
+          "contexts": 1,
+          "errors": 1
+        }
+      },
+      "function_stack": [
+        "openssl_rs::bn::limbs::and_fallible",
+        "openssl_rs::bn::bignum::ossl_bn_mask_bits_fixed_top",
+        "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top",
+        "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "ossl_ecdsa_simple_sign_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "C",
+        "C",
+        "C",
+        "D",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": true,
+      "nearest_crate_frame": "openssl_rs::bn::bignum::ossl_bn_mask_bits_fixed_top",
+      "phase": "sign-setup-nonce",
+      "mechanism": "MECH-06",
+      "mechanism_name": "nonce derivation: private-scalar serialisation and candidate rejection",
+      "provenance": "d (private scalar) serialised into the SHA-512 nonce derivation; k inherits the taint",
+      "observation_type": "conditional branch",
+      "prohibited": "yes",
+      "repair": "serialise d at fixed width without bit_len; make the fixed-top mask preserve width; CT candidate comparison",
+      "regression_control": "vary d's top-bit position and require an identical trace; tainted-d nonce test must go to zero",
+      "debug_only_observation": false
+    },
+    {
+      "id": "c040d9a551823fb2",
+      "top": {
+        "function": "BN_bn2binpad",
+        "ip": "0x1118079",
+        "ips": [
+          "0x1118079",
+          "0x11180A6",
+          "0x11180C4"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x69",
+        "resolved_symbol": "BN_bn2binpad",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 3,
+          "errors": 3
+        },
+        "control": {
+          "contexts": 3,
+          "errors": 3
+        }
+      },
+      "function_stack": [
+        "BN_bn2binpad",
+        "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top",
+        "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "ossl_ecdsa_simple_sign_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "C",
+        "D",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": true,
+      "nearest_crate_frame": "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top",
+      "phase": "sign-setup-nonce",
+      "mechanism": "MECH-06",
+      "mechanism_name": "nonce derivation: private-scalar serialisation and candidate rejection",
+      "provenance": "d (private scalar) serialised into the SHA-512 nonce derivation; k inherits the taint",
+      "observation_type": "conditional branch",
+      "prohibited": "yes",
+      "repair": "serialise d at fixed width without bit_len; make the fixed-top mask preserve width; CT candidate comparison",
+      "regression_control": "vary d's top-bit position and require an identical trace; tainted-d nonce test must go to zero",
+      "debug_only_observation": false
+    },
+    {
+      "id": "7c0a3570580910b0",
+      "top": {
+        "function": "openssl_rs::ec::smpl::ossl_ec_GFp_simple_point_get_affine_coordinates",
+        "ip": "0x13DCA96",
+        "ips": [
+          "0x13DCA96",
+          "0x13DCB5A",
+          "0x13DCB64"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x56",
+        "resolved_symbol": "openssl_rs::ec::smpl::ossl_ec_GFp_simple_point_get_affine_coordinates",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 3,
+          "errors": 3
+        },
+        "control": {
+          "contexts": 3,
+          "errors": 3
+        }
+      },
+      "function_stack": [
+        "openssl_rs::ec::smpl::ossl_ec_GFp_simple_point_get_affine_coordinates",
+        "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "ossl_ecdsa_simple_sign_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "D",
+        "D",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": false,
+      "nearest_crate_frame": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+      "phase": "sign-setup",
+      "mechanism": "MECH-07",
+      "mechanism_name": "affine coordinate special case (Z == 1 / infinity predicate)",
+      "provenance": "coordinates of R = k*G copied out of the projective point (nonce-derived)",
+      "observation_type": "conditional branch (Z == 1 / infinity special case)",
+      "prohibited": "undetermined",
+      "repair": "represent Z at the typed boundary as public constant geometry, or take the inversion arm under a mask",
+      "regression_control": "taint Z at the write-back and require no context; value-trace the masked constant",
+      "debug_only_observation": false
+    },
+    {
+      "id": "1a175792f1e49eb8",
+      "top": {
+        "function": "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "ip": "0x1488741",
+        "ips": [
+          "0x1488741",
+          "0x1488853",
+          "0x1488883"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x191",
+        "resolved_symbol": "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 2,
+          "errors": 2
+        },
+        "control": {
+          "contexts": 3,
+          "errors": 6
+        }
+      },
+      "function_stack": [
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": false,
+      "nearest_crate_frame": "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+      "phase": "unknown/truncated",
+      "mechanism": "MECH-10",
+      "mechanism_name": "unattributed uninitialised-value use (truncated stack)",
+      "provenance": "unknown",
+      "observation_type": "conditional branch",
+      "prohibited": "undetermined",
+      "repair": "not classifiable until the caller chain is recovered",
+      "regression_control": "n/a until the stack is recovered",
+      "debug_only_observation": false
+    },
+    {
+      "id": "2d4ff6462213ecfd",
+      "top": {
+        "function": "ossl_ecdsa_simple_sign_sig",
+        "ip": "0x14C8B65",
+        "ips": [
+          "0x14C8B65",
+          "0x14C8B70"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x305",
+        "resolved_symbol": "ossl_ecdsa_simple_sign_sig",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "ex": {
+          "contexts": 2,
+          "errors": 2
+        }
+      },
+      "function_stack": [
+        "ossl_ecdsa_simple_sign_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_ex_taints_nonce_inverse",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_ex_taints_nonce_inverse::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": false,
+      "nearest_crate_frame": "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_ex_taints_nonce_inverse",
+      "phase": "sign-final",
+      "mechanism": "MECH-10",
+      "mechanism_name": "unattributed uninitialised-value use (truncated stack)",
+      "provenance": "r (nonce-derived), d (private scalar), k^-1 (nonce-derived; directly tainted in the _ex arm), and the s intermediate",
+      "observation_type": "conditional branch",
+      "prohibited": "undetermined",
+      "repair": "not classifiable until the caller chain is recovered",
+      "regression_control": "n/a until the stack is recovered",
+      "debug_only_observation": false
+    },
+    {
+      "id": "2e06f8f774e32eca",
+      "top": {
+        "function": "EC_POINT_get_affine_coordinates",
+        "ip": "0x14167B0",
+        "ips": [
+          "0x14167B0"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x60",
+        "resolved_symbol": "EC_POINT_get_affine_coordinates_GFp",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 1,
+          "errors": 1
+        },
+        "control": {
+          "contexts": 1,
+          "errors": 1
+        }
+      },
+      "function_stack": [
+        "EC_POINT_get_affine_coordinates",
+        "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "ossl_ecdsa_simple_sign_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "D",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": false,
+      "nearest_crate_frame": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+      "phase": "sign-setup",
+      "mechanism": "MECH-10",
+      "mechanism_name": "unattributed uninitialised-value use (truncated stack)",
+      "provenance": "k / x(R) / r (nonce-derived from d)",
+      "observation_type": "conditional branch",
+      "prohibited": "undetermined",
+      "repair": "not classifiable until the caller chain is recovered",
+      "regression_control": "n/a until the stack is recovered",
+      "debug_only_observation": false
+    },
+    {
+      "id": "3aca1907af1523f3",
+      "top": {
+        "function": "ossl_ecdsa_simple_verify_sig",
+        "ip": "0x14C8F8F",
+        "ips": [
+          "0x14C8F8F"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x1cf",
+        "resolved_symbol": "ossl_ecdsa_simple_verify_sig",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "ex": {
+          "contexts": 1,
+          "errors": 1
+        }
+      },
+      "function_stack": [
+        "ossl_ecdsa_simple_verify_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_ex_taints_nonce_inverse",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_ex_taints_nonce_inverse::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": false,
+      "nearest_crate_frame": "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_ex_taints_nonce_inverse",
+      "phase": "verify",
+      "mechanism": "MECH-10",
+      "mechanism_name": "unattributed uninitialised-value use (truncated stack)",
+      "provenance": "public key Q = d*G (derived from d but published) and the public signature r,s; the harness over-taints because Q was not declassified",
+      "observation_type": "conditional branch",
+      "prohibited": "no",
+      "repair": "not classifiable until the caller chain is recovered",
+      "regression_control": "n/a until the stack is recovered",
+      "debug_only_observation": false
+    },
+    {
+      "id": "4a006b76f05385cb",
+      "top": {
+        "function": "ossl_ecdsa_simple_verify_sig",
+        "ip": "0x14C8EA2",
+        "ips": [
+          "0x14C8EA2",
+          "0x14C8F8F"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0xe2",
+        "resolved_symbol": "ossl_ecdsa_simple_verify_sig",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 2,
+          "errors": 2
+        },
+        "control": {
+          "contexts": 2,
+          "errors": 2
+        }
+      },
+      "function_stack": [
+        "ossl_ecdsa_simple_verify_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": false,
+      "nearest_crate_frame": "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+      "phase": "verify",
+      "mechanism": "MECH-10",
+      "mechanism_name": "unattributed uninitialised-value use (truncated stack)",
+      "provenance": "public key Q = d*G (derived from d but published) and the public signature r,s; the harness over-taints because Q was not declassified",
+      "observation_type": "conditional branch",
+      "prohibited": "no",
+      "repair": "not classifiable until the caller chain is recovered",
+      "regression_control": "n/a until the stack is recovered",
+      "debug_only_observation": false
+    },
+    {
+      "id": "4fef0ace007a37e4",
+      "top": {
+        "function": "openssl_rs::ec::p256::fixed_base::try_inverse_order",
+        "ip": "0x148DACD",
+        "ips": [
+          "0x148DACD"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x5d",
+        "resolved_symbol": "openssl_rs::ec::p256::fixed_base::try_inverse_order",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 1,
+          "errors": 1
+        },
+        "control": {
+          "contexts": 1,
+          "errors": 1
+        }
+      },
+      "function_stack": [
+        "openssl_rs::ec::p256::fixed_base::try_inverse_order",
+        "ossl_ec_group_do_inverse_ord",
+        "ossl_ecdsa_simple_verify_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "B",
+        "E",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": true,
+      "bn_on_path": false,
+      "nearest_crate_frame": "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+      "phase": "verify",
+      "mechanism": "MECH-10",
+      "mechanism_name": "unattributed uninitialised-value use (truncated stack)",
+      "provenance": "public key Q = d*G (derived from d but published) and the public signature r,s; the harness over-taints because Q was not declassified",
+      "observation_type": "conditional branch",
+      "prohibited": "no",
+      "repair": "not classifiable until the caller chain is recovered",
+      "regression_control": "n/a until the stack is recovered",
+      "debug_only_observation": false
+    },
+    {
+      "id": "553d454970e00d86",
+      "top": {
+        "function": "memmove",
+        "ip": "0x484B2B3",
+        "ips": [
+          "0x484B2B3",
+          "0x484B2DF",
+          "0x484B32B",
+          "0x484B37D",
+          "0x484B394",
+          "0x484B3D5"
+        ],
+        "obj": "vgpreload_memcheck-amd64-linux.so",
+        "function_offset": null,
+        "resolved_symbol": null,
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 6,
+          "errors": 6
+        },
+        "control": {
+          "contexts": 6,
+          "errors": 6
+        }
+      },
+      "function_stack": [
+        "memmove",
+        "openssl_rs::ec::p256::fixed_base::try_inverse_order",
+        "ossl_ec_group_do_inverse_ord",
+        "ossl_ecdsa_simple_verify_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "B",
+        "E",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": true,
+      "bn_on_path": false,
+      "nearest_crate_frame": "openssl_rs::ec::p256::fixed_base::try_inverse_order",
+      "phase": "verify",
+      "mechanism": "MECH-10",
+      "mechanism_name": "unattributed uninitialised-value use (truncated stack)",
+      "provenance": "public key Q = d*G (derived from d but published) and the public signature r,s; the harness over-taints because Q was not declassified",
+      "observation_type": "memory length/address (allocation or copy sized by a secret-derived length)",
+      "prohibited": "no",
+      "repair": "not classifiable until the caller chain is recovered",
+      "regression_control": "n/a until the stack is recovered",
+      "debug_only_observation": false
+    },
+    {
+      "id": "5695e1603f9b1756",
+      "top": {
+        "function": "openssl_rs::ec::p256::fixed_base::import_scalar",
+        "ip": "0x148CF5E",
+        "ips": [
+          "0x148CF5E",
+          "0x148CF89",
+          "0x148CF96",
+          "0x148D1A5",
+          "0x148D1B8"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0xe",
+        "resolved_symbol": "openssl_rs::ec::p256::fixed_base::import_scalar",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 10,
+          "errors": 10
+        },
+        "control": {
+          "contexts": 10,
+          "errors": 10
+        }
+      },
+      "function_stack": [
+        "openssl_rs::ec::p256::fixed_base::import_scalar",
+        "openssl_rs::ec::p256::fixed_base::try_sign_scalar",
+        "ossl_ecdsa_simple_sign_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "B",
+        "B",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": true,
+      "bn_on_path": false,
+      "nearest_crate_frame": "openssl_rs::ec::p256::fixed_base::try_sign_scalar",
+      "phase": "sign-final",
+      "mechanism": "MECH-10",
+      "mechanism_name": "unattributed uninitialised-value use (truncated stack)",
+      "provenance": "r (nonce-derived), d (private scalar), k^-1 (nonce-derived; directly tainted in the _ex arm), and the s intermediate",
+      "observation_type": "conditional branch",
+      "prohibited": "undetermined",
+      "repair": "not classifiable until the caller chain is recovered",
+      "regression_control": "n/a until the stack is recovered",
+      "debug_only_observation": false
+    },
+    {
+      "id": "6e546936aba9f2ad",
+      "top": {
+        "function": "openssl_rs::ec::smpl::ossl_ec_GFp_simple_is_at_infinity",
+        "ip": "0x13DA876",
+        "ips": [
+          "0x13DA876",
+          "0x13DA881"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x26",
+        "resolved_symbol": "openssl_rs::ec::smpl::ossl_ec_GFp_simple_is_at_infinity",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 2,
+          "errors": 2
+        },
+        "control": {
+          "contexts": 2,
+          "errors": 2
+        }
+      },
+      "function_stack": [
+        "openssl_rs::ec::smpl::ossl_ec_GFp_simple_is_at_infinity",
+        "EC_POINT_get_affine_coordinates",
+        "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "ossl_ecdsa_simple_sign_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "D",
+        "E",
+        "D",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": false,
+      "nearest_crate_frame": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+      "phase": "sign-setup",
+      "mechanism": "MECH-10",
+      "mechanism_name": "unattributed uninitialised-value use (truncated stack)",
+      "provenance": "k / x(R) / r (nonce-derived from d)",
+      "observation_type": "conditional branch",
+      "prohibited": "undetermined",
+      "repair": "not classifiable until the caller chain is recovered",
+      "regression_control": "n/a until the stack is recovered",
+      "debug_only_observation": false
+    },
+    {
+      "id": "724173fd44daa078",
+      "top": {
+        "function": "memmove",
+        "ip": "0x484B2B3",
+        "ips": [
+          "0x484B2B3",
+          "0x484B2DF",
+          "0x484B32B",
+          "0x484B37D",
+          "0x484B394",
+          "0x484B3D5"
+        ],
+        "obj": "vgpreload_memcheck-amd64-linux.so",
+        "function_offset": null,
+        "resolved_symbol": null,
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "ex": {
+          "contexts": 6,
+          "errors": 6
+        }
+      },
+      "function_stack": [
+        "memmove",
+        "openssl_rs::ec::p256::fixed_base::try_inverse_order",
+        "ossl_ec_group_do_inverse_ord",
+        "ossl_ecdsa_simple_verify_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_ex_taints_nonce_inverse",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_ex_taints_nonce_inverse::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "B",
+        "E",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": true,
+      "bn_on_path": false,
+      "nearest_crate_frame": "openssl_rs::ec::p256::fixed_base::try_inverse_order",
+      "phase": "verify",
+      "mechanism": "MECH-10",
+      "mechanism_name": "unattributed uninitialised-value use (truncated stack)",
+      "provenance": "public key Q = d*G (derived from d but published) and the public signature r,s; the harness over-taints because Q was not declassified",
+      "observation_type": "memory length/address (allocation or copy sized by a secret-derived length)",
+      "prohibited": "no",
+      "repair": "not classifiable until the caller chain is recovered",
+      "regression_control": "n/a until the stack is recovered",
+      "debug_only_observation": false
+    },
+    {
+      "id": "7faaa7b229aae890",
+      "top": {
+        "function": "openssl_rs::ec::p256::fixed_base::try_inverse_order",
+        "ip": "0x148DACD",
+        "ips": [
+          "0x148DACD"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x5d",
+        "resolved_symbol": "openssl_rs::ec::p256::fixed_base::try_inverse_order",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "ex": {
+          "contexts": 1,
+          "errors": 1
+        }
+      },
+      "function_stack": [
+        "openssl_rs::ec::p256::fixed_base::try_inverse_order",
+        "ossl_ec_group_do_inverse_ord",
+        "ossl_ecdsa_simple_verify_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_ex_taints_nonce_inverse",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_ex_taints_nonce_inverse::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "B",
+        "E",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": true,
+      "bn_on_path": false,
+      "nearest_crate_frame": "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_ex_taints_nonce_inverse",
+      "phase": "verify",
+      "mechanism": "MECH-10",
+      "mechanism_name": "unattributed uninitialised-value use (truncated stack)",
+      "provenance": "public key Q = d*G (derived from d but published) and the public signature r,s; the harness over-taints because Q was not declassified",
+      "observation_type": "conditional branch",
+      "prohibited": "no",
+      "repair": "not classifiable until the caller chain is recovered",
+      "regression_control": "n/a until the stack is recovered",
+      "debug_only_observation": false
+    },
+    {
+      "id": "c8372eb7544fda8c",
+      "top": {
+        "function": "openssl_rs::ec::smpl::ossl_ec_GFp_simple_is_at_infinity",
+        "ip": "0x13DA876",
+        "ips": [
+          "0x13DA876",
+          "0x13DA881"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x26",
+        "resolved_symbol": "openssl_rs::ec::smpl::ossl_ec_GFp_simple_is_at_infinity",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 2,
+          "errors": 2
+        },
+        "control": {
+          "contexts": 2,
+          "errors": 2
+        }
+      },
+      "function_stack": [
+        "openssl_rs::ec::smpl::ossl_ec_GFp_simple_is_at_infinity",
+        "openssl_rs::ec::smpl::ossl_ec_GFp_simple_point_get_affine_coordinates",
+        "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "ossl_ecdsa_simple_sign_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "D",
+        "D",
+        "D",
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": false,
+      "nearest_crate_frame": "openssl_rs::ec::smpl::ossl_ec_GFp_simple_point_get_affine_coordinates",
+      "phase": "sign-setup",
+      "mechanism": "MECH-10",
+      "mechanism_name": "unattributed uninitialised-value use (truncated stack)",
+      "provenance": "coordinates of R = k*G copied out of the projective point (nonce-derived)",
+      "observation_type": "conditional branch",
+      "prohibited": "undetermined",
+      "repair": "not classifiable until the caller chain is recovered",
+      "regression_control": "n/a until the stack is recovered",
+      "debug_only_observation": false
+    },
+    {
+      "id": "d06946f58bc654d0",
+      "top": {
+        "function": "ossl_ecdsa_simple_sign_sig",
+        "ip": "0x14C8B65",
+        "ips": [
+          "0x14C8B65",
+          "0x14C8B70"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x305",
+        "resolved_symbol": "ossl_ecdsa_simple_sign_sig",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 2,
+          "errors": 2
+        },
+        "control": {
+          "contexts": 2,
+          "errors": 2
+        }
+      },
+      "function_stack": [
+        "ossl_ecdsa_simple_sign_sig",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": false,
+      "nearest_crate_frame": "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+      "phase": "sign-final",
+      "mechanism": "MECH-10",
+      "mechanism_name": "unattributed uninitialised-value use (truncated stack)",
+      "provenance": "r (nonce-derived), d (private scalar), k^-1 (nonce-derived; directly tainted in the _ex arm), and the s intermediate",
+      "observation_type": "conditional branch",
+      "prohibited": "undetermined",
+      "repair": "not classifiable until the caller chain is recovered",
+      "regression_control": "n/a until the stack is recovered",
+      "debug_only_observation": false
+    },
+    {
+      "id": "db4825242c795b7c",
+      "top": {
+        "function": "BN_clear_free",
+        "ip": "0x1119612",
+        "ips": [
+          "0x1119612",
+          "0x1119625",
+          "0x11196AE",
+          "0x11196B6"
+        ],
+        "obj": "openssl_rs-dadbbb71ae3eb5b7",
+        "function_offset": "0x12",
+        "resolved_symbol": "BN_clear_free",
+        "source_line": null,
+        "line_info_unavailable": true
+      },
+      "kinds": [
+        "UninitCondition"
+      ],
+      "runs": {
+        "sign": {
+          "contexts": 4,
+          "errors": 7
+        },
+        "control": {
+          "contexts": 4,
+          "errors": 7
+        }
+      },
+      "function_stack": [
+        "BN_clear_free",
+        "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+        "<openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+        "test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>>",
+        "test::run_test::{closure#0}",
+        "std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()>",
+        "<std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}",
+        "<std::sys::thread::unix::Thread>::new::thread_start",
+        "start_thread",
+        "clone"
+      ],
+      "layers": [
+        "E",
+        "D",
+        "D",
+        "A",
+        "A",
+        "A",
+        "A",
+        "E",
+        "E",
+        "E"
+      ],
+      "engine_on_path": false,
+      "bn_on_path": false,
+      "nearest_crate_frame": "openssl_rs::ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+      "phase": "unknown/truncated",
+      "mechanism": "MECH-10",
+      "mechanism_name": "unattributed uninitialised-value use (truncated stack)",
+      "provenance": "unknown",
+      "observation_type": "conditional branch",
+      "prohibited": "undetermined",
+      "repair": "not classifiable until the caller chain is recovered",
+      "regression_control": "n/a until the stack is recovered",
+      "debug_only_observation": false
+    }
+  ],
+  "mechanisms": [
+    {
+      "name": "variable-length BIGNUM storage (secret-derived top/len)",
+      "route": "generic",
+      "route_evidence": [
+        "src/bn/limbs.rs:41-45 (normalise: while v.last()==0 pop)",
+        "src/bn/limbs.rs:63-77 (normalise_branchless: value-derived length installed by set_len)",
+        "src/bn/bignum.rs:277-295 (try_assign_limbs: reserve/copy sized by src.len())",
+        "src/bn/bignum.rs:310-315 (parts_fallible: clone sized by b.d.len())",
+        "src/bn/bignum.rs:409-421 (store: normalise then assign)",
+        "src/ec/smpl.rs:2643-2659 (store_coordinate -> normalise_branchless)",
+        "src/ec/p256/fixed_base.rs:654-656,714 (typed kernel output written back into a generic BIGNUM)"
+      ],
+      "root_cause": "A BIGNUM's d: Vec<Limb> records its significant limb count as len(). That count is computed from limb values (normalise's trim, normalise_branchless's keep, or a value-derived intermediate), so a secret magnitude acquires a secret-derived length. Every later clone, pad, allocation, deallocation, copy and loop that uses len() then varies with the secret: this is the source of the allocator/memmove/precondition contexts as well as the normalise contexts.",
+      "observation": "conditional branch (trim) and memory length/address (alloc/copy/dealloc sized by the tainted length)",
+      "repair": "Keep the ECDSA secret interior in the fixed-width typed domain (P256Scalar/Canonical4, [u64;4]) and construct a normalised BIGNUM only at the public output boundary (r,s). Where a BIGNUM must be written, give it a fixed-top representation whose len is public geometry (cf. BN_FLG_FIXED_TOP) instead of trimming on the value. normalise_branchless does not fix this: it removes the branch but still installs a value-derived len, and [profile.release] overflow-checks=true makes its multiplications conditional.",
+      "control": "The existing ctgrind sign/ex tests already fire here; after the repair they must report zero contexts in the signing interior. Add a must-fire case that calls BN_num_bits or reads d.len() on a tainted scalar, and a release-profile probe, because the debug set_len check and the release overflow check are different detectors.",
+      "id": "MECH-01",
+      "contexts": [
+        "7b2152c4c54b0d1c",
+        "e096a6ddb125f6eb"
+      ],
+      "context_count": 2,
+      "weighted_errors_by_run": {
+        "sign": 7,
+        "control": 7,
+        "ex": 0
+      },
+      "weighted_errors_sign_plus_ex": 7,
+      "prohibited": [
+        "undetermined"
+      ],
+      "provenance": [
+        "coordinates of R = k*G copied out of the projective point (nonce-derived)"
+      ],
+      "observation_types": [
+        "conditional branch",
+        "memory length/address (allocation or copy sized by a secret-derived length)"
+      ],
+      "source_refs": [
+        "src/bn/limbs.rs:41-45 (normalise: while v.last()==0 pop)",
+        "src/bn/limbs.rs:63-77 (normalise_branchless: value-derived length installed by set_len)",
+        "src/bn/bignum.rs:277-295 (try_assign_limbs: reserve/copy sized by src.len())",
+        "src/bn/bignum.rs:310-315 (parts_fallible: clone sized by b.d.len())",
+        "src/bn/bignum.rs:409-421 (store: normalise then assign)",
+        "src/ec/smpl.rs:2643-2659 (store_coordinate -> normalise_branchless)",
+        "src/ec/p256/fixed_base.rs:654-656,714 (typed kernel output written back into a generic BIGNUM)"
+      ]
+    },
+    {
+      "name": "generic variable-length division / reduction",
+      "route": "generic",
+      "route_evidence": [
+        "src/bn/limbs.rs:810-900 (divide_fallible: cmp trim, qhat correction while, add-back if t<0)",
+        "src/bn/arith.rs:545-591 (BN_nnmod: rem_fallible then store -> normalise)",
+        "src/ec/ecdsa_ossl.rs:479-483 (r = x mod order uses BN_nnmod)"
+      ],
+      "root_cause": "Division/reduction is Knuth D over variable-length limbs. Its comparison trims trailing zero limbs, its quotient estimate is corrected by a value-dependent while loop, and its remainder is stored through normalise. Both the loop trip count and the operand lengths depend on the secret dividend (x(R) from the nonce).",
+      "observation": "conditional branch, loop bound, and memory length (scratch allocations sized by operand lengths)",
+      "repair": "For P-256, reduce in the typed order domain (P256Scalar::from_canonical_reduced / invert) rather than BN_nnmod. The typed path already exists at src/ec/p256/fixed_base.rs:711-713; the sign setup should use it for r and for field reductions. Keep generic BN_nnmod only for the public digest reduction at src/ec/ecdsa_ossl.rs:701.",
+      "control": "Differential reduction against the authority plus the ctgrind sign test; reintroduce a tainted BN_nnmod canary and confirm the instrument still fires.",
+      "id": "MECH-02",
+      "contexts": [
+        "07a50998309bf320",
+        "082f99bcd7603526",
+        "0ec0e780e7c367ec",
+        "2b89e305051a713d",
+        "37c2365367fe8dbd",
+        "5c8dd0683ca5b7ee",
+        "5f4c99f34acbada0",
+        "6cca18f21580d6ae",
+        "992dc6abb7ce4147",
+        "a4ae8af75d3760d9",
+        "c2ddfe8e28d07d94",
+        "cc3d994f45a82c12",
+        "cdab07bb1b58112c",
+        "decaf4820b4e25c7",
+        "f7012096cd934a9f"
+      ],
+      "context_count": 15,
+      "weighted_errors_by_run": {
+        "sign": 143,
+        "control": 143,
+        "ex": 0
+      },
+      "weighted_errors_sign_plus_ex": 143,
+      "prohibited": [
+        "no",
+        "yes"
+      ],
+      "provenance": [
+        "public key Q = d*G (derived from d but published) and the public signature r,s; the harness over-taints because Q was not declassified",
+        "x(R) (nonce-derived) reduced modulo the order; r=0 rejection afterward"
+      ],
+      "observation_types": [
+        "conditional branch",
+        "conditional branch / loop bound (quotient-estimate correction)",
+        "memory length/address (allocation or copy sized by a secret-derived length)"
+      ],
+      "source_refs": [
+        "src/bn/limbs.rs:810-900 (divide_fallible: cmp trim, qhat correction while, add-back if t<0)",
+        "src/bn/arith.rs:545-591 (BN_nnmod: rem_fallible then store -> normalise)",
+        "src/ec/ecdsa_ossl.rs:479-483 (r = x mod order uses BN_nnmod)"
+      ]
+    },
+    {
+      "name": "generic variable-length multiplication (verification only in this population)",
+      "route": "generic",
+      "route_evidence": [
+        "src/bn/limbs.rs:589-615 (mul_fallible: if x==0, while carry!=0, normalise)",
+        "src/bn/arith.rs:393-... (BN_mul)"
+      ],
+      "root_cause": "Schoolbook multiplication skips zero limbs, loops until carry is exhausted and normalises the product; all three depend on operand values. Every such context in these three files is under ossl_ecdsa_simple_verify_sig.",
+      "observation": "loop bound and conditional branch",
+      "repair": "No product repair required for the signing interior: verification processes public data. Optionally declassify the public key Q in the test so these contexts disappear and the harness stops over-tainting.",
+      "control": "Mark Q public after EC_KEY_generate_key and require ECDSA_do_verify to produce no contexts; the current test does not, so this population is not a signing-interior result.",
+      "id": "MECH-04",
+      "contexts": [
+        "192edb640bcca179",
+        "6525bb6ca849efb1",
+        "88872ee979c03bfe",
+        "a06e49950e87e5bc",
+        "cc38589990e54297",
+        "cd1fb6b61eb56173",
+        "f3175c78230b78bf"
+      ],
+      "context_count": 7,
+      "weighted_errors_by_run": {
+        "sign": 43,
+        "control": 43,
+        "ex": 0
+      },
+      "weighted_errors_sign_plus_ex": 43,
+      "prohibited": [
+        "no"
+      ],
+      "provenance": [
+        "public key Q = d*G (derived from d but published) and the public signature r,s; the harness over-taints because Q was not declassified"
+      ],
+      "observation_types": [
+        "conditional branch",
+        "loop bound / conditional branch (zero-skip and carry loop)",
+        "memory length/address (allocation or copy sized by a secret-derived length)"
+      ],
+      "source_refs": [
+        "src/bn/limbs.rs:589-615 (mul_fallible: if x==0, while carry!=0, normalise)",
+        "src/bn/arith.rs:393-... (BN_mul)"
+      ]
+    },
+    {
+      "name": "variable-time comparison and value predicates",
+      "route": "generic",
+      "route_evidence": [
+        "src/bn/limbs.rs:323-325 (is_zero: Iterator::all short-circuits)",
+        "src/bn/limbs.rs:328-347 (cmp: trims trailing zeros, early return)",
+        "src/bn/bignum.rs:900-940 (BN_is_zero / BN_is_one / BN_is_word)",
+        "src/bn/bignum.rs:2234-2249 (ossl_bn_is_word_fixed_top: is_empty branch, try_from on the CT result)",
+        "src/ec/ecdsa_ossl.rs:461,484,779 (nonce/r/s rejection predicates)"
+      ],
+      "root_cause": "Predicates are variable-time in their operand values: is_zero stops at the first non-zero limb, cmp trims zero limbs and returns early, BN_is_one tests length and limb 0, and ossl_bn_is_word_fixed_top branches on is_empty before its constant-time limb scan. The reject/accept boolean may be a permitted condition, but the timing reveals magnitude/top information, not only the boolean.",
+      "observation": "conditional branch and loop bound (early exit)",
+      "repair": "For secret operands, use constant-time equality/zero tests on fixed-width typed values. Keep the rejection decision as a mask until the authorised decision point; a negligible-probability rejection (k==0, r==0, s==0) may branch on the final mask, but must not use a magnitude-dependent predicate. Predicates on already-public values (verify, published r/s) need no change.",
+      "control": "A negative-control branch on a tainted limb must fire; the repaired path must report zero. Include a paired-input test whose operands have the same length but different leading-zero structure so an early-exit predicate is observable.",
+      "id": "MECH-05",
+      "contexts": [
+        "01cabb8a7c6fe195",
+        "ad05432e3ab16edf",
+        "b6ba287d5a3a338f"
+      ],
+      "context_count": 3,
+      "weighted_errors_by_run": {
+        "sign": 18,
+        "control": 18,
+        "ex": 6
+      },
+      "weighted_errors_sign_plus_ex": 24,
+      "prohibited": [
+        "no",
+        "undetermined"
+      ],
+      "provenance": [
+        "either k (nonce) for k==0 or r (published) for r==0; the XML has no line/offset to distinguish the two inlined branches",
+        "public key Q = d*G (derived from d but published) and the public signature r,s; the harness over-taints because Q was not declassified"
+      ],
+      "observation_types": [
+        "conditional branch",
+        "conditional branch (length dispatch / rejection)"
+      ],
+      "source_refs": [
+        "src/bn/limbs.rs:323-325 (is_zero: Iterator::all short-circuits)",
+        "src/bn/limbs.rs:328-347 (cmp: trims trailing zeros, early return)",
+        "src/bn/bignum.rs:900-940 (BN_is_zero / BN_is_one / BN_is_word)",
+        "src/bn/bignum.rs:2234-2249 (ossl_bn_is_word_fixed_top: is_empty branch, try_from on the CT result)",
+        "src/ec/ecdsa_ossl.rs:461,484,779 (nonce/r/s rejection predicates)"
+      ]
+    },
+    {
+      "name": "nonce derivation: private-scalar serialisation and candidate rejection",
+      "route": "generic",
+      "route_evidence": [
+        "src/bn/bignum.rs:1503-1521 (padded_bytes: bit_len(d), div_ceil, then fixed-width write)",
+        "src/bn/rand.rs:963-972 (BN_bn2binpad of priv_ into a 96-byte buffer)",
+        "src/bn/rand.rs:931 (num_k_bytes from the public order)",
+        "src/bn/bignum.rs:2234-2249 (ossl_bn_is_word_fixed_top)"
+      ],
+      "root_cause": "The nonce KDF serialises the private scalar with BN_bn2binpad. padded_bytes computes bit_len(d) and div_ceil(8) before writing a fixed 96-byte buffer; the write length is fixed but the length computation is value-dependent. The nonce candidate is then accepted by generic BN_ucmp in the range check. The source comment says the local buffer exists to avoid exposing the private key's length, which the bit_len call contradicts.",
+      "observation": "loop bound / length and conditional branch (bit_len, range comparison)",
+      "repair": "Extract d as a fixed-width 32-byte value for P-256 (reject a wider scalar without branching on its value), or use bit_len_consttime on a public width; make the fixed-top mask store preserve width instead of calling normalise. Replace the candidate range comparison with a constant-time comparison on the fixed-width scalar.",
+      "control": "Taint d in the nonce test; vary the top-bit position of d (1, 2^64, 2^255) and require an identical memcheck/ctgrind trace. The current test taints limbs but does not vary d's bit length across runs.",
+      "id": "MECH-06",
+      "contexts": [
+        "0cffcf785feb8fb5",
+        "48d596f37ce27eac",
+        "673fe12585e6a3fd",
+        "a4073e508f1e58dc",
+        "c040d9a551823fb2"
+      ],
+      "context_count": 5,
+      "weighted_errors_by_run": {
+        "sign": 8,
+        "control": 8,
+        "ex": 0
+      },
+      "weighted_errors_sign_plus_ex": 8,
+      "prohibited": [
+        "yes"
+      ],
+      "provenance": [
+        "d (private scalar) serialised into the SHA-512 nonce derivation; k inherits the taint"
+      ],
+      "observation_types": [
+        "conditional branch"
+      ],
+      "source_refs": [
+        "src/bn/bignum.rs:1503-1521 (padded_bytes: bit_len(d), div_ceil, then fixed-width write)",
+        "src/bn/rand.rs:963-972 (BN_bn2binpad of priv_ into a 96-byte buffer)",
+        "src/bn/rand.rs:931 (num_k_bytes from the public order)",
+        "src/bn/bignum.rs:2234-2249 (ossl_bn_is_word_fixed_top)"
+      ]
+    },
+    {
+      "name": "affine coordinate special case (Z == 1 / infinity predicate)",
+      "route": "mixed: kG is typed; the affine conversion is generic",
+      "route_evidence": [
+        "src/ec/mult.rs:787-789 (EC_POINT_mul generator arm -> p256 fixed-base comb)",
+        "src/ec/p256/fixed_base.rs:598-666 (typed comb and affine write-back)",
+        "src/ec/smpl.rs:850-853 (EC_POINT_is_at_infinity -> BN_is_zero on Z)",
+        "src/ec/smpl.rs:891-917 (BN_is_one(Z) chooses the copy vs inversion arm)"
+      ],
+      "root_cause": "Affine conversion branches on whether Z is zero (infinity) and whether Z is one. The typed fixed-base path writes Z as 1 & !infinity, so for a finite result the value is the constant 1 but valgrind still tracks it as tainted through the masked select. The branch outcome is therefore likely constant; the timing of the predicate itself (BN_is_one/BN_is_zero on a generic BIGNUM) is still value-shaped if the value were secret.",
+      "observation": "conditional branch (special-case selection)",
+      "repair": "At the typed write-back, represent Z as public constant geometry (the fixed-base comb already knows the point is finite) and avoid constructing a tainted BIGNUM for it; or always take the inversion arm under a mask. For non-P-256 groups the generic affine conversion remains variable-time and needs its own treatment.",
+      "control": "Prove the boundary value is constant with a value trace (canary: taint Z and require no context). This is currently undetermined from the XML alone.",
+      "id": "MECH-07",
+      "contexts": [
+        "7c0a3570580910b0"
+      ],
+      "context_count": 1,
+      "weighted_errors_by_run": {
+        "sign": 3,
+        "control": 3,
+        "ex": 0
+      },
+      "weighted_errors_sign_plus_ex": 3,
+      "prohibited": [
+        "undetermined"
+      ],
+      "provenance": [
+        "coordinates of R = k*G copied out of the projective point (nonce-derived)"
+      ],
+      "observation_types": [
+        "conditional branch (Z == 1 / infinity special case)"
+      ],
+      "source_refs": [
+        "src/ec/mult.rs:787-789 (EC_POINT_mul generator arm -> p256 fixed-base comb)",
+        "src/ec/p256/fixed_base.rs:598-666 (typed comb and affine write-back)",
+        "src/ec/smpl.rs:850-853 (EC_POINT_is_at_infinity -> BN_is_zero on Z)",
+        "src/ec/smpl.rs:891-917 (BN_is_one(Z) chooses the copy vs inversion arm)"
+      ]
+    },
+    {
+      "name": "typed P-256 kernel internals (no T12 top frame; release status unestablished)",
+      "route": "typed",
+      "route_evidence": [
+        "src/ec/p256.rs:709-752 (current mont_reduce_into; sub_borrow at :473-478 uses u128 wrapping arithmetic)",
+        "src/ec/p256/fixed_base.rs:598-666 (fixed-base comb)",
+        "src/ec/mult.rs:465-477,558-567 (ladder kernel selection from public modulus identity)"
+      ],
+      "root_cause": "No T12 context has a p256 frame at the faulting instruction, so this population does not establish the typed kernel as clean or dirty. PFP-2's release-DSO measurement (source identity d2d93c7d1) faulted inside mont_reduce_into at its p256.rs:690 via overflowing_sub, with [profile.release] overflow-checks = true (Cargo.toml). The current tree no longer contains that overflowing_sub: mont_reduce_into uses sub_borrow (u128 wrapping) instead. Whether the current code is branch-free in a release build has NOT been measured; T12's debug build cannot see it.",
+      "observation": "not observed at top frame in T12; the PFP-2 conditional overflow check belongs to an older source identity",
+      "repair": "Re-measure the current typed kernel in release before claiming cleanliness. Audit the current sub_borrow/carry sequence and any remaining checked arithmetic for value-dependent branches on secret limbs; use wrapping operations where the bound is proved.",
+      "control": "Re-run the PFP-2 minimal MONT probe against the current release DSO. The PFP-2 C harness's BigNum limb-pointer offset is stale, so it must be re-derived (preferably offset_of!) first; a mismatch aborts with exit 13 rather than tainting the wrong bytes.",
+      "id": "MECH-08",
+      "contexts": [],
+      "context_count": 0,
+      "weighted_errors_by_run": {
+        "sign": 0,
+        "control": 0,
+        "ex": 0
+      },
+      "weighted_errors_sign_plus_ex": 0,
+      "prohibited": [
+        "not observed"
+      ],
+      "provenance": [],
+      "observation_types": [],
+      "source_refs": [
+        "src/ec/p256.rs:709-752 (current mont_reduce_into; sub_borrow at :473-478 uses u128 wrapping arithmetic)",
+        "src/ec/p256/fixed_base.rs:598-666 (fixed-base comb)",
+        "src/ec/mult.rs:465-477,558-567 (ladder kernel selection from public modulus identity)"
+      ]
+    },
+    {
+      "name": "unattributed uninitialised-value use (truncated stack)",
+      "route": "unknown",
+      "route_evidence": [
+        "src/bn/limbs.rs:328-347 (cmp; caller frame absent in the XML)"
+      ],
+      "root_cause": "One signature has limbs::cmp directly below an empty <fn> frame and libtest, with no crate caller. The caller chain was lost, so neither the operation nor its provenance can be established from this XML.",
+      "observation": "uninitialised-value use",
+      "repair": "Not classifiable from the current evidence. Re-run only if a classification question genuinely requires it, with the same valgrind flags, and retain the XML; otherwise record as an unresolved residual.",
+      "control": "n/a until the stack is recovered.",
+      "id": "MECH-10",
+      "contexts": [
+        "1a175792f1e49eb8",
+        "2d4ff6462213ecfd",
+        "2e06f8f774e32eca",
+        "3aca1907af1523f3",
+        "4a006b76f05385cb",
+        "4fef0ace007a37e4",
+        "553d454970e00d86",
+        "5695e1603f9b1756",
+        "6e546936aba9f2ad",
+        "724173fd44daa078",
+        "7faaa7b229aae890",
+        "c8372eb7544fda8c",
+        "d06946f58bc654d0",
+        "db4825242c795b7c"
+      ],
+      "context_count": 14,
+      "weighted_errors_by_run": {
+        "sign": 35,
+        "control": 39,
+        "ex": 10
+      },
+      "weighted_errors_sign_plus_ex": 45,
+      "prohibited": [
+        "no",
+        "undetermined"
+      ],
+      "provenance": [
+        "coordinates of R = k*G copied out of the projective point (nonce-derived)",
+        "k / x(R) / r (nonce-derived from d)",
+        "public key Q = d*G (derived from d but published) and the public signature r,s; the harness over-taints because Q was not declassified",
+        "r (nonce-derived), d (private scalar), k^-1 (nonce-derived; directly tainted in the _ex arm), and the s intermediate",
+        "unknown"
+      ],
+      "observation_types": [
+        "conditional branch",
+        "memory length/address (allocation or copy sized by a secret-derived length)"
+      ],
+      "source_refs": [
+        "src/bn/limbs.rs:328-347 (cmp; caller frame absent in the XML)"
+      ]
+    }
+  ]
+}
