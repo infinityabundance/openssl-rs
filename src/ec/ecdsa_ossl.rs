@@ -1407,46 +1407,207 @@ mod tests {
         }
     }
 
-    /// Declare a produced signature's two components public.
+    /// `VALGRIND_CHECK_MEM_IS_DEFINED` (memcheck client request 5).
+    ///
+    /// Returns `true` only when the whole range is addressable and defined. Under
+    /// valgrind an undefined byte also produces an error record; outside valgrind the
+    /// request is a no-op that answers `0`, so callers gate on
+    /// [`running_on_valgrind`] before trusting a `true`/`false` verdict.
+    ///
+    /// # Safety
+    ///
+    /// `addr` is NULL or points to `len` live, addressable bytes; the request only reads
+    /// their shadow state.
+    #[cfg(target_arch = "x86_64")]
+    unsafe fn valgrind_range_is_defined(addr: *const u8, len: usize) -> bool {
+        let args: [usize; 6] = [0x4D43_0005, addr as usize, len, 0, 0, 0];
+        let result: usize;
+        // SAFETY: the sequence is the documented valgrind client-request pattern; `args`
+        // lives for the duration of the asm and is only read.
+        unsafe {
+            core::arch::asm!(
+                "rol rdi, 3",
+                "rol rdi, 13",
+                "rol rdi, 61",
+                "rol rdi, 51",
+                "xchg rbx, rbx",
+                in("rax") args.as_ptr(),
+                inout("rdx") 0usize => result,
+                out("rdi") _,
+                options(nostack),
+            );
+        }
+        result == 0
+    }
+
+    /// `RUNNING_ON_VALGRIND`. Outside valgrind it answers `false`.
+    ///
+    /// # Safety
+    ///
+    /// No pointer precondition: the request reads no memory. It is `unsafe` only because
+    /// it uses the client-request assembly sequence.
+    #[cfg(target_arch = "x86_64")]
+    unsafe fn running_on_valgrind() -> bool {
+        let args: [usize; 6] = [0x1001, 0, 0, 0, 0, 0];
+        let result: usize;
+        // SAFETY: as `valgrind_make_mem_undefined`.
+        unsafe {
+            core::arch::asm!(
+                "rol rdi, 3",
+                "rol rdi, 13",
+                "rol rdi, 61",
+                "rol rdi, 51",
+                "xchg rbx, rbx",
+                in("rax") args.as_ptr(),
+                inout("rdx") 0usize => result,
+                out("rdi") _,
+                options(nostack),
+            );
+        }
+        result != 0
+    }
+
+    /// The byte offset of the `len` word inside a `Vec<Limb>` header on this toolchain.
+    ///
+    /// **Layout relied on.** `BigNum` is `#[repr(C)] { d: Vec<Limb>, neg: c_int,
+    /// flags: c_int }` and `Limb = u64`, so `d`'s header is inline in the boxed
+    /// `BigNum`. On the crate's pinned toolchain (rustc 1.98.1,
+    /// `x86_64-unknown-linux-gnu`, 64-bit `usize`) a `Vec<T>` for non-zero-sized `T` is
+    /// the three-word header `(ptr, cap, len)`; the length word is therefore the third
+    /// word: byte offset `2 * size_of::<usize>() == 16`, eight bytes long. `Vec`'s field
+    /// order is not a language guarantee, so the offset is validated once against a probe
+    /// whose pointer, capacity and length are all distinct. A toolchain that reorders the
+    /// header makes the tests fail loudly instead of silently marking the wrong word.
+    #[cfg(target_arch = "x86_64")]
+    const VEC_LEN_WORD_OFFSET: usize = 2 * core::mem::size_of::<usize>();
+
+    #[cfg(target_arch = "x86_64")]
+    fn vec_len_word_offset() -> usize {
+        static OFFSET: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+        *OFFSET.get_or_init(|| {
+            assert_eq!(
+                core::mem::size_of::<Vec<u64>>(),
+                3 * core::mem::size_of::<usize>(),
+                "the instrument assumes a three-word Vec header"
+            );
+            let mut probe: Vec<u64> = Vec::with_capacity(7);
+            probe.push(0x0123_4567_89ab_cdef);
+            probe.push(0xdead_beef_feed_face);
+            assert_eq!((probe.len(), probe.capacity()), (2, 7));
+            let base = core::ptr::from_ref(&probe).cast::<usize>();
+            // SAFETY: a `Vec<Limb>` is three initialised `usize`-sized words on this
+            // toolchain (asserted above); every byte of them is initialised.
+            let words = unsafe { [base.read(), base.add(1).read(), base.add(2).read()] };
+            let (data, len, cap) = (probe.as_ptr() as usize, probe.len(), probe.capacity());
+            let mut found = None;
+            for (index, &word) in words.iter().enumerate() {
+                if word == len && word != cap && word != data {
+                    assert!(found.is_none(), "the Vec length word is not unique");
+                    found = Some(index * core::mem::size_of::<usize>());
+                }
+            }
+            assert!(found.is_some(), "the Vec length word must be findable");
+            let offset = found.unwrap_or(VEC_LEN_WORD_OFFSET);
+            assert_eq!(
+                offset, VEC_LEN_WORD_OFFSET,
+                "unexpected Vec<Limb> field order on this toolchain"
+            );
+            offset
+        })
+    }
+
+    /// The address of a live `BigNum` component's `Vec` length word.
+    ///
+    /// # Safety
+    ///
+    /// `b` is a live, non-NULL `BigNum`.
+    #[cfg(target_arch = "x86_64")]
+    unsafe fn component_len_word(b: *const BigNum) -> *mut u8 {
+        // SAFETY: `b` is live per this helper's contract.
+        let d = unsafe { &(*b).d };
+        (core::ptr::from_ref(d).cast::<u8>()).wrapping_add(vec_len_word_offset()) as *mut u8
+    }
+
+    /// The byte ranges a published component's declassification makes defined: its
+    /// length word and its initialised limb storage. The pointer and capacity words are
+    /// public metadata and are deliberately left alone (narrower than the 24-byte header).
+    #[cfg(target_arch = "x86_64")]
+    #[must_use = "the guard re-taints exactly these bytes on drop; bind it for the declassified scope"]
+    struct SignaturePublic<'a> {
+        ranges: [(*mut u8, usize); 4],
+        _signature: core::marker::PhantomData<&'a EcdsaSig>,
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    impl Drop for SignaturePublic<'_> {
+        fn drop(&mut self) {
+            for &(addr, len) in &self.ranges {
+                if len != 0 {
+                    // SAFETY: the guard's lifetime ties it to a live signature, and these
+                    // are exactly the ranges it marked defined; re-tainting is the inverse
+                    // client request on the same live bytes. The harness drops the guard
+                    // before freeing the signature.
+                    unsafe { valgrind_make_mem_undefined(addr, len) };
+                }
+            }
+        }
+    }
+
+    /// Declare a produced signature's two components public for the guard's scope.
     ///
     /// The published signature is `(r, s)`; once signing has completed both are
-    /// `PUBLIC_DATA` (AGENTS.md §5/§12), and so is the *representation* a caller can
-    /// observe. The declassification therefore covers exactly the two `BIGNUM`s the
-    /// returned `EcdsaSig` owns: each component's `Vec` header — pointer, capacity and
-    /// the **length word**, which a branchless normalisation now derives from the
-    /// just-published limbs — and its initialised limb storage.
+    /// `PUBLIC_DATA` (AGENTS.md §5/§12), and so is the part of the representation a
+    /// caller legitimately branches on. The declassification therefore covers, for each
+    /// component the returned `EcdsaSig` owns, **only** the `Vec` header's **length
+    /// word** (the branchless normalisation derives it from the just-published limbs)
+    /// and the initialised limb storage. The pointer and capacity words are not
+    /// secret-derived for a published value and stay untouched.
     ///
-    /// It touches no other object. `d`, `k`, `k⁻¹`, the nonce-derivation buffers and
-    /// every typed intermediate are not reachable from `sig`: the function only
+    /// It touches no other object: `d`, `k`, `k⁻¹`, the nonce-derivation buffers and
+    /// every typed intermediate are not reachable from `sig`, and the function only
     /// iterates the two component pointers. The ctgrind cases assert that neither
-    /// pointer is the private key or the nonce objects, so the boundary cannot reach a
-    /// secret in the measured run.
+    /// pointer is the private key or the nonce objects.
     ///
-    /// Declassifying the length word is part of the same public-output boundary, not a
-    /// widening of it: the length is public metadata of a public value (it is what
-    /// `BN_num_bits` exposes), and the verify path legitimately branches on it.
+    /// **Definedness cannot outlive the object.** The returned [`SignaturePublic`] owns
+    /// the exact byte ranges it marked and re-taints them with
+    /// `VALGRIND_MAKE_MEM_UNDEFINED` on drop. The harness performs that drop before
+    /// `ECDSA_SIG_free`, so no marked byte is still defined when the block is released;
+    /// a later allocation that reuses the block cannot inherit a defined length word.
     ///
     /// # Safety
     ///
     /// `sig` is a live signature this test owns, and `(*sig).r`/`(*sig).s` are its own
-    /// live components (not aliases of an operand the sign read as a secret).
+    /// live components (not aliases of an operand the sign read as a secret). The guard
+    /// must be dropped before `sig` is freed.
     #[cfg(target_arch = "x86_64")]
-    unsafe fn declare_signature_public(sig: *const EcdsaSig) {
-        // SAFETY: `sig` is a live signature per this helper's contract, so both component
-        // pointers it holds are live `BIGNUM`s of that signature.
-        let components = unsafe { [(*sig).r, (*sig).s] };
-        for b in components {
-            // SAFETY: `b` is one of the signature's live components. Only its `Vec`
-            // header and its initialised limbs are marked; `neg` and `flags` (which
-            // never carry secret data) are left alone, and nothing outside this object
-            // is reachable.
-            unsafe {
-                let d = &(*b).d;
-                let (limbs, limbs_len) = (d.as_ptr(), d.len());
-                let header = core::ptr::from_ref(d).cast_mut().cast::<u8>();
-                valgrind_make_mem_defined(header, core::mem::size_of_val(d));
-                valgrind_make_mem_defined(limbs as *mut u8, limbs_len * 8);
-            }
+    unsafe fn declare_signature_public(sig: &EcdsaSig) -> SignaturePublic<'_> {
+        let components = [sig.r, sig.s];
+        let mut ranges = [(core::ptr::null_mut::<u8>(), 0usize); 4];
+        for (index, &b) in components.iter().enumerate() {
+            // SAFETY: `b` is one of the signature's live components per the contract.
+            let len_word = unsafe { component_len_word(b) };
+            let word = core::mem::size_of::<usize>();
+            // Mark the length word first; reading `len` afterwards is then a defined read.
+            // SAFETY: `len_word` is the live component's length word.
+            unsafe { valgrind_make_mem_defined(len_word, word) };
+            // SAFETY: `b` is live per the contract.
+            let d = unsafe { &(*b).d };
+            let checked = d.len().checked_mul(core::mem::size_of::<u64>());
+            assert!(
+                checked.is_some(),
+                "a live BIGNUM's limb count cannot overflow a byte length"
+            );
+            let limb_bytes = checked.unwrap_or(0);
+            let limbs = d.as_ptr() as *mut u8;
+            // SAFETY: `limbs` is the component's initialised limb storage, which is
+            // `limb_bytes` long.
+            unsafe { valgrind_make_mem_defined(limbs, limb_bytes) };
+            ranges[index * 2] = (len_word, word);
+            ranges[index * 2 + 1] = (limbs, limb_bytes);
+        }
+        SignaturePublic {
+            ranges,
+            _signature: core::marker::PhantomData,
         }
     }
 
@@ -2988,14 +3149,18 @@ mod tests {
                     !core::ptr::eq(r, s),
                     "the published components are distinct objects"
                 );
-                declare_signature_public(sig);
-                assert_eq!(BN_is_zero(r), 0, "{label}: r is non-zero");
-                assert_eq!(BN_is_zero(s), 0, "{label}: s is non-zero");
-                assert_eq!(
-                    ECDSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, sig, ec),
-                    1,
-                    "{label}: the declassified signature verifies against its key"
-                );
+                {
+                    // The guard re-taints exactly the bytes it declassified when it drops;
+                    // it is scoped so that happens before the signature is freed.
+                    let _public = declare_signature_public(&*sig);
+                    assert_eq!(BN_is_zero(r), 0, "{label}: r is non-zero");
+                    assert_eq!(BN_is_zero(s), 0, "{label}: s is non-zero");
+                    assert_eq!(
+                        ECDSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, sig, ec),
+                        1,
+                        "{label}: the declassified signature verifies against its key"
+                    );
+                }
 
                 ECDSA_SIG_free(sig);
                 EC_KEY_free(ec);
@@ -3107,18 +3272,153 @@ mod tests {
                         && !core::ptr::eq(ss, rp as *const BigNum),
                     "the published components must not alias the private key or nonce objects"
                 );
-                declare_signature_public(sig);
-                assert_eq!(
-                    ECDSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, sig, ec),
-                    1,
-                    "{label}: the declassified signature verifies against its key"
-                );
+                {
+                    // Scoped so the guard's re-taint happens before the free below.
+                    let _public = declare_signature_public(&*sig);
+                    assert_eq!(
+                        ECDSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, sig, ec),
+                        1,
+                        "{label}: the declassified signature verifies against its key"
+                    );
+                }
 
                 ECDSA_SIG_free(sig);
                 BN_clear_free(kinv);
                 BN_clear_free(rp);
                 EC_KEY_free(ec);
             }
+        }
+    }
+
+    /// Negative control for the instrument's own masking mode.
+    ///
+    /// The hazard: the declassification marks bytes defined; if that definedness could
+    /// outlive the component and be inherited by a later allocation that reuses the
+    /// block (for example a secret `k`), a branch on the secret's length word would not
+    /// be reported — a false negative in the instrument (REVIEW-detpop §5,
+    /// REVIEW-declass §2).
+    ///
+    /// The control is self-checking and skips unless run under valgrind
+    /// (`RUNNING_ON_VALGRIND`), because `VALGRIND_CHECK_MEM_IS_DEFINED` is a no-op
+    /// elsewhere. It deliberately produces memcheck observations, so under
+    /// `--error-exitcode` the process exits non-zero on a *passing* control, exactly as
+    /// the `CTGRIND_CONTROL` canary does; the verdict is the absence of a panic, not the
+    /// process exit status.
+    ///
+    /// What is *not* expressible, and why the block is reused in place: under valgrind
+    /// 3.19.0 a freed block is quarantined and is not immediately returned by `malloc`,
+    /// and a fresh `malloc` marks its bytes undefined regardless of the previous
+    /// occupant. A real free()/malloc() pair therefore cannot deterministically hand the
+    /// same bytes to a second object *and* preserve the shadow state the hazard depends
+    /// on. Reusing one heap block in place is the closest sound expression: same address,
+    /// same bytes, and it exercises per-byte definedness exactly as a non-resetting
+    /// allocator reuse would.
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn ctgrind_declassification_cannot_mask_a_reused_secret_length_word() {
+        // SAFETY: the client requests only read or modify the shadow memory of live
+        // ranges, and every data access below is within its allocation.
+        unsafe {
+            if !running_on_valgrind() {
+                eprintln!(
+                    "ctgrind_declassification_cannot_mask_a_reused_secret_length_word: \
+                     skipped (needs valgrind)"
+                );
+                return;
+            }
+
+            let offset = vec_len_word_offset();
+            let word = core::mem::size_of::<usize>();
+
+            // One heap block, used in place for two successive objects at one address.
+            // A `Vec<u64>` backing store guarantees the alignment the header writes need.
+            let mut backing = vec![0u64; 8];
+            let block = backing.as_mut_ptr().cast::<u8>();
+            let limbs: [u64; 2] = [0x1111_2222_3333_4444, 0x5555_6666_7777_8888];
+
+            // 1. A published component: header (ptr, cap, len) with a tainted length word.
+            let h = block.cast::<usize>();
+            h.write(limbs.as_ptr() as usize);
+            h.add(1).write(7);
+            h.add(2).write(2);
+            valgrind_make_mem_undefined(block.add(offset), word);
+
+            // Negative control for this control. Setting `CTGRIND_CONTAM_BUG=1`
+            // suppresses the re-taint, reproducing the defect; the residue assertion
+            // below must then fail. A run with the variable set is expected to panic.
+            let suppress_repoison = std::env::var_os("CTGRIND_CONTAM_BUG").is_some();
+
+            // 2. Declassify for a scope, then apply the guard's Drop (re-taint).
+            {
+                valgrind_make_mem_defined(block.add(offset), word);
+                assert!(
+                    valgrind_range_is_defined(block.add(offset), word),
+                    "the declassified length word is defined inside its scope"
+                );
+                if !suppress_repoison {
+                    valgrind_make_mem_undefined(block.add(offset), word);
+                }
+            }
+            assert!(
+                !valgrind_range_is_defined(block.add(offset), word),
+                "residue: the length word is still defined after the guard's re-taint"
+            );
+
+            // 3. Reuse the same address for a secret-bearing value and branch on its
+            //    tainted length word. Memcheck must report the branch.
+            h.write(limbs.as_ptr() as usize);
+            h.add(1).write(7);
+            h.add(2).write(2);
+            valgrind_make_mem_undefined(block.add(offset), word);
+            assert!(
+                !valgrind_range_is_defined(block.add(offset), word),
+                "the reused secret's length word is tainted, so a branch over it must be reported"
+            );
+            // A real conditional branch on the tainted word: this is the observation.
+            if core::hint::black_box(block.add(offset).cast::<usize>().read()) == 7 {
+                core::hint::black_box(1u8);
+            }
+
+            // 4. Control of the control: a deliberately residue-leaving declassification
+            //    must read as *defined*, proving the check above is not vacuous.
+            let buggy = block.add(32);
+            valgrind_make_mem_defined(buggy.add(offset), word);
+            assert!(
+                valgrind_range_is_defined(buggy.add(offset), word),
+                "detector failure: a surviving declassification was not seen as defined"
+            );
+
+            // 5. The production helper on a real signature: each published component's
+            //    length word is defined only while the guard lives.
+            let ec = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
+            assert!(!ec.is_null());
+            assert_eq!(EC_KEY_generate_key(ec), 1);
+            let dgst = [0x3cu8; 32];
+            let sig = ECDSA_do_sign(dgst.as_ptr(), dgst.len() as c_int, ec);
+            assert!(!sig.is_null());
+            let mut r: *const BigNum = ptr::null();
+            let mut s: *const BigNum = ptr::null();
+            ECDSA_SIG_get0(sig, &mut r, &mut s);
+            assert!(!r.is_null() && !s.is_null());
+            let r_len = component_len_word(r);
+            let s_len = component_len_word(s);
+            // Start tainted so the mark is what makes the word defined.
+            valgrind_make_mem_undefined(r_len, word);
+            valgrind_make_mem_undefined(s_len, word);
+            {
+                let _public = declare_signature_public(&*sig);
+                assert!(
+                    valgrind_range_is_defined(r_len, word)
+                        && valgrind_range_is_defined(s_len, word),
+                    "the declassified components are defined inside the guard's scope"
+                );
+            }
+            assert!(
+                !valgrind_range_is_defined(r_len, word) && !valgrind_range_is_defined(s_len, word),
+                "residue: a published component is still defined after the guard drops"
+            );
+            ECDSA_SIG_free(sig);
+            EC_KEY_free(ec);
         }
     }
 

@@ -936,17 +936,21 @@ pub(crate) mod deterministic_test_source {
         static STREAM: Cell<Option<u64>> = const { Cell::new(None) };
     }
 
-    /// Arms the current thread with a fixed stream. The returned guard disarms it on drop,
-    /// including during unwinding, so a panicking test cannot leak the override to a later
-    /// test on the same thread.
+    /// Arms the current thread with a fixed stream. The returned guard restores the
+    /// previous stream state on drop, including during unwinding, so a panicking test
+    /// cannot leak the override to a later test on the same thread.
+    ///
+    /// Nesting is supported: an inner guard saves the arming state that was current when
+    /// it was created and restores exactly that state on drop, so dropping the inner guard
+    /// neither disarms a still-live outer guard nor rewinds the outer stream's progress
+    /// past the inner scope. Only the outermost guard restores the unarmed (DRBG) state.
+    ///
+    /// The guard is `#[must_use]` because a bare `arm(seed);` statement would arm and then
+    /// immediately drop the guard, leaving the thread unarmed.
+    #[must_use = "bind the guard for the armed scope; dropping it immediately restores the DRBG path"]
     pub(crate) fn arm(seed: u64) -> ArmedStream {
-        STREAM.with(|s| s.set(Some(seed | 1)));
-        ArmedStream
-    }
-
-    /// Disarms the current thread, restoring the DRBG path.
-    pub(crate) fn disarm() {
-        STREAM.with(|s| s.set(None));
+        let previous = STREAM.with(|s| s.replace(Some(seed | 1)));
+        ArmedStream { previous }
     }
 
     /// Fills `buf` from the armed stream, answering `false` when the thread is not armed.
@@ -966,12 +970,50 @@ pub(crate) mod deterministic_test_source {
         })
     }
 
-    /// Restores the DRBG path when it drops.
-    pub(crate) struct ArmedStream;
+    /// Restores the stream state that was current when the guard was created.
+    #[must_use = "dropping the guard restores the previous stream state"]
+    pub(crate) struct ArmedStream {
+        previous: Option<u64>,
+    }
 
     impl Drop for ArmedStream {
         fn drop(&mut self) {
-            disarm();
+            STREAM.with(|s| s.set(self.previous));
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::{arm, fill, STREAM};
+
+        /// An inner guard must restore the outer arming state instead of disarming it.
+        #[test]
+        fn nested_arm_restores_the_outer_stream_instead_of_disarming_it() {
+            let mut byte = [0u8; 1];
+            let outer = arm(0x1111_2222_3333_4444);
+            assert!(fill(&mut byte), "the outer arm is active");
+            // Advance the outer stream once so the restored state is distinguishable
+            // from the seed the outer arm installed.
+            assert!(fill(&mut byte));
+            let outer_state = STREAM.with(|s| s.get());
+
+            {
+                let _inner = arm(0x5555_6666_7777_8888);
+                assert!(fill(&mut byte), "the inner arm is active");
+            }
+
+            assert_eq!(
+                STREAM.with(|s| s.get()),
+                outer_state,
+                "dropping the inner guard restores the outer stream, not the DRBG path"
+            );
+            assert!(fill(&mut byte), "the outer arm is still active");
+
+            drop(outer);
+            assert!(
+                !fill(&mut byte),
+                "the outermost guard restores the DRBG path"
+            );
         }
     }
 }

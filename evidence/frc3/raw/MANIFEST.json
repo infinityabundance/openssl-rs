@@ -25,7 +25,7 @@
    "path": "target/debug/deps/openssl_rs-5db681622f212b68",
    "sha256": "6d7be78c5375aec6b15138ee1c6a863946536889f3921629310cf8d8e05a23a8",
    "size_bytes": 120020728,
-   "rebuild": "2026-11-29 clean rebuild at /work from a pristine checkout of fe41bc1f, target directory court/frc3/identity-work-target, `CARGO_BUILD_JOBS=4 cargo test --lib --no-run`; sha256 and size reproduce the recorded values exactly (AGENTS.md §22). The same build in a differently named directory (court/frc3/identity) gave 6854728f... because the debug artifact embeds the build path; the /work build is the recorded identity."
+   "rebuild": "2026-11-29 clean rebuild at /work from a pristine checkout of fe41bc1f, target directory court/frc3/identity-work-target, `CARGO_BUILD_JOBS=4 cargo test --lib --no-run`; sha256 and size reproduce the recorded values exactly (AGENTS.md \u00a722). The same build in a differently named directory (court/frc3/identity) gave 6854728f... because the debug artifact embeds the build path; the /work build is the recorded identity."
   },
   "files": [
    "t12_sign-declass.xml",
@@ -38,11 +38,18 @@
   }
  },
  "matched_remeasurement": {
-  "purpose": "re-measure the B2 and declass populations under a fixed, test-only input population so a per-context weight difference can be attributed to the build rather than to key or nonce variance (closes REVIEW-declass.md §5 and the population half of §8)",
+  "purpose": "re-measure the B2 and declass populations under a fixed, test-only input population so a per-context weight difference can be attributed to the build rather than to key or nonce variance (closes REVIEW-declass.md \u00a75 and the population half of \u00a78)",
   "population": {
    "kind": "fixed synthetic, test-only",
-   "private_scalars": ["d=1 (one limb)", "canonical random-looking d < n", "d=n-1"],
-   "digests": ["32-byte (order width)", "48-byte (longer than the order; exercises truncation)"],
+   "private_scalars": [
+    "d=1 (one limb)",
+    "canonical random-looking d < n",
+    "d=n-1"
+   ],
+   "digests": [
+    "32-byte (order width)",
+    "48-byte (longer than the order; exercises truncation)"
+   ],
    "nonce": "fixed: the complete-sign arm arms a strictly #[cfg(test)] deterministic RAND_*_bytes_ex source (src/rand/rand_lib.rs) for the signing call; the nonce KDF mixes those bytes with the fixed scalar and digest",
    "test_only_proof": "the seam is declared in a #[cfg(test)] module and its only call site is a #[cfg(test)] block in rand_bytes_ex_get0; a release build does not compile it (structural), and the unarmed path is byte-for-byte the previous production path"
   },
@@ -74,8 +81,16 @@
    }
   },
   "inputs": {
-   "designB2": ["t12_sign-detpop-b2.xml", "t12_control-detpop-b2.xml", "t12_ex-detpop-b2.xml"],
-   "declass": ["t12_sign-detpop.xml", "t12_control-detpop.xml", "t12_ex-detpop.xml"]
+   "designB2": [
+    "t12_sign-detpop-b2.xml",
+    "t12_control-detpop-b2.xml",
+    "t12_ex-detpop-b2.xml"
+   ],
+   "declass": [
+    "t12_sign-detpop.xml",
+    "t12_control-detpop.xml",
+    "t12_ex-detpop.xml"
+   ]
   },
   "classifications": {
    "designB2": {
@@ -281,5 +296,306 @@
    "sha256": "128b58c6f3513da6733b3c418970fa287be2a21d1474996479be3dd80129af34",
    "bytes": 1244086
   }
- ]
+ ],
+ "build_inputs": {
+  "authority_source_tree": {
+   "path": "forensics/authorities/src/openssl-3.6.4",
+   "role": "required build input for the library test build: #[cfg(test)] modules use include_str! on files in this tree, so `cargo test --lib` cannot be built from a pristine `git archive`",
+   "required_by": [
+    "src/ml_kem/tests.rs (10 include_str! inputs)",
+    "src/slh_dsa/tests.rs (test/slh_dsa.inc)",
+    "src/provider/kdf.rs (evpkdf_argon2.txt)"
+   ],
+   "git_tracked": false,
+   "gitignore_rule": "/forensics/authorities/src/",
+   "root_hash_algorithm": "sha256(<sha256>  <path>\\n, lexicographic)",
+   "root_hash": "27d9917bd7c63d9bb056e674cc08c809b44cde50f9e474cd30041b8b66385432",
+   "file_count": 5873,
+   "total_bytes": 135093194,
+   "manifest": "forensics/authorities/SOURCE_MANIFEST.3.6.4.json",
+   "registry": "forensics/authorities/AUTHORITIES.json#/authorities/[id=openssl-3.6.4-production]/source_tree",
+   "verification": "2026-11-29: the on-disk tree's root hash, file count and total bytes equal SOURCE_MANIFEST.3.6.4.json and AUTHORITIES.json exactly; every include_str! input's on-disk sha256 equals its SOURCE_MANIFEST entry"
+  },
+  "include_str_inputs": [
+   {
+    "path": "forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_512_keygen.txt",
+    "sha256": "8c68843bc81e918a98dea9a3e951e9da8390ec829943daf7b95dfad6238f1ce0"
+   },
+   {
+    "path": "forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_768_keygen.txt",
+    "sha256": "05fcb585fc1f77b6aa587d01ec3dd1244abc703e72b5086ad1c2d718312a45ef"
+   },
+   {
+    "path": "forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_1024_keygen.txt",
+    "sha256": "af66624273967819b748e7d44483c6db8cd13d8036e5bde7b6b0fffe74ed26fe"
+   },
+   {
+    "path": "forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_512_encap.txt",
+    "sha256": "0e79d99129d5897e8c8f5d7642aa2a7c910a058b0045b7b29d55abccf8202eff"
+   },
+   {
+    "path": "forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_768_encap.txt",
+    "sha256": "752aab2b355713c3472b3c5efea4324ad67fd2dac077fe5a9c1626c749bf3c8d"
+   },
+   {
+    "path": "forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_1024_encap.txt",
+    "sha256": "f8c542f1817169551f0b5a2e610e4ebfc0f0d6d04f29ee4ab0c1b0829fa4787a"
+   },
+   {
+    "path": "forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_512_decap.txt",
+    "sha256": "4bda33a5ba8669931ec6dc231431c987b270a2d9d5d1730e751f777274e3db73"
+   },
+   {
+    "path": "forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_768_decap.txt",
+    "sha256": "6569a086afffe369cbc785cc519f7de36190f8bfd67c6b20561515be7de2470c"
+   },
+   {
+    "path": "forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_1024_decap.txt",
+    "sha256": "ecca31939c1167779d7beaf68c6c47eff9ad142532b43c3cf9aaccbf36f504fe"
+   },
+   {
+    "path": "forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_encap_decap.txt",
+    "sha256": "c8de3436de42de11c18894d09e92f5416650cd8b7cffab64b1275eff5b5887d1"
+   },
+   {
+    "path": "forensics/authorities/src/openssl-3.6.4/test/slh_dsa.inc",
+    "sha256": "cf300d021c76fe6a82d45729cc159fb48749550409cd7324f0a7f1e92074f2ed"
+   },
+   {
+    "path": "forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evpkdf_argon2.txt",
+    "sha256": "c534664b70238d1989fba02f81539f2d08a8f38bd906a10eddc2cf11b627fbb2"
+   }
+  ]
+ },
+ "lenfix_remeasurement": {
+  "purpose": "narrow the published-component declassification to the Vec length word only, make its definedness non-persistent (re-taint on guard drop), add a self-checking contamination control, and re-measure the fixed population against the contaminated detpop-declass run",
+  "source_identity": {
+   "base_commit": "432b9a6e10fa7359702d151d3539f7904f6bf944",
+   "base_tree": "099df5f22ea98fb9270544d9fed2c2b036be8212",
+   "working_tree_files": [
+    {
+     "path": "src/ec/ecdsa_ossl.rs",
+     "sha256": "46fc340a5ff15ee7ef3b9fc6329b33c3d4ae57e98f7d85a2a4b722a4714c8eae"
+    },
+    {
+     "path": "src/rand/rand_lib.rs",
+     "sha256": "84c3e0887823f4e586a48eac1122da809db21f82bd41505c021d55543d9b76c4"
+    }
+   ],
+   "test_only": "every change is inside a #[cfg(test)] module; no production function body or exported symbol changes"
+  },
+  "binary": {
+   "path": "target/debug/deps/openssl_rs-5db681622f212b68",
+   "sha256": "a9123d695815c13f1023ad512027887f9bdf536db35ed237fe53e09c3ef3eed3",
+   "size_bytes": 120119408,
+   "note": "the digest the three classifications embed (passed as --subject-sha). A fresh build in the tools court from the same source tree at /work reproduced the same sha256 and size; the binary the gate built in the minimal court has the same digest. The court's host-owned-debris cleanup may remove target/debug afterwards, so it is not re-hashed here."
+  },
+  "valgrind": "3.19.0 (docker openssl-rs-court-tools:1)",
+  "options": "--tool=memcheck --leak-check=no --error-exitcode=99 --error-limit=no --track-origins=yes --num-callers=40 --xml=yes",
+  "repeats": 3,
+  "files": [
+   {
+    "path": "evidence/frc3/raw/t12_sign-lenfix-r1.xml",
+    "sha256": "95d1c0abe6d11cb4797886d740e1df1fa2b69d9b74a940e97ae9405552906e32",
+    "bytes": 1224977
+   },
+   {
+    "path": "evidence/frc3/raw/t12_control-lenfix-r1.xml",
+    "sha256": "5af7702c298bde8c55f715b64583242344842c230389da73ed76c16af639f4ca",
+    "bytes": 1244056
+   },
+   {
+    "path": "evidence/frc3/raw/t12_ex-lenfix-r1.xml",
+    "sha256": "6aa845279c6073b20fc1101bcf96410f05db072d97afc070590885e5a24c8c77",
+    "bytes": 644312
+   },
+   {
+    "path": "evidence/frc3/raw/t12_sign-lenfix-r2.xml",
+    "sha256": "f99445fe86b8c02922fa30954330b5cfc0d0ed51dac760dbe84798aa44324f23",
+    "bytes": 1224977
+   },
+   {
+    "path": "evidence/frc3/raw/t12_control-lenfix-r2.xml",
+    "sha256": "be36c807475791ac9908d66d6e89040d39d5c6778e5ca3f4353b105111f79810",
+    "bytes": 1244056
+   },
+   {
+    "path": "evidence/frc3/raw/t12_ex-lenfix-r2.xml",
+    "sha256": "d2e3c02019138e481c45618b0c9924ac9853e82af6675dfb1a7746f632bc7ffe",
+    "bytes": 644312
+   },
+   {
+    "path": "evidence/frc3/raw/t12_sign-lenfix-r3.xml",
+    "sha256": "ce54fba44ccac8576440ae5b0539428d554d909f4c1239b519d88d62e0390bc2",
+    "bytes": 1224977
+   },
+   {
+    "path": "evidence/frc3/raw/t12_control-lenfix-r3.xml",
+    "sha256": "75327ba0f594345f02b36f7b05c77df93dd243101de57b63001bd6e8761f78b5",
+    "bytes": 1244056
+   },
+   {
+    "path": "evidence/frc3/raw/t12_ex-lenfix-r3.xml",
+    "sha256": "6e444c06f729144c785dbe64d8662170191ae8a23e27de2c9e60308eec17b0e3",
+    "bytes": 644312
+   }
+  ],
+  "classifications": {
+   "r1": {
+    "path": "evidence/frc3/classification-lenfix-declass-r1.json",
+    "sha256": "da71010cb4e973573032f36134a283b520970542d5f818e1a4aaee450492d1b5",
+    "bytes": 143157
+   },
+   "r2": {
+    "path": "evidence/frc3/classification-lenfix-declass-r2.json",
+    "sha256": "d381c86630262345fd65c4fa853d71fb3970aeb9d3ec39174eb6c7b4097d6106",
+    "bytes": 143157
+   },
+   "r3": {
+    "path": "evidence/frc3/classification-lenfix-declass-r3.json",
+    "sha256": "35d2737c5bfbeca7dbadfc1879e089ad9ff8471b310091ea4a1065ed612ee876",
+    "bytes": 143157
+   }
+  },
+  "determinism": {
+   "repeats": 3,
+   "result": "identical canonical content in all three repeats",
+   "canonical_sha256": "8db9f68f2b0af1fe63fbacb3c369981cea8667bff149a8204836121bea4a0ae8"
+  },
+  "delta_vs_detpop_declass": {
+   "subject": "evidence/frc3/classification-detpop-declass.json",
+   "subject_sha256": "b47e770c98792d839173289af3bd98e5e8a650013920a5054d2027046148b6d0",
+   "run_totals": {
+    "sign": {
+     "old": {
+      "contexts": 65,
+      "uninit_contexts": 29,
+      "uninit_errors": 220
+     },
+     "new": {
+      "contexts": 64,
+      "uninit_contexts": 28,
+      "uninit_errors": 212
+     }
+    },
+    "control": {
+     "old": {
+      "contexts": 66,
+      "uninit_contexts": 30,
+      "uninit_errors": 221
+     },
+     "new": {
+      "contexts": 65,
+      "uninit_contexts": 29,
+      "uninit_errors": 213
+     }
+    },
+    "ex": {
+     "old": {
+      "contexts": 43,
+      "uninit_contexts": 9,
+      "uninit_errors": 84
+     },
+     "new": {
+      "contexts": 42,
+      "uninit_contexts": 8,
+      "uninit_errors": 80
+     }
+    }
+   },
+   "mechanism_table_old_new": {
+    "MECH-01": [
+     "5 / 136,136,68",
+     "5 / 136,136,68"
+    ],
+    "MECH-05": [
+     "6 / 24,24,8",
+     "6 / 24,24,8"
+    ],
+    "MECH-06": [
+     "8 / 40,40,0",
+     "8 / 40,40,0"
+    ],
+    "MECH-08": [
+     "0 / 0,0,0",
+     "0 / 0,0,0"
+    ],
+    "MECH-09": [
+     "3 / 8,9,4",
+     "1 / 0,1,0"
+    ],
+    "MECH-10": [
+     "4 / 12,12,4",
+     "4 / 12,12,4"
+    ]
+   },
+   "context_delta": {
+    "removed": 2,
+    "added": 0,
+    "removed_ids": [
+     "95e1b18c0fafcd35",
+     "dc85002b86c96c6a"
+    ],
+    "removed_are": "the old declare_signature_public helper's own MECH-09 self-contexts: it read d.len() (the tainted length word) before marking it defined, so the client-request length was an uninitialised-value use; the narrowed helper marks the length word before reading it, so those two harness self-observations disappear"
+   },
+   "interpretation": "counts FALL, they do not rise. No secret-side context was removed and none was added; the two MECH-05 BN_is_zero(s) contexts are identical (sign 4 errors, ex 4 errors) and MECH-01/06/08/10 are unchanged. The non-persistence guard therefore recovers no hidden count: the persistence mechanism attributed to the old helper is not reproducible under valgrind 3.19.0 (see instrument_finding). The lower count is not reclassified."
+  },
+  "control_27fc8d10a8e8c6f0": {
+   "control_run_contexts": 1,
+   "control_run_errors": 1,
+   "still_fires_exactly_once": true
+  },
+  "contamination_control": {
+   "test": "ec::ecdsa_ossl::tests::ctgrind_declassification_cannot_mask_a_reused_secret_length_word",
+   "pass": {
+    "xml": {
+     "path": "evidence/frc3/raw/ctgrind-contam-control-pass.xml",
+     "sha256": "cf8d126d9a845cfdd2a8315dca3c0bb96de089a27c33bbb1fd20b827cd38f92b",
+     "bytes": 724023
+    },
+    "test_exit": 0,
+    "uninit_condition": 1,
+    "client_checks": 4,
+    "meaning": "after the simulated guard re-taint the length word reads undefined, a branch over the reused secret's tainted length word is reported, and the deliberately residue-leaving range is still seen as defined (the detector is non-vacuous)"
+   },
+   "reintroduced_defect": {
+    "env": "CTGRIND_CONTAM_BUG=1",
+    "xml": {
+     "path": "evidence/frc3/raw/ctgrind-contam-control-bug.xml",
+     "sha256": "e478b2c13ca1f08ede1e352c4822dd0e05c0eb8e286abbdf10f62f99376580c1",
+     "bytes": 16606
+    },
+    "test_exit": 101,
+    "panic": "residue: the length word is still defined after the guard's re-taint",
+    "meaning": "with the re-taint suppressed the canary fails, so it detects the defect it guards"
+   }
+  },
+  "instrument_finding": {
+   "question": "can definedness marked on a heap block outlive free() and be inherited by a later allocation that reuses the block?",
+   "probes": [
+    {
+     "path": "evidence/frc3/raw/instrument-probes/definedness_across_free_reuse.c",
+     "sha256": "d96c84dfa64e65e5e192bade4808ac4096684c9c28775719b1419a10dffdcae6",
+     "bytes": 1202
+    },
+    {
+     "path": "evidence/frc3/raw/instrument-probes/forced_reuse_probe.c",
+     "sha256": "132009422dd01342d6adff7b598aa04319a0483377319c121420a99a30cba38e",
+     "bytes": 1213
+    },
+    {
+     "path": "evidence/frc3/raw/instrument-probes/check_mem_defined_probe.c",
+     "sha256": "0b0adbbbbc9009084f93368366a4a3f7b33067985edd87dfacbfbffdd6df511e",
+     "bytes": 724
+    },
+    {
+     "path": "evidence/frc3/raw/instrument-probes/client_request_probe.rs",
+     "sha256": "e7a413cce381d0cbc70e0f77299a5bad4660e10668c3260a485c3f57d1a38eb7",
+     "bytes": 1468
+    }
+   ],
+   "result": "No on valgrind 3.19.0. By default freed memory is quarantined and not immediately reused; with --freelist-vol=0 --freelist-big-blocks=0 reuse does occur, but malloc marks the new block undefined, so the branch on the previously-marked word is still reported. calloc/CRYPTO_zalloc mark the block defined by zeroing, independently of the prior occupant. VALGRIND_CHECK_MEM_IS_DEFINED gives an in-test verdict and was used by the contamination control.",
+   "consequence": "the described masking mode ('definedness persists into a reused block') is not reproducible under this instrument; the narrow mark and the re-taint guard are installed because they are sound and remove any dependence on allocator semantics, but they cannot change counts here. The sign-side MECH-05 5->1 / 2->1 shift is therefore NOT recovered by non-persistence and its cause remains undetermined under this instrument."
+  }
+ }
 }

@@ -100,6 +100,10 @@
    "sha256": "62a8ce1e3aef8dc22da9bf20c59d1fbb83cc812ecda5ac3c3138d0523ba76e95"
   },
   {
+   "path": "evidence/frc3/REVIEW-detpop.md",
+   "sha256": "c723d290f01cc4347a9eeea6876d329c04e31dff64db4bf7a2ee8db9cf807f89"
+  },
+  {
    "path": "evidence/frc3/REVIEW-mech03.md",
    "sha256": "7b5bcc407b25c818cc36f7e491f5eb9219a6068c747115722b3bd2c718fbbd30"
   },
@@ -132,6 +136,18 @@
    "sha256": "5bead96f51701850d4eff79a06b51b9d1b12e3a2133b7d0e995d28360cfc12ca"
   },
   {
+   "path": "evidence/frc3/classification-lenfix-declass-r1.json",
+   "sha256": "da71010cb4e973573032f36134a283b520970542d5f818e1a4aaee450492d1b5"
+  },
+  {
+   "path": "evidence/frc3/classification-lenfix-declass-r2.json",
+   "sha256": "d381c86630262345fd65c4fa853d71fb3970aeb9d3ec39174eb6c7b4097d6106"
+  },
+  {
+   "path": "evidence/frc3/classification-lenfix-declass-r3.json",
+   "sha256": "35d2737c5bfbeca7dbadfc1879e089ad9ff8471b310091ea4a1065ed612ee876"
+  },
+  {
    "path": "evidence/frc3/classification-post-mech03-release.json",
    "sha256": "c79d032aa74e6cd2e54007b627e00013539b71781616dc3b110bc1bbb9c6eec0"
   },
@@ -145,7 +161,15 @@
   },
   {
    "path": "evidence/frc3/raw/MANIFEST.json",
-   "sha256": "a4461bcbd6dab2f88937b02f3ca6a61930848209a78c9ec3a8fa51b937f38f84"
+   "sha256": "ff394e24d0beaf2740aff2be5a51c4b8bf90938d3136c799142df9a0cd716bdb"
+  },
+  {
+   "path": "evidence/frc3/raw/ctgrind-contam-control-bug.xml",
+   "sha256": "e478b2c13ca1f08ede1e352c4822dd0e05c0eb8e286abbdf10f62f99376580c1"
+  },
+  {
+   "path": "evidence/frc3/raw/ctgrind-contam-control-pass.xml",
+   "sha256": "cf8d126d9a845cfdd2a8315dca3c0bb96de089a27c33bbb1fd20b827cd38f92b"
   },
   {
    "path": "evidence/frc3/raw/ecdsa_ct_cmpcmp.log",
@@ -162,6 +186,22 @@
   {
    "path": "evidence/frc3/raw/ecdsa_nonce_ct.c",
    "sha256": "0fed0a90d7fc43ecb14201809a0f29b51845586178cfbfe775e5f84e344f9faa"
+  },
+  {
+   "path": "evidence/frc3/raw/instrument-probes/check_mem_defined_probe.c",
+   "sha256": "0b0adbbbbc9009084f93368366a4a3f7b33067985edd87dfacbfbffdd6df511e"
+  },
+  {
+   "path": "evidence/frc3/raw/instrument-probes/client_request_probe.rs",
+   "sha256": "e7a413cce381d0cbc70e0f77299a5bad4660e10668c3260a485c3f57d1a38eb7"
+  },
+  {
+   "path": "evidence/frc3/raw/instrument-probes/definedness_across_free_reuse.c",
+   "sha256": "d96c84dfa64e65e5e192bade4808ac4096684c9c28775719b1419a10dffdcae6"
+  },
+  {
+   "path": "evidence/frc3/raw/instrument-probes/forced_reuse_probe.c",
+   "sha256": "132009422dd01342d6adff7b598aa04319a0483377319c121420a99a30cba38e"
   },
   {
    "path": "evidence/frc3/raw/nonce_base.log",
@@ -212,6 +252,18 @@
    "sha256": "53c74b1b77a4cbd3720c59b89585ebd9c3acc53286ce058fd33d015f309e4f6a"
   },
   {
+   "path": "evidence/frc3/raw/t12_control-lenfix-r1.xml",
+   "sha256": "5af7702c298bde8c55f715b64583242344842c230389da73ed76c16af639f4ca"
+  },
+  {
+   "path": "evidence/frc3/raw/t12_control-lenfix-r2.xml",
+   "sha256": "be36c807475791ac9908d66d6e89040d39d5c6778e5ca3f4353b105111f79810"
+  },
+  {
+   "path": "evidence/frc3/raw/t12_control-lenfix-r3.xml",
+   "sha256": "75327ba0f594345f02b36f7b05c77df93dd243101de57b63001bd6e8761f78b5"
+  },
+  {
    "path": "evidence/frc3/raw/t12_control-post-mech03-release.xml",
    "sha256": "f124e084f8a0dec18033f2937ca8762208564290c7d48d908948639006cc0610"
   },
@@ -252,6 +304,18 @@
    "sha256": "6a47f055bcd96e8d6b971055ff7641ef38eaf90f737f7b5f07f838af3ed71bb5"
   },
   {
+   "path": "evidence/frc3/raw/t12_ex-lenfix-r1.xml",
+   "sha256": "6aa845279c6073b20fc1101bcf96410f05db072d97afc070590885e5a24c8c77"
+  },
+  {
+   "path": "evidence/frc3/raw/t12_ex-lenfix-r2.xml",
+   "sha256": "d2e3c02019138e481c45618b0c9924ac9853e82af6675dfb1a7746f632bc7ffe"
+  },
+  {
+   "path": "evidence/frc3/raw/t12_ex-lenfix-r3.xml",
+   "sha256": "6e444c06f729144c785dbe64d8662170191ae8a23e27de2c9e60308eec17b0e3"
+  },
+  {
    "path": "evidence/frc3/raw/t12_ex-post-mech03-release.xml",
    "sha256": "9cf8001540c0ddad82314a6c9372b529622d88cc92e502296decdc4da3bac6a9"
   },
@@ -286,6 +350,18 @@
   {
    "path": "evidence/frc3/raw/t12_sign-e19aa639.xml",
    "sha256": "d23be298632a74c2030c349397d2bfacd5df12b5128b2956a32e257438f2f27e"
+  },
+  {
+   "path": "evidence/frc3/raw/t12_sign-lenfix-r1.xml",
+   "sha256": "95d1c0abe6d11cb4797886d740e1df1fa2b69d9b74a940e97ae9405552906e32"
+  },
+  {
+   "path": "evidence/frc3/raw/t12_sign-lenfix-r2.xml",
+   "sha256": "f99445fe86b8c02922fa30954330b5cfc0d0ed51dac760dbe84798aa44324f23"
+  },
+  {
+   "path": "evidence/frc3/raw/t12_sign-lenfix-r3.xml",
+   "sha256": "ce54fba44ccac8576440ae5b0539428d554d909f4c1239b519d88d62e0390bc2"
   },
   {
    "path": "evidence/frc3/raw/t12_sign-post-mech03-release.xml",
@@ -348,6 +424,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 83,
- "root": "421960865c330bfffe4dbb2deb747c3aae7633f1699e410bca6482d5617487d3"
+ "file_count": 102,
+ "root": "5c870e03e477e3623deb04b9a6160f49f3ce69324580e563f69e3cc0d8b5e77d"
 }
