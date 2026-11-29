@@ -1,0 +1,44 @@
+{
+ "schema": "openssl-rs.frc3.raw-evidence/v1",
+ "artefact": {
+  "path": "artifacts/phase2/install/lib/libcrypto.so.3",
+  "sha256": "6188dbdcdcb6d6883a258d53347a9615ca37954d15e808f00cdc5a11269dad52"
+ },
+ "files": [
+  {
+   "path": "ecdsa_ct_cmpcmp.log",
+   "sha256": "257b616672cd59bbe74581f5168bfc2aa729d432dc6b90d8d7f313d9ace39eaf",
+   "bytes": 697
+  },
+  {
+   "path": "ecdsa_ct_cmpnaive.log",
+   "sha256": "84526200353eca2c4f178ccf310d46d18515e5358ed626ca018ec9b0f59784d8",
+   "bytes": 975
+  },
+  {
+   "path": "ecdsa_ct_ecdsa.log",
+   "sha256": "3e1a554796003257f96eaaa2b7a214e98e08074091c65dfe6bb833955cc682d3",
+   "bytes": 74548
+  },
+  {
+   "path": "ecdsa_nonce_ct.c",
+   "sha256": "0fed0a90d7fc43ecb14201809a0f29b51845586178cfbfe775e5f84e344f9faa",
+   "bytes": 4400
+  },
+  {
+   "path": "nonce_base.log",
+   "sha256": "c12f35612521e9d6630818613d3196809f9b158552b97a5475541707c0902910",
+   "bytes": 77
+  },
+  {
+   "path": "nonce_taint.log",
+   "sha256": "0185f13c0ea08fd7892002916f5da31e9d38e29717b9b8029a26f030e9d75930",
+   "bytes": 77
+  },
+  {
+   "path": "nonce_taint_shim.c",
+   "sha256": "c90348668d8fb2902b6504ab79d05a3f831251812de47341fd96b8cb20ef0ff7",
+   "bytes": 1517
+  }
+ ]
+}

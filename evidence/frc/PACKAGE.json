@@ -17,7 +17,7 @@
  "files": [
   {
    "path": "docs/FRC-TODO.md",
-   "sha256": "8b51fcb291c676ae2861df6b209cfb6a41c4ab62f58db0f0370141c6d18be3fa"
+   "sha256": "44b462525df98db17c63e152dd90c1546386c1acd6957051129fcd793a9b56f6"
   },
   {
    "path": "evidence/frc/FRONTIER-GAPS.json",
@@ -69,11 +69,43 @@
   },
   {
    "path": "evidence/frc3/RECEIPT.md",
-   "sha256": "bcb97a710a25e8ca7748004a710ca78676eb958db0dcf8d4c9658a33823114ae"
+   "sha256": "fc0ada8896959e9780449b1fcaeaf728c1050e5c992284391975ea2eeb76eb94"
   },
   {
    "path": "evidence/frc3/TIMING.json",
    "sha256": "a796804ae72af2a5e09542f0bc5e334783099fddb2d61f61a7cfe80dbcb9246a"
+  },
+  {
+   "path": "evidence/frc3/raw/MANIFEST.json",
+   "sha256": "8092b6667ad22592d78bcadf3da9d678db6280094e3853155d11f62ee7b6f9cc"
+  },
+  {
+   "path": "evidence/frc3/raw/ecdsa_ct_cmpcmp.log",
+   "sha256": "257b616672cd59bbe74581f5168bfc2aa729d432dc6b90d8d7f313d9ace39eaf"
+  },
+  {
+   "path": "evidence/frc3/raw/ecdsa_ct_cmpnaive.log",
+   "sha256": "84526200353eca2c4f178ccf310d46d18515e5358ed626ca018ec9b0f59784d8"
+  },
+  {
+   "path": "evidence/frc3/raw/ecdsa_ct_ecdsa.log",
+   "sha256": "3e1a554796003257f96eaaa2b7a214e98e08074091c65dfe6bb833955cc682d3"
+  },
+  {
+   "path": "evidence/frc3/raw/ecdsa_nonce_ct.c",
+   "sha256": "0fed0a90d7fc43ecb14201809a0f29b51845586178cfbfe775e5f84e344f9faa"
+  },
+  {
+   "path": "evidence/frc3/raw/nonce_base.log",
+   "sha256": "c12f35612521e9d6630818613d3196809f9b158552b97a5475541707c0902910"
+  },
+  {
+   "path": "evidence/frc3/raw/nonce_taint.log",
+   "sha256": "0185f13c0ea08fd7892002916f5da31e9d38e29717b9b8029a26f030e9d75930"
+  },
+  {
+   "path": "evidence/frc3/raw/nonce_taint_shim.c",
+   "sha256": "c90348668d8fb2902b6504ab79d05a3f831251812de47341fd96b8cb20ef0ff7"
   },
   {
    "path": "evidence/frc4/INLINE-EXTENTS.json",
@@ -120,6 +152,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 26,
- "root": "48e0b081962f092ad1a8093dad93a929e7a1952c287f89838cb26e624c042285"
+ "file_count": 34,
+ "root": "9706adce1840080aab75f46f33594efb3ae3c0c25b115054fd3d5c6e490cfe6d"
 }

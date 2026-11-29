@@ -342,3 +342,51 @@ about the nonce k or the private key d (neither was tainted), and it is **not**
 a constant-time result for any other secret. The channels NOT covered remain:
 cache sets, branch-predictor state, speculation, the specific machine code, and
 power/EM.
+
+## Secret-side taint: attempted, not established (2026-11-29)
+
+The message-digest result does not answer whether the signer branches on a
+secret. This attempt asked that directly and **failed to taint the nonce**; the
+failure is the result and is recorded rather than reinterpreted.
+
+### Method
+
+`courts/phase18/timing/nonce_taint_shim.c` interposes on `RAND_bytes` and
+`RAND_priv_bytes`, calls the real function, then calls
+`VALGRIND_MAKE_MEM_UNDEFINED` on the returned bytes; the nonce and everything
+derived from it (`k^-1`, `r*d`, `s`) would then carry taint into memcheck.
+`ecdsa_nonce_ct.c` signs with a fixed key and a constant digest, verifies the
+signature **outside** the taint region, and reports.
+
+### Measurement
+
+| run | exit | conditional jumps | shim entered |
+|---|---|---|---|
+| baseline, no preload | 0 | 0 | — |
+| `LD_PRELOAD=nonce_taint.so` | 0 | 0 | **no** (`nonce_shim.tainted` never printed) |
+
+The shim was **never entered**: the shipped `libcrypto.so.3` does not call
+`RAND_bytes`/`RAND_priv_bytes` through the PLT, so `LD_PRELOAD` cannot interpose
+on its randomness. The nonce was therefore defined throughout, and the zero
+count means *nothing was tainted*, not *nothing leaks*.
+
+### Why the obvious alternative does not work
+
+`ECDSA_do_sign_ex` accepts a caller-supplied `kinv` and `rp`, but OpenSSL 3's
+`BIGNUM` is opaque: tainting a buffer before `BN_bin2bn` does not survive the
+conversion (the function writes defined limbs), and there is no public pointer
+to the limbs to taint afterwards.
+
+### Corrections this forced
+
+* The `ecdsa_ct.c` comment stating that tainting the digest taints "the RFC 6979
+  nonce" is **wrong**. OpenSSL's `ECDSA_do_sign` draws the nonce from its DRBG,
+  not from the digest; the message-taint result is about the digest only.
+* `nonce_taint_shim.c` and `ecdsa_nonce_ct.c` are committed as evidence of the
+  attempt, not as a technique that works here.
+
+### Status
+
+**Not assessed.** Nonce and private-key dependence remain open. Settling them
+needs either an internal-binding-aware interposer, a provider-level seam, or an
+instrumented build of the crate where the nonce buffer can be marked directly.

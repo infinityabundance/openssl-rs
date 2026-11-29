@@ -1,0 +1,2 @@
+ecdsa_nonce_ct.base=0x48af000 offset=0x2613d0
+ecdsa_nonce_ct.sign.returned=1
