@@ -276,3 +276,40 @@ ships.
 `artifacts/phase2` was restored to the shipped bytes after the build; the debug
 object and the full DWARF dump are at `/tmp/frc4-debug-libcrypto.so.3` and
 `/tmp/frc4-dwarf.txt`. No extents are claimed.
+
+## Correction (2026-11-28, later): the comparison does not show non-reproducibility
+
+The section above says the rebuild "is not byte-reproducible". **That claim is
+withdrawn.** The shipped artefact was built with no debug information; the
+rebuild used `debug = 1`. Two different configurations are not expected to agree:
+
+* GNU `ld`'s build-id hashes the whole linked output, debug sections included,
+  so it must change when debug information does;
+* `.text` can move because debug information can shift layout and the addresses
+  code refers to, and LLVM does not guarantee that debug info leaves codegen
+  untouched.
+
+Same-configuration builds in fresh target directories have matched byte for byte
+in this project many times (for example `842efa27`, `6302e05a`, `5b52e473`), so
+the comparison does not test reproducibility.
+
+### The narrower, correct finding
+
+**The shipped artefact is not the stripped output of a debug build.** Detached-DWARF
+correspondence therefore fails *by construction* for `6188dbdc`, not because of
+nondeterminism. The measurement that remains true is the second one: at
+`debug = 1`, `mont_n0` appears 0 times in 3,870,656 DWARF lines, so the inline
+DIEs these symbols need are absent at that level. `debug = 2` is untested here.
+
+### The fix is a release-process change, not a reproducibility campaign
+
+1. Build the release candidate **once** at `debug = 2`.
+2. Split the debug information into a detached companion.
+3. Strip, and ship the stripped file.
+4. Then the build-id and `.text` correspond **by construction**, and PFP-54's
+   checks pass on the shipped bytes.
+
+The shipped digest will change once. That is a new identity, not a defect. Before
+the release depends on it, build twice at `debug = 2` from identical inputs and
+compare the two outputs: that is the actual reproducibility check, and it has
+not been run.

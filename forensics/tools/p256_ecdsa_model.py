@@ -45,6 +45,8 @@ def public_key(private: int) -> tuple[int, int]:
 
 def sign(private: int, message: bytes, nonce: int, hash_name: str = "sha256") -> tuple[int, int]:
     """Sign per docs/P-256-SPEC.md §3 with an explicit nonce."""
+    if not 1 <= private <= N - 1:
+        raise ValueError("private key outside [1, n-1]")
     if not 1 <= nonce <= N - 1:
         raise ValueError("nonce outside [1, n-1]")
     digest = hashlib.new(hash_name, message).digest()
@@ -69,7 +71,15 @@ def verify(public: tuple[int, int], message: bytes, signature: tuple[int, int],
     r, s = signature
     if not (1 <= r <= N - 1 and 1 <= s <= N - 1):
         return False
-    if not curve.on_curve(public) or public is None:
+    if public is None:
+        return False
+    qx, qy = public
+    # Canonical representative before curve membership: on_curve evaluates the
+    # equation modulo p, so a non-canonical pair could satisfy it while naming a
+    # different field element than the one a consumer would parse.
+    if not (0 <= qx < P and 0 <= qy < P):
+        return False
+    if not curve.on_curve(public):
         return False
     digest = hashlib.new(hash_name, message).digest()
     e = int.from_bytes(digest, "big")

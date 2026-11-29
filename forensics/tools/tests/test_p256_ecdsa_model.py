@@ -33,6 +33,22 @@ class Model(unittest.TestCase):
         self.assertFalse(model.verify(self.public, self.message, (r, 0)))
         self.assertFalse(model.verify(self.public, self.message, (r, model.N)))
 
+    def test_signing_rejects_an_out_of_range_private_key(self) -> None:
+        with self.assertRaises(ValueError):
+            model.sign(0, b"m", 0x1234)
+        with self.assertRaises(ValueError):
+            model.sign(model.N, b"m", 0x1234)
+
+    def test_verification_rejects_noncanonical_coordinates(self) -> None:
+        r, s = self.signature
+        qx, qy = self.public
+        self.assertFalse(model.verify((qx + model.P, qy), self.message, (r, s)))
+        self.assertFalse(model.verify((qx, qy - model.P), self.message, (r, s)))
+
+    def test_verification_rejects_infinity(self) -> None:
+        r, s = self.signature
+        self.assertFalse(model.verify(None, self.message, (r, s)))
+
     def test_out_of_range_private_key(self) -> None:
         with self.assertRaises(ValueError):
             model.public_key(0)

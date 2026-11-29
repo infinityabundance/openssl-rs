@@ -252,3 +252,36 @@ modulus, shifts and comparisons (`RING_OUTSIDE_POLYNOMIAL_CLASS`) rather than
 misreading them. If a property needs carries, truncation to a width, or the
 specific modulus, it is not a pure polynomial identity and must be stated with
 explicit hypotheses before the ring argument applies; this one does not.
+
+## Lemma 1 closed without CBMC (2026-11-28)
+
+The polynomial identity is stronger than a bridge between two spellings. Write
+`u = 1 - m·x` and `x' = x·(2 - m·x)`. Then
+
+```
+1 - m·x' = 1 - m·x·(2 - m·x) = 1 - 2mx + m²x² = (1 - m·x)² = u²
+```
+
+so **if `2^k` divides `1 - m·x`, then `2^(2k)` divides `1 - m·x'`**. That is the
+Newton doubling lemma, and every part of it is now checkable without bit-blasting:
+
+1. **The identity** `m·(x·(2 - m·x)) = (m·x)·(2 - m·x)` is decided symbolically
+   over `Z[m,x]` (`forensics/tools/ring_identity.py`), hence in every commutative
+   ring, including `Z/2^64`.
+2. **The divisibility step** is the one line above: `u²` is divisible by
+   `2^(2k)` whenever `u` is divisible by `2^k`. No arithmetic search is needed.
+3. **The base case** depends only on `m mod 8`: for every odd `m`, `m² ≡ 1
+   (mod 8)`, which is a finite check over the four odd residues. Kani's `u8` run
+   (0.52 s) covers it, and so does enumeration.
+
+Six iterations take `k = 3 → 6 → 12 → 24 → 48 → 96`, which contains 64, so the
+iterate `x₆` satisfies `m·x₆ ≡ 1 (mod 2^64)`.
+
+**Sign convention.** `mont_n0` returns `wrapping_neg(x₆)`, not `x₆`: the source
+computes the positive inverse and negates it. With `m·x₆ ≡ 1`, the returned value
+satisfies `m·n0 ≡ -1 (mod 2^64)`, which is the CIOS requirement
+(`m0 * n0 == u64::MAX` in wrapping arithmetic). The negation is exact, so it adds
+no assumption.
+
+What remains is the bridge from these statements to the emitted instructions,
+which is FRC-4.

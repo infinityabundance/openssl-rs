@@ -150,3 +150,10 @@ swap free, not by a 4 GiB build.
 This supersedes the earlier blanket `available >= 24 GiB` for builds. It is a
 *lower* floor with a stated derivation, and it is raised again automatically
 because the cap formula itself depends on `available`.
+
+### A resource lesson
+
+The build floor was 24 GiB for four blocks while the build's measured peak was
+4.0 GiB at a 4 GiB cap — six times too high, and it blocked FRC-4, FRC-5 and
+FRC-6 work. **Measure a resource before gating on it.** A floor with no
+measurement behind it is a guess that costs whatever it blocks.
