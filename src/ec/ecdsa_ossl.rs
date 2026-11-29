@@ -408,10 +408,48 @@ unsafe fn ecdsa_sign_setup(
             }
         }
 
-        k = BN_secure_new(); /* this value is later returned in *kinvp */
+        /*
+         * Design B step 3 — nonce-draw admission.
+         *
+         * On the internal path (`typed_setup != NULL`) with a canonical private
+         * scalar and a group/kernel for which the typed comb, inverse and signing
+         * arm are all taken, the nonce is drawn directly as a fixed-width scalar
+         * (see `draw_typed_nonce`). No `BIGNUM` `k` is then allocated or written.
+         *
+         * `typed_private` is `None` for every other curve, every non-admitted key
+         * and every method/kernel the typed pipeline refuses; the whole generic
+         * `BIGNUM` sequence below then runs byte for byte as before. The value is
+         * fixed for the whole function (nothing here depends on a drawn nonce).
+         *
+         * `typed_disabled` is a test-only control that makes the pre-change
+         * generic sequence reachable in the same build, so a test can compare the
+         * two paths on identical inputs.
+         */
+        #[cfg(test)]
+        let typed_disabled = crate::ec::p256::fixed_base::probe::typed_disabled();
+        #[cfg(not(test))]
+        let typed_disabled = false;
+        let wants_typed = !typed_setup.is_null() && !typed_disabled;
+        // One admission of `d`: `adopts_scalar` reads its shape and canonical
+        // range once. When the fully typed nonce path is available, that same
+        // value is imported as the KDF input and reused by the signing arm
+        // through `TypedSetup::typed_d`, so `d` is not read a second time.
+        let want_typed = wants_typed && crate::ec::p256::fixed_base::adopts_scalar(priv_key);
+        let mut typed_private =
+            if want_typed && crate::ec::p256::fixed_base::typed_nonce_admits(group) {
+                crate::ec::p256::fixed_base::admit_private_scalar(priv_key)
+            } else {
+                None
+            };
+
+        k = if typed_private.is_some() {
+            ptr::null_mut()
+        } else {
+            BN_secure_new() /* this value is later returned in *kinvp */
+        };
         r = BN_new(); /* this value is later returned in *rp */
         let x: *mut BigNum = BN_new();
-        if k.is_null() || r.is_null() || x.is_null() {
+        if (typed_private.is_none() && k.is_null()) || r.is_null() || x.is_null() {
             // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:172`, ERR_R_BN_LIB).
             raise_site(&err_sites::ECDSA_OSSL_172);
             return setup_err(ctx, ctx_in, k, r, x, tmp_point, ret);
@@ -434,20 +472,70 @@ unsafe fn ecdsa_sign_setup(
         let order_bits = BN_num_bits(order);
         /* Check the number of bits here so that an infinite loop is not possible */
         if order_bits < MIN_ECDSA_SIGN_ORDERBITS
-            || BN_set_bit(k, order_bits) == 0
+            || (typed_private.is_none() && BN_set_bit(k, order_bits) == 0)
             || BN_set_bit(r, order_bits) == 0
             || BN_set_bit(x, order_bits) == 0
         {
             return setup_err(ctx, ctx_in, k, r, x, tmp_point, ret);
         }
 
-        // Whether this call may hand back typed values at all. The conditions are
-        // fixed for the whole loop (nothing here depends on the drawn nonce).
-        let want_typed =
-            !typed_setup.is_null() && crate::ec::p256::fixed_base::adopts_scalar(priv_key);
+        // `want_typed`/`typed_private` are fixed for the whole loop (nothing they
+        // depend on changes while a nonce is drawn).
         let mut typed_nonce: Option<crate::ec::p256::fixed_base::TypedNonce> = None;
 
         loop {
+            /*
+             * Design B step 3 — typed nonce draw.
+             *
+             * The nonce is drawn as fixed-width bytes and admitted directly as a
+             * `P256Scalar`; no `BIGNUM` `k` exists on this path. The draw
+             * reproduces the authority's two byte generators and their rejection
+             * bounds exactly (64 KDF candidates, 100 range draws), and the range
+             * test is the same `value < order` decision on the typed value. A
+             * zero candidate is accepted by that decision — exactly as the
+             * authority's draws accept it — and redrawn here by the same outer
+             * branch the generic `k == 0` test selects.
+             */
+            if let Some(d) = typed_private.as_ref() {
+                let Some(k_scalar) = crate::ec::p256::fixed_base::draw_typed_nonce(
+                    d,
+                    dgst,
+                    if dlen > 0 { dlen as usize } else { 0 },
+                    nonce_type,
+                    ctx,
+                ) else {
+                    // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:214`,
+                    // EC_R_RANDOM_NUMBER_GENERATION_FAILED).
+                    raise_site(&err_sites::ECDSA_OSSL_214);
+                    return setup_err(ctx, ctx_in, k, r, x, tmp_point, ret);
+                };
+                if k_scalar.is_zero_mask() != 0 {
+                    // The authority's inner `do { ... } while (k == 0)` redraw.
+                    continue;
+                }
+                let Some(r_typed) = crate::ec::p256::fixed_base::typed_base_mul_x(&k_scalar) else {
+                    // Unreachable: `typed_private` admission requires the
+                    // Montgomery field kernel. Report the multiplication
+                    // coordinate rather than invent a value.
+                    // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:221`, ERR_R_EC_LIB).
+                    raise_site(&err_sites::ECDSA_OSSL_221);
+                    return setup_err(ctx, ctx_in, k, r, x, tmp_point, ret);
+                };
+                #[cfg(test)]
+                let forced_zero = crate::ec::p256::fixed_base::probe::take_forced_r_zero();
+                #[cfg(not(test))]
+                let forced_zero = false;
+                if r_typed.is_zero_mask() != 0 || forced_zero {
+                    // A rejected `r` redraws the nonce, exactly as the generic
+                    // `r == 0` branch below does.
+                    continue;
+                }
+                typed_nonce = Some(crate::ec::p256::fixed_base::TypedNonce::new(
+                    k_scalar, r_typed,
+                ));
+                break;
+            }
+
             /* get random or deterministic value of k */
             loop {
                 let res: c_int;
@@ -609,7 +697,9 @@ unsafe fn ecdsa_sign_setup(
             *rp = r;
             *kinvp = ptr::null_mut();
             // Assignment drops (and therefore wipes) any previous typed value.
-            *typed_setup = Some(nonce.into_setup());
+            // `typed_private` is the typed `d` this nonce's KDF consumed; it is
+            // moved into the hand-off so the signing arm does not re-read `d`.
+            *typed_setup = Some(nonce.into_setup(typed_private.take()));
             r = ptr::null_mut();
             BN_clear_free(k);
             k = ptr::null_mut();
@@ -918,6 +1008,7 @@ pub unsafe extern "C" fn ossl_ecdsa_simple_sign_sig(
                         priv_key,
                         setup.kinv(),
                         m,
+                        setup.typed_d(),
                     ),
                     None => crate::ec::p256::fixed_base::try_sign_scalar_with_typed_inverse(
                         group,
@@ -2911,8 +3002,543 @@ mod tests {
         }
     }
 
-    /// Requirement 3 — the signing scalar arithmetic reduces modulo the group
-    /// **order** `n`, never the field prime `p`.
+    /// Right-pad a big-endian scalar to the typed 32-byte width (the width an
+    /// admitted P-256 order element has).
+    fn d32(bytes: &[u8]) -> [u8; 32] {
+        let mut out = [0u8; 32];
+        let n = bytes.len().min(32);
+        out[32 - n..].copy_from_slice(&bytes[bytes.len() - n..]);
+        out
+    }
+
+    /// Design B step 3, requirement 3 — the typed nonce KDF must be byte-identical
+    /// to the pre-change `BIGNUM` KDF for the same `(d, message, randomness)`.
+    ///
+    /// The population spans a one-limb scalar, a canonical random-looking scalar,
+    /// `n - 1` and an 8-byte scalar (three normalised widths), a 32-byte and a
+    /// 48-byte message, and two fixed random streams. Both implementations are
+    /// armed with the same stream and must consume the same number of RNG draws.
+    #[test]
+    fn the_typed_nonce_kdf_matches_the_bignum_kdf() {
+        use crate::bn::bignum::BN_bn2binpad;
+        use crate::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32;
+        use crate::rand::rand_lib::deterministic_test_source::{arm, draws, reset_draws};
+
+        const SHORT_D: [u8; 8] = [0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88];
+        let scalars: [&[u8]; 4] = [&CT_D_SMALL, &CT_D_CANONICAL, &CT_D_NEAR_N, &SHORT_D];
+        let digests: [&[u8]; 2] = [&CT_DIGEST_32, &CT_DIGEST_48];
+        let seeds = [0x1234_5678_9abc_def0u64, 0x0f1e_2d3c_4b5a_6978u64];
+        let order_be = crate::ec::p256::order_be_bytes();
+        // SAFETY: every object is created and released here.
+        unsafe {
+            let group = EC_GROUP_new_by_curve_name(NID_X9_62_prime256v1);
+            assert!(!group.is_null());
+            let order = EC_GROUP_get0_order(group);
+            assert!(!order.is_null());
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+
+            let mut checked = 0usize;
+            for scalar in scalars {
+                let d = fixed_bn(scalar);
+                assert!(!d.is_null());
+                let priv_be = d32(scalar);
+                for digest in digests {
+                    for seed in seeds {
+                        let old = BN_new();
+                        assert!(!old.is_null());
+                        reset_draws();
+                        {
+                            let _g = arm(seed);
+                            assert_eq!(
+                                ossl_bn_gen_dsa_nonce_fixed_top(
+                                    old,
+                                    order,
+                                    d,
+                                    digest.as_ptr(),
+                                    digest.len(),
+                                    ctx,
+                                ),
+                                1,
+                                "the BIGNUM KDF must draw"
+                            );
+                        }
+                        let old_draws = draws();
+                        let mut old_bytes = [0u8; 32];
+                        assert_eq!(BN_bn2binpad(old, old_bytes.as_mut_ptr(), 32), 32);
+
+                        let mut typed = [0u8; 32];
+                        reset_draws();
+                        {
+                            let _g = arm(seed);
+                            assert_eq!(
+                                ossl_bn_gen_dsa_nonce_fixed_top_be32(
+                                    &priv_be,
+                                    &order_be,
+                                    digest.as_ptr(),
+                                    digest.len(),
+                                    ctx,
+                                    &mut typed,
+                                ),
+                                1,
+                                "the typed KDF must draw"
+                            );
+                        }
+                        assert_eq!(
+                            typed, old_bytes,
+                            "the typed KDF must equal the BIGNUM KDF byte for byte"
+                        );
+                        assert_eq!(
+                            draws(),
+                            old_draws,
+                            "the typed KDF must consume the same RNG draws"
+                        );
+                        checked += 1;
+                        BN_free(old);
+                    }
+                }
+                BN_free(d);
+            }
+            assert_eq!(checked, 16);
+
+            BN_CTX_free(ctx);
+            EC_GROUP_free(group);
+        }
+    }
+
+    /// Design B step 3 — the typed range draw reproduces the authority's draw,
+    /// including its natural `value >= range` rejection and redraws.
+    ///
+    /// The range is `2^255`, which has the same 256-bit width as the P-256 order,
+    /// so both implementations draw 33 bytes and reject about half the candidates.
+    /// This exercises the redraw path with the **pre-change implementation** on
+    /// the same fixed stream, and requires an identical accepted value and an
+    /// identical draw count.
+    #[test]
+    fn the_typed_nonce_range_draw_matches_the_bignum_draw() {
+        use crate::bn::bignum::BN_bn2binpad;
+        use crate::bn::rand::ossl_bn_priv_rand_range_fixed_top_be32;
+        use crate::rand::rand_lib::deterministic_test_source::{arm, draws, reset_draws};
+
+        let mut range_be = [0u8; 32];
+        range_be[0] = 0x80; // 2^255, bit length 256
+                            // SAFETY: every object is created and released here.
+        unsafe {
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+            let range = fixed_bn(&range_be);
+            assert!(!range.is_null());
+
+            let mut saw_rejection = false;
+            for seed in 1u64..=64 {
+                let old = BN_new();
+                assert!(!old.is_null());
+                reset_draws();
+                {
+                    let _g = arm(seed);
+                    assert_eq!(
+                        ossl_bn_priv_rand_range_fixed_top(old, range, 0, ctx),
+                        1,
+                        "seed {seed}: the BIGNUM range draw must succeed"
+                    );
+                }
+                let old_draws = draws();
+                let mut old_bytes = [0u8; 32];
+                assert_eq!(BN_bn2binpad(old, old_bytes.as_mut_ptr(), 32), 32);
+
+                let mut typed = [0u8; 32];
+                reset_draws();
+                {
+                    let _g = arm(seed);
+                    assert_eq!(
+                        ossl_bn_priv_rand_range_fixed_top_be32(&range_be, 0, ctx, &mut typed),
+                        1,
+                        "seed {seed}: the typed range draw must succeed"
+                    );
+                }
+                assert_eq!(
+                    typed, old_bytes,
+                    "seed {seed}: the typed value must equal the BIGNUM value"
+                );
+                assert_eq!(
+                    draws(),
+                    old_draws,
+                    "seed {seed}: the redraw count must match"
+                );
+                if old_draws > 1 {
+                    saw_rejection = true;
+                }
+                BN_free(old);
+            }
+            assert!(
+                saw_rejection,
+                "the population must actually exercise a >= range rejection"
+            );
+
+            BN_free(range);
+            BN_CTX_free(ctx);
+        }
+    }
+
+    /// Design B step 3 — the typed candidate range decision is exactly
+    /// `BN_ucmp(candidate, order) < 0`: `n` and above are refused, `n - 1`, one and
+    /// zero are admitted (zero is later redrawn by the caller, as the authority
+    /// does).
+    #[test]
+    fn the_typed_nonce_range_check_matches_bn_ucmp() {
+        let order_be = crate::ec::p256::order_be_bytes();
+        // SAFETY: the created objects are released here.
+        unsafe {
+            let group = EC_GROUP_new_by_curve_name(NID_X9_62_prime256v1);
+            assert!(!group.is_null());
+            let order = EC_GROUP_get0_order(group);
+            assert!(!order.is_null());
+
+            let mut n_minus_1 = order_be;
+            let mut i = 32;
+            while i > 0 {
+                i -= 1;
+                if n_minus_1[i] > 0 {
+                    n_minus_1[i] -= 1;
+                    break;
+                }
+                n_minus_1[i] = 0xff;
+            }
+            let mut n_plus_1 = order_be;
+            let mut i = 32;
+            while i > 0 {
+                i -= 1;
+                let (value, carry) = n_plus_1[i].overflowing_add(1);
+                n_plus_1[i] = value;
+                if !carry {
+                    break;
+                }
+            }
+            let mut one = [0u8; 32];
+            one[31] = 1;
+
+            let cases: [([u8; 32], bool); 6] = [
+                ([0u8; 32], true),
+                (one, true),
+                (n_minus_1, true),
+                (order_be, false),
+                (n_plus_1, false),
+                ([0xffu8; 32], false),
+            ];
+            for (bytes, expected) in cases {
+                let bn = fixed_bn(&bytes);
+                assert!(!bn.is_null());
+                // SAFETY: both are live values of the same group.
+                let reference = BN_ucmp(bn, order) < 0;
+                assert_eq!(reference, expected, "the reference decision is as stated");
+                assert_eq!(
+                    crate::ec::p256::P256Scalar::admit_be_bytes(&bytes).is_some(),
+                    reference,
+                    "the typed admission must equal BN_ucmp < order"
+                );
+                BN_free(bn);
+            }
+
+            EC_GROUP_free(group);
+        }
+    }
+
+    /// Design B step 3 — the typed draws keep the authority's bounds: 64 KDF
+    /// candidates and 100 range draws (the last decrement checked before the
+    /// comparison, so a zero range fails on the 100th draw and never compares it).
+    ///
+    /// A zero range is not a production input; it is used only so that every
+    /// candidate is rejected and the bound is directly observable.
+    #[test]
+    fn the_typed_nonce_draws_stop_at_the_authority_bounds() {
+        use crate::bn::rand::{
+            ossl_bn_gen_dsa_nonce_fixed_top_be32, ossl_bn_priv_rand_range_fixed_top_be32,
+        };
+        use crate::rand::rand_lib::deterministic_test_source::{arm, draws, reset_draws};
+
+        let zero = [0u8; 32];
+        let private = [0x11u8; 32];
+        let message = [0x5au8; 32];
+        // SAFETY: every object is created and released here.
+        unsafe {
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+            let mut out = [0u8; 32];
+
+            reset_draws();
+            let kdf = {
+                let _g = arm(7);
+                ossl_bn_gen_dsa_nonce_fixed_top_be32(
+                    &private,
+                    &zero,
+                    message.as_ptr(),
+                    message.len(),
+                    ctx,
+                    &mut out,
+                )
+            };
+            assert_eq!(kdf, 0, "every KDF candidate is rejected");
+            assert_eq!(draws(), 64, "the KDF bound is 64 candidates");
+
+            reset_draws();
+            let draw = {
+                let _g = arm(7);
+                ossl_bn_priv_rand_range_fixed_top_be32(&zero, 0, ctx, &mut out)
+            };
+            assert_eq!(draw, 0, "every range candidate is rejected");
+            assert_eq!(draws(), 100, "the range bound is 100 draws");
+
+            BN_CTX_free(ctx);
+        }
+    }
+
+    /// Design B step 3 — a candidate at or above the order is redrawn **inside
+    /// the KDF**, exactly as `BN_ucmp(out, range) < 0` selects there, and the next
+    /// candidate is the one used. The candidate value is forced by a `cfg(test)`
+    /// seam; its RNG/digest work is still performed, so the draw count is the
+    /// authority's.
+    #[test]
+    fn a_forced_out_of_range_nonce_redraws_within_the_kdf() {
+        use crate::bn::rand::{ossl_bn_gen_dsa_nonce_fixed_top_be32, typed_nonce_test_force};
+        use crate::rand::rand_lib::deterministic_test_source::{arm, draws, reset_draws};
+
+        const SEED: u64 = 0x3c3c_7171_0a0a_bebe;
+        let order_be = crate::ec::p256::order_be_bytes();
+        let private = [0x11u8; 32];
+        let message = [0x5au8; 32];
+        // SAFETY: every object is created and released here.
+        unsafe {
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+            let mut out = [0u8; 32];
+
+            // Force the first candidate to exactly `n`.
+            typed_nonce_test_force::clear();
+            typed_nonce_test_force::push(order_be);
+            reset_draws();
+            let accepted = {
+                let _g = arm(SEED);
+                ossl_bn_gen_dsa_nonce_fixed_top_be32(
+                    &private,
+                    &order_be,
+                    message.as_ptr(),
+                    message.len(),
+                    ctx,
+                    &mut out,
+                )
+            };
+            assert_eq!(accepted, 1, "the second candidate is in range");
+            assert_eq!(
+                draws(),
+                2,
+                "the >= order candidate must be redrawn within the KDF"
+            );
+            typed_nonce_test_force::clear();
+
+            // Reference: the same stream with one candidate consumed. Its second
+            // draw is the forced run's accepted candidate.
+            let mut reference = [0u8; 32];
+            {
+                let _g = arm(SEED);
+                let mut scratch = [0u8; 32];
+                assert_eq!(
+                    ossl_bn_gen_dsa_nonce_fixed_top_be32(
+                        &private,
+                        &order_be,
+                        message.as_ptr(),
+                        message.len(),
+                        ctx,
+                        &mut scratch,
+                    ),
+                    1
+                );
+                assert_eq!(
+                    ossl_bn_gen_dsa_nonce_fixed_top_be32(
+                        &private,
+                        &order_be,
+                        message.as_ptr(),
+                        message.len(),
+                        ctx,
+                        &mut reference,
+                    ),
+                    1
+                );
+            }
+            assert_eq!(
+                out, reference,
+                "the redraw must use the next candidate, not the rejected one"
+            );
+
+            // The forced-reject bound: 64 out-of-range candidates exhaust the KDF.
+            typed_nonce_test_force::clear();
+            for _ in 0..64 {
+                typed_nonce_test_force::push([0xffu8; 32]);
+            }
+            reset_draws();
+            let exhausted = {
+                let _g = arm(SEED);
+                ossl_bn_gen_dsa_nonce_fixed_top_be32(
+                    &private,
+                    &order_be,
+                    message.as_ptr(),
+                    message.len(),
+                    ctx,
+                    &mut out,
+                )
+            };
+            assert_eq!(exhausted, 0, "64 rejected candidates fail the draw");
+            assert_eq!(draws(), 64, "the KDF bound is 64 candidates");
+            typed_nonce_test_force::clear();
+
+            BN_CTX_free(ctx);
+        }
+    }
+
+    /// Design B step 3 — a zero nonce is accepted by the range decision (as the
+    /// authority's draws accept it) and the caller's `k == 0` branch redraws the
+    /// nonce. The forced zero is a `cfg(test)` seam; the next candidate must be
+    /// the one the same stream produces after one draw.
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn a_forced_zero_nonce_redraws_the_typed_draw() {
+        use crate::ec::p256::fixed_base::probe::{
+            arm_forced_nonce_zero, take_forced_nonce_zero, typed_draw_count, typed_nonce_count,
+        };
+        use crate::rand::rand_lib::deterministic_test_source::arm;
+
+        const SEED: u64 = 0x5151_2020_9393_0404;
+        let dgst = CT_DIGEST_32;
+        // SAFETY: every object is created and released here.
+        unsafe {
+            let ec = ctgrind_key(&CT_D_CANONICAL);
+            let _ = take_forced_nonce_zero();
+            let draws_before = typed_draw_count();
+            let nonces_before = typed_nonce_count();
+            arm_forced_nonce_zero();
+
+            let sig = {
+                let _g = arm(SEED);
+                ECDSA_do_sign(dgst.as_ptr(), dgst.len() as c_int, ec)
+            };
+            assert!(!sig.is_null(), "the redrawn signature must be produced");
+            assert_eq!(
+                typed_draw_count(),
+                draws_before + 2,
+                "a zero nonce must redraw exactly once"
+            );
+            assert_eq!(
+                typed_nonce_count(),
+                nonces_before + 2,
+                "two nonces enter the typed pipeline"
+            );
+            assert!(
+                !take_forced_nonce_zero(),
+                "the forced-zero seam is one-shot"
+            );
+            assert_eq!(
+                ECDSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, sig, ec),
+                1,
+                "the redrawn signature must verify"
+            );
+
+            // Reference: the same stream, advanced by one typed draw, then signed.
+            // Its first candidate is the forced run's second candidate.
+            let priv_key = EC_KEY_get0_private_key(ec);
+            assert!(!priv_key.is_null());
+            let d = crate::ec::p256::fixed_base::admit_private_scalar(priv_key);
+            assert!(d.is_some(), "the fixed key is an admitted scalar");
+            let Some(d) = d else {
+                return;
+            };
+            let reference = {
+                let _g = arm(SEED);
+                let _consumed = crate::ec::p256::fixed_base::draw_typed_nonce(
+                    &d,
+                    dgst.as_ptr(),
+                    dgst.len(),
+                    0,
+                    ptr::null_mut(),
+                );
+                assert!(_consumed.is_some(), "the reference draw must succeed");
+                ECDSA_do_sign(dgst.as_ptr(), dgst.len() as c_int, ec)
+            };
+            assert!(
+                !reference.is_null(),
+                "the reference signature must be produced"
+            );
+            assert_eq!(
+                BN_ucmp((*sig).r, (*reference).r),
+                0,
+                "the redraw must use the next candidate, not the zero one"
+            );
+
+            ECDSA_SIG_free(reference);
+            ECDSA_SIG_free(sig);
+            EC_KEY_free(ec);
+        }
+    }
+
+    /// Design B step 3, requirement 3 — the end-to-end signature is unchanged: on
+    /// the fixed population and the same deterministic stream, the typed nonce path
+    /// and the pre-change generic `BIGNUM` path produce the same `(r, s)`.
+    ///
+    /// `set_typed_disabled` is a `cfg(test)` control that makes the pre-change
+    /// sequence reachable in the same build; the key, digest and nonce stream are
+    /// identical on both sides.
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn the_typed_nonce_signature_matches_the_pre_change_path() {
+        use crate::ec::p256::fixed_base::probe::{set_typed_disabled, typed_draw_count};
+        use crate::rand::rand_lib::deterministic_test_source::arm;
+
+        let seeds = [0x5a5a_1f1f_c3c3_0909u64, 0x0bad_f00d_1357_9bdfu64];
+        for (label, scalar, dgst) in CTGRIND_POPULATION {
+            // SAFETY: every object is created and released here.
+            unsafe {
+                let ec = ctgrind_key(scalar);
+                for seed in seeds {
+                    set_typed_disabled(false);
+                    let typed_draws_before = typed_draw_count();
+                    let typed = {
+                        let _g = arm(seed);
+                        ECDSA_do_sign(dgst.as_ptr(), dgst.len() as c_int, ec)
+                    };
+                    assert_eq!(
+                        typed_draw_count(),
+                        typed_draws_before + 1,
+                        "{label}: the typed nonce draw must run, not fall back"
+                    );
+                    set_typed_disabled(true);
+                    let generic_draws_before = typed_draw_count();
+                    let generic = {
+                        let _g = arm(seed);
+                        ECDSA_do_sign(dgst.as_ptr(), dgst.len() as c_int, ec)
+                    };
+                    assert_eq!(
+                        typed_draw_count(),
+                        generic_draws_before,
+                        "{label}: the pre-change path must not take a typed draw"
+                    );
+                    set_typed_disabled(false);
+                    assert!(!typed.is_null(), "{label}: the typed sign must succeed");
+                    assert!(!generic.is_null(), "{label}: the generic sign must succeed");
+                    assert_eq!(
+                        BN_ucmp((*typed).r, (*generic).r),
+                        0,
+                        "{label}: r must be identical"
+                    );
+                    assert_eq!(
+                        BN_ucmp((*typed).s, (*generic).s),
+                        0,
+                        "{label}: s must be identical"
+                    );
+                    ECDSA_SIG_free(typed);
+                    ECDSA_SIG_free(generic);
+                }
+                EC_KEY_free(ec);
+            }
+        }
+    }
     ///
     /// The same fixed operands are evaluated three ways: by the production sign
     /// (typed, mod `n`), by the defining formula modulo `n`, and by the same

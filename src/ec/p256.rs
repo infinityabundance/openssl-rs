@@ -140,6 +140,15 @@ pub(crate) const ORDER_MODULUS: [Limb; LIMBS] = [
     0xFFFF_FFFF_0000_0000,
 ];
 
+/// The group order as 32 big-endian bytes.
+///
+/// This is the fixed-width form the typed nonce draw compares a candidate
+/// against. It is public curve geometry, derived from [`ORDER_MODULUS`] once at
+/// compile time, so a caller never serialises a secret through its own length.
+pub(crate) fn order_be_bytes() -> [u8; 32] {
+    limbs_to_be(&ORDER_MODULUS)
+}
+
 /// `q - 2`, the public Fermat exponent used for an order inversion.
 ///
 /// `q` is prime, so `k^(q-2) ≡ k^-1 (mod q)` for every `k` not divisible by
@@ -1373,12 +1382,29 @@ impl P256Scalar {
 
     /// Admit a 32-byte big-endian scalar, refusing a value that is not below
     /// `q` (the secret-scalar domain check).
+    ///
+    /// The ordinary staging is a [`SecretLimbs4`], so the non-Montgomery copy of
+    /// the value is wiped on every exit (accepted or refused) rather than being
+    /// left as an unnamed stack temporary.
     pub(crate) fn admit_be_bytes(bytes: &[u8; 32]) -> Option<Self> {
-        let ordinary = limbs_from_be(bytes);
-        if ct_ge(&ordinary, &ORDER_MODULUS) != 0 {
+        let ordinary = stage_be_bytes(bytes);
+        if ct_ge(ordinary.limbs(), &ORDER_MODULUS) != 0 {
             return None;
         }
-        Some(Self::from_canonical_reduced(&ordinary))
+        Some(Self::from_canonical_reduced(ordinary.limbs()))
+    }
+
+    /// Admit a 32-byte big-endian scalar whose range check **has already been
+    /// performed** by the caller.
+    ///
+    /// The typed nonce draw rejects every candidate `>= q` before this point, so
+    /// repeating the comparison here would add a second branch on the same
+    /// secret-derived candidate. An out-of-range value would be reduced modulo
+    /// `q`, which is a distribution error, not undefined behaviour; this is a
+    /// correctness precondition on the caller, not a safety precondition.
+    pub(crate) fn from_be_bytes_admitted(bytes: &[u8; 32]) -> Self {
+        let ordinary = stage_be_bytes(bytes);
+        Self::from_canonical_reduced(ordinary.limbs())
     }
 
     /// The ordinary canonical residue.
@@ -1662,6 +1688,19 @@ pub(crate) fn limbs_from_slice(src: &[Limb]) -> Option<[Limb; LIMBS]> {
     let mut out = [0u64; LIMBS];
     out[..src.len()].copy_from_slice(src);
     Some(out)
+}
+
+/// Stage a 32-byte big-endian value into a fixed-width ordinary owner, so its
+/// stack copy is wiped on drop.
+fn stage_be_bytes(bytes: &[u8; 32]) -> SecretLimbs4 {
+    let mut ordinary = SecretLimbs4::zero();
+    for (i, slot) in ordinary.limbs_mut().iter_mut().enumerate() {
+        let start = 32 - 8 * (i + 1);
+        let mut word = [0u8; 8];
+        word.copy_from_slice(&bytes[start..start + 8]);
+        *slot = u64::from_be_bytes(word);
+    }
+    ordinary
 }
 
 fn limbs_from_be(bytes: &[u8; 32]) -> [Limb; LIMBS] {

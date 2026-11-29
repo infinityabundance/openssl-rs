@@ -156,12 +156,24 @@
    "sha256": "c6d6fe19be42f0c65fb4eb03d3ee7e350b83c0856c81a71c6cf8e09b116cda75"
   },
   {
+   "path": "evidence/frc3/classification-typednonce-r1.json",
+   "sha256": "56cfe98a7f624043865f4833edf818754e10a2a26b8e90550eb2118e2cf5cbeb"
+  },
+  {
+   "path": "evidence/frc3/classification-typednonce-r2.json",
+   "sha256": "267e55f96624aee391835a2ff771bc2764d6b2dc9b9fbc2da5a19c7d318e4167"
+  },
+  {
+   "path": "evidence/frc3/classification-typednonce-r3.json",
+   "sha256": "106aef36dd6e8a2e1b3ec5170f553e10ef7d5e150f643dec88bf9089b1547dc3"
+  },
+  {
    "path": "evidence/frc3/classification.json",
    "sha256": "e4ea6b70f28bf180682f034dbe558942e022028321a546475cdcf440f1e0d469"
   },
   {
    "path": "evidence/frc3/raw/MANIFEST.json",
-   "sha256": "ff394e24d0beaf2740aff2be5a51c4b8bf90938d3136c799142df9a0cd716bdb"
+   "sha256": "32d9d6a3e9e758cf56ade48ec6cc7730943272d8b18f481798e4a26edfbaf1dd"
   },
   {
    "path": "evidence/frc3/raw/ctgrind-contam-control-bug.xml",
@@ -376,6 +388,42 @@
    "sha256": "fa4d390262e165ebda4fffec64113fc77bf03f855c5436fa1cc426fa595a602e"
   },
   {
+   "path": "evidence/frc3/raw/t13_control-typednonce-r1.xml",
+   "sha256": "31a931b5399ccc3438f08436f3d6ff9ac1212a820ed63572819610d4d46459af"
+  },
+  {
+   "path": "evidence/frc3/raw/t13_control-typednonce-r2.xml",
+   "sha256": "27249f99ebc4800ef5e99eb7882b2cc905ca5c6720a28387498a0215069113b6"
+  },
+  {
+   "path": "evidence/frc3/raw/t13_control-typednonce-r3.xml",
+   "sha256": "813897eabd1ad44e55ae5bd2a863a41ec635a531ff35098314560c8029feaccb"
+  },
+  {
+   "path": "evidence/frc3/raw/t13_ex-typednonce-r1.xml",
+   "sha256": "b45af8ac35298665546baa9ebd24870170f6be26d2f82cae5782bb0de3bf6cd6"
+  },
+  {
+   "path": "evidence/frc3/raw/t13_ex-typednonce-r2.xml",
+   "sha256": "bc9c7189ae893b2edd37a49f9a4e1506da15db67c812f6e7a54fe5c53d53401a"
+  },
+  {
+   "path": "evidence/frc3/raw/t13_ex-typednonce-r3.xml",
+   "sha256": "2ee7a35a501038f9033cf35a7c4291d949f9761278cff2eb8f56a0c23ae00227"
+  },
+  {
+   "path": "evidence/frc3/raw/t13_sign-typednonce-r1.xml",
+   "sha256": "717a0524a2ae0be14331c8317303f46490bb46f6a3eba28ab4a13af1bd4d1f05"
+  },
+  {
+   "path": "evidence/frc3/raw/t13_sign-typednonce-r2.xml",
+   "sha256": "595763fc5d68c238ca97912c359a31880d00b3ff1030744a93593a363f7b7fbc"
+  },
+  {
+   "path": "evidence/frc3/raw/t13_sign-typednonce-r3.xml",
+   "sha256": "f25d9c02fef300739f4dfc0fe902ba7d58254c08decffc83fac1def4e6a79417"
+  },
+  {
    "path": "evidence/frc3/tools/frc3_classify.py",
    "sha256": "597e82f322e582d9297aefa117c783acd091828e97efc5946278c39ce1ac311c"
   },
@@ -424,6 +472,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 102,
- "root": "5c870e03e477e3623deb04b9a6160f49f3ce69324580e563f69e3cc0d8b5e77d"
+ "file_count": 114,
+ "root": "b7694cc1c8ba4c0a9fdf481d74346349ac04ac9b3ee3d26bc87288c5f733fbd6"
 }

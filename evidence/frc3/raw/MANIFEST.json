@@ -597,5 +597,277 @@
    "result": "No on valgrind 3.19.0. By default freed memory is quarantined and not immediately reused; with --freelist-vol=0 --freelist-big-blocks=0 reuse does occur, but malloc marks the new block undefined, so the branch on the previously-marked word is still reported. calloc/CRYPTO_zalloc mark the block defined by zeroing, independently of the prior occupant. VALGRIND_CHECK_MEM_IS_DEFINED gives an in-test verdict and was used by the contamination control.",
    "consequence": "the described masking mode ('definedness persists into a reused block') is not reproducible under this instrument; the narrow mark and the re-taint guard are installed because they are sound and remove any dependence on allocator semantics, but they cannot change counts here. The sign-side MECH-05 5->1 / 2->1 shift is therefore NOT recovered by non-persistence and its cause remains undetermined under this instrument."
   }
+ },
+ "typednonce_remeasurement": {
+  "purpose": "Design B step 3: the nonce is drawn as fixed-width bytes and adopted directly as a P256Scalar (no BIGNUM k on the admitted P-256 path), and the nonce KDF reads the private scalar from a fixed-width typed serialisation instead of BN_bn2binpad. Re-measures the fixed deterministic population against the lenfix-declass candidate.",
+  "source_identity": {
+   "base_commit": "2cac334c5a6ab635f3bd0442f0052027a8f16a77",
+   "base_tree": "c5d8748ef76a0a35ebb294c108741530238f7562",
+   "working_tree_files": [
+    {
+     "path": "src/bn/rand.rs",
+     "sha256": "1e2c950ba265aaf86914976b69412a49be93bec078dd4bfbcb12bb3234c877e3"
+    },
+    {
+     "path": "src/ec/ecdsa_ossl.rs",
+     "sha256": "ccf7adf82d3b7496f49820ab8eb2f84b5daec93a908115e844711d2e90500a49"
+    },
+    {
+     "path": "src/ec/p256.rs",
+     "sha256": "9faed5c87c981d19ef6619293870dcc641c7a53e1e226f14981d41bd4cbeeaba"
+    },
+    {
+     "path": "src/ec/p256/fixed_base.rs",
+     "sha256": "1bddbe26040878bb91b105a04af42a14dbadb2e7cc0762219f463df5e4f76a96"
+    },
+    {
+     "path": "src/rand/rand_lib.rs",
+     "sha256": "501043b664d75392d0c8214ce16414d06a2dbf4f249ed401edf5b9adbda92c6c"
+    }
+   ],
+   "note": "uncommitted design-B-step-3 working tree on staging 2cac334c; the orchestrator binds the landing commit. src/rand/rand_lib.rs adds only a draw counter to the existing #[cfg(test)] deterministic source; src/bn/rand.rs adds a #[cfg(test)] forced-candidate seam."
+  },
+  "binary": {
+   "path": "target/debug/deps/openssl_rs-5db681622f212b68",
+   "sha256": "9114cc5f035d92d07ca7fc865a2574917bfa3f0a569ccc60a145189ba307b058",
+   "size_bytes": 120327600,
+   "note": "debug test binary; NOT the shipped DSO. Built in the minimal court at /work with CARGO_BUILD_JOBS=4; the same digest was used for the gate and the three valgrind repeats."
+  },
+  "valgrind": "3.19.0 (docker openssl-rs-court-tools:1, container openssl-rs-frc3len-tools, cap 4g)",
+  "options": "--tool=memcheck --leak-check=no --error-exitcode=99 --error-limit=no --track-origins=yes --num-callers=40 --xml=yes",
+  "repeats": 3,
+  "files": [
+   {
+    "path": "evidence/frc3/raw/t13_sign-typednonce-r1.xml",
+    "sha256": "717a0524a2ae0be14331c8317303f46490bb46f6a3eba28ab4a13af1bd4d1f05",
+    "bytes": 1007357
+   },
+   {
+    "path": "evidence/frc3/raw/t13_sign-typednonce-r2.xml",
+    "sha256": "595763fc5d68c238ca97912c359a31880d00b3ff1030744a93593a363f7b7fbc",
+    "bytes": 1007357
+   },
+   {
+    "path": "evidence/frc3/raw/t13_sign-typednonce-r3.xml",
+    "sha256": "f25d9c02fef300739f4dfc0fe902ba7d58254c08decffc83fac1def4e6a79417",
+    "bytes": 1007357
+   },
+   {
+    "path": "evidence/frc3/raw/t13_control-typednonce-r1.xml",
+    "sha256": "31a931b5399ccc3438f08436f3d6ff9ac1212a820ed63572819610d4d46459af",
+    "bytes": 1026434
+   },
+   {
+    "path": "evidence/frc3/raw/t13_control-typednonce-r2.xml",
+    "sha256": "27249f99ebc4800ef5e99eb7882b2cc905ca5c6720a28387498a0215069113b6",
+    "bytes": 1026434
+   },
+   {
+    "path": "evidence/frc3/raw/t13_control-typednonce-r3.xml",
+    "sha256": "813897eabd1ad44e55ae5bd2a863a41ec635a531ff35098314560c8029feaccb",
+    "bytes": 1026434
+   },
+   {
+    "path": "evidence/frc3/raw/t13_ex-typednonce-r1.xml",
+    "sha256": "b45af8ac35298665546baa9ebd24870170f6be26d2f82cae5782bb0de3bf6cd6",
+    "bytes": 644304
+   },
+   {
+    "path": "evidence/frc3/raw/t13_ex-typednonce-r2.xml",
+    "sha256": "bc9c7189ae893b2edd37a49f9a4e1506da15db67c812f6e7a54fe5c53d53401a",
+    "bytes": 644304
+   },
+   {
+    "path": "evidence/frc3/raw/t13_ex-typednonce-r3.xml",
+    "sha256": "2ee7a35a501038f9033cf35a7c4291d949f9761278cff2eb8f56a0c23ae00227",
+    "bytes": 644304
+   }
+  ],
+  "classifications": {
+   "r1": {
+    "path": "evidence/frc3/classification-typednonce-r1.json",
+    "sha256": "56cfe98a7f624043865f4833edf818754e10a2a26b8e90550eb2118e2cf5cbeb",
+    "bytes": 98828
+   },
+   "r2": {
+    "path": "evidence/frc3/classification-typednonce-r2.json",
+    "sha256": "267e55f96624aee391835a2ff771bc2764d6b2dc9b9fbc2da5a19c7d318e4167",
+    "bytes": 98828
+   },
+   "r3": {
+    "path": "evidence/frc3/classification-typednonce-r3.json",
+    "sha256": "106aef36dd6e8a2e1b3ec5170f553e10ef7d5e150f643dec88bf9089b1547dc3",
+    "bytes": 98828
+   }
+  },
+  "determinism": {
+   "repeats": 3,
+   "result": "identical canonical content in all three repeats: same context ids, per-context per-run contexts/errors, run totals and mechanism table. Raw XML differs only in pid/time and the recorded file path; XML <ip> values differ by ASLR.",
+   "canonical_sha256": "c3308bfa2d6c6b78d098841bfdb65b7a167b74a0c0c82e32cd62223643be1945",
+   "method": "classification JSON with inputs_sha256, runs.*.file, top.ip, top.ips and ip_by_run removed"
+  },
+  "delta_vs_lenfix_declass": {
+   "subject": "evidence/frc3/classification-lenfix-declass-r1.json",
+   "subject_sha256": "da71010cb4e973573032f36134a283b520970542d5f818e1a4aaee450492d1b5",
+   "run_totals": {
+    "old": {
+     "sign": {
+      "contexts": 64,
+      "uninit_contexts": 28,
+      "uninit_errors": 212,
+      "errors_total": 248
+     },
+     "control": {
+      "contexts": 65,
+      "uninit_contexts": 29,
+      "uninit_errors": 213,
+      "errors_total": 249
+     },
+     "ex": {
+      "contexts": 42,
+      "uninit_contexts": 8,
+      "uninit_errors": 80,
+      "errors_total": 114
+     }
+    },
+    "new": {
+     "sign": {
+      "contexts": 54,
+      "uninit_contexts": 18,
+      "uninit_errors": 172,
+      "errors_total": 208
+     },
+     "control": {
+      "contexts": 55,
+      "uninit_contexts": 19,
+      "uninit_errors": 173,
+      "errors_total": 209
+     },
+     "ex": {
+      "contexts": 42,
+      "uninit_contexts": 8,
+      "uninit_errors": 80,
+      "errors_total": 114
+     }
+    }
+   },
+   "mechanism_table_old_new": {
+    "MECH-01": {
+     "old": {
+      "context_count": 5,
+      "sign": 136,
+      "control": 136,
+      "ex": 68
+     },
+     "new": {
+      "context_count": 5,
+      "sign": 136,
+      "control": 136,
+      "ex": 68
+     }
+    },
+    "MECH-05": {
+     "old": {
+      "context_count": 6,
+      "sign": 24,
+      "control": 24,
+      "ex": 8
+     },
+     "new": {
+      "context_count": 5,
+      "sign": 20,
+      "control": 20,
+      "ex": 8
+     }
+    },
+    "MECH-06": {
+     "old": {
+      "context_count": 8,
+      "sign": 40,
+      "control": 40,
+      "ex": 0
+     },
+     "new": {
+      "context_count": 1,
+      "sign": 4,
+      "control": 4,
+      "ex": 0
+     }
+    },
+    "MECH-08": {
+     "old": {
+      "context_count": 0,
+      "sign": 0,
+      "control": 0,
+      "ex": 0
+     },
+     "new": {
+      "context_count": 0,
+      "sign": 0,
+      "control": 0,
+      "ex": 0
+     }
+    },
+    "MECH-09": {
+     "old": {
+      "context_count": 1,
+      "sign": 0,
+      "control": 1,
+      "ex": 0
+     },
+     "new": {
+      "context_count": 1,
+      "sign": 0,
+      "control": 1,
+      "ex": 0
+     }
+    },
+    "MECH-10": {
+     "old": {
+      "context_count": 4,
+      "sign": 12,
+      "control": 12,
+      "ex": 4
+     },
+     "new": {
+      "context_count": 4,
+      "sign": 12,
+      "control": 12,
+      "ex": 4
+     }
+    }
+   },
+   "interpretation": "MECH-06 falls from 8 contexts / 40 sign errors to 1 / 4: BN_bn2binpad, bit_len, padded_bytes, BN_bin2bn/mask normalise and the BIGNUM BN_ucmp rejection contexts are gone. The one remaining context is the range acceptance branch on the KDF candidate (the authority's own value < order decision), weighted once per sign. MECH-05 loses the ossl_bn_is_word_fixed_top(k,0) context because no BIGNUM k exists. MECH-01 is unchanged: its five contexts are the public r and s declassification writes, not the nonce. The ex (caller-supplied kinv/r) arm is byte-for-byte unchanged at 8 contexts / 80 errors."
+  },
+  "control_27fc8d10a8e8c6f0": {
+   "control_run_contexts": 1,
+   "control_run_errors": 1,
+   "still_fires_exactly_once": true,
+   "sign_vs_control": "+1 context / +1 error (sign 54/172, control 55/173)"
+  },
+  "equivalence_tests": [
+   "ec::ecdsa_ossl::tests::the_typed_nonce_kdf_matches_the_bignum_kdf (16 cases: d = 1, canonical, n-1, 8-byte; 32/48-byte messages; two streams; byte-identical result and identical RNG draw count)",
+   "ec::ecdsa_ossl::tests::the_typed_nonce_range_draw_matches_the_bignum_draw (64 seeds at a 256-bit 2^255 range; natural >= range rejections; identical value and redraw count)",
+   "ec::ecdsa_ossl::tests::the_typed_nonce_range_check_matches_bn_ucmp (0, 1, n-1, n, n+1, 2^256-1)",
+   "ec::ecdsa_ossl::tests::the_typed_nonce_draws_stop_at_the_authority_bounds (64 KDF candidates, 100 range draws)",
+   "ec::ecdsa_ossl::tests::a_forced_out_of_range_nonce_redraws_within_the_kdf (forced candidate = n -> redrawn inside the KDF, next candidate used, 2 draws; 64 forced rejects exhaust the bound)",
+   "ec::ecdsa_ossl::tests::a_forced_zero_nonce_redraws_the_typed_draw (forced zero -> exactly one caller redraw, next candidate used)",
+   "ec::ecdsa_ossl::tests::the_typed_nonce_signature_matches_the_pre_change_path (typed vs the pre-change generic path on the fixed population and identical streams; typed draw asserted to have run)"
+  ],
+  "demonstrated_mutation": "using k_bytes[0..32] instead of k_bytes[1..33] as the typed KDF candidate makes the_typed_nonce_kdf_matches_the_bignum_kdf FAIL (byte 0 differs: 255 vs 12); restored (file hash re-checked against this manifest).",
+  "gate": {
+   "fmt": "cargo fmt --all -- --check, pass",
+   "clippy": "cargo clippy --all-targets -- -D warnings, pass",
+   "ec": "cargo test --lib -- --test-threads=4 ec:: -> 134 passed / 0 failed / 1 ignored",
+   "full": "cargo test --lib -- --test-threads=4 -> 2633 passed / 0 failed / 56 ignored (floor 2626)"
+  },
+  "obligations_not_discharged": [
+   "Constant-time/timing: no dudect or optimised-code review of the typed draw; the range decision remains a branch on a secret-derived candidate, as it is in the authority.",
+   "MECH-01 residual is unchanged (public r/s declassification writes), and the teardown wipe bound for the key BIGNUM d is unchanged; Design B does not touch generic BIGNUM storage.",
+   "The admitted P-256 path no longer allocates the nonce BIGNUM (nor a BN_bn2binpad length-derived write); allocator-observable behaviour on this path differs from the authority and is recorded, not claimed identical.",
+   "Allocation-failure differential not re-run (NOT_RUN), as in the B1/B2 receipts.",
+   "The remaining MECH-06 context (candidate acceptance) is the authority rejection decision; it is retained, not discharged.",
+   "The generic path for every other curve, non-admitted key, method-provided mul/inverse and non-Mont kernel was left source-unchanged; its evidence is the unchanged ex run and the unmodified functions."
+  ]
  }
 }

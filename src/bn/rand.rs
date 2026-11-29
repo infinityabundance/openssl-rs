@@ -1131,6 +1131,299 @@ pub(crate) unsafe fn ossl_bn_gen_dsa_nonce_fixed_top(
     ret
 }
 
+/// The fixed width of the typed nonce candidate: `BN_num_bytes(order) + 1` for
+/// P-256's 256-bit order, i.e. the `num_k_bytes`
+/// [`ossl_bn_gen_dsa_nonce_fixed_top`] computes from `BN_num_bits(range)`.
+const TYPED_NONCE_K_BYTES: usize = 33;
+
+/// Big-endian `a < b` over equal-width byte strings, with no early exit.
+///
+/// The authority's `BN_ucmp` is value-dependent; the typed draw keeps the same
+/// **decision** but computes the comparison branchlessly so that this conversion
+/// does not add a secret-dependent early return. The accept/redraw branch on the
+/// result is the authority's own rejection condition.
+fn be32_lt(a: &[u8; 32], b: &[u8; 32]) -> bool {
+    let mut borrow: u8 = 0;
+    let mut i = 32;
+    while i > 0 {
+        i -= 1;
+        // `overflowing_sub` is a single borrow-setting subtraction and does not
+        // carry the debug/release overflow check that a signed subtraction would
+        // (that check is itself a conditional on the secret-derived value).
+        let (partial, borrow_a) = a[i].overflowing_sub(b[i]);
+        let (_, borrow_b) = partial.overflowing_sub(borrow);
+        borrow = u8::from(borrow_a) | u8::from(borrow_b);
+    }
+    borrow != 0
+}
+
+/// The typed counterpart of [`ossl_bn_gen_dsa_nonce_fixed_top`] for a 256-bit
+/// scalar domain (the P-256 group order).
+///
+/// `priv_be` is the private scalar's fixed-width serialisation; `range_be` is
+/// the order. The candidate bytes are produced by exactly the authority's
+/// transcript (`SHA512(i ‖ priv_padded ‖ message ‖ random)`, 64 random bytes per
+/// candidate, an output buffer of `BN_num_bytes(range) + 1` bytes with `0xff` in
+/// its top byte, at most 64 candidates), and the accepted value is the low 256
+/// bits of that buffer — the value `BN_bin2bn` followed by
+/// `ossl_bn_mask_bits_fixed_top(out, BN_num_bits(range))` would leave in the
+/// authority.
+///
+/// The only differences from the `BIGNUM` entry are the representation of the
+/// inputs and the absence of the `BIGNUM`: `priv_be` is 32 bytes fixed by the
+/// admitted scalar's domain, and the candidate is compared as bytes against
+/// `range_be`. A candidate `>= range_be` is redrawn, exactly as
+/// `BN_ucmp(out, range) < 0` selects there; a zero candidate **is accepted** (as
+/// it is there) and the caller's own `k == 0` test redraws it.
+///
+/// Returns 1 and writes the accepted 32 bytes to `out`, or 0 on every failure
+/// path the authority has (an RNG/digest failure, or all 64 candidates at or
+/// above the range).
+///
+/// # Safety
+///
+/// `message` must be readable for `message_len` bytes when it is non-NULL;
+/// `ctx` must be NULL or a live `BN_CTX`.
+pub(crate) unsafe fn ossl_bn_gen_dsa_nonce_fixed_top_be32(
+    priv_be: &[u8; 32],
+    range_be: &[u8; 32],
+    message: *const c_uchar,
+    message_len: usize,
+    ctx: *mut BnCtx,
+    out: &mut [u8; 32],
+) -> c_int {
+    use crate::digest::sha2::SHA512_DIGEST_LENGTH;
+    use crate::evp::digest::{
+        EVP_DigestFinal_ex, EVP_DigestInit_ex, EVP_DigestUpdate, EVP_MD_CTX_free, EVP_MD_CTX_new,
+        EVP_MD_fetch, EVP_MD_free, EvpMd, EvpMdCtx,
+    };
+
+    // SAFETY: `EVP_MD_CTX_new` takes no pointers.
+    let mdctx: *mut EvpMdCtx = EVP_MD_CTX_new();
+    let mut random_bytes = [0u8; 64];
+    let mut digest = [0u8; SHA512_DIGEST_LENGTH as usize];
+    // The authority's 96-byte `private_bytes`: `BN_bn2binpad(priv, ..., 96)` for
+    // an admitted P-256 scalar writes the same 32 big-endian bytes at the end of
+    // the buffer, with 64 leading zeros.
+    let mut private_bytes = [0u8; 96];
+    private_bytes[64..].copy_from_slice(priv_be);
+    let mut md: *mut EvpMd = core::ptr::null_mut();
+    // SAFETY: `ctx` is null or live; the accessor reads the field `BN_CTX_new_ex` stored.
+    let libctx = unsafe { crate::bn::ctx::ossl_bn_get_libctx(ctx) };
+
+    let ret = (|| -> c_int {
+        if mdctx.is_null() {
+            return 0;
+        }
+        // SAFETY: `libctx` is NULL or live, the name is NUL-terminated and the
+        // property query is NULL as the authority passes it.
+        md = unsafe { EVP_MD_fetch(libctx, c"SHA512".as_ptr(), core::ptr::null()) };
+        if md.is_null() {
+            // SAFETY: a compile-time-constant site.
+            unsafe { raise_site(&BN_RAND_338) };
+            return 0;
+        }
+        // The key buffer is owned by the handle, whose `Drop` is the authority's
+        // own clearing free. Its width is the fixed 33 bytes the authority
+        // derives from a 256-bit range.
+        let Some(k_bytes) = OwnedBuf::new(TYPED_NONCE_K_BYTES) else {
+            return 0;
+        };
+        let k_ptr = k_bytes.as_ptr();
+        // SAFETY: `k_bytes` owns 33 writable bytes.
+        unsafe { *k_ptr = 0xff };
+
+        for _n in 0..64 {
+            let mut i: u8 = 0;
+            let mut done: usize = 1;
+
+            while done < TYPED_NONCE_K_BYTES {
+                // SAFETY: `libctx` is NULL or live, `random_bytes` is a local of
+                // the length passed, and the strength is the authority's zero.
+                if unsafe {
+                    RAND_priv_bytes_ex(libctx, random_bytes.as_mut_ptr(), random_bytes.len(), 0)
+                } <= 0
+                {
+                    return 0;
+                }
+                // SAFETY: `mdctx` and `md` are live, and each buffer's length is
+                // the `count` passed.
+                let ok = unsafe {
+                    EVP_DigestInit_ex(mdctx, md, core::ptr::null_mut()) != 0
+                        && EVP_DigestUpdate(
+                            mdctx,
+                            core::ptr::addr_of!(i).cast(),
+                            core::mem::size_of::<u8>(),
+                        ) != 0
+                        && EVP_DigestUpdate(
+                            mdctx,
+                            private_bytes.as_ptr().cast(),
+                            private_bytes.len(),
+                        ) != 0
+                        && (message.is_null()
+                            || EVP_DigestUpdate(mdctx, message.cast(), message_len) != 0)
+                        && EVP_DigestUpdate(mdctx, random_bytes.as_ptr().cast(), random_bytes.len())
+                            != 0
+                        && EVP_DigestFinal_ex(mdctx, digest.as_mut_ptr(), core::ptr::null_mut())
+                            != 0
+                };
+                if !ok {
+                    return 0;
+                }
+                let mut todo = TYPED_NONCE_K_BYTES - done;
+                if todo > SHA512_DIGEST_LENGTH as usize {
+                    todo = SHA512_DIGEST_LENGTH as usize;
+                }
+                // SAFETY: `k_bytes` owns 33 bytes and `done + todo <= 33`;
+                // `digest` holds `todo <= 64` written bytes.
+                unsafe { core::ptr::copy_nonoverlapping(digest.as_ptr(), k_ptr.add(done), todo) };
+                done += todo;
+                i = i.wrapping_add(1);
+            }
+
+            // `ossl_bn_mask_bits_fixed_top(out, BN_num_bits(range))` clears the
+            // `0xff` top byte (bit 256) and every bit above it, so the value the
+            // authority compares with `BN_ucmp` is `k_bytes[1..33]`.
+            // SAFETY: `k_bytes` owns 33 initialised bytes.
+            let mut candidate = [0u8; 32];
+            // SAFETY: `k_ptr` points at 33 initialised bytes owned by `k_bytes` and
+            // `candidate` is a live local of 32 bytes; the ranges do not overlap.
+            unsafe { core::ptr::copy_nonoverlapping(k_ptr.add(1), candidate.as_mut_ptr(), 32) };
+            #[cfg(test)]
+            if let Some(forced) = typed_nonce_test_force::take() {
+                // Test-only: replace the *value* of this candidate while keeping
+                // the RNG/digest work and the loop position unchanged.
+                candidate = forced;
+            }
+            let accepted = be32_lt(&candidate, range_be);
+            if accepted {
+                out.copy_from_slice(&candidate);
+                // SAFETY: `candidate` is a live local of 32 bytes.
+                unsafe {
+                    OPENSSL_cleanse(candidate.as_mut_ptr().cast(), candidate.len());
+                }
+                return 1;
+            }
+            // The candidate is secret-derived on either path.
+            // SAFETY: `candidate` is a live local of 32 bytes.
+            unsafe {
+                OPENSSL_cleanse(candidate.as_mut_ptr().cast(), candidate.len());
+            }
+        }
+        /* Failed to generate anything */
+        // SAFETY: a compile-time-constant site.
+        unsafe { raise_site(&BN_RAND_385) };
+        0
+    })();
+
+    // SAFETY: every argument is NULL or this call's own; the buffers are locals.
+    unsafe {
+        EVP_MD_CTX_free(mdctx);
+        EVP_MD_free(md);
+        OPENSSL_cleanse(digest.as_mut_ptr().cast(), digest.len());
+        OPENSSL_cleanse(random_bytes.as_mut_ptr().cast(), random_bytes.len());
+        OPENSSL_cleanse(private_bytes.as_mut_ptr().cast(), private_bytes.len());
+    }
+    ret
+}
+
+/// The typed counterpart of [`ossl_bn_priv_rand_range_fixed_top`] for a 256-bit
+/// range (the P-256 group order).
+///
+/// For a 256-bit range the authority draws with `bnrand(PRIVATE, r, 257,
+/// BN_RAND_TOP_ONE, BN_RAND_BOTTOM_ANY, ...)`, masks the value to 256 bits and
+/// rejects `value >= range`. The masked value is exactly the low 32 bytes of the
+/// 33-byte draw. The draw count (100, with the decrement checked **before** the
+/// comparison, as in the authority) and the rejection are preserved.
+///
+/// Returns 1 and writes the accepted 32 bytes to `out`, or 0.
+///
+/// # Safety
+///
+/// `ctx` must be NULL or a live `BN_CTX`.
+pub(crate) unsafe fn ossl_bn_priv_rand_range_fixed_top_be32(
+    range_be: &[u8; 32],
+    strength: c_uint,
+    ctx: *mut BnCtx,
+    out: &mut [u8; 32],
+) -> c_int {
+    // SAFETY: `ctx` is null or live; the accessor reads the stored field.
+    let libctx = unsafe { crate::bn::ctx::ossl_bn_get_libctx(ctx) };
+    let mut count = 100;
+    loop {
+        // `bnrand(Private, r, 257, BN_RAND_TOP_ONE, BN_RAND_BOTTOM_ANY, ...)`
+        // allocates and fills a 33-byte buffer. Its high byte carries bit 256 and
+        // is cleared by `ossl_bn_mask_bits_fixed_top(r, 256)`, and `TOP_ONE`
+        // sets only that discarded bit, so the admitted value is the low 32
+        // bytes.
+        let Some(mut buf) = OwnedBuf::new(TYPED_NONCE_K_BYTES) else {
+            return 0;
+        };
+        let slice = buf.as_mut_slice();
+        // SAFETY: `libctx` is NULL or live, `slice` is writable for 33 bytes and
+        // the strength is the caller's.
+        if unsafe {
+            RAND_priv_bytes_ex(
+                libctx,
+                slice.as_mut_ptr().cast::<c_uchar>(),
+                slice.len(),
+                strength,
+            )
+        } <= 0
+        {
+            return 0;
+        }
+        count -= 1;
+        if count == 0 {
+            // SAFETY: a compile-time-constant site.
+            unsafe { raise_site(&BN_RAND_271) };
+            return 0;
+        }
+        // SAFETY: `buf` owns 33 initialised bytes; the low 32 are the masked value.
+        let candidate: &[u8; 32] = unsafe { &*(slice.as_ptr().add(1).cast::<[u8; 32]>()) };
+        if be32_lt(candidate, range_be) {
+            out.copy_from_slice(candidate);
+            return 1;
+        }
+    }
+}
+
+/// Test-only injection of a nonce candidate value.
+///
+/// The value of the next KDF/range candidate is replaced while its RNG and
+/// digest work is still performed, so a test can force a `>= order` candidate
+/// (or zero) that is unreachable by chance. Never compiled into production.
+#[cfg(test)]
+pub(crate) mod typed_nonce_test_force {
+    use core::cell::RefCell;
+
+    std::thread_local! {
+        static FORCED: RefCell<Vec<[u8; 32]>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// Queue one candidate value for the next draw.
+    pub(crate) fn push(bytes: [u8; 32]) {
+        FORCED.with(|q| q.borrow_mut().push(bytes));
+    }
+
+    /// Take the next forced candidate, if any.
+    pub(crate) fn take() -> Option<[u8; 32]> {
+        FORCED.with(|q| {
+            let mut q = q.borrow_mut();
+            if q.is_empty() {
+                None
+            } else {
+                Some(q.remove(0))
+            }
+        })
+    }
+
+    /// Drop every queued candidate.
+    pub(crate) fn clear() {
+        FORCED.with(|q| q.borrow_mut().clear());
+    }
+}
+
 /// `int BN_generate_dsa_nonce(BIGNUM *out, const BIGNUM *range, const BIGNUM *priv,`
 /// `const unsigned char *message, size_t message_len, BN_CTX *ctx)` —
 /// `crypto/bn/bn_rand.c:397-412`, declared in `include/openssl/bn.h:556-558`.

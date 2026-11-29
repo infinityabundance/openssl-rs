@@ -52,10 +52,11 @@
 //! scalar uses `k - n` (`k < 2n` in this domain), so the result is the ladder's
 //! point in both cases without any conditional transfer on the secret.
 
-use core::ffi::c_int;
+use core::ffi::{c_int, c_uchar, c_uint};
 use std::sync::OnceLock;
 
 use crate::bn::bignum::BigNum;
+use crate::bn::ctx::BnCtx;
 use crate::ec::smpl::{
     declassify_coordinate, ec_method_field_is_plain, ossl_ec_GFp_simple_ladder_step,
     store_coordinate,
@@ -589,6 +590,17 @@ pub(crate) mod probe {
         // Whether the typed slot was `None` at the start of each sign attempt.
         // The per-attempt scope is the clearing; a hoisted slot must be caught.
         static SLOT_START: RefCell<Vec<bool>> = const { RefCell::new(Vec::new()) };
+        // One typed nonce draw (a KDF or range draw). A redraw must produce a
+        // second one; the rejection tests count this.
+        static TYPED_DRAW: Cell<u64> = const { Cell::new(0) };
+        // One-shot, test-only seam: the next accepted typed nonce is replaced by
+        // zero, so the caller's `k == 0` redraw is observable even though a real
+        // zero draw is unreachable.
+        static FORCE_NONCE_ZERO: Cell<bool> = const { Cell::new(false) };
+        // Test-only control that makes the whole typed path unreachable, so a
+        // test can compare against the pre-change generic sequence in the same
+        // build.
+        static TYPED_DISABLED: Cell<bool> = const { Cell::new(false) };
     }
 
     pub(super) fn record() {
@@ -675,6 +687,33 @@ pub(crate) mod probe {
 
     pub(crate) fn slot_states() -> Vec<bool> {
         SLOT_START.with(|v| v.borrow().clone())
+    }
+
+    pub(crate) fn record_typed_draw() {
+        TYPED_DRAW.with(|c| c.set(c.get() + 1));
+    }
+
+    pub(crate) fn typed_draw_count() -> u64 {
+        TYPED_DRAW.with(|c| c.get())
+    }
+
+    /// Arm the one-shot forced zero nonce.
+    pub(crate) fn arm_forced_nonce_zero() {
+        FORCE_NONCE_ZERO.with(|c| c.set(true));
+    }
+
+    /// Consume the one-shot forced zero nonce; true exactly once after arming.
+    pub(crate) fn take_forced_nonce_zero() -> bool {
+        FORCE_NONCE_ZERO.with(|c| c.replace(false))
+    }
+
+    /// Disable (`true`) or restore (`false`) the typed path for this thread.
+    pub(crate) fn set_typed_disabled(disabled: bool) {
+        TYPED_DISABLED.with(|c| c.set(disabled));
+    }
+
+    pub(crate) fn typed_disabled() -> bool {
+        TYPED_DISABLED.with(|c| c.get())
     }
 }
 
@@ -954,6 +993,12 @@ pub(crate) struct TypedNonce {
 }
 
 impl TypedNonce {
+    /// A nonce whose `k` and `r` were both produced in the typed domain, with no
+    /// intervening `BIGNUM` (Design B step 3).
+    pub(crate) fn new(k: P256Scalar, r: P256Scalar) -> Self {
+        Self { k, r: Some(r) }
+    }
+
     /// `r = x(k·G) mod n`, the published first signature component, when the
     /// typed comb was admitted for this nonce.
     pub(crate) fn r(&self) -> Option<&P256Scalar> {
@@ -968,11 +1013,13 @@ impl TypedNonce {
     }
 
     /// Finish the hand-off: the typed inverse of the same accepted nonce, joined
-    /// with the typed `r` (when one was computed).
-    pub(crate) fn into_setup(self) -> TypedSetup {
+    /// with the typed `r` (when one was computed) and, on the fully typed path,
+    /// the typed private scalar the nonce KDF consumed (Design B step 3).
+    pub(crate) fn into_setup(self, typed_d: Option<P256Scalar>) -> TypedSetup {
         TypedSetup {
             r: self.r,
             kinv: self.k.invert(),
+            typed_d,
         }
     }
 }
@@ -980,11 +1027,15 @@ impl TypedNonce {
 /// The completed typed hand-off from `ecdsa_sign_setup` to
 /// `ossl_ecdsa_simple_sign_sig`.
 ///
-/// Both members are [`P256Scalar`]s and wipe on `Drop`. `r` is the published
-/// component; `kinv` is secret and never becomes a `BIGNUM` on this path.
+/// Every member is a [`P256Scalar`] and wipes on `Drop`. `r` is the published
+/// component; `kinv` is secret and never becomes a `BIGNUM` on this path;
+/// `typed_d` is present only when the nonce was drawn on the fully typed path,
+/// where it is the same per-signature private scalar the KDF consumed, so the
+/// signing arm reuses that one adoption instead of reading `d` again.
 pub(crate) struct TypedSetup {
     r: Option<P256Scalar>,
     kinv: P256Scalar,
+    typed_d: Option<P256Scalar>,
 }
 
 impl TypedSetup {
@@ -994,6 +1045,13 @@ impl TypedSetup {
 
     pub(crate) fn kinv(&self) -> &P256Scalar {
         &self.kinv
+    }
+
+    /// The private scalar adopted for the nonce KDF, when the fully typed nonce
+    /// path ran. It is valid for this one signature only; it is not a cache in
+    /// `EcKey` and cannot go stale.
+    pub(crate) fn typed_d(&self) -> Option<&P256Scalar> {
+        self.typed_d.as_ref()
     }
 }
 
@@ -1066,7 +1124,7 @@ pub(crate) unsafe fn adopt_typed_nonce(
 /// infinity. `k ≡ 0 (mod n)` is excluded by the caller's non-zero nonce, so the
 /// infinity case is unreachable; returning `None` keeps the generic sequence's
 /// own answer rather than inventing a coordinate.
-fn typed_base_mul_x(scalar: &P256Scalar) -> Option<P256Scalar> {
+pub(crate) fn typed_base_mul_x(scalar: &P256Scalar) -> Option<P256Scalar> {
     let SelectedFieldKernel::Mont(kernel) = select_field_kernel() else {
         return None;
     };
@@ -1144,6 +1202,145 @@ unsafe fn import_scalar(bn: *const BigNum) -> Option<P256Scalar> {
 ///
 /// `group` is a live group; `s_out` is a live, uniquely-owned `BIGNUM`; `r`, `d`,
 /// `kinv` and `m` are live `BIGNUM`s. `s_out` may alias none of the operands.
+/// True when the fully typed nonce path is admissible for `group`.
+///
+/// This is [`admits`] plus the conditions under which the typed comb, the typed
+/// inverse and the typed signing arm are all taken: no method-provided `mul`
+/// (which `EC_POINT_mul` would use instead of the comb), no method-provided
+/// `field_inverse_mod_ord` (which must keep precedence), a Montgomery context,
+/// and the Montgomery field kernel. If any condition fails, the caller keeps the
+/// pre-change `BIGNUM` nonce draw and its generic sequence unchanged.
+///
+/// # Safety
+///
+/// `group` is NULL or a live `EC_GROUP`.
+pub(crate) unsafe fn typed_nonce_admits(group: *const EcGroup) -> bool {
+    // SAFETY: the caller guarantees `group` is NULL or live; `admits` re-checks
+    // every member read below.
+    unsafe {
+        if !admits(group) {
+            return false;
+        }
+        let group = &*group;
+        if (*group.meth).mul.is_some()
+            || (*group.meth).field_inverse_mod_ord.is_some()
+            || group.mont_data.is_null()
+        {
+            return false;
+        }
+        matches!(select_field_kernel(), SelectedFieldKernel::Mont(_))
+    }
+}
+
+/// Adopt the private scalar as a typed order element, for the nonce KDF's
+/// fixed-width private-key input.
+///
+/// **Precondition:** the caller has established [`adopts_scalar`] — a
+/// non-negative magnitude of at most [`LIMBS`] limbs that is numerically below
+/// the order. Under that condition the reduction
+/// [`P256Scalar::from_canonical_reduced`] performs is the identity, so the value
+/// is preserved exactly. On the fully typed nonce path this one adoption is also
+/// handed to the signing arm (through [`TypedSetup::typed_d`]), which is why it
+/// must not be repeated there.
+///
+/// The returned value is a [`P256Scalar`] with a volatile wipe and no length
+/// field.
+///
+/// # Safety
+///
+/// `bn` is NULL or a live `BIGNUM` that is not mutably aliased for the call, and
+/// the caller has established [`adopts_scalar`] for it.
+pub(crate) unsafe fn admit_private_scalar(bn: *const BigNum) -> Option<P256Scalar> {
+    // SAFETY: the caller guarantees `bn` is NULL or live and has established the
+    // admitted shape and canonical range.
+    unsafe { import_scalar(bn) }
+}
+
+/// Draw the signing nonce directly into a [`P256Scalar`] on the admitted P-256
+/// path, with no `BIGNUM` `k` at any point.
+///
+/// The candidate bytes come from the typed counterparts of the authority's two
+/// draws:
+///
+/// * `message != NULL`, `nonce_type == 0` — the DSA-style nonce KDF
+///   (`SHA512(i ‖ d_padded ‖ message ‖ random)` with the `value < order`
+///   rejection), fed the private scalar's fixed 32-byte encoding instead of a
+///   length-dependent `BN_bn2binpad`;
+/// * `message == NULL` — the range draw, with the authority's `100`-draw bound;
+/// * `message != NULL`, `nonce_type == 1` — D333's recorded reduction, which
+///   answers 0 (reported by the caller at `ECDSA_OSSL_214`).
+///
+/// The rejection is performed on the typed value with the same `value < order`
+/// predicate; a zero candidate is returned as a zero scalar, exactly as the
+/// authority's draws accept it, and the caller's own `k == 0` test redraws.
+/// `None` is the authority's generation failure.
+///
+/// # Safety
+///
+/// `message` is NULL or readable for `message_len` bytes; `ctx` is NULL or a
+/// live `BN_CTX`.
+pub(crate) unsafe fn draw_typed_nonce(
+    d: &P256Scalar,
+    message: *const c_uchar,
+    message_len: usize,
+    nonce_type: c_uint,
+    ctx: *mut BnCtx,
+) -> Option<P256Scalar> {
+    use crate::bn::rand::{
+        ossl_bn_gen_dsa_nonce_fixed_top_be32, ossl_bn_priv_rand_range_fixed_top_be32,
+    };
+
+    #[cfg(test)]
+    probe::record_typed_draw();
+
+    // `to_be_bytes` returns an owner that wipes the ordinary copy on drop.
+    let d_bytes = d.to_be_bytes();
+    let range = crate::ec::p256::order_be_bytes();
+    let mut candidate = [0u8; 32];
+    // SAFETY: `message` is NULL or readable for `message_len` bytes per the
+    // caller's contract; `ctx` is NULL or live. `candidate` is this frame's own.
+    let ok = unsafe {
+        if message.is_null() {
+            ossl_bn_priv_rand_range_fixed_top_be32(&range, 0, ctx, &mut candidate)
+        } else if nonce_type == 1 {
+            0
+        } else {
+            ossl_bn_gen_dsa_nonce_fixed_top_be32(
+                d_bytes.as_bytes(),
+                &range,
+                message,
+                message_len,
+                ctx,
+                &mut candidate,
+            )
+        }
+    };
+    let result = if ok == 1 {
+        // The draw rejected every candidate `>= range`, so the value is below the
+        // order; re-checking it here would branch on the same secret-derived
+        // candidate a second time.
+        Some(P256Scalar::from_be_bytes_admitted(&candidate))
+    } else {
+        None
+    };
+    #[cfg(test)]
+    if result.is_some() {
+        // One nonce entered the typed pipeline; a redraw records a second.
+        probe::record_typed_nonce();
+    }
+    // The candidate is secret nonce material; cleanse it on every path.
+    // SAFETY: `candidate` is a live local of 32 bytes.
+    unsafe { crate::runtime::mem::OPENSSL_cleanse(candidate.as_mut_ptr().cast(), candidate.len()) };
+
+    #[cfg(test)]
+    if result.is_some() && probe::take_forced_nonce_zero() {
+        // The real draw happened, so the RNG draw count is the authority's; the
+        // accepted value is replaced by zero so the caller's redraw is observed.
+        return Some(P256Scalar::zero());
+    }
+    result
+}
+
 pub(crate) unsafe fn try_sign_scalar(
     group: *const EcGroup,
     s_out: *mut BigNum,
@@ -1234,10 +1431,13 @@ pub(crate) unsafe fn try_sign_scalar_with_typed_inverse(
 
 /// The fully typed signing entry: `r` and `k⁻¹` are already [`P256Scalar`]s.
 ///
-/// Design B step 2. `r` was computed as `x(k·G) mod n` by the typed comb and
-/// published by the setup, so it is not staged back from a `BIGNUM`; only `d`
-/// and `m` keep the `import_scalar` adoption boundary. The sequence and the
-/// single declassification of `s` are [`sign_adopted`]'s, unchanged.
+/// Design B steps 2–3. `r` was computed as `x(k·G) mod n` by the typed comb and
+/// published by the setup, so it is not staged back from a `BIGNUM`. When the
+/// nonce was drawn on the fully typed path, `typed_d` is the same per-signature
+/// private scalar the KDF consumed, so `d` is not read again; otherwise (the
+/// mixed step-1/2 arm) `d` keeps its `import_scalar` boundary. `m` always does.
+/// The sequence and the single declassification of `s` are [`sign_adopted`]'s,
+/// unchanged.
 ///
 /// `None` means the call is not admitted — a group, generator, curve or method
 /// [`admits`] refuses, a missing Montgomery context, or a non-adoptable `d`/`m` —
@@ -1248,7 +1448,8 @@ pub(crate) unsafe fn try_sign_scalar_with_typed_inverse(
 ///
 /// `group` is a live group; `s_out` is a live, uniquely-owned `BIGNUM`; `d` and
 /// `m` are live `BIGNUM`s; `r` is the typed `x(k·G) mod n` for this signature and
-/// `kinv` its typed inverse. `s_out` may alias none of the operands.
+/// `kinv` its typed inverse. `typed_d`, when present, is the typed private scalar
+/// adopted for this same signature. `s_out` may alias none of the operands.
 pub(crate) unsafe fn try_sign_scalar_typed(
     group: *const EcGroup,
     s_out: *mut BigNum,
@@ -1256,6 +1457,7 @@ pub(crate) unsafe fn try_sign_scalar_typed(
     d: *const BigNum,
     kinv: &P256Scalar,
     m: *const BigNum,
+    typed_d: Option<&P256Scalar>,
 ) -> Option<c_int> {
     // SAFETY: the caller's contract covers every pointer; `admits` re-checks the
     // group identity and each read below is of a live member.
@@ -1270,10 +1472,17 @@ pub(crate) unsafe fn try_sign_scalar_typed(
             return None;
         }
 
-        let d_s = import_scalar(d)?;
-        let m_s = import_scalar(m)?;
-
-        sign_adopted(s_out, r, &d_s, kinv, &m_s)
+        match typed_d {
+            Some(d_s) => {
+                let m_s = import_scalar(m)?;
+                sign_adopted(s_out, r, d_s, kinv, &m_s)
+            }
+            None => {
+                let d_s = import_scalar(d)?;
+                let m_s = import_scalar(m)?;
+                sign_adopted(s_out, r, &d_s, kinv, &m_s)
+            }
+        }
     }
 }
 

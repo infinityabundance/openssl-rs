@@ -934,6 +934,10 @@ pub(crate) mod deterministic_test_source {
 
     std::thread_local! {
         static STREAM: Cell<Option<u64>> = const { Cell::new(None) };
+        // Number of `fill` calls served by the armed stream. Test-only evidence
+        // that a redraw consumed the same number of RNG requests as the
+        // authority's draw.
+        static DRAWS: Cell<u64> = const { Cell::new(0) };
     }
 
     /// Arms the current thread with a fixed stream. The returned guard restores the
@@ -965,9 +969,20 @@ pub(crate) mod deterministic_test_source {
                     *b = state as u8;
                 }
                 s.set(Some(state));
+                DRAWS.with(|d| d.set(d.get() + 1));
                 true
             }
         })
+    }
+
+    /// The number of armed-stream fills since the last [`reset_draws`].
+    pub(crate) fn draws() -> u64 {
+        DRAWS.with(|d| d.get())
+    }
+
+    /// Reset the armed-stream fill counter.
+    pub(crate) fn reset_draws() {
+        DRAWS.with(|d| d.set(0));
     }
 
     /// Restores the stream state that was current when the guard was created.
