@@ -204,6 +204,14 @@ declassification); the length is public metadata, not a secret. This is not a ne
 secret-dependent branch, index or length, and no attempt is made to relabel these
 contexts as `no`/`undetermined` to make a count fall.
 
+**Follow-up (§10).** That predicted cause was then tested directly rather than
+left as an inference. The harness's declassification now also marks the published
+components' `Vec` header — including the length word — and the three runs were
+re-measured against a rebuilt harness. All 41 contexts that disappear are
+verify-side, no sign-side context changes, and the control canary still fires
+exactly once (§10.5). The increase was therefore the instrument reporting a
+tainted *public* length, not a new secret-dependent path in verify.
+
 **Control status.** The control-only signature `27fc8d10a8e8c6f0`
 (`ctgrind_ecdsa_sign_taints_nonce_and_key`, deliberate branch on a marked key
 limb) still fires exactly once: 1 context / 4 errors, in both baseline and B2.
@@ -303,6 +311,167 @@ assertion; writing `k⁻¹` as a `BIGNUM` fails `kinv_bn.is_null()`; admitting a
   the change and its tests.
 * **Shipped DSO:** nothing here is evidence about `libcrypto.so.3`; the subject
   is a debug test binary.
-* **Manifest identity:** `source_commit` names `42118303`, but the measured
-  candidate is that commit plus this uncommitted diff; the orchestrator must bind
-  the landing commit and, if the diff changes before landing, re-measure (§22).
+* **Manifest identity:** the diff this receipt describes is now `3f9e4da7`;
+  `raw/MANIFEST.json`'s `subject.source_commit` was rebound from the parent
+  `42118303` to `3f9e4da7` (the measured binary `4201c28d…` is unchanged), and
+  `evidence/frc/PACKAGE.json` was regenerated with `frc_package.py --write`
+  (`--check` exits 0). The §10 follow-up is a **separate** candidate (binary
+  `6d7be78c…`, source `3f9e4da7` plus the test-only harness diff) and is recorded
+  as such in the manifest, not folded into this subject (§22).
+
+## 10. Follow-up — `DECLASSIFICATION_BOUNDARY` for the published representation
+
+**Classification tag (AGENTS.md §12): `DECLASSIFICATION_BOUNDARY`.** The
+category that crosses the boundary is `PUBLIC_DATA`. After a completed sign,
+`r` and `s` are the signature components returned to the caller; their
+*representation* — the `Vec` length word and limb storage a `BN_num_bits` or
+serialisation reader observes — is public metadata of a public value. This
+section documents a **test-harness-only** change: no production code path is
+altered, and no constant-time or timing claim is made (§8/§11).
+
+### 10.1 What the harness declassified before this change
+
+The plumbing is entirely in `src/ec/ecdsa_ossl.rs`'s test module:
+
+* `valgrind_make_mem_undefined` / `valgrind_make_mem_defined` are the amd64
+  valgrind client requests `0x4D43_0001` / `0x4D43_0002`, encoded as `valgrind.h`'s
+  preamble plus `xchg rbx, rbx`, which valgrind replaces during translation.
+  Outside valgrind they are register rotations.
+* `taint_magnitude(b)` marks `(*b).d`'s initialised limbs (`d.len() * 8` bytes)
+  *undefined*. It is applied to the private scalar and, in the `ex` case, to the
+  caller-supplied nonce inverse.
+* `declare_signature_public(sig)` marks, for each of `(*sig).r` and `(*sig).s`,
+  **only the limb storage** (`d.as_ptr()`, `d.len() * 8` bytes) *defined*. It did
+  **not** mark the `Vec` header that lives inline in the boxed `BigNum`
+  (`struct BigNum { d: Vec<Limb>, neg: c_int, flags: c_int }`, `Limb = u64`).
+
+The consequence is exactly the one §6.1 describes: `store_coordinate`'s
+`normalise_branchless` computes the retained length by arithmetic over the
+just-published limbs and installs it with `Vec::set_len`, so the `Vec` **length
+word** is data-flow-tainted even though the limbs are declassified. Verify then
+reads that length in `reserve`/`grow_exact`/`checked_add`/`Range::next_back`.
+
+### 10.2 What was extended
+
+`declare_signature_public` now additionally marks each component's `Vec` header
+at `&(*b).d` for `core::mem::size_of_val` (24 bytes: pointer, capacity, length),
+and then the initialised limb storage as before. `neg` and `flags` are left
+untouched. The function still iterates only `[(*sig).r, (*sig).s]`; it acquires no
+other pointer and takes no other path.
+
+### 10.3 Narrowness proof
+
+1. **Structural.** The only objects the function can reach are the two component
+   pointers stored in the returned `EcdsaSig`. `d`, `k`, `k⁻¹`, the
+   nonce-derivation buffers and every typed intermediate are not reachable from
+   that object.
+2. **Asserted in the harness, before the declassification is applied.**
+   * `ctgrind_ecdsa_sign_taints_nonce_and_key`: `!core::ptr::eq(r, priv_key)`,
+     `!core::ptr::eq(s, priv_key)`, and `!core::ptr::eq(r, s)`, where `priv_key`
+     is the object `EC_KEY_get0_private_key` returns.
+   * `ctgrind_ecdsa_sign_ex_taints_nonce_inverse`: in addition to the private
+     key, both components are asserted distinct (`core::ptr::eq`) from the live
+     caller-supplied `kinv` and `rp` objects.
+   If a published component aliased a secret, the case fails rather than
+   declassifying it silently.
+3. **Fields.** The added bytes are the published `Vec`'s pointer, capacity and
+   length. The pointer and capacity are allocation metadata (already defined);
+   the length is the public representation length. No secret value is added to
+   the defined set.
+
+### 10.4 Re-measurement and identity
+
+| item | value |
+|---|---|
+| source | `3f9e4da7287b24756d71e22be7b65d60aacae7c5` **plus** the test-only working-tree diff to `src/ec/ecdsa_ossl.rs` (orchestrator binds the landing commit; production code unchanged) |
+| subject binary | `target/debug/deps/openssl_rs-5db681622f212b68`, sha256 `6d7be78c5375aec6b15138ee1c6a863946536889f3921629310cf8d8e05a23a8`, 120 020 728 bytes |
+| debug identity | unchanged (rustc 1.98.1 / cargo 1.98.1 / valgrind 3.19.0) |
+| venue | `docker/openssl-rs-court-t12declass-tools` (tools image, cap 4 GiB); build/test in `openssl-rs-court` (cap 4 GiB) |
+| memory gate | host `available` = 22 GiB (< §6.1 floor); proceeded under **§24.4**: `cap = min(4g, 22 − 8 = 14g) = 4g`, above the 2 GiB floor |
+
+All three runs used `--error-limit=no --track-origins=yes --num-callers=40
+--xml=yes`, on the exact binary above; each exited 99 (errors were found, as a
+taint harness must).
+
+### 10.5 Taint delta (all mechanisms)
+
+Per mechanism, `frc3_classify.py`, `context_count` / weighted errors
+(sign, control, ex). `classification-designB2.json` → `classification-declass.json`:
+
+| mechanism | B2 ctx / err | declass ctx / err | delta |
+|---|---:|---:|---|
+| MECH-01 variable-length BIGNUM storage | 5 / 34,34,17 | 5 / 34,34,17 | unchanged |
+| MECH-02 generic division/reduction | 1 / 2,2,0 | absent | **−1 ctx / −2 sign** |
+| MECH-04 generic multiplication | 16 / 29,29,0 | absent | **−16 ctx / −29 sign** |
+| MECH-05 comparison/predicates | 16 / 38,38,13 | 6 / 6,6,2 | **−10 ctx / −32 sign / −11 ex** |
+| MECH-06 nonce KDF | 8 / 10,10,0 | 8 / 10,10,0 | unchanged |
+| MECH-08 typed kernel internals | 0 / 0,0,0 | 0 / 0,0,0 | unchanged |
+| MECH-09 test control/declassification | 3 / 2,6,1 | 3 / 2,6,1 | unchanged |
+| MECH-10 unattributed | 18 / 16,16,14 | 4 / 3,3,1 | **−14 ctx / −13 sign / −13 ex** |
+
+Run totals:
+
+| run | uninit ctx (B2 → declass) | uninit errs (B2 → declass) |
+|---|---:|---:|
+| sign | 75 → **29** | 131 → **55** |
+| control | 76 → **30** | 135 → **59** |
+| ex | 32 → **9** | 45 → **21** |
+
+**The prediction held, and the result is stronger than the minimum it asked for.**
+Of the 41 contexts present in B2 and absent here, **all 41 have
+`ossl_ecdsa_simple_verify_sig` in their function stack and 0 have not**; **0 new
+contexts appear**. The removed set is `{MECH-02: 1, MECH-04: 16, MECH-05: 10,
+MECH-10: 14}`, so every removed context is verify-only and every sign-side
+mechanism (MECH-01, MECH-06, MECH-09, and the remaining 6 MECH-05 / 4 MECH-10
+contexts) is byte-identical to B2. The verify side goes to **zero** contexts, not
+merely back to the baseline figure: at B2 both `r` and `s` published a
+branchless-derived length (`s` from step 1, `r` from B2), so *all* of verify's
+allocations and comparisons were being driven by a tainted public length. Nothing
+disappears from the signing interior, so the extension did not silence secret
+taint.
+
+`symbol_resolution_mismatches` fell from 10 to 2; both remaining are std-lib
+inline frames (`next<u64>` vs the enclosing `is_zero` closure) and do not touch
+crate-frame attribution.
+
+### 10.6 Control status
+
+The deliberate control (`CTGRIND_CONTROL=1`, canary `27fc8d10a8e8c6f0`) still
+fires **exactly once**: 1 context / 4 errors, and it is still the only
+control-only signature. Sign and control differ by exactly +1 context / +4
+errors in both B2 (75/131 vs 76/135) and this run (29/55 vs 30/59), so the
+detector is live and the reduction removed real verify contexts rather than
+silencing the instrument. The control branches on a marked key limb before the
+sign and is independent of the signature declassification.
+
+### 10.7 Gate (court, cap 4 GiB, §24.4)
+
+| command | result |
+|---|---|
+| `cargo fmt --all -- --check` | pass, no output |
+| `cargo clippy --all-targets -- -D warnings` | pass |
+| `cargo test --lib -- --test-threads=4 ec::` | **126 passed; 0 failed; 1 ignored** |
+| `cargo test --lib -- --test-threads=4` | **2623 passed; 0 failed; 56 ignored** |
+| `forensics/tools/frc_package.py --check` | exit 0 |
+
+Durable inputs: `evidence/frc3/raw/t12_sign-declass.xml` (`92ff8b7d…`),
+`t12_control-declass.xml` (`2ac0ed85…`), `t12_ex-declass.xml` (`9eaec064…`);
+classification `evidence/frc3/classification-declass.json` (`8c74bf6f…`).
+`raw/MANIFEST.json` records the follow-up binary `6d7be78c…` and lists the three
+files; `evidence/frc/PACKAGE.json` was regenerated after all of the above.
+
+### 10.8 Undetermined / not claimed
+
+* The exact first instruction consuming the tainted length is still not isolated
+  (no DWARF). The identification rests on the stack evidence: 41/41 removed
+  contexts are verify-side, 0 sign-side contexts change, and the run is
+  deterministic (repeat runs reproduced the same per-mechanism figures).
+* No constant-time or timing claim. This change is test instrumentation; it does
+  not alter the library's execution, and dudect was not run for it.
+* Shipped DSO: nothing here is evidence about `libcrypto.so.3`; the subject is a
+  debug test binary.
+* Miri/ASan were not run: the change is confined to `#[cfg(test)]` helpers and
+  adds no production unsafe operation.
+* The source identity of this follow-up is the landed `3f9e4da7` plus an
+  uncommitted harness-only diff; the orchestrator must bind the landing commit
+  and re-measure if that diff changes (§22).

@@ -1407,20 +1407,43 @@ mod tests {
 
     /// Declare a produced signature's two components public.
     ///
+    /// The published signature is `(r, s)`; once signing has completed both are
+    /// `PUBLIC_DATA` (AGENTS.md §5/§12), and so is the *representation* a caller can
+    /// observe. The declassification therefore covers exactly the two `BIGNUM`s the
+    /// returned `EcdsaSig` owns: each component's `Vec` header — pointer, capacity and
+    /// the **length word**, which a branchless normalisation now derives from the
+    /// just-published limbs — and its initialised limb storage.
+    ///
+    /// It touches no other object. `d`, `k`, `k⁻¹`, the nonce-derivation buffers and
+    /// every typed intermediate are not reachable from `sig`: the function only
+    /// iterates the two component pointers. The ctgrind cases assert that neither
+    /// pointer is the private key or the nonce objects, so the boundary cannot reach a
+    /// secret in the measured run.
+    ///
+    /// Declassifying the length word is part of the same public-output boundary, not a
+    /// widening of it: the length is public metadata of a public value (it is what
+    /// `BN_num_bits` exposes), and the verify path legitimately branches on it.
+    ///
     /// # Safety
     ///
-    /// `sig` is a live signature this test owns.
+    /// `sig` is a live signature this test owns, and `(*sig).r`/`(*sig).s` are its own
+    /// live components (not aliases of an operand the sign read as a secret).
     #[cfg(target_arch = "x86_64")]
     unsafe fn declare_signature_public(sig: *const EcdsaSig) {
         // SAFETY: `sig` is a live signature per this helper's contract, so both component
         // pointers it holds are live `BIGNUM`s of that signature.
         let components = unsafe { [(*sig).r, (*sig).s] };
         for b in components {
-            // SAFETY: `b` is one of the signature's live components; only the initialised
-            // limbs are marked.
+            // SAFETY: `b` is one of the signature's live components. Only its `Vec`
+            // header and its initialised limbs are marked; `neg` and `flags` (which
+            // never carry secret data) are left alone, and nothing outside this object
+            // is reachable.
             unsafe {
                 let d = &(*b).d;
-                valgrind_make_mem_defined(d.as_ptr() as *mut u8, d.len() * 8);
+                let (limbs, limbs_len) = (d.as_ptr(), d.len());
+                let header = core::ptr::from_ref(d).cast_mut().cast::<u8>();
+                valgrind_make_mem_defined(header, core::mem::size_of_val(d));
+                valgrind_make_mem_defined(limbs as *mut u8, limbs_len * 8);
             }
         }
     }
@@ -2836,12 +2859,25 @@ mod tests {
 
             let sig = ECDSA_do_sign(dgst.as_ptr(), dgst.len() as c_int, ec);
             assert!(!sig.is_null(), "the sign over a tainted key must succeed");
-            declare_signature_public(sig);
 
             let mut r: *const BigNum = ptr::null();
             let mut s: *const BigNum = ptr::null();
             ECDSA_SIG_get0(sig, &mut r, &mut s);
             assert!(!r.is_null() && !s.is_null());
+            // Narrowness proof for the declassification boundary: it marks only the
+            // objects the returned signature owns. If either component aliased the
+            // private key, the boundary would reach secret storage, so the run would
+            // not establish that it is narrow. This is checked before the
+            // declassification is applied.
+            assert!(
+                !core::ptr::eq(r, priv_key) && !core::ptr::eq(s, priv_key),
+                "the published components must not alias the private key object"
+            );
+            assert!(
+                !core::ptr::eq(r, s),
+                "the published components are distinct objects"
+            );
+            declare_signature_public(sig);
             assert_eq!(BN_is_zero(r), 0, "r is non-zero");
             assert_eq!(BN_is_zero(s), 0, "s is non-zero");
             assert_eq!(
@@ -2934,6 +2970,23 @@ mod tests {
 
             let sig = ECDSA_do_sign_ex(dgst.as_ptr(), dgst.len() as c_int, kinv, rp, ec);
             assert!(!sig.is_null(), "the sign over tainted secrets must succeed");
+            // Narrowness proof: the declassification marks only the signature's own
+            // components. Here both supplied secrets are live, so the assertion can
+            // show that neither published component aliases the private key, the
+            // nonce inverse, or the supplied `r`.
+            let mut sr: *const BigNum = ptr::null();
+            let mut ss: *const BigNum = ptr::null();
+            ECDSA_SIG_get0(sig, &mut sr, &mut ss);
+            assert!(!sr.is_null() && !ss.is_null());
+            assert!(
+                !core::ptr::eq(sr, priv_key)
+                    && !core::ptr::eq(ss, priv_key)
+                    && !core::ptr::eq(sr, kinv as *const BigNum)
+                    && !core::ptr::eq(ss, kinv as *const BigNum)
+                    && !core::ptr::eq(sr, rp as *const BigNum)
+                    && !core::ptr::eq(ss, rp as *const BigNum),
+                "the published components must not alias the private key or nonce objects"
+            );
             declare_signature_public(sig);
             assert_eq!(
                 ECDSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, sig, ec),

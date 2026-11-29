@@ -8,13 +8,31 @@
   "path": "target/debug/deps/openssl_rs-5db681622f212b68",
   "sha256": "4201c28d521a6f56e6305586e7333f0d48ce7aef01f9ccfcf84571df11ec43d4",
   "size_bytes": 119987520,
-  "source_commit": "42118303d2b19372f903b7a95fc7a7a54a9605c1",
+  "source_commit": "3f9e4da7287b24756d71e22be7b65d60aacae7c5",
   "rustc": "1.98.1 (48a229cea 2026-09-01)",
   "cargo": "1.98.1 (797e8a9bc 2026-08-05)",
   "profile": "test (debug, opt-level 0, compile_kind host)",
   "valgrind": "3.19.0 (docker openssl-rs-court-tools:1)",
   "venue": "docker/openssl-rs-court.sh exec in openssl-rs-court-t12frc3-tools (cap 4g)",
   "scope": "debug test binary; not the shipped DSO"
+ },
+ "declassification_remeasurement": {
+  "purpose": "follow-up to the B2 MECH-04/MECH-05 increase: the published components' representation length word is declassified at the public-output boundary, so verify no longer branches on taint from a public length",
+  "source_identity": "3f9e4da7287b24756d71e22be7b65d60aacae7c5 plus a test-only working-tree diff to src/ec/ecdsa_ossl.rs; the orchestrator binds the landing commit (production code unchanged)",
+  "binary": {
+   "path": "target/debug/deps/openssl_rs-5db681622f212b68",
+   "sha256": "6d7be78c5375aec6b15138ee1c6a863946536889f3921629310cf8d8e05a23a8",
+   "size_bytes": 120020728
+  },
+  "files": [
+   "t12_sign-declass.xml",
+   "t12_control-declass.xml",
+   "t12_ex-declass.xml"
+  ],
+  "classification": {
+   "path": "evidence/frc3/classification-declass.json",
+   "sha256": "8c74bf6f3df9091601541da767cc09f9cd81a03a1206093c930a84e7e0a52470"
+  }
  },
  "dudect_raw_population": "absent",
  "files": [
@@ -162,6 +180,21 @@
    "path": "t12_ex-designB2.xml",
    "sha256": "ef6c9ffaed315bcac00ade69508619849165cadee0c2481f0b9fcfc3a73ad8d1",
    "bytes": 1245039
+  },
+  {
+   "path": "t12_sign-declass.xml",
+   "sha256": "92ff8b7da1b4f44f9cff54f7c40a96d23ad5954d4103f712fb040a27cad349ae",
+   "bytes": 1212096
+  },
+  {
+   "path": "t12_control-declass.xml",
+   "sha256": "2ac0ed853a02ebf767ec97c169a454dc1f475c335089dbab1045640c1f057144",
+   "bytes": 1231181
+  },
+  {
+   "path": "t12_ex-declass.xml",
+   "sha256": "9eaec064f7ba7caa41158a396f38f0a55177710e387e3fcdd432edf42d84c940",
+   "bytes": 731750
   }
  ]
 }
