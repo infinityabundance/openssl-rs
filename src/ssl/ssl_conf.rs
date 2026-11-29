@@ -2183,7 +2183,7 @@ mod tests {
     #[test]
     #[allow(clippy::expect_used)]
     fn ssl_set_version_bound_is_an_unsafe_fn() {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/src/ssl/ssl_conf.rs");
+        let path = crate::test_support::manifest_path("src/ssl/ssl_conf.rs");
         let src = std::fs::read_to_string(path).expect("production source must be readable");
         let prod = src
             .split_once("\n#[cfg(test)]")

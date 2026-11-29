@@ -4304,10 +4304,7 @@ mod tests {
     #[cfg(test)]
     #[allow(clippy::expect_used, clippy::panic)] // a test fixture: a malformed tracked vector must fail the test
     fn pinned_vector_hex(field: &str) -> String {
-        let path = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/forensics/etp5_crypto/vectors/rsa_key.json"
-        );
+        let path = crate::test_support::manifest_path("forensics/etp5_crypto/vectors/rsa_key.json");
         let text = std::fs::read_to_string(path).expect("the pinned RSA vector must be readable");
         let needle = format!("\"{field}\": \"");
         let start = text

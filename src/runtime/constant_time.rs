@@ -660,7 +660,7 @@ pub extern "C" fn probe_is_zero_u32(m: u32, a: u32, b: u32) -> u32 {
 fn main() {}
 "#;
 
-        let manifest = env!("CARGO_MANIFEST_DIR");
+        let manifest = crate::test_support::manifest_dir();
         let dir =
             std::env::temp_dir().join(format!("openssl-rs-ct-codegen-{}", std::process::id()));
         let created = std::fs::create_dir_all(&dir);

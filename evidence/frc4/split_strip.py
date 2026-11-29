@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""openssl-rs — split a release DSO's debug information and verify the split.
+
+The deployment candidate is built once at `debug = 2`; the DWARF is moved into
+a detached companion with `objcopy --only-keep-debug`, and the deployment file
+is stripped with `objcopy --strip-debug`. This tool performs that split and
+checks that it *is* a split:
+
+* every section retained in the stripped file has byte-identical contents and
+  the same size as in the unstripped file (no executable section may change);
+* the only sections removed are debug sections;
+* the stripped file adds no section;
+* the GNU build-id is identical in the unstripped file, the stripped file and
+  the detached DWARF;
+* the whole-file digests differ, and the difference is exactly the removed
+  sections (reported, not asserted away).
+
+It writes a JSON report beside the outputs and prints a human summary.
+
+Usage:
+    python3 evidence/frc4/split_strip.py INPUT.so --out-dir DIR
+Exit status: 0 the split is verified; 1 a check failed.
+
+SPDX-License-Identifier: Apache-2.0
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+UNSTRIPPED_NAME = "libcrypto.so.3.unstripped"
+DEBUG_NAME = "libcrypto.so.3.debug"
+STRIPPED_NAME = "libcrypto.so.3.stripped"
+
+
+def run(*argv: str) -> str:
+    result = subprocess.run(argv, capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        raise RuntimeError(f"{' '.join(argv)} failed: {result.stderr.strip()}")
+    return result.stdout
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def sections(path: Path) -> dict[str, dict]:
+    """`objdump -h` sections: name -> size / flags / whether it has file contents."""
+    lines = run("objdump", "-h", str(path)).splitlines()
+    parsed: dict[str, dict] = {}
+    header = re.compile(
+        r"^\s*\d+\s+(\S+)\s+([0-9a-fA-F]+)\s+[0-9a-fA-F]+\s+[0-9a-fA-F]+\s+"
+        r"([0-9a-fA-F]+)\s+\S+\s*$"
+    )
+    index = 0
+    while index < len(lines):
+        match = header.match(lines[index])
+        if not match:
+            index += 1
+            continue
+        name, size, _file_off = match.group(1), int(match.group(2), 16), match.group(3)
+        flags = ""
+        if index + 1 < len(lines) and not header.match(lines[index + 1]):
+            candidate = lines[index + 1].strip()
+            if candidate and not re.match(r"^\s*\d+\s", lines[index + 1]):
+                flags = candidate
+        parsed[name] = {
+            "size": size,
+            "flags": flags,
+            "has_contents": "CONTENTS" in flags,
+            "executable": "CODE" in flags,
+        }
+        index += 2 if flags else 1
+    return parsed
+
+
+def section_digest(path: Path, name: str, scratch: Path) -> str:
+    dump = scratch / "section.bin"
+    run("objcopy", f"--dump-section={name}={dump}", str(path))
+    return sha256_file(dump)
+
+
+def build_id(path: Path) -> str | None:
+    output = run("readelf", "-n", str(path))
+    match = re.search(r"Build ID:\s*([0-9a-fA-F]+)", output)
+    return match.group(1) if match else None
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description="split and verify a DSO's debug information")
+    parser.add_argument("input", type=Path)
+    parser.add_argument("--out-dir", type=Path, required=True)
+    args = parser.parse_args(argv)
+
+    source = args.input.resolve()
+    out = args.out_dir.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    unstripped = out / UNSTRIPPED_NAME
+    debug = out / DEBUG_NAME
+    stripped = out / STRIPPED_NAME
+    if source.name != UNSTRIPPED_NAME:
+        subprocess.run(["cp", "-p", str(source), str(unstripped)], check=True)
+
+    run("objcopy", "--only-keep-debug", str(unstripped), str(debug))
+    run("objcopy", "--strip-debug", str(unstripped), str(stripped))
+
+    failures: list[str] = []
+    whole = {
+        name: {"sha256": sha256_file(path), "size": path.stat().st_size}
+        for name, path in (
+            ("unstripped", unstripped),
+            ("debug", debug),
+            ("stripped", stripped),
+        )
+    }
+    ids = {name: build_id(path) for name, path in (
+        ("unstripped", unstripped),
+        ("debug", debug),
+        ("stripped", stripped),
+    )}
+
+    before = sections(unstripped)
+    after = sections(stripped)
+    with tempfile.TemporaryDirectory() as tmp:
+        scratch = Path(tmp)
+        retained_mismatch = []
+        removed = []
+        for name, meta in before.items():
+            if name not in after:
+                removed.append(name)
+                continue
+            if after[name]["size"] != meta["size"]:
+                retained_mismatch.append(
+                    f"{name}: size {meta['size']} -> {after[name]['size']}"
+                )
+                continue
+            if meta["has_contents"] and after[name]["has_contents"]:
+                if section_digest(unstripped, name, scratch) != section_digest(
+                    stripped, name, scratch
+                ):
+                    retained_mismatch.append(f"{name}: contents differ")
+        added = [name for name in after if name not in before]
+        executable = [name for name, meta in before.items() if meta["executable"]]
+        executable_mismatch = [
+            name for name in executable if name in retained_mismatch or name not in after
+        ]
+
+    if retained_mismatch:
+        failures.append(f"retained sections changed: {retained_mismatch}")
+    if added:
+        failures.append(f"stripped file adds sections: {added}")
+    non_debug_removed = [
+        name for name in removed if not (name.startswith(".debug") or name.startswith(".zdebug"))
+    ]
+    if non_debug_removed:
+        failures.append(f"non-debug sections removed: {non_debug_removed}")
+    if executable_mismatch:
+        failures.append(f"executable sections changed: {executable_mismatch}")
+    ids_seen = {value for value in ids.values() if value is not None}
+    if len(ids_seen) != 1 or any(value is None for value in ids.values()):
+        failures.append(f"build-id differs: {ids}")
+    if whole["unstripped"]["sha256"] == whole["stripped"]["sha256"]:
+        failures.append("stripped digest does not differ from the unstripped digest")
+
+    report = {
+        "input": str(source),
+        "whole_file": whole,
+        "build_id": ids,
+        "executable_sections": executable,
+        "removed_sections": removed,
+        "retained_section_mismatches": retained_mismatch,
+        "added_sections": added,
+        "verdict": "VERIFIED" if not failures else "FAILED",
+        "failures": failures,
+    }
+    (out / "split-report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+
+    print(f"unstripped sha256 {whole['unstripped']['sha256']}  {whole['unstripped']['size']} bytes")
+    print(f"debug      sha256 {whole['debug']['sha256']}  {whole['debug']['size']} bytes")
+    print(f"stripped   sha256 {whole['stripped']['sha256']}  {whole['stripped']['size']} bytes")
+    print(f"build-id   {ids}")
+    print(f"executable sections: {executable}")
+    print(f"removed sections ({len(removed)}): {removed}")
+    for failure in failures:
+        print(f"FAIL: {failure}")
+    print(f"SPLIT_{report['verdict']}")
+    return 0 if not failures else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

@@ -1,0 +1,25 @@
+# openssl-rs — admitted authority compile-time build inputs.
+# Authority: openssl-3.6.4-production
+# Source tree: forensics/authorities/src/openssl-3.6.4 (gitignored, reproducible)
+# Source manifest: forensics/authorities/SOURCE_MANIFEST.3.6.4.json
+# root_hash 27d9917bd7c63d9bb056e674cc08c809b44cde50f9e474cd30041b8b66385432  file_count 5873  total_bytes 135093194
+# root_hash_algorithm sha256(<sha256>  <path>\n, lexicographic)
+#
+# These are the files `src/ml_kem/tests.rs`, `src/slh_dsa/tests.rs` and
+# `src/provider/kdf.rs` embed with include_str!. `build.rs` declares each one
+# with rerun-if-changed so the untracked tree is a declared build input, not
+# something that happens to exist. Verify with
+#   python3 forensics/tools/authority_source_check.py --check
+# Format: <sha256>  <path relative to the source tree>
+8c68843bc81e918a98dea9a3e951e9da8390ec829943daf7b95dfad6238f1ce0  test/recipes/30-test_evp_data/evppkey_ml_kem_512_keygen.txt
+05fcb585fc1f77b6aa587d01ec3dd1244abc703e72b5086ad1c2d718312a45ef  test/recipes/30-test_evp_data/evppkey_ml_kem_768_keygen.txt
+af66624273967819b748e7d44483c6db8cd13d8036e5bde7b6b0fffe74ed26fe  test/recipes/30-test_evp_data/evppkey_ml_kem_1024_keygen.txt
+0e79d99129d5897e8c8f5d7642aa2a7c910a058b0045b7b29d55abccf8202eff  test/recipes/30-test_evp_data/evppkey_ml_kem_512_encap.txt
+752aab2b355713c3472b3c5efea4324ad67fd2dac077fe5a9c1626c749bf3c8d  test/recipes/30-test_evp_data/evppkey_ml_kem_768_encap.txt
+f8c542f1817169551f0b5a2e610e4ebfc0f0d6d04f29ee4ab0c1b0829fa4787a  test/recipes/30-test_evp_data/evppkey_ml_kem_1024_encap.txt
+4bda33a5ba8669931ec6dc231431c987b270a2d9d5d1730e751f777274e3db73  test/recipes/30-test_evp_data/evppkey_ml_kem_512_decap.txt
+6569a086afffe369cbc785cc519f7de36190f8bfd67c6b20561515be7de2470c  test/recipes/30-test_evp_data/evppkey_ml_kem_768_decap.txt
+ecca31939c1167779d7beaf68c6c47eff9ad142532b43c3cf9aaccbf36f504fe  test/recipes/30-test_evp_data/evppkey_ml_kem_1024_decap.txt
+c8de3436de42de11c18894d09e92f5416650cd8b7cffab64b1275eff5b5887d1  test/recipes/30-test_evp_data/evppkey_ml_kem_encap_decap.txt
+c534664b70238d1989fba02f81539f2d08a8f38bd906a10eddc2cf11b627fbb2  test/recipes/30-test_evp_data/evpkdf_argon2.txt
+cf300d021c76fe6a82d45729cc159fb48749550409cd7324f0a7f1e92074f2ed  test/slh_dsa.inc

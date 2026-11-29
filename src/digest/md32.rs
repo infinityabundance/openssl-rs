@@ -340,7 +340,7 @@ mod unsafe_contract_controls {
     #[test]
     #[allow(clippy::expect_used)]
     fn store_word_is_an_unsafe_fn() {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/src/digest/md32.rs");
+        let path = crate::test_support::manifest_path("src/digest/md32.rs");
         let src = std::fs::read_to_string(path).expect("production source must be readable");
         let prod = src
             .split_once("\n#[cfg(test)]")

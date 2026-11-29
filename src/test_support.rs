@@ -75,3 +75,43 @@ pub(crate) fn lock_global_state() -> GlobalStateGuard {
         _lock: lock,
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// The package root, resolved at run time
+// ---------------------------------------------------------------------------------------------
+//
+// The crate's source-inspection tests read their own source (or a tracked fixture) from disk to
+// pin a declaration in the production text. They previously built that path with
+// `env!("CARGO_MANIFEST_DIR")`, which bakes the absolute checkout path into the test binary: an
+// otherwise identical build produced a different digest from a different directory (18 strings
+// across 17 files). Resolving the root when the test runs keeps the artefact a function of its
+// inputs, not of where it was built.
+
+use std::path::PathBuf;
+
+/// The package root, resolved at run time.
+///
+/// `cargo test` sets `CARGO_MANIFEST_DIR` in the test process. The ancestor search is the
+/// fallback for a test binary executed directly: the binary lives under `target/<profile>/deps/`,
+/// which is below the package root.
+pub(crate) fn manifest_dir() -> PathBuf {
+    if let Some(dir) = std::env::var_os("CARGO_MANIFEST_DIR") {
+        let path = PathBuf::from(dir);
+        if path.join("Cargo.toml").is_file() {
+            return path;
+        }
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        for ancestor in exe.ancestors() {
+            if ancestor.join("Cargo.toml").is_file() {
+                return ancestor.to_path_buf();
+            }
+        }
+    }
+    std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+}
+
+/// `rel` resolved against [`manifest_dir`].
+pub(crate) fn manifest_path(rel: &str) -> PathBuf {
+    manifest_dir().join(rel)
+}

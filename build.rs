@@ -134,6 +134,52 @@ fn run() -> Result<(), String> {
     println!("cargo:rustc-env=OPENSSL_RS_AUTHORITY_ARCHIVE_SHA256={archive_sha256}");
     println!("cargo:rustc-env=OPENSSL_RS_AUTHORITY_SOURCE_ROOT_HASH={source_root_hash}");
 
+    // Compile-time inputs that are NOT part of the git tree.
+    //
+    // `src/ml_kem/tests.rs`, `src/slh_dsa/tests.rs` and `src/provider/kdf.rs` embed the
+    // admitted authority's own vector files with `include_str!`. The authority source tree
+    // (`forensics/authorities/src/openssl-3.6.4`) is gitignored and reproducible from
+    // `AUTHORITIES.json`, so a pristine `git archive` alone cannot build the *test* profile
+    // (the reviewer's finding: this input was unnamed). The declaration lists the files with
+    // their sha256 and binds the whole tree by its `root_hash`; each is declared here so it
+    // is a declared, content-addressed build input rather than something that happens to
+    // exist on a developer's disk.
+    //
+    // A published-crate build has no authority source tree (it is excluded from the package)
+    // and the *release* library does not read these files, so an absent tree is recorded, not
+    // required. A tree that is present but missing a declared input is a build error: that is
+    // a partially populated checkout, and the test profile would embed a different file or
+    // fail to compile.
+    let authority_inputs =
+        manifest_dir.join("forensics/authorities/AUTHORITY_BUILD_INPUTS.3.6.4.txt");
+    println!("cargo:rerun-if-changed={}", authority_inputs.display());
+    if let Ok(text) = fs::read_to_string(&authority_inputs) {
+        let tree = manifest_dir.join("forensics/authorities/src/openssl-3.6.4");
+        let tree_present = tree.is_dir();
+        for line in text.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            // `<sha256>  <path relative to the source tree>` (sha256sum's text format).
+            let Some((_sha256, rel)) = line.split_once("  ") else {
+                continue;
+            };
+            let path = tree.join(rel);
+            if path.is_file() {
+                println!("cargo:rerun-if-changed={}", path.display());
+            } else if tree_present {
+                return Err(format!(
+                    "the admitted authority source tree is present but the declared \
+                     compile-time build input {rel} is missing; the ML-KEM/SLH-DSA/Argon2 \
+                     tests would embed a different file or fail to compile. Regenerate the \
+                     declaration with `python3 forensics/tools/authority_source_check.py \
+                     --write`."
+                ));
+            }
+        }
+    }
+
     // The compiled-in modules directory, which `provider_init` uses when a provider module is
     // loaded by name and neither the store's search path nor `OPENSSL_MODULES` answers one.
     //
@@ -322,6 +368,10 @@ fn build_c_adapters(manifest_dir: &Path) -> Result<(), String> {
     // the defaults match every platform this project admits so far.
     let cc = env::var("CC").unwrap_or_else(|_| "cc".to_string());
     let ar = env::var("AR").unwrap_or_else(|_| "ar".to_string());
+    // The toolchain selection is an input: a different compiler or archiver changes the
+    // archive, so a rebuild must notice a changed `CC`/`AR` rather than reusing a stale one.
+    println!("cargo:rerun-if-env-changed=CC");
+    println!("cargo:rerun-if-env-changed=AR");
 
     let archive = out_dir.join("libopenssl_rs_c_adapters.a");
     let mut objects: Vec<PathBuf> = Vec::new();
