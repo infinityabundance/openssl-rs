@@ -194,12 +194,22 @@ Rules, all mandatory:
 1. **Every heavy command runs inside `docker/openssl-rs-court.sh`**, which caps the
    cgroup. Nothing compiles, links, tests or benchmarks on the host — not one
    crate, not one `rustc` invocation, not one script that does either.
-2. **The cap is computed from live availability, never assumed.** Before the
-   command: read `available` from `free -g`. If available < 24 GiB, do not start a
-   build. Set `OPENSSL_RS_COURT_MEM` and `OPENSSL_RS_COURT_MEMSWAP` explicitly to
+2. **The cap and the floor are computed from live availability and a measured
+   peak, never assumed.** Before the command: read `available` from `free -g`,
+   then set `OPENSSL_RS_COURT_MEM` and `OPENSSL_RS_COURT_MEMSWAP` explicitly to
    `min(8g, available - 16g)` with a floor of `2g`; if that floor is not met, the
-   command does not run. A court started without these variables set is a
-   violation, even if it happens to fit.
+   command does not run. The build floor is `available >= cap + headroom`, where
+   `headroom` is **12 GiB for a build profile whose peak has been measured in
+   this repository, and 24 GiB for any profile that has not.** Measured peaks on
+   record: a debug test build peaked at **4.0 GiB at a 4 GiB cap** — the former
+   absolute 24 GiB floor was six times its requirement and blocked four
+   priorities across several blocks. A release build with `debug = 2` is **not
+   measured**, so it keeps the 24 GiB floor until it is. A court started without
+   these variables set is a violation, even if it happens to fit.
+
+   Miscalibration is corrected by measuring, never by proceeding under a floor
+   that is known to be wrong: record the profile's peak, amend this clause with
+   it, and cite the run that established it.
 3. **One heavy command at a time.** Check `docker ps` and `/proc/pressure/io`
    first. Another session's benchmark is not ours to interrupt and not ours to
    compete with: wait, or lower the cap and say so in the receipt.
