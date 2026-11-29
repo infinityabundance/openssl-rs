@@ -390,3 +390,37 @@ to the limbs to taint afterwards.
 **Not assessed.** Nonce and private-key dependence remain open. Settling them
 needs either an internal-binding-aware interposer, a provider-level seam, or an
 instrumented build of the crate where the nonce buffer can be marked directly.
+
+## Path selection: the sign entry is an indirect thunk (2026-11-29)
+
+Answered statically, and the answer explains the earlier call-graph results.
+
+`ECDSA_do_sign` at `0x2613d0` in `libcrypto.so.3` is eight instructions:
+
+```
+2613d0: push   %rax
+2613d1: mov    (%rdx),%rax          ; EC_KEY -> ...
+2613d4: test   %rax,%rax
+2613d7: je     2613ed              ; null -> raise_site
+2613d9: mov    0x60(%rax),%rax      ; method table slot
+2613dd: test   %rax,%rax
+2613e0: je     2613ed
+2613e2: mov    %rdx,%r8
+2613e5: xor    %edx,%edx
+2613e7: xor    %ecx,%ecx
+2613e9: pop    %r9
+2613eb: jmp    *%rax                ; tail call through the vtable
+```
+
+A breadth-first search over the direct-call graph from `ECDSA_do_sign` and from
+`ECDSA_do_sign_ex` reaches **no** kernel: the path leaves through a function
+pointer, so a direct-call graph cannot follow it. That is the same structural
+fact FRC-6 recorded for OpenSSH, now located at the ECDSA entry itself.
+
+**Not established:** whether the resolved pointer is the specialised P-256
+implementation or the generic BN path. Settling it needs a dynamic observation of
+the resolved target (an `ltrace`/`gdb` breakpoint on the loaded slot, or a
+provider-level trace) at the exact artefact, which was not performed. Because the
+message-taint reports land in `BN_nnmod`, `BN_mod_mul_montgomery` and
+`BN_ucmp`, the generic BN arithmetic is certainly on the path; whether the
+specialised kernels are also selected is unknown.
