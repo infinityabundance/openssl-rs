@@ -6,8 +6,8 @@
   {
    "step": 1,
    "objective": "formalise P-256 field and scalar arithmetic",
-   "state": "UNKNOWN",
-   "evidence_note": "no independent P-256 specification document is committed; the arithmetic is described only by its implementation"
+   "state": "PARTIAL",
+   "evidence_note": "docs/P-256-SPEC.md specifies the field, curve, group law, order and ECDSA equations independently of the implementation; forensics/tools/p256_spec_check.py verifies all 12 constant and group-law checks by arithmetic alone. It is a specification, not a proof that an implementation refines it."
   },
   {
    "step": 2,
