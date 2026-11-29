@@ -117,3 +117,22 @@ modules under `forensics/tools/tests/` (do not run full discovery). Library:
   qualification lane (`PFP-91`), not merely increment the version.
 - Do not rewrite `main`'s history to save space (`PFP-95` records the 493
   committed builds; migrate future artefacts, keep the past).
+
+## FRC state (2026-11-28, later)
+
+`docs/FRC-TODO.md` is the queue. Instruments: Kani 0.68.0/CBMC 6.11.0 admitted
+(source-level only); Miri and valgrind present; ctgrind and dudect absent;
+thirteen machine-code provers absent. Evidence is content-addressed in
+`evidence/frc/PACKAGE.json` (`frc_package.py --check`).
+
+Closed here: none. Advanced: FRC-0 (1 prover admitted), FRC-1 (Montgomery
+inverse by decomposition), FRC-2 (38 Miri tests), FRC-3 (in-house timing harness
+with controls), FRC-4 (inlined primitives have no object-code extent; rebuild
+blocked by the memory gate), FRC-5 (87 call sites, 0 discharged), FRC-6 (OpenSSH
+reaches kernels only via indirect EVP dispatch), FRC-9 (8 of 12 classes), FRC-10
+(nine-link chain, 2 UNKNOWN), FRC-11 (first theorem + mutation).
+
+The single unblocking action is the FRC-4 release-debug rebuild when
+`available >= 24 GiB`: `CARGO_PROFILE_RELEASE_DEBUG=1 bash
+forensics/tools/build_phase2.sh`, then `.text`/build-id correspondence, then
+`evidence/frc4/resolve_extent.py`.
