@@ -1,4 +1,12 @@
 #!/usr/bin/env bash
+# Agent interlock (docs/AGENT-INTERLOCK.md). Heavy work runs only inside a
+# subagent; the orchestrator may run git, cargo publish and gh api, nothing else.
+# CI is exempt because it is the environment, not an agent.
+if [ "${OPENSSL_RS_SUBAGENT:-}" != "1" ] && [ "${GITHUB_ACTIONS:-}" != "true" ]; then
+  echo "[AGENT-INTERLOCK] refused: build_phase2.sh is project work and must run" \
+       "in a subagent (set OPENSSL_RS_SUBAGENT=1 there)." >&2
+  exit 99
+fi
 # openssl-rs — build the Phase 2 distribution / ABI shell and run its courts.
 #
 # Runs inside the forensic court container; nothing executes on the host.
