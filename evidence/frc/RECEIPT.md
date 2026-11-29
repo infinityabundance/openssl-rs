@@ -225,3 +225,46 @@ records, this receipt), `forensics/frc/TOOLS.json`,
 `forensics/tools/tests/test_frc_registers.py`. Modified: `docs/FRC-TODO.md`
 (one row) and `docs/ETP-TODO.md` (one appended paragraph). `AGENTS.md` was not
 opened, modified, staged, committed or pushed.
+
+---
+
+## 10. Kani/CBMC admission (2026-11-28)
+
+`forensics/frc/TOOLS.json` now admits one prover: **Kani 0.68.0 with CBMC
+6.11.0**, running in standalone mode from `/tmp/kani-dl/kani-0.68.0` (the venue
+recorded in `evidence/performance-frontier/campaigns/PFP-53/RECEIPT.md`). The
+admission is **scoped**: it admits Kani for bounded model checking of Rust
+source under Kani's bundled rustc `nightly-2026-08-21` (`rustc 1.100.0-nightly`),
+not for the pinned `1.98.1` build and not for the shipped DSO. This matches
+programme §5.1: a proof produced with a compiler other than the pinned one can
+establish source-level categories while establishing nothing about the shipped
+binary.
+
+Executable digests computed on this venue (SHA-256, full, lowercase hex):
+
+| executable | sha256 |
+|---|---|
+| `/tmp/kani-dl/kani-0.68.0/bin/kani-driver` | `a0f84272664e45a6b9f1ad7671c2e20aa4523676fb57f5310c18b0a359278a6d` |
+| `/tmp/kani-dl/kani-0.68.0/bin/cbmc` | `01ae2ae74a9dc5673631e42256f780393081650f4a22d6f4220566c0deb1643a` |
+| `/tmp/kani-dl/kani-0.68.0/bin/kani-compiler` | `6edc7d6198e86ac2b84742662999f64a4ede56bb412b9532c03888c05ed13272` |
+
+Versions observed: `kani-driver --version` = `Kani Rust Verifier 0.68.0
+(standalone)`; `cbmc --version` = `6.11.0 (cbmc-6.11.0)`;
+`kani-compiler`/`rustc-version` = `rustc 1.100.0-nightly (8925ea358
+2026-08-20)`; `rust-toolchain-version` = `nightly-2026-08-21`.
+
+Licences (from the bundle's `license-notes.txt`): Kani `Apache-2.0 OR MIT`;
+CBMC `BSD-4-Clause`; the bundled rustc `Apache-2.0 OR MIT (plus some BSD)`.
+
+What it can prove: bounded model checking of a Rust harness under declared
+unwind and size bounds; a `SUCCESSFUL` verdict is a theorem about that harness
+and those bounds, and an unbounded result requires an explicitly argued bound.
+
+What it cannot prove: no unbounded proof without a declared bound; it proves the
+source compiled by its own rustc (`nightly-2026-08-21`), not the pinned `1.98.1`
+build and not the shipped DSO (FRC-4); and a verdict beside a failing unwinding
+assertion is vacuous.
+
+This admission does not discharge any refinement edge and does not upgrade any
+ETP verdict. FRC-0 remains `PARTIAL` because no licensed primary standard was
+read on this venue (see `docs/FRC-TODO.md`).

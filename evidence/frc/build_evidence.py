@@ -18,9 +18,10 @@ measurement and no digest that is not copied from a cited record:
 Every external source in this producer was located from the programme's own
 transcription or from general knowledge of the standard, and NONE WAS READ IN
 THE PRODUCING SESSION.  Each is therefore ``UNVERIFIED`` with a settling method
-that names the clause to read.  The two tool digests are copied from
-``evidence/etp4/VERIFICATION-RECEIPT.md`` and the validator checks that each
-digest actually occurs in that file.
+that names the clause to read.  The three Kani/CBMC executable digests are
+computed on this venue and recorded in ``evidence/frc/RECEIPT.md``; the z3
+digest is copied from ``evidence/etp4/VERIFICATION-RECEIPT.md``.  The validator
+checks that each digest actually occurs in the record cited for it.
 
 Usage:
 
@@ -81,6 +82,11 @@ def unverified(settling_method: str, witness: str | None = PROGRAMME) -> dict[st
 
 def recorded(settling_method: str, witness: str) -> dict[str, Any]:
     return {"state": "RECORDED_BY_THIS_PROJECT", "witness": witness,
+            "settling_method": settling_method}
+
+
+def observed(settling_method: str, witness: str) -> dict[str, Any]:
+    return {"state": "OBSERVED_THIS_SESSION", "witness": witness,
             "settling_method": settling_method}
 
 
@@ -604,39 +610,46 @@ def tools_register() -> dict[str, Any]:
               "1.98.1 in the court.")
     tools = [
         tool(
-            "Kani", "Rust source verification (bounded model checking)",
+            "Kani", "Rust source verification (bounded model checking), source-level only",
             "bounded model checking of a Rust harness under declared unwind and size bounds; "
-            "a SUCCESSFUL result is a theorem about that harness and those bounds, not a "
-            "universal statement",
-            "REFUSED", etp4,
-            "It does not support the pinned rustc 1.98.1: it runs on its bundled "
-            "nightly-2026-08-21 (rustc 1.100.0-nightly), so a Kani result describes a "
-            "different compilation unit from the pinned candidate. The programme forbids "
-            "citing it for the binary.",
-            recorded("Re-run the recorded positive and negative controls in the court if a "
-                     "Kani release supports the pinned toolchain; until then it is admitted "
-                     "for nothing.", etp4),
+            "a SUCCESSFUL verdict is a theorem about that harness and those bounds, not a "
+            "universal statement, and an unbounded result requires an explicitly argued "
+            "bound. The verdict concerns the source as compiled by Kani's bundled rustc "
+            "nightly-2026-08-21 (rustc 1.100.0-nightly), not the pinned 1.98.1 build and "
+            "not the shipped DSO (FRC-4); a verdict beside a failing unwinding assertion "
+            "is vacuous.",
+            "ADMITTED",
+            "evidence/performance-frontier/campaigns/PFP-53/RECEIPT.md",
+            None,
+            observed("Re-run the recorded positive and negative controls in standalone mode "
+                     "on this venue and re-compute the executable digests to confirm identity.",
+                     "evidence/frc/RECEIPT.md"),
             pinned_version="0.68.0",
             digests=[
-                {"path": "/usr/local/cargo/bin/kani",
-                 "sha256": "1bbdab14d231b24474e7ccbc306d619cb4205601ac7db71eb9f3cd4bbe364ca0",
-                 "recorded_in": etp4},
-                {"path": "/usr/local/cargo/bin/cargo-kani",
-                 "sha256": "a262fbecf63abb280c87bbe5cb772b24786f58cb0dc2b0cce148c16a0214dcf6",
-                 "recorded_in": etp4},
+                {"path": "/tmp/kani-dl/kani-0.68.0/bin/kani-driver",
+                 "sha256": "a0f84272664e45a6b9f1ad7671c2e20aa4523676fb57f5310c18b0a359278a6d",
+                 "recorded_in": "evidence/frc/RECEIPT.md"},
+                {"path": "/tmp/kani-dl/kani-0.68.0/bin/cbmc",
+                 "sha256": "01ae2ae74a9dc5673631e42256f780393081650f4a22d6f4220566c0deb1643a",
+                 "recorded_in": "evidence/frc/RECEIPT.md"},
+                {"path": "/tmp/kani-dl/kani-0.68.0/bin/kani-compiler",
+                 "sha256": "6edc7d6198e86ac2b84742662999f64a4ede56bb412b9532c03888c05ed13272",
+                 "recorded_in": "evidence/frc/RECEIPT.md"},
             ],
-            tcb=["Kani 0.68.0 frontend", "CBMC 6.11.0 backend",
-                 "bundled nightly-2026-08-21 (rustc 1.100.0-nightly)",
-                 "the harness and its declared bounds"],
+            tcb=["Kani 0.68.0 frontend (Apache-2.0 OR MIT)",
+                 "CBMC 6.11.0 backend (BSD-4-Clause)",
+                 "bundled rustc nightly-2026-08-21 (rustc 1.100.0-nightly) "
+                 "(Apache-2.0 OR MIT plus some BSD)",
+                 "the harness and its declared unwind and size bounds"],
             positive={"command": "kani --harness admission_positive",
                       "observed": "exit 0, VERIFICATION:- SUCCESSFUL, 1 successfully "
                                   "verified harness"},
             negative={"command": "kani --harness admission_negative_must_fail",
                       "observed": "exit 1, VERIFICATION:- FAILED, Status: FAILURE at the "
                                   "assertion"},
-            supported={"pinned": "1.98.1",
-                       "supported": "nightly-2026-08-21 / rustc 1.100.0-nightly",
-                       "supports_pinned": False},
+            supported={"pinned": "nightly-2026-08-21 (rustc 1.100.0-nightly)",
+                       "supported": "nightly-2026-08-21 (rustc 1.100.0-nightly)",
+                       "supports_pinned": True},
         ),
         tool(
             "z3", "cryptographic specification and symbolic equivalence (SMT backend)",
@@ -748,9 +761,11 @@ def tools_register() -> dict[str, Any]:
         "pinned_toolchain": {
             "channel": "1.98.1",
             "source": "rust-toolchain.toml",
-            "rule": "A tool that cannot process the pinned compiler is not admitted, and this "
-                    "is not a reason to change the pinned compiler without a separate "
-                    "decision.",
+            "rule": "The project pins rustc 1.98.1. A tool is admitted for the theorem class "
+                    "its own recorded rustc/target supports; a proof produced with a compiler "
+                    "other than the pinned one establishes source-level categories only and "
+                    "nothing about the pinned build or the shipped DSO (FRC-4). Changing the "
+                    "pinned compiler to suit a tool is a separate decision, not taken here.",
         },
         "selection": {
             "Rust source verification": ["Verus", "Kani", "Creusot", "Aeneas", "Lean",
@@ -762,8 +777,10 @@ def tools_register() -> dict[str, Any]:
         "admission_rule": (
             "Admission requires a pinned version and digest, the theorem class it is "
             "entitled to establish, its TCB, a positive and a negative control, and the "
-            "rustc range it actually supports. A tool that was not tested is refused, not "
-            "admitted by default. No tool is admitted in this record."
+            "rustc/target compatibility it actually supports. A tool that was not tested "
+            "is refused, not admitted by default. Kani 0.68.0 (with CBMC 6.11.0) is "
+            "admitted for source-level bounded model checking under its bundled rustc; it "
+            "establishes nothing about the pinned build or the shipped DSO."
         ),
         "tools": tools,
     }

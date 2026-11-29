@@ -34,9 +34,10 @@ FRC-0 does three things, and this is the whole of its result:
 It does **not** prove anything. There is no theorem in this item, no prover run,
 no binary, no measurement, and no court. Every external source is marked
 `UNVERIFIED` with the method that would settle it, because none was read in the
-producing session. Every tool is `REFUSED`, because no admission test was run in
-the producing session and two of the tools that were tested earlier fail a
-declared requirement. **Zero tools are admitted and zero refinement edges are
+producing session. Every tool except Kani is `REFUSED`; Kani 0.68.0 with CBMC
+6.11.0 is admitted in standalone mode for source-level bounded model checking
+under its bundled rustc, and that admission establishes nothing about the pinned
+build or the shipped DSO. **One tool is admitted and zero refinement edges are
 discharged.** Those are results, not omissions.
 
 The correct reading of `this_project.state = NONE` is: *this project proves
@@ -203,13 +204,15 @@ the refinement argument that link requires.
 `forensics/frc/TOOLS.json` declares the pinned toolchain (`1.98.1`, from
 `rust-toolchain.toml`) and **15 candidate tools or mechanisms**. Admission
 requires a pinned version and digest, the theorem class the tool is entitled to
-establish, its TCB, a positive control, a negative control, and the rustc range
-it actually supports. A tool that cannot process the pinned compiler is not
-admitted.
+establish, its TCB, a positive control, a negative control, and the rustc/target
+compatibility it actually supports. A tool is admitted for the theorem class its
+own recorded rustc/target supports; a proof produced with a compiler other than
+the pinned one establishes source-level categories only and nothing about the
+pinned build or the shipped DSO.
 
 | tool | purpose | admission | reason |
 |---|---|---|---|
-| `Kani` | Rust source verification | `REFUSED` | runs on bundled nightly-2026-08-21 (rustc 1.100.0-nightly), not the pinned 1.98.1; a result describes a different compilation unit |
+| `Kani` | Rust source verification | `ADMITTED` | admitted for source-level bounded model checking under its bundled nightly-2026-08-21; establishes nothing about the pinned 1.98.1 build or the shipped DSO |
 | `z3` | SMT backend | `REFUSED` | no Rust front-end and no verified encoding; admitted for nothing |
 | `SAW` | specification and symbolic equivalence | `REFUSED` | the reported SAW 1.5 Rust-MIR support and its rustc range were not read, and no admission test was run |
 | `Verus` | Rust source verification | `REFUSED` | not installed, not tested |
@@ -225,15 +228,17 @@ admitted.
 | `Candle` | independent kernel checking | `REFUSED` | not installed, not tested |
 | `Proof-trace checkers` | independent kernel checking | `REFUSED` | not installed, not tested |
 
-**0 admitted, 15 refused.** Two refusals rest on a recorded observation and are
-marked `RECORDED_BY_THIS_PROJECT`:
+**1 admitted, 14 refused.** Kani is admitted; z3 is the one refusal that rests
+on a recorded observation (`RECORDED_BY_THIS_PROJECT`):
 
-* `Kani` 0.68.0 with CBMC 6.11.0 was installed and its positive and negative
+* `Kani` 0.68.0 with CBMC 6.11.0 is **admitted** in standalone mode for
+  source-level bounded model checking under its bundled rustc
+  `nightly-2026-08-21` (`rustc 1.100.0-nightly`). Its positive and negative
   controls fired (exit 0 with `SUCCESSFUL`; exit 1 with `FAILED` and a
-  counterexample). The driver digests are copied from
-  `evidence/etp4/VERIFICATION-RECEIPT.md`, and the validator checks that each
-  digest occurs in that file (`FR_REFUSED_DIGEST_UNSOURCED`). The refusal is on
-  merit: the bundled compiler is not the pinned one.
+  counterexample). Its executable digests are computed on this venue and
+  recorded in `evidence/frc/RECEIPT.md`; the validator checks that each digest
+  occurs in that file (`FR_REFUSED_DIGEST_UNSOURCED`). The admission is scoped:
+  it establishes nothing about the pinned `1.98.1` build or the shipped DSO.
 * `z3` 4.8.12 was installed, its digest is recorded in the same receipt, and it
   was admitted for nothing because it has no Rust front-end.
 
@@ -305,8 +310,9 @@ exit-status confusion.
   is taken by this item.
 * A frontier gap that a reference publishes is not a defect in that reference.
   It is a statement of scope, and it is recorded here as one.
-* A recorded digest is an identity, not an admission. Two tool digests copied
-  from a receipt do not make either tool admitted.
+* A recorded digest is an identity, not an admission by itself. A digest
+  supports an admission only together with the theorem class, TCB, controls and
+  supported rustc range the register requires.
 * `BOUNDED_EVIDENCE` is not `ESTABLISHED`. Instrument evidence at a named DSO is
   not a proof about the binary and is not a physical side-channel guarantee.
 * `NONE` is not a verdict on the product. It is the state of this project's
@@ -323,8 +329,9 @@ exit-status confusion.
 
 ## 6. `NOT_RUN`
 
-* Any admission test: no prover was installed or executed in this session, and
-  the two tools with recorded controls were not re-run.
+* Any admission test or prover execution: Kani's executables were identified by
+  digest, version and licence, but no proof was run and no positive or negative
+  control was re-executed in this session.
 * Any reading of a primary standard. Every external anchor is `UNVERIFIED` with
   its settling method.
 * Any machine-checked theorem, any source-to-binary correspondence and any

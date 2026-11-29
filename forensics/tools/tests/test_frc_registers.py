@@ -4,7 +4,7 @@
 What is proved here, and what is not
 ------------------------------------
 * The committed registers validate, and the summary reproduces their declared
-  shape (15 frontier entries, 6 levels, 5 edges, 0 discharged, 15 tools, 0
+  shape (15 frontier entries, 6 levels, 5 edges, 0 discharged, 15 tools, 1
   admitted).
 * Every refusal code has a negative control that corrupts one field and observes
   that exact code, so no code is exercised only by a document.
@@ -133,13 +133,13 @@ def corrupt_exceeds_frontier_unproven() -> set[str]:
 
 def corrupt_tool_admitted_incomplete() -> set[str]:
     tools = load(TOOLS_PATH)
-    tools["tools"][0]["admission"] = "ADMITTED"
+    tools["tools"][0]["supported_rustc"]["supports_pinned"] = False
     return codes_of(fr.validate_tools(tools, REPO))
 
 
 def corrupt_tool_refusal_without_reason() -> set[str]:
     tools = load(TOOLS_PATH)
-    tools["tools"][0]["refusal_reason"] = ""
+    tools["tools"][1]["refusal_reason"] = ""
     return codes_of(fr.validate_tools(tools, REPO))
 
 
@@ -228,8 +228,8 @@ class CommittedRegisters(unittest.TestCase):
         self.assertEqual(counts["edges_none"], 3)
         self.assertEqual(counts["edges_partial"], 2)
         self.assertEqual(counts["tools"], 15)
-        self.assertEqual(counts["tools_admitted"], 0)
-        self.assertEqual(counts["tools_refused"], 15)
+        self.assertEqual(counts["tools_admitted"], 1)
+        self.assertEqual(counts["tools_refused"], 14)
         self.assertEqual(counts["tools_unverified"], 13)
         self.assertEqual(counts["refusal_codes"], len(fr.REFUSALS))
 
@@ -243,9 +243,14 @@ class CommittedRegisters(unittest.TestCase):
             self.assertEqual(edge["to"], recorded[edge["id"]]["to"])
         self.assertEqual(hierarchy["discharged_edges"], 0)
 
-    def test_no_tool_is_admitted(self) -> None:
+    def test_exactly_one_tool_is_admitted(self) -> None:
         tools = load(TOOLS_PATH)
-        self.assertTrue(all(tool["admission"] == "REFUSED" for tool in tools["tools"]))
+        admitted = [tool["name"] for tool in tools["tools"]
+                    if tool["admission"] == "ADMITTED"]
+        refused = [tool["name"] for tool in tools["tools"]
+                   if tool["admission"] == "REFUSED"]
+        self.assertEqual(admitted, ["Kani"])
+        self.assertEqual(len(refused), 14)
 
     def test_saw_question_is_recorded_as_unverified(self) -> None:
         tools = load(TOOLS_PATH)
