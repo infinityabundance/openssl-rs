@@ -41,6 +41,7 @@ ROOTS = (
     Path("evidence/frc2"),
     Path("evidence/frc3"),
     Path("evidence/frc4"),
+    Path("evidence/frc5"),
     Path("evidence/frc8"),
     Path("evidence/frc9"),
     Path("evidence/frc11"),
