@@ -215,6 +215,27 @@ Rules, all mandatory:
    Miscalibration is corrected by measuring, never by proceeding under a floor
    that is known to be wrong: record the profile's peak, amend this clause with
    it, and cite the run that established it.
+
+   **First measurement of an unmeasured profile.** The 24 GiB figure would
+   otherwise make the measurement that replaces it impossible, which is a
+   circular refusal. A profile may therefore be measured by an **authorised
+   bounded experiment**: a hard cgroup cap of at most the §24.4 cap, host
+   reserve of at least 8 GiB above that cap, one command at a time, and the
+   experiment declared in the brief as the measurement that will amend this
+   clause. The bounded experiment proves only that the workload fits the tested
+   configuration; it does not establish an unconstrained requirement. Escalate
+   the cap only after an observed bounded failure, never pre-emptively, and
+   record every attempt's cap, outcome and peak. When the measured peak is
+   recorded, the profile moves to the 12 GiB row and the 24 GiB figure no longer
+   applies to it. A profile that has never been attempted in this repository stays
+   at 24 GiB.
+
+   Report four distinct quantities, never one: **observed peak RSS** (what the
+   process used), **cgroup memory.peak** (aggregate court consumption), the
+   **cgroup cap** (the enforced ceiling), and **host reserve** (what was left
+   for everything else). `RLIMIT_DATA` is a fifth, independent failure
+   mechanism: a workload can abort against it while the cgroup is nowhere near
+   full, and that distinction must be recorded rather than reported as an OOM.
 3. **One heavy command at a time.** Check `docker ps` and `/proc/pressure/io`
    first. Another session's benchmark is not ours to interrupt and not ours to
    compete with: wait, or lower the cap and say so in the receipt.
