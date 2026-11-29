@@ -380,8 +380,14 @@ to the limbs to taint afterwards.
 ### Corrections this forced
 
 * The `ecdsa_ct.c` comment stating that tainting the digest taints "the RFC 6979
-  nonce" is **wrong**. OpenSSL's `ECDSA_do_sign` draws the nonce from its DRBG,
-  not from the digest; the message-taint result is about the digest only.
+  nonce" is **wrong**. The explanation recorded here — that OpenSSL's
+  `ECDSA_do_sign` "draws the nonce from its DRBG" — was itself wrong and is
+  **superseded** by `## T12 secret-taint harnesses executed` below: on the
+  supplied-digest arm, `ossl_bn_gen_dsa_nonce_fixed_top` (`src/bn/rand.rs`)
+  derives each nonce candidate as `SHA-512(counter || zero-padded private key ||
+  digest || fresh randomness)`. That construction is message- and key-bound; it
+  is neither an independent DRBG draw nor RFC 6979. The message-taint result
+  remains a result about the digest only.
 * `nonce_taint_shim.c` and `ecdsa_nonce_ct.c` are committed as evidence of the
   attempt, not as a technique that works here.
 
@@ -424,3 +430,75 @@ provider-level trace) at the exact artefact, which was not performed. Because th
 message-taint reports land in `BN_nnmod`, `BN_mod_mul_montgomery` and
 `BN_ucmp`, the generic BN arithmetic is certainly on the path; whether the
 specialised kernels are also selected is unknown.
+
+### Resolved signer (2026-11-29)
+
+The preceding "not established" is superseded for a fresh P-256 key at the
+shipped DSO. `courts/phase18/timing/resolve_signer.c` calls `EC_KEY_get_method`
+on `EC_KEY_new_by_curve_name(NID_X9_62_prime256v1)` and extracts the three sign
+callbacks with `EC_KEY_METHOD_get_sign`. Both accessors are exported by
+`libcrypto.so.3` (`nm -D`: `EC_KEY_get_method@@OPENSSL_3.0.0` at `0x17eea0`,
+`EC_KEY_METHOD_get_sign@@OPENSSL_3.0.0` at `0x17ed60`). The callbacks are local
+symbols, so `dladdr` returns a filename and base but **no** `dli_sname`:
+
+| callback | runtime pointer (one run) | offset | static name (`nm`) |
+|---|---|---|---|
+| `sign` | `0x7f15af2f0e30` | `0x2f0e30` | `ossl_ecdsa_sign` |
+| `sign_setup` | `0x7f15af2f0f90` | `0x2f0f90` | `ossl_ecdsa_sign_setup` |
+| `sign_sig` | `0x7f15af2f0fd0` | `0x2f0fd0` | `ossl_ecdsa_sign_sig` |
+
+`ECDSA_do_sign` loads `method+0x60`, and the method at that offset equals the
+`sign_sig` pointer, so the executed signer is **`ossl_ecdsa_sign_sig`** at
+offset `0x2f0fd0` — the generic implementation, not a specialised P-256 entry.
+That resolves the method-table target; it does not bind the debug test binary
+used by the T12 harnesses, and it does not turn those counts into a claim about
+the shipped DSO. Resolver output: `/tmp/resolve_signer.out`.
+
+## T12 secret-taint harnesses executed (2026-11-29)
+
+Three ctgrind runs (stock memcheck plus `VALGRIND_MAKE_MEM_UNDEFINED`) were
+executed against the debug-profile test binary
+`target/debug/deps/openssl_rs-15836397857dcb1e`, sha256
+`96ed8327c491e2df2bf683361db64337ce380aa2719e5caa16f208ab5dbc1899`.
+Logs: `/tmp/t12_sign.log`, `/tmp/t12_control.log`, `/tmp/t12_ex.log`.
+
+| run | tainted inputs | conditional jumps | uninitialised uses | memcheck exit | test result |
+|---|---|---|---|---|---|
+| `ctgrind_ecdsa_sign_taints_nonce_and_key` | private-scalar limbs; the nonce and `s` inherit the mark | 117 | 7 | 99 | `ok`, 1 passed |
+| same, `CTGRIND_CONTROL=1` | as above plus a deliberate branch on a marked key limb | 117 | 7 | 99 | `ok`, 1 passed |
+| `ctgrind_ecdsa_sign_ex_taints_nonce_inverse` | caller-supplied `kinv` and the private scalar | 42 | 0 | 99 | `ok`, 1 passed |
+
+Counts are matching diagnostic lines in the named logs. The two complete-sign
+logs stop after `More than 100 errors detected` and contain no final
+`ERROR SUMMARY` line; the exit-99 status is the run's recorded exit.
+
+### Three separate populations
+
+1. **Complete signing, tainted key.** `ctgrind_ecdsa_sign_taints_nonce_and_key`
+   runs `ECDSA_do_sign` from key generation through nonce generation, `kG`,
+   inversion and the final scalar arithmetic. The randomness input to
+   `ossl_bn_gen_dsa_nonce_fixed_top` is defined; the private key is marked, so
+   the nonce and `s` inherit the mark. Rejection/redraw of a nonce candidate is
+   not exercised.
+2. **Complete signing plus control.** The same population with
+   `CTGRIND_CONTROL=1`, which adds an explicit branch over the marked key limbs.
+3. **`_ex` final arithmetic only.** `ctgrind_ecdsa_sign_ex_taints_nonce_inverse`
+   obtains `kinv`/`rp` from `ECDSA_sign_setup` *before* tainting, then marks
+   `kinv` and the private scalar and calls `ECDSA_do_sign_ex`. It covers the
+   final scalar arithmetic only: **not** nonce generation, **not** `kG`, **not**
+   inversion. Randomness and rejection are not exercised.
+
+### Control anomaly
+
+`CTGRIND_CONTROL=1` produced exactly the same counts as the control-free run
+(117 conditional jumps, 7 uninitialised uses). The added branch on marked limbs
+should have added reports, so this run does **not** demonstrate that the
+negative control fires. Recorded as an anomaly; it is not evidence that the
+control discriminates.
+
+### Scope
+
+These results apply to the **debug test binary** named above, not to the shipped
+DSO `artifacts/phase2/install/lib/libcrypto.so.3` (`6188dbdc…`). They are not
+evidence about the shipped artefact, and the three populations are not
+interchangeable.
