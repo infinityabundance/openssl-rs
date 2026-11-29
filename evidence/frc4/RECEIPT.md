@@ -218,3 +218,20 @@ So the extent is **not resolved**; `INLINE-EXTENTS.json` records
 body, **not** a measured extent and **not** refinement. The proved primitives
 still have no named object-code extent, and FRC-1/FRC-11 still cannot name a
 range inside the artefact.
+
+## The rebuild that would produce the DWARF (blocked, 2026-11-28)
+
+The extent resolution needs crate DWARF, which this artefact does not contain.
+The recipe is PFP-54's, unchanged:
+
+1. `CARGO_PROFILE_RELEASE_DEBUG=1 bash forensics/tools/build_phase2.sh` in the court;
+2. split the debug companion from the shipped object and confirm, as PFP-54 did,
+   that the `.text` digest is identical before and after stripping and that the
+   GNU build-id matches the shipped `929a451c…`;
+3. run `evidence/frc4/resolve_extent.py` against the companion for `mont_n0` and
+   `mul_add_carry`.
+
+**Not started.** At the time of writing `free -g` reported `available 20 GiB`,
+`Swap free 17 GiB`; the build class requires `available >= 24 GiB`. The refusal is
+the memory gate, not the tool. A later attempt must re-measure and, if the figure
+is still short, wait rather than lower the floor.
