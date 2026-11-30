@@ -1,0 +1,15 @@
+==1825== Memcheck, a memory error detector
+==1825== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==1825== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==1825== Command: /work/evidence/frc3/alloc-failure/build/alloc_failure.A --op sign_buf --mode install --fail 1 --repeat 0
+==1825== Parent PID: 1083
+==1825== 
+==1825== 
+==1825== HEAP SUMMARY:
+==1825==     in use at exit: 0 bytes in 0 blocks
+==1825==   total heap usage: 5,836 allocs, 5,836 frees, 365,808 bytes allocated
+==1825== 
+==1825== All heap blocks were freed -- no leaks are possible
+==1825== 
+==1825== For lists of detected and suppressed errors, rerun with: -s
+==1825== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)

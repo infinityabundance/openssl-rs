@@ -1,0 +1,126 @@
+{
+  "build_id": "d4d2ffc5e70e2ee0fc6e7f4123c5ef84c9eabf35",
+  "count_stable": true,
+  "counts": [
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20
+  ],
+  "library": "/work/court/frc4/canddf59/lib/libcrypto.so.3",
+  "library_sha256": "642d3e74955112149bf0a74eb6968a9f74106cf0242943c12133690e3098bb52",
+  "live_warm": 3078,
+  "mode": "preload",
+  "n_allocations": 20,
+  "op": "sign",
+  "prefix_nonzero": -1,
+  "sequence": [
+    {
+      "i": 1,
+      "realloc": 0,
+      "size": 16
+    },
+    {
+      "i": 2,
+      "realloc": 0,
+      "size": 32
+    },
+    {
+      "i": 3,
+      "realloc": 0,
+      "size": 32
+    },
+    {
+      "i": 4,
+      "realloc": 0,
+      "size": 128
+    },
+    {
+      "i": 5,
+      "realloc": 0,
+      "size": 80
+    },
+    {
+      "i": 6,
+      "realloc": 0,
+      "size": 32
+    },
+    {
+      "i": 7,
+      "realloc": 0,
+      "size": 40
+    },
+    {
+      "i": 8,
+      "realloc": 0,
+      "size": 32
+    },
+    {
+      "i": 9,
+      "realloc": 0,
+      "size": 32
+    },
+    {
+      "i": 10,
+      "realloc": 0,
+      "size": 32
+    },
+    {
+      "i": 11,
+      "realloc": 0,
+      "size": 48
+    },
+    {
+      "i": 12,
+      "realloc": 0,
+      "size": 32
+    },
+    {
+      "i": 13,
+      "realloc": 0,
+      "size": 32
+    },
+    {
+      "i": 14,
+      "realloc": 0,
+      "size": 32
+    },
+    {
+      "i": 15,
+      "realloc": 0,
+      "size": 40
+    },
+    {
+      "i": 16,
+      "realloc": 0,
+      "size": 40
+    },
+    {
+      "i": 17,
+      "realloc": 0,
+      "size": 72
+    },
+    {
+      "i": 18,
+      "realloc": 0,
+      "size": 33
+    },
+    {
+      "i": 19,
+      "realloc": 0,
+      "size": 216
+    },
+    {
+      "i": 20,
+      "realloc": 0,
+      "size": 32
+    }
+  ],
+  "subject": "D"
+}

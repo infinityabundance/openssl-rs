@@ -88,6 +88,14 @@
    "sha256": "f8d813ad0c064dd34be48cfca3847a24bb902f6637534c85690bcf307f91a564"
   },
   {
+   "path": "evidence/frc3/ALLOC-FAILURE-642d3e74.json",
+   "sha256": "62ba647a9bec326b67cc20265b71e638d55a3229af2fbd876850af61e6b4ae3d"
+  },
+  {
+   "path": "evidence/frc3/ALLOC-FAILURE-642d3e74.md",
+   "sha256": "a3b8a3a6b54a61236888fc46dc3a6db5d83a481c788bf1bd70d57862e0c8deaf"
+  },
+  {
    "path": "evidence/frc3/ALLOC-FAILURE-DIFFERENTIAL.md",
    "sha256": "019b41e94ef62d59104f5992c485e891e6bb1a21b611fac7c75ad8c3538f8d50"
   },
@@ -180,6 +188,10 @@
    "sha256": "e22d69b0bfb2169b680617ce37873b74d24ffd56441cb8b8d9494e110b32a943"
   },
   {
+   "path": "evidence/frc3/alloc-failure/build/alloc_failure.D",
+   "sha256": "e22d69b0bfb2169b680617ce37873b74d24ffd56441cb8b8d9494e110b32a943"
+  },
+  {
    "path": "evidence/frc3/alloc-failure/build/alloc_preload.so",
    "sha256": "929560b9dd0a4f45acf389e448d63fad7ee301688f913224b51a968d9ac8ed11"
   },
@@ -198,6 +210,774 @@
   {
    "path": "evidence/frc3/alloc-failure/build/leak_probe.C",
    "sha256": "d40b8e91e1ccfce85d34507b2e5b8589298eb528ee6aaeb60116f39996d92418"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/build/leak_probe.D",
+   "sha256": "d40b8e91e1ccfce85d34507b2e5b8589298eb528ee6aaeb60116f39996d92418"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/df59-sweep.json",
+   "sha256": "00da3a1e7bbc5bf466b221fa3c0fe870be5d4c5c12515e5d67ca98eae26ede3c"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/A/sign.install.baseline.json",
+   "sha256": "06b05e1ca14296f66d270ac3d45589b6c83328ca522e1de7114540052192bb0c"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/A/sign.install.sweep.jsonl",
+   "sha256": "fe960ca0b512944a1dd285e5be6c02fb97b6abf589c3f0781251e768a3ab5534"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/A/sign.install.valgrind-baseline.json",
+   "sha256": "fa77ed72416ec8e0a5097ddde3b770185d7e89c652a37101d118f52e99c22717"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/A/sign.preload.baseline.json",
+   "sha256": "f4a739a3b1716edd5be60a85a9c8b34520f86660448f22d80771adc82930d063"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/A/sign.preload.sweep.jsonl",
+   "sha256": "a2fd2fa640442ef9644cee8ae20e654f7208de21313baacb9f1294b30d2888ae"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/A/sign.preload.valgrind-baseline.json",
+   "sha256": "aca5e5d3d8dabd97384d343b7351f5bf26cdb9c50f7b096937ad1ca2025cecb8"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/A/sign_buf.install.baseline.json",
+   "sha256": "0c678c137623d2bd899c3925002a7e810656a0b0e59269d5ebe85bfe677b8df3"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/A/sign_buf.install.sweep.jsonl",
+   "sha256": "3d890382b3319ed89d184b85a50989307154b765efaaa603fdf472aee1e7fcf0"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/A/sign_buf.install.valgrind-baseline.json",
+   "sha256": "a2f581968c371e812c0676d44b18bbdccd4a9681cd65e6ca413bf83951e178e7"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/A/sign_buf.preload.baseline.json",
+   "sha256": "6b5dd34d7f59cff20c0a1fc3b0c6826b1d8b552caca93be5a08e15ceaa4a571a"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/A/sign_buf.preload.sweep.jsonl",
+   "sha256": "a77a99449e5122af11d2fe0f9c3233149ba50dc9c7ce683105a6e6f60683ec36"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/A/sign_buf.preload.valgrind-baseline.json",
+   "sha256": "aca5e5d3d8dabd97384d343b7351f5bf26cdb9c50f7b096937ad1ca2025cecb8"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/A/sign_ex.install.baseline.json",
+   "sha256": "e3f1d7b278402597166bdb3ae122d80c4be35b28975be2e58fb8e916989c797c"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/A/sign_ex.install.sweep.jsonl",
+   "sha256": "399eb5ff5bcde2b0fb0232db3831fb81cbb4083e5b9107ca48111953d9dd6be8"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/A/sign_ex.install.valgrind-baseline.json",
+   "sha256": "4a640ee6b6d9456b891f3e478d64904e4abddccc4bceafb2770178c349389291"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/A/sign_ex.preload.baseline.json",
+   "sha256": "f74c4fef1c80335e9d9f4596d20d99e137641fcc3e76ada9f2d44cdb13c3d94a"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/A/sign_ex.preload.sweep.jsonl",
+   "sha256": "495ff7cd8f3c6942c22001ab0ab05b4f4ace6c869c72f8e08b09d1ab38c1c4cf"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/A/sign_ex.preload.valgrind-baseline.json",
+   "sha256": "aca5e5d3d8dabd97384d343b7351f5bf26cdb9c50f7b096937ad1ca2025cecb8"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/A/sign_setup.install.baseline.json",
+   "sha256": "02ff605557b6e69bac72592046f357def0de8efbabf85132216cadd9a03a0ec1"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/A/sign_setup.install.sweep.jsonl",
+   "sha256": "ba9abc5b246b2e596caa3f99ef115518be7912d8d21cfd579101ed22798941e0"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/A/sign_setup.install.valgrind-baseline.json",
+   "sha256": "4371ca06633ad39ecf7fdcbaee7d6f2c68110f01d36f6435ec66c2195aa065ce"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/A/sign_setup.preload.baseline.json",
+   "sha256": "1d991546ae79c8246b53fc033bbb06c0755398394fa270bd090932e67421aaca"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/A/sign_setup.preload.sweep.jsonl",
+   "sha256": "77053a03811a231c557c5ca93e9f729c00c31a5f199fadfcd1145368a34322d8"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/A/sign_setup.preload.valgrind-baseline.json",
+   "sha256": "aca5e5d3d8dabd97384d343b7351f5bf26cdb9c50f7b096937ad1ca2025cecb8"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/D/sign.install.baseline.json",
+   "sha256": "7dad9c338876d1a22c88ce1e0e4e325bc251da7923b60d07d112355965f63612"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/D/sign.install.sweep.jsonl",
+   "sha256": "21d3543fd5e9f0174b3e1bbfb10a31b586b75782ff7ced0e2ec0273862564e73"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/D/sign.install.valgrind-baseline.json",
+   "sha256": "0c0cbb71111084d267d56c0ce110ba55da91db2cc9bc823823ab395106073c4e"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/D/sign.preload.baseline.json",
+   "sha256": "328731858888279655226da06b861710d0be8ad854df8dd38429a4fcea0a63a8"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/D/sign.preload.sweep.jsonl",
+   "sha256": "bf8fdd795fc156108f6795ce25193423427801bb8f543e73489deb4056170616"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/D/sign.preload.valgrind-baseline.json",
+   "sha256": "aca5e5d3d8dabd97384d343b7351f5bf26cdb9c50f7b096937ad1ca2025cecb8"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/D/sign_buf.install.baseline.json",
+   "sha256": "b86086852a24b9329a2636ce55a8a466ea1fc4a4c89a9127d5cb8547f735ee69"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/D/sign_buf.install.sweep.jsonl",
+   "sha256": "cbb7fd290677d1fa9e963c33d3427f6b8c772672972b8324797a856f90895e45"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/D/sign_buf.install.valgrind-baseline.json",
+   "sha256": "959af318640e19cfa94e1ff679415564be56c1ae64cec858c6cc612de5c0f5bb"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/D/sign_buf.preload.baseline.json",
+   "sha256": "2b8d8aa919020f6c8e3f6abe05dc4d0b84160fef63e7867b6cf9bc71cfbe2c54"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/D/sign_buf.preload.sweep.jsonl",
+   "sha256": "01d9dbc45fed947a41329d853086a8d2378338a3913f44b6d3fcc73def8d63bc"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/D/sign_buf.preload.valgrind-baseline.json",
+   "sha256": "aca5e5d3d8dabd97384d343b7351f5bf26cdb9c50f7b096937ad1ca2025cecb8"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/D/sign_ex.install.baseline.json",
+   "sha256": "a57a720652bed9401bfd174f161e35db4010e620a8059c81c78fb02fc98a0963"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/D/sign_ex.install.sweep.jsonl",
+   "sha256": "52ffce2f096be0a2a54094a7511c297eecb511a25f621775c8e63e8dc67d2923"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/D/sign_ex.install.valgrind-baseline.json",
+   "sha256": "a1253293c80eecbed0ae304b5d38c1542a92d5a59347c852ffec8b53c289b706"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/D/sign_ex.preload.baseline.json",
+   "sha256": "bee43e496dc83f82d4e88ad0f7d2a1b33241c7173ee546431aecbf6ed33cebd2"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/D/sign_ex.preload.sweep.jsonl",
+   "sha256": "355ed709594b18604daaf82e42247f8009bd6147e595c98e0a63530e32e7fa44"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/D/sign_ex.preload.valgrind-baseline.json",
+   "sha256": "aca5e5d3d8dabd97384d343b7351f5bf26cdb9c50f7b096937ad1ca2025cecb8"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/D/sign_setup.install.baseline.json",
+   "sha256": "76509f20f05776721580641b55738ad98b8efef3ec6accaac0fd3e90033cfe27"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/D/sign_setup.install.sweep.jsonl",
+   "sha256": "106c63c85af9fd60f74fc8babf426b9516af8731eddb362b2c42db3b0b370d43"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/D/sign_setup.install.valgrind-baseline.json",
+   "sha256": "e69b013d3073bc1e3a91419fc7b939e761f8108ccaea53c109746191b80697e3"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/D/sign_setup.preload.baseline.json",
+   "sha256": "fc86e50edbed16aab61094920533d1f2fe9090fa3e49dfbcdd3e38f3d3d9212e"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/D/sign_setup.preload.sweep.jsonl",
+   "sha256": "162d87c2e8d5e306f913ebcf216bb1d5e3f3cafb414b59b3714ccfcab68eebfa"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/raw/D/sign_setup.preload.valgrind-baseline.json",
+   "sha256": "aca5e5d3d8dabd97384d343b7351f5bf26cdb9c50f7b096937ad1ca2025cecb8"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i0.log",
+   "sha256": "c0a37d7d46d31e0b3ef96d4cc4a8c5fae75bba75803e97fff7733ee99631f63c"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i1.log",
+   "sha256": "f1f6968716a820bd382bfc2c5d2a7d8b5fa6f63c0c58e3668469bd81bb04dea0"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i10.log",
+   "sha256": "4ac114d5904df559ad4138d43cd2b7c1bd372d542c358cff7abba7a96b6e3d69"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i11.log",
+   "sha256": "a8e6bd644e0c8715c69de9e837fdf4a7f0bd6b5075d9df35bb494b538d09a4b0"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i12.log",
+   "sha256": "498201b2b27928fbfd91cc10979c4ad6ff20f587af97f663785fc6b5f6365da2"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i13.log",
+   "sha256": "74661a38b0b40e79ac07dce4d5e9c70bd2fef9dca732f083d12a3e7307c82760"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i14.log",
+   "sha256": "08b4890fe1ac571faab2927d20e86815ca0c996bc1d28643f5745c0ba20eee00"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i15.log",
+   "sha256": "de0cf07c56cccacf19c5b173de7250b9e530dbc67b87e249f66c08ff27d8b42a"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i16.log",
+   "sha256": "e8b606c8d7e9843ca7563c7f5ebad63aceff2115b8af8a856164e8be082e7e49"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i17.log",
+   "sha256": "606420028e03be82ed447c819b84398ebecaf930554ebcf33ae28ec38ee7edeb"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i18.log",
+   "sha256": "89eebfec7d58099e4519912748d2e35e334649362a57c0a1456659ea16697974"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i19.log",
+   "sha256": "e4957c6a0c691177a8029722073908110fe6093bf38ca805f125b831defc2075"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i2.log",
+   "sha256": "4d48ce7ad5362d25f67e80b08a19a0733dc41d50aa235c410010f5a48b915c8e"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i20.log",
+   "sha256": "11930ac9facda1c21d511343c761cd3ef0aa605b886aab463b261d7ab955c8bf"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i21.log",
+   "sha256": "b17cf0bae50c8d2a73395bed674e120800b6cf43c5ca99ba094a9aafc48c6505"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i22.log",
+   "sha256": "57fb93758464639cebf95ca122f0929ceb171ff3b4f7e22e99b107d3895d32af"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i23.log",
+   "sha256": "676e428dfd1b840561f676055dde6a67529422358702a022d4fc0443da21eb42"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i24.log",
+   "sha256": "eeb160281fa14abf48d007612cf36e29ee4c8ee417566d94164d615d60770eb0"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i25.log",
+   "sha256": "4e5e9443391431d64e1fa5b338ffd7bc7adc6d41f2e734265538bdfa6df014c4"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i26.log",
+   "sha256": "1836b38102bf9bca4db16c08463e4a458159c9cfe2b03e2e794d491f49ed829c"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i27.log",
+   "sha256": "e4f369f48710e84116f58343c1fb17a223b199c49a5ad7eaef5bae32c06e204f"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i28.log",
+   "sha256": "014cac60c4b1ae4a7b4f7956d853d1596097edbcb01ce8bd276862a593ff54b1"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i29.log",
+   "sha256": "fedd5152eb9dc309c4297bba5fe460ef3416f01659e562b3a3bf037a70fc78e1"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i3.log",
+   "sha256": "ee8d2f0630d25f584a777419c12b56504667b0c7a4b131bb0252cac958f19d47"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i4.log",
+   "sha256": "6da6c9a82bc62642787c903998616b3e906eb960838dd1417ea3de1b45372357"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i5.log",
+   "sha256": "f895ef28d429bee5400bba0ad69d1ac590970e789b385401e2d5f60ec98b7c32"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i6.log",
+   "sha256": "2710ea739b49dd3364c27aa61daeddea8f0a763349907987ee19e786f44edd80"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i7.log",
+   "sha256": "48a680c8b0c3501d3bcdb0f4775e52b024f414e1393d2799dfd5934ccd23d983"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i8.log",
+   "sha256": "aa7bc5379200a6f7c77c4272a08103b15b59b9af3a2ef1e40daedc5fec51eb4c"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign.install.i9.log",
+   "sha256": "bc80123aaa20b1454d91cd4598de8cccd9804430537cb2fa44e9172153f7560b"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i0.log",
+   "sha256": "7889d50d9a463a2738bd981ecb48408ebba4dd442ad8e7c518b90e4b4f0a3485"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i1.log",
+   "sha256": "0e8ce2149e2573109e5dd9165eecddbac2e02d8c664a3197a89ee71353e6f1f2"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i10.log",
+   "sha256": "82cc72e340f715cc2aaa61a42cbda84e25dd64f4e838d0c5b48ea5d67ae84559"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i11.log",
+   "sha256": "901d74c91a969cd570244459fc230a5e27402e9335ae8aaf40c4965dfd6c2523"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i12.log",
+   "sha256": "91abc55b69d7bf123a212f90605f5614cf861eed95f3aeb1f297636b1057a560"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i13.log",
+   "sha256": "5ffee547c4de9312618ba56b02b3473850be47c1aad9fb4f4964fdfca4e9069f"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i14.log",
+   "sha256": "d8508e7faf8793731fc4a0f344770cd8e3fb1bbf9952f126f41b1edc6c5110b2"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i15.log",
+   "sha256": "cbcf9a414e0dfabb90c4d6ef608601c3f5932df21fc6119f441b175f13a78e90"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i16.log",
+   "sha256": "efee82777eb9d5e89d5e122cc74048b63929517410954a240a6b68dc2a891f8b"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i17.log",
+   "sha256": "1eb27764a68601fd195bd99c88d642726c7d4a7b20b1b966f8563de6b8a475b3"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i18.log",
+   "sha256": "538f47549aba45bbdab603b084bb28b1acea00662c6db8d9f6f0bd15b3821f8f"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i19.log",
+   "sha256": "9fd2f60b2270482f6b0dc3acb2a3bcf6a2f9028605ac95dbcff815d1457ec93c"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i2.log",
+   "sha256": "43fa49208024da8004dd35f6152296a9c45a58d32f2cc44161bd48e2e6b2d783"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i20.log",
+   "sha256": "07875dc04f87969d4a00ea9254fa8cd0e97e685eeebd1e34f6db84e3db1be59d"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i21.log",
+   "sha256": "d37b059fae617a133948bb4970c5cbcc764872e994382608bf8d949c66d96db5"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i22.log",
+   "sha256": "ca998d5625bf46c59e1070810e74a638981af2c57c5b935f2a4d2fdff14538be"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i23.log",
+   "sha256": "627af6782453c1467b05ce68f2cd04087e040b91347a6ab4014e6fd78c698407"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i24.log",
+   "sha256": "53a4dd0f9409176b68e43c10bb61f5598347f6f7e31039e5fbc3ceabe4b7e738"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i25.log",
+   "sha256": "5806147a56071a1b8b412dfa4ea6d0ed97ce330846c1171192349a8c6934502d"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i26.log",
+   "sha256": "42abda7515142b894ed9be59160fb380aad8f27c11339299196c118e9108854e"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i27.log",
+   "sha256": "ff84be34fcbcca70918377f5d916a13ad2924bb6927d6127c7a6307991a54a88"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i28.log",
+   "sha256": "21d8370d57c20a2ed95f752734138afeb3610f7f93b3931879f41081e4b646d4"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i29.log",
+   "sha256": "8380925a6c329f332bec961a7fa277da028aa3f4cd299d3bf8d1b6208bcd2ca8"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i3.log",
+   "sha256": "5e817b0a46227c499552347bb371700e4bb9d19983ceb8e43f57b00ba7d54789"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i30.log",
+   "sha256": "921b58e59c1e42e3b0c32a0a353e82d5631cc86de2230195abe0bf299fce6aad"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i31.log",
+   "sha256": "66a9072341281cfda7c673d31d6c20dac29591a40cd55434615d81f88d971608"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i32.log",
+   "sha256": "0dc205d36315d647be468ba5e17fa296f2efba0d5565e22f67828c9f628bdbdd"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i33.log",
+   "sha256": "fd8410a46261364cb82363d5636d786660a6670da0a7f27ed4169a284471bcd2"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i34.log",
+   "sha256": "b2f200656d2336acb307a552f9716ee78991fa8c01c8ba1f418e3697a64026fc"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i35.log",
+   "sha256": "d1ccfe2cdf6a3c4b8f575fa9b3619abb33389602b02e3cfcb2fcffc89c199dc3"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i36.log",
+   "sha256": "7327a13aff60fd8d839b71441fd7d2a805dd318336724061975e506cd177dbec"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i4.log",
+   "sha256": "b62c92216fde7a3b8bbe0b560e2b0d1b68cd79557fd202d29312206347a57c90"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i5.log",
+   "sha256": "ee96766bc05c64fd34f310aaf5852b35e7fdb312a2fbba625d4426ea4966997c"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i6.log",
+   "sha256": "56ac92bab2905840c366a63c60eaa1aa32f93958519e427ad994bff227a3dcc8"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i7.log",
+   "sha256": "83d65c41fa275b9030f2d42acd3d8e67df03230c0df524624c856d8210e71b3d"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i8.log",
+   "sha256": "d781e8612a8e48ae88d4c37640c94f767211504379451893687ded7e2f8a0561"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_buf.install.i9.log",
+   "sha256": "a35d9dac10cd2bcf50e23a41c7e6050c75314d58655aa0678174144c9778374c"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i0.log",
+   "sha256": "549bf5da5df9f22596d7f6885783e38b457b607eeda40ffd2f6c71b5dc848d47"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i1.log",
+   "sha256": "e0aff585a036e940e7bd74e0cd4ac4d4d79926135018c71e682a0367a483ebba"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i10.log",
+   "sha256": "11424f25f98aa0f4dc956c42ee8380d2a3f990c0f1b11915b102b493707ea2a4"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i11.log",
+   "sha256": "510bbe35015198b32197f192de668cb90be39b2bfdbf153e287853d154eb4974"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i12.log",
+   "sha256": "3aa3ab4d13849398f4afe97c52bc9d9d13a0a71fde29119f14cc0972375cbd4c"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i13.log",
+   "sha256": "483e6f0c281f75cb41a1b9d5364608fc69937011275e25cb55a7dd5db3a079fc"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i14.log",
+   "sha256": "ce3fa54eae4151b5ec3fc65685e8dce571bc087c9083226d98335bdd71137803"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i15.log",
+   "sha256": "a59958da77f8e1f9a1ff30ba75d9ecab6cfd5597964bc8bc470ed85562b420c6"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i16.log",
+   "sha256": "54fce80cd1b87cfd6ad67aed430f49e56c4d67ab767d6a94693f1c8d1f8f8c9d"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i17.log",
+   "sha256": "a4b9d123b88a3c64010efe1a15acf7add2b7fb993b6539eac21698e55ccdad69"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i18.log",
+   "sha256": "47f25fb9d573cd1e7f2e7c297628ae2db1bcd7952f372d385c76cf4446c62bae"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i19.log",
+   "sha256": "34ca74a06cc5eb1a741d3eec2f50acb213f5dd13ac5f2143bd666c45b1a3d002"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i2.log",
+   "sha256": "1e1951c7d69b3df5531bda20781627cc80e9654d7702476d01dc69ce209449cf"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i20.log",
+   "sha256": "97c840d0bf581d2020228ecbfa0c4518591c384465ba3905ebc611eec66930a0"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i21.log",
+   "sha256": "2e8e82639570760642120ef5ba201f5f057e425f4033b910686c78e580caed8c"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i22.log",
+   "sha256": "92ff0a68cda8ffb6f74d31263714879c9322347b83116581881685a7a928725c"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i23.log",
+   "sha256": "f8218960b7ddb8ca7cfe2d4b8d6ca2416a94fd4a14e67dd5fe3f25de82d0bd47"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i24.log",
+   "sha256": "e8a455bfb89f01a26ef15a25a4a0eeb148f0071095206b83836d61b5deebbc81"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i25.log",
+   "sha256": "96703a4fd6c19b5328d89f27f5429181a52c457db499d69dabe0c1608f979ae2"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i26.log",
+   "sha256": "21784ca110d079aec6b2cfd081053416b8614c37b680b5e2b994f88fd23d05a3"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i27.log",
+   "sha256": "624d0c6b061653931b50b02d86309ef3daee597ec0077973948878cf17d3e7d0"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i28.log",
+   "sha256": "fe4826c36bc900ba54bbd5efe7fc3559ebe2b08e8b2e85a68100b5b6d974a1cb"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i29.log",
+   "sha256": "2f7419829c7002d0453a53cb73816386abbd921b85c75a5d0f1618dfa9b1c085"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i3.log",
+   "sha256": "d7e056e527c93298c1a52b9276d459eb0838bdb299b56576a5f286693b708bd1"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i4.log",
+   "sha256": "1a2b7fed92ca1c06b3fd7783079ecf1fe5590e880b454525093f51bea9eeb3a2"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i5.log",
+   "sha256": "d7ccf5b1e12f5f8d86989ee32072f015edb98b4a13dfad58b0ec7adcd19bbd40"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i6.log",
+   "sha256": "93e09ae9815f10ddaafbd7fd63185315e0695e8f27b9038bd0a12c521195b831"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i7.log",
+   "sha256": "6d7e04df47f38c836fdf63a4b390a963a086fbb86f3541ef39fde6c5e83f17d5"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i8.log",
+   "sha256": "515926de4aa1deb4c25572b542a06e72f6b65ae003e3e8c7277813db92c41c30"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_ex.install.i9.log",
+   "sha256": "3d3fbf31ca2f4484455d6274027c2d123ded4d67d06364d7fb107f6e79bc1363"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_setup.install.i0.log",
+   "sha256": "7e62248ba5e73af39f071b59c35d491ef51c349c8d80cf685751a0cc1071e7ac"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_setup.install.i1.log",
+   "sha256": "699df7302a7cc3c5551136ebf6218aa03acce2bcf93c86a31bdbae6d6930c363"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_setup.install.i10.log",
+   "sha256": "6d9514f5ac9f38c4537d64627e7d5c230e7c8ff10ce9ad14debb3e1e72314b70"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_setup.install.i11.log",
+   "sha256": "f2e2c34feae4667228503728de61faa995acf37a65936afe559f5a797bd697cc"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_setup.install.i12.log",
+   "sha256": "11d23fae843a2f401a04db874f7185a26f2a7d452fb79647a393bb5021e26d23"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_setup.install.i13.log",
+   "sha256": "6ae6b00b8b9f3f0405887ad8008d7714f81f4802d9ad8d37c364526bb273a9c1"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_setup.install.i14.log",
+   "sha256": "daebbcf9d049793a96571fae66fb4632394754f0ac1f1c606e04eca6e855bff8"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_setup.install.i15.log",
+   "sha256": "e9b75f58c8bf7be84df73c12067933fc7dc483e07099d44946be2177f7808e0d"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_setup.install.i16.log",
+   "sha256": "7dcc39f17a058e60409132ff3450d6ddaf189c0292d8b46aaa6960cbf3b932a0"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_setup.install.i17.log",
+   "sha256": "73fe7961dbd33951f3e7a67ce21f302f7deff4f9ae1c1635a75946897d7d39a7"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_setup.install.i18.log",
+   "sha256": "61f5100e7883a03c34fcf0e4331b2e7c7708dc8b592b1572fe5ca45d593cb944"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_setup.install.i19.log",
+   "sha256": "81c75051f01c0dbf77221e868f379c4bb6e6109fcdca6577bc05df1d74969d70"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_setup.install.i2.log",
+   "sha256": "dc6cc523f2913e1aa21985841a8e0b98ae10ae89500733e50f7669a495bdf3d9"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_setup.install.i20.log",
+   "sha256": "e9a177713f41cc34687477e0e875e992928950108d5effc74ea0903f7ef1a108"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_setup.install.i21.log",
+   "sha256": "130ffd7ff674f22953cb1e5d62e5eb9a729f10626b163873f46bf185cf2d7f41"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_setup.install.i3.log",
+   "sha256": "b8d1eced0e2fdc9e1262f09ab91a090e07bf95bc4817a4fec5832a504a7c0f41"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_setup.install.i4.log",
+   "sha256": "e41cc87404b3362131bf5598669f34dcc98d5d89b5030835e7c9d400fea5b375"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_setup.install.i5.log",
+   "sha256": "39fc19723eee4caa8f0b1cd910330a5fd416f54080137c9f4a32e0f26fe6b772"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_setup.install.i6.log",
+   "sha256": "7e0350d9b1e0668b3e681940aa5f1fbd6bae35f1282bcc75d27ba5ac30470f38"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_setup.install.i7.log",
+   "sha256": "0fb5aebe061043ab3d05f36c7945dc02d283b92eb7937ea876f2942153eb78a0"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_setup.install.i8.log",
+   "sha256": "fe0096ca4429c53c1d2a17ea7b624f998271cdbd4ba6ee93acb29e0e245e2a7e"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/A/sign_setup.install.i9.log",
+   "sha256": "e45c7d8df9739ddd31cfb63580dc6ffad38a70f7a59024fbcd7ce5257842295c"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/D/sign.install.i0.log",
+   "sha256": "19a0bedba6e878413e18e5e7ca8e28046307fe385de471709e73f88a738925be"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/D/sign.install.i1.log",
+   "sha256": "efe24facafcfde441a9f3ba45e457307780768765c47f5012e361030951f0225"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/D/sign.install.i2.log",
+   "sha256": "a66ecf3272922f4f55b48b34b43bf17c6590f265f5b36f063d103d75716c993f"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/D/sign.install.i3.log",
+   "sha256": "1309be84ca83c7ea05f9d3dc3f83260bfcad962d676b1fc39b4322f6143c4331"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/D/sign.install.i4.log",
+   "sha256": "21c7775b508aa18904b5e4ed1894fb6ef0e96f194ca06e61650d5c71c309cfd1"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/D/sign.install.i5.log",
+   "sha256": "6ebfed063ef610cfda7895d098436971af1cdf47ffcd4b011a6961af428cbb9b"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/D/sign_buf.install.i0.log",
+   "sha256": "2c8f66c79770214708147c85250a369c4ddd720ac6077d01acd2ff9a17ab5628"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/D/sign_buf.install.i1.log",
+   "sha256": "a8c0173e5c59cdef82cf0867ba0c9d3d4218f68db72bf4d37f1d646904c9fe44"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/D/sign_buf.install.i2.log",
+   "sha256": "bea1611b059cb77cac3468d8cf3fe667eb23bbd55f59a588d204e11fe50914e1"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/D/sign_buf.install.i3.log",
+   "sha256": "b07cea3c53833e43089af259e933969f07f6995aa5f47ec0dc9e638239bf9c5b"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/D/sign_buf.install.i4.log",
+   "sha256": "443fe68e29f89789cdaedda0e432232aa8b98fd7617d494d04451a2b21b3ca8e"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/D/sign_buf.install.i5.log",
+   "sha256": "1f8006f66d678bfb85078b31bb72e1e2a342761393997546d49b9fee8b9ad352"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/D/sign_ex.install.i0.log",
+   "sha256": "41afad56ac08fd6dfbf564a4f8a0965e50e7780ece283579998b53b9de2d7340"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/D/sign_ex.install.i1.log",
+   "sha256": "458232c0e219d3e0240d149bab809836c1619a28eb307adeb9dcb38520a4b660"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/D/sign_ex.install.i2.log",
+   "sha256": "6c5ccefd6f95cdd5411d3c78ff422f92ad48fcb0c0095f37e6e8c367a19f09fe"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/D/sign_ex.install.i3.log",
+   "sha256": "3952b5071b52debfb01e3724067ef2cd41a8d648d8eb1cb0be45c913baff6efd"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/D/sign_ex.install.i4.log",
+   "sha256": "32bb6236b06b0e0f2c3bda17be884fbd1d9375e659a8ebfbdfe6cea056522ca3"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/D/sign_ex.install.i5.log",
+   "sha256": "78d65cc39e6e4108273f850a6cd276612b85116b06466bd993f2417818c929d0"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/D/sign_setup.install.i0.log",
+   "sha256": "c758ca74a5e0dd207a34b2da9292fbacaff1c09367b7b787f88577727a6b6d28"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/D/sign_setup.install.i1.log",
+   "sha256": "b81a27bbe75c4ad4a9e41138c5fa5f0c4fa5409759f8ec426331595bf713957b"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/D/sign_setup.install.i2.log",
+   "sha256": "e346b9b0044f640f13c325c10f5bcd34472f4caa2135be12e5207d6f5530edad"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/leak-probe/D.n1.log",
+   "sha256": "fc6eef94d8d5af6942eb61a8e77bed479068fd77a051c605e59f0f57fa66b57f"
+  },
+  {
+   "path": "evidence/frc3/alloc-failure/df59/valgrind/leak-probe/D.n3.log",
+   "sha256": "83361af9e3351ddd7d6cd956df1ef2a81db1a1d56f105c5fd0eaf370209c1b0e"
   },
   {
    "path": "evidence/frc3/alloc-failure/harness/alloc_failure.c",
@@ -3904,6 +4684,14 @@
    "sha256": "41424d4263e5bf8963e53883799edb82505a534b41d13c340bb1f8498d4147dd"
   },
   {
+   "path": "evidence/frc4/CANDIDATE-642d3e74.json",
+   "sha256": "6f0ff527b7231add6bdef78be6d44112c8e41c4f08527510395de6e9e29c3fd5"
+  },
+  {
+   "path": "evidence/frc4/CANDIDATE-642d3e74.md",
+   "sha256": "632242eb9d2b0e945469f8cb266bc4449bff02f22d0cdb9f1914e42488ee2a75"
+  },
+  {
    "path": "evidence/frc4/CANDIDATE-8e48150a.json",
    "sha256": "63c1656dcfc762e0fae94fd064cc6df35bb336c14adbde3f60a8bb789bf23367"
   },
@@ -3944,8 +4732,16 @@
    "sha256": "eff6c43a7cdf45a0185b96284cb85944137ddbe746ec68b06b3dbbdc94093b0d"
   },
   {
+   "path": "evidence/frc4/REPRODUCTION-642d3e74.json",
+   "sha256": "8250834bddf794447bcce252548b27e48692eacad574345321f64a1680d59bc5"
+  },
+  {
    "path": "evidence/frc4/SEAM-SCAN-6179ff38.json",
    "sha256": "db0c2aca66ffbe9fc7f96566b129bc1b9a434f53ad2f43f17b1be93c5d1fef55"
+  },
+  {
+   "path": "evidence/frc4/SEAM-SCAN-642d3e74.json",
+   "sha256": "379c92243a9045ae03b0dd165f32b918dcbcb1008fd52bf7d742d424642e0f27"
   },
   {
    "path": "evidence/frc4/__pycache__/split_strip.cpython-311.pyc",
@@ -3992,6 +4788,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 994,
- "root": "d041fa5f2f65b596e7c8bb5844e35590c52ea7d8df1c3191768f05f54059f823"
+ "file_count": 1193,
+ "root": "bd7ac54c2949e489ce2a66543c585c1948000e92550fa1229734a134a30707ca"
 }

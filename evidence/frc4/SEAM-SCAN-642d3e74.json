@@ -1,0 +1,52 @@
+{
+ "schema": "openssl-rs.frc-seam-scan/v1",
+ "pattern": "deterministic_test_source|ArmedStream|arm_forced_r_zero|take_forced_r_zero|arm_forced_nonce_zero|take_forced_nonce_zero|arm_forced_redraw|take_forced_redraw|typed_draw_count|typed_nonce_count|set_typed_disabled|CTGRIND|VALGRIND_MAKE_MEM_DEFINED|ctgrind|forced_nonce|forced_redraw|openssl_rs_test_seam|test_fail|should_fail|fail_after|sweep_sites|sites_reached|fail_at_site|count_start|tally_start|tally_take|live_probe|replace_probe|free_probe",
+ "subjects": {
+  "unstripped": {
+   "path": "/work/court/frc4/canddf59/candidate/libcrypto.so.3.unstripped",
+   "symtab": 0,
+   "dynsym": 0,
+   "strings": 0,
+   "raw_bytes": 0
+  },
+  "stripped": {
+   "path": "/work/court/frc4/canddf59/candidate/libcrypto.so.3.stripped",
+   "symtab": 0,
+   "dynsym": 0,
+   "strings": 0,
+   "raw_bytes": 0
+  },
+  "archive": {
+   "path": "/work/court/frc4/canddf59-target/release/libopenssl_rs.a",
+   "symtab": 0,
+   "dynsym": 0,
+   "strings": 0,
+   "raw_bytes": 0
+  },
+  ".text (stripped)": {
+   "path": ".text",
+   "raw_bytes": 0,
+   "size": 5322238,
+   "sha256": "18c4d1f8d2a5d71bbb903b5427e0c399025ff5521e7d7b1eee14ff2b29c88f94"
+  },
+  "dwarf_names": {
+   "path": "/work/court/frc4/canddf59/candidate/libcrypto.so.3.debug",
+   "raw_bytes": 0
+  }
+ },
+ "positive_controls": {
+  "ossl_ecdsa_deterministic_sign@unstripped.symtab": 1,
+  "ECDSA_do_sign@stripped.dynsym": 2,
+  "crypto/bn/bn_lib.c@stripped.strings": 1
+ },
+ "negative_control": {
+  "path": "/work/court/frc4/canon2-gate-target/debug/deps/openssl_rs-ee91ddf4ed8eb229",
+  "symtab": 533,
+  "dynsym": 0,
+  "strings": 1572,
+  "raw_bytes": 1995,
+  "sha256": "48b5aa86db0d620e516dccdd25298ceaffe40bd479a426844106c77e7153bdbc"
+ },
+ "verdict": "ABSENT",
+ "failures": []
+}

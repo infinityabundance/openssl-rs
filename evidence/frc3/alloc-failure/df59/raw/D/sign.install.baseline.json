@@ -1,0 +1,61 @@
+{
+  "build_id": "d4d2ffc5e70e2ee0fc6e7f4123c5ef84c9eabf35",
+  "count_stable": true,
+  "counts": [
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5
+  ],
+  "library": "/work/court/frc4/canddf59/lib/libcrypto.so.3",
+  "library_sha256": "642d3e74955112149bf0a74eb6968a9f74106cf0242943c12133690e3098bb52",
+  "live_warm": 1517,
+  "mode": "install",
+  "n_allocations": 5,
+  "op": "sign",
+  "prefix_nonzero": 1701,
+  "sequence": [
+    {
+      "file": "../../src/openssl-3.6.4/crypto/ec/ec_asn1.c",
+      "i": 1,
+      "line": 1189,
+      "realloc": 0,
+      "size": 16
+    },
+    {
+      "file": "crypto/ec/ec_lib.c",
+      "i": 2,
+      "line": 729,
+      "realloc": 0,
+      "size": 48
+    },
+    {
+      "file": "../../src/openssl-3.6.4/crypto/evp/digest.c",
+      "i": 3,
+      "line": 131,
+      "realloc": 0,
+      "size": 72
+    },
+    {
+      "file": "crypto/bn/bn_rand.c",
+      "i": 4,
+      "line": 0,
+      "realloc": 0,
+      "size": 33
+    },
+    {
+      "file": "../../src/openssl-3.6.4/providers/implementations/digests/digestcommon.c",
+      "i": 5,
+      "line": 0,
+      "realloc": 0,
+      "size": 216
+    }
+  ],
+  "subject": "D"
+}

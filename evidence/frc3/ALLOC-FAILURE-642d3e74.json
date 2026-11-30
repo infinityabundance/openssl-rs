@@ -1,0 +1,645 @@
+{
+ "abort_count": 0,
+ "aborts": [],
+ "allocation_counts": {
+  "A_authority": {
+   "sign/install": 29,
+   "sign/preload": 29,
+   "sign_buf/install": 36,
+   "sign_buf/preload": 36,
+   "sign_ex/install": 29,
+   "sign_ex/preload": 29,
+   "sign_setup/install": 21,
+   "sign_setup/preload": 21
+  },
+  "D_candidate": {
+   "sign/install": 5,
+   "sign/preload": 20,
+   "sign_buf/install": 5,
+   "sign_buf/preload": 24,
+   "sign_ex/install": 5,
+   "sign_ex/preload": 20,
+   "sign_setup/install": 2,
+   "sign_setup/preload": 26
+  },
+  "prefix_8e48150a": {
+   "sign/install": 5,
+   "sign/preload": 21,
+   "sign_buf/install": 5,
+   "sign_buf/preload": 27,
+   "sign_ex/install": 5,
+   "sign_ex/preload": 21,
+   "sign_setup/install": 2,
+   "sign_setup/preload": 26
+  },
+  "previous_2d546e10_preload": {
+   "sign": 20,
+   "sign_buf": 24,
+   "sign_setup": 26
+  }
+ },
+ "artifacts": {
+  "archive": [
+   "court/frc4/canddf59-target/release/libopenssl_rs.a",
+   "1429d2280508b84d2275f0c9177ce502d65e62abc25cfc4b4bca6149af3cb506"
+  ],
+  "detached_dwarf": [
+   "court/frc4/canddf59/candidate/libcrypto.so.3.debug",
+   "3f10ce9f29dd830042602464d2d8cf79201b20392f62027a3c245e20012fa63c"
+  ],
+  "rlib": [
+   "court/frc4/canddf59-target/release/libopenssl_rs.rlib",
+   "9233c82737626cfd0b7fa8f9a0715dda7a04058839010a01ff1dc93aaaebcaae"
+  ],
+  "stripped_dso": [
+   "court/frc4/canddf59/candidate/libcrypto.so.3.stripped",
+   "642d3e74955112149bf0a74eb6968a9f74106cf0242943c12133690e3098bb52"
+  ],
+  "unstripped_dso": [
+   "court/frc4/canddf59/candidate/libcrypto.so.3.unstripped",
+   "68e753eeaf68a9d53e7c31b231fb637f6a429475464ac864ad3815bb2c8aaf14"
+  ]
+ },
+ "axes": {
+  "raw": "LD_PRELOAD malloc/calloc/realloc/aligned_alloc/posix_memalign/memalign/free interposer",
+  "seam": "CRYPTO_set_mem_functions"
+ },
+ "build_id": "d4d2ffc5e70e2ee0fc6e7f4123c5ef84c9eabf35",
+ "candidate": "642d3e74955112149bf0a74eb6968a9f74106cf0242943c12133690e3098bb52",
+ "candidate_short": "642d3e74",
+ "comparison_2d546e10_raw": {
+  "sign": {
+   "compared": 21,
+   "mismatches": []
+  },
+  "sign_buf": {
+   "compared": 25,
+   "mismatches": [
+    {
+     "diff": {
+      "failed_size": [
+       74,
+       72
+      ]
+     },
+     "fail_index": 22
+    },
+    {
+     "diff": {
+      "failed_size": [
+       72,
+       70
+      ]
+     },
+     "fail_index": 24
+    },
+    {
+     "diff": {
+      "buf_changed": [
+       69,
+       72
+      ],
+      "siglen": [
+       71,
+       72
+      ]
+     },
+     "fail_index": 25
+    }
+   ]
+  },
+  "sign_setup": {
+   "compared": 27,
+   "mismatches": []
+  }
+ },
+ "coordinate_delta": "none. Seam counts 5/5/2/5 and raw counts 20/20/26/24 equal the previous candidate (2d546e10: 20/26/24; sign_ex not measured there) and the pre-fix seam counts; the seam sequence is byte-identical to the pre-fix 8e48150a build. The five-limb refusal returns before BN_mod_mul_montgomery and allocates nothing; it is not reached by these entry points (NULL caller-supplied r/kinv, crate-generated scalar <= 4 limbs). The representation repairs changed no allocation site or size.",
+ "entry_points": [
+  "ECDSA_do_sign (sign)",
+  "ECDSA_do_sign_ex (sign_ex)",
+  "ECDSA_sign_setup (sign_setup)",
+  "ECDSA_sign (sign_buf)"
+ ],
+ "gate": "NOT_RUN (no crate source or test change; the sweep is a measurement harness under ignored court/ and evidence outputs)",
+ "input_roots": {
+  "cargo_index": "9126251117836e0be4b26e48e6c292a16583ade7db85add03136b972608f1977",
+  "manifest": "4431f0128b2c9c0c26df3383ce3b7499f1fddc543805bc3403323f386efda2d8",
+  "packaging": "abd87c970649ecf47122419cd0bcdcc36d8e4ba1e43b192369b177b189946e1a",
+  "source": "58c6d79ada3701b0054094a9a67ec40a446678b5e7bb3b784497cc311ce1301e"
+ },
+ "leak": {
+  "definitely_lost_delta_nonzero": 0,
+  "error_kind_hits": 0,
+  "install_valgrind_runs": 17,
+  "missing_delta": 0
+ },
+ "leak_probe": {
+  "n1": {
+   "definitely_lost": 0,
+   "indirectly_lost": 0,
+   "returncode": 0
+  },
+  "n3": {
+   "definitely_lost": 0,
+   "indirectly_lost": 0,
+   "returncode": 0
+  }
+ },
+ "machine_record": "evidence/frc3/alloc-failure/df59/df59-sweep.json",
+ "memory": {
+  "build1_cgroup_peak_bytes": 2437300224,
+  "build1_sampled_max_bytes": 2413604864,
+  "build2_cgroup_peak_bytes": 2687414272,
+  "build2_sampled_max_bytes": 2659975168,
+  "cap": "3 GiB (min(4g, available 11g - 8g) = 3g; floor 2g met)",
+  "cap_bytes": 3221225472,
+  "final_cgroup_peak_bytes": 2766864384,
+  "host_available_after_gib": 11,
+  "host_available_before_gib": 11,
+  "host_reserve_gib": 8.4,
+  "note": "the final cgroup peak (2.577 GiB) includes the valgrind sweep; memory.events oom=0 oom_kill=0",
+  "oom": 0,
+  "oom_kill": 0,
+  "rlimit_data_abort": false,
+  "rlimit_data_kib": 4194304
+ },
+ "raw_rows": "evidence/frc3/alloc-failure/df59/raw/<subject>/",
+ "raw_stress_per_op_leak": [],
+ "receipt": "evidence/frc4/CANDIDATE-642d3e74.json",
+ "receipt_emitted_by_build": true,
+ "references": {
+  "candidate_receipt": "evidence/frc4/CANDIDATE-642d3e74.json",
+  "differential": "evidence/frc3/ALLOC-FAILURE-DIFFERENTIAL.md",
+  "previous_candidate_receipt": "evidence/frc4/CANDIDATE-2d546e10.json",
+  "previous_pre_fix_candidate": "evidence/frc4/CANDIDATE-8e48150a.json",
+  "reproduction": "evidence/frc4/REPRODUCTION-642d3e74.json",
+  "seam_scan": "evidence/frc4/SEAM-SCAN-642d3e74.json"
+ },
+ "reproduction": "IDENTICAL (10 checks, 0 mismatches; evidence/frc4/REPRODUCTION-642d3e74.json)",
+ "schema": "openssl-rs/frc3/alloc-failure-report/v1",
+ "seam_install_sequence_vs_prefix_8e48150a": {
+  "sign": true,
+  "sign_buf": true,
+  "sign_ex": true,
+  "sign_setup": true
+ },
+ "seam_scan": "ABSENT (evidence/frc4/SEAM-SCAN-642d3e74.json; positive and negative controls fired)",
+ "seam_seven": [
+  {
+   "a_codes": [
+    126615808,
+    134742058
+   ],
+   "a_errors": [
+    {
+     "code": 126615808,
+     "file": "../../src/openssl-3.6.4/crypto/ec/ec_asn1.c",
+     "lib": 15,
+     "line": 1189,
+     "reason": 786688
+    },
+    {
+     "code": 134742058,
+     "file": "../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c",
+     "lib": 16,
+     "line": 300,
+     "reason": 524330
+    }
+   ],
+   "a_index": 1,
+   "a_ret_int": 0,
+   "a_ret_nonnull": 0,
+   "d_codes": [
+    126615808,
+    134742058
+   ],
+   "d_errors": [
+    {
+     "code": 126615808,
+     "file": "../../src/openssl-3.6.4/crypto/ec/ec_asn1.c",
+     "lib": 15,
+     "line": 1189,
+     "reason": 786688
+    },
+    {
+     "code": 134742058,
+     "file": "../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c",
+     "lib": 16,
+     "line": 300,
+     "reason": 524330
+    }
+   ],
+   "d_index": 1,
+   "d_ret_int": 0,
+   "d_ret_nonnull": 0,
+   "op": "sign",
+   "same": true
+  },
+  {
+   "a_codes": [
+    126615808,
+    134742032,
+    134742058
+   ],
+   "a_errors": [
+    {
+     "code": 126615808,
+     "file": "../../src/openssl-3.6.4/crypto/ec/ec_lib.c",
+     "lib": 15,
+     "line": 729,
+     "reason": 786688
+    },
+    {
+     "code": 134742032,
+     "file": "../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c",
+     "lib": 16,
+     "line": 176,
+     "reason": 524304
+    },
+    {
+     "code": 134742058,
+     "file": "../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c",
+     "lib": 16,
+     "line": 341,
+     "reason": 524330
+    }
+   ],
+   "a_index": 10,
+   "a_ret_int": 0,
+   "a_ret_nonnull": 0,
+   "d_codes": [
+    126615808,
+    134742032,
+    134742058
+   ],
+   "d_errors": [
+    {
+     "code": 126615808,
+     "file": "crypto/ec/ec_lib.c",
+     "lib": 15,
+     "line": 729,
+     "reason": 786688
+    },
+    {
+     "code": 134742032,
+     "file": "../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c",
+     "lib": 16,
+     "line": 176,
+     "reason": 524304
+    },
+    {
+     "code": 134742058,
+     "file": "../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c",
+     "lib": 16,
+     "line": 341,
+     "reason": 524330
+    }
+   ],
+   "d_index": 2,
+   "d_ret_int": 0,
+   "d_ret_nonnull": 0,
+   "op": "sign",
+   "same": true
+  },
+  {
+   "a_codes": [
+    126615808,
+    134217886,
+    134742058
+   ],
+   "a_errors": [
+    {
+     "code": 126615808,
+     "file": "../../src/openssl-3.6.4/crypto/evp/digest.c",
+     "lib": 15,
+     "line": 131,
+     "reason": 786688
+    },
+    {
+     "code": 134217886,
+     "file": "../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c",
+     "lib": 16,
+     "line": 214,
+     "reason": 158
+    },
+    {
+     "code": 134742058,
+     "file": "../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c",
+     "lib": 16,
+     "line": 341,
+     "reason": 524330
+    }
+   ],
+   "a_index": 17,
+   "a_ret_int": 0,
+   "a_ret_nonnull": 0,
+   "d_codes": [
+    126615808,
+    134217886,
+    134742058
+   ],
+   "d_errors": [
+    {
+     "code": 126615808,
+     "file": "../../src/openssl-3.6.4/crypto/evp/digest.c",
+     "lib": 15,
+     "line": 131,
+     "reason": 786688
+    },
+    {
+     "code": 134217886,
+     "file": "../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c",
+     "lib": 16,
+     "line": 214,
+     "reason": 158
+    },
+    {
+     "code": 134742058,
+     "file": "../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c",
+     "lib": 16,
+     "line": 341,
+     "reason": 524330
+    }
+   ],
+   "d_index": 3,
+   "d_ret_int": 0,
+   "d_ret_nonnull": 0,
+   "op": "sign",
+   "same": true
+  },
+  {
+   "a_codes": [
+    126615808,
+    134217886,
+    134742058
+   ],
+   "a_errors": [
+    {
+     "code": 126615808,
+     "file": "../../src/openssl-3.6.4/crypto/bn/bn_rand.c",
+     "lib": 15,
+     "line": 319,
+     "reason": 786688
+    },
+    {
+     "code": 134217886,
+     "file": "../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c",
+     "lib": 16,
+     "line": 214,
+     "reason": 158
+    },
+    {
+     "code": 134742058,
+     "file": "../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c",
+     "lib": 16,
+     "line": 341,
+     "reason": 524330
+    }
+   ],
+   "a_index": 18,
+   "a_ret_int": 0,
+   "a_ret_nonnull": 0,
+   "d_codes": [
+    126615808,
+    134217886,
+    134742058
+   ],
+   "d_errors": [
+    {
+     "code": 126615808,
+     "file": "crypto/bn/bn_rand.c",
+     "lib": 15,
+     "line": 0,
+     "reason": 786688
+    },
+    {
+     "code": 134217886,
+     "file": "../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c",
+     "lib": 16,
+     "line": 214,
+     "reason": 158
+    },
+    {
+     "code": 134742058,
+     "file": "../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c",
+     "lib": 16,
+     "line": 341,
+     "reason": 524330
+    }
+   ],
+   "d_index": 4,
+   "d_ret_int": 0,
+   "d_ret_nonnull": 0,
+   "op": "sign",
+   "same": true
+  },
+  {
+   "a_codes": [
+    126615808,
+    50331782,
+    134217886,
+    134742058
+   ],
+   "a_errors": [
+    {
+     "code": 126615808,
+     "file": "../../src/openssl-3.6.4/providers/implementations/digests/sha2_prov.c",
+     "lib": 15,
+     "line": 84,
+     "reason": 786688
+    },
+    {
+     "code": 50331782,
+     "file": "../../src/openssl-3.6.4/crypto/evp/digest.c",
+     "lib": 6,
+     "line": 292,
+     "reason": 134
+    },
+    {
+     "code": 134217886,
+     "file": "../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c",
+     "lib": 16,
+     "line": 214,
+     "reason": 158
+    },
+    {
+     "code": 134742058,
+     "file": "../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c",
+     "lib": 16,
+     "line": 341,
+     "reason": 524330
+    }
+   ],
+   "a_index": 19,
+   "a_ret_int": 0,
+   "a_ret_nonnull": 0,
+   "d_codes": [
+    126615808,
+    50331782,
+    134217886,
+    134742058
+   ],
+   "d_errors": [
+    {
+     "code": 126615808,
+     "file": "../../src/openssl-3.6.4/providers/implementations/digests/digestcommon.c",
+     "lib": 15,
+     "line": 0,
+     "reason": 786688
+    },
+    {
+     "code": 50331782,
+     "file": "../../src/openssl-3.6.4/crypto/evp/digest.c",
+     "lib": 6,
+     "line": 292,
+     "reason": 134
+    },
+    {
+     "code": 134217886,
+     "file": "../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c",
+     "lib": 16,
+     "line": 214,
+     "reason": 158
+    },
+    {
+     "code": 134742058,
+     "file": "../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c",
+     "lib": 16,
+     "line": 341,
+     "reason": 524330
+    }
+   ],
+   "d_index": 5,
+   "d_ret_int": 0,
+   "d_ret_nonnull": 0,
+   "op": "sign",
+   "same": true
+  },
+  {
+   "a_codes": [
+    126615808,
+    134742032
+   ],
+   "a_errors": [
+    {
+     "code": 126615808,
+     "file": "../../src/openssl-3.6.4/crypto/ec/ec_lib.c",
+     "lib": 15,
+     "line": 729,
+     "reason": 786688
+    },
+    {
+     "code": 134742032,
+     "file": "../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c",
+     "lib": 16,
+     "line": 176,
+     "reason": 524304
+    }
+   ],
+   "a_index": 5,
+   "a_ret_int": 0,
+   "a_ret_nonnull": 0,
+   "d_codes": [
+    126615808,
+    134742032
+   ],
+   "d_errors": [
+    {
+     "code": 126615808,
+     "file": "crypto/ec/ec_lib.c",
+     "lib": 15,
+     "line": 729,
+     "reason": 786688
+    },
+    {
+     "code": 134742032,
+     "file": "../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c",
+     "lib": 16,
+     "line": 176,
+     "reason": 524304
+    }
+   ],
+   "d_index": 1,
+   "d_ret_int": 0,
+   "d_ret_nonnull": 0,
+   "op": "sign_setup",
+   "same": true
+  },
+  {
+   "a_codes": [
+    126615808,
+    134217886
+   ],
+   "a_errors": [
+    {
+     "code": 126615808,
+     "file": "../../src/openssl-3.6.4/crypto/bn/bn_rand.c",
+     "lib": 15,
+     "line": 45,
+     "reason": 786688
+    },
+    {
+     "code": 134217886,
+     "file": "../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c",
+     "lib": 16,
+     "line": 214,
+     "reason": 158
+    }
+   ],
+   "a_index": 12,
+   "a_ret_int": 0,
+   "a_ret_nonnull": 0,
+   "d_codes": [
+    126615808,
+    134217886
+   ],
+   "d_errors": [
+    {
+     "code": 126615808,
+     "file": "crypto/bn/bn_rand.c",
+     "lib": 15,
+     "line": 0,
+     "reason": 786688
+    },
+    {
+     "code": 134217886,
+     "file": "../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c",
+     "lib": 16,
+     "line": 214,
+     "reason": 158
+    }
+   ],
+   "d_index": 2,
+   "d_ret_int": 0,
+   "d_ret_nonnull": 0,
+   "op": "sign_setup",
+   "same": true
+  }
+ ],
+ "seam_seven_all_same": true,
+ "source_commit": "df5952ee512fc09400c4b36dbc6ac386002cbd87",
+ "source_tree": "6f1107c7432494054bd5dad83087209ff53ea05f",
+ "split": "VERIFIED (8 debug sections removed, 0 added, 0 non-debug removed; .text identical across forms)",
+ "subjects": {
+  "A": {
+   "build_id": "5b4871ce9d78edeafc96f143d7d6697d943ad804",
+   "label": "upstream OpenSSL 3.6.4 (authority)",
+   "library": "/work/forensics/authorities/prefix/openssl-3.6.4-production/lib",
+   "sha256": "611e511db4273c4b6b522031fd171efce71b80661bb8310c2a21dfd18ec0efd2"
+  },
+  "D": {
+   "build_id": "d4d2ffc5e70e2ee0fc6e7f4123c5ef84c9eabf35",
+   "label": "canonical candidate from df5952ee (stripped DSO 642d3e74)",
+   "library": "/work/court/frc4/canddf59/lib",
+   "sha256": "642d3e74955112149bf0a74eb6968a9f74106cf0242943c12133690e3098bb52"
+  }
+ },
+ "uncovered": [
+  "OPENSSL_MALLOC_FAILURES/FD remain NOT_RUN (authority no-crypto-mdebug; crate does not implement them)",
+  "the raw axis cannot run under valgrind; no use-after-free/invalid-write evidence for the Rust interior",
+  "the 24/19/31 authority-only seam coordinates remain absent (recorded reduction, not equivalence)",
+  "the five-limb refusal itself is not exercised by these four entries; its allocation-neutrality is observed only on the paths that reach the typed arm (the harness supplies NULL r/kinv)",
+  "P-256 only, one fixed key and digest, single-threaded, legacy EC_KEY API; P-384/P-521, RSA/DSA, provider signing, FIPS/secure heap, nonce distribution and constant-time are not covered"
+ ],
+ "valgrind_logs": "evidence/frc3/alloc-failure/df59/valgrind/"
+}

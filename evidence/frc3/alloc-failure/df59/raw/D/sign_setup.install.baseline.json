@@ -1,0 +1,40 @@
+{
+  "build_id": "d4d2ffc5e70e2ee0fc6e7f4123c5ef84c9eabf35",
+  "count_stable": true,
+  "counts": [
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2
+  ],
+  "library": "/work/court/frc4/canddf59/lib/libcrypto.so.3",
+  "library_sha256": "642d3e74955112149bf0a74eb6968a9f74106cf0242943c12133690e3098bb52",
+  "live_warm": 1321,
+  "mode": "install",
+  "n_allocations": 2,
+  "op": "sign_setup",
+  "prefix_nonzero": 1474,
+  "sequence": [
+    {
+      "file": "crypto/ec/ec_lib.c",
+      "i": 1,
+      "line": 729,
+      "realloc": 0,
+      "size": 48
+    },
+    {
+      "file": "crypto/bn/bn_rand.c",
+      "i": 2,
+      "line": 0,
+      "realloc": 0,
+      "size": 33
+    }
+  ],
+  "subject": "D"
+}

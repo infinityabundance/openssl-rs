@@ -1,0 +1,15 @@
+==1144== Memcheck, a memory error detector
+==1144== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==1144== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==1144== Command: /work/evidence/frc3/alloc-failure/build/alloc_failure.A --op sign --mode install --fail 13 --repeat 0
+==1144== Parent PID: 1083
+==1144== 
+==1144== 
+==1144== HEAP SUMMARY:
+==1144==     in use at exit: 0 bytes in 0 blocks
+==1144==   total heap usage: 5,843 allocs, 5,843 frees, 365,951 bytes allocated
+==1144== 
+==1144== All heap blocks were freed -- no leaks are possible
+==1144== 
+==1144== For lists of detected and suppressed errors, rerun with: -s
+==1144== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
