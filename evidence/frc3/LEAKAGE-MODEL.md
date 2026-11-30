@@ -363,6 +363,67 @@ in `stage_limbs`/`new_fixed_width_private`, with `%r9` derived from
 the evidence and the per-signature fixed-offset disassembly are in
 `ADJUDICATION-1d3aac93.md` §14.
 
+### 3.9 Per-signature reads through `stage_limbs` — classification
+
+`stage_limbs` also remains the reader for every operand that is **not** the
+fixed-width private scalar. This subsection fixes the class of each such reader
+and whether §3.8 reaches it. It narrows §3.8's restatement of the exclusion; it
+does not widen the exception.
+
+| reader | operand | operand class | frequency | §3.8 applies? |
+|---|---|---|---|---|
+| `import_scalar(r)` (`try_sign_scalar`, `try_sign_scalar_with_typed_inverse`) | `r` | pending output — the published component **before** the ABI return of §1.5 | per signature | no: not `SECRET_DATA`. Its variable length is the MECH-01 length observation, not a secret-value channel |
+| `import_scalar(kinv)` (`try_sign_scalar`) | `kinv` | `SECRET_DATA`; supplied by the caller to `ECDSA_do_sign_ex`/`ECDSA_sign_ex` (including a value the caller first obtained from `ECDSA_sign_setup`) | per signature | **no**: condition 2 fails — a per-signature operand is not one-time, so a fresh secret could be supplied for every signature |
+| `import_scalar(m)` (`try_sign_scalar*`) | `m` | `PUBLIC_DATA` (the message digest) | per signature | not regulated: a public length, §4 |
+| `import_scalar(k)` (`adopt_typed_nonce`) | `k` | `SECRET_DATA`, crate-drawn nonce | per signature **on the mixed arm only** | **no**: condition 1 fails (not caller-supplied) |
+| `stage_limbs` (`new_fixed_width_private`) | caller `d` | `SECRET_DATA` | once, at import | **yes** — the decision in §3.8 |
+| `stage_limbs` (`establish_private_scalar_storage`) | crate `d` | `SECRET_DATA` | once, at crate key setup | no: recorded as retained, not per-signature |
+
+**The fully typed nonce path does not reach `stage_limbs` for a secret.** When
+`typed_private` is `Some` (the shipped arm for every group `admits`), `k` is
+drawn as a `P256Scalar`, `k⁻¹` is `k.invert()`, `r` is `x(k·G) mod n` as a
+`P256Scalar`, and `try_sign_scalar_typed` stages only `m` (public) while reading
+`d` through the fixed-offset `stage_private_scalar`. None of `k`, `k⁻¹` or `r` is
+staged.
+
+**The mixed `adopt_typed_nonce` arm is latent, not reachable in the shipped
+configuration.** `adopt_typed_nonce` runs only when `typed_nonce_admits` is
+false while `admits` is true. `typed_nonce_admits` additionally requires no
+method-provided `mul`, no `field_inverse_mod_ord`, and the Montgomery field
+kernel. The standard P-256 method has `mul = None` and
+`field_inverse_mod_ord = None` (`src/ec/nist.rs`), and `default_kernel_id()` is
+the constant `Mont` (`src/ec/p256.rs`), so every group `admits` also satisfies
+`typed_nonce_admits`; `typed_private` is `Some` and `adopt_typed_nonce` is not
+called. A group with a different method or a non-Montgomery kernel would have to
+pass `admits`'s exact-parameter and ladder-identity checks first. The arm is
+recorded open and latent, not claimed eliminated.
+
+**The deterministic entry reads a crate-produced `kinv` per signature.**
+`ossl_ecdsa_deterministic_sign` calls `ecdsa_sign_setup` with a NULL typed
+hand-off (so the inverse is a normalised `BIGNUM`) and then re-enters through
+`ECDSA_do_sign_ex`; `try_sign_scalar` reads that crate-produced `kinv` through
+`stage_limbs`. The provider takes this branch for any `nonce_type != 0`
+(`src/provider/ecdsa_sig.rs`), the parameter is not range-checked, and setup's
+`nonce_type == 1` arm is the only one the crate refuses (D333), so
+`nonce_type ∉ {0,1}` reaches the sign. §3.8 condition 1 fails (the crate
+produced the value). Recorded open; see §3.9's closing note and
+`ADJUDICATION-1d3aac93.md` §15 for why it cannot be staged at fixed width here.
+
+**The public fast path is the same read without the internal re-entry.**
+`ECDSA_sign_setup` followed by `ECDSA_do_sign_ex` with the returned `(kinv, r)`
+is the documented API: the `kinv` value is crate-produced but crosses the ABI as
+a caller-owned `const` object and is read back per signature. §3.8 condition 1
+holds (the caller owns and knows the value and its length), but condition 2
+fails: the operand is not one-time across signatures, so a caller can supply a
+fresh secret each time and a co-resident observer learns each normalised
+length. This read is **not** admitted by §3.8 and remains the named
+external-operand address obligation. It cannot be eliminated without mutating
+the caller's `const BIGNUM` or reading uninitialised spare capacity, both
+refused by AGENTS.md §2 and `MECH01-DESIGN.md` §6.
+
+The per-function disassembly (which load, which addressing mode, and which index
+register can vary with a secret) is in `ADJUDICATION-1d3aac93.md` §15.5.
+
 ---
 
 ## 4. Public-data observations

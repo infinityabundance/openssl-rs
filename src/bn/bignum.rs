@@ -1014,6 +1014,11 @@ pub unsafe extern "C" fn BN_is_zero(a: *const BigNum) -> c_int {
 ///
 /// The test is on the value, not on the limb count: a fixed-width magnitude with
 /// leading zero limbs (`[1, 0, 0, 0]`) is one exactly as a normalised `[1]` is.
+/// The sign is part of the predicate, as it is in the authority's
+/// `BN_abs_is_word(a, 1) && !a->neg`: a negative magnitude that happens to equal
+/// one answers `0`. (`-1` is reachable: `BN_set_word` then `BN_set_negative`.)
+/// A zero magnitude never carries `neg` — every writer either clears it for zero
+/// or guards on a non-empty magnitude — so there is no `-0` case to answer.
 ///
 /// # Safety
 ///
@@ -1023,7 +1028,7 @@ pub unsafe extern "C" fn BN_is_one(a: *const BigNum) -> c_int {
     guard_ffi(0, || {
         // SAFETY: null-or-live per this function's `# Safety` section.
         match unsafe { as_ref(a) } {
-            Some(b) => c_int::from(limbs::is_word(&b.d, 1)),
+            Some(b) => c_int::from(limbs::is_word(&b.d, 1) && b.neg == 0),
             None => 0,
         }
     })
@@ -1032,8 +1037,11 @@ pub unsafe extern "C" fn BN_is_one(a: *const BigNum) -> c_int {
 /// `int BN_is_word(const BIGNUM *a, const BN_ULONG w)`
 ///
 /// Compares the trimmed magnitude with `w`, so a representation that keeps leading
-/// zero limbs answers as the normalised value would. The sign is not consulted, which
-/// is the behaviour this function already had.
+/// zero limbs answers as the normalised value would. The authority's predicate is
+/// `BN_abs_is_word(a, w) && (!w || !a->neg)`: a **non-zero** word requires a
+/// non-negative value, while the zero word ignores the sign (the authority's own
+/// `w == 0` arm, which is the only way a negative zero could be asked about).
+/// This crate reproduces both arms; `[1, 0, 0, 0]` with `neg = 1` is not the word.
 ///
 /// # Safety
 ///
@@ -1043,7 +1051,7 @@ pub unsafe extern "C" fn BN_is_word(a: *const BigNum, w: c_ulong) -> c_int {
     guard_ffi(0, || {
         // SAFETY: null-or-live per this function's `# Safety` section.
         match unsafe { as_ref(a) } {
-            Some(b) => c_int::from(limbs::is_word(&b.d, w as Limb)),
+            Some(b) => c_int::from(limbs::is_word(&b.d, w as Limb) && (w == 0 || b.neg == 0)),
             None => 0,
         }
     })
@@ -1054,14 +1062,23 @@ pub unsafe extern "C" fn BN_is_word(a: *const BigNum, w: c_ulong) -> c_int {
 /// The magnitude word test, and therefore `BN_is_word` on an object whose sign the
 /// caller means to ignore. Both now compare the value, not the limb count.
 ///
+/// The sign is deliberately **not** consulted: the authority's `BN_abs_is_word`
+/// has no `neg` term, so `BN_abs_is_word(-1, 1)` answers `1` while `BN_is_one(-1)`
+/// and `BN_is_word(-1, 1)` answer `0`. It therefore does not delegate to
+/// `BN_is_word`, which now carries the sign rule.
+///
 /// # Safety
 ///
 /// `a` must be null or point to a live `BIGNUM`.
 #[no_mangle]
 pub unsafe extern "C" fn BN_abs_is_word(a: *const BigNum, w: c_ulong) -> c_int {
-    // SAFETY: `BN_is_word` requires exactly this function's contract, and its
-    // magnitude comparison is the magnitude test this function names.
-    unsafe { BN_is_word(a, w) }
+    guard_ffi(0, || {
+        // SAFETY: null-or-live per this function's `# Safety` section.
+        match unsafe { as_ref(a) } {
+            Some(b) => c_int::from(limbs::is_word(&b.d, w as Limb)),
+            None => 0,
+        }
+    })
 }
 
 /// `int BN_is_odd(const BIGNUM *a)`
@@ -2707,6 +2724,114 @@ mod tests {
                 BN_free(fixed);
                 BN_free(norm);
             }
+        }
+    }
+
+    /// The word predicates reproduce the authority's **sign** rule, measured on the
+    /// pinned OpenSSL 3.6.4 production prefix. The authority's exact answers for the
+    /// cases below (from `court/frc4/signpred/probe.c`) are quoted on each arm:
+    ///
+    /// ```text
+    /// zero        is_one=0 is_word(0)=1 is_word(1)=0 abs_is_word(1)=0 get_word=0
+    /// one         is_one=1 is_word(0)=0 is_word(1)=1 abs_is_word(1)=1 get_word=1
+    /// neg-one     is_one=0 is_word(0)=0 is_word(1)=0 abs_is_word(1)=1 get_word=1
+    /// two         is_one=0 is_word(2)=1 abs_is_word(2)=1 get_word=2
+    /// neg-two     is_one=0 is_word(2)=0 abs_is_word(2)=1 get_word=2
+    /// (-2^64)     is_word(1)=0 is_word(2)=0 get_word=ULONG_MAX
+    /// ```
+    ///
+    /// `BN_set_negative(a, 1)` on a zero magnitude is the authority's no-op too, so a
+    /// negative zero is not constructible through either API; `BN_is_word(-0, 0)` is
+    /// pinned anyway because the authority's `w == 0` arm ignores the sign.
+    ///
+    /// Mutations: dropping `&& b.neg == 0` makes `is_one(-1)` and `is_word(-1, 1)`
+    /// answer `1`; dropping the `(w == 0 || ...)` guard makes `is_word(-1, 0)`
+    /// answer `0` where the authority answers `1`; delegating `BN_abs_is_word` to
+    /// the sign-aware `BN_is_word` makes `abs_is_word(-1, 1)` answer `0`.
+    #[test]
+    fn the_word_predicates_apply_the_authority_sign_rule() {
+        // SAFETY: every object is created by this test, live while used, and freed once.
+        unsafe {
+            // zero
+            let a = BN_new();
+            assert_eq!(BN_is_one(a), 0);
+            assert_eq!(BN_is_word(a, 0), 1, "the zero word ignores the sign");
+            assert_eq!(BN_is_word(a, 1), 0);
+            assert_eq!(BN_abs_is_word(a, 1), 0);
+            assert_eq!(BN_get_word(a), 0);
+            BN_set_negative(a, 1);
+            assert_eq!(BN_is_negative(a), 0, "zero never becomes negative");
+            assert_eq!(
+                BN_is_word(a, 0),
+                1,
+                "the authority's w == 0 arm ignores neg"
+            );
+            BN_free(a);
+
+            // one / neg-one
+            let a = BN_new();
+            BN_set_word(a, 1);
+            assert_eq!(BN_is_one(a), 1);
+            assert_eq!(BN_is_word(a, 1), 1);
+            assert_eq!(BN_abs_is_word(a, 1), 1);
+            assert_eq!(BN_get_word(a), 1);
+            BN_set_negative(a, 1);
+            assert_eq!(BN_is_negative(a), 1);
+            assert_eq!(BN_is_one(a), 0, "authority: is_one(-1) == 0");
+            assert_eq!(BN_is_word(a, 1), 0, "authority: is_word(-1, 1) == 0");
+            assert_eq!(BN_is_word(a, 0), 0);
+            assert_eq!(
+                BN_abs_is_word(a, 1),
+                1,
+                "authority: abs_is_word(-1, 1) == 1"
+            );
+            assert_eq!(BN_get_word(a), 1, "authority: get_word(-1) == 1");
+            BN_free(a);
+
+            // two / neg-two
+            let a = BN_new();
+            BN_set_word(a, 2);
+            assert_eq!(BN_is_word(a, 2), 1);
+            assert_eq!(BN_abs_is_word(a, 2), 1);
+            assert_eq!(BN_get_word(a), 2);
+            BN_set_negative(a, 1);
+            assert_eq!(BN_is_word(a, 2), 0, "authority: is_word(-2, 2) == 0");
+            assert_eq!(
+                BN_abs_is_word(a, 2),
+                1,
+                "authority: abs_is_word(-2, 2) == 1"
+            );
+            assert_eq!(BN_get_word(a), 2, "authority: get_word(-2) == 2");
+            BN_free(a);
+
+            // A fixed-width magnitude with leading zero limbs follows the same rule.
+            let fixed = try_new_owned_fixed_top(vec![1], 1, 4);
+            let Some(fixed) = fixed else {
+                unreachable!("a one-limb magnitude fits the four-limb width")
+            };
+            assert_eq!((*fixed).d.len(), 4);
+            assert_eq!(
+                BN_is_one(fixed),
+                0,
+                "fixed-width [1,0,0,0] with neg is not one"
+            );
+            assert_eq!(BN_is_word(fixed, 1), 0);
+            assert_eq!(BN_abs_is_word(fixed, 1), 1);
+            assert_eq!(BN_get_word(fixed), 1);
+            BN_free(fixed);
+
+            // A value wider than a word: `get_word` is the sentinel for both signs.
+            let wide = new_owned(vec![0, 1], 0);
+            assert_eq!(BN_get_word(wide), c_ulong::MAX);
+            assert_eq!(BN_is_word(wide, 1), 0);
+            BN_set_negative(wide, 1);
+            assert_eq!(
+                BN_get_word(wide),
+                c_ulong::MAX,
+                "authority: get_word(-2^64) == MAX"
+            );
+            assert_eq!(BN_abs_is_word(wide, 1), 0);
+            BN_free(wide);
         }
     }
 

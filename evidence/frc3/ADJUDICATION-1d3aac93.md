@@ -1149,3 +1149,199 @@ the "show it cannot have moved" branch of the requirement, not a skipped sweep.
 - **No constant-time, cache, branch-predictor, speculation, EM or exploitability
   claim.** The debug ctgrind populations and one release companion are not a
   proof; the companion is not the shipped DSO.
+
+---
+
+## 15. Post-fix — the sign predicates and the `stage_limbs` classification (2026-11-29)
+
+Appended after §14. Sections 1–14 are the historical record and are not edited;
+this section completes the sign-handling divergence §14.5.1 recorded as open and
+classifies every `stage_limbs` reader that is not the private scalar.
+
+### 15.1 Identity
+
+| | value |
+|---|---|
+| source | `staging` = `94d382bb` plus a working-tree change: `src/bn/bignum.rs` (three predicates, doc comments and one test) |
+| authority | `forensics/authorities/prefix/openssl-3.6.4-production` (production prefix; probe `court/frc4/signpred/probe.c`) |
+| companion | `court/frc4/mech01import/candidate/libcrypto.so.3` (unstripped), GNU build-id `f45a4791…`, the same binary §14.4 used. Item B adds no EC code, and `BN_is_one`/`BN_is_word`/`BN_abs_is_word` are not on the staging path, so this companion remains the correct subject for the staging reads. |
+| debug test binary | `target/debug/deps/openssl_rs-443788bf4e67085a` (`CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_INCREMENTAL=0`; debug info level does not change codegen) |
+| ctgrind raw | `court/frc4/signpred/ctgrind/{sign,control,ex}.xml`; valgrind 3.19.0, `--error-limit=no --track-origins=yes --num-callers=40` |
+| profile | debug test build at the court's 4 GiB cgroup cap and 4 GiB `RLIMIT_DATA`; no OOM |
+
+### 15.2 The authority's exact sign answers
+
+Measured, not read from the header (the authority's bodies agree):
+
+```text
+zero        num_bits=0 is_one=0 is_word(0)=1 is_word(1)=0 is_word(2)=0
+            abs_is_word(0)=1 abs_is_word(1)=0 get_word=0   is_zero=1 is_negative=0
+one         is_one=1 is_word(0)=0 is_word(1)=1 abs_is_word(0)=0 abs_is_word(1)=1 get_word=1
+neg-one     is_one=0 is_word(0)=0 is_word(1)=0 abs_is_word(1)=1 get_word=1
+two         is_one=0 is_word(2)=1 abs_is_word(2)=1 get_word=2
+neg-two     is_one=0 is_word(2)=0 abs_is_word(2)=1 get_word=2
+zero-then-set-neg   is_word(0)=1 is_negative=0   (BN_set_negative on zero is a no-op)
+2^64 / (-2^64)      get_word=0xffffffffffffffff for both signs
+```
+
+So the authority's predicates are `BN_is_one = BN_abs_is_word(a,1) && !neg`,
+`BN_is_word = BN_abs_is_word(a,w) && (!w || !neg)`, `BN_abs_is_word` with **no**
+sign term, and `BN_get_word` with **no** sign term. `BN_set_negative` cannot
+install `neg` on a zero magnitude, and every crate writer either clears `neg`
+for zero (`store`, `BN_zero_ex`, `BN_set_word`, `BN_clear_bit`) or guards on a
+non-empty magnitude (`BN_set_negative`, the byte decoders). `-0` is therefore
+not constructible through either API; `BN_is_word(-0, 0)` is nevertheless pinned
+because the authority's `!w` arm ignores the sign.
+
+### 15.3 Predicate changes (`src/bn/bignum.rs`)
+
+| predicate | before §15 | after §15 |
+|---|---|---|
+| `BN_is_one` | `limbs::is_word(&d, 1)` | `limbs::is_word(&d, 1) && b.neg == 0` |
+| `BN_is_word` | `limbs::is_word(&d, w)` | `limbs::is_word(&d, w) && (w == 0 \|\| b.neg == 0)` |
+| `BN_abs_is_word` | delegated to the sign-blind `BN_is_word` | its own `limbs::is_word(&d, w)`, no sign term |
+| `BN_get_word` | `limbs::word_value(&d)` | unchanged — already sign-blind, and the authority is too |
+
+`BN_abs_is_word` no longer delegates: after `BN_is_word` gains the sign rule the
+delegation would have made `abs_is_word(-1, 1)` answer 0. The value-based
+behaviour for non-negative values (the §14.5.1 repair) is unchanged.
+
+The test `the_word_predicates_apply_the_authority_sign_rule` pins every row
+above, including the fixed-width `[1, 0, 0, 0]` with `neg = 1` and a two-limb
+negative value. **Mutation demonstrated:** removing `&& b.neg == 0` from
+`BN_is_one` makes the test fail with
+`assertion left == right failed: authority: is_one(-1) == 0  left: 1 right: 0`;
+restoring it passes.
+
+### 15.4 Which `stage_limbs` readers carry a secret
+
+The full classification is `LEAKAGE-MODEL.md` §3.9. In short, `m` is public and
+`r` is pending output, so neither is a `SECRET_DATA` read; the private scalar is
+read at fixed offsets by `stage_private_scalar`; and the secrets that can reach
+`stage_limbs` are `kinv` and the mixed-arm nonce `k`.
+
+* **Fully typed nonce arm** (the shipped arm for every group `admits`): `k`,
+  `k⁻¹` and `r` are `P256Scalar`s and are never staged. `try_sign_scalar_typed`
+  stages only `m`. This is the B1/B2/B3 end state.
+* **`adopt_typed_nonce` (`k`)**: latent. It runs only if `typed_nonce_admits` is
+  false while `admits` is true. The standard P-256 method supplies `mul = None`
+  and `field_inverse_mod_ord = None`, and `default_kernel_id()` is the constant
+  `Mont`, so `typed_private` is `Some` and this function is not called. It is
+  recorded open, not claimed eliminated.
+* **Deterministic entry (`kinv`)**: reachable, and a per-signature crate-produced
+  secret read. `ossl_ecdsa_deterministic_sign` draws the nonce with a NULL typed
+  hand-off and re-enters through `ECDSA_do_sign_ex`, so `try_sign_scalar` stages
+  its crate-produced `kinv`. The provider selects this branch for any
+  `nonce_type != 0` (`src/provider/ecdsa_sig.rs`), the parameter is not
+  range-checked, and only `nonce_type == 1` is refused inside setup (D333), so
+  `nonce_type ∉ {0,1}` reaches the sign on the standard group. §3.8 condition 1
+  fails (the crate produced the value), so it is not admissible. It is **open**,
+  not eliminated: re-staging a normalised `BIGNUM` at fixed width would read the
+  very normalised length being closed (or read uninitialised spare capacity);
+  producing it typed requires threading the typed hand-off across the setup/sign
+  boundary, and doing that through the internal `ossl_ecdsa_simple_sign_sig`
+  would (a) feed setup the *truncated* digest where the deterministic entry must
+  feed the original `dlen` (a different nonce for digests wider than the order)
+  and (b) turn `s == 0` from the authority's `NEED_NEW_SETUP_VALUES` refusal into
+  a redraw. Both are observable behaviour changes, so this is a structural batch,
+  not a fixed-width staging change.
+* **Public fast path (`ECDSA_sign_setup` → `ECDSA_do_sign_ex` with `kinv`)**: the
+  same read without the internal re-entry. The `kinv` value is crate-produced,
+  but it crosses the ABI as a caller-owned `const` object and is read back once
+  per signature. §3.8 condition 1 holds; condition 2 fails (a per-signature
+  operand is not one-time). It remains **open** and cannot be eliminated
+  without mutating the caller's object or reading uninitialised spare capacity.
+* **`r`**: staged, but it is the published component before the ABI return; its
+  variable length is the MECH-01 length observation (§5.3), not a new
+  secret-value channel. MECH-01 stays open.
+
+No read was reclassified to make the interior look cleaner; the newly identified
+reachable arm is added to the open set in §15.8.
+
+### 15.5 Disassembly of the staging path (companion `f45a4791…`)
+
+`stage_limbs` is a standalone symbol at `0x3dbf30` and is inlined into several
+callers. `%rcx` (or `%esi+0x10`) is the operand's normalised limb count. Each of
+the four loads visits an already-initialised limb; limbs 1–3 select index `i`
+when present and index `0` when absent, so the **address depends on the length**.
+There is no index register derived from a limb's *value*.
+
+```text
+stage_limbs @ 0x3dbf30 (and the same body inlined into try_sign_scalar,
+                        try_sign_scalar_with_typed_inverse, adopt_typed_nonce)
+  3dbf6b  and  rdx, QWORD PTR [rax]        ; limb 0 @ base+0,  no index, CONSTANT
+  3dbf9c  and  r8,  QWORD PTR [rax+r9*8]   ; limb 1 @ base+8*r9,  r9 = (n>=2)?1:0  VARIES
+  3dbfcf  and  r9,  QWORD PTR [rax+r10*8]  ; limb 2 @ base+8*r10, r10 = (n>=3)?2:0 VARIES
+  3dc002  and  r10, QWORD PTR [rax+r11*8]  ; limb 3 @ base+8*r11, r11 = (n==4)?3:0 VARIES
+```
+
+The index registers are formed by `cmp`/`setae`/`sete`/`neg`/`and` on `%rcx`
+(e.g. adopt_typed_nonce `0x3decde` `cmp rcx,0x2` / `setae sil`; `0x3ded40`
+`cmp rcx,0x4` / `sete r8b`). The `cmp <index>,rcx` / `jae` pair skips a load only
+for a zero-length magnitude; for 1–4 significant limbs all four loads execute,
+so the instruction count is constant over that range and the address is not.
+
+| function | operand(s) staged | loads | addressing mode | index varies with a secret? |
+|---|---|---|---|---|
+| `stage_limbs` | any | 4 | base, base+8·r9, base+8·r10, base+8·r11 | yes for limbs 1–3, with the operand's length |
+| `try_sign_scalar` @ `0x3dd0c0` | `r` (inlined), `kinv` (`call stage_limbs` @ `0x3dd4bd`), `m` (`call import_scalar` @ `0x3dd5bd`) | 3 masked + 2 callees | `[rax]`, `[rax+r8*8]`, `[rax+r9*8]`, `[rax+r10*8]` | `r`/`m`: secret-independent (public/pending output); `kinv`: yes |
+| `try_sign_scalar_with_typed_inverse` @ `0x3e0fa0` | `r` (inlined), `m` (`call stage_limbs` @ `0x3e136a`) | 3 masked + 1 callee | same | `r`: pending output; `m`: public |
+| `try_sign_scalar_typed` @ `0x3dfbc0` | `m` only (two arms: inlined or `call stage_limbs` @ `0x3dfd7d`) | 3 masked | same | `m`: public |
+| `adopt_typed_nonce` @ `0x3dec50` | `k` (inlined) | 4 | same | yes if reached (latent) |
+| `try_sign_scalar*` — private scalar | `d` (inlined `stage_private_scalar`) | 2 | `movups xmm0,[rax]`, `movups xmm0,[rax+0x10]` @ `0x3dd378`,`0x3dd383` (and `0x3e1222`,`0x3e122d`; `0x3dfc99`,`0x3dfca0`) | **no** — fixed displacements 0 and 0x10 |
+
+The private-scalar side of the same functions contains **no** `(%base,%index,8)`
+form, which is the §14.4 result and is unchanged here.
+
+### 15.6 ctgrind populations (debug test binary, rebuilt)
+
+Same two cases as §14.7, rebuilt from the current tree:
+
+| case | errors | result |
+|---|---:|---|
+| `ctgrind_ecdsa_sign_taints_nonce_and_key` | 17 | identical site list to §14.7 (`normalise_branchless` ×8, `ecdsa_sign_setup` ×2, KDF closure ×1, `typed_base_mul_x` ×1, `Vec::set_len` ×1, `offset_from_unsigned` ×1, `min` ×1, `next<u64>` ×1, `is_zero` iterator ×1) |
+| same, `CTGRIND_CONTROL=1` | 18 | the same plus the deliberate test branch exactly once |
+| `ctgrind_ecdsa_sign_ex_taints_nonce_inverse` | 7 | `normalise_branchless` ×4, `Vec::set_len` ×1, `next<u64>` ×1, `is_zero` iterator ×1 |
+
+Counts are **17 / 18 / 7**, identical to §14.7, so **nothing moved**; the control
+still fires and adds exactly one context. `stage_limbs`, `import_scalar`,
+`adopt_typed_nonce`, `try_sign_scalar*` and `try_sign_scalar_typed` appear in
+none of the three XMLs — consistent with the memcheck address blind spot of
+§7.5: the staging address channel is not something memcheck reports, and the
+disassembly in §15.5 is the evidence for it. A quiet ctgrind run is not evidence
+that the staging address is constant.
+
+### 15.7 Gate
+
+- `cargo fmt --all -- --check`: exit 0.
+- `cargo clippy --all-targets -- -D warnings`: exit 0.
+- focused `cargo test --lib bn::`: **204 passed / 0 failed / 2 ignored** (203
+  before; the addition is the new sign test).
+- focused `cargo test --lib ec::`: **143 passed / 0 failed / 1 ignored** (the
+  ignored test is pre-existing).
+- full `cargo test --lib -- --test-threads=4`: **2651 passed / 0 failed / 56
+  ignored** (floor 2650; one test added, none removed or newly ignored).
+
+### 15.8 Obligations not discharged
+
+- **The reachable caller-supplied `kinv` read is retained, not eliminated.** It
+  is the §12.8 external-operand obligation; §3.8 does not admit it (condition 2
+  fails) and it cannot be staged at fixed width without UB or a caller-contract
+  change (AGENTS.md §2, `MECH01-DESIGN.md` §6).
+- **Newly identified, reachable: the deterministic entry's crate-produced
+  `kinv`** (§15.4). Reached for `nonce_type ∉ {0,1}` via the provider's
+  nonce-type parameter; recorded open, not reclassified as permissible. Its
+  elimination is structural (digest-length and `s == 0` semantics), as §15.4
+  states.
+- **Newly identified, latent: `adopt_typed_nonce`'s staged nonce `k`** for a
+  group or kernel that fails `typed_nonce_admits` while passing `admits`
+  (§15.4). Recorded open; eliminating it would need a representation change to
+  the shared nonce draw (also used by DSA) or a typed-hand-off threading across
+  the setup/sign boundary, each a separate batch.
+- **`r`'s length observation** remains MECH-01 (`§5.3`), not repaired here.
+- **`BN_get_word` on a zero-top-limb fixed-width value** still answers the value
+  rather than the authority's `top`-based sentinel; that is the §14.5.1
+  value-based divergence, unchanged and intentional.
+- **No constant-time, cache, branch-predictor, speculation, EM or exploitability
+  claim.** The debug ctgrind populations and the §14 companion are not a proof;
+  item B's newly identified arms are not measured at all.
