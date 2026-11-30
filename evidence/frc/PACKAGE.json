@@ -17,7 +17,15 @@
  "files": [
   {
    "path": "docs/FRC-TODO.md",
-   "sha256": "560765091ff6ff6f029ae06f29d97fe061db2bbba5210df5046758996447a0a2"
+   "sha256": "17e7db2c4679ae844f28dfe139b5f8f34756cbbedf5e01a6a8e863a690552336"
+  },
+  {
+   "path": "evidence/frc/FRC10-EXTENTS.json",
+   "sha256": "582a5dc32e98ddaf8a540145fdfca8358be3ff6a3cd05871663de46caa67e42d"
+  },
+  {
+   "path": "evidence/frc/FRC10-REFINEMENT.md",
+   "sha256": "44af29c0ffea31d851cb11fe711d0b2c9109c8012fcaa506871e3a2cac045c72"
   },
   {
    "path": "evidence/frc/FRONTIER-GAPS.json",
@@ -34,6 +42,10 @@
   {
    "path": "evidence/frc/build_evidence.py",
    "sha256": "43ee1434a9631145293d5058c1fc3d968d00f7a7ab3af99b13cb935013d12547"
+  },
+  {
+   "path": "evidence/frc/resolve_frc10_extents.py",
+   "sha256": "8e4b2cda98810050390e839e4b1599b8cb2ae6ea0d038ab2341553928c9baa23"
   },
   {
    "path": "evidence/frc1/RECEIPT.md",
@@ -3936,6 +3948,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 980,
- "root": "42e571db81452bb3e8a8201f17afa49f7b0ba067622b5fc230bb90d846d8c513"
+ "file_count": 983,
+ "root": "9681440f1d4e2cd7a9e4803ebb34e3a69128ab38c3f6d40af01384bf74d093ba"
 }

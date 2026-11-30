@@ -1,0 +1,1994 @@
+{
+ "schema": "openssl-rs.frc10.extents/v1",
+ "purpose": "name the instruction extents of the P-256 signing kernels in the retained FRC-4 canonical candidate, and the DWARF inlining chain that attributes them. Extent resolution is not refinement.",
+ "candidate": {
+  "dso": {
+   "path": "court/frc4/mech01fix/candidate/libcrypto.so.3",
+   "sha256": "44ed26db2737f0b5d04ee9878e0a5f39b2b83dd8d65c26be7821ba5e12f00941",
+   "build_id": "7678ec50919585f93226e7dc43ed7bef680d5672",
+   "size": 73075680
+  },
+  "dwarf": {
+   "path": "court/frc4/mech01fix/candidate/libcrypto.so.3.debug",
+   "sha256": "c39aeb18dbde3bcb97c1da63983d815aef21d7890227ff22c3a1d80888954113",
+   "size": 63637256
+  },
+  "source_commit": "eea6f81071cf2a1c3d2176c0c2cdd77a54c10117",
+  "dwarf_version": 4,
+  "dwarf_producer": "clang LLVM (rustc version 1.98.1 (48a229cea 2026-09-01))",
+  "source_note": "every decl_line in this record is a line in the candidate source commit eea6f810, not in the staging working tree; the two differ, e.g. sign_adopted is at 1658 there and 1642 at HEAD"
+ },
+ "method": "readelf --debug-dump=info (DIE levels) joined to --debug-dump=Ranges by list offset; instruction counts from objdump over the resolved ranges; out-of-line extents cross-checked against the ELF symbol table",
+ "tools": {
+  "readelf": "GNU readelf (GNU Binutils) 2.47",
+  "objdump": "GNU objdump (GNU Binutils) 2.47",
+  "nm": "GNU nm (GNU Binutils) 2.47",
+  "python": "3.14.10"
+ },
+ "dwarf_scope": {
+  "compilation_units_dumped": [
+   "0x1187650",
+   "0x12b5a46",
+   "0x49ad4c",
+   "0x93990a"
+  ],
+  "compilation_units_expected": [
+   "0x1187650",
+   "0x93990a"
+  ],
+  "retained_die_count": 278247,
+  "inlined_subroutine_dies_retained": 71300,
+  "note": "the two expected CUs plus every CU that declares a target by linkage or name are parsed. Inline DIEs ARE present in this debug=2 build (tens of thousands in cgu.15 alone), so a target with no DIE is a real absence, not an artefact of -gline-tables-only. contained_inlined_subroutines is PARTIAL: an inline DIE whose abstract origin lives in a CU outside the retained set is counted under <unresolved>; addr2line_entry is the independent chain."
+ },
+ "targets": {
+  "mont_n0": {
+   "source": {
+    "file": "src/bn/arith.rs",
+    "decl_line": 1592
+   },
+   "note": "FRC-1 kernel; -m^-1 mod 2^64 by six Newton rounds",
+   "abstract_dies": [],
+   "resolve": "NO_DWARF_RECORD",
+   "abstract_subprogram_count": 0,
+   "out_of_line_count": 0,
+   "inlined_instance_count": 0,
+   "instances": [],
+   "combined_bytes": 0,
+   "symbols": []
+  },
+  "P256Scalar::invert": {
+   "source": {
+    "file": "src/ec/p256.rs",
+    "decl_line": 1473
+   },
+   "note": "Fermat inverse s -> s^(q-2) over the order domain",
+   "abstract_dies": [
+    "0x11a7b78"
+   ],
+   "resolve": "RESOLVED",
+   "abstract_subprogram_count": 1,
+   "out_of_line_count": 1,
+   "inlined_instance_count": 0,
+   "instances": [
+    {
+     "kind": "out_of_line",
+     "die": "0x1298fc5",
+     "ranges": [
+      [
+       "0x583a50",
+       "0x583fca"
+      ]
+     ],
+     "bytes": 1402,
+     "instruction_bytes": 1402,
+     "instructions": 330,
+     "symbol": {
+      "name": "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar6invert.llvm.1957512531761121480",
+      "addr": "0x583a50",
+      "size": "0x57a"
+     },
+     "addr2line_entry": [
+      {
+       "function": "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar6invert",
+       "file": "/build/src/src/ec/p256.rs",
+       "line": 1473
+      }
+     ],
+     "contained_inlined_subroutines": [
+      {
+       "name": "<unresolved>",
+       "ranges": 6,
+       "bytes": 1356
+      },
+      {
+       "name": "sqr",
+       "ranges": 2,
+       "bytes": 818
+      },
+      {
+       "name": "sqr<openssl_rs::ec::p256::OrderDomain>",
+       "ranges": 2,
+       "bytes": 818
+      },
+      {
+       "name": "wide_mul_into",
+       "ranges": 1,
+       "bytes": 423
+      },
+      {
+       "name": "drop<9>",
+       "ranges": 1,
+       "bytes": 360
+      },
+      {
+       "name": "drop_glue<openssl_rs::ec::p256::SecretWords<9>>",
+       "ranges": 1,
+       "bytes": 360
+      },
+      {
+       "name": "drop",
+       "ranges": 2,
+       "bytes": 318
+      },
+      {
+       "name": "drop_glue<openssl_rs::ec::p256::P256Scalar>",
+       "ranges": 2,
+       "bytes": 318
+      },
+      {
+       "name": "drop_glue<openssl_rs::ec::p256::SecretLimbs4>",
+       "ranges": 2,
+       "bytes": 318
+      },
+      {
+       "name": "wrapping_add",
+       "ranges": 20,
+       "bytes": 203
+      },
+      {
+       "name": "wrapping_mul",
+       "ranges": 8,
+       "bytes": 148
+      },
+      {
+       "name": "one",
+       "ranges": 3,
+       "bytes": 56
+      },
+      {
+       "name": "zero",
+       "ranges": 2,
+       "bytes": 26
+      },
+      {
+       "name": "fill<u64>",
+       "ranges": 1,
+       "bytes": 9
+      },
+      {
+       "name": "spec_fill",
+       "ranges": 1,
+       "bytes": 9
+      }
+     ]
+    }
+   ],
+   "combined_bytes": 1402,
+   "symbols": [
+    {
+     "name": "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar6invert.llvm.1957512531761121480",
+     "addr": "0x583a50",
+     "size": "0x57a"
+    }
+   ]
+  },
+  "mont_reduce_into": {
+   "source": {
+    "file": "src/ec/p256.rs",
+    "decl_line": 724
+   },
+   "note": "Montgomery reduction over the guarded nine-limb accumulator",
+   "abstract_dies": [],
+   "resolve": "RESOLVED",
+   "abstract_subprogram_count": 0,
+   "out_of_line_count": 1,
+   "inlined_instance_count": 0,
+   "instances": [
+    {
+     "kind": "out_of_line",
+     "die": "0x11a822c",
+     "ranges": [
+      [
+       "0x589520",
+       "0x58995e"
+      ]
+     ],
+     "bytes": 1086,
+     "instruction_bytes": 1086,
+     "instructions": 297,
+     "symbol": {
+      "name": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into",
+      "addr": "0x589520",
+      "size": "0x43e"
+     },
+     "addr2line_entry": [
+      {
+       "function": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into",
+       "file": "/build/src/src/ec/p256.rs",
+       "line": 724
+      }
+     ],
+     "contained_inlined_subroutines": [
+      {
+       "name": "wrapping_add",
+       "ranges": 34,
+       "bytes": 376
+      },
+      {
+       "name": "wrapping_mul",
+       "ranges": 17,
+       "bytes": 244
+      },
+      {
+       "name": "sub_borrow",
+       "ranges": 7,
+       "bytes": 225
+      },
+      {
+       "name": "wrapping_sub",
+       "ranges": 11,
+       "bytes": 187
+      },
+      {
+       "name": "add_carry",
+       "ranges": 8,
+       "bytes": 136
+      },
+      {
+       "name": "copy_from_slice<u64>",
+       "ranges": 1,
+       "bytes": 19
+      },
+      {
+       "name": "copy_from_slice_impl<u64>",
+       "ranges": 1,
+       "bytes": 19
+      },
+      {
+       "name": "copy_nonoverlapping<u64>",
+       "ranges": 1,
+       "bytes": 19
+      },
+      {
+       "name": "next<usize>",
+       "ranges": 2,
+       "bytes": 18
+      },
+      {
+       "name": "spec_next<usize>",
+       "ranges": 2,
+       "bytes": 18
+      },
+      {
+       "name": "black_box<u64>",
+       "ranges": 1,
+       "bytes": 15
+      },
+      {
+       "name": "mask_barrier",
+       "ranges": 1,
+       "bytes": 15
+      },
+      {
+       "name": "eq<u64>",
+       "ranges": 1,
+       "bytes": 9
+      },
+      {
+       "name": "next<u64>",
+       "ranges": 1,
+       "bytes": 9
+      },
+      {
+       "name": "lt",
+       "ranges": 2,
+       "bytes": 6
+      }
+     ]
+    }
+   ],
+   "combined_bytes": 1086,
+   "symbols": [
+    {
+     "name": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into",
+     "addr": "0x589520",
+     "size": "0x43e"
+    }
+   ]
+  },
+  "P256Scalar::mul": {
+   "source": {
+    "file": "src/ec/p256.rs",
+    "decl_line": 1422
+   },
+   "note": "mont_mul: wide_mul_into + mont_reduce_into; carries the scalar kernel",
+   "abstract_dies": [
+    "0x11a7b25"
+   ],
+   "resolve": "RESOLVED",
+   "abstract_subprogram_count": 1,
+   "out_of_line_count": 1,
+   "inlined_instance_count": 0,
+   "instances": [
+    {
+     "kind": "out_of_line",
+     "die": "0x1298ca3",
+     "ranges": [
+      [
+       "0x5836b0",
+       "0x583a4f"
+      ]
+     ],
+     "bytes": 927,
+     "instruction_bytes": 927,
+     "instructions": 232,
+     "symbol": {
+      "name": "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar3mul",
+      "addr": "0x5836b0",
+      "size": "0x39f"
+     },
+     "addr2line_entry": [
+      {
+       "function": "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar3mul",
+       "file": "/build/src/src/ec/p256.rs",
+       "line": 1422
+      }
+     ],
+     "contained_inlined_subroutines": [
+      {
+       "name": "mont_mul<openssl_rs::ec::p256::OrderDomain>",
+       "ranges": 1,
+       "bytes": 873
+      },
+      {
+       "name": "mul<openssl_rs::ec::p256::OrderDomain>",
+       "ranges": 1,
+       "bytes": 873
+      },
+      {
+       "name": "<unresolved>",
+       "ranges": 2,
+       "bytes": 720
+      },
+      {
+       "name": "wide_mul_into",
+       "ranges": 1,
+       "bytes": 471
+      },
+      {
+       "name": "drop<9>",
+       "ranges": 1,
+       "bytes": 360
+      },
+      {
+       "name": "drop_glue<openssl_rs::ec::p256::SecretWords<9>>",
+       "ranges": 1,
+       "bytes": 360
+      },
+      {
+       "name": "wrapping_mul",
+       "ranges": 10,
+       "bytes": 211
+      },
+      {
+       "name": "wrapping_add",
+       "ranges": 23,
+       "bytes": 169
+      },
+      {
+       "name": "fill<u64>",
+       "ranges": 1,
+       "bytes": 9
+      },
+      {
+       "name": "spec_fill",
+       "ranges": 1,
+       "bytes": 9
+      }
+     ]
+    }
+   ],
+   "combined_bytes": 927,
+   "symbols": [
+    {
+     "name": "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar3mul",
+     "addr": "0x5836b0",
+     "size": "0x39f"
+    }
+   ]
+  },
+  "stage_private_scalar": {
+   "source": {
+    "file": "src/ec/p256/fixed_base.rs",
+    "decl_line": 998
+   },
+   "note": "four fixed-offset reads of the fixed-width private scalar",
+   "abstract_dies": [
+    "0x119ac5c"
+   ],
+   "resolve": "RESOLVED",
+   "abstract_subprogram_count": 1,
+   "out_of_line_count": 0,
+   "inlined_instance_count": 5,
+   "instances": [
+    {
+     "kind": "inlined",
+     "die": "0x119ad1e",
+     "ranges": [
+      [
+       "0x5b1f40",
+       "0x5b1f65"
+      ]
+     ],
+     "bytes": 37,
+     "instruction_bytes": 37,
+     "instructions": 8,
+     "call_site": {
+      "file_index": 24,
+      "line": 887,
+      "column": 20
+     },
+     "addr2line_entry": [
+      {
+       "function": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn6bignum6as_ref",
+       "file": "/build/src/src/bn/bignum.rs",
+       "line": 137
+      },
+      {
+       "function": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base20stage_private_scalar",
+       "file": "/build/src/src/ec/p256/fixed_base.rs",
+       "line": 1000
+      },
+      {
+       "function": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base13adopts_scalar",
+       "file": "/build/src/src/ec/p256/fixed_base.rs",
+       "line": 887
+      }
+     ],
+     "enclosing_function": "adopts_scalar",
+     "inlining_chain": [
+      {
+       "tag": "DW_TAG_subprogram",
+       "name": "adopts_scalar",
+       "offset": "0x119acf0"
+      }
+     ]
+    },
+    {
+     "kind": "inlined",
+     "die": "0x119b7b0",
+     "ranges": [
+      [
+       "0x5b24de",
+       "0x5b24fb"
+      ],
+      [
+       "0x5b2503",
+       "0x5b2507"
+      ]
+     ],
+     "bytes": 33,
+     "instruction_bytes": 33,
+     "instructions": 7,
+     "call_site": {
+      "file_index": 24,
+      "line": 1027,
+      "column": 29
+     },
+     "addr2line_entry": [
+      {
+       "function": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base20stage_private_scalar",
+       "file": "/build/src/src/ec/p256/fixed_base.rs",
+       "line": 1001
+      },
+      {
+       "function": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base21import_private_scalar",
+       "file": "/build/src/src/ec/p256/fixed_base.rs",
+       "line": 1027
+      },
+      {
+       "function": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base15try_sign_scalar",
+       "file": "/build/src/src/ec/p256/fixed_base.rs",
+       "line": 1529
+      }
+     ],
+     "enclosing_function": "import_private_scalar",
+     "inlining_chain": [
+      {
+       "tag": "DW_TAG_inlined_subroutine",
+       "name": "import_private_scalar",
+       "offset": "0x119b794"
+      },
+      {
+       "tag": "DW_TAG_subprogram",
+       "name": "try_sign_scalar",
+       "offset": "0x119b435"
+      }
+     ]
+    },
+    {
+     "kind": "inlined",
+     "die": "0x119ef1d",
+     "ranges": [
+      [
+       "0x5b5103",
+       "0x5b512d"
+      ],
+      [
+       "0x5b5131",
+       "0x5b5135"
+      ]
+     ],
+     "bytes": 46,
+     "instruction_bytes": 46,
+     "instructions": 11,
+     "call_site": {
+      "file_index": 24,
+      "line": 1027,
+      "column": 29
+     },
+     "addr2line_entry": [
+      {
+       "function": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn6bignum6as_ref",
+       "file": "/build/src/src/bn/bignum.rs",
+       "line": 137
+      },
+      {
+       "function": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base20stage_private_scalar",
+       "file": "/build/src/src/ec/p256/fixed_base.rs",
+       "line": 1000
+      },
+      {
+       "function": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base21import_private_scalar",
+       "file": "/build/src/src/ec/p256/fixed_base.rs",
+       "line": 1027
+      },
+      {
+       "function": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base20admit_private_scalar",
+       "file": "/build/src/src/ec/p256/fixed_base.rs",
+       "line": 1415
+      }
+     ],
+     "enclosing_function": "import_private_scalar",
+     "inlining_chain": [
+      {
+       "tag": "DW_TAG_inlined_subroutine",
+       "name": "import_private_scalar",
+       "offset": "0x119ef07"
+      },
+      {
+       "tag": "DW_TAG_subprogram",
+       "name": "admit_private_scalar",
+       "offset": "0x119eed9"
+      }
+     ]
+    },
+    {
+     "kind": "inlined",
+     "die": "0x119f4e5",
+     "ranges": [
+      [
+       "0x5b52bc",
+       "0x5b52dc"
+      ],
+      [
+       "0x5b52e0",
+       "0x5b52e4"
+      ]
+     ],
+     "bytes": 36,
+     "instruction_bytes": 36,
+     "instructions": 7,
+     "call_site": {
+      "file_index": 24,
+      "line": 1027,
+      "column": 29
+     },
+     "addr2line_entry": [
+      {
+       "function": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base20stage_private_scalar",
+       "file": "/build/src/src/ec/p256/fixed_base.rs",
+       "line": 1001
+      },
+      {
+       "function": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base21import_private_scalar",
+       "file": "/build/src/src/ec/p256/fixed_base.rs",
+       "line": 1027
+      },
+      {
+       "function": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base21try_sign_scalar_typed",
+       "file": "/build/src/src/ec/p256/fixed_base.rs",
+       "line": 1641
+      }
+     ],
+     "enclosing_function": "import_private_scalar",
+     "inlining_chain": [
+      {
+       "tag": "DW_TAG_inlined_subroutine",
+       "name": "import_private_scalar",
+       "offset": "0x119f4c9"
+      },
+      {
+       "tag": "DW_TAG_subprogram",
+       "name": "try_sign_scalar_typed",
+       "offset": "0x119f0df"
+      }
+     ]
+    },
+    {
+     "kind": "inlined",
+     "die": "0x11a09dd",
+     "ranges": [
+      [
+       "0x5b6745",
+       "0x5b6765"
+      ],
+      [
+       "0x5b676d",
+       "0x5b6771"
+      ]
+     ],
+     "bytes": 36,
+     "instruction_bytes": 36,
+     "instructions": 7,
+     "call_site": {
+      "file_index": 24,
+      "line": 1027,
+      "column": 29
+     },
+     "addr2line_entry": [
+      {
+       "function": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base20stage_private_scalar",
+       "file": "/build/src/src/ec/p256/fixed_base.rs",
+       "line": 1001
+      },
+      {
+       "function": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base21import_private_scalar",
+       "file": "/build/src/src/ec/p256/fixed_base.rs",
+       "line": 1027
+      },
+      {
+       "function": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base34try_sign_scalar_with_typed_inverse",
+       "file": "/build/src/src/ec/p256/fixed_base.rs",
+       "line": 1585
+      }
+     ],
+     "enclosing_function": "import_private_scalar",
+     "inlining_chain": [
+      {
+       "tag": "DW_TAG_inlined_subroutine",
+       "name": "import_private_scalar",
+       "offset": "0x11a09c1"
+      },
+      {
+       "tag": "DW_TAG_subprogram",
+       "name": "try_sign_scalar_with_typed_inverse",
+       "offset": "0x11a06aa"
+      }
+     ]
+    }
+   ],
+   "combined_bytes": 188,
+   "symbols": []
+  },
+  "adopts_scalar": {
+   "source": {
+    "file": "src/ec/p256/fixed_base.rs",
+    "decl_line": 885
+   },
+   "note": "admission predicate: stage_private_scalar(..).is_some()",
+   "abstract_dies": [],
+   "resolve": "RESOLVED",
+   "abstract_subprogram_count": 0,
+   "out_of_line_count": 1,
+   "inlined_instance_count": 0,
+   "instances": [
+    {
+     "kind": "out_of_line",
+     "die": "0x119acf0",
+     "ranges": [
+      [
+       "0x5b1f40",
+       "0x5b208a"
+      ]
+     ],
+     "bytes": 330,
+     "instruction_bytes": 330,
+     "instructions": 77,
+     "symbol": {
+      "name": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base13adopts_scalar",
+      "addr": "0x5b1f40",
+      "size": "0x14a"
+     },
+     "addr2line_entry": [
+      {
+       "function": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn6bignum6as_ref",
+       "file": "/build/src/src/bn/bignum.rs",
+       "line": 137
+      },
+      {
+       "function": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base20stage_private_scalar",
+       "file": "/build/src/src/ec/p256/fixed_base.rs",
+       "line": 1000
+      },
+      {
+       "function": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base13adopts_scalar",
+       "file": "/build/src/src/ec/p256/fixed_base.rs",
+       "line": 887
+      }
+     ],
+     "contained_inlined_subroutines": [
+      {
+       "name": "<unresolved>",
+       "ranges": 2,
+       "bytes": 320
+      },
+      {
+       "name": "drop",
+       "ranges": 1,
+       "bytes": 160
+      },
+      {
+       "name": "drop_glue<openssl_rs::ec::p256::SecretLimbs4>",
+       "ranges": 1,
+       "bytes": 160
+      },
+      {
+       "name": "ct_ge",
+       "ranges": 2,
+       "bytes": 113
+      },
+      {
+       "name": "sub_borrow",
+       "ranges": 2,
+       "bytes": 113
+      },
+      {
+       "name": "wrapping_sub",
+       "ranges": 4,
+       "bytes": 44
+      },
+      {
+       "name": "stage_private_scalar",
+       "ranges": 1,
+       "bytes": 37
+      },
+      {
+       "name": "as_ref",
+       "ranges": 1,
+       "bytes": 9
+      },
+      {
+       "name": "as_ptr<u64, alloc::alloc::Global>",
+       "ranges": 1,
+       "bytes": 4
+      },
+      {
+       "name": "non_null<alloc::alloc::Global, u64>",
+       "ranges": 1,
+       "bytes": 4
+      },
+      {
+       "name": "ptr<alloc::alloc::Global, u64>",
+       "ranges": 1,
+       "bytes": 4
+      },
+      {
+       "name": "ptr<u64, alloc::alloc::Global>",
+       "ranges": 1,
+       "bytes": 4
+      },
+      {
+       "name": "read<u64>",
+       "ranges": 1,
+       "bytes": 3
+      }
+     ]
+    }
+   ],
+   "combined_bytes": 330,
+   "symbols": [
+    {
+     "name": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base13adopts_scalar",
+     "addr": "0x5b1f40",
+     "size": "0x14a"
+    }
+   ]
+  },
+  "sign_adopted": {
+   "source": {
+    "file": "src/ec/p256/fixed_base.rs",
+    "decl_line": 1658
+   },
+   "note": "s = k^-1 (m + r d) over adopted operands, then publication",
+   "abstract_dies": [],
+   "resolve": "RESOLVED",
+   "abstract_subprogram_count": 0,
+   "out_of_line_count": 1,
+   "inlined_instance_count": 0,
+   "instances": [
+    {
+     "kind": "out_of_line",
+     "die": "0x1199c7b",
+     "ranges": [
+      [
+       "0x5b1130",
+       "0x5b1f34"
+      ]
+     ],
+     "bytes": 3588,
+     "instruction_bytes": 3588,
+     "instructions": 858,
+     "symbol": {
+      "name": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base12sign_adopted",
+      "addr": "0x5b1130",
+      "size": "0xe04"
+     },
+     "addr2line_entry": [
+      {
+       "function": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base12sign_adopted",
+       "file": "/build/src/src/ec/p256/fixed_base.rs",
+       "line": 1658
+      }
+     ],
+     "contained_inlined_subroutines": [
+      {
+       "name": "<unresolved>",
+       "ranges": 39,
+       "bytes": 4527
+      },
+      {
+       "name": "drop",
+       "ranges": 8,
+       "bytes": 1582
+      },
+      {
+       "name": "drop_glue<openssl_rs::ec::p256::P256Scalar>",
+       "ranges": 6,
+       "bytes": 1256
+      },
+      {
+       "name": "drop_glue<openssl_rs::ec::p256::SecretLimbs4>",
+       "ranges": 6,
+       "bytes": 1256
+      },
+      {
+       "name": "to_canonical",
+       "ranges": 1,
+       "bytes": 1081
+      },
+      {
+       "name": "to_limbs<openssl_rs::ec::p256::OrderDomain>",
+       "ranges": 1,
+       "bytes": 678
+      },
+      {
+       "name": "drop<9>",
+       "ranges": 1,
+       "bytes": 576
+      },
+      {
+       "name": "drop_glue<openssl_rs::ec::p256::SecretWords<9>>",
+       "ranges": 1,
+       "bytes": 576
+      },
+      {
+       "name": "declassify_coordinate",
+       "ranges": 1,
+       "bytes": 458
+      },
+      {
+       "name": "store_coordinate",
+       "ranges": 1,
+       "bytes": 458
+      },
+      {
+       "name": "add",
+       "ranges": 1,
+       "bytes": 357
+      },
+      {
+       "name": "add<openssl_rs::ec::p256::OrderDomain>",
+       "ranges": 1,
+       "bytes": 357
+      },
+      {
+       "name": "add_canonical",
+       "ranges": 1,
+       "bytes": 357
+      },
+      {
+       "name": "append_elements<u64, alloc::alloc::Global>",
+       "ranges": 4,
+       "bytes": 347
+      },
+      {
+       "name": "extend_from_slice<u64, alloc::alloc::Global>",
+       "ranges": 4,
+       "bytes": 347
+      },
+      {
+       "name": "spec_extend<u64, alloc::alloc::Global>",
+       "ranges": 4,
+       "bytes": 347
+      },
+      {
+       "name": "drop_glue<openssl_rs::ec::p256::Canonical4>",
+       "ranges": 2,
+       "bytes": 326
+      },
+      {
+       "name": "copy_nonoverlapping<u64>",
+       "ranges": 2,
+       "bytes": 319
+      },
+      {
+       "name": "sub_borrow",
+       "ranges": 8,
+       "bytes": 207
+      },
+      {
+       "name": "wrapping_sub",
+       "ranges": 9,
+       "bytes": 123
+      },
+      {
+       "name": "zero",
+       "ranges": 5,
+       "bytes": 66
+      },
+      {
+       "name": "add_carry",
+       "ranges": 5,
+       "bytes": 52
+      },
+      {
+       "name": "wrapping_add",
+       "ranges": 5,
+       "bytes": 52
+      },
+      {
+       "name": "black_box<u64>",
+       "ranges": 1,
+       "bytes": 34
+      },
+      {
+       "name": "mask_barrier",
+       "ranges": 1,
+       "bytes": 34
+      },
+      {
+       "name": "copy_from_slice<u64>",
+       "ranges": 1,
+       "bytes": 29
+      },
+      {
+       "name": "copy_from_slice_impl<u64>",
+       "ranges": 1,
+       "bytes": 29
+      },
+      {
+       "name": "zero<9>",
+       "ranges": 1,
+       "bytes": 28
+      },
+      {
+       "name": "clear<u64, alloc::alloc::Global>",
+       "ranges": 2,
+       "bytes": 16
+      },
+      {
+       "name": "len<u64, alloc::alloc::Global>",
+       "ranges": 1,
+       "bytes": 6
+      },
+      {
+       "name": "as_mut_ptr<u64, alloc::alloc::Global>",
+       "ranges": 1,
+       "bytes": 4
+      },
+      {
+       "name": "non_null<alloc::alloc::Global, u64>",
+       "ranges": 1,
+       "bytes": 4
+      },
+      {
+       "name": "ptr<alloc::alloc::Global, u64>",
+       "ranges": 1,
+       "bytes": 4
+      },
+      {
+       "name": "ptr<u64, alloc::alloc::Global>",
+       "ranges": 1,
+       "bytes": 4
+      }
+     ]
+    }
+   ],
+   "combined_bytes": 3588,
+   "symbols": [
+    {
+     "name": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base12sign_adopted",
+     "addr": "0x5b1130",
+     "size": "0xe04"
+    }
+   ]
+  },
+  "try_sign_scalar_typed": {
+   "source": {
+    "file": "src/ec/p256/fixed_base.rs",
+    "decl_line": 1613
+   },
+   "note": "fully typed signing entry (r and k^-1 already P256Scalar)",
+   "abstract_dies": [],
+   "resolve": "RESOLVED",
+   "abstract_subprogram_count": 0,
+   "out_of_line_count": 1,
+   "inlined_instance_count": 0,
+   "instances": [
+    {
+     "kind": "out_of_line",
+     "die": "0x119f0df",
+     "ranges": [
+      [
+       "0x5b5200",
+       "0x5b5a6a"
+      ]
+     ],
+     "bytes": 2154,
+     "instruction_bytes": 2154,
+     "instructions": 480,
+     "symbol": {
+      "name": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base21try_sign_scalar_typed",
+      "addr": "0x5b5200",
+      "size": "0x86a"
+     },
+     "addr2line_entry": [
+      {
+       "function": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base21try_sign_scalar_typed",
+       "file": "/build/src/src/ec/p256/fixed_base.rs",
+       "line": 1613
+      }
+     ],
+     "contained_inlined_subroutines": [
+      {
+       "name": "<unresolved>",
+       "ranges": 18,
+       "bytes": 2936
+      },
+      {
+       "name": "drop",
+       "ranges": 10,
+       "bytes": 1470
+      },
+      {
+       "name": "drop_glue<openssl_rs::ec::p256::SecretLimbs4>",
+       "ranges": 10,
+       "bytes": 1470
+      },
+      {
+       "name": "drop_glue<openssl_rs::ec::p256::P256Scalar>",
+       "ranges": 7,
+       "bytes": 980
+      },
+      {
+       "name": "import_scalar",
+       "ranges": 3,
+       "bytes": 697
+      },
+      {
+       "name": "import_private_scalar",
+       "ranges": 1,
+       "bytes": 254
+      },
+      {
+       "name": "stage_limbs",
+       "ranges": 2,
+       "bytes": 253
+      },
+      {
+       "name": "branch<openssl_rs::ec::p256::SecretLimbs4>",
+       "ranges": 2,
+       "bytes": 77
+      },
+      {
+       "name": "black_box<usize>",
+       "ranges": 4,
+       "bytes": 64
+      },
+      {
+       "name": "value_barrier",
+       "ranges": 4,
+       "bytes": 64
+      },
+      {
+       "name": "wrapping_sub",
+       "ranges": 4,
+       "bytes": 42
+      },
+      {
+       "name": "constant_time_lt_s",
+       "ranges": 4,
+       "bytes": 39
+      },
+      {
+       "name": "constant_time_msb_s",
+       "ranges": 4,
+       "bytes": 39
+      },
+      {
+       "name": "stage_private_scalar",
+       "ranges": 2,
+       "bytes": 36
+      },
+      {
+       "name": "branch<openssl_rs::ec::p256::P256Scalar>",
+       "ranges": 1,
+       "bytes": 30
+      },
+      {
+       "name": "get<u64, usize>",
+       "ranges": 4,
+       "bytes": 21
+      },
+      {
+       "name": "get<u64>",
+       "ranges": 4,
+       "bytes": 21
+      },
+      {
+       "name": "read<u64>",
+       "ranges": 2,
+       "bytes": 7
+      },
+      {
+       "name": "as_ptr<u64, alloc::alloc::Global>",
+       "ranges": 1,
+       "bytes": 5
+      },
+      {
+       "name": "non_null<alloc::alloc::Global, u64>",
+       "ranges": 1,
+       "bytes": 5
+      },
+      {
+       "name": "ptr<alloc::alloc::Global, u64>",
+       "ranges": 1,
+       "bytes": 5
+      },
+      {
+       "name": "ptr<u64, alloc::alloc::Global>",
+       "ranges": 1,
+       "bytes": 5
+      },
+      {
+       "name": "as_slice<u64, alloc::alloc::Global>",
+       "ranges": 1,
+       "bytes": 4
+      }
+     ]
+    }
+   ],
+   "combined_bytes": 2154,
+   "symbols": [
+    {
+     "name": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base21try_sign_scalar_typed",
+     "addr": "0x5b5200",
+     "size": "0x86a"
+    }
+   ]
+  },
+  "declassify_coordinate": {
+   "source": {
+    "file": "src/ec/smpl.rs",
+    "decl_line": 2693
+   },
+   "note": "candidate publication boundary: store_coordinate(dst, src.as_limbs())",
+   "abstract_dies": [
+    "0x12b65fc"
+   ],
+   "resolve": "RESOLVED",
+   "abstract_subprogram_count": 1,
+   "out_of_line_count": 1,
+   "inlined_instance_count": 1,
+   "instances": [
+    {
+     "kind": "out_of_line",
+     "die": "0x4fc22b",
+     "ranges": [
+      [
+       "0x289fb0",
+       "0x28a09f"
+      ]
+     ],
+     "bytes": 239,
+     "instruction_bytes": 239,
+     "instructions": 71,
+     "symbol": {
+      "name": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4smpl21declassify_coordinate",
+      "addr": "0x289fb0",
+      "size": "0xef"
+     },
+     "addr2line_entry": [
+      {
+       "function": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn6bignum6as_mut",
+       "file": "/build/src/src/bn/bignum.rs",
+       "line": 152
+      },
+      {
+       "function": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4smpl16store_coordinate",
+       "file": "/build/src/src/ec/smpl.rs",
+       "line": 2666
+      },
+      {
+       "function": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4smpl21declassify_coordinate",
+       "file": "/build/src/src/ec/smpl.rs",
+       "line": 2696
+      }
+     ],
+     "contained_inlined_subroutines": [
+      {
+       "name": "<unresolved>",
+       "ranges": 24,
+       "bytes": 249
+      },
+      {
+       "name": "store_coordinate",
+       "ranges": 3,
+       "bytes": 217
+      },
+      {
+       "name": "append_elements<u64, alloc::alloc::Global>",
+       "ranges": 5,
+       "bytes": 86
+      },
+      {
+       "name": "extend_from_slice<u64, alloc::alloc::Global>",
+       "ranges": 5,
+       "bytes": 86
+      },
+      {
+       "name": "spec_extend<u64, alloc::alloc::Global>",
+       "ranges": 5,
+       "bytes": 86
+      },
+      {
+       "name": "clear<u64, alloc::alloc::Global>",
+       "ranges": 2,
+       "bytes": 16
+      },
+      {
+       "name": "copy_nonoverlapping<u64>",
+       "ranges": 1,
+       "bytes": 16
+      },
+      {
+       "name": "len<u64, alloc::alloc::Global>",
+       "ranges": 1,
+       "bytes": 9
+      },
+      {
+       "name": "as_mut",
+       "ranges": 1,
+       "bytes": 5
+      },
+      {
+       "name": "as_mut_ptr<u64, alloc::alloc::Global>",
+       "ranges": 1,
+       "bytes": 4
+      },
+      {
+       "name": "non_null<alloc::alloc::Global, u64>",
+       "ranges": 1,
+       "bytes": 4
+      },
+      {
+       "name": "ptr<alloc::alloc::Global, u64>",
+       "ranges": 1,
+       "bytes": 4
+      },
+      {
+       "name": "ptr<u64, alloc::alloc::Global>",
+       "ranges": 1,
+       "bytes": 4
+      }
+     ]
+    },
+    {
+     "kind": "inlined",
+     "die": "0x119a2d8",
+     "ranges": [
+      [
+       "0x5b172d",
+       "0x5b18f7"
+      ]
+     ],
+     "bytes": 458,
+     "instruction_bytes": 458,
+     "instructions": 111,
+     "call_site": {
+      "file_index": 24,
+      "line": 1676,
+      "column": 13
+     },
+     "addr2line_entry": [
+      {
+       "function": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4smpl16store_coordinate",
+       "file": "/build/src/src/ec/smpl.rs",
+       "line": 2669
+      },
+      {
+       "function": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4smpl21declassify_coordinate",
+       "file": "/build/src/src/ec/smpl.rs",
+       "line": 2696
+      },
+      {
+       "function": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base12sign_adopted",
+       "file": "/build/src/src/ec/p256/fixed_base.rs",
+       "line": 1676
+      }
+     ],
+     "enclosing_function": "sign_adopted",
+     "inlining_chain": [
+      {
+       "tag": "DW_TAG_subprogram",
+       "name": "sign_adopted",
+       "offset": "0x1199c7b"
+      }
+     ]
+    }
+   ],
+   "combined_bytes": 697,
+   "symbols": [
+    {
+     "name": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4smpl21declassify_coordinate",
+     "addr": "0x289fb0",
+     "size": "0xef"
+    }
+   ]
+  },
+  "store_coordinate": {
+   "source": {
+    "file": "src/ec/smpl.rs",
+    "decl_line": 2663
+   },
+   "note": "candidate writer: clear, extend_from_slice, normalise_branchless, neg = 0; installs a value-derived length",
+   "abstract_dies": [
+    "0x4fc1f2",
+    "0x12b65c3"
+   ],
+   "resolve": "RESOLVED",
+   "abstract_subprogram_count": 2,
+   "out_of_line_count": 0,
+   "inlined_instance_count": 4,
+   "instances": [
+    {
+     "kind": "inlined",
+     "die": "0x4fc269",
+     "ranges": [
+      [
+       "0x289fb0",
+       "0x289fe9"
+      ],
+      [
+       "0x289ff4",
+       "0x28a06b"
+      ],
+      [
+       "0x28a076",
+       "0x28a09f"
+      ]
+     ],
+     "bytes": 217,
+     "instruction_bytes": 217,
+     "instructions": 60,
+     "call_site": {
+      "file_index": 3,
+      "line": 2696,
+      "column": 14
+     },
+     "addr2line_entry": [
+      {
+       "function": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn6bignum6as_mut",
+       "file": "/build/src/src/bn/bignum.rs",
+       "line": 152
+      },
+      {
+       "function": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4smpl16store_coordinate",
+       "file": "/build/src/src/ec/smpl.rs",
+       "line": 2666
+      },
+      {
+       "function": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4smpl21declassify_coordinate",
+       "file": "/build/src/src/ec/smpl.rs",
+       "line": 2696
+      }
+     ],
+     "enclosing_function": "declassify_coordinate",
+     "inlining_chain": [
+      {
+       "tag": "DW_TAG_subprogram",
+       "name": "declassify_coordinate",
+       "offset": "0x4fc22b"
+      }
+     ]
+    },
+    {
+     "kind": "inlined",
+     "die": "0x50b8b4",
+     "ranges": [
+      [
+       "0x28ffb4",
+       "0x290021"
+      ],
+      [
+       "0x290045",
+       "0x290110"
+      ],
+      [
+       "0x29017e",
+       "0x2901b4"
+      ]
+     ],
+     "bytes": 366,
+     "instruction_bytes": 366,
+     "instructions": 99,
+     "call_site": {
+      "file_index": 3,
+      "line": 2609,
+      "column": 13
+     },
+     "addr2line_entry": [
+      {
+       "function": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn6bignum6as_mut",
+       "file": "/build/src/src/bn/bignum.rs",
+       "line": 152
+      },
+      {
+       "function": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4smpl16store_coordinate",
+       "file": "/build/src/src/ec/smpl.rs",
+       "line": 2666
+      },
+      {
+       "function": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4smpl40ossl_ec_GFp_simple_ladder_step_workspace",
+       "file": "/build/src/src/ec/smpl.rs",
+       "line": 2609
+      }
+     ],
+     "enclosing_function": "ossl_ec_GFp_simple_ladder_step_workspace",
+     "inlining_chain": [
+      {
+       "tag": "DW_TAG_subprogram",
+       "name": "ossl_ec_GFp_simple_ladder_step_workspace",
+       "offset": "0x5096e7"
+      }
+     ]
+    },
+    {
+     "kind": "inlined",
+     "die": "0x119a2f4",
+     "ranges": [
+      [
+       "0x5b172d",
+       "0x5b18f7"
+      ]
+     ],
+     "bytes": 458,
+     "instruction_bytes": 458,
+     "instructions": 111,
+     "call_site": {
+      "file_index": 174,
+      "line": 2696,
+      "column": 14
+     },
+     "addr2line_entry": [
+      {
+       "function": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4smpl16store_coordinate",
+       "file": "/build/src/src/ec/smpl.rs",
+       "line": 2669
+      },
+      {
+       "function": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4smpl21declassify_coordinate",
+       "file": "/build/src/src/ec/smpl.rs",
+       "line": 2696
+      },
+      {
+       "function": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base12sign_adopted",
+       "file": "/build/src/src/ec/p256/fixed_base.rs",
+       "line": 1676
+      }
+     ],
+     "enclosing_function": "declassify_coordinate",
+     "inlining_chain": [
+      {
+       "tag": "DW_TAG_inlined_subroutine",
+       "name": "declassify_coordinate",
+       "offset": "0x119a2d8"
+      },
+      {
+       "tag": "DW_TAG_subprogram",
+       "name": "sign_adopted",
+       "offset": "0x1199c7b"
+      }
+     ]
+    },
+    {
+     "kind": "inlined",
+     "die": "0x119e57a",
+     "ranges": [
+      [
+       "0x5b4a8a",
+       "0x5b4c57"
+      ]
+     ],
+     "bytes": 461,
+     "instruction_bytes": 461,
+     "instructions": 110,
+     "call_site": {
+      "file_index": 24,
+      "line": 855,
+      "column": 13
+     },
+     "addr2line_entry": [
+      {
+       "function": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4smpl16store_coordinate",
+       "file": "/build/src/src/ec/smpl.rs",
+       "line": 2669
+      },
+      {
+       "function": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base17try_inverse_order",
+       "file": "/build/src/src/ec/p256/fixed_base.rs",
+       "line": 855
+      }
+     ],
+     "enclosing_function": "try_inverse_order",
+     "inlining_chain": [
+      {
+       "tag": "DW_TAG_subprogram",
+       "name": "try_inverse_order",
+       "offset": "0x119e108"
+      }
+     ]
+    }
+   ],
+   "combined_bytes": 1502,
+   "symbols": [
+    {
+     "name": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4smpl16store_coordinate",
+     "addr": "0x289e50",
+     "size": "0x15c"
+    }
+   ]
+  }
+ },
+ "absence_checks": {
+  "note": "occurrence counts over the complete .debug_info dump (all 899 CUs) and over the DSO bytes; a zero here is the evidence that a target has no DWARF record at all rather than that the retained-CU filter missed it",
+  "targets": {
+   "mont_n0": {
+    "dwarf_linkage_occurrences_whole_debug_info": 0,
+    "dwarf_name_occurrences_whole_debug_info": 0,
+    "dso_symbols_matching": [],
+    "dso_raw_byte_occurrences": 0
+   },
+   "P256Scalar::invert": {
+    "dwarf_linkage_occurrences_whole_debug_info": 1,
+    "dwarf_name_occurrences_whole_debug_info": 0,
+    "dso_symbols_matching": [
+     "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar6invert.llvm.1957512531761121480"
+    ],
+    "dso_raw_byte_occurrences": 2
+   },
+   "mont_reduce_into": {
+    "dwarf_linkage_occurrences_whole_debug_info": 1,
+    "dwarf_name_occurrences_whole_debug_info": 2,
+    "dso_symbols_matching": [
+     "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+    ],
+    "dso_raw_byte_occurrences": 2
+   },
+   "P256Scalar::mul": {
+    "dwarf_linkage_occurrences_whole_debug_info": 1,
+    "dwarf_name_occurrences_whole_debug_info": 0,
+    "dso_symbols_matching": [
+     "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar3mul"
+    ],
+    "dso_raw_byte_occurrences": 2
+   },
+   "stage_private_scalar": {
+    "dwarf_linkage_occurrences_whole_debug_info": 1,
+    "dwarf_name_occurrences_whole_debug_info": 2,
+    "dso_symbols_matching": [],
+    "dso_raw_byte_occurrences": 1
+   },
+   "adopts_scalar": {
+    "dwarf_linkage_occurrences_whole_debug_info": 1,
+    "dwarf_name_occurrences_whole_debug_info": 2,
+    "dso_symbols_matching": [
+     "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base13adopts_scalar"
+    ],
+    "dso_raw_byte_occurrences": 2
+   },
+   "sign_adopted": {
+    "dwarf_linkage_occurrences_whole_debug_info": 1,
+    "dwarf_name_occurrences_whole_debug_info": 2,
+    "dso_symbols_matching": [
+     "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base12sign_adopted"
+    ],
+    "dso_raw_byte_occurrences": 2
+   },
+   "try_sign_scalar_typed": {
+    "dwarf_linkage_occurrences_whole_debug_info": 1,
+    "dwarf_name_occurrences_whole_debug_info": 2,
+    "dso_symbols_matching": [
+     "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base21try_sign_scalar_typed"
+    ],
+    "dso_raw_byte_occurrences": 2
+   },
+   "declassify_coordinate": {
+    "dwarf_linkage_occurrences_whole_debug_info": 2,
+    "dwarf_name_occurrences_whole_debug_info": 4,
+    "dso_symbols_matching": [
+     "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4smpl21declassify_coordinate"
+    ],
+    "dso_raw_byte_occurrences": 2
+   },
+   "store_coordinate": {
+    "dwarf_linkage_occurrences_whole_debug_info": 2,
+    "dwarf_name_occurrences_whole_debug_info": 4,
+    "dso_symbols_matching": [
+     "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4smpl16store_coordinate"
+    ],
+    "dso_raw_byte_occurrences": 2
+   },
+   "declassify_coordinate_fixed": {
+    "dwarf_linkage_occurrences_whole_debug_info": 0,
+    "dwarf_name_occurrences_whole_debug_info": 0,
+    "dso_symbols_matching": [],
+    "dso_raw_byte_occurrences": 0
+   },
+   "store_coordinate_fixed": {
+    "dwarf_linkage_occurrences_whole_debug_info": 0,
+    "dwarf_name_occurrences_whole_debug_info": 0,
+    "dso_symbols_matching": [],
+    "dso_raw_byte_occurrences": 0
+   }
+  }
+ },
+ "fixed_width_publication": {
+  "finding": "NOT_PRESENT_IN_CANDIDATE",
+  "candidate_source_commit": "eea6f81071cf2a1c3d2176c0c2cdd77a54c10117",
+  "candidate_source_has_fixed_writer": false,
+  "candidate_dwarf_records": 0,
+  "candidate_symbols": [],
+  "candidate_bytes": "none",
+  "candidate_publication_path": {
+   "sign_adopted_calls": "declassify_coordinate (fixed_base.rs:1676 in eea6f810)",
+   "writer": "store_coordinate (smpl.rs:2663), which calls normalise_branchless",
+   "consequence": "the shipped candidate installs a value-derived length on the published s; the fixed-width writer the task names exists only in the working tree, introduced by 15c4551e on 2026-11-30 (a descendant of eea6f810), and has no built bytes to bind"
+  },
+  "working_tree_present": true
+ },
+ "mont_n0_observation": {
+  "kind": "DISASSEMBLY_OBSERVATION_NOT_A_DWARF_EXTENT",
+  "enclosing_function": "mod_exp_core_consttime_staged",
+  "enclosing_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith29mod_exp_core_consttime_staged",
+  "region": [
+   "0x39f076",
+   "0x39f0e1"
+  ],
+  "bytes": 107,
+  "instructions": 28,
+  "mnemonic_counts": {
+   "mov": 10,
+   "imul": 12,
+   "sub": 5,
+   "add": 1
+  },
+  "line_attribution_distinct": [
+   "option.rs:?"
+  ],
+  "attributed_to_mont_n0_body": false,
+  "boundary_method": "the six-round Newton body was identified by reading the disassembly; the instruction counts are measured over that region by objdump. No DWARF DIE and no source line names mont_n0 anywhere in this candidate, so the region is not compiler-attributed"
+ },
+ "callers_from_disassembly": {
+  "method": "scan of objdump -d over the whole DSO; direct `call <addr>` edges and `# <addr>` comment references. This is machine-code evidence, not a DWARF call-site attribute",
+  "direct_calls": {
+   "P256Scalar::invert": [
+    {
+     "call_site": "0x57f846",
+     "caller": "_RNvMNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_baseNtB2_10TypedNonce10into_setup"
+    },
+    {
+     "call_site": "0x5b4649",
+     "caller": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base17try_inverse_order"
+    }
+   ],
+   "mont_reduce_into": [],
+   "P256Scalar::mul": [
+    {
+     "call_site": "0x583ee7",
+     "caller": "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar6invert.llvm.1957512531761121480"
+    },
+    {
+     "call_site": "0x5b1162",
+     "caller": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base12sign_adopted"
+    },
+    {
+     "call_site": "0x5b12ec",
+     "caller": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base12sign_adopted"
+    }
+   ],
+   "adopts_scalar": [
+    {
+     "call_site": "0x4a5e72",
+     "caller": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec10ecdsa_ossl16ecdsa_sign_setup.llvm.10020923886876570108"
+    },
+    {
+     "call_site": "0x4c3cc1",
+     "caller": "ossl_ecdsa_simple_sign_sig"
+    }
+   ],
+   "sign_adopted": [
+    {
+     "call_site": "0x5b2783",
+     "caller": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base15try_sign_scalar"
+    },
+    {
+     "call_site": "0x5b54c4",
+     "caller": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base21try_sign_scalar_typed"
+    },
+    {
+     "call_site": "0x5b57bb",
+     "caller": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base21try_sign_scalar_typed"
+    },
+    {
+     "call_site": "0x5b69b6",
+     "caller": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base34try_sign_scalar_with_typed_inverse"
+    }
+   ],
+   "try_sign_scalar_typed": [
+    {
+     "call_site": "0x4c3d44",
+     "caller": "ossl_ecdsa_simple_sign_sig"
+    }
+   ],
+   "declassify_coordinate": [
+    {
+     "call_site": "0x4a65ee",
+     "caller": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec10ecdsa_ossl16ecdsa_sign_setup.llvm.10020923886876570108"
+    },
+    {
+     "call_site": "0x56c025",
+     "caller": "_RINvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4mult15p256_ladder_runINtNtB4_4p2564MontNtBY_11FieldDomainEEB6_"
+    },
+    {
+     "call_site": "0x56c03c",
+     "caller": "_RINvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4mult15p256_ladder_runINtNtB4_4p2564MontNtBY_11FieldDomainEEB6_"
+    },
+    {
+     "call_site": "0x56c059",
+     "caller": "_RINvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4mult15p256_ladder_runINtNtB4_4p2564MontNtBY_11FieldDomainEEB6_"
+    },
+    {
+     "call_site": "0x56c073",
+     "caller": "_RINvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4mult15p256_ladder_runINtNtB4_4p2564MontNtBY_11FieldDomainEEB6_"
+    },
+    {
+     "call_site": "0x570644",
+     "caller": "_RINvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4mult15p256_ladder_runNtNtB4_4p2564ArchEB6_"
+    },
+    {
+     "call_site": "0x57065b",
+     "caller": "_RINvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4mult15p256_ladder_runNtNtB4_4p2564ArchEB6_"
+    },
+    {
+     "call_site": "0x570678",
+     "caller": "_RINvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4mult15p256_ladder_runNtNtB4_4p2564ArchEB6_"
+    },
+    {
+     "call_site": "0x570692",
+     "caller": "_RINvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4mult15p256_ladder_runNtNtB4_4p2564ArchEB6_"
+    },
+    {
+     "call_site": "0x574c64",
+     "caller": "_RINvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4mult15p256_ladder_runNtNtB4_4p2567SolinasEB6_"
+    },
+    {
+     "call_site": "0x574c7b",
+     "caller": "_RINvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4mult15p256_ladder_runNtNtB4_4p2567SolinasEB6_"
+    },
+    {
+     "call_site": "0x574c98",
+     "caller": "_RINvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4mult15p256_ladder_runNtNtB4_4p2567SolinasEB6_"
+    },
+    {
+     "call_site": "0x574cb2",
+     "caller": "_RINvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4mult15p256_ladder_runNtNtB4_4p2567SolinasEB6_"
+    }
+   ]
+  },
+  "tail_call_jumps": {
+   "P256Scalar::invert": [],
+   "mont_reduce_into": [],
+   "P256Scalar::mul": [],
+   "adopts_scalar": [],
+   "sign_adopted": [],
+   "try_sign_scalar_typed": [],
+   "declassify_coordinate": []
+  },
+  "address_references": {
+   "P256Scalar::invert": [],
+   "mont_reduce_into": [
+    {
+     "at": "0x57e9fd",
+     "caller": "_RINvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base9to_affineINtB4_4MontNtB4_11FieldDomainEEB8_",
+     "text": "25 1c ab 00 00 \tlea    0xab1c(%rip),%r12",
+     "kind": "indirect_or_address_reference"
+    }
+   ],
+   "P256Scalar::mul": [],
+   "adopts_scalar": [],
+   "sign_adopted": [],
+   "try_sign_scalar_typed": [],
+   "declassify_coordinate": []
+  },
+  "limits": "direct calls only are classified as edges; an address reference is reported as a reference, not asserted to be a call"
+ },
+ "mont_reduce_into_inline_copy": {
+  "carrier": "P256Scalar::mul",
+  "carrier_ranges": [
+   [
+    "0x5836b0",
+    "0x583a4f"
+   ]
+  ],
+  "carrier_bytes": 927,
+  "carrier_instructions": 232,
+  "transfers": [
+   "5838cf:\tff 15 53 f5 36 00    \tcall   *0x36f553(%rip)        # 8f2e28 <_DYNAMIC+0x3c00>"
+  ],
+  "references_to_mont_reduce_into": 0,
+  "distinct_source_lines": [
+   "mod.rs:2234",
+   "p256.rs:1422",
+   "p256.rs:1424",
+   "p256.rs:629",
+   "p256.rs:632",
+   "p256.rs:635",
+   "p256.rs:799",
+   "p256.rs:?",
+   "specialize.rs:60",
+   "uint_macros.rs:2612",
+   "uint_macros.rs:2688",
+   "uint_macros.rs:?"
+  ],
+  "lines_in_mont_reduce_into_decl_range": [],
+  "argument": "P256Scalar::mul's source is `wide_mul_into(acc, a, b); mont_reduce_into(out, &mut acc.0, MODULUS, N0, 1)`. Its extent contains no reference to mont_reduce_into and no call to it, so the reduction's body can only be inlined code inside this extent. DWARF records no inlined_subroutine for mont_reduce_into anywhere, so that copy is present but not compiler-attributed at any finer granularity than mont_mul's own line 799",
+  "attribution_limit": "the single transfer in the carrier is a `call *\u2026(%rip)` through the GOT slot at 0x8f2e28 (the same runtime helper other functions call), not a call to mont_reduce_into",
+  "classification": "DISASSEMBLY_STRUCTURE_ARGUMENT_NOT_A_DWARF_EXTENT"
+ },
+ "reachability": {
+  "mont_n0": {
+   "classification": "ARGUED_NOT_MECHANICALLY_CHECKED",
+   "claim": "not reachable from P-256 ECDSA signing in this candidate",
+   "source_evidence": [
+    "P-256/NIST method table sets field_inv = ossl_ec_GFp_simple_field_inv (src/ec/nist.rs) and field_inverse_mod_ord = None",
+    "ec_field_inverse_mod_ord takes the P-256 fast path try_inverse_order (src/ec/lib.rs) before any bn_mod_exp_mont_fixed_top call",
+    "ossl_ec_GFp_simple_field_inv uses BN_priv_rand_range + field_mul + BN_mod_inverse, and BN_mod_inverse uses limbs::mod_inverse (not modexp)",
+    "the scalar/field kernels use the Mont kernel with compile-time D::N0, not mont_n0(md[0])"
+   ],
+   "residual": "a non-admitted group or a caller that reaches bn_mod_exp_mont_fixed_top directly would still execute mod_exp_core_consttime_staged; the argument bounds the P-256 signing path, it does not remove the function"
+  }
+ },
+ "links": [
+  {
+   "id": "L1",
+   "from": "algebraic lemma: m0 * (-m0^-1) == 2^64-1 (mod 2^64) for odd m0",
+   "to": "Rust expression `mont_n0`",
+   "classification": "MECHANICALLY_CHECKED",
+   "basis": "FRC-1: Kani 0.68.0 + CBMC 6.11.0, base and five step instances SUCCESS, mutant FAILED; over extracted source text, not the pinned build",
+   "would_close": "nothing further at source level; the artefact link is L2",
+   "feasible_here": true
+  },
+  {
+   "id": "L2",
+   "from": "Rust expression `mont_n0`",
+   "to": "machine instructions",
+   "classification": "UNKNOWN",
+   "basis": "FRC-1 records the artefact link NOT_RUN. In this candidate there is no DWARF DIE, no symbol, no source line; a 107-byte region (0x39f076..0x39f0e1) inside mod_exp_core_consttime_staged matches 6 Newton rounds by pattern only (12 imul, 5 sub, 1 add). Also: mont_n0 is not on the P-256 signing path at all (see reachability)",
+   "would_close": "emit LLVM IR from the same source and flags and use the per-instruction !dbg inlined-at chain; or translation validation of that region against the source kernel",
+   "feasible_here": "partly: an LLVM-IR build is feasible in the court but was not run; translation validation needs an unadmitted tool"
+  },
+  {
+   "id": "L3",
+   "from": "ECDSA / P-256 scalar-field lemma: s = k^-1 (m + r d) mod n",
+   "to": "Rust sequence in `sign_adopted` (mul, add, mul, to_canonical)",
+   "classification": "ARGUED",
+   "basis": "docs/P-256-SPEC.md states the equation independently; forensics/tools/p256_ecdsa_model.py is an independent model with 9 controls, but no differential against the crate has run. No machine-checked proof of the sequence",
+   "would_close": "a Kani proof of sign_adopted's scalar arithmetic against the modular equation, or a hax/Lean extraction of the kernel",
+   "feasible_here": "Kani 0.68.0 is admitted for source-level BMC; the fixed 4-limb bounds make a bounded proof plausible, not attempted"
+  },
+  {
+   "id": "L4",
+   "from": "Rust `sign_adopted`",
+   "to": "machine instructions [0x5b1130,0x5b1f34)",
+   "classification": "ARGUED",
+   "basis": "DWARF concrete DW_TAG_subprogram (decl 1658) plus inline DIEs for its callees, cross-checked by addr2line; that is the compiler's attribution, which is evidence of provenance, not of semantics",
+   "would_close": "translation validation from IR to machine code, or a verified compiler for this kernel",
+   "feasible_here": false
+  },
+  {
+   "id": "L5",
+   "from": "Montgomery REDC lemma over four limbs (result < 2m / < 3m)",
+   "to": "Rust `mont_reduce_into`",
+   "classification": "UNKNOWN",
+   "basis": "no campaign proof exists; FRC-1 covers mont_n0 only. The bounded loops (4, 9, subtractions in {1,2}) and the mask_barrier discipline are argued in comments, not proved",
+   "would_close": "a Kani/CBMC proof of the reduction over all 4-limb inputs and both subtractions values, with a mutation control",
+   "feasible_here": "yes in principle: constant loop bounds, no allocation; Kani 0.68.0 admitted at source level. Not attempted here"
+  },
+  {
+   "id": "L6",
+   "from": "Rust `mont_reduce_into`",
+   "to": "machine instructions",
+   "classification": "UNKNOWN",
+   "basis": "one out-of-line copy is DWARF-resolved at [0x589520,0x58995e), but the copy executed by signing (inside P256Scalar::mul) is inlined with no inlined_subroutine DIE; the out-of-line call is indirect (call *%r12 at 0x57ea1d) with no DWARF call-site attribute",
+   "would_close": "LLVM-IR !dbg attribution for the inlined copies, and a translation-validation of the reduction body",
+   "feasible_here": "partly (IR attribution feasible; semantic proof needs a tool not admitted)"
+  },
+  {
+   "id": "L7",
+   "from": "Fermat lemma: a^(q-2) == a^-1 (mod q) and a^(p-2) for the field",
+   "to": "Rust `P256Scalar::invert` square-and-multiply over ORDER_MINUS_2",
+   "classification": "ARGUED",
+   "basis": "standard lemma, public constant exponent; no machine-checked proof in the campaign",
+   "would_close": "a Kani proof that the 256-step schedule computes a^(q-2), or a symbolic check of the exponent constant",
+   "feasible_here": "yes in principle (fixed 256 iterations); not attempted"
+  },
+  {
+   "id": "L8",
+   "from": "Rust `P256Scalar::invert`",
+   "to": "machine instructions [0x583a50,0x583fca)",
+   "classification": "ARGUED",
+   "basis": "DWARF concrete subprogram (decl 1473) with sqr inlined; the products are calls to P256Scalar::mul, so the exponentiation is not a single extent",
+   "would_close": "same as L4",
+   "feasible_here": false
+  },
+  {
+   "id": "L9",
+   "from": "fixed-width ingress contract (four fixed offsets, no value index)",
+   "to": "Rust `stage_private_scalar` / `adopts_scalar`",
+   "classification": "ARGUED",
+   "basis": "source-level invariant and the recorded residual (selected address depends on the presence mask); the instruction-level claim is the extra one this task adds. Observed: every instance reads only the constant offsets 0x0/0x8/0x10/0x18 (vectorised to two 16-byte movups in the four instances that materialise the value; four scalar movs feeding ct_ge in adopts_scalar), guarded only by the neg and len==4 class checks; no scaled-index addressing mode",
+   "would_close": "a leakage experiment on the exact bytes (FRC-3 ctgrind/keyclass) for the address-pattern residual; the static claim is what is established here",
+   "feasible_here": "static observation done; ctgrind already exists at this candidate but was not rerun for this record"
+  },
+  {
+   "id": "L10",
+   "from": "Rust `try_sign_scalar_typed`",
+   "to": "machine instructions [0x5b5200,0x5b5a6a)",
+   "classification": "ARGUED",
+   "basis": "DWARF concrete subprogram (decl 1613); calls sign_adopted directly (0x5b54c4); import_scalar/import_private_scalar inlined",
+   "would_close": "same as L4",
+   "feasible_here": false
+  },
+  {
+   "id": "L11",
+   "from": "Rust fixed-width publication `declassify_coordinate_fixed`",
+   "to": "machine instructions",
+   "classification": "UNKNOWN",
+   "basis": "the function is absent from candidate source eea6f810 and from the candidate bytes; it was introduced by 15c4551e after the candidate. The candidate publishes through declassify_coordinate/store_coordinate, which installs a value-derived length (normalise_branchless)",
+   "would_close": "a candidate build from a commit that contains the fixed writer, then the same extent resolution",
+   "feasible_here": "yes but it is a new candidate (FRC-4 freeze), out of scope for this analysis"
+  }
+ ]
+}
