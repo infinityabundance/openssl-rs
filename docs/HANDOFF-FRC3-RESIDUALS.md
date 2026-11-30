@@ -73,7 +73,89 @@ the line tables. `debug = 1` emits line tables without the full inline DIEs.
 > `RESIDUALS-FINAL.md` items 6c and 6d, append to the adjudication, and
 > regenerate `evidence/frc/PACKAGE.json` (`--write`, `--check` 0).
 
-## 3. After that, in order
+## 3. Review of 2026-11-30 (evening) — supersedes the ordering below
+
+The reviewer raised three challenges that must be answered before anything is
+sealed, and re-ordered the queue. These take precedence over §3.1–§3.5 as
+written; keep those as context, execute in this order.
+
+### P0 — the three challenges, answered with evidence
+
+**A. The nonce-inverse leakage risk is understated.** The residual document
+argues the caller-supplied `kinv` address observation reveals about two bits of
+length class. That describes the observation alphabet, not the cryptographic
+risk. Repeated partial observations of nonce-derived quantities combine with
+public signatures, and the 2^-64 argument rests on a uniformity assumption that
+has not been established. Action: keep the obligation BLOCKED and produce a
+rigorous bound — state the uniformity assumption as a premise, bound what a
+sequence of observations plus `(r, s)` yields under HNP-style analysis, and say
+what experiment or argument would establish the premise. Do not clear it on
+cardinality alone.
+
+**B. The `BN_CTX` poison encoding needs its own correctness argument.**
+Restoring the 72-byte layout is right; encoding state into `used` is a new
+invariant and must earn its proof. Action: bounded state-machine verification
+(Kani or an exhaustive model over a small pool) of the encode/decode pair,
+nested failure transitions, saturation, pool growth during a poisoning episode,
+and recovery. The existing tests cover the boundaries; this asks for the
+transition system, not more examples.
+
+**C. The leakage model must distinguish selection from observation.** If the
+model prohibits any select whose operand is secret, it is too broad and would
+prohibit legitimate constant-time masking. Action: amend the model to define
+the property in terms of what an observer can distinguish under the defined
+leakage model, not in terms of the presence of a conditional move. State
+explicitly which machine-level selection forms are permitted and on what
+condition. Do this before formal relational verification, because a spec that
+forbids correct constant-time code cannot be used to verify it.
+
+### P0 — defects to close
+
+1. **Unchecked `i2d_ECDSA_SIG` return** (item 7.7). Decide it: match the
+authority and record why, or report the failure and record the divergence.
+Measured against the authority, not read.
+2. **The two unattributed contexts** (6c, 6d). Build with
+`CARGO_PROFILE_TEST_DEBUG=1` (line tables without full inline DIEs) and resolve
+to file:line. The reduced-profile runs dropped the line tables.
+3. **Rebuild the frozen candidate** — `642d3e74` predates the `BnCtx` repair.
+Use the build transaction that emits its own receipt.
+
+### P1
+
+4. **Measure effective-address observations.** Instruction counts are now
+identical across classes; the remaining question is the effective address
+(`stage_limbs`' absent limb loads `d[0]`). Trace data addresses with
+`valgrind --tool=lackey` or cachegrind and report which cache lines differ.
+That converts "source-level only" into a measured statement.
+5. **FRC-5 indirect-edge resolution.** The resolver finds 0 of 71,114 indirect
+calls while hand disassembly already found one it misses. Either make it see
+indirect edges and prove it on that known case, or hand-audit the 50 blocked
+sites with witnesses. A tool count is not a census.
+6. **Algebraic P-256 proofs, decomposed.** Stop brute-forcing full-width
+multiplication. REDC should be split into algebraic identity, carry
+conservation, exact divisibility, accumulator bounds and final canonicalisation
+— symbolic for the identities, bounded verification for the word-level
+obligations. Increasing solver timeout is not a substitute for decomposition.
+
+### P2
+
+7. **External-host reproduction** — still environment-blocked.
+8. **OpenSSH and curl end-to-end**, with the caveat the reviewer makes: the
+P-256 signing work is statically on OpenSSH's nistp256 signing path, but curl's
+relevance is certificate verification, and verification improvements do not
+transfer to a signing claim.
+
+### Also from the review, worth acting on
+
+- The evidence package is 1,315 files. A third-party reviewer should not need
+to understand 1,315 files to reproduce one claim. Build a compact, single-entry
+reproduction path for one claim (the P-256 signing chain) rather than adding
+more files.
+- The strongest available achievement is one complete, externally checkable
+security argument from specification to compiled P-256 signing path. Prefer
+that over expansion.
+
+## 4. Original ordering (context only; superseded by §3 above)
 
 1. **7.9 — measure the address channel's magnitude.** Because
    `stage_limbs`-era instruction counts are now identical, the remaining
