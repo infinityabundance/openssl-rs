@@ -1,0 +1,271 @@
+{
+ "schema": "openssl-rs.frc-reproduction/v1",
+ "recorded_receipt": "6179ff38",
+ "current_receipt": "6179ff38",
+ "checks": [
+  {
+   "key": "candidate",
+   "recorded": "6179ff3803fbca7854e7fe5d25f3a1c5ee7cd91d1c272634a3c35eb68c95ad41",
+   "current": "6179ff3803fbca7854e7fe5d25f3a1c5ee7cd91d1c272634a3c35eb68c95ad41",
+   "match": true
+  },
+  {
+   "key": "source.commit",
+   "recorded": "2046885963367dd1a3b22a23188c03f95e257803",
+   "current": "2046885963367dd1a3b22a23188c03f95e257803",
+   "match": true
+  },
+  {
+   "key": "source.tree",
+   "recorded": "2602ce5e1e4c72ef68ddf3d468328e5b1e45ab5f",
+   "current": "2602ce5e1e4c72ef68ddf3d468328e5b1e45ab5f",
+   "match": true
+  },
+  {
+   "key": "manifest_root",
+   "recorded": "ecbf577069669196c64b30e03db5d90ae5adebb738368537f7dcdcb35deee81c",
+   "current": "ecbf577069669196c64b30e03db5d90ae5adebb738368537f7dcdcb35deee81c",
+   "match": true
+  },
+  {
+   "key": "input_families",
+   "recorded": {
+    "source": {
+     "root": "c3bafbc77bcbf74b67a1c703fc01a8eec588225a82edaf7f609926cfc548ce4d",
+     "input_count": 923,
+     "tree_root": null
+    },
+    "cargo-index": {
+     "root": "9126251117836e0be4b26e48e6c292a16583ade7db85add03136b972608f1977",
+     "input_count": 31,
+     "tree_root": "ce44d55b313b5fd7ddde862837654d16f1616f4df13eb201f99d11b30f51d4fe"
+    },
+    "packaging": {
+     "root": "abd87c970649ecf47122419cd0bcdcc36d8e4ba1e43b192369b177b189946e1a",
+     "input_count": 15,
+     "tree_root": null
+    }
+   },
+   "current": {
+    "source": {
+     "root": "c3bafbc77bcbf74b67a1c703fc01a8eec588225a82edaf7f609926cfc548ce4d",
+     "input_count": 923,
+     "tree_root": null
+    },
+    "cargo-index": {
+     "root": "9126251117836e0be4b26e48e6c292a16583ade7db85add03136b972608f1977",
+     "input_count": 31,
+     "tree_root": "ce44d55b313b5fd7ddde862837654d16f1616f4df13eb201f99d11b30f51d4fe"
+    },
+    "packaging": {
+     "root": "abd87c970649ecf47122419cd0bcdcc36d8e4ba1e43b192369b177b189946e1a",
+     "input_count": 15,
+     "tree_root": null
+    }
+   },
+   "match": true
+  },
+  {
+   "key": "artifacts",
+   "recorded": {
+    "archive": {
+     "sha256": "22ecdb0699eed4cea425443ce74a9ebd5fd8cd4fed25144d37fb936e61876220",
+     "size": 170681908
+    },
+    "rlib": {
+     "sha256": "f193d84fad5c6ff3b62d16ee07899fcbd712e2fb154e3708454af1185b7b7e46",
+     "size": 183661436
+    },
+    "unstripped_dso": {
+     "sha256": "b08afe659f3768f060ab79ad4d9a96edf14417ea9c8ac56be2f9a6d8827c8246",
+     "size": 73167512
+    },
+    "detached_dwarf": {
+     "sha256": "6e05b2b912bd247a915493698e173a38e072510f8bb033476da1cc8b1b7baad0",
+     "size": 63720896
+    },
+    "stripped_dso": {
+     "sha256": "6179ff3803fbca7854e7fe5d25f3a1c5ee7cd91d1c272634a3c35eb68c95ad41",
+     "size": 12442888
+    }
+   },
+   "current": {
+    "archive": {
+     "sha256": "22ecdb0699eed4cea425443ce74a9ebd5fd8cd4fed25144d37fb936e61876220",
+     "size": 170681908
+    },
+    "rlib": {
+     "sha256": "f193d84fad5c6ff3b62d16ee07899fcbd712e2fb154e3708454af1185b7b7e46",
+     "size": 183661436
+    },
+    "unstripped_dso": {
+     "sha256": "b08afe659f3768f060ab79ad4d9a96edf14417ea9c8ac56be2f9a6d8827c8246",
+     "size": 73167512
+    },
+    "detached_dwarf": {
+     "sha256": "6e05b2b912bd247a915493698e173a38e072510f8bb033476da1cc8b1b7baad0",
+     "size": 63720896
+    },
+    "stripped_dso": {
+     "sha256": "6179ff3803fbca7854e7fe5d25f3a1c5ee7cd91d1c272634a3c35eb68c95ad41",
+     "size": 12442888
+    }
+   },
+   "match": true
+  },
+  {
+   "key": "build_id",
+   "recorded": "4780399939974da7df8ab5db9b50f7c5cd2a5261",
+   "current": "4780399939974da7df8ab5db9b50f7c5cd2a5261",
+   "match": true
+  },
+  {
+   "key": "executable_sections",
+   "recorded": {
+    ".fini": {
+     "sha256": "66e6f54550612182b4ad78f30b140dd08318b968db3878de2db65fef87dc04d7",
+     "stripped_sha256": "66e6f54550612182b4ad78f30b140dd08318b968db3878de2db65fef87dc04d7"
+    },
+    ".init": {
+     "sha256": "aa596b8af077670dfa9772c2e8a45a1e5e6e9e7ff0603b5ed1f1a115288457c5",
+     "stripped_sha256": "aa596b8af077670dfa9772c2e8a45a1e5e6e9e7ff0603b5ed1f1a115288457c5"
+    },
+    ".plt": {
+     "sha256": "cf35f76c4e1b5a83a9ed83ec6b20e9b62643214486176b71b77489a137ca1347",
+     "stripped_sha256": "cf35f76c4e1b5a83a9ed83ec6b20e9b62643214486176b71b77489a137ca1347"
+    },
+    ".plt.got": {
+     "sha256": "e6a1bec911b17ba0f87e24a76d31d5425d36eeeb86d486af9ea96007ae1801d0",
+     "stripped_sha256": "e6a1bec911b17ba0f87e24a76d31d5425d36eeeb86d486af9ea96007ae1801d0"
+    },
+    ".text": {
+     "sha256": "a91745054bfbb5f621cb4735f42ec5cd9308746a752be68ac50ce04972bc9ab7",
+     "stripped_sha256": "a91745054bfbb5f621cb4735f42ec5cd9308746a752be68ac50ce04972bc9ab7"
+    }
+   },
+   "current": {
+    ".fini": {
+     "sha256": "66e6f54550612182b4ad78f30b140dd08318b968db3878de2db65fef87dc04d7",
+     "stripped_sha256": "66e6f54550612182b4ad78f30b140dd08318b968db3878de2db65fef87dc04d7"
+    },
+    ".init": {
+     "sha256": "aa596b8af077670dfa9772c2e8a45a1e5e6e9e7ff0603b5ed1f1a115288457c5",
+     "stripped_sha256": "aa596b8af077670dfa9772c2e8a45a1e5e6e9e7ff0603b5ed1f1a115288457c5"
+    },
+    ".plt": {
+     "sha256": "cf35f76c4e1b5a83a9ed83ec6b20e9b62643214486176b71b77489a137ca1347",
+     "stripped_sha256": "cf35f76c4e1b5a83a9ed83ec6b20e9b62643214486176b71b77489a137ca1347"
+    },
+    ".plt.got": {
+     "sha256": "e6a1bec911b17ba0f87e24a76d31d5425d36eeeb86d486af9ea96007ae1801d0",
+     "stripped_sha256": "e6a1bec911b17ba0f87e24a76d31d5425d36eeeb86d486af9ea96007ae1801d0"
+    },
+    ".text": {
+     "sha256": "a91745054bfbb5f621cb4735f42ec5cd9308746a752be68ac50ce04972bc9ab7",
+     "stripped_sha256": "a91745054bfbb5f621cb4735f42ec5cd9308746a752be68ac50ce04972bc9ab7"
+    }
+   },
+   "match": true
+  },
+  {
+   "key": "configuration",
+   "recorded": {
+    "profile": "release",
+    "debug": "2",
+    "remap_targets": [
+     "/build/src",
+     "/build/src",
+     "/build/target"
+    ]
+   },
+   "current": {
+    "profile": "release",
+    "debug": "2",
+    "remap_targets": [
+     "/build/src",
+     "/build/src",
+     "/build/target"
+    ]
+   },
+   "match": true
+  },
+  {
+   "key": "split_verdict",
+   "recorded": "VERIFIED",
+   "current": "VERIFIED",
+   "match": true
+  }
+ ],
+ "mismatches": [],
+ "verdict": "IDENTICAL",
+ "recorded_receipt_path": "/work/evidence/frc4/CANDIDATE-6179ff38.json",
+ "current_artifacts": {
+  "archive": {
+   "path": "court/frc4/cand2046d-target/release/libopenssl_rs.a",
+   "sha256": "22ecdb0699eed4cea425443ce74a9ebd5fd8cd4fed25144d37fb936e61876220",
+   "size": 170681908
+  },
+  "rlib": {
+   "path": "court/frc4/cand2046d-target/release/libopenssl_rs.rlib",
+   "sha256": "f193d84fad5c6ff3b62d16ee07899fcbd712e2fb154e3708454af1185b7b7e46",
+   "size": 183661436
+  },
+  "unstripped_dso": {
+   "path": "court/frc4/cand2046d/candidate/libcrypto.so.3.unstripped",
+   "sha256": "b08afe659f3768f060ab79ad4d9a96edf14417ea9c8ac56be2f9a6d8827c8246",
+   "size": 73167512
+  },
+  "detached_dwarf": {
+   "path": "court/frc4/cand2046d/candidate/libcrypto.so.3.debug",
+   "sha256": "6e05b2b912bd247a915493698e173a38e072510f8bb033476da1cc8b1b7baad0",
+   "size": 63720896
+  },
+  "stripped_dso": {
+   "path": "court/frc4/cand2046d/candidate/libcrypto.so.3.stripped",
+   "sha256": "6179ff3803fbca7854e7fe5d25f3a1c5ee7cd91d1c272634a3c35eb68c95ad41",
+   "size": 12442888
+  }
+ },
+ "current_build_id": "4780399939974da7df8ab5db9b50f7c5cd2a5261",
+ "current_source": {
+  "commit": "2046885963367dd1a3b22a23188c03f95e257803",
+  "tree": "2602ce5e1e4c72ef68ddf3d468328e5b1e45ab5f",
+  "clean": false,
+  "status_porcelain": [
+   "M evidence/frc/PACKAGE.json",
+   " M evidence/frc3/dso/RETENTION.md",
+   "?? evidence/frc4/CANDIDATE-6179ff38.json",
+   "?? evidence/frc4/CANDIDATE-6179ff38.md",
+   "?? evidence/frc4/MEASUREMENTS-6179ff38.json",
+   "?? evidence/frc4/REPRODUCTION-6179ff38.json",
+   "?? evidence/frc4/SEAM-SCAN-6179ff38.json",
+   "?? forensics/tools/frc_candidate_receipt.py",
+   "?? forensics/tools/frc_canonical_build.sh",
+   "?? forensics/tools/frc_seam_scan.py"
+  ]
+ },
+ "current_input_families": [
+  {
+   "name": "source",
+   "kind": "cargo dep-info, build-script outputs and mandatory manifests",
+   "root": "c3bafbc77bcbf74b67a1c703fc01a8eec588225a82edaf7f609926cfc548ce4d",
+   "input_count": 923,
+   "tree_root": null
+  },
+  {
+   "name": "cargo-index",
+   "kind": "vendored crates.io sparse-index metadata (install with `cp -a forensics/repro/crates-index/registry $CARGO_HOME/`)",
+   "root": "9126251117836e0be4b26e48e6c292a16583ade7db85add03136b972608f1977",
+   "input_count": 31,
+   "tree_root": "ce44d55b313b5fd7ddde862837654d16f1616f4df13eb201f99d11b30f51d4fe"
+  },
+  {
+   "name": "packaging",
+   "kind": "declared DSO packaging inputs and their imports",
+   "root": "abd87c970649ecf47122419cd0bcdcc36d8e4ba1e43b192369b177b189946e1a",
+   "input_count": 15,
+   "tree_root": null
+  }
+ ],
+ "current_manifest_root": "ecbf577069669196c64b30e03db5d90ae5adebb738368537f7dcdcb35deee81c"
+}

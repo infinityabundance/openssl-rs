@@ -1,0 +1,72 @@
+{
+  "schema": "openssl-rs.frc-measurement-status/v1",
+  "candidate": "6179ff3803fbca7854e7fe5d25f3a1c5ee7cd91d1c272634a3c35eb68c95ad41",
+  "candidate_short": "6179ff38",
+  "source_commit": "2046885963367dd1a3b22a23188c03f95e257803",
+  "build_id": "4780399939974da7df8ab5db9b50f7c5cd2a5261",
+  "rule": "A measurement is evidence only for the exact artifact it was run against. No result from an earlier candidate is carried forward. The rows below name the candidate each population is actually bound to, and mark its status for 6179ff38 explicitly.",
+  "run_for_this_candidate": [
+    {
+      "measurement": "test-seam scan",
+      "status": "RUN",
+      "result": "ABSENT",
+      "subject": "6179ff38 (unstripped, stripped, archive, .text, DWARF names)",
+      "controls": "positive (ossl_ecdsa_deterministic_sign 1, ECDSA_do_sign 2, crypto/bn/bn_lib.c 1) and negative (openssl_rs-ee91ddf4ed8eb229 sym 533 / strings 1572 / raw 1995) both fire",
+      "record": "evidence/frc4/SEAM-SCAN-6179ff38.json"
+    }
+  ],
+  "not_run_for_this_candidate": [
+    {
+      "measurement": "deployment ctgrind populations",
+      "bound_to": ["1d3aac93 (stripped DSO; DWARF a2efb3af)", "8e48150a", "606b63c3"],
+      "population_record": "evidence/frc4/CANDIDATE-1d3aac93.md §7",
+      "populations": [
+        "P1-sign-tainted-d",
+        "P1b-sign-with-setup",
+        "P2-ex-tainted-kinv",
+        "P2b-ex-tainted-kinv-and-d",
+        "P3-tainted-digest",
+        "qualification-probe",
+        "control-positive-cmpnaive",
+        "control-negative-cmpcmp"
+      ],
+      "status_for_6179ff38": "NOT_RUN",
+      "gate": "BOUNDARY — re-run the deployment ctgrind populations against the new stripped DSO 6179ff38 and its DWARF 6e05b2b9; a green result for 1d3aac93 says nothing about this artifact"
+    },
+    {
+      "measurement": "KEYCLASS timing populations",
+      "bound_to": ["1d3aac93"],
+      "population_record": "evidence/frc4/CANDIDATE-1d3aac93.md §8",
+      "populations": [
+        "limb2",
+        "negctl",
+        "len (reported, not the subject)",
+        "calibration cmpcmp (must not fire)",
+        "calibration cmpnaive (must fire)"
+      ],
+      "status_for_6179ff38": "NOT_RUN",
+      "gate": "BOUNDARY — re-run KEYCLASS against the new stripped DSO 6179ff38; the limb2 repair result is bound to 1d3aac93, not to this candidate"
+    },
+    {
+      "measurement": "post-fix allocation sweep",
+      "bound_to": ["2d546e10 (debug=1 measurement build)"],
+      "population_record": "evidence/frc4/CANDIDATE-2d546e10.md §5",
+      "status_for_6179ff38": "NOT_RUN",
+      "gate": "BOUNDARY — re-run the allocation-failure sweep against 6179ff38 if an allocation-failure claim is needed for this artifact"
+    },
+    {
+      "measurement": "valgrind leak probe",
+      "bound_to": ["2d546e10"],
+      "population_record": "evidence/frc4/CANDIDATE-2d546e10.md §5",
+      "status_for_6179ff38": "NOT_RUN",
+      "gate": "BOUNDARY — re-run the leak probe against 6179ff38 if a leak claim is needed for this artifact"
+    },
+    {
+      "measurement": "Rust library test gate (fmt, clippy, cargo test --lib)",
+      "bound_to": ["source commits 6834d9e8 and later, at their recorded counts"],
+      "status_for_6179ff38": "NOT_RUN",
+      "gate": "BATCH — not required by this batch: no Rust source changed (only new Python/shell tooling was added, and the candidate is built from the already-committed source 20468859). Run the gate if a source change accompanies a future promoted candidate"
+    }
+  ],
+  "note": "The candidate is a build-only batch: source 20468859 plus new receipt/seam tooling that is not compiled into the artifact. Artifact identity and reproduction are established; the measurement axes (safety, cryptography) for this exact artifact remain NOT_RUN and must be re-earned, not inherited."
+}

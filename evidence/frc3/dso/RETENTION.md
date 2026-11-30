@@ -60,7 +60,7 @@ artefact and is a **different** file; it was not modified by this measurement.
 first line hashes the committed copy as well; the remaining three can only be
 checked where the retention directory above exists.
 
-## Candidate retention policy (updated 2026-11-29)
+## Candidate retention policy (updated 2026-11-30)
 
 **Exactly one candidate DSO is committed as bytes.** It is
 `evidence/frc3/dso/lib/libcrypto.so.3`, sha256
@@ -77,7 +77,8 @@ reproducible build recipe, not as bytes.** The current records are:
 | `8e48150a` | `9102166a…` | `196889d8` | `8e48150a…` 12,442,304 B | `01d1e4ba…` 73,335,152 B | `c124dcd5…` 63,892,640 B | superseded |
 | `1d3aac93` | `93245d13…` | `6834d9e8` | `1d3aac93…` 12,434,040 B | `9100818d…` 73,250,480 B | `a2efb3af…` 63,816,160 B | superseded (3 builds identical) |
 | `2d546e10` | `d5353a71…` | `f8c58f07` + 7-file change (inferred = `6834d9e8`) | `2d546e10…` 12,436,144 B | `fb1817fd…` 36,894,760 B | `266bc498…` 27,456,336 B | superseded, debug=1 measurement build |
-| `44ed26db` / `e44afcdb` | `7678ec50…` | `eea6f810` (build HEAD `9d90f09f` + 5-file change) | `e44afcdb…` 12,429,152 B | `44ed26db…` 73,075,680 B | `c39aeb18…` 63,637,256 B | current frc4 candidate, single build |
+| `44ed26db` / `e44afcdb` | `7678ec50…` | `eea6f810` (build HEAD `9d90f09f` + 5-file change) | `e44afcdb…` 12,429,152 B | `44ed26db…` 73,075,680 B | `c39aeb18…` 63,637,256 B | superseded (single build) |
+| `6179ff38` | `47803999…` | `20468859` | `6179ff38…` 12,442,888 B | `b08afe65…` 73,167,512 B | `6e05b2b9…` 63,720,896 B | **current canonical candidate**, two builds identical |
 
 `44ed26db` and `e44afcdb` are the unstripped and stripped forms of **one** build,
 not two candidates. Their `.text` is byte-identical
@@ -85,6 +86,29 @@ not two candidates. Their `.text` is byte-identical
 `evidence/frc4/CANDIDATE-44ed26db.*` and `CANDIDATE-e44afcdb.*`; the earlier
 `CANDIDATE-8e48150a.*` and `CANDIDATE-1d3aac93.*` remain valid records of their
 own subjects and are not deleted.
+
+The **current canonical candidate** is `6179ff38` (build-id `47803999…`), built
+from source `20468859` with the tracked entry point
+`forensics/tools/frc_canonical_build.sh`. Its receipt
+`evidence/frc4/CANDIDATE-6179ff38.md` is emitted by the build itself, and
+`REPRODUCTION-6179ff38.json` records two independent builds (fresh output and
+target directories, a fresh 4 GiB court for the second) with every digest
+identical: archive `22ecdb06…`, rlib `f193d84f…`, unstripped `b08afe65…`,
+DWARF `6e05b2b9…`, stripped `6179ff38…`, build-id `47803999…`, source root
+`c3bafbc7…`, manifest root `ecbf5770…`. It supersedes `e44afcdb` as the
+candidate; it does not supersede any earlier receipt's measurements, which stay
+bound to their own artifacts (`CANDIDATE-6179ff38.md` and
+`MEASUREMENTS-6179ff38.json` record the ctgrind/KEYCLASS populations as
+`NOT_RUN` for this artifact).
+
+The new candidate is **not** committed as bytes and the committed DSO is
+unchanged. Following the one-candidate rule above, `606b63c3` remains the only
+committed DSO. If the campaign promotes `6179ff38`, **replace, do not add**:
+commit only its stripped form (12,442,888 B), retain `606b63c3` by digest, and
+update every script named in “Scripts that name the committed DSO”. That
+promotion is a separate deliberate change; this batch builds and reproduces the
+candidate and records its retention paths, and does not alter the committed
+bytes.
 
 **Citable-evidence rule.** A candidate's evidence is citable only while its
 digest is reproducible from the named source. Reproducibility status is part of
