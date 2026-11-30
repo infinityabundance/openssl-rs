@@ -842,3 +842,66 @@ of a run that was interrupted.
 
 This section adds no permission and withdraws none. The stricter reading of §6,
 §6.1 and this section governs every agent, every command.
+
+---
+
+## 25. Context-incident stop-work rule (additive, 2026-11-30)
+
+Context has the same failure mode as memory and has now caused the same class
+of loss: an unbounded unit of work exhausted the thread, and subagent dispatch
+began failing before it started. §6.1 exists so that a build cannot kill the
+session; until now nothing existed for the record itself. This section is
+normative and cumulative with §6, §6.1 and §24. Where they differ, the stricter
+reading governs.
+
+### 25.1 What counts as a context incident
+
+* a `spawn_agent` call that fails with a context-length error, for any brief
+  size, on a new **or** resumed session;
+* a thread whose accumulated history is within one heavy batch of the model's
+  limit, measured before the batch rather than discovered during it;
+* any single tool result large enough to require a second read to interpret.
+
+### 25.2 Stop-work
+
+On an incident: no further dispatch from that thread, no retry at the same
+size, and no attempt to summarise the history as a workaround. The only
+permitted actions are to record the incident, write the resumable handoff, and
+continue in a fresh thread. A retry that cannot succeed is not evidence of
+persistence.
+
+### 25.3 Bounded work units
+
+* One subagent task per dispatch, with a brief that names **paths, not
+  contents**. A brief that pastes a file is a defect in the brief.
+* The orchestrator does not read large files, does not `grep` the tree, and
+  does not run commands at all beyond `git`, `gh api` and `cargo publish` —
+  §6's transport-only rule is also the context rule.
+* Subagents return a short report, not file dumps. Evidence lives in the
+  repository; the report cites it.
+* Prefer one closed claim with a compact reproduction path over an expanding
+  evidence tree: a reviewer should not need a thousand files to check one
+  result.
+
+### 25.4 Every batch states its context budget
+
+A brief states what it expects to read and roughly how much it expects to
+produce, in the same spirit as §24.5's requirement to name the memory cap. A
+batch that would read more than a handful of large files is split, not
+attempted.
+
+### 25.5 Handoff is mandatory, not optional
+
+When a thread approaches its limit, the handoff is written **before** the last
+dispatch, not after it fails. The handoff records: what is closed and must not
+be reopened, what is open with the specific blocker, the verbatim next brief,
+and the process rules that have already cost time. `docs/HANDOFF-*.md` is that
+record.
+
+### 25.6 Claim discipline
+
+A batch that was dispatched from a thread that had already hit the limit is
+`NOT_RUN`. A summary written from memory after the failure is not a result, and
+a retry against a known-failing limit is a violation, not diligence.
+
+This section adds no permission and withdraws none.
