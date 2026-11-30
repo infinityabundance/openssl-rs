@@ -2,8 +2,8 @@
  "schema": "openssl-rs.build-input-identity/v1",
  "profile": "release",
  "derived_from": {
-  "dep_info": "court/frc4/canon-target/release/.fingerprint/openssl-rs-f9f62a0e4f281746/dep-lib-openssl_rs",
-  "build_script_output": "court/frc4/canon-target/release/build/openssl-rs-03c166eb833baf11/output"
+  "dep_info": "court/frc4/canon2c-target/release/.fingerprint/openssl-rs-f9f62a0e4f281746/dep-lib-openssl_rs",
+  "build_script_output": "court/frc4/canon2c-target/release/build/openssl-rs-03c166eb833baf11/output"
  },
  "toolchain": {
   "pinned_channel": "1.98.1",
@@ -11,8 +11,8 @@
   "rustc_version": "rustc 1.98.1 (48a229cea 2026-09-01)"
  },
  "declared_env": {
-  "AR": "/court/frc4/ar.sh",
-  "CC": "/court/frc4/cc-canon.sh",
+  "AR": "<unset>",
+  "CC": "<unset>",
   "OPENSSL_RS_COMPAT": "<unset>",
   "OPENSSL_RS_ENGINESDIR": "<unset>",
   "OPENSSL_RS_MODULESDIR": "<unset>",
@@ -22,11 +22,11 @@
  "inputs": [
   {
    "path": "<env:AR>",
-   "sha256": "9eed35c822d968f6dc46d31fde7e0a14d8fe98880207007b67594cc734ac3140"
+   "sha256": "5a42f60a790863f8c06e57327bf7116900a94dc23154b1e785a0b734d7afaf74"
   },
   {
    "path": "<env:CC>",
-   "sha256": "4fc538fb2562ca993eb82d952978e5974f7071cb4e9ddb32695b0c0c536e7e99"
+   "sha256": "5a42f60a790863f8c06e57327bf7116900a94dc23154b1e785a0b734d7afaf74"
   },
   {
    "path": "<env:OPENSSL_RS_COMPAT>",
@@ -686,7 +686,7 @@
   },
   {
    "path": "src/bn/bignum.rs",
-   "sha256": "54ef22b35db14be94aed2b8a02e13f5c1ebd6ceaf3e1ecce040fd5c6938a16a7"
+   "sha256": "b2cac021c5672bba7bde7f5f1e9b506dda00b2cc3de322393ca9839b7bab21e5"
   },
   {
    "path": "src/bn/blinding.rs",
@@ -702,7 +702,7 @@
   },
   {
    "path": "src/bn/ctx.rs",
-   "sha256": "07c52d8d5c4f36ba76936f7ee81a993267ff197332d3ba77c28499de7e698e18"
+   "sha256": "8f1b9c376ffc6b745af1619b1fbd0258511fc8b652f7b391e88e8ad369ef06dc"
   },
   {
    "path": "src/bn/dh.rs",
@@ -946,7 +946,7 @@
   },
   {
    "path": "src/context/namemap.rs",
-   "sha256": "f12f3ef453345a1407bb6d545dc0b2eaabccdb77b3f7f20d20eb32de92d70a45"
+   "sha256": "f7a78db72b5522483eafc63729732a1087b360c8eef4ba4170ed937bf9caed6b"
   },
   {
    "path": "src/context/thread_data.rs",
@@ -1218,7 +1218,7 @@
   },
   {
    "path": "src/ec/asn1.rs",
-   "sha256": "8824701f7c862a322d7c1020a27943c650b59d9e3f59defb753d83fb5c362b49"
+   "sha256": "6db9aed9920e95798c3b82db268997ceceb6fe9a475aebf24f07acb70372fedd"
   },
   {
    "path": "src/ec/backend.rs",
@@ -1334,7 +1334,7 @@
   },
   {
    "path": "src/ec/p256/fixed_base.rs",
-   "sha256": "5b4d3f731763cfbdf8598301a1e75895cbd39840674b5ccfd91bf4d4f5f8a2e3"
+   "sha256": "b2d53430105a50f7d7905f6c48444c3e9677ebc6e9740584d3602b84fb2c7aab"
   },
   {
    "path": "src/ec/p384.rs",
@@ -1362,7 +1362,7 @@
   },
   {
    "path": "src/ec/smpl.rs",
-   "sha256": "88038a92f5c8cd6ffe8fbde7dc951e13301ede3461c0fc755c662a2d130e8776"
+   "sha256": "cec560abc0ac9eccb4b75613c0b2ec4de1d856f213dd7f9f9f461cebf44139f4"
   },
   {
    "path": "src/ec/smpl2.rs",
@@ -2502,7 +2502,7 @@
   },
   {
    "path": "src/rand/rand_lib.rs",
-   "sha256": "501043b664d75392d0c8214ce16414d06a2dbf4f249ed401edf5b9adbda92c6c"
+   "sha256": "d1613212c8667466cf76bcc1f9fd6eaab13ae9fd6eee2dd06273ef8a071aee41"
   },
   {
    "path": "src/rand/rand_uniform.rs",
@@ -2594,7 +2594,7 @@
   },
   {
    "path": "src/runtime/alloc.rs",
-   "sha256": "e258241eec7e99dac0aba5bbb2b848e3518e7c407cb083a19e5b9b67ce05c669"
+   "sha256": "08f4afcde759fdc87fcd61272a42e383f1d707dadd644750b337f9d3734243be"
   },
   {
    "path": "src/runtime/bio/addr.rs",
@@ -2790,7 +2790,7 @@
   },
   {
    "path": "src/runtime/constant_time.rs",
-   "sha256": "451c1f0be283619ef897952263fb6103cd75437518cfbb780f5534381874680c"
+   "sha256": "8f075bbf44490b0c24d9a72ef988e2a65d9ba003db244fa003a943f9a42101a5"
   },
   {
    "path": "src/runtime/cpu.rs",
@@ -2870,7 +2870,7 @@
   },
   {
    "path": "src/runtime/mem.rs",
-   "sha256": "85a642955901f0b779c63e61935b365f13569ab4abc574b87ae8bfbfd40bd293"
+   "sha256": "23adbdb8e517e0cac6b0570c7948f17cb55138462e00c12ac8b026ee8c6beecb"
   },
   {
    "path": "src/runtime/mem_coords.rs",
@@ -3713,7 +3713,7 @@
    "sha256": "be368d71355df0a682c3ba1410ce0df7294fb5db1b24ac973a73567b5c449b0e"
   }
  ],
- "root": "3430a3ceb3b4f95d7904a17e1c5331bb3b0e44282f36752f1de72fc945be8f20",
+ "root": "5115e6d93b33098c0749ebfd678877c6697cdd2b06d3fb1303b83e682841008c",
  "input_count": 923,
  "version": "0.0.53"
 }

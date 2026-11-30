@@ -206,10 +206,14 @@ Rules, all mandatory:
    priorities across several blocks. A release build with `debug = 2` peaked at
    **3.56 GiB at a 4 GiB cap** (cgroup `memory.peak` 3,822,895,104 B; 3.49 GiB
    sampled; no OOM), measured 2026-11-29 and recorded in
-   `evidence/frc4/CANONICAL-BUILD.md`; it therefore takes the 12 GiB
+   `evidence/frc4/CANONICAL-BUILD.md`; a later rebuild of the same profile from
+   `6834d9e8` peaked at **2.69 GiB at a 4 GiB cap** (cgroup `memory.peak`
+   2,889,674,752 B; 2.59 GiB sampled; no OOM), recorded in
+   `evidence/frc4/CANDIDATE-1d3aac93.md`; it therefore takes the 12 GiB
    measured-profile headroom, not the 24 GiB floor. The debug test profile is the
-   larger user at ~4.03 GiB and is bounded by the court's 4 GiB `RLIMIT_DATA`,
-   not by the cgroup. A court started without
+   larger user: at the court's 4 GiB `RLIMIT_DATA` it peaks at ~4.0 GiB, and at
+   8 GiB `RLIMIT_DATA` it reaches 4.88 GiB cgroup (`memory.peak`
+   5,244,403,712 B; 4.79 GiB sampled; no OOM), recorded in the same receipt. A court started without
    these variables set is a violation, even if it happens to fit.
 
    Miscalibration is corrected by measuring, never by proceeding under a floor
