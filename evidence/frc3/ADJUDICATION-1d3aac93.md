@@ -961,6 +961,107 @@ characterises the current answer so a future repair cannot land silently.
 `BN_num_bits`, serialisation and comparison — the observables this batch is
 required to preserve — are **unchanged**, and the test asserts all three.
 
+#### 14.5.1 Post-fix — the four word predicates are value-based (2026-11-29)
+
+The repair named above is **taken**. `BN_is_one`, `BN_is_word`, `BN_abs_is_word`
+and `BN_get_word` now compare the trimmed magnitude; none reads `d.len()` as the
+value's top.
+
+| predicate | before | after |
+|---|---|---|
+| `BN_is_one` | `d.len() == 1 && d[0] == 1` | `limbs::is_word(&d, 1)` — low limb equals 1, every higher limb zero |
+| `BN_is_word` | `d == limbs::from_u64(w)` (`Vec` equality includes `len`) | `limbs::is_word(&d, w)` |
+| `BN_abs_is_word` | delegated to that length-sensitive test | delegates to the value-based `BN_is_word` (magnitude) |
+| `BN_get_word` | `d.len() > 1 → ULONG_MAX`, else `d[0]` | `limbs::word_value(&d)` — `None` (`ULONG_MAX`) only when a higher limb is non-zero |
+
+`limbs::is_word` and `limbs::word_value` sit next to `is_zero` in
+`src/bn/limbs.rs`. Neither mutates the limbs, normalises the value, changes its
+storage, nor assumes the no-trailing-zero invariant. A side effect is that
+`BN_is_word` no longer allocates: the old body called `limbs::from_u64`, whose
+one-limb allocation is now test-only.
+
+**Neighbouring predicates — audited, none shares the defect, none changed:**
+
+| predicate | reads | verdict |
+|---|---|---|
+| `BN_is_zero` | `limbs::is_zero` (every limb) | already value-based |
+| `BN_is_negative` | the separate `neg` field; a zero magnitude never carries it | already value-based |
+| `BN_is_odd` | `limbs::is_even`, the least significant limb | already value-based |
+| `BN_is_bit_set` | `limbs::bit` indexes `n/64`; an absent limb is zero | already value-based |
+| `BN_num_bits` | `limbs::bit_len`, `rposition` over non-zero limbs | already value-based |
+
+**Constant-time consequence.** The old tests were O(1) reads of `d.len()` plus,
+for `BN_is_word`, a length-sensitive slice comparison. The new tests visit every
+limb up to the stored length: the loop bound is the slice's length (public
+geometry for the fixed-width key scalar) and **no exit depends on a limb's
+value** — `is_word` accumulates `low ^ w` and the OR of the higher limbs, and
+`word_value` ORs every higher limb, both to the end. That is not a weaker
+property than the old code for a normalised value: the old code revealed the
+same top-limb position through `len`, which `BN_num_bits` already reports by
+value. For the fixed-width scalar the old code revealed nothing because it
+always answered "not one"/"not a word"/`ULONG_MAX`; the new code reveals only
+what the answer itself and `BN_num_bits` already reveal. No secret-dependent
+branch or early exit was introduced.
+
+**Tests.** `bn::bignum::tests::the_word_predicates_compare_the_value_not_the_limb_count`
+covers `d = 1`, `d = 2`, `d = 0xFFFFFFFFFFFFFFFF`, `d = 0` and a four-limb
+canonical value. For each it builds a fixed-width representation
+(`try_new_owned_fixed_top(..., 4)`, leading zero limbs) and a normalised one
+(`new_owned`) and asserts: the same answer from both for `BN_is_zero`,
+`BN_is_one`, `BN_is_word` over five probe words, `BN_abs_is_word` over the same,
+`BN_get_word`, `BN_num_bits`, `BN_is_odd`, `BN_is_negative` and
+`BN_is_bit_set(0/63/64/200)`; and the authority's answer for the value
+(`get_word` word-or-sentinel, `is_one`, `is_zero`, `is_odd`, `num_bits`). The
+characterisation test §14.5 named is renamed
+`the_fixed_width_storage_is_invisible_to_the_word_predicates` and now asserts the
+repaired answer through `EC_KEY_get0_private_key`.
+
+**Mutation (demonstrated).** Each new assertion's mutation is the `top`-based
+test it replaces (recorded on the test). Demonstrated: restore `BN_is_word`'s
+`b.d == limbs::from_u64(w as Limb)` and run the test —
+
+```text
+thread '...the_word_predicates_compare_the_value_not_the_limb_count' panicked at
+src/bn/bignum.rs:2665:21:
+assertion `left == right` failed: is_word(1) on [1]
+  left: 0
+ right: 1
+test result: FAILED. 0 passed; 1 failed; ...
+```
+
+Reverting restores the pass.
+
+**Gate.** `cargo fmt --all -- --check` 0; `cargo clippy --all-targets -- -D
+warnings` 0; focused `bn::` **203 passed / 0 failed / 2 ignored**, `ec::` **143
+passed / 0 failed / 1 ignored**; full library **2650 passed / 0 failed / 56
+ignored** (floor 2649; one test added, none removed or newly ignored).
+`forensics/tools/frc_package.py --write` then `--check` exit 0 (884 files; the
+root is the package's own content digest, so it is not restated here). The debug-`2` test build aborted against the 4 GiB `RLIMIT_DATA`
+(recorded as incident `evidence/incidents/2026-11-29-3`); the counts above are
+from the documented reduced recipe (`CARGO_PROFILE_TEST_DEBUG=0`,
+`CARGO_INCREMENTAL=0`), which changes no `cfg(test)` code.
+
+**`bn_get_top` consumers.** `bn_get_top` is unchanged and still answers
+`d.len()`, so for a fixed-width scalar it answers `4`. No consumer is now
+inconsistent with the repaired predicates: every `bn_get_top` call site reads
+public geometry — the group order (`ec/key.rs`, `ec/backend.rs`), the group
+field/cardinality (`ec/mult.rs`), DSA `q` (`dsa/ossl.rs`) and the intern bridges
+(`bn/intern.rs`) — never the private scalar. A caller holding the key through
+`EC_KEY_get0_private_key` can observe the stored width only through the
+non-exported `bn_get_top`; the opaque type exposes no `top` field.
+
+**Still divergent from the authority.** For non-negative values the repaired
+predicates now agree with the authority. What remains is a *pre-existing*
+sign-handling difference, unrelated to the representation and left unchanged
+because this repair is scoped to the representation: this crate's `BN_is_one`
+and `BN_is_word` ignore `neg`, where the authority's `BN_is_one` requires
+`a->neg == 0` and its `BN_is_word` requires `!a->neg` for a non-zero word.
+`BN_abs_is_word` and `BN_get_word` ignore the sign in both implementations. So
+`BN_is_one(-1)` and `BN_is_word(-1, 1)` answer `1` here and `0` in the
+authority, while the fixed-width and normalised representations still agree with
+each other. Changing that would alter normalised-value behaviour, so it is
+reported, not silently bundled into this repair.
+
 ### 14.6 The tests, and the demonstrated mutation
 
 `the_sign_path_reads_the_key_owned_scalar_not_the_callers_bignum`

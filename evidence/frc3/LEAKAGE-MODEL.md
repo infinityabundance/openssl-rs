@@ -572,21 +572,20 @@ correct status for a mechanism that remains a retained obligation.
 5. **The authority is not the security standard** (§6).
 6. **No exploitability claim.** A `PROHIBITED_OPEN` observation is a leakage
    channel under the model; no key-recovery or exploitability is claimed.
-7. **The fixed-width private-scalar representation has a recorded consumer
-   consequence.** The key stores `d` with `d.len() == LIMBS`, so a scalar whose
-   top limb is zero is no longer in the crate's normalised form. `BN_num_bits`,
+7. **The fixed-width private-scalar representation's word-predicate consequence
+   is repaired.** The key stores `d` with `d.len() == LIMBS`, so a scalar whose
+   top limb is zero is not in the crate's normalised form. `BN_num_bits`,
    `BN_bn2bin`/`BN_bn2binpad`, `BN_cmp`/`BN_ucmp` and the generic arithmetic are
-   value-based and are unchanged; `bn_get_top` is length-based but is applied to
-   the order/field, never to `d`. `BN_is_one`, `BN_is_word`/`BN_abs_is_word` and
-   `BN_get_word` are ported from the authority's `top`-based tests and **do**
-   observe the stored width for a zero-top-limb scalar, so a caller that reads
-   `EC_KEY_get0_private_key` and calls one of them sees a different answer than
-   the authority's normalised `BIGNUM` would give. This is recorded as a
-   deliberate consequence of the storage (not a property to preserve); the named
-   repair is to make those three predicates compare the trimmed magnitude. It is
-   out of scope for the import-ingress batch and is tested as a characterisation
-   in `the_fixed_width_storage_is_visible_to_the_length_based_word_predicates`
-   (`ADJUDICATION-1d3aac93.md` §14.5).
+   value-based and unchanged; `bn_get_top` is length-based but is applied to the
+   order/field, never to `d`. `BN_is_one`, `BN_is_word`/`BN_abs_is_word` and
+   `BN_get_word` now compare the trimmed magnitude (`limbs::is_word` /
+   `limbs::word_value`), so a zero-top-limb fixed-width scalar answers exactly as
+   the authority's normalised `BIGNUM` for non-negative values. The repair, its
+   constant-time consequence and its demonstrated mutation are recorded in
+   `ADJUDICATION-1d3aac93.md` §14.5.1; the characterisation test is now
+   `the_fixed_width_storage_is_invisible_to_the_word_predicates`. The remaining
+   `BN_is_one`/`BN_is_word` sign-handling difference from the authority is
+   pre-existing and reported there, not introduced by the storage.
 
 ---
 

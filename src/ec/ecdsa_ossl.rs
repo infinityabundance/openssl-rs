@@ -1444,8 +1444,8 @@ mod tests {
 
     use crate::bn::arith::{BN_add, BN_add_word, BN_cmp, BN_mod_add, BN_mod_inverse};
     use crate::bn::bignum::{
-        BN_bn2bin, BN_dup, BN_free, BN_get_flags, BN_get_word, BN_hex2bn, BN_is_one, BN_is_word,
-        BN_set_flags, BN_set_word, BN_FLG_CONSTTIME, BN_FLG_SECURE,
+        BN_abs_is_word, BN_bn2bin, BN_dup, BN_free, BN_get_flags, BN_get_word, BN_hex2bn,
+        BN_is_one, BN_is_word, BN_set_flags, BN_set_word, BN_FLG_CONSTTIME, BN_FLG_SECURE,
     };
     use crate::ec::curve::EC_GROUP_new_by_curve_name;
     use crate::ec::ecdsa::{ECDSA_SIG_get0, ECDSA_SIG_set0, ECDSA_do_sign, ECDSA_sign_setup};
@@ -2953,25 +2953,19 @@ mod tests {
         }
     }
 
-    /// The fixed-width storage is **visible** to the length-based word
-    /// predicates. This test records a deliberate consequence of the storage,
-    /// not a property to preserve.
+    /// The fixed-width storage is **invisible** to the word predicates after the
+    /// value-based repair. `EC_KEY_set_private_key` stores the scalar with
+    /// `d.len() == 4`, but `BN_is_one`, `BN_is_word`, `BN_abs_is_word` and
+    /// `BN_get_word` now compare the trimmed magnitude, so the key's object and
+    /// the caller's normalised object answer the same — the authority's answer
+    /// for the value.
     ///
-    /// `EC_KEY_set_private_key` stores the scalar with `d.len() == 4`, while
-    /// `BN_is_one`, `BN_is_word` and `BN_get_word` are ported from the
-    /// authority's `top`-based tests (`a->top == 1`, `a->top > 1`). A scalar
-    /// whose value fits one limb but whose top limb is zero is therefore seen
-    /// differently through those three predicates: the caller's object answers
-    /// the authority's value, the key's storage does not.
-    ///
-    /// The value-based consumers are unaffected, which is what the sibling test
-    /// establishes: `BN_num_bits`, `BN_bn2bin` and `BN_cmp` all use the value.
-    /// The named repair for the three length-based predicates is to make them
-    /// compare the trimmed magnitude as well; it is not taken here because it
-    /// is a separate public-`BN_*` change and not part of the import ingress.
-    /// The consequence is recorded in `ADJUDICATION-1d3aac93.md` §14.5.
+    /// The value-based consumers are unaffected too: `BN_num_bits`, `BN_bn2bin`
+    /// and `BN_cmp` all use the value. The pre-fix answer (the stored width hid
+    /// `len == 1`) is recorded in `ADJUDICATION-1d3aac93.md` §14.5, which also
+    /// carries the post-fix note for this repair.
     #[test]
-    fn the_fixed_width_storage_is_visible_to_the_length_based_word_predicates() {
+    fn the_fixed_width_storage_is_invisible_to_the_word_predicates() {
         // SAFETY: every object is created and released here.
         unsafe {
             let ec = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
@@ -2985,10 +2979,16 @@ mod tests {
             assert_eq!((*one).d.len(), 1, "the caller's object is normalised");
             assert_eq!((*stored).d.len(), 4, "the key's storage is fixed width");
             assert_eq!(BN_is_one(one), 1, "the caller's object is one");
-            assert_eq!(BN_is_one(stored), 0, "the stored width hides len == 1");
+            assert_eq!(
+                BN_is_one(stored),
+                1,
+                "the stored width no longer hides len == 1"
+            );
             assert_eq!(BN_is_word(one, 1), 1);
-            assert_eq!(BN_is_word(stored, 1), 0);
-            assert_ne!(BN_get_word(stored), 1);
+            assert_eq!(BN_is_word(stored, 1), 1, "the stored wide form is the word");
+            assert_eq!(BN_abs_is_word(stored, 1), 1);
+            assert_eq!(BN_get_word(stored), 1, "the stored wide form fits a word");
+            assert_eq!(BN_get_word(one), 1);
 
             // The three value-based consumers agree for the same value.
             assert_eq!(BN_num_bits(stored), BN_num_bits(one));

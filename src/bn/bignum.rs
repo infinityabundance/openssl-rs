@@ -1012,6 +1012,9 @@ pub unsafe extern "C" fn BN_is_zero(a: *const BigNum) -> c_int {
 
 /// `int BN_is_one(const BIGNUM *a)`
 ///
+/// The test is on the value, not on the limb count: a fixed-width magnitude with
+/// leading zero limbs (`[1, 0, 0, 0]`) is one exactly as a normalised `[1]` is.
+///
 /// # Safety
 ///
 /// `a` must be null or point to a live `BIGNUM`.
@@ -1020,13 +1023,17 @@ pub unsafe extern "C" fn BN_is_one(a: *const BigNum) -> c_int {
     guard_ffi(0, || {
         // SAFETY: null-or-live per this function's `# Safety` section.
         match unsafe { as_ref(a) } {
-            Some(b) => c_int::from(b.d.len() == 1 && b.d[0] == 1),
+            Some(b) => c_int::from(limbs::is_word(&b.d, 1)),
             None => 0,
         }
     })
 }
 
 /// `int BN_is_word(const BIGNUM *a, const BN_ULONG w)`
+///
+/// Compares the trimmed magnitude with `w`, so a representation that keeps leading
+/// zero limbs answers as the normalised value would. The sign is not consulted, which
+/// is the behaviour this function already had.
 ///
 /// # Safety
 ///
@@ -1036,7 +1043,7 @@ pub unsafe extern "C" fn BN_is_word(a: *const BigNum, w: c_ulong) -> c_int {
     guard_ffi(0, || {
         // SAFETY: null-or-live per this function's `# Safety` section.
         match unsafe { as_ref(a) } {
-            Some(b) => c_int::from(b.d == limbs::from_u64(w as Limb)),
+            Some(b) => c_int::from(limbs::is_word(&b.d, w as Limb)),
             None => 0,
         }
     })
@@ -1044,14 +1051,16 @@ pub unsafe extern "C" fn BN_is_word(a: *const BigNum, w: c_ulong) -> c_int {
 
 /// `int BN_abs_is_word(const BIGNUM *a, const BN_ULONG w)`
 ///
+/// The magnitude word test, and therefore `BN_is_word` on an object whose sign the
+/// caller means to ignore. Both now compare the value, not the limb count.
+///
 /// # Safety
 ///
 /// `a` must be null or point to a live `BIGNUM`.
 #[no_mangle]
 pub unsafe extern "C" fn BN_abs_is_word(a: *const BigNum, w: c_ulong) -> c_int {
-    // The magnitude word test is the value word test on a value whose sign has
-    // been cleared, so it is `BN_is_word` and the name is about intent.
-    // SAFETY: `BN_is_word` requires exactly this function's contract.
+    // SAFETY: `BN_is_word` requires exactly this function's contract, and its
+    // magnitude comparison is the magnitude test this function names.
     unsafe { BN_is_word(a, w) }
 }
 
@@ -1163,11 +1172,13 @@ pub unsafe extern "C" fn BN_get_word(a: *const BigNum) -> c_ulong {
             Some(b) => b,
             None => return 0,
         };
-        // The authority's test is on the *limb count*, not the value.
-        if b.d.len() > 1 {
-            return c_ulong::MAX;
+        // The fit test is on the value, not on the limb count: a fixed-width
+        // magnitude with leading zero limbs fits exactly as the normalised value
+        // does.
+        match limbs::word_value(&b.d) {
+            Some(w) => w as c_ulong,
+            None => c_ulong::MAX,
         }
-        limbs::low_u64(&b.d) as c_ulong
     })
 }
 
@@ -2579,6 +2590,123 @@ mod tests {
             assert_eq!(BN_security_bits(256, 0), 0);
             BN_free(a);
             BN_free(big);
+        }
+    }
+
+    /// The word predicates compare the *value*, not the limb count. A fixed-width
+    /// scalar (`d.len() == 4`, leading zero limbs) must answer exactly as the
+    /// normalised value, and both must match the authority for the values it
+    /// defines.
+    ///
+    /// Mutation for each new assertion (put back the `top`-based test it replaces):
+    /// `BN_is_one` → `b.d.len() == 1 && b.d[0] == 1`, which fails `value = 1`
+    /// because the fixed representation has length four; `BN_is_word` /
+    /// `BN_abs_is_word` → `b.d == limbs::from_u64(w as Limb)`, which fails because
+    /// `Vec` equality compares lengths; `BN_get_word` → `b.d.len() > 1 →
+    /// c_ulong::MAX`, which returns the sentinel for a word-sized value. The
+    /// `BN_is_word` mutation is demonstrated in the post-fix note of
+    /// `evidence/frc3/ADJUDICATION-1d3aac93.md` §14.5.1.
+    #[test]
+    fn the_word_predicates_compare_the_value_not_the_limb_count() {
+        // `(magnitude, expected word)`; `None` means the value does not fit a word.
+        let cases: &[(&[Limb], Option<c_ulong>)] = &[
+            (&[1], Some(1)),
+            (&[2], Some(2)),
+            (&[c_ulong::MAX as Limb], Some(c_ulong::MAX)),
+            (&[], Some(0)),
+            (
+                &[
+                    0x0123_4567_89ab_cdef,
+                    0xfedc_ba98_7654_3210,
+                    0x0f1e_2d3c_4b5a_6978,
+                    0x8877_6655_4433_2211,
+                ],
+                None,
+            ),
+        ];
+        let probe_words = [0, 1, 2, 3, c_ulong::MAX];
+
+        // SAFETY: every object is created by this test, is live while it is used,
+        // and is released exactly once by the `BN_free` at the end of its case.
+        unsafe {
+            for &(mag, expected) in cases {
+                let fixed = try_new_owned_fixed_top(mag.to_vec(), 0, 4);
+                let Some(fixed) = fixed else {
+                    unreachable!("a four-limb fixed width fits the values below")
+                };
+                let norm = new_owned(mag.to_vec(), 0);
+                assert_eq!(
+                    (*fixed).d.len(),
+                    4,
+                    "the fixed representation keeps four limbs"
+                );
+                assert_eq!(
+                    (*norm).d.len(),
+                    mag.len(),
+                    "the normalised representation trims leading zeros"
+                );
+
+                // The same answer for the two representations.
+                assert_eq!(BN_is_zero(fixed), BN_is_zero(norm));
+                assert_eq!(BN_is_one(fixed), BN_is_one(norm));
+                assert_eq!(BN_get_word(fixed), BN_get_word(norm));
+                assert_eq!(BN_num_bits(fixed), BN_num_bits(norm));
+                assert_eq!(BN_is_odd(fixed), BN_is_odd(norm));
+                assert_eq!(BN_is_negative(fixed), BN_is_negative(norm));
+                for bit in [0, 63, 64, 200] {
+                    assert_eq!(
+                        BN_is_bit_set(fixed, bit),
+                        BN_is_bit_set(norm, bit),
+                        "bit {bit} on {mag:?}"
+                    );
+                }
+                for &w in &probe_words {
+                    assert_eq!(
+                        BN_is_word(fixed, w),
+                        BN_is_word(norm, w),
+                        "is_word({w}) on {mag:?}"
+                    );
+                    assert_eq!(
+                        BN_abs_is_word(fixed, w),
+                        BN_abs_is_word(norm, w),
+                        "abs_is_word({w}) on {mag:?}"
+                    );
+                }
+
+                // The authority's answer for the value.
+                match expected {
+                    Some(w) => {
+                        assert_eq!(BN_get_word(fixed), w, "get_word on {mag:?}");
+                        assert_eq!(BN_is_word(fixed, w), 1, "is_word({w}) on {mag:?}");
+                        assert_eq!(BN_abs_is_word(fixed, w), 1, "abs_is_word({w}) on {mag:?}");
+                        assert_eq!(BN_is_zero(fixed), c_int::from(w == 0));
+                        assert_eq!(BN_is_one(fixed), c_int::from(w == 1));
+                        assert_eq!(BN_is_odd(fixed), c_int::from(w & 1 == 1));
+                        assert_eq!(
+                            BN_num_bits(fixed),
+                            (64 - (w as Limb).leading_zeros()) as c_int,
+                            "num_bits on {mag:?}"
+                        );
+                    }
+                    None => {
+                        assert_eq!(
+                            BN_get_word(fixed),
+                            c_ulong::MAX,
+                            "a value wider than one limb is the sentinel"
+                        );
+                        for &w in &probe_words {
+                            assert_eq!(BN_is_word(fixed, w), 0, "is_word({w}) on a two-limb value");
+                            assert_eq!(BN_abs_is_word(fixed, w), 0);
+                        }
+                        assert_eq!(BN_is_zero(fixed), 0);
+                        assert_eq!(BN_is_one(fixed), 0);
+                        assert_eq!(BN_num_bits(fixed), 256);
+                    }
+                }
+
+                BN_free(fixed);
+                BN_free(norm);
+            }
         }
     }
 

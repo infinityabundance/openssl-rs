@@ -324,6 +324,47 @@ pub(crate) fn is_zero(v: &[Limb]) -> bool {
     v.iter().all(|&l| l == 0)
 }
 
+/// True when the magnitude `v` equals the word `w`, ignoring leading zero limbs.
+///
+/// A fixed-width secret scalar stores leading zero limbs (`[1, 0, 0, 0]` for `1`),
+/// which a normalised value never does. This compares the *value*, not the
+/// representation: the least significant limb must equal `w` and every higher
+/// limb must be zero. Neither limb is mutated and no normalisation is assumed.
+///
+/// Every limb is visited even after a disagreement, so the work is the slice's
+/// (public) length and no exit depends on a limb's value.
+pub(crate) fn is_word(v: &[Limb], w: Limb) -> bool {
+    match v.split_first() {
+        // The empty magnitude is zero, so it is the word only when `w` is zero.
+        None => w == 0,
+        Some((&low, rest)) => {
+            let mut diff = low ^ w;
+            for &limb in rest {
+                diff |= limb;
+            }
+            diff == 0
+        }
+    }
+}
+
+/// The value of `v` as a machine word, or `None` when a higher limb is non-zero.
+///
+/// The value-based counterpart of the `top`-based `BN_get_word` test: a
+/// fixed-width magnitude with leading zero limbs fits in a word exactly when
+/// every limb above the least significant is zero. Every higher limb is visited,
+/// so no exit depends on a limb's value.
+pub(crate) fn word_value(v: &[Limb]) -> Option<Limb> {
+    let mut high = 0;
+    for &limb in v.iter().skip(1) {
+        high |= limb;
+    }
+    if high == 0 {
+        Some(v.first().copied().unwrap_or(0))
+    } else {
+        None
+    }
+}
+
 /// `a` against `b`, ignoring trailing zeros so `[5, 0]` equals `[5]`.
 pub(crate) fn cmp(a: &[Limb], b: &[Limb]) -> core::cmp::Ordering {
     use core::cmp::Ordering;
@@ -716,7 +757,9 @@ pub(crate) fn low_u64(v: &[Limb]) -> u64 {
     v.first().copied().unwrap_or(0)
 }
 
-/// A single limb as a value.
+/// A single limb as a value. Test-only: the non-test predicates now compare the
+/// magnitude directly (`is_word`/`word_value`) instead of materialising a `Vec`.
+#[cfg(test)]
 #[allow(clippy::expect_used)]
 pub(crate) fn from_u64(w: u64) -> Vec<Limb> {
     from_u64_fallible(w).expect("limbs::from_u64: allocation failed")
