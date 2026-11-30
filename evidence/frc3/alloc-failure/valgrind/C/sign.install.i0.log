@@ -1,0 +1,42 @@
+==7534== Memcheck, a memory error detector
+==7534== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==7534== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==7534== Command: /work/evidence/frc3/alloc-failure/build/alloc_failure.C --op sign --mode install --fail 0 --repeat 0
+==7534== Parent PID: 7221
+==7534== 
+==7534== 
+==7534== HEAP SUMMARY:
+==7534==     in use at exit: 261,377 bytes in 3,004 blocks
+==7534==   total heap usage: 30,757 allocs, 27,753 frees, 1,306,520 bytes allocated
+==7534== 
+==7534== 8 bytes in 1 blocks are indirectly lost in loss record 10 of 236
+==7534==    at 0x48417B4: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==7534==    by 0x4BDC2EC: BN_value_one (in /work/court/frc4/fix/lib/libcrypto.so.3)
+==7534==    by 0x4DF3427: openssl_rs::ec::smpl::ossl_ec_GFp_simple_point_set_affine_coordinates (in /work/court/frc4/fix/lib/libcrypto.so.3)
+==7534==    by 0x4D3E159: EC_POINT_set_affine_coordinates (in /work/court/frc4/fix/lib/libcrypto.so.3)
+==7534==    by 0x4B9921D: EC_GROUP_new_by_curve_name_ex (in /work/court/frc4/fix/lib/libcrypto.so.3)
+==7534==    by 0x4ACC378: EC_KEY_new_by_curve_name (in /work/court/frc4/fix/lib/libcrypto.so.3)
+==7534==    by 0x10A632: make_key (alloc_failure.c:349)
+==7534==    by 0x10A632: main (alloc_failure.c:503)
+==7534== 
+==7534== 40 (32 direct, 8 indirect) bytes in 1 blocks are definitely lost in loss record 71 of 236
+==7534==    at 0x48417B4: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==7534==    by 0x4BDC311: BN_value_one (in /work/court/frc4/fix/lib/libcrypto.so.3)
+==7534==    by 0x4DF3427: openssl_rs::ec::smpl::ossl_ec_GFp_simple_point_set_affine_coordinates (in /work/court/frc4/fix/lib/libcrypto.so.3)
+==7534==    by 0x4D3E159: EC_POINT_set_affine_coordinates (in /work/court/frc4/fix/lib/libcrypto.so.3)
+==7534==    by 0x4B9921D: EC_GROUP_new_by_curve_name_ex (in /work/court/frc4/fix/lib/libcrypto.so.3)
+==7534==    by 0x4ACC378: EC_KEY_new_by_curve_name (in /work/court/frc4/fix/lib/libcrypto.so.3)
+==7534==    by 0x10A632: make_key (alloc_failure.c:349)
+==7534==    by 0x10A632: main (alloc_failure.c:503)
+==7534== 
+==7534== LEAK SUMMARY:
+==7534==    definitely lost: 32 bytes in 1 blocks
+==7534==    indirectly lost: 8 bytes in 1 blocks
+==7534==      possibly lost: 24,864 bytes in 412 blocks
+==7534==    still reachable: 236,473 bytes in 2,590 blocks
+==7534==         suppressed: 0 bytes in 0 blocks
+==7534== Reachable blocks (those to which a pointer was found) are not shown.
+==7534== To see them, rerun with: --leak-check=full --show-leak-kinds=all
+==7534== 
+==7534== For lists of detected and suppressed errors, rerun with: -s
+==7534== ERROR SUMMARY: 1 errors from 1 contexts (suppressed: 0 from 0)

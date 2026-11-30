@@ -1,0 +1,15 @@
+==7396== Memcheck, a memory error detector
+==7396== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==7396== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==7396== Command: /work/evidence/frc3/alloc-failure/build/alloc_failure.A --op sign_setup --mode install --fail 11 --repeat 0
+==7396== Parent PID: 7221
+==7396== 
+==7396== 
+==7396== HEAP SUMMARY:
+==7396==     in use at exit: 0 bytes in 0 blocks
+==7396==   total heap usage: 5,392 allocs, 5,392 frees, 334,243 bytes allocated
+==7396== 
+==7396== All heap blocks were freed -- no leaks are possible
+==7396== 
+==7396== For lists of detected and suppressed errors, rerun with: -s
+==7396== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)

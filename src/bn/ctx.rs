@@ -39,6 +39,13 @@ pub struct BnCtx {
     /// A `BIGNUM` reserved for Montgomery state, which the authority keeps in the
     /// context rather than in the pool.
     mont: *mut BigNum,
+    /// `BN_CTX_start` frames whose mark could not be recorded because the mark
+    /// stack could not grow. While this is positive, [`BN_CTX_get`] refuses
+    /// temporaries: an unmarked frame must not hand out pool slots, because its
+    /// matching `BN_CTX_end` has no mark to rewind to and would otherwise corrupt
+    /// the enclosing frame's borrow count. The allocation failure that set this
+    /// is reported by the fallible allocator helper.
+    unmarked_frames: usize,
     /// The library context the authority's `struct bignum_ctx` carries (`bn_ctx.c:77`),
     /// stored by `BN_CTX_new_ex` and read back by
     /// [`ossl_bn_get_libctx`].
@@ -81,6 +88,7 @@ fn new_ctx(libctx: *mut c_void) -> *mut BnCtx {
         used: 0,
         marks: Vec::new(),
         mont: core::ptr::null_mut(),
+        unmarked_frames: 0,
         libctx,
     };
     // Fallible, through the same seam as every other BN allocation: a context
@@ -212,6 +220,13 @@ pub unsafe extern "C" fn BN_CTX_start(ctx: *mut BnCtx) {
     guard_ffi((), || {
         // SAFETY: null-or-live per this function's `# Safety` section.
         if let Some(c) = unsafe { as_mut_ctx(ctx) } {
+            // Fallible: the authority's `BN_STACK_push` allocates here too. A
+            // refusal poisons this frame rather than aborting; the helper has
+            // already raised `ERR_R_MALLOC_FAILURE`.
+            if !crate::runtime::alloc::try_reserve(&mut c.marks, 1) {
+                c.unmarked_frames += 1;
+                return;
+            }
             c.marks.push(c.used);
         }
     });
@@ -229,7 +244,11 @@ pub unsafe extern "C" fn BN_CTX_end(ctx: *mut BnCtx) {
     guard_ffi((), || {
         // SAFETY: null-or-live per this function's `# Safety` section.
         if let Some(c) = unsafe { as_mut_ctx(ctx) } {
-            if let Some(mark) = c.marks.pop() {
+            if c.unmarked_frames > 0 {
+                // The matching `BN_CTX_start` could not record a mark; the
+                // frame's borrows were refused, so there is nothing to rewind.
+                c.unmarked_frames -= 1;
+            } else if let Some(mark) = c.marks.pop() {
                 c.used = mark;
             }
         }
@@ -252,6 +271,11 @@ pub unsafe extern "C" fn BN_CTX_get(ctx: *mut BnCtx) -> *mut BigNum {
             Some(c) => c,
             None => return core::ptr::null_mut(),
         };
+        // A frame whose `BN_CTX_start` could not record a mark must not borrow a
+        // temporary: its matching `BN_CTX_end` has nothing to rewind to.
+        if c.unmarked_frames > 0 {
+            return core::ptr::null_mut();
+        }
         let p = if c.used < c.pool.len() {
             c.pool[c.used]
         } else {
@@ -508,6 +532,52 @@ pub unsafe extern "C" fn BN_get_params(_i: c_int) -> c_int {
 mod tests {
     use super::*;
     use crate::bn::bignum::{BN_get_flags, BN_set_flags};
+
+    /// `BN_CTX_start`'s mark-stack growth is fallible: a refusal poisons the frame
+    /// (so `BN_CTX_get` refuses a temporary) instead of aborting the process.
+    /// Mutation: replace `try_reserve(&mut c.marks, 1)` with `c.marks.push(...)`;
+    /// the narrow recording below then sees no allocation and its assertion fails.
+    #[test]
+    fn a_refused_mark_stack_growth_fails_the_frame() {
+        use crate::runtime::alloc::test_fail;
+
+        // SAFETY: each context is live for the calls made on it, and every
+        // start/end pair below is balanced.
+        unsafe {
+            // A fresh context's mark stack has zero capacity, so this recording
+            // sees exactly the growth `BN_CTX_start` performs and nothing else.
+            let discover = BN_CTX_new();
+            assert!(!discover.is_null());
+            let sites = test_fail::sites_reached(|| {
+                BN_CTX_start(discover);
+                true
+            });
+            BN_CTX_free(discover);
+            assert_eq!(
+                sites.len(),
+                1,
+                "BN_CTX_start's mark growth must go through the fallible allocator"
+            );
+
+            // Fail that exact allocation: the frame is poisoned and the temporary
+            // is refused, and the refusal is already reported by the helper.
+            let ctx = BN_CTX_new();
+            assert!(!ctx.is_null());
+            crate::runtime::err::ERR_clear_error();
+            let guard = test_fail::fail_at_site(sites[0]);
+            BN_CTX_start(ctx);
+            let a = BN_CTX_get(ctx);
+            BN_CTX_end(ctx);
+            drop(guard);
+            assert!(a.is_null(), "an unmarked frame must refuse a temporary");
+            assert_eq!(
+                crate::runtime::err::ERR_peek_error(),
+                (15u64 << 23) | (786688u64 & 0x7f_ffff)
+            );
+            crate::runtime::err::ERR_clear_error();
+            BN_CTX_free(ctx);
+        }
+    }
 
     #[test]
     fn ctx_get_clears_a_leaked_consttime_flag() {

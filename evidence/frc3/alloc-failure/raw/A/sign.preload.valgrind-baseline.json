@@ -1,0 +1,4 @@
+{
+  "reason": "valgrind replaces the allocator the LD_PRELOAD interposer must intercept; under memcheck the interposer observes zero requests (measured), so the injection cannot be combined with --leak-check. Preload-mode leak data is confined to the in-process live-block delta (live_after - live_warm).",
+  "status": "not_run"
+}

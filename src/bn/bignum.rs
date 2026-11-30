@@ -98,6 +98,35 @@ pub struct BigNum {
     pub(crate) flags: c_int,
 }
 
+/// Test-only live-object counter for heap `BIGNUM`s.
+///
+/// A unit test cannot run valgrind, so this counts the boxes `try_new_owned`
+/// allocates and `BN_free`/`BN_clear_free` reclaim. It is thread-local, and a
+/// test measures a delta after warming up process-lifetime state, so an object
+/// that is allocated and released on the same thread cancels exactly. Objects
+/// built by [`new_static_data`] are deliberately not counted: they are never
+/// released.
+#[cfg(test)]
+pub(crate) mod live_probe {
+    use core::cell::Cell;
+
+    thread_local! {
+        static LIVE: Cell<isize> = const { Cell::new(0) };
+    }
+
+    pub(crate) fn allocated() {
+        LIVE.with(|c| c.set(c.get() + 1));
+    }
+
+    pub(crate) fn released() {
+        LIVE.with(|c| c.set(c.get() - 1));
+    }
+
+    pub(crate) fn count() -> isize {
+        LIVE.with(|c| c.get())
+    }
+}
+
 /// Read a `*const BigNum` as a reference.
 ///
 /// # Safety
@@ -152,7 +181,11 @@ pub(crate) fn try_new_owned(mut d: Vec<Limb>, neg: c_int) -> Option<*mut BigNum>
         neg: if zero { 0 } else { neg },
         flags: BN_FLG_MALLOCED,
     }) {
-        Ok(p) => Some(p),
+        Ok(p) => {
+            #[cfg(test)]
+            live_probe::allocated();
+            Some(p)
+        }
         // Boxing failed and returns the value we built. Its magnitude may be
         // secret, so an ordinary `Vec` drop would release it uncleansed.
         Err(mut value) => {
@@ -182,7 +215,11 @@ pub(crate) fn new_owned_consttime(mut d: Vec<Limb>, neg: c_int, width: usize) ->
         neg,
         flags: BN_FLG_MALLOCED,
     }) {
-        Ok(p) => p,
+        Ok(p) => {
+            #[cfg(test)]
+            live_probe::allocated();
+            p
+        }
         // Boxing failed and handed the secret value back; cleanse before release.
         Err(mut value) => {
             cleanse_storage(&mut value.d);
@@ -657,6 +694,10 @@ pub unsafe extern "C" fn BN_free(a: *mut BigNum) {
         }
         // SAFETY: as above, and the flag test just established that this object is not
         // one of the shared constants, so reclaiming the box is exactly what is owed.
+        #[cfg(test)]
+        live_probe::released();
+        // SAFETY: `a` is the live box the check above established, and this is its
+        // single reconstruction.
         let mut b = unsafe { Box::from_raw(a) };
         if (b.flags & BN_FLG_SECURE) != 0 {
             cleanse_storage(&mut b.d);
@@ -689,6 +730,10 @@ pub unsafe extern "C" fn BN_clear_free(a: *mut BigNum) {
             return;
         }
         // SAFETY: as `BN_free` — `a` is a live box this module allocated.
+        #[cfg(test)]
+        live_probe::released();
+        // SAFETY: `a` is the live box the check above established, and this is its
+        // single reconstruction.
         let mut b = unsafe { Box::from_raw(a) };
         // The authority clears `a->dmax` limbs, the whole allocation, not `a->top`
         // limbs. `capacity()` is the corresponding extent here.
@@ -2198,6 +2243,10 @@ pub(crate) unsafe fn ossl_bn_mask_bits_fixed_top(a: *mut BigNum, n: c_int) -> c_
     if (n as usize) / 64 >= dst.d.len() {
         return 0;
     }
+    // These three scratch vectors are crate-only: the authority's mask is applied
+    // in place and allocates nothing. A refusal here is recovered by the nonce
+    // redraw, so it must not leave `ERR_R_MALLOC_FAILURE` on a successful draw.
+    let _quiet = crate::runtime::alloc::quiet_refusals();
     let Some(pow) = limbs::shl_fallible(&[1u64], n as usize) else {
         return 0;
     };
@@ -2207,6 +2256,7 @@ pub(crate) unsafe fn ossl_bn_mask_bits_fixed_top(a: *mut BigNum, n: c_int) -> c_
     let Some(masked) = limbs::and_fallible(&dst.d, &mask) else {
         return 0;
     };
+    drop(_quiet);
     let neg = dst.neg != 0;
     if !store(Some(dst), masked, neg) {
         return 0;
@@ -2251,6 +2301,59 @@ pub(crate) unsafe fn ossl_bn_is_word_fixed_top(a: *const BigNum, w: Limb) -> c_i
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `ERR_R_MALLOC_FAILURE` packed as `ERR_peek_error` reports it:
+    /// `(ERR_LIB_CRYPTO << 23) | (ERR_R_MALLOC_FAILURE & 0x7fffff)`.
+    const PACKED_MALLOC_FAILURE: u64 = (15u64 << 23) | (786688u64 & 0x7f_ffff);
+
+    /// A refused `BIGNUM` object box reports `ERR_R_MALLOC_FAILURE`, exactly as
+    /// the authority's `OPENSSL_zalloc` does. Mutation: drop `report_refused()`
+    /// from `try_boxed`; the queue is then empty and `ERR_peek_error` is 0.
+    #[test]
+    fn a_refused_bignum_object_reports_malloc_failure() {
+        let _g = crate::test_support::lock_global_state();
+        crate::runtime::err::ERR_clear_error();
+        let guard = crate::runtime::alloc::test_fail::fail_after(0);
+        // SAFETY: `BN_new` takes no pointer.
+        let b = unsafe { BN_new() };
+        drop(guard);
+        assert!(b.is_null(), "the refused box must answer NULL");
+        assert_eq!(crate::runtime::err::ERR_peek_error(), PACKED_MALLOC_FAILURE);
+        crate::runtime::err::ERR_clear_error();
+    }
+
+    /// `BN_set_bit`'s limb growth reports `ERR_R_MALLOC_FAILURE` when the growth
+    /// is refused, so the caller is not left with a failure and an empty queue.
+    /// Mutation: drop `report_refused()` from `try_zeroed`; the queue is empty.
+    #[test]
+    fn a_refused_set_bit_growth_reports_malloc_failure() {
+        use crate::runtime::alloc::test_fail;
+
+        let _g = crate::test_support::lock_global_state();
+        // SAFETY: every object below is created, used and released here.
+        unsafe {
+            // Discover the growth site with a disposable object.
+            let probe = BN_new();
+            assert!(!probe.is_null());
+            let sites = test_fail::sites_reached(|| BN_set_bit(probe, 200) == 1);
+            BN_free(probe);
+            let Some(growth) = sites.iter().find(|s| s.file().ends_with("bn/limbs.rs")) else {
+                unreachable!("the limb growth must reach the fallible allocator")
+            };
+            let growth = *growth;
+
+            let obj = BN_new();
+            assert!(!obj.is_null());
+            crate::runtime::err::ERR_clear_error();
+            let guard = test_fail::fail_at_site(growth);
+            let ok = BN_set_bit(obj, 200);
+            drop(guard);
+            assert_eq!(ok, 0, "the refused growth must report failure");
+            assert_eq!(crate::runtime::err::ERR_peek_error(), PACKED_MALLOC_FAILURE);
+            crate::runtime::err::ERR_clear_error();
+            BN_free(obj);
+        }
+    }
 
     #[test]
     fn hex_and_decimal_round_trip_through_the_parsers() {

@@ -1,0 +1,40 @@
+{
+  "build_id": "9102166a617bb2aa89b714dae9e0df84e19a6d57",
+  "count_stable": true,
+  "counts": [
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2
+  ],
+  "library": "/work/court/frc4/fix/lib/libcrypto.so.3",
+  "library_sha256": "8e48150adca1ca1e17b5f0a6c5d0378fff70f552b4e1003f13c9fb406e453511",
+  "live_warm": 1321,
+  "mode": "install",
+  "n_allocations": 2,
+  "op": "sign_setup",
+  "prefix_nonzero": 1474,
+  "sequence": [
+    {
+      "file": "crypto/ec/ec_lib.c",
+      "i": 1,
+      "line": 729,
+      "realloc": 0,
+      "size": 48
+    },
+    {
+      "file": "crypto/bn/bn_rand.c",
+      "i": 2,
+      "line": 0,
+      "realloc": 0,
+      "size": 33
+    }
+  ],
+  "subject": "C"
+}

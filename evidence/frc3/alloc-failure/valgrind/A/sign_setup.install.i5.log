@@ -1,0 +1,15 @@
+==7384== Memcheck, a memory error detector
+==7384== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==7384== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==7384== Command: /work/evidence/frc3/alloc-failure/build/alloc_failure.A --op sign_setup --mode install --fail 5 --repeat 0
+==7384== Parent PID: 7221
+==7384== 
+==7384== 
+==7384== HEAP SUMMARY:
+==7384==     in use at exit: 0 bytes in 0 blocks
+==7384==   total heap usage: 5,388 allocs, 5,388 frees, 334,107 bytes allocated
+==7384== 
+==7384== All heap blocks were freed -- no leaks are possible
+==7384== 
+==7384== For lists of detected and suppressed errors, rerun with: -s
+==7384== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)

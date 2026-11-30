@@ -1,0 +1,173 @@
+{
+  "build_id": "5b4871ce9d78edeafc96f143d7d6697d943ad804",
+  "count_stable": true,
+  "counts": [
+    21,
+    21,
+    21,
+    21,
+    21,
+    21,
+    21,
+    21,
+    21,
+    21
+  ],
+  "library": "/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
+  "library_sha256": "611e511db4273c4b6b522031fd171efce71b80661bb8310c2a21dfd18ec0efd2",
+  "live_warm": 4673,
+  "mode": "install",
+  "n_allocations": 21,
+  "op": "sign_setup",
+  "prefix_nonzero": 5368,
+  "sequence": [
+    {
+      "file": "../../src/openssl-3.6.4/crypto/bn/bn_ctx.c",
+      "i": 1,
+      "line": 126,
+      "realloc": 0,
+      "size": 72
+    },
+    {
+      "file": "../../src/openssl-3.6.4/crypto/bn/bn_lib.c",
+      "i": 2,
+      "line": 246,
+      "realloc": 0,
+      "size": 24
+    },
+    {
+      "file": "../../src/openssl-3.6.4/crypto/bn/bn_lib.c",
+      "i": 3,
+      "line": 246,
+      "realloc": 0,
+      "size": 24
+    },
+    {
+      "file": "../../src/openssl-3.6.4/crypto/bn/bn_lib.c",
+      "i": 4,
+      "line": 246,
+      "realloc": 0,
+      "size": 24
+    },
+    {
+      "file": "../../src/openssl-3.6.4/crypto/ec/ec_lib.c",
+      "i": 5,
+      "line": 729,
+      "realloc": 0,
+      "size": 48
+    },
+    {
+      "file": "../../src/openssl-3.6.4/crypto/bn/bn_lib.c",
+      "i": 6,
+      "line": 246,
+      "realloc": 0,
+      "size": 24
+    },
+    {
+      "file": "../../src/openssl-3.6.4/crypto/bn/bn_lib.c",
+      "i": 7,
+      "line": 246,
+      "realloc": 0,
+      "size": 24
+    },
+    {
+      "file": "../../src/openssl-3.6.4/crypto/bn/bn_lib.c",
+      "i": 8,
+      "line": 246,
+      "realloc": 0,
+      "size": 24
+    },
+    {
+      "file": "../../src/openssl-3.6.4/crypto/bn/bn_lib.c",
+      "i": 9,
+      "line": 277,
+      "realloc": 0,
+      "size": 40
+    },
+    {
+      "file": "../../src/openssl-3.6.4/crypto/bn/bn_lib.c",
+      "i": 10,
+      "line": 279,
+      "realloc": 0,
+      "size": 40
+    },
+    {
+      "file": "../../src/openssl-3.6.4/crypto/bn/bn_lib.c",
+      "i": 11,
+      "line": 279,
+      "realloc": 0,
+      "size": 40
+    },
+    {
+      "file": "../../src/openssl-3.6.4/crypto/bn/bn_rand.c",
+      "i": 12,
+      "line": 45,
+      "realloc": 0,
+      "size": 33
+    },
+    {
+      "file": "../../src/openssl-3.6.4/crypto/bn/bn_ctx.c",
+      "i": 13,
+      "line": 273,
+      "realloc": 0,
+      "size": 128
+    },
+    {
+      "file": "../../src/openssl-3.6.4/crypto/bn/bn_lib.c",
+      "i": 14,
+      "line": 279,
+      "realloc": 0,
+      "size": 32
+    },
+    {
+      "file": "../../src/openssl-3.6.4/crypto/bn/bn_lib.c",
+      "i": 15,
+      "line": 279,
+      "realloc": 0,
+      "size": 32
+    },
+    {
+      "file": "../../src/openssl-3.6.4/crypto/bn/bn_lib.c",
+      "i": 16,
+      "line": 279,
+      "realloc": 0,
+      "size": 32
+    },
+    {
+      "file": "../../src/openssl-3.6.4/crypto/bn/bn_ctx.c",
+      "i": 17,
+      "line": 324,
+      "realloc": 0,
+      "size": 400
+    },
+    {
+      "file": "../../src/openssl-3.6.4/crypto/bn/bn_lib.c",
+      "i": 18,
+      "line": 279,
+      "realloc": 0,
+      "size": 32
+    },
+    {
+      "file": "../../src/openssl-3.6.4/crypto/bn/bn_lib.c",
+      "i": 19,
+      "line": 279,
+      "realloc": 0,
+      "size": 40
+    },
+    {
+      "file": "../../src/openssl-3.6.4/crypto/bn/bn_lib.c",
+      "i": 20,
+      "line": 279,
+      "realloc": 0,
+      "size": 8
+    },
+    {
+      "file": "../../src/openssl-3.6.4/crypto/bn/bn_lib.c",
+      "i": 21,
+      "line": 279,
+      "realloc": 0,
+      "size": 40
+    }
+  ],
+  "subject": "A"
+}

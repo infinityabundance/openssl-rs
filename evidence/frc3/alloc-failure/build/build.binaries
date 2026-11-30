@@ -1,0 +1,10 @@
+== harness binaries
+31ad00e9efcc56d8e92a16610f9f1ac1b0aaf70d127cfcb1b68b47fca0451358  /work/evidence/frc3/alloc-failure/build/alloc_failure.A
+e22d69b0bfb2169b680617ce37873b74d24ffd56441cb8b8d9494e110b32a943  /work/evidence/frc3/alloc-failure/build/alloc_failure.B
+e22d69b0bfb2169b680617ce37873b74d24ffd56441cb8b8d9494e110b32a943  /work/evidence/frc3/alloc-failure/build/alloc_failure.C
+929560b9dd0a4f45acf389e448d63fad7ee301688f913224b51a968d9ac8ed11  /work/evidence/frc3/alloc-failure/build/alloc_preload.so
+4637cf30bc093be50fbd953bc856925ea03551f43a74d7f8df5e9451010b611c  /work/evidence/frc3/alloc-failure/build/leak_probe.A
+d40b8e91e1ccfce85d34507b2e5b8589298eb528ee6aaeb60116f39996d92418  /work/evidence/frc3/alloc-failure/build/leak_probe.C
+== dynamic NEEDED
+ 0x0000000000000001 (NEEDED)             Shared library: [libcrypto.so.3]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]

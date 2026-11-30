@@ -1,0 +1,171 @@
+{
+  "build_id": "5b4871ce9d78edeafc96f143d7d6697d943ad804",
+  "count_stable": true,
+  "counts": [
+    29,
+    29,
+    29,
+    29,
+    29,
+    29,
+    29,
+    29,
+    29,
+    29
+  ],
+  "library": "/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
+  "library_sha256": "611e511db4273c4b6b522031fd171efce71b80661bb8310c2a21dfd18ec0efd2",
+  "live_warm": 5024,
+  "mode": "preload",
+  "n_allocations": 29,
+  "op": "sign_ex",
+  "prefix_nonzero": -1,
+  "sequence": [
+    {
+      "i": 1,
+      "realloc": 0,
+      "size": 16
+    },
+    {
+      "i": 2,
+      "realloc": 0,
+      "size": 24
+    },
+    {
+      "i": 3,
+      "realloc": 0,
+      "size": 24
+    },
+    {
+      "i": 4,
+      "realloc": 0,
+      "size": 72
+    },
+    {
+      "i": 5,
+      "realloc": 0,
+      "size": 24
+    },
+    {
+      "i": 6,
+      "realloc": 0,
+      "size": 32
+    },
+    {
+      "i": 7,
+      "realloc": 0,
+      "size": 24
+    },
+    {
+      "i": 8,
+      "realloc": 0,
+      "size": 24
+    },
+    {
+      "i": 9,
+      "realloc": 0,
+      "size": 24
+    },
+    {
+      "i": 10,
+      "realloc": 0,
+      "size": 48
+    },
+    {
+      "i": 11,
+      "realloc": 0,
+      "size": 24
+    },
+    {
+      "i": 12,
+      "realloc": 0,
+      "size": 24
+    },
+    {
+      "i": 13,
+      "realloc": 0,
+      "size": 24
+    },
+    {
+      "i": 14,
+      "realloc": 0,
+      "size": 40
+    },
+    {
+      "i": 15,
+      "realloc": 0,
+      "size": 40
+    },
+    {
+      "i": 16,
+      "realloc": 0,
+      "size": 40
+    },
+    {
+      "i": 17,
+      "realloc": 0,
+      "size": 72
+    },
+    {
+      "i": 18,
+      "realloc": 0,
+      "size": 33
+    },
+    {
+      "i": 19,
+      "realloc": 0,
+      "size": 216
+    },
+    {
+      "i": 20,
+      "realloc": 0,
+      "size": 128
+    },
+    {
+      "i": 21,
+      "realloc": 0,
+      "size": 32
+    },
+    {
+      "i": 22,
+      "realloc": 0,
+      "size": 32
+    },
+    {
+      "i": 23,
+      "realloc": 0,
+      "size": 32
+    },
+    {
+      "i": 24,
+      "realloc": 0,
+      "size": 400
+    },
+    {
+      "i": 25,
+      "realloc": 0,
+      "size": 32
+    },
+    {
+      "i": 26,
+      "realloc": 0,
+      "size": 40
+    },
+    {
+      "i": 27,
+      "realloc": 0,
+      "size": 8
+    },
+    {
+      "i": 28,
+      "realloc": 0,
+      "size": 40
+    },
+    {
+      "i": 29,
+      "realloc": 0,
+      "size": 32
+    }
+  ],
+  "subject": "A"
+}

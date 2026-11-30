@@ -187,14 +187,38 @@ unsafe fn names_free(n: *mut OpenSslStack) {
 /// The lookup key for `len` bytes of `name`, or the empty key for a NULL name.
 ///
 /// This is `ossl_ht_strcase`'s transform over at most [`KEY_BYTES`] bytes, which
-/// is what the authority's key buffer holds after `HT_SET_KEY_STRING_CASE`.
+/// is what the authority's key buffer holds after `HT_SET_KEY_STRING_CASE`. The
+/// authority builds it in a 64-byte stack buffer; this type does the same, so a
+/// lookup allocates nothing and cannot abort. The table is keyed on `Vec<u8>`,
+/// but `Vec<u8>: Borrow<[u8]>` lets a lookup use [`NameKey::as_slice`] directly.
+struct NameKey {
+    bytes: [u8; KEY_BYTES],
+    len: usize,
+}
+
+impl NameKey {
+    fn as_slice(&self) -> &[u8] {
+        &self.bytes[..self.len]
+    }
+
+    /// The owned form an insertion needs. Fallible: a refused copy is reported as
+    /// `ERR_R_MALLOC_FAILURE` and answered by the caller as the operation's
+    /// failure.
+    fn try_to_owned(&self) -> Option<Vec<u8>> {
+        crate::runtime::alloc::try_clone_slice(self.as_slice())
+    }
+}
+
+/// Build the key for `len` bytes of `name`.
 ///
 /// # Safety
 /// `name` must be NULL or point to at least `min(len, KEY_BYTES)` readable bytes,
 /// stopping at a NUL.
-#[allow(dead_code)] // unreachable until the stratum that calls it lands
-unsafe fn key(name: *const c_char, len: usize) -> Vec<u8> {
-    let mut out = Vec::new();
+unsafe fn key(name: *const c_char, len: usize) -> NameKey {
+    let mut out = NameKey {
+        bytes: [0; KEY_BYTES],
+        len: 0,
+    };
     if name.is_null() {
         return out;
     }
@@ -206,7 +230,8 @@ unsafe fn key(name: *const c_char, len: usize) -> Vec<u8> {
         if b == 0 {
             break;
         }
-        out.push(b & !0x20);
+        out.bytes[out.len] = b & !0x20;
+        out.len += 1;
     }
     out
 }
@@ -702,7 +727,10 @@ unsafe fn name2num_inner(
     // `ossl_namemap_add_name` refuses the empty string. The authority relies on
     // the same two facts.
     let k = if name.is_null() {
-        Vec::new()
+        NameKey {
+            bytes: [0; KEY_BYTES],
+            len: 0,
+        }
     } else {
         let limit = match len {
             None => KEY_BYTES,
@@ -723,7 +751,7 @@ unsafe fn name2num_inner(
         if CRYPTO_THREAD_read_lock((*nm).lock) == 0 {
             return 0;
         }
-        let number = map_ref(nm).get(&k).copied().unwrap_or(0);
+        let number = map_ref(nm).get(k.as_slice()).copied().unwrap_or(0);
         CRYPTO_THREAD_unlock((*nm).lock);
         number
     }
@@ -842,15 +870,23 @@ unsafe fn numname_insert(namemap: *mut OsslNamemap, number: c_int, name: *const 
 /// # Safety
 /// `namemap` must be live and write-locked; `name` must be NUL-terminated.
 unsafe fn namemap_add_name(namemap: *mut OsslNamemap, number: c_int, name: *const c_char) -> c_int {
-    // SAFETY: `namemap` is live per the contract, so the map is readable. The
-    // write lock is held, so no other thread can be inserting.
-    let existing = unsafe {
-        let k = key(name, KEY_BYTES);
-        map_mut(namemap).get(&k).copied().unwrap_or(0)
-    };
+    // SAFETY: `namemap` is live and write-locked per the contract, and `name` is
+    // NUL-terminated.
+    let k = unsafe { key(name, KEY_BYTES) };
+    // SAFETY: `namemap` is live per the contract; the write lock is held, so no
+    // other thread can be inserting.
+    let existing = unsafe { map_mut(namemap).get(k.as_slice()).copied().unwrap_or(0) };
     if existing != 0 {
         return existing;
     }
+
+    // The table's key is an owned `Vec`, but only an insertion needs one. Take
+    // it *before* mutating the name stack, so a refused copy leaves the map
+    // unchanged (the authority's `CRYPTO_strdup` failure path is also a refusal
+    // before anything is published).
+    let Some(owned_key) = k.try_to_owned() else {
+        return 0;
+    };
 
     // SAFETY: `namemap` is live and write-locked.
     let number = unsafe { numname_insert(namemap, number, name) };
@@ -863,10 +899,8 @@ unsafe fn namemap_add_name(namemap: *mut OsslNamemap, number: c_int, name: *cons
     // it -- see the field's documentation.
     unsafe { (*namemap).max_number = number };
 
-    // SAFETY: `name` is NUL-terminated per the contract.
-    let k = unsafe { key(name, KEY_BYTES) };
     // SAFETY: `namemap` is live and write-locked.
-    unsafe { map_mut(namemap).insert(k, number) };
+    unsafe { map_mut(namemap).insert(owned_key, number) };
     number
 }
 
@@ -1028,7 +1062,7 @@ unsafe fn add_names_locked(
         // lock is held so the map cannot change under this read.
         let this_number = unsafe {
             let k = key(*part, KEY_BYTES);
-            map_mut(namemap).get(&k).copied().unwrap_or(0)
+            map_mut(namemap).get(k.as_slice()).copied().unwrap_or(0)
         };
         if number == 0 {
             number = this_number;

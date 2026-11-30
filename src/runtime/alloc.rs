@@ -13,22 +13,106 @@
 //! This module does not close `OBL-BN-ALLOCATOR`. The variable-time public path
 //! and the `BIGNUM` object boxes still have infallible sites; those residuals are
 //! named in the batch receipt.
+//!
+//! **Refusal is reported.** A refused Rust-owned allocation is reported the way
+//! the authority's allocator reports one, with `ERR_LIB_CRYPTO` and
+//! `ERR_R_MALLOC_FAILURE`, *before* the enclosing routine raises its own EC/BN
+//! error. That ordering is what makes the error queue at a Rust-owned allocation
+//! match the authority's (`[ERR_R_MALLOC_FAILURE, ERR_R_BN_LIB]`, not
+//! `[ERR_R_BN_LIB]`). The record's file/line is the crate's own coordinate: line
+//! `0` for a site it does not name, the same convention the seam uses for an
+//! allocation it cannot attribute.
+
+use core::cell::Cell;
+use core::ffi::c_int;
+
+/// The file the crate attributes a refused Rust-owned allocation to. The
+/// authority attributes the *seam* allocation to the caller's `__FILE__`, and
+/// `ERR_R_MALLOC_FAILURE` is raised by `ossl_report_alloc_err`; a Rust `Box` or
+/// `Vec` block has no such caller coordinate, so this names the authority
+/// translation unit the block substitutes for and leaves the line empty rather
+/// than inventing one.
+const ALLOC_FILE: &core::ffi::CStr = c"crypto/bn/bn_lib.c";
+/// The crate's convention for a record whose site it does not name.
+const ALLOC_LINE: c_int = 0;
+
+thread_local! {
+    /// Nesting depth of [`quiet_refusals`] scopes on this thread.
+    static QUIET: Cell<usize> = const { Cell::new(0) };
+}
+
+/// Suppress the refusal record for crate-only allocations inside this scope.
+///
+/// A scratch allocation that substitutes for **no** authority allocation and
+/// whose caller recovers (the fixed-top mask in
+/// `ossl_bn_mask_bits_fixed_top` is the one user) must not leave
+/// `ERR_R_MALLOC_FAILURE` on an operation that succeeds: the authority performs
+/// no allocation there and leaves an empty queue. The guard restores the prior
+/// depth on drop, so it nests and cannot leak into a later operation.
+pub(crate) struct QuietRefusals {
+    previous: usize,
+}
+
+impl Drop for QuietRefusals {
+    fn drop(&mut self) {
+        QUIET.with(|q| q.set(self.previous));
+    }
+}
+
+/// Enter a [`QuietRefusals`] scope.
+#[must_use]
+pub(crate) fn quiet_refusals() -> QuietRefusals {
+    QUIET.with(|q| {
+        let previous = q.get();
+        q.set(previous + 1);
+        QuietRefusals { previous }
+    })
+}
+
+/// Raise the authority's `ERR_R_MALLOC_FAILURE` for a refused Rust-owned block.
+fn report_refused() {
+    if QUIET.with(Cell::get) != 0 {
+        return;
+    }
+    // SAFETY: `ALLOC_FILE` is a static NUL-terminated string, which is what
+    // `raise_with` requires of its `file`.
+    unsafe {
+        crate::runtime::err::raise_with(
+            crate::runtime::mem::ERR_LIB_CRYPTO,
+            crate::runtime::mem::ERR_R_MALLOC_FAILURE,
+            ALLOC_FILE.as_ptr(),
+            ALLOC_LINE,
+        )
+    };
+}
 
 /// A zeroed vector of exactly `n` elements, or `None` when the allocator
 /// refuses (including when `n * size_of::<T>()` overflows the allocation
 /// limits).
+///
+/// An arithmetic overflow is *not* an allocation refusal: it returns `None`
+/// without raising `ERR_R_MALLOC_FAILURE`, exactly as the pre-change helper did
+/// (the authority's `ossl_size_mul` raises `CRYPTO_R_INTEGER_OVERFLOW`, which
+/// this helper's callers answer with their own error).
 #[track_caller]
 pub(crate) fn try_zeroed<T: Clone>(n: usize, zero: T) -> Option<Vec<T>> {
     // An empty vector asks the allocator for nothing; it is not a failure site.
     if n == 0 {
         return Some(Vec::new());
     }
+    // Detect the multiplication overflow before asking the allocator, so a
+    // refusal on this line is unambiguously an allocation failure.
+    n.checked_mul(core::mem::size_of::<T>())?;
     #[cfg(test)]
     if test_fail::should_fail(core::panic::Location::caller()) {
+        report_refused();
         return None;
     }
     let mut v: Vec<T> = Vec::new();
-    v.try_reserve_exact(n).ok()?;
+    if v.try_reserve_exact(n).is_err() {
+        report_refused();
+        return None;
+    }
     v.resize(n, zero);
     Some(v)
 }
@@ -40,12 +124,17 @@ pub(crate) fn try_clone_slice<T: Clone>(src: &[T]) -> Option<Vec<T>> {
     if src.is_empty() {
         return Some(Vec::new());
     }
+    src.len().checked_mul(core::mem::size_of::<T>())?;
     #[cfg(test)]
     if test_fail::should_fail(core::panic::Location::caller()) {
+        report_refused();
         return None;
     }
     let mut v = Vec::new();
-    v.try_reserve_exact(src.len()).ok()?;
+    if v.try_reserve_exact(src.len()).is_err() {
+        report_refused();
+        return None;
+    }
     v.extend_from_slice(src);
     Some(v)
 }
@@ -67,9 +156,14 @@ pub(crate) fn try_reserve<T>(v: &mut Vec<T>, additional: usize) -> bool {
     }
     #[cfg(test)]
     if test_fail::should_fail(core::panic::Location::caller()) {
+        report_refused();
         return false;
     }
-    v.try_reserve(additional).is_ok()
+    if v.try_reserve(additional).is_err() {
+        report_refused();
+        return false;
+    }
+    true
 }
 
 /// Box `value` on the heap, or give it back when the allocator refuses.
@@ -88,6 +182,7 @@ pub(crate) fn try_reserve<T>(v: &mut Vec<T>, additional: usize) -> bool {
 pub(crate) fn try_boxed<T>(value: T) -> Result<*mut T, T> {
     #[cfg(test)]
     if test_fail::should_fail(core::panic::Location::caller()) {
+        report_refused();
         return Err(value);
     }
     let layout = core::alloc::Layout::new::<T>();
@@ -96,6 +191,7 @@ pub(crate) fn try_boxed<T>(value: T) -> Result<*mut T, T> {
     // reported as the refused value instead of aborting.
     let p = unsafe { std::alloc::alloc(layout) }.cast::<T>();
     if p.is_null() {
+        report_refused();
         return Err(value);
     }
     // SAFETY: `p` is a fresh, sufficiently large, correctly aligned allocation for

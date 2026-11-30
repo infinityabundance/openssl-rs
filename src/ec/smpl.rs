@@ -823,7 +823,22 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_point_set_affine_coordinates(
             return 0;
         }
 
-        EC_POINT_set_Jprojective_coordinates_GFp(group, point, x, y, BN_value_one(), ctx)
+        // `BN_value_one` here answers an owned object, not the authority's
+        // static: the crate records that identity divergence as
+        // `OBL-BN-VALUE-ONE-IDENTITY`. The caller therefore owns this allocation
+        // and releases it once `set_Jprojective` has copied it into `point`;
+        // `set_Jprojective` only reads `z`, so the release below is sound.
+        let one = BN_value_one();
+        if one.is_null() {
+            // The allocation was refused and the fallible allocator already
+            // reported `ERR_R_MALLOC_FAILURE`; answer the call's failure.
+            return 0;
+        }
+        let ret = EC_POINT_set_Jprojective_coordinates_GFp(group, point, x, y, one, ctx);
+        // SAFETY: `one` is the object this call allocated, is not retained by the
+        // callee, and is released exactly once here.
+        BN_free(one.cast_mut());
+        ret
     }
 }
 
@@ -865,7 +880,12 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_point_get_affine_coordinates(
         let z_1 = BN_CTX_get(ctx);
         let z_2 = BN_CTX_get(ctx);
         let z_3 = BN_CTX_get(ctx);
-        if z_3.is_null() {
+        // The authority rejects a NULL from any of the four temporaries
+        // (`ecp_smpl.c`'s `z == NULL || z_1 == NULL || z_2 == NULL ||
+        // z_3 == NULL`). Checking only `z_3` would let a refused get for an
+        // unused intermediate look like success; the refused `BN_new` has
+        // already reported `ERR_R_MALLOC_FAILURE`.
+        if z.is_null() || z_1.is_null() || z_2.is_null() || z_3.is_null() {
             BN_CTX_end(ctx);
             BN_CTX_free(new_ctx);
             return ret;
@@ -2793,6 +2813,35 @@ mod tests {
     use crate::ec::curve::EC_GROUP_new_by_curve_name;
     use crate::ec::lib::{EC_GROUP_free, EC_POINT_free, EC_POINT_new};
     use crate::runtime::obj::{NID_X9_62_prime256v1, NID_secp384r1, NID_secp521r1};
+
+    /// `ossl_ec_GFp_simple_point_set_affine_coordinates` passes an owned
+    /// `BN_value_one` into `set_Jprojective`; that call must release it. Mutation:
+    /// remove the `BN_free(one)` in that function; one live `BIGNUM` remains per
+    /// key and the delta check below fails.
+    #[test]
+    fn setting_affine_coordinates_releases_the_owned_value_one() {
+        use crate::ec::key::{EC_KEY_free, EC_KEY_new_by_curve_name};
+
+        let _g = crate::test_support::lock_global_state();
+        // SAFETY: every object is created, used and released in this test.
+        unsafe {
+            // Warm up process-lifetime state so the measured delta is one key's
+            // own objects.
+            let warm = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
+            assert!(!warm.is_null());
+            EC_KEY_free(warm);
+
+            let before = crate::bn::bignum::live_probe::count();
+            let key = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
+            assert!(!key.is_null());
+            EC_KEY_free(key);
+            assert_eq!(
+                crate::bn::bignum::live_probe::count(),
+                before,
+                "the owned BN_value_one must be released with the key's point"
+            );
+        }
+    }
 
     /// Set a point's Jacobian coordinates from three small values.
     ///

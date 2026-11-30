@@ -194,6 +194,18 @@ fn encode_der_length(out: &mut Vec<u8>, cont_len: usize) -> bool {
     if cont_len > 0xffff {
         return false;
     }
+    let needed = if cont_len > 0xff {
+        3
+    } else if cont_len > 0x7f {
+        2
+    } else {
+        1
+    };
+    // Fallible: a refused growth answers `false` (and reports
+    // `ERR_R_MALLOC_FAILURE`) instead of aborting the process.
+    if !crate::runtime::alloc::try_reserve(out, needed) {
+        return false;
+    }
     if cont_len > 0xff {
         out.push(0x82);
         out.push((cont_len >> 8) as u8);
@@ -224,12 +236,23 @@ unsafe fn encode_der_integer(out: &mut Vec<u8>, n: *const BigNum) -> bool {
         }
         let cont_len = (BN_num_bits(n) / 8 + 1) as usize;
 
+        // The tag, the length and the content are reserved together, so every
+        // `push`/`resize` below runs inside the capacity and cannot abort.
+        let Some(needed) = cont_len.checked_add(4) else {
+            return false;
+        };
+        if !crate::runtime::alloc::try_reserve(out, needed) {
+            return false;
+        }
         out.push(0x02);
         if !encode_der_length(out, cont_len) {
             return false;
         }
         let start = out.len();
-        out.resize(start + cont_len, 0);
+        let Some(end) = start.checked_add(cont_len) else {
+            return false;
+        };
+        out.resize(end, 0);
         if BN_bn2binpad(
             n,
             // SAFETY: the vector was just resized to hold `cont_len` more bytes.
@@ -264,8 +287,16 @@ unsafe fn encode_der_dsa_sig(out: &mut Vec<u8>, r: *const BigNum, s: *const BigN
     if !unsafe { encode_der_integer(&mut body, s) } {
         return false;
     }
+    // Tag and length; `encode_der_length` reserves its own octets, and the body
+    // copy below is reserved before `extend_from_slice` can ask the allocator.
+    if !crate::runtime::alloc::try_reserve(out, 1) {
+        return false;
+    }
     out.push(0x30);
     if !encode_der_length(out, body.len()) {
+        return false;
+    }
+    if !crate::runtime::alloc::try_reserve(out, body.len()) {
         return false;
     }
     out.extend_from_slice(&body);
@@ -2459,6 +2490,34 @@ mod tests {
     use crate::ec::lib::EC_GROUP_cmp;
     use crate::runtime::obj::NID_X9_62_prime256v1;
     use core::ffi::CStr;
+
+    /// The DER encoder's growth is fallible: a refused `Vec` allocation answers
+    /// `false` (and reports `ERR_R_MALLOC_FAILURE`) instead of aborting. Mutation:
+    /// restore an infallible `Vec::push`/`resize`; the seam then sees no site and
+    /// `sweep_sites`' own non-empty assertion fails.
+    #[test]
+    fn a_refused_der_encoding_allocation_is_reported_not_aborted() {
+        use crate::bn::bignum::{BN_free, BN_new, BN_set_word};
+
+        let _g = crate::test_support::lock_global_state();
+        // SAFETY: every object is created, used and released here.
+        unsafe {
+            let r = BN_new();
+            let s = BN_new();
+            assert!(!r.is_null() && !s.is_null());
+            assert_eq!(BN_set_word(r, 0x0123_4567), 1);
+            assert_eq!(BN_set_word(s, 0x7654_3210), 1);
+
+            let sites = crate::runtime::alloc::test_fail::sweep_sites(|| {
+                let mut out = Vec::new();
+                encode_der_dsa_sig(&mut out, r, s)
+            });
+            assert!(sites > 0, "the encoder's growth must be fallible");
+
+            BN_free(r);
+            BN_free(s);
+        }
+    }
 
     /// The six items this unit declares answer the authority's own names and `sizeof`s. `size` is
     /// what the interpreter allocates, so a wrong one is a heap overrun rather than a wrong value;

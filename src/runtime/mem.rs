@@ -112,7 +112,7 @@ pub(crate) const ERR_LIB_CRYPTO: c_int = 15;
 const CRYPTO_R_INTEGER_OVERFLOW: c_int = 127;
 /// `ERR_R_MALLOC_FAILURE` — `include/openssl/err.h`, value 786688, measured the
 /// same way. `ERR_LIB_CRYPTO << 23 | ERR_R_MALLOC_FAILURE` packs to 126615808.
-const ERR_R_MALLOC_FAILURE: c_int = 786688;
+pub(crate) const ERR_R_MALLOC_FAILURE: c_int = 786688;
 
 /// The alignment this seam guarantees for every block it answers.
 ///

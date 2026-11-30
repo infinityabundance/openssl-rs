@@ -1,0 +1,15 @@
+==16490== Memcheck, a memory error detector
+==16490== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==16490== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==16490== Command: /work/evidence/frc3/alloc-failure/build/leak_probe.A 1
+==16490== Parent PID: 16470
+==16490== 
+==16490== 
+==16490== HEAP SUMMARY:
+==16490==     in use at exit: 0 bytes in 0 blocks
+==16490==   total heap usage: 1,722 allocs, 1,722 frees, 97,662 bytes allocated
+==16490== 
+==16490== All heap blocks were freed -- no leaks are possible
+==16490== 
+==16490== For lists of detected and suppressed errors, rerun with: -s
+==16490== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
