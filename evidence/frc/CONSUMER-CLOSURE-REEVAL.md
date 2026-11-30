@@ -85,7 +85,7 @@ Source-level comparison of every `#[repr(C)]` item at `4d93c937` and `df5952ee`:
 | item | change | ABI consequence |
 |---|---|---|
 | `src/ec/ecdsa_ossl.rs::SignaturePublic` | added | **none**: declared inside `#[cfg(test)] mod tests` (line 1587), so it is not compiled into the release DSO |
-| `src/bn/ctx.rs::BnCtx` | body changed: `unmarked_frames: usize` inserted between `mont` and `libctx` | **no consumer-visible ABI change**, but the campaign's "preserve `#[repr(C)]` layouts" invariant was touched |
+| `src/bn/ctx.rs::BnCtx` | body changed: `unmarked_frames: usize` inserted between `mont` and `libctx` | **no consumer-visible ABI change**, but the campaign's "preserve `#[repr(C)]` layouts" invariant was touched — **resolved (see below)** |
 
 `BnCtx` is the implementation of `BN_CTX`. In the authority's public headers
 `BN_CTX` is opaque — `include/openssl/types.h` has `typedef struct bignum_ctx
@@ -96,6 +96,21 @@ here rather than absorbed into the phrase "internals only". The added field is
 the poison counter for a refused `BN_CTX_start` mark-stack growth
 (`src/bn/ctx.rs`, `BN_CTX_start`/`BN_CTX_get`/`BN_CTX_end`); it is the allocation
 sweep's change, not a P-256 change.
+
+**Resolved (2026-11-30).** The added field is gone. The refused-frame poison is
+now encoded in the existing `used` counter instead of a new field: a real borrow
+count is always `<= pool.len()`, so the context splits `used` at the bit above
+`pool.len()` — the poisoned-frame count occupies the high bits and the frozen
+real count the low bits (`BnCtx::poison_shift`). The ranges cannot collide: a
+clean `used` is strictly below the split (`used <= pool.len() < 2^shift`), so a
+legitimate frame can be neither mistaken for a poisoned one nor forged into one,
+and `pool.len()` cannot change during a poisoning episode because `BN_CTX_get`
+refuses temporaries. `size_of::<BnCtx>()` is again **72 bytes** on 64-bit — the
+pre-F2 size at `2f1b034b` (72), down from HEAD's 80 — and no `#[repr(C)]` item was
+added or removed, so the crate-wide item count is unchanged and the "preserve
+`#[repr(C)]` layouts" invariant holds for this type. The F2 behaviour is kept: a
+refused `BN_CTX_start` poisons its frame, `BN_CTX_get` refuses temporaries in it,
+and `BN_CTX_end` unwinds it, including nested refused frames.
 
 A binary struct-layout comparison against the shipped artefact is **not
 possible**: the shipped DSO carries DWARF for `std`/`core`/`compiler-builtins`
@@ -109,7 +124,9 @@ the evidence that exists; it is not a substitute for a compiled-layout diff.
 changed type/version/arity; all exported object sizes unchanged; all `ECDSA_*`
 sizes unchanged. **The stronger claim "internals only" is not literally true at
 the `#[repr(C)]` level:** `BnCtx` changed, and one test-only `#[repr(C)]` type was
-added. The `BnCtx` change is ABI-neutral because `BN_CTX` is opaque.
+added. The `BnCtx` change is ABI-neutral because `BN_CTX` is opaque. (The
+`BnCtx` body change has since been **resolved** — §1.3 above — by encoding the
+poison in existing storage, restoring the pre-F2 layout.)
 
 ---
 

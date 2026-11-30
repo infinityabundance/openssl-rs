@@ -33,19 +33,20 @@ pub struct BnCtx {
     /// Objects owned by the context and reused across borrow depths.
     pool: Vec<*mut BigNum>,
     /// How many pool slots are currently lent out.
+    ///
+    /// While a frame is *poisoned* — its `BN_CTX_start` could not grow `marks` —
+    /// this field instead carries the number of such frames in its high bits and
+    /// the frozen real borrow count in its low bits; see [`BnCtx::poison_shift`].
+    /// The two ranges cannot collide, because a real borrow count is always
+    /// `<= pool.len() < 2^shift` and a poisoned value carries a non-zero count at
+    /// or above `2^shift`. The poison lives here rather than in a new field so
+    /// that `BnCtx` keeps its pre-F2 size and `#[repr(C)]` layout.
     used: usize,
     /// `used` at each live `BN_CTX_start`, innermost last.
     marks: Vec<usize>,
     /// A `BIGNUM` reserved for Montgomery state, which the authority keeps in the
     /// context rather than in the pool.
     mont: *mut BigNum,
-    /// `BN_CTX_start` frames whose mark could not be recorded because the mark
-    /// stack could not grow. While this is positive, [`BN_CTX_get`] refuses
-    /// temporaries: an unmarked frame must not hand out pool slots, because its
-    /// matching `BN_CTX_end` has no mark to rewind to and would otherwise corrupt
-    /// the enclosing frame's borrow count. The allocation failure that set this
-    /// is reported by the fallible allocator helper.
-    unmarked_frames: usize,
     /// The library context the authority's `struct bignum_ctx` carries (`bn_ctx.c:77`),
     /// stored by `BN_CTX_new_ex` and read back by
     /// [`ossl_bn_get_libctx`].
@@ -71,6 +72,74 @@ pub(crate) unsafe fn as_mut_ctx<'a>(p: *mut BnCtx) -> Option<&'a mut BnCtx> {
     }
 }
 
+impl BnCtx {
+    /// The bit position separating the frozen real borrow count (low bits) from
+    /// the poisoned-frame count (high bits) in [`BnCtx::used`].
+    ///
+    /// A real `used` is always `<= pool.len()`, and by construction
+    /// `pool.len() < 2^shift`; a poisoned value therefore has a non-zero count at
+    /// or above `2^shift`. `pool.len()` cannot change during a poisoning episode:
+    /// [`BN_CTX_get`] refuses every temporary and nothing else grows the pool. The
+    /// split is consequently stable for the whole episode, so each poisoned value
+    /// decodes exactly as it was written.
+    fn poison_shift(&self) -> u32 {
+        // `pool` is a `Vec<*mut BigNum>`, so `len() <= isize::MAX / size_of::<*mut BigNum>()`,
+        // which is below `2^(usize::BITS - 3)` on every target. `shift` is thus a
+        // defined shift amount for `usize` and is at least 0 (for an empty pool).
+        let shift = usize::BITS - self.pool.len().leading_zeros();
+        debug_assert!(shift < usize::BITS);
+        shift
+    }
+
+    /// Whether `used` encodes a frame whose `BN_CTX_start` could not record a
+    /// mark, rather than a real borrow count.
+    fn is_poisoned(&self) -> bool {
+        // A real borrow count is `<= pool.len() < 2^shift`, so its high bits are
+        // zero; a poisoned frame count is at least one.
+        self.used >> self.poison_shift() != 0
+    }
+
+    /// The real borrow count carried in the low bits of a poisoned `used`, or the
+    /// real count itself when the frame is clean.
+    fn real_used(&self) -> usize {
+        match self.poison_shift() {
+            0 => 0,
+            shift => self.used & ((1usize << shift) - 1),
+        }
+    }
+
+    /// Record one more frame whose mark could not be pushed, preserving the real
+    /// borrow count. A clean `used` has a zero count above the split, so this is
+    /// also how the first refused frame enters the poisoned state.
+    fn poison_frame(&mut self) {
+        let shift = self.poison_shift();
+        let real = self.real_used();
+        let count = self.used >> shift;
+        // Saturate rather than wrap into the real count. A wrapped count would
+        // drop `used` back into the legitimate range and could make a later
+        // `BN_CTX_get` treat the frame as clean. Saturating needs more than
+        // `2^(usize::BITS - shift)` refused frames in one episode; for any pool
+        // that can exist in memory that is far above the authority's own
+        // `int err_stack` limit, so no reachable accounting is lost.
+        let next = count.saturating_add(1);
+        self.used = (next << shift) | real;
+    }
+
+    /// Absorb one `BN_CTX_end` for a poisoned frame, restoring the frozen real
+    /// borrow count when the last poisoned frame unwinds.
+    fn unpoison_frame(&mut self) {
+        let shift = self.poison_shift();
+        let real = self.real_used();
+        let count = self.used >> shift;
+        if count <= 1 {
+            // The last poisoned frame: resume the enclosing frame's real count.
+            self.used = real;
+        } else {
+            self.used = ((count - 1) << shift) | real;
+        }
+    }
+}
+
 /// `BN_CTX_POOL_SIZE` — `crypto/bn/bn_ctx.c:26`: the number of `BIGNUM`s the
 /// authority's `BN_CTX_new` puts in the first `BN_POOL_ITEM`. The authority
 /// allocates the item, not the slots one at a time, so a context's first pool
@@ -88,7 +157,6 @@ fn new_ctx(libctx: *mut c_void) -> *mut BnCtx {
         used: 0,
         marks: Vec::new(),
         mont: core::ptr::null_mut(),
-        unmarked_frames: 0,
         libctx,
     };
     // Fallible, through the same seam as every other BN allocation: a context
@@ -220,14 +288,19 @@ pub unsafe extern "C" fn BN_CTX_start(ctx: *mut BnCtx) {
     guard_ffi((), || {
         // SAFETY: null-or-live per this function's `# Safety` section.
         if let Some(c) = unsafe { as_mut_ctx(ctx) } {
+            let poisoned = c.is_poisoned();
             // Fallible: the authority's `BN_STACK_push` allocates here too. A
             // refusal poisons this frame rather than aborting; the helper has
             // already raised `ERR_R_MALLOC_FAILURE`.
             if !crate::runtime::alloc::try_reserve(&mut c.marks, 1) {
-                c.unmarked_frames += 1;
+                c.poison_frame();
                 return;
             }
-            c.marks.push(c.used);
+            // The recorded mark is always the *real* borrow count, never the
+            // poisoned encoding, exactly as the authority pushes its `used` even
+            // when `err_stack` is already non-zero.
+            let mark = if poisoned { c.real_used() } else { c.used };
+            c.marks.push(mark);
         }
     });
 }
@@ -244,10 +317,10 @@ pub unsafe extern "C" fn BN_CTX_end(ctx: *mut BnCtx) {
     guard_ffi((), || {
         // SAFETY: null-or-live per this function's `# Safety` section.
         if let Some(c) = unsafe { as_mut_ctx(ctx) } {
-            if c.unmarked_frames > 0 {
+            if c.is_poisoned() {
                 // The matching `BN_CTX_start` could not record a mark; the
                 // frame's borrows were refused, so there is nothing to rewind.
-                c.unmarked_frames -= 1;
+                c.unpoison_frame();
             } else if let Some(mark) = c.marks.pop() {
                 c.used = mark;
             }
@@ -272,8 +345,11 @@ pub unsafe extern "C" fn BN_CTX_get(ctx: *mut BnCtx) -> *mut BigNum {
             None => return core::ptr::null_mut(),
         };
         // A frame whose `BN_CTX_start` could not record a mark must not borrow a
-        // temporary: its matching `BN_CTX_end` has nothing to rewind to.
-        if c.unmarked_frames > 0 {
+        // temporary: its matching `BN_CTX_end` has nothing to rewind to. The
+        // poisoned state is carried in `used` itself, so a clean context — whose
+        // real borrow count is always `<= pool.len() < 2^shift` — can never be
+        // mistaken for a poisoned one, and a legitimate frame cannot forge it.
+        if c.is_poisoned() {
             return core::ptr::null_mut();
         }
         let p = if c.used < c.pool.len() {
@@ -575,6 +651,110 @@ mod tests {
                 (15u64 << 23) | (786688u64 & 0x7f_ffff)
             );
             crate::runtime::err::ERR_clear_error();
+            BN_CTX_free(ctx);
+        }
+    }
+
+    /// `BnCtx` keeps exactly its five pre-F2 fields. The F2 poison is encoded in
+    /// the existing `used` counter, not in a new one, so no `#[repr(C)]` body grew.
+    /// Mutation: reintroduce an `unmarked_frames: usize` field; the size below
+    /// grows by one word and the assertion fails.
+    #[test]
+    fn bn_ctx_keeps_its_pre_f2_layout() {
+        // A `Vec<T>` is three words for every `T`, and a pointer is one, so this is
+        // the pre-F2 field set with no padding: pool + used + marks + mont + libctx.
+        let expected = 2 * core::mem::size_of::<Vec<usize>>()
+            + core::mem::size_of::<usize>()
+            + 2 * core::mem::size_of::<*mut c_void>();
+        assert_eq!(
+            core::mem::size_of::<BnCtx>(),
+            expected,
+            "BnCtx must keep its pre-F2 size (no poison field)"
+        );
+    }
+
+    /// The poison a refused `BN_CTX_start` writes lives in the existing `used`
+    /// counter, above the real borrow count. Two properties must hold: it is
+    /// scoped to the frame that failed (it cannot leak into a later frame), and a
+    /// legitimate frame can never forge it (a real count is always `<= pool.len()`,
+    /// strictly below the poison range).
+    ///
+    /// Mutation (leak): make `BN_CTX_end` ignore `is_poisoned()` and always pop a
+    /// mark, and make `BN_CTX_get` ignore it. A refused frame then rewinds an
+    /// outer mark, so the nested legitimate frame below fails
+    /// `!outer.is_null()`/`!inner.is_null()`, and the second `BN_CTX_get` after one
+    /// end stops being refused.
+    ///
+    /// Mutation (forge): choose `poison_shift` one bit too small so the poison
+    /// range begins at `pool.len()` rather than above it. A legitimate frame at
+    /// `used == pool.len() == 16` is then misread as poisoned and one of the 32
+    /// temporaries is wrongly refused.
+    #[test]
+    fn a_refused_frame_is_scoped_and_cannot_be_forged() {
+        use crate::runtime::alloc::test_fail;
+
+        // SAFETY: each context is live for the calls made on it, and every
+        // start/end pair below is balanced.
+        unsafe {
+            let discover = BN_CTX_new();
+            assert!(!discover.is_null());
+            let sites = test_fail::sites_reached(|| {
+                BN_CTX_start(discover);
+                true
+            });
+            BN_CTX_free(discover);
+            let site = sites[0];
+
+            let ctx = BN_CTX_new();
+            assert!(!ctx.is_null());
+
+            // Two nested starts both fail the mark growth. The state must count
+            // two separate poisoned frames, not one: each end unwinds one, and
+            // until both are gone `BN_CTX_get` keeps refusing.
+            let guard = test_fail::fail_at_site(site);
+            BN_CTX_start(ctx); // refused frame #1
+            BN_CTX_start(ctx); // refused frame #2
+            assert!(
+                BN_CTX_get(ctx).is_null(),
+                "a poisoned frame must refuse temporaries"
+            );
+            BN_CTX_end(ctx); // unwinds #2; #1 is still poisoned
+            assert!(
+                BN_CTX_get(ctx).is_null(),
+                "one end must not clear two poisoned frames"
+            );
+            BN_CTX_end(ctx); // unwinds #1
+            drop(guard);
+
+            // The poison is gone and must not leak: a nested legitimate
+            // start/get/end hands out distinct temporaries again.
+            BN_CTX_start(ctx);
+            let outer = BN_CTX_get(ctx);
+            assert!(
+                !outer.is_null(),
+                "a later legitimate frame must not inherit the poison"
+            );
+            BN_CTX_start(ctx);
+            let inner = BN_CTX_get(ctx);
+            assert!(
+                !inner.is_null(),
+                "a nested legitimate frame must get a slot"
+            );
+            assert_ne!(inner, outer, "nested frames must not share a temporary");
+            BN_CTX_end(ctx);
+            BN_CTX_end(ctx);
+
+            // A legitimate frame cannot forge the poison. Take temporaries past
+            // power-of-two pool lengths (16, 32): if `used == pool.len()` were ever
+            // mistaken for a poisoned value, one of these would be refused.
+            BN_CTX_start(ctx);
+            for _ in 0..32 {
+                assert!(
+                    !BN_CTX_get(ctx).is_null(),
+                    "a legitimate frame must never look poisoned"
+                );
+            }
+            BN_CTX_end(ctx);
             BN_CTX_free(ctx);
         }
     }
