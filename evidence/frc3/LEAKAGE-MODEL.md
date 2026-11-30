@@ -227,52 +227,63 @@ precondition with the permission.
   permitted. Compatibility is a §8 axis; it cannot justify a prohibited
   observation.
 
-### 3.7 The private-scalar canonicality predicate (the fixed-width admission)
+### 3.7 The private-scalar canonicality predicate — measured and removed
 
-This exception covers the typed-vs-generic selection on the ECDSA private scalar
-`d` at `src/ec/ecdsa_ossl.rs:439` and `:1027`. The predicate is **`d < n`** — a
-canonical P-256 order element. Its false branch keeps the whole sign on the
-legacy generic `BIGNUM` sequence, whose `BN_mod_mul_montgomery` consumes `d`
-unreduced, so a `d >= n` key produces exactly the value the OpenSSL authority
-produces. The branch cannot be removed by reducing `d` modulo `n`: that would
-change the observable `s` for a non-canonical key.
+This section previously admitted a typed-vs-generic selection on the ECDSA
+private scalar `d` at `src/ec/ecdsa_ossl.rs:439` and `:1027` as a validity
+predicate. The admission rested on the belief that the typed arm reduced `d`
+modulo `n` while the generic `BIGNUM` Montgomery sequence did not, so that a
+non-canonical `d` had to stay on the generic path to reproduce the authority.
 
-The observation is a branch on the **final predicate result**, not on a
-magnitude, a limb position or a representation length. Since the fixed-width
-ingress (§7) the operand is read at four constant offsets and compared with the
-full-width borrow chain `ct_ge`, which has no early exit. The taken
-(non-canonical) path means the key is **not a valid typed P-256 scalar**; it is
-handled by the compatibility path, and the caller-visible result is unchanged.
+**That belief is false, and it was settled by measurement, not argument.** On the
+pinned authority (OpenSSL 3.6.4, `forensics/authorities/prefix/openssl-3.6.4-production`;
+probe `court/authority-dsign-measure/authority_dsign.c`), `ECDSA_do_sign_ex` was
+given a fixed `k = 0x11…11`, `r = x(kG) mod n`, `kinv = k⁻¹ mod n`,
+`m = 0x5a…5a` and a caller-supplied private scalar. The authority's `s` is
+`k⁻¹(m + r·(d mod n)) mod n` for every four-limb `d`, including `d ≥ n`:
 
-**Probability.** Correctly generated P-256 keys lie in `[1, n-1]` and always
-take the canonical branch, so the predicate is constant for every key produced
-by keygen or a standards-conforming importer. For an arbitrary 256-bit magnitude
-drawn uniformly,
+| `d` | limbs | authority `s` | equals `k⁻¹(m + r·(d mod n))` | equals `k⁻¹(m + r·d)` |
+|---|---|---|---|---|
+| `n - 1` | 4 | `0146910418B76C482597396315F4519221D52BCD44C996B9DE7BF80D605819AD` | yes | yes |
+| `n` | 4 | `D2D2D2D200000000D2D2D2D2D2D2D2D29B910AAD2031919AAA9901554851A648` | yes | yes |
+| `n + 1` | 4 | `A45F14A0E74893B8800E6C428FB154135865EEDF5481EDF682FC3FDA33E80D92` | yes | yes |
+| `n + 2` | 4 | `75EB566FCE9127702D4A05B24C8FD554153AD31188D24A525B5F7E5F1F7E74DC` | yes | yes |
+| `2^256 - 1` | 4 | `F2394E391AADFF5A2D243CA5D31B035406349FEAB248FAFBC1A0771D6DFC202B` | yes | yes |
+| `2n` | 5 | **error** (`ecdsa_ossl.c:362`, BN lib) | — | — |
 
-```text
-P(d >= n) = (2^256 - n) / 2^256 = 2.3283064359965952e-10   (log2 = -32.0000000003)
-```
+The authority's Montgomery product (`bn_mul_mont_fixed_top`) reduces modulo `n`;
+the two right-hand columns agree because the product is modular. A five-limb `d`
+exceeds the fixed word count and the authority refuses it (`a->top + b->top >
+2·num`), so it is not a typed-admissible operand and stays on the generic
+sequence by its **shape**, not by its magnitude.
 
-which is the same bound §3.4 accepts for the nonce candidate-range test. A
-magnitude wider than four limbs or negative is public-invalid and is sent to the
-same generic path by the shape half of the predicate; its probability is zero for
-a generated key, so it is a public-invalid class rather than a secret-magnitude
-observation.
+**The range predicate is removed.** `adopts_scalar`
+(`src/ec/p256/fixed_base.rs:890`) now tests only the fixed-width shape
+(`neg == 0 && d.len() == LIMBS`); the `ct_ge(d, n)` comparison is gone. The
+selection is therefore a branch on public-invalid representation metadata, never
+on the scalar's magnitude, and the typed arm is taken for every admitted P-256
+key. Two properties make this sound:
 
-**Why this is now the only observation on `d`.** Before the fix the admission
-read `d`'s normalised limb count (`stage_limbs` → `slice::get`) and selected the
-load address from the presence mask, adding a length and an address channel on
-`d`. The fixed-width ingress (§7) stores `d` with `d.len() == LIMBS` and reads it
-at four fixed offsets; the remaining branch is the final `< n` result above. The
-shape checks `neg != 0` and `d.len() != LIMBS` are branches on public-invalid
-representation classes, not on the magnitude.
+1. **Arithmetic.** The typed entry's reduction `d mod n` is exactly the
+   authority's Montgomery reduction (table above).
+2. **Nonce KDF.** The KDF still consumes the **raw** four-limb `d` — the bytes
+   `BN_bn2binpad(d, 96)` produces — not the reduction, through
+   `private_scalar_kdf_input` (`src/ec/p256/fixed_base.rs:1435`). So even the
+   deterministic nonce stream of a non-canonical key is unchanged.
 
-**Scope of the exception.** It is narrower than §3.1–§3.4: the non-canonical key
-is *used* on the generic path rather than discarded, so this is a key-validity
-argument, not a discarded-candidate argument. It is recorded as a model decision
-and remains open to the stricter reading that a `d >= n` key is contract-valid
-under §9.1; under that reading the branch would return to `PROHIBITED_OPEN`. The
-converted candidate does not claim it as an eliminated observation.
+**Status.** The three `PROHIBITED_OPEN` contexts of the `1d3aac93` adjudication
+(P1/P1b at `:439`, P2b at `:1027`) are **eliminated**: there is no
+value-dependent selection left, not merely a relocated one. The only remaining
+predicate is the fixed-width shape, a public-invalid representation class under
+§2. The earlier probability argument (`P(d >= n) ≈ 2^-32`) is no longer part of
+the justification; it is retained only in the adjudication's history, which this
+section supersedes for the selection item.
+
+**Residual, recorded rather than hidden.** A five-limb `d` (`2n` and larger) is
+outside the fixed width and stays on the generic sequence. The authority refuses
+it; the crate's generic `BIGNUM` path currently succeeds. That is a
+**pre-existing** divergence, unrelated to the selection, and it is not repaired
+here. It is recorded as an open compatibility item, not a pass.
 
 ---
 
@@ -451,11 +462,14 @@ correct status for a mechanism that remains a retained obligation.
 ## 9. Assumptions and limits
 
 1. **Valid key domain.** The API `EC_KEY_set_private_key` accepts a
-   non-negative `d` of any width and does not enforce `d < n`; the generic
-   sign path consumes such a `d`. A `d >= n` key is therefore a reachable
-   public-API input, not a contract violation. The typed-vs-generic selection
-   on `d` is admitted as the validity predicate of §3.7, which is exactly why
-   the non-canonical key must keep its generic result rather than be refused.
+   non-negative `d` of any width and does not enforce `d < n`. A four-limb
+   `d >= n` key is therefore a reachable public-API input, not a contract
+   violation. Measurement (§3.7) shows the authority reduces `d mod n` in the
+   signing arithmetic, so the typed path now handles every four-limb `d` with
+   the authority's value; there is no canonicality predicate. A five-limb `d`
+   stays on the generic sequence (the authority itself refuses it).
+   `private_scalar_kdf_input` keeps the nonce KDF's raw `d`, so the nonce stream
+   is unchanged too.
 2. **Signature output is public.** The model treats a returned `(r,s)` as
    public. If a consumer's threat model treats the signature as secret until
    the consumer publishes it, the `s` public-output argument must be

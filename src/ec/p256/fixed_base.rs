@@ -860,22 +860,27 @@ pub(crate) unsafe fn try_inverse_order(
 }
 
 /// True when the typed signing entry may consume this `BIGNUM` as the private
-/// scalar: a fixed-width, non-negative magnitude that is **numerically below the
-/// group order**.
+/// scalar: a fixed-width, non-negative magnitude. **This is a shape test, not a
+/// range test.**
 ///
-/// The shape half is the storage invariant [`stage_private_scalar`] enforces: the
-/// key's scalar was established at fixed width ([`LIMBS`] limbs, high limbs zero)
-/// by the import path, so the value is read at fixed offsets and no index depends
-/// on the secret. The range half is necessary because the typed entry reduces
-/// modulo the order whereas the pre-change `BIGNUM` Montgomery sequence consumes
-/// the magnitude unreduced. A non-canonical `d` must therefore keep the whole sign
-/// on that generic sequence instead of being silently reduced.
+/// The shape is the storage invariant [`stage_private_scalar`] enforces: the key's
+/// scalar was established at fixed width ([`LIMBS`] limbs, high limbs zero) by the
+/// import path, so the value is read at fixed offsets and no index depends on the
+/// secret. `None` (negative, or wider than [`LIMBS`]) is a public-invalid
+/// representation class; both keep the caller on the generic sequence.
 ///
-/// The remaining observation is the **final predicate** `d < n`: its taken path is
-/// the non-canonical-key path, whose key is not a valid typed P-256 scalar and is
-/// kept on the legacy sequence for compatibility. It is modelled as a validity
-/// predicate (see `evidence/frc3/LEAKAGE-MODEL.md` §3.7); the fixed-offset read
-/// above is what removed the length/address half of the original observation.
+/// There is deliberately **no `d < n` predicate**. The typed entry reduces `d`
+/// modulo the order, and the authority's Montgomery product does the same: on
+/// OpenSSL 3.6.4, `ECDSA_do_sign_ex` with a fixed nonce and
+/// `d ∈ {n-1, n, n+1, n+2, 2^256-1}` returns exactly
+/// `k⁻¹(m + r·(d mod n)) mod n` (see `evidence/frc3/LEAKAGE-MODEL.md` §3.7). A
+/// four-limb `d >= n` is therefore value-equivalent on both paths, so the old
+/// secret-dependent range check was removed. A five-limb `d` is outside the fixed
+/// width and stays generic.
+///
+/// The only remaining observation is the shape (`neg`, `len`), which is a
+/// public-invalid-representation class and not a function of the scalar's
+/// magnitude.
 ///
 /// # Safety
 ///
@@ -884,13 +889,7 @@ pub(crate) unsafe fn try_inverse_order(
 /// invariant established by the import path.
 pub(crate) unsafe fn adopts_scalar(bn: *const BigNum) -> bool {
     // SAFETY: the caller guarantees `bn` is null or live and unmutated.
-    match unsafe { stage_private_scalar(bn) } {
-        // `ct_ge` is branchless; the comparison that follows selects the
-        // typed-vs-generic path from a secret value, which is the recorded
-        // validity-predicate site, not a constant-time claim.
-        Some(ordinary) => ct_ge(ordinary.limbs(), &ORDER_MODULUS) == 0,
-        None => false,
-    }
+    unsafe { stage_private_scalar(bn).is_some() }
 }
 
 /// Stage a live `BIGNUM`'s non-negative magnitude at the fixed four-limb width
@@ -1391,16 +1390,20 @@ pub(crate) unsafe fn typed_nonce_admits(group: *const EcGroup) -> bool {
     }
 }
 
-/// Adopt the private scalar as a typed order element, for the nonce KDF's
-/// fixed-width private-key input.
+/// Adopt the private scalar as a typed order element for the signing arm.
 ///
 /// **Precondition:** the caller has established [`adopts_scalar`] — the scalar is
-/// in the fixed-width storage established at import and is numerically below the
-/// order. Under that condition the reduction
-/// [`P256Scalar::from_canonical_reduced`] performs is the identity, so the value
-/// is preserved exactly. On the fully typed nonce path this one adoption is also
-/// handed to the signing arm (through [`TypedSetup::typed_d`]), which is why it
-/// must not be repeated there.
+/// in the fixed-width storage established at import. The reduction
+/// [`P256Scalar::from_canonical_reduced`] performs is `d mod n`; for a canonical
+/// key it is the identity, and for a non-canonical four-limb key it is exactly the
+/// reduction the authority's Montgomery product performs (OpenSSL 3.6.4 measured;
+/// `LEAKAGE-MODEL.md` §3.7). On the fully typed nonce path this one adoption is
+/// also handed to the signing arm (through [`TypedSetup::typed_d`]), which is why
+/// it must not be repeated there.
+///
+/// The nonce KDF must **not** use this reduced value: the authority feeds
+/// `BN_bn2binpad(d, 96)`, the raw magnitude. [`private_scalar_kdf_input`] supplies
+/// that unreduced encoding.
 ///
 /// The value is read at the four fixed offsets of [`stage_private_scalar`]; the
 /// returned [`P256Scalar`] has a volatile wipe and no length field.
@@ -1411,8 +1414,28 @@ pub(crate) unsafe fn typed_nonce_admits(group: *const EcGroup) -> bool {
 /// for the call, and the caller has established [`adopts_scalar`] for it.
 pub(crate) unsafe fn admit_private_scalar(bn: *const BigNum) -> Option<P256Scalar> {
     // SAFETY: the caller guarantees `bn` is NULL or live and has established the
-    // admitted fixed-width shape and canonical range.
+    // admitted fixed-width shape.
     unsafe { import_private_scalar(bn) }
+}
+
+/// The nonce KDF's fixed-width private-key input: the **raw** four-limb magnitude,
+/// zero-extended, big-endian.
+///
+/// The authority feeds `BN_bn2binpad(d, 96)` to the DSA-style nonce KDF, so a
+/// non-canonical four-limb `d` contributes its unreduced 32-byte encoding. This
+/// helper reproduces that input without reducing modulo the order, which is what
+/// keeps the typed nonce draw value-identical to the authority for `d >= n`.
+///
+/// The returned [`Canonical32`] wipes its bytes on drop (AGENTS.md §5).
+///
+/// # Safety
+///
+/// `bn` is NULL or a live fixed-width private-scalar `BIGNUM` that is not mutated
+/// for the call.
+pub(crate) unsafe fn private_scalar_kdf_input(bn: *const BigNum) -> Option<Canonical32> {
+    // SAFETY: the caller's contract.
+    let ordinary = unsafe { stage_private_scalar(bn) }?;
+    Some(Canonical32::new(limbs_to_be(ordinary.limbs())))
 }
 
 /// Draw the signing nonce directly into a [`P256Scalar`] on the admitted P-256
@@ -1423,8 +1446,9 @@ pub(crate) unsafe fn admit_private_scalar(bn: *const BigNum) -> Option<P256Scala
 ///
 /// * `message != NULL`, `nonce_type == 0` — the DSA-style nonce KDF
 ///   (`SHA512(i ‖ d_padded ‖ message ‖ random)` with the `value < order`
-///   rejection), fed the private scalar's fixed 32-byte encoding instead of a
-///   length-dependent `BN_bn2binpad`;
+///   rejection), fed the private scalar's **raw** fixed 32-byte encoding instead of
+///   a length-dependent `BN_bn2binpad` (so a non-canonical `d` matches the
+///   authority's transcript);
 /// * `message == NULL` — the range draw, with the authority's `100`-draw bound;
 /// * `message != NULL`, `nonce_type == 1` — D333's recorded reduction, which
 ///   answers 0 (reported by the caller at `ECDSA_OSSL_214`).
@@ -1439,7 +1463,7 @@ pub(crate) unsafe fn admit_private_scalar(bn: *const BigNum) -> Option<P256Scala
 /// `message` is NULL or readable for `message_len` bytes; `ctx` is NULL or a
 /// live `BN_CTX`.
 pub(crate) unsafe fn draw_typed_nonce(
-    d: &P256Scalar,
+    d_kdf: &Canonical32,
     message: *const c_uchar,
     message_len: usize,
     nonce_type: c_uint,
@@ -1452,8 +1476,9 @@ pub(crate) unsafe fn draw_typed_nonce(
     #[cfg(test)]
     probe::record_typed_draw();
 
-    // `to_be_bytes` returns an owner that wipes the ordinary copy on drop.
-    let d_bytes = d.to_be_bytes();
+    // The KDF input is the caller's raw fixed-width private scalar (the
+    // authority's `BN_bn2binpad(d, 96)` bytes), **not** a reduction modulo the
+    // order. Its owner wipes the bytes on drop.
     let range = crate::ec::p256::order_be_bytes();
     let mut candidate = crate::bn::rand::CleanseOnDrop::<32>::new();
     // SAFETY: `message` is NULL or readable for `message_len` bytes per the
@@ -1465,7 +1490,7 @@ pub(crate) unsafe fn draw_typed_nonce(
             0
         } else {
             ossl_bn_gen_dsa_nonce_fixed_top_be32(
-                d_bytes.as_bytes(),
+                d_kdf.as_bytes(),
                 &range,
                 message,
                 message_len,

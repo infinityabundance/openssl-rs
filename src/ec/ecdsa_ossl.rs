@@ -430,10 +430,12 @@ unsafe fn ecdsa_sign_setup(
         #[cfg(not(test))]
         let typed_disabled = false;
         let wants_typed = !typed_setup.is_null() && !typed_disabled;
-        // One admission of `d`: `adopts_scalar` reads its shape and canonical
-        // range once. When the fully typed nonce path is available, that same
-        // value is imported as the KDF input and reused by the signing arm
-        // through `TypedSetup::typed_d`, so `d` is not read a second time.
+        // One admission of `d`: `adopts_scalar` checks its fixed-width shape
+        // once. When the fully typed nonce path is available, that same value is
+        // imported for the signing arm through `TypedSetup::typed_d`, so `d` is
+        // not re-imported there. The shape is constant for a standard key; there
+        // is no canonical-range predicate (the typed reduction matches the
+        // authority's Montgomery product — see `LEAKAGE-MODEL.md` §3.7).
         let want_typed = wants_typed && crate::ec::p256::fixed_base::adopts_scalar(priv_key);
         let mut typed_private =
             if want_typed && crate::ec::p256::fixed_base::typed_nonce_admits(group) {
@@ -496,9 +498,19 @@ unsafe fn ecdsa_sign_setup(
              * authority's draws accept it — and redrawn here by the same outer
              * branch the generic `k == 0` test selects.
              */
-            if let Some(d) = typed_private.as_ref() {
+            if typed_private.is_some() {
+                // The KDF consumes the raw fixed-width scalar (the authority's
+                // `BN_bn2binpad(d, 96)`), not the reduced `P256Scalar` the
+                // signing arm uses. `admit_private_scalar` already established
+                // the shape, so this cannot be `None`; report the authority's
+                // generation failure rather than invent a value if it ever is.
+                let Some(d_kdf) = crate::ec::p256::fixed_base::private_scalar_kdf_input(priv_key)
+                else {
+                    raise_site(&err_sites::ECDSA_OSSL_214);
+                    return setup_err(ctx, ctx_in, k, r, x, tmp_point, ret);
+                };
                 let Some(k_scalar) = crate::ec::p256::fixed_base::draw_typed_nonce(
-                    d,
+                    &d_kdf,
                     dgst,
                     if dlen > 0 { dlen as usize } else { 0 },
                     nonce_type,
@@ -682,12 +694,15 @@ unsafe fn ecdsa_sign_setup(
          * The typed values are produced only where the generic sequence would
          * have reached the typed kernels: the same group admission, no
          * method-provided `field_inverse_mod_ord`, `mont_data` present, and the
-         * same operand-shape refusals. The private scalar is checked for the shape
-         * **and the canonical range (`d < n`)** the typed *signing* entry adopts,
-         * so a key whose scalar that entry would refuse or reduce keeps the
-         * pre-change `BIGNUM` path end to end. Otherwise the generic sequence
-         * below runs unchanged. `k` is wiped here instead of at the end of the
-         * caller, since it is no longer needed once its inverse is typed.
+         * same operand-shape refusals. The private scalar is checked for the
+         * fixed-width shape the typed *signing* entry adopts. Canonicality is not
+         * checked: a four-limb `d >= n` is value-equivalent on both paths, because
+         * the authority's Montgomery product reduces `d mod n` exactly as the
+         * typed entry does (`LEAKAGE-MODEL.md` §3.7). A scalar that the typed entry
+         * cannot stage (negative, or five limbs) keeps the pre-change `BIGNUM`
+         * path end to end. Otherwise the generic sequence below runs unchanged. `k`
+         * is wiped here instead of at the end of the caller, since it is no longer
+         * needed once its inverse is typed.
          */
         if let Some(nonce) = typed_nonce {
             /* clear old values if necessary */
@@ -1019,11 +1034,13 @@ pub unsafe extern "C" fn ossl_ecdsa_simple_sign_sig(
                         m,
                     ),
                 },
-                // The private scalar is admitted only when it is a canonical
-                // order element (`d < n`). The typed entry reduces `d` modulo `n`,
-                // while the pre-change `BIGNUM` Montgomery sequence below consumes
-                // it unreduced, so a non-canonical `d` must stay on that generic
-                // sequence rather than be silently reduced.
+                // The private scalar is admitted on its fixed-width shape alone.
+                // The typed entry reduces `d mod n`, which is exactly what the
+                // authority's Montgomery product does; a four-limb `d >= n`
+                // therefore produces the authority's value (LEAKAGE-MODEL.md
+                // §3.7), so there is no canonical-range predicate here. A
+                // negative or five-limb scalar is refused by `adopts_scalar` and
+                // stays on the generic sequence below.
                 None if crate::ec::p256::fixed_base::adopts_scalar(priv_key) => {
                     crate::ec::p256::fixed_base::try_sign_scalar(
                         group,
@@ -1057,14 +1074,20 @@ pub unsafe extern "C" fn ossl_ecdsa_simple_sign_sig(
                 }
                 None => {
                     /*
-                     * `None` has two sources. A non-canonical private scalar
-                     * deliberately takes this arm with a real `BIGNUM` `ckinv`, and
-                     * the generic sequence below is then exactly the authority path.
-                     * The other source is a `None` from the typed hand-off entry,
-                     * which is unreachable by construction because `adopts_scalar`
-                     * admitted the key in setup; if it ever happened there, `ckinv`
-                     * is NULL and the generic sequence could not run. Stop at the
-                     * typed entry's own failure coordinate rather than dereference it.
+                     * `None` is the generic-sequence fall-through. It is reached
+                     * when the private scalar's shape was refused
+                     * (`adopts_scalar` false: negative or five limbs), or when a
+                     * typed entry declined an operand shape (`r`, `kinv` or `m`
+                     * outside the fixed width). In both cases a real `BIGNUM`
+                     * `ckinv` exists — the caller's in the `_ex` arm, or the
+                     * generic setup's — and the sequence below is exactly the
+                     * authority path.
+                     *
+                     * The one `None` with a NULL `ckinv` would be a typed
+                     * hand-off entry (`typed_setup` present) declining an operand
+                     * it admitted in setup. That is unreachable by construction;
+                     * stop at the typed entry's failure coordinate rather than
+                     * dereference NULL.
                      */
                     if ckinv.is_null() {
                         raise_site(&err_sites::ECDSA_OSSL_362);
@@ -1419,9 +1442,9 @@ pub unsafe extern "C" fn ossl_ecdsa_simple_verify_sig(
 mod tests {
     use super::*;
 
-    use crate::bn::arith::{BN_add, BN_mod_add};
+    use crate::bn::arith::{BN_add, BN_add_word, BN_mod_add, BN_mod_inverse};
     use crate::bn::bignum::{
-        BN_dup, BN_free, BN_get_flags, BN_set_flags, BN_FLG_CONSTTIME, BN_FLG_SECURE,
+        BN_dup, BN_free, BN_get_flags, BN_hex2bn, BN_set_flags, BN_FLG_CONSTTIME, BN_FLG_SECURE,
     };
     use crate::ec::curve::EC_GROUP_new_by_curve_name;
     use crate::ec::ecdsa::{ECDSA_SIG_get0, ECDSA_SIG_set0, ECDSA_do_sign, ECDSA_sign_setup};
@@ -2580,14 +2603,43 @@ mod tests {
         }
     }
 
-    /// A private scalar **at or above the group order** is not a canonical order
-    /// element. The typed signing entry stages `d` through `import_scalar`, which
-    /// reduces modulo `n`, whereas the pre-change `BIGNUM` Montgomery sequence
-    /// consumes the magnitude unreduced. The typed admission must therefore
-    /// refuse `d >= n` and keep the whole sign on the generic sequence, so the
-    /// value a caller observes is the authority's.
+    /// A four-limb private scalar **at or above the group order** is still a valid
+    /// typed input: the authority's Montgomery product reduces `d` modulo `n`, and
+    /// the typed entry performs the same reduction. The typed arm must run and the
+    /// caller must observe the authority's value.
+    ///
+    /// **Authority measurement** (OpenSSL 3.6.4, `court/authority-dsign-measure`):
+    /// with `k = 0x11…11`, `dgst = 0x5a…5a`, `r = x(kG) mod n`,
+    /// `kinv = k⁻¹ mod n`,
+    /// - `d = n + 1` → `s = A45F14A0E74893B8800E6C428FB154135865EEDF5481EDF682FC3FDA33E80D92`
+    /// - `d = n` → `s = D2D2D200000000D2D2D2D2D2D2D2D29B910AAD2031919AAA9901554851A648`
+    /// - `d = 2^256 - 1` → `s = F2394E391AADFF5A2D243CA5D31B035406349FEAB248FAFBC1A0771D6DFC202B`
+    ///
+    /// Each is exactly `k⁻¹(m + r·(d mod n)) mod n`; the raw and reduced formulae
+    /// agree because the product is modular. A five-limb `d` (`2n`) is outside the
+    /// fixed width and the authority itself refuses it, so it is not admitted here.
+    ///
+    /// **`ECDSA_do_sign_ex`** supplies the fixed `(kinv, r)`: the typed arm must run
+    /// and `s` must equal the authority value above. **`ECDSA_do_sign`** draws its
+    /// nonce from the deterministic test stream: the typed path (whose KDF input is
+    /// now the raw `d`, matching the authority) must produce exactly the
+    /// authority-faithful generic path's `(r, s)`.
+    ///
+    /// *What makes each half fail (mutations).* For `ECDSA_do_sign_ex`: using the
+    /// **unreduced** `d` instead of its residue, or refusing the key back to the
+    /// generic path (the `sign_count` assertion), changes/fails the `s` check; the
+    /// three hardcoded authority values are the exact OpenSSL 3.6.4 outputs for
+    /// this fixed `(k, r, kinv, m)`. For `ECDSA_do_sign`: feeding the KDF the
+    /// **reduced** `d` (`P256Scalar::to_be_bytes`) instead of the raw bytes makes
+    /// the typed and generic `(r, s)` differ on the same seed; a silent fallback
+    /// fails the `typed_draw_count` assertion.
     #[test]
-    fn a_private_scalar_at_or_above_the_order_falls_back_to_the_generic_sequence() {
+    fn a_four_limb_private_scalar_at_or_above_the_order_takes_the_typed_arm() {
+        use crate::ec::p256::fixed_base::probe::{
+            set_typed_disabled, sign_count, typed_draw_count,
+        };
+        use crate::rand::rand_lib::deterministic_test_source::arm;
+
         let dgst = [0x5au8; 32];
         // SAFETY: every object is created and released here.
         unsafe {
@@ -2600,89 +2652,161 @@ mod tests {
             let ctx = BN_CTX_new_ex(ptr::null_mut());
             assert!(!ctx.is_null());
 
-            // `2^256 - 1`: four limbs, numerically above `n`, so the shape test
-            // alone would admit it and only the range test refuses it.
-            let d = fixed_bn(&[0xffu8; 32]);
-            assert!(!d.is_null());
-            assert_eq!((*d).d.len(), 4, "the private scalar must be four limbs");
-            assert!(BN_ucmp(d, order) >= 0, "the private scalar must be >= n");
-            assert_eq!(EC_KEY_set_private_key(ec, d), 1);
+            // The fixed nonce the authority measurement used.
+            let k_bytes = [0x11u8; 32];
+            let k = fixed_bn(&k_bytes);
+            assert!(!k.is_null());
+            let point = EC_POINT_new(group);
+            let x = BN_new();
+            let r = BN_new();
+            assert!(!point.is_null() && !x.is_null() && !r.is_null());
+            assert_eq!(
+                EC_POINT_mul(group, point, k, ptr::null(), ptr::null(), ctx),
+                1
+            );
+            assert_eq!(
+                EC_POINT_get_affine_coordinates(group, point, x, ptr::null_mut(), ctx),
+                1
+            );
+            assert_eq!(BN_nnmod(r, x, order, ctx), 1);
+            let kinv = BN_mod_inverse(ptr::null_mut(), k, order, ctx);
+            assert!(!kinv.is_null());
 
-            // Publish `Q = d·G` (the comb reduces `d` mod `n`, as the ladder does)
-            // so the produced signatures can be verified.
+            let just_n = BN_dup(order);
+            let n_plus_1 = BN_dup(order);
+            let all_ones = fixed_bn(&[0xffu8; 32]);
+            assert!(!just_n.is_null() && !n_plus_1.is_null() && !all_ones.is_null());
+            assert_eq!(BN_add_word(n_plus_1, 1), 1);
+
+            let cases: [(&str, *mut BigNum, &str); 3] = [
+                (
+                    "n",
+                    just_n,
+                    "D2D2D2D200000000D2D2D2D2D2D2D2D29B910AAD2031919AAA9901554851A648",
+                ),
+                (
+                    "n+1",
+                    n_plus_1,
+                    "A45F14A0E74893B8800E6C428FB154135865EEDF5481EDF682FC3FDA33E80D92",
+                ),
+                (
+                    "2^256-1",
+                    all_ones,
+                    "F2394E391AADFF5A2D243CA5D31B035406349FEAB248FAFBC1A0771D6DFC202B",
+                ),
+            ];
+
+            for (label, d, expected_hex) in cases {
+                assert!(BN_ucmp(d, order) >= 0, "{label}: d must be >= n");
+                assert_eq!((*d).d.len(), 4, "{label}: d must be four limbs");
+                assert_eq!(EC_KEY_set_private_key(ec, d), 1);
+
+                let public = EC_POINT_new(group);
+                assert!(!public.is_null());
+                assert_eq!(
+                    EC_POINT_mul(group, public, d, ptr::null(), ptr::null(), ctx),
+                    1
+                );
+                assert_eq!(EC_KEY_set_public_key(ec, public), 1);
+                EC_POINT_free(public);
+
+                let before = sign_count();
+                let sig = ECDSA_do_sign_ex(dgst.as_ptr(), dgst.len() as c_int, kinv, r, ec);
+                assert!(!sig.is_null(), "{label}: the sign must succeed");
+                assert_eq!(
+                    sign_count(),
+                    before + 1,
+                    "{label}: a four-limb d >= n must take the typed arm"
+                );
+
+                let mut hex_bytes = expected_hex.as_bytes().to_vec();
+                hex_bytes.push(0);
+                let mut expected_ptr: *mut BigNum = ptr::null_mut();
+                assert!(BN_hex2bn(&mut expected_ptr, hex_bytes.as_ptr().cast()) > 0);
+                assert!(!expected_ptr.is_null());
+                assert_eq!(
+                    BN_ucmp((*sig).s, expected_ptr),
+                    0,
+                    "{label}: the typed s must equal the authority's value"
+                );
+                assert_eq!(
+                    ECDSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, sig, ec),
+                    1,
+                    "{label}: the signature must verify under Q = d*G"
+                );
+
+                // The same value is the defining formula modulo n (the authority's
+                // arithmetic); `BN_mod_mul` reduces `d` in the product.
+                let m = fixed_bn(&dgst);
+                let t = BN_new();
+                let expected = BN_new();
+                assert!(!m.is_null() && !t.is_null() && !expected.is_null());
+                assert_eq!(BN_nnmod(m, m, order, ctx), 1);
+                assert_eq!(BN_mod_mul(t, r, d, order, ctx), 1);
+                assert_eq!(BN_mod_add(t, t, m, order, ctx), 1);
+                assert_eq!(BN_mod_mul(expected, t, kinv, order, ctx), 1);
+                assert_eq!(BN_ucmp((*sig).s, expected), 0, "{label}: s is the formula");
+
+                BN_free(expected_ptr);
+                BN_free(m);
+                BN_free(t);
+                BN_free(expected);
+                ECDSA_SIG_free(sig);
+            }
+
+            // --- `ECDSA_do_sign`: typed == the authority-faithful generic path ---
+            assert_eq!(EC_KEY_set_private_key(ec, n_plus_1), 1);
             let public = EC_POINT_new(group);
             assert!(!public.is_null());
             assert_eq!(
-                EC_POINT_mul(group, public, d, ptr::null(), ptr::null(), ctx),
+                EC_POINT_mul(group, public, n_plus_1, ptr::null(), ptr::null(), ctx),
                 1
             );
             assert_eq!(EC_KEY_set_public_key(ec, public), 1);
             EC_POINT_free(public);
-
-            // --- caller-supplied nonce: the exact pre-change `(r, s)` ---
-            let mut kinv: *mut BigNum = ptr::null_mut();
-            let mut r: *mut BigNum = ptr::null_mut();
-            assert_eq!(ECDSA_sign_setup(ec, ctx, &raw mut kinv, &raw mut r), 1);
-            assert!(!kinv.is_null() && !r.is_null());
-
-            let before = crate::ec::p256::fixed_base::probe::sign_count();
-            let sig = ECDSA_do_sign_ex(dgst.as_ptr(), dgst.len() as c_int, kinv, r, ec);
-            assert!(!sig.is_null());
+            const SEED: u64 = 0x5a5a_1f1f_c3c3_0909;
+            set_typed_disabled(false);
+            let typed_draws_before = typed_draw_count();
+            let typed = {
+                let _g = arm(SEED);
+                ECDSA_do_sign(dgst.as_ptr(), dgst.len() as c_int, ec)
+            };
             assert_eq!(
-                crate::ec::p256::fixed_base::probe::sign_count(),
-                before,
-                "a private scalar >= n must not take the typed arm"
+                typed_draw_count(),
+                typed_draws_before + 1,
+                "the typed nonce draw must run for a non-canonical four-limb d"
             );
-
-            // `s == (m + r·d)·k^-1 mod n`, the sequence the generic path runs.
-            let m = fixed_bn(&dgst);
-            let t = BN_new();
-            let expected = BN_new();
-            assert!(!m.is_null() && !t.is_null() && !expected.is_null());
-            assert_eq!(BN_nnmod(m, m, order, ctx), 1);
-            assert_eq!(BN_mod_mul(t, r, d, order, ctx), 1);
-            assert_eq!(BN_mod_add(t, t, m, order, ctx), 1);
-            assert_eq!(BN_mod_mul(expected, t, kinv, order, ctx), 1);
+            set_typed_disabled(true);
+            let generic_draws_before = typed_draw_count();
+            let generic = {
+                let _g = arm(SEED);
+                ECDSA_do_sign(dgst.as_ptr(), dgst.len() as c_int, ec)
+            };
             assert_eq!(
-                BN_ucmp((*sig).s, expected),
-                0,
-                "the caller must observe the authority's unreduced-d sequence"
+                typed_draw_count(),
+                generic_draws_before,
+                "the disabled typed path must not take a typed draw"
             );
+            set_typed_disabled(false);
+            assert!(!typed.is_null() && !generic.is_null());
+            assert_eq!(BN_ucmp((*typed).r, (*generic).r), 0, "r must be identical");
+            assert_eq!(BN_ucmp((*typed).s, (*generic).s), 0, "s must be identical");
             assert_eq!(
-                ECDSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, sig, ec),
+                ECDSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, typed, ec),
                 1,
-                "the generic sequence's signature must verify"
+                "the typed internal signature must verify"
             );
+            ECDSA_SIG_free(typed);
+            ECDSA_SIG_free(generic);
 
-            // --- internal path: no typed hand-off and no typed sign ---
-            let typed_before = crate::ec::p256::fixed_base::probe::typed_kinv_count();
-            let sign_before = crate::ec::p256::fixed_base::probe::sign_count();
-            let sig2 = ECDSA_do_sign(dgst.as_ptr(), dgst.len() as c_int, ec);
-            assert!(!sig2.is_null(), "the generic path must still sign");
-            assert_eq!(
-                crate::ec::p256::fixed_base::probe::typed_kinv_count(),
-                typed_before,
-                "a private scalar >= n must keep `k^-1` as a BIGNUM"
-            );
-            assert_eq!(
-                crate::ec::p256::fixed_base::probe::sign_count(),
-                sign_before,
-                "a private scalar >= n must not reach the typed sign arm"
-            );
-            assert_eq!(
-                ECDSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, sig2, ec),
-                1,
-                "the internal generic signature must verify"
-            );
-
-            ECDSA_SIG_free(sig);
-            ECDSA_SIG_free(sig2);
-            BN_free(m);
-            BN_free(t);
-            BN_free(expected);
+            BN_free(k);
+            EC_POINT_free(point);
+            BN_free(x);
+            BN_free(r);
             BN_clear_free(kinv);
-            BN_clear_free(r);
-            BN_free(d);
+            BN_free(n_plus_1);
+            BN_free(all_ones);
+            BN_free(just_n);
             BN_CTX_free(ctx);
             EC_KEY_free(ec);
         }
@@ -3549,15 +3673,15 @@ mod tests {
             // Its first candidate is the forced run's second candidate.
             let priv_key = EC_KEY_get0_private_key(ec);
             assert!(!priv_key.is_null());
-            let d = crate::ec::p256::fixed_base::admit_private_scalar(priv_key);
-            assert!(d.is_some(), "the fixed key is an admitted scalar");
-            let Some(d) = d else {
+            let d_kdf = crate::ec::p256::fixed_base::private_scalar_kdf_input(priv_key);
+            assert!(d_kdf.is_some(), "the fixed key is an admitted scalar");
+            let Some(d_kdf) = d_kdf else {
                 return;
             };
             let reference = {
                 let _g = arm(SEED);
                 let _consumed = crate::ec::p256::fixed_base::draw_typed_nonce(
-                    &d,
+                    &d_kdf,
                     dgst.as_ptr(),
                     dgst.len(),
                     0,

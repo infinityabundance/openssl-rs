@@ -659,3 +659,100 @@ campaigns, so the instrument still discriminates.
 - No constant-time, no cache/branch-predictor/speculation/EM and no
   exploitability claim. The 28-run ctgrind populations and the two KEYCLASS
   campaigns are not a proof.
+
+---
+
+## 13. Post-fix — the typed-vs-generic selection on `d` is eliminated by measurement (2026-11-29)
+
+This section is added after §12. The verdicts in §§1–11 and the §12 rows are left
+unchanged as the historical record; where §12.3 says the selection was “changed,
+not eliminated”, this section supersedes that one row. Nothing here edits a
+verdict.
+
+### 13.1 Identity
+
+| | value |
+|---|---|
+| source | `staging` = `d233d871` plus the uncommitted change (`src/ec/ecdsa_ossl.rs`, `src/ec/p256/fixed_base.rs`, `evidence/frc3/LEAKAGE-MODEL.md`) |
+| measurement subject | OpenSSL 3.6.4 production authority (`forensics/authorities/prefix/openssl-3.6.4-production`) |
+| probe | `court/authority-dsign-measure/authority_dsign.c` |
+| ctgrind subject | debug test binary `target/debug/deps/openssl_rs-5db681622f212b68` (the current full-suite build) |
+
+### 13.2 The measurement
+
+`ECDSA_do_sign_ex` with a fixed `k`, `r = x(kG) mod n`, `kinv = k⁻¹ mod n`,
+`m = 0x5a…5a` and a caller-supplied private scalar. The authority's `s`:
+
+| `d` | limbs | `s` | = `k⁻¹(m + r·(d mod n))` |
+|---|---|---|---|
+| `n - 1` | 4 | `01469104…605819AD` | yes |
+| `n` | 4 | `D2D2D2D2…554851A648` | yes |
+| `n + 1` | 4 | `A45F14A0…33E80D92` | yes |
+| `n + 2` | 4 | `75EB566F…1F7E74DC` | yes |
+| `2^256 - 1` | 4 | `F2394E39…6DFC202B` | yes |
+| `2n` | 5 | error, `ecdsa_ossl.c:362` | — |
+
+The full values are in `LEAKAGE-MODEL.md` §3.7. The generic path was believed
+not to reduce `d`; it does. The typed entry's reduction is the same operation,
+and the nonce KDF keeps the raw `d`, so the whole sign is value-identical.
+
+### 13.3 What changed
+
+- `adopts_scalar` is a shape test (`stage_private_scalar(...).is_some()`): no
+  `ct_ge(d, n)`, no secret-magnitude predicate.
+- `private_scalar_kdf_input` supplies the raw four-limb `d` to the nonce KDF
+  (`BN_bn2binpad`'s bytes), so the deterministic nonce stream is unchanged for a
+  non-canonical four-limb key.
+- The fallback test is replaced by
+  `a_four_limb_private_scalar_at_or_above_the_order_takes_the_typed_arm`, which
+  asserts the three non-canonical cases against the authority values for
+  `ECDSA_do_sign_ex`, and asserts typed == the authority-faithful generic path
+  for `ECDSA_do_sign` on the same deterministic stream.
+
+### 13.4 The three selection contexts
+
+| pre-fix item | post-fix result |
+|---|---|
+| typed-vs-generic selection on `d` — P1 `:439`, P1b `:439`, P2b `:1027` (3 ctx / 13 errs) | **eliminated.** No `d < n` predicate exists. The remaining shape test reads representation metadata (`neg`, `len`), a public-invalid class not tainted by the magnitude population. §12.3's “changed, not eliminated” is superseded for this row, and so is §12.8's first bullet (“the validity predicate … the branch remains”). |
+
+### 13.5 ctgrind delta (debug test binary, cheap)
+
+Same ctgrind cases, run under `valgrind --tool=memcheck`:
+
+| case | contexts | top frames |
+|---|---:|---|
+| `ctgrind_ecdsa_sign_taints_nonce_and_key` | 17 | `normalise_branchless` via `store_coordinate` (`r`/`s` publication), `k_scalar.is_zero_mask` (`k == 0`), `r_typed.is_zero_mask` (`r == 0`), `ossl_bn_gen_dsa_nonce_fixed_top_be32` (KDF range), `typed_base_mul_x` infinity lemma, `BN_is_zero(s)` (`s == 0`); test-only `record_attempt_r`; debug `set_len` check |
+| `ctgrind_ecdsa_sign_ex_taints_nonce_inverse` | 7 | `s` publication (`normalise_branchless`/`store_coordinate`), `s == 0` |
+| negative control (`CTGRIND_CONTROL=1`) | 18 | the sign case plus one deliberate branch on a marked limb |
+
+`adopts_scalar`, `stage_private_scalar` and the `ct_ge` compare appear in **none**
+of the lists. The count rises from 17 to 18 with the control, so the instrument
+still discriminates. This is a debug-binary result; a release-DSO rebuild (SEAL)
+is still required to bind the machine-level claim to a candidate, and is not run
+here.
+
+### 13.6 Gate
+
+- `cargo fmt --all -- --check`: exit 0.
+- `cargo clippy --all-targets -- -D warnings`: exit 0.
+- `cargo test --lib -- --test-threads=4`: **2647 passed / 0 failed / 56 ignored**.
+  One test removed, one added; the floor is unchanged.
+- The change moves no allocator seam. For canonical keys the path is identical.
+  For non-canonical four-limb keys it switches from the generic sequence to the
+  typed one, which allocates no `k` `BIGNUM` — fewer allocations on a path already
+  covered by the allocation-failure tests, and no new allocation-failure edge.
+  `every_allocation_failure_in_ecdsa_operations_returns_an_error` and
+  `ecdsa_signing_allocation_census` pass in the full suite.
+
+### 13.7 Obligations not discharged
+
+- A five-limb `d` (`2n`) stays on the generic sequence. The authority refuses it
+  at `ecdsa_ossl.c:362`; the crate's generic path currently succeeds. This is a
+  pre-existing divergence, recorded and not repaired here.
+- The `stage_limbs` masked-index address obligation for caller-supplied
+  `kinv`/`r` (§12.8) persists.
+- The one-time import staging of the caller's `BIGNUM` (§12.8) persists.
+- MECH-01 `r` publication (`55c…`/`c084…`) remains `PROHIBITED_OPEN` per §6; this
+  section does not touch it.
+- No constant-time, cache, speculation or exploitability claim. The ctgrind debug
+  populations and the authority probe are not a proof.
