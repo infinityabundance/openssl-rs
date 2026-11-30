@@ -1,0 +1,28 @@
+{
+ "schema": "openssl-rs.frc.consumer-closure-reeval.not-run/v1",
+ "subject": "consumer_closure.py re-run for family:openssh and family:curl at candidate 642d3e74",
+ "status": "NOT_RUN",
+ "reason": "the exact downstream consumer artifacts are absent from this venue; the tool refuses before any graph is built",
+ "commands": [
+  "python3 forensics/tools/consumer_closure.py --family openssh --artifact court/tmp/openssh-closure/client-b86/openssh-9.9p1/ssh --install artifacts/phase2/install --output /tmp/closure-ssh-reeval.json",
+  "python3 forensics/tools/consumer_closure.py --family curl --artifact court/tmp/curl-049/curl-8.10.1/lib/.libs/libcurl.so.4.8.0 --install artifacts/phase2/install --output /tmp/closure-curl-reeval.json"
+ ],
+ "observed_errors": [
+  "artifact not found: /home/user/openssl-rs/court/tmp/openssh-closure/client-b86/openssh-9.9p1/ssh",
+  "artifact not found: /home/user/openssl-rs/court/tmp/curl-049/curl-8.10.1/lib/.libs/libcurl.so.4.8.0"
+ ],
+ "artifact_identities_recorded_by_the_receipts": {
+  "openssh": {
+   "path": "court/tmp/openssh-closure/client-b86/openssh-9.9p1/ssh",
+   "sha256": "c7fe11e19137dc1f17670c72867c54477fa36ac538e44524840305d94f165032",
+   "receipt": "evidence/closure-ssh-b86.json"
+  },
+  "curl": {
+   "path": "court/tmp/curl-049/curl-8.10.1/lib/.libs/libcurl.so.4.8.0",
+   "sha256": "7dfe9b54e8a477d1e60aeb3359ea94e7cedd6d3023f5bad600cd23bcea844d59",
+   "receipt": "evidence/closure-curl-049.json"
+  }
+ },
+ "other_missing_identity": "no libssl.so.3 at candidate 642d3e74 exists on this venue (the candidate build packaged libcrypto only); curl's TLS path enters libssl",
+ "consequence": "no closure status change can be reported for either family from consumer_closure.py; the earlier receipts are not current to 642d3e74"
+}

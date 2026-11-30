@@ -1,0 +1,1513 @@
+{
+ "candidate": {
+  "build_id": "d4d2ffc5e70e2ee0fc6e7f4123c5ef84c9eabf35",
+  "path": "court/frc4/canddf59/candidate/libcrypto.so.3.stripped",
+  "sha256": "642d3e74955112149bf0a74eb6968a9f74106cf0242943c12133690e3098bb52",
+  "source_commit": "df5952ee"
+ },
+ "dynamic_symbols": {
+  "added": [],
+  "candidate_defined": 5906,
+  "non_size_changes": {},
+  "removed": [],
+  "shipped_defined": 5906,
+  "size_changed": {
+   "AES_bi_ige_encrypt@@OPENSSL_3.0.0": {
+    "new": 2549,
+    "old": 2068
+   },
+   "AES_decrypt@@OPENSSL_3.0.0": {
+    "new": 178,
+    "old": 2526
+   },
+   "AES_ecb_encrypt@@OPENSSL_3.0.0": {
+    "new": 353,
+    "old": 176
+   },
+   "AES_encrypt@@OPENSSL_3.0.0": {
+    "new": 178,
+    "old": 151
+   },
+   "AES_ige_encrypt@@OPENSSL_3.0.0": {
+    "new": 4754,
+    "old": 4358
+   },
+   "AES_set_decrypt_key@@OPENSSL_3.0.0": {
+    "new": 1362,
+    "old": 1027
+   },
+   "AES_set_encrypt_key@@OPENSSL_3.0.0": {
+    "new": 689,
+    "old": 327
+   },
+   "ASN1_TYPE_pack_sequence@@OPENSSL_3.0.0": {
+    "new": 397,
+    "old": 366
+   },
+   "ASN1_TYPE_set1@@OPENSSL_3.0.0": {
+    "new": 420,
+    "old": 233
+   },
+   "ASN1_TYPE_set@@OPENSSL_3.0.0": {
+    "new": 100,
+    "old": 306
+   },
+   "ASN1_TYPE_set_int_octetstring@@OPENSSL_3.0.0": {
+    "new": 300,
+    "old": 87
+   },
+   "ASN1_TYPE_set_octetstring@@OPENSSL_3.0.0": {
+    "new": 244,
+    "old": 203
+   },
+   "ASN1_buf_print@@OPENSSL_3.0.0": {
+    "new": 580,
+    "old": 639
+   },
+   "ASN1_digest@@OPENSSL_3.0.0": {
+    "new": 454,
+    "old": 467
+   },
+   "ASN1_item_verify_ctx@@OPENSSL_3.0.0": {
+    "new": 1069,
+    "old": 1318
+   },
+   "ASN1_verify@@OPENSSL_3.0.0": {
+    "new": 841,
+    "old": 839
+   },
+   "BN_CTX_end@@OPENSSL_3.0.0": {
+    "new": 53,
+    "old": 36
+   },
+   "BN_CTX_get@@OPENSSL_3.0.0": {
+    "new": 690,
+    "old": 646
+   },
+   "BN_CTX_new@@OPENSSL_3.0.0": {
+    "new": 229,
+    "old": 7
+   },
+   "BN_CTX_new_ex@@OPENSSL_3.0.0": {
+    "new": 227,
+    "old": 5
+   },
+   "BN_CTX_secure_new@@OPENSSL_3.0.0": {
+    "new": 229,
+    "old": 7
+   },
+   "BN_CTX_secure_new_ex@@OPENSSL_3.0.0": {
+    "new": 227,
+    "old": 5
+   },
+   "BN_CTX_start@@OPENSSL_3.0.0": {
+    "new": 448,
+    "old": 281
+   },
+   "BN_GF2m_mod_inv@@OPENSSL_3.0.0": {
+    "new": 5987,
+    "old": 5986
+   },
+   "BN_GF2m_mod_solve_quad_arr@@OPENSSL_3.0.0": {
+    "new": 2191,
+    "old": 1944
+   },
+   "BN_GF2m_mod_sqrt_arr@@OPENSSL_3.0.0": {
+    "new": 938,
+    "old": 922
+   },
+   "BN_MONT_CTX_copy@@OPENSSL_3.0.0": {
+    "new": 2030,
+    "old": 1799
+   },
+   "BN_MONT_CTX_new@@OPENSSL_3.0.0": {
+    "new": 644,
+    "old": 218
+   },
+   "BN_MONT_CTX_set@@OPENSSL_3.0.0": {
+    "new": 1539,
+    "old": 1701
+   },
+   "BN_MONT_CTX_set_locked@@OPENSSL_3.0.0": {
+    "new": 176,
+    "old": 397
+   },
+   "BN_RECP_CTX_set@@OPENSSL_3.0.0": {
+    "new": 753,
+    "old": 702
+   },
+   "BN_X931_derive_prime_ex@@OPENSSL_3.0.0": {
+    "new": 1078,
+    "old": 1247
+   },
+   "BN_X931_generate_Xpq@@OPENSSL_3.0.0": {
+    "new": 306,
+    "old": 288
+   },
+   "BN_X931_generate_prime_ex@@OPENSSL_3.0.0": {
+    "new": 296,
+    "old": 278
+   },
+   "BN_abs_is_word@@OPENSSL_3.0.0": {
+    "new": 184,
+    "old": 6
+   },
+   "BN_add@@OPENSSL_3.0.0": {
+    "new": 933,
+    "old": 1193
+   },
+   "BN_add_word@@OPENSSL_3.0.0": {
+    "new": 1056,
+    "old": 1204
+   },
+   "BN_bin2bn@@OPENSSL_3.0.0": {
+    "new": 596,
+    "old": 624
+   },
+   "BN_cmp@@OPENSSL_3.0.0": {
+    "new": 366,
+    "old": 350
+   },
+   "BN_div@@OPENSSL_3.0.0": {
+    "new": 1148,
+    "old": 1096
+   },
+   "BN_div_recp@@OPENSSL_3.0.0": {
+    "new": 455,
+    "old": 467
+   },
+   "BN_dup@@OPENSSL_3.0.0": {
+    "new": 431,
+    "old": 413
+   },
+   "BN_exp@@OPENSSL_3.0.0": {
+    "new": 2054,
+    "old": 1952
+   },
+   "BN_from_montgomery@@OPENSSL_3.0.0": {
+    "new": 1106,
+    "old": 1055
+   },
+   "BN_generate_prime@@OPENSSL_3.0.0": {
+    "new": 469,
+    "old": 643
+   },
+   "BN_generate_prime_ex2@@OPENSSL_3.0.0": {
+    "new": 3765,
+    "old": 3021
+   },
+   "BN_generate_prime_ex@@OPENSSL_3.0.0": {
+    "new": 101,
+    "old": 249
+   },
+   "BN_get0_nist_prime_192@@OPENSSL_3.0.0": {
+    "new": 572,
+    "old": 856
+   },
+   "BN_get0_nist_prime_224@@OPENSSL_3.0.0": {
+    "new": 572,
+    "old": 856
+   },
+   "BN_get0_nist_prime_256@@OPENSSL_3.0.0": {
+    "new": 572,
+    "old": 856
+   },
+   "BN_get0_nist_prime_384@@OPENSSL_3.0.0": {
+    "new": 572,
+    "old": 856
+   },
+   "BN_get0_nist_prime_521@@OPENSSL_3.0.0": {
+    "new": 572,
+    "old": 856
+   },
+   "BN_get_rfc2409_prime_1024@@OPENSSL_3.0.0": {
+    "new": 595,
+    "old": 827
+   },
+   "BN_get_rfc2409_prime_768@@OPENSSL_3.0.0": {
+    "new": 595,
+    "old": 827
+   },
+   "BN_get_rfc3526_prime_1536@@OPENSSL_3.0.0": {
+    "new": 595,
+    "old": 827
+   },
+   "BN_get_rfc3526_prime_2048@@OPENSSL_3.0.0": {
+    "new": 595,
+    "old": 827
+   },
+   "BN_get_rfc3526_prime_3072@@OPENSSL_3.0.0": {
+    "new": 595,
+    "old": 827
+   },
+   "BN_get_rfc3526_prime_4096@@OPENSSL_3.0.0": {
+    "new": 595,
+    "old": 827
+   },
+   "BN_get_rfc3526_prime_6144@@OPENSSL_3.0.0": {
+    "new": 595,
+    "old": 827
+   },
+   "BN_get_rfc3526_prime_8192@@OPENSSL_3.0.0": {
+    "new": 595,
+    "old": 827
+   },
+   "BN_get_word@@OPENSSL_3.0.0": {
+    "new": 197,
+    "old": 35
+   },
+   "BN_is_one@@OPENSSL_3.0.0": {
+    "new": 204,
+    "old": 28
+   },
+   "BN_is_word@@OPENSSL_3.0.0": {
+    "new": 215,
+    "old": 425
+   },
+   "BN_kronecker@@OPENSSL_3.0.0": {
+    "new": 2110,
+    "old": 2027
+   },
+   "BN_lebin2bn@@OPENSSL_3.0.0": {
+    "new": 602,
+    "old": 624
+   },
+   "BN_mask_bits@@OPENSSL_3.0.0": {
+    "new": 906,
+    "old": 866
+   },
+   "BN_mod_add_quick@@OPENSSL_3.0.0": {
+    "new": 197,
+    "old": 213
+   },
+   "BN_mod_exp2_mont@@OPENSSL_3.0.0": {
+    "new": 2398,
+    "old": 2056
+   },
+   "BN_mod_exp@@OPENSSL_3.0.0": {
+    "new": 1479,
+    "old": 1334
+   },
+   "BN_mod_exp_mont_consttime@@OPENSSL_3.0.0": {
+    "new": 1464,
+    "old": 1286
+   },
+   "BN_mod_exp_mont_word@@OPENSSL_3.0.0": {
+    "new": 1192,
+    "old": 1078
+   },
+   "BN_mod_exp_recp@@OPENSSL_3.0.0": {
+    "new": 2197,
+    "old": 2077
+   },
+   "BN_mod_mul_montgomery@@OPENSSL_3.0.0": {
+    "new": 2049,
+    "old": 1878
+   },
+   "BN_mod_mul_reciprocal@@OPENSSL_3.0.0": {
+    "new": 1044,
+    "old": 1095
+   },
+   "BN_mod_sqrt@@OPENSSL_3.0.0": {
+    "new": 7065,
+    "old": 6928
+   },
+   "BN_mpi2bn@@OPENSSL_3.0.0": {
+    "new": 722,
+    "old": 734
+   },
+   "BN_new@@OPENSSL_3.0.0": {
+    "new": 276,
+    "old": 69
+   },
+   "BN_nist_mod_func@@OPENSSL_3.0.0": {
+    "new": 631,
+    "old": 1976
+   },
+   "BN_nnmod@@OPENSSL_3.0.0": {
+    "new": 999,
+    "old": 931
+   },
+   "BN_reciprocal@@OPENSSL_3.0.0": {
+    "new": 405,
+    "old": 415
+   },
+   "BN_secure_new@@OPENSSL_3.0.0": {
+    "new": 284,
+    "old": 69
+   },
+   "BN_set_word@@OPENSSL_3.0.0": {
+    "new": 431,
+    "old": 384
+   },
+   "BN_sub@@OPENSSL_3.0.0": {
+    "new": 911,
+    "old": 1182
+   },
+   "BN_sub_word@@OPENSSL_3.0.0": {
+    "new": 1143,
+    "old": 1189
+   },
+   "BN_to_montgomery@@OPENSSL_3.0.0": {
+    "new": 1607,
+    "old": 1458
+   },
+   "BN_uadd@@OPENSSL_3.0.0": {
+    "new": 608,
+    "old": 681
+   },
+   "BN_ucmp@@OPENSSL_3.0.0": {
+    "new": 143,
+    "old": 159
+   },
+   "BN_value_one@@OPENSSL_3.0.0": {
+    "new": 324,
+    "old": 363
+   },
+   "CMS_EncryptedData_decrypt@@OPENSSL_3.0.0": {
+    "new": 450,
+    "old": 505
+   },
+   "CMS_EncryptedData_encrypt_ex@@OPENSSL_3.0.0": {
+    "new": 431,
+    "old": 605
+   },
+   "CMS_ReceiptRequest_create0_ex@@OPENSSL_3.0.0": {
+    "new": 947,
+    "old": 634
+   },
+   "CMS_RecipientInfo_decrypt@@OPENSSL_3.0.0": {
+    "new": 4984,
+    "old": 4655
+   },
+   "CMS_RecipientInfo_encrypt@@OPENSSL_3.0.0": {
+    "new": 3608,
+    "old": 3808
+   },
+   "CMS_add1_recipient@@OPENSSL_3.0.0": {
+    "new": 1401,
+    "old": 2060
+   },
+   "CMS_dataInit@@OPENSSL_3.0.0": {
+    "new": 2336,
+    "old": 2293
+   },
+   "CMS_data_create@@OPENSSL_3.0.0": {
+    "new": 113,
+    "old": 10
+   },
+   "CMS_data_create_ex@@OPENSSL_3.0.0": {
+    "new": 108,
+    "old": 408
+   },
+   "CMS_decrypt@@OPENSSL_3.0.0": {
+    "new": 650,
+    "old": 812
+   },
+   "CMS_decrypt_set1_key@@OPENSSL_3.0.0": {
+    "new": 841,
+    "old": 1069
+   },
+   "CMS_decrypt_set1_pkey_and_peer@@OPENSSL_3.0.0": {
+    "new": 1978,
+    "old": 3036
+   },
+   "CMS_digest_create@@OPENSSL_3.0.0": {
+    "new": 303,
+    "old": 11
+   },
+   "CMS_digest_create_ex@@OPENSSL_3.0.0": {
+    "new": 321,
+    "old": 579
+   },
+   "CMS_digest_verify@@OPENSSL_3.0.0": {
+    "new": 435,
+    "old": 490
+   },
+   "CMS_encrypt_ex@@OPENSSL_3.0.0": {
+    "new": 624,
+    "old": 718
+   },
+   "CMS_sign_ex@@OPENSSL_3.0.0": {
+    "new": 853,
+    "old": 1490
+   },
+   "CMS_sign_receipt@@OPENSSL_3.0.0": {
+    "new": 1324,
+    "old": 1624
+   },
+   "CMS_signed_delete_attr@@OPENSSL_3.0.0": {
+    "new": 58,
+    "old": 119
+   },
+   "CMS_unsigned_delete_attr@@OPENSSL_3.0.0": {
+    "new": 58,
+    "old": 119
+   },
+   "CMS_verify@@OPENSSL_3.0.0": {
+    "new": 4375,
+    "old": 3850
+   },
+   "CMS_verify_receipt@@OPENSSL_3.0.0": {
+    "new": 1371,
+    "old": 1999
+   },
+   "COMP_CTX_new@@OPENSSL_3.0.0": {
+    "new": 112,
+    "old": 160
+   },
+   "CONF_modules_load@@OPENSSL_3.0.0": {
+    "new": 3186,
+    "old": 3904
+   },
+   "CRYPTO_THREAD_read_lock@@OPENSSL_3.0.0": {
+    "new": 1039,
+    "old": 1014
+   },
+   "CRYPTO_secure_allocated@@OPENSSL_3.0.0": {
+    "new": 503,
+    "old": 498
+   },
+   "CRYPTO_secure_malloc_init@@OPENSSL_3.0.0": {
+    "new": 1396,
+    "old": 1497
+   },
+   "CTLOG_free@@OPENSSL_3.0.0": {
+    "new": 135,
+    "old": 59
+   },
+   "CTLOG_new_from_base64_ex@@OPENSSL_3.0.0": {
+    "new": 393,
+    "old": 275
+   },
+   "DES_fcrypt@@OPENSSL_3.0.0": {
+    "new": 1352,
+    "old": 1363
+   },
+   "DH_check@@OPENSSL_3.0.0": {
+    "new": 693,
+    "old": 822
+   },
+   "DH_check_params@@OPENSSL_3.0.0": {
+    "new": 638,
+    "old": 618
+   },
+   "DH_check_pub_key@@OPENSSL_3.0.0": {
+    "new": 266,
+    "old": 259
+   },
+   "DH_check_pub_key_ex@@OPENSSL_3.0.0": {
+    "new": 349,
+    "old": 317
+   },
+   "DH_generate_parameters@@OPENSSL_3.0.0": {
+    "new": 382,
+    "old": 264
+   },
+   "DH_generate_parameters_ex@@OPENSSL_3.0.0": {
+    "new": 627,
+    "old": 735
+   },
+   "DH_get_1024_160@@OPENSSL_3.0.0": {
+    "new": 294,
+    "old": 302
+   },
+   "DH_get_2048_224@@OPENSSL_3.0.0": {
+    "new": 294,
+    "old": 302
+   },
+   "DH_get_2048_256@@OPENSSL_3.0.0": {
+    "new": 294,
+    "old": 302
+   },
+   "DSA_dup_DH@@OPENSSL_3.0.0": {
+    "new": 329,
+    "old": 323
+   },
+   "DSA_generate_key@@OPENSSL_3.0.0": {
+    "new": 699,
+    "old": 1051
+   },
+   "ECPKParameters_print@@OPENSSL_3.0.0": {
+    "new": 2135,
+    "old": 3018
+   },
+   "EC_GROUP_check@@OPENSSL_3.0.0": {
+    "new": 675,
+    "old": 804
+   },
+   "EC_GROUP_check_named_curve@@OPENSSL_3.0.0": {
+    "new": 167,
+    "old": 305
+   },
+   "EC_GROUP_cmp@@OPENSSL_3.0.0": {
+    "new": 678,
+    "old": 812
+   },
+   "EC_GROUP_copy@@OPENSSL_3.0.0": {
+    "new": 1400,
+    "old": 1074
+   },
+   "EC_GROUP_new_by_curve_name_ex@@OPENSSL_3.0.0": {
+    "new": 1680,
+    "old": 2024
+   },
+   "EC_GROUP_new_from_ecparameters@@OPENSSL_3.0.0": {
+    "new": 2266,
+    "old": 2251
+   },
+   "EC_GROUP_new_from_params@@OPENSSL_3.0.0": {
+    "new": 2182,
+    "old": 2253
+   },
+   "EC_GROUP_to_params@@OPENSSL_3.2.0": {
+    "new": 319,
+    "old": 648
+   },
+   "EC_KEY_copy@@OPENSSL_3.0.0": {
+    "new": 930,
+    "old": 894
+   },
+   "EC_KEY_free@@OPENSSL_3.0.0": {
+    "new": 670,
+    "old": 660
+   },
+   "EC_KEY_set_private_key@@OPENSSL_3.0.0": {
+    "new": 660,
+    "old": 811
+   },
+   "EC_KEY_set_public_key@@OPENSSL_3.0.0": {
+    "new": 184,
+    "old": 171
+   },
+   "EC_KEY_set_public_key_affine_coordinates@@OPENSSL_3.0.0": {
+    "new": 1087,
+    "old": 1187
+   },
+   "EC_POINT_bn2point@@OPENSSL_3.0.0": {
+    "new": 459,
+    "old": 498
+   },
+   "EC_POINT_clear_free@@OPENSSL_3.0.0": {
+    "new": 272,
+    "old": 51
+   },
+   "EC_POINT_dup@@OPENSSL_3.0.0": {
+    "new": 308,
+    "old": 334
+   },
+   "EC_POINT_free@@OPENSSL_3.0.0": {
+    "new": 68,
+    "old": 51
+   },
+   "EC_POINT_hex2point@@OPENSSL_3.0.0": {
+    "new": 765,
+    "old": 841
+   },
+   "EC_POINT_mul@@OPENSSL_3.0.0": {
+    "new": 340,
+    "old": 470
+   },
+   "EC_POINT_oct2point@@OPENSSL_3.0.0": {
+    "new": 978,
+    "old": 939
+   },
+   "EC_POINT_point2oct@@OPENSSL_3.0.0": {
+    "new": 1357,
+    "old": 1316
+   },
+   "EC_POINT_set_compressed_coordinates@@OPENSSL_3.0.0": {
+    "new": 1294,
+    "old": 1276
+   },
+   "EC_POINTs_mul@@OPENSSL_3.0.0": {
+    "new": 379,
+    "old": 526
+   },
+   "ENGINE_set_default_string@@OPENSSL_3.0.0": {
+    "new": 452,
+    "old": 457
+   },
+   "ERR_print_errors_cb@@OPENSSL_3.0.0": {
+    "new": 2076,
+    "old": 2080
+   },
+   "EVP_BytesToKey@@OPENSSL_3.0.0": {
+    "new": 1331,
+    "old": 1305
+   },
+   "EVP_KDF_derive_SKEY@@OPENSSL_3.6.0": {
+    "new": 2138,
+    "old": 1969
+   },
+   "EVP_KDF_fetch@@OPENSSL_3.0.0": {
+    "new": 130,
+    "old": 50
+   },
+   "EVP_KEYEXCH_fetch@@OPENSSL_3.0.0": {
+    "new": 130,
+    "old": 50
+   },
+   "EVP_PKCS82PKEY@@OPENSSL_3.0.0": {
+    "new": 18,
+    "old": 9
+   },
+   "EVP_PKCS82PKEY_ex@@OPENSSL_3.0.0": {
+    "new": 14,
+    "old": 5
+   },
+   "EVP_PKEY_CTX_get_group_name@@OPENSSL_3.0.0": {
+    "new": 169,
+    "old": 175
+   },
+   "EVP_PKEY_CTX_set_ec_paramgen_curve_nid@@OPENSSL_3.0.0": {
+    "new": 37,
+    "old": 65
+   },
+   "EVP_PKEY_CTX_set_group_name@@OPENSSL_3.0.0": {
+    "new": 155,
+    "old": 161
+   },
+   "EVP_PKEY_asn1_add0@@OPENSSL_3.0.0": {
+    "new": 547,
+    "old": 550
+   },
+   "EVP_PKEY_asn1_find_str@@OPENSSL_3.0.0": {
+    "new": 1393,
+    "old": 1541
+   },
+   "EVP_PKEY_delete_attr@@OPENSSL_3.0.0": {
+    "new": 119,
+    "old": 58
+   },
+   "EVP_PKEY_derive_SKEY@@OPENSSL_3.6.0": {
+    "new": 1206,
+    "old": 1008
+   },
+   "EVP_PKEY_derive_set_peer_ex@@OPENSSL_3.0.0": {
+    "new": 765,
+    "old": 707
+   },
+   "EVP_PKEY_dup@@OPENSSL_3.0.0": {
+    "new": 613,
+    "old": 265
+   },
+   "EVP_PKEY_get1_encoded_public_key@@OPENSSL_3.0.0": {
+    "new": 246,
+    "old": 260
+   },
+   "EVP_PKEY_get_bn_param@@OPENSSL_3.0.0": {
+    "new": 1218,
+    "old": 1415
+   },
+   "EVP_SIGNATURE_fetch@@OPENSSL_3.0.0": {
+    "new": 130,
+    "old": 50
+   },
+   "HMAC_CTX_copy@@OPENSSL_3.0.0": {
+    "new": 222,
+    "old": 238
+   },
+   "HMAC_CTX_new@@OPENSSL_3.0.0": {
+    "new": 228,
+    "old": 101
+   },
+   "HMAC_CTX_reset@@OPENSSL_3.0.0": {
+    "new": 153,
+    "old": 218
+   },
+   "HMAC_Init@@OPENSSL_3.0.0": {
+    "new": 199,
+    "old": 64
+   },
+   "HMAC_Init_ex@@OPENSSL_3.0.0": {
+    "new": 1367,
+    "old": 1383
+   },
+   "HMAC_size@@OPENSSL_3.0.0": {
+    "new": 42,
+    "old": 43
+   },
+   "NETSCAPE_SPKI_print@@OPENSSL_3.0.0": {
+    "new": 686,
+    "old": 567
+   },
+   "OBJ_NAME_cleanup@@OPENSSL_3.0.0": {
+    "new": 1847,
+    "old": 1863
+   },
+   "OCSP_BASICRESP_delete_ext@@OPENSSL_3.0.0": {
+    "new": 27,
+    "old": 96
+   },
+   "OCSP_ONEREQ_delete_ext@@OPENSSL_3.0.0": {
+    "new": 27,
+    "old": 96
+   },
+   "OCSP_REQUEST_delete_ext@@OPENSSL_3.0.0": {
+    "new": 27,
+    "old": 96
+   },
+   "OCSP_SINGLERESP_delete_ext@@OPENSSL_3.0.0": {
+    "new": 27,
+    "old": 96
+   },
+   "OCSP_basic_verify@@OPENSSL_3.0.0": {
+    "new": 1341,
+    "old": 1392
+   },
+   "OCSP_cert_id_new@@OPENSSL_3.0.0": {
+    "new": 584,
+    "old": 590
+   },
+   "OCSP_sendreq_bio@@OPENSSL_3.0.0": {
+    "new": 500,
+    "old": 298
+   },
+   "OPENSSL_cleanup@@OPENSSL_3.0.0": {
+    "new": 687,
+    "old": 1073
+   },
+   "OPENSSL_sk_deep_copy@@OPENSSL_3.0.0": {
+    "new": 1214,
+    "old": 1181
+   },
+   "OPENSSL_sk_insert@@OPENSSL_3.0.0": {
+    "new": 402,
+    "old": 397
+   },
+   "OPENSSL_thread_stop@@OPENSSL_3.0.0": {
+    "new": 467,
+    "old": 640
+   },
+   "OSSL_CMP_CTX_free@@OPENSSL_3.0.0": {
+    "new": 74,
+    "old": 67
+   },
+   "OSSL_CMP_CTX_new@@OPENSSL_3.0.0": {
+    "new": 1083,
+    "old": 1071
+   },
+   "OSSL_CMP_CTX_setup_CRM@@OPENSSL_3.0.0": {
+    "new": 2158,
+    "old": 2448
+   },
+   "OSSL_CMP_ITAV_get0_rootCaKeyUpdate@@OPENSSL_3.2.0": {
+    "new": 345,
+    "old": 327
+   },
+   "OSSL_CMP_certConf_cb@@OPENSSL_3.0.0": {
+    "new": 1218,
+    "old": 1322
+   },
+   "OSSL_CMP_validate_cert_path@@OPENSSL_3.0.0": {
+    "new": 697,
+    "old": 820
+   },
+   "OSSL_CMP_validate_msg@@OPENSSL_3.0.0": {
+    "new": 1368,
+    "old": 1382
+   },
+   "OSSL_CRMF_CERTTEMPLATE_fill@@OPENSSL_3.0.0": {
+    "new": 613,
+    "old": 626
+   },
+   "OSSL_CRMF_pbmp_new@@OPENSSL_3.0.0": {
+    "new": 968,
+    "old": 923
+   },
+   "OSSL_DECODER_CTX_add_decoder@@OPENSSL_3.0.0": {
+    "new": 267,
+    "old": 255
+   },
+   "OSSL_DECODER_CTX_free@@OPENSSL_3.0.0": {
+    "new": 59,
+    "old": 445
+   },
+   "OSSL_DECODER_CTX_new@@OPENSSL_3.0.0": {
+    "new": 93,
+    "old": 15
+   },
+   "OSSL_DECODER_CTX_new_for_pkey@@OPENSSL_3.0.0": {
+    "new": 2711,
+    "old": 2590
+   },
+   "OSSL_DECODER_do_all_provided@@OPENSSL_3.0.0": {
+    "new": 157,
+    "old": 1072
+   },
+   "OSSL_DECODER_fetch@@OPENSSL_3.0.0": {
+    "new": 72,
+    "old": 413
+   },
+   "OSSL_ENCODER_CTX_add_encoder@@OPENSSL_3.0.0": {
+    "new": 1253,
+    "old": 1316
+   },
+   "OSSL_ENCODER_CTX_free@@OPENSSL_3.0.0": {
+    "new": 59,
+    "old": 461
+   },
+   "OSSL_ENCODER_CTX_new@@OPENSSL_3.0.0": {
+    "new": 97,
+    "old": 15
+   },
+   "OSSL_ENCODER_CTX_new_for_pkey@@OPENSSL_3.0.0": {
+    "new": 1229,
+    "old": 1302
+   },
+   "OSSL_ENCODER_do_all_provided@@OPENSSL_3.0.0": {
+    "new": 157,
+    "old": 1072
+   },
+   "OSSL_ENCODER_fetch@@OPENSSL_3.0.0": {
+    "new": 72,
+    "old": 413
+   },
+   "OSSL_HPKE_CTX_free@@OPENSSL_3.2.0": {
+    "new": 74,
+    "old": 67
+   },
+   "OSSL_HPKE_CTX_new@@OPENSSL_3.2.0": {
+    "new": 499,
+    "old": 487
+   },
+   "OSSL_HPKE_get_grease_value@@OPENSSL_3.2.0": {
+    "new": 751,
+    "old": 607
+   },
+   "OSSL_HTTP_get@@OPENSSL_3.0.0": {
+    "new": 1627,
+    "old": 1624
+   },
+   "OSSL_HTTP_parse_url@@OPENSSL_3.0.0": {
+    "new": 1053,
+    "old": 1071
+   },
+   "OSSL_LIB_CTX_free@@OPENSSL_3.0.0": {
+    "new": 694,
+    "old": 420
+   },
+   "OSSL_LIB_CTX_new@@OPENSSL_3.0.0": {
+    "new": 894,
+    "old": 645
+   },
+   "OSSL_LIB_CTX_new_child@@OPENSSL_3.0.0": {
+    "new": 292,
+    "old": 595
+   },
+   "OSSL_LIB_CTX_new_from_dispatch@@OPENSSL_3.0.0": {
+    "new": 480,
+    "old": 275
+   },
+   "OSSL_PARAM_allocate_from_text@@OPENSSL_3.0.0": {
+    "new": 1317,
+    "old": 2193
+   },
+   "OSSL_PROVIDER_available@@OPENSSL_3.0.0": {
+    "new": 341,
+    "old": 227
+   },
+   "OSSL_PROVIDER_conf_get_bool@@OPENSSL_3.5.0": {
+    "new": 1164,
+    "old": 1092
+   },
+   "OSSL_STORE_LOADER_do_all_provided@@OPENSSL_3.0.0": {
+    "new": 160,
+    "old": 1072
+   },
+   "OSSL_STORE_LOADER_fetch@@OPENSSL_3.0.0": {
+    "new": 77,
+    "old": 424
+   },
+   "OSSL_STORE_LOADER_free@@OPENSSL_3.0.0": {
+    "new": 159,
+    "old": 166
+   },
+   "OSSL_STORE_close@@OPENSSL_3.0.0": {
+    "new": 62,
+    "old": 719
+   },
+   "OSSL_STORE_delete@@OPENSSL_3.2.0": {
+    "new": 1014,
+    "old": 980
+   },
+   "OSSL_STORE_load@@OPENSSL_3.0.0": {
+    "new": 736,
+    "old": 1085
+   },
+   "OSSL_STORE_open_ex@@OPENSSL_3.0.0": {
+    "new": 2552,
+    "old": 2713
+   },
+   "OSSL_get_max_threads@@OPENSSL_3.2.0": {
+    "new": 445,
+    "old": 458
+   },
+   "OSSL_set_max_threads@@OPENSSL_3.2.0": {
+    "new": 450,
+    "old": 456
+   },
+   "PEM_read_DSAPrivateKey@@OPENSSL_3.0.0": {
+    "new": 270,
+    "old": 437
+   },
+   "PEM_read_ECPrivateKey@@OPENSSL_3.0.0": {
+    "new": 169,
+    "old": 284
+   },
+   "PEM_read_RSAPrivateKey@@OPENSSL_3.0.0": {
+    "new": 300,
+    "old": 415
+   },
+   "PEM_read_bio_DSAPrivateKey@@OPENSSL_3.0.0": {
+    "new": 296,
+    "old": 463
+   },
+   "PEM_read_bio_ECPrivateKey@@OPENSSL_3.0.0": {
+    "new": 179,
+    "old": 310
+   },
+   "PEM_read_bio_RSAPrivateKey@@OPENSSL_3.0.0": {
+    "new": 326,
+    "old": 441
+   },
+   "PEM_write_PUBKEY@@OPENSSL_3.0.0": {
+    "new": 244,
+    "old": 164
+   },
+   "PEM_write_PUBKEY_ex@@OPENSSL_3.0.0": {
+    "new": 244,
+    "old": 164
+   },
+   "PEM_write_bio_PUBKEY@@OPENSSL_3.0.0": {
+    "new": 374,
+    "old": 277
+   },
+   "PEM_write_bio_PUBKEY_ex@@OPENSSL_3.0.0": {
+    "new": 374,
+    "old": 277
+   },
+   "PEM_write_bio_Parameters@@OPENSSL_3.0.0": {
+    "new": 550,
+    "old": 443
+   },
+   "PEM_write_bio_PrivateKey_ex@@OPENSSL_3.0.0": {
+    "new": 1315,
+    "old": 1203
+   },
+   "PKCS12_SAFEBAG_create_pkcs8_encrypt_ex@@OPENSSL_3.0.0": {
+    "new": 671,
+    "old": 591
+   },
+   "PKCS12_create_ex2@@OPENSSL_3.2.0": {
+    "new": 2636,
+    "old": 2642
+   },
+   "PKCS12_item_decrypt_d2i_ex@@OPENSSL_3.0.0": {
+    "new": 409,
+    "old": 399
+   },
+   "PKCS12_item_i2d_encrypt_ex@@OPENSSL_3.0.0": {
+    "new": 842,
+    "old": 756
+   },
+   "PKCS12_newpass@@OPENSSL_3.0.0": {
+    "new": 2219,
+    "old": 2113
+   },
+   "PKCS12_pack_p7encdata_ex@@OPENSSL_3.0.0": {
+    "new": 1547,
+    "old": 1471
+   },
+   "PKCS12_parse@@OPENSSL_3.0.0": {
+    "new": 2391,
+    "old": 2249
+   },
+   "PKCS12_pbe_crypt_ex@@OPENSSL_3.0.0": {
+    "new": 1336,
+    "old": 1322
+   },
+   "PKCS12_verify_mac@@OPENSSL_3.0.0": {
+    "new": 990,
+    "old": 967
+   },
+   "PKCS5_pbe_set0_algor_ex@@OPENSSL_3.0.0": {
+    "new": 776,
+    "old": 780
+   },
+   "PKCS7_ISSUER_AND_SERIAL_digest@@OPENSSL_3.0.0": {
+    "new": 35,
+    "old": 41
+   },
+   "PKCS7_dataDecode@@OPENSSL_3.0.0": {
+    "new": 4644,
+    "old": 4259
+   },
+   "PKCS7_dataInit@@OPENSSL_3.0.0": {
+    "new": 2397,
+    "old": 2461
+   },
+   "PKCS7_sign_add_signer@@OPENSSL_3.0.0": {
+    "new": 1048,
+    "old": 1120
+   },
+   "PKCS7_signatureVerify@@OPENSSL_3.0.0": {
+    "new": 1027,
+    "old": 1065
+   },
+   "RAND_add@@OPENSSL_3.0.0": {
+    "new": 200,
+    "old": 199
+   },
+   "RAND_load_file@@OPENSSL_3.0.0": {
+    "new": 1370,
+    "old": 1369
+   },
+   "RAND_poll@@OPENSSL_3.0.0": {
+    "new": 932,
+    "old": 931
+   },
+   "RAND_seed@@OPENSSL_3.0.0": {
+    "new": 171,
+    "old": 170
+   },
+   "RAND_set0_private@@OPENSSL_3.1.0": {
+    "new": 613,
+    "old": 239
+   },
+   "RAND_set0_public@@OPENSSL_3.1.0": {
+    "new": 613,
+    "old": 239
+   },
+   "RAND_status@@OPENSSL_3.0.0": {
+    "new": 323,
+    "old": 322
+   },
+   "RSA_X931_derive_ex@@OPENSSL_3.0.0": {
+    "new": 1061,
+    "old": 1297
+   },
+   "RSA_X931_generate_key_ex@@OPENSSL_3.0.0": {
+    "new": 459,
+    "old": 564
+   },
+   "RSA_generate_key@@OPENSSL_3.0.0": {
+    "new": 429,
+    "old": 560
+   },
+   "RSA_generate_multi_prime_key@@OPENSSL_3.0.0": {
+    "new": 6338,
+    "old": 3957
+   },
+   "RSA_print@@OPENSSL_3.0.0": {
+    "new": 426,
+    "old": 293
+   },
+   "RSA_print_fp@@OPENSSL_3.0.0": {
+    "new": 512,
+    "old": 377
+   },
+   "RSA_set0_multi_prime_params@@OPENSSL_3.0.0": {
+    "new": 1161,
+    "old": 1873
+   },
+   "RSA_setup_blinding@@OPENSSL_3.0.0": {
+    "new": 714,
+    "old": 770
+   },
+   "SCT_validate@@OPENSSL_3.0.0": {
+    "new": 716,
+    "old": 733
+   },
+   "SMIME_write_PKCS7@@OPENSSL_3.0.0": {
+    "new": 125,
+    "old": 117
+   },
+   "SRP_Calc_A@@OPENSSL_3.0.0": {
+    "new": 136,
+    "old": 278
+   },
+   "SRP_Calc_B_ex@@OPENSSL_3.0.0": {
+    "new": 927,
+    "old": 993
+   },
+   "SRP_Calc_client_key_ex@@OPENSSL_3.0.0": {
+    "new": 1353,
+    "old": 1484
+   },
+   "SRP_Calc_server_key@@OPENSSL_3.0.0": {
+    "new": 518,
+    "old": 643
+   },
+   "SRP_Verify_A_mod_N@@OPENSSL_3.0.0": {
+    "new": 153,
+    "old": 302
+   },
+   "SRP_Verify_B_mod_N@@OPENSSL_3.0.0": {
+    "new": 153,
+    "old": 302
+   },
+   "TS_CONF_set_signer_key@@OPENSSL_3.0.0": {
+    "new": 487,
+    "old": 643
+   },
+   "TS_REQ_delete_ext@@OPENSSL_3.0.0": {
+    "new": 96,
+    "old": 27
+   },
+   "TS_RESP_CTX_free@@OPENSSL_3.0.0": {
+    "new": 811,
+    "old": 821
+   },
+   "TS_RESP_create_response@@OPENSSL_3.0.0": {
+    "new": 6217,
+    "old": 6272
+   },
+   "UI_UTIL_wrap_read_pem_callback@@OPENSSL_3.0.0": {
+    "new": 397,
+    "old": 355
+   },
+   "X509V3_EXT_REQ_add_conf@@OPENSSL_3.0.0": {
+    "new": 270,
+    "old": 267
+   },
+   "X509V3_EXT_REQ_add_nconf@@OPENSSL_3.0.0": {
+    "new": 107,
+    "old": 110
+   },
+   "X509V3_EXT_add_nconf_sk@@OPENSSL_3.0.0": {
+    "new": 1974,
+    "old": 1779
+   },
+   "X509V3_EXT_nconf_nid@@OPENSSL_3.0.0": {
+    "new": 518,
+    "old": 524
+   },
+   "X509V3_EXT_print@@OPENSSL_3.0.0": {
+    "new": 835,
+    "old": 828
+   },
+   "X509V3_NAME_from_section@@OPENSSL_3.0.0": {
+    "new": 316,
+    "old": 247
+   },
+   "X509_ACERT_add_attr_nconf@@OPENSSL_3.4.0": {
+    "new": 1299,
+    "old": 1281
+   },
+   "X509_ACERT_delete_attr@@OPENSSL_3.4.0": {
+    "new": 122,
+    "old": 61
+   },
+   "X509_ATTRIBUTE_set1_data@@OPENSSL_3.0.0": {
+    "new": 1281,
+    "old": 668
+   },
+   "X509_CRL_delete_ext@@OPENSSL_3.0.0": {
+    "new": 91,
+    "old": 174
+   },
+   "X509_CRL_digest@@OPENSSL_3.0.0": {
+    "new": 189,
+    "old": 187
+   },
+   "X509_CRL_load_http@@OPENSSL_3.0.0": {
+    "new": 12,
+    "old": 195
+   },
+   "X509_CRL_set_version@@OPENSSL_3.0.0": {
+    "new": 129,
+    "old": 121
+   },
+   "X509_NAME_ENTRY_create_by_NID@@OPENSSL_3.0.0": {
+    "new": 538,
+    "old": 204
+   },
+   "X509_NAME_ENTRY_create_by_OBJ@@OPENSSL_3.0.0": {
+    "new": 399,
+    "old": 659
+   },
+   "X509_NAME_ENTRY_create_by_txt@@OPENSSL_3.0.0": {
+    "new": 729,
+    "old": 385
+   },
+   "X509_NAME_add_entry_by_NID@@OPENSSL_3.0.0": {
+    "new": 93,
+    "old": 675
+   },
+   "X509_NAME_add_entry_by_txt@@OPENSSL_3.0.0": {
+    "new": 93,
+    "old": 852
+   },
+   "X509_NAME_digest@@OPENSSL_3.0.0": {
+    "new": 35,
+    "old": 41
+   },
+   "X509_NAME_get_index_by_NID@@OPENSSL_3.0.0": {
+    "new": 225,
+    "old": 209
+   },
+   "X509_NAME_get_index_by_OBJ@@OPENSSL_3.0.0": {
+    "new": 226,
+    "old": 202
+   },
+   "X509_NAME_get_text_by_NID@@OPENSSL_3.0.0": {
+    "new": 59,
+    "old": 293
+   },
+   "X509_NAME_get_text_by_OBJ@@OPENSSL_3.0.0": {
+    "new": 328,
+    "old": 305
+   },
+   "X509_NAME_hash_ex@@OPENSSL_3.0.0": {
+    "new": 373,
+    "old": 421
+   },
+   "X509_NAME_hash_old@@OPENSSL_3.0.0": {
+    "new": 797,
+    "old": 802
+   },
+   "X509_PUBKEY_dup@@OPENSSL_3.0.0": {
+    "new": 887,
+    "old": 1143
+   },
+   "X509_PUBKEY_set@@OPENSSL_3.0.0": {
+    "new": 722,
+    "old": 812
+   },
+   "X509_REQ_add_extensions_nid@@OPENSSL_3.0.0": {
+    "new": 664,
+    "old": 585
+   },
+   "X509_REQ_delete_attr@@OPENSSL_3.0.0": {
+    "new": 168,
+    "old": 102
+   },
+   "X509_REQ_digest@@OPENSSL_3.0.0": {
+    "new": 36,
+    "old": 42
+   },
+   "X509_REQ_get1_email@@OPENSSL_3.0.0": {
+    "new": 254,
+    "old": 771
+   },
+   "X509_REQ_print_ex@@OPENSSL_3.0.0": {
+    "new": 2447,
+    "old": 2408
+   },
+   "X509_REVOKED_delete_ext@@OPENSSL_3.0.0": {
+    "new": 91,
+    "old": 174
+   },
+   "X509_STORE_CTX_free@@OPENSSL_3.0.0": {
+    "new": 74,
+    "old": 128
+   },
+   "X509_STORE_CTX_get1_issuer@@OPENSSL_3.0.0": {
+    "new": 601,
+    "old": 442
+   },
+   "X509_STORE_CTX_new_ex@@OPENSSL_3.0.0": {
+    "new": 163,
+    "old": 229
+   },
+   "X509_build_chain@@OPENSSL_3.0.0": {
+    "new": 802,
+    "old": 876
+   },
+   "X509_delete_ext@@OPENSSL_3.0.0": {
+    "new": 91,
+    "old": 174
+   },
+   "X509_digest@@OPENSSL_3.0.0": {
+    "new": 153,
+    "old": 159
+   },
+   "X509_digest_sig@@OPENSSL_3.0.0": {
+    "new": 1813,
+    "old": 1815
+   },
+   "X509_email_free@@OPENSSL_3.0.0": {
+    "new": 13,
+    "old": 307
+   },
+   "X509_get1_email@@OPENSSL_3.0.0": {
+    "new": 227,
+    "old": 505
+   },
+   "X509_issuer_and_serial_hash@@OPENSSL_3.0.0": {
+    "new": 1491,
+    "old": 1717
+   },
+   "X509_issuer_name_hash@@OPENSSL_3.0.0": {
+    "new": 341,
+    "old": 389
+   },
+   "X509_load_http@@OPENSSL_3.0.0": {
+    "new": 12,
+    "old": 195
+   },
+   "X509_sign@@OPENSSL_3.0.0": {
+    "new": 371,
+    "old": 249
+   },
+   "X509_sign_ctx@@OPENSSL_3.0.0": {
+    "new": 324,
+    "old": 215
+   },
+   "X509_signature_print@@OPENSSL_3.0.0": {
+    "new": 288,
+    "old": 296
+   },
+   "X509_subject_name_hash@@OPENSSL_3.0.0": {
+    "new": 341,
+    "old": 389
+   },
+   "X509at_get0_data_by_OBJ@@OPENSSL_3.0.0": {
+    "new": 651,
+    "old": 648
+   },
+   "X509v3_addr_get_range@@OPENSSL_3.0.0": {
+    "new": 91,
+    "old": 86
+   },
+   "a2i_GENERAL_NAME@@OPENSSL_3.0.0": {
+    "new": 1717,
+    "old": 1955
+   },
+   "d2i_DHxparams@@OPENSSL_3.0.0": {
+    "new": 1097,
+    "old": 935
+   },
+   "d2i_DSA_PUBKEY@@OPENSSL_3.0.0": {
+    "new": 312,
+    "old": 465
+   },
+   "d2i_ECPrivateKey@@OPENSSL_3.0.0": {
+    "new": 1013,
+    "old": 1043
+   },
+   "d2i_EC_PUBKEY@@OPENSSL_3.0.0": {
+    "new": 216,
+    "old": 492
+   },
+   "d2i_KeyParams@@OPENSSL_3.0.0": {
+    "new": 177,
+    "old": 296
+   },
+   "d2i_PKCS8PrivateKey_bio@@OPENSSL_3.0.0": {
+    "new": 843,
+    "old": 710
+   },
+   "d2i_PKCS8_PRIV_KEY_INFO_fp@@OPENSSL_3.0.0": {
+    "new": 388,
+    "old": 261
+   },
+   "d2i_PKCS8_fp@@OPENSSL_3.0.0": {
+    "new": 388,
+    "old": 261
+   },
+   "d2i_PUBKEY@@OPENSSL_3.0.0": {
+    "new": 13,
+    "old": 22
+   },
+   "d2i_PUBKEY_ex@@OPENSSL_3.0.0": {
+    "new": 8,
+    "old": 17
+   },
+   "d2i_PublicKey@@OPENSSL_3.0.0": {
+    "new": 904,
+    "old": 860
+   },
+   "d2i_RSA_PUBKEY@@OPENSSL_3.0.0": {
+    "new": 343,
+    "old": 475
+   },
+   "d2i_RSA_PUBKEY_fp@@OPENSSL_3.0.0": {
+    "new": 375,
+    "old": 261
+   },
+   "d2i_X509_PUBKEY_fp@@OPENSSL_3.0.0": {
+    "new": 388,
+    "old": 261
+   },
+   "i2b_PVK_bio_ex@@OPENSSL_3.0.0": {
+    "new": 2008,
+    "old": 1889
+   },
+   "i2d_DHxparams@@OPENSSL_3.0.0": {
+    "new": 225,
+    "old": 213
+   },
+   "i2d_DSA_PUBKEY@@OPENSSL_3.0.0": {
+    "new": 124,
+    "old": 231
+   },
+   "i2d_ECDSA_SIG@@OPENSSL_3.0.0": {
+    "new": 808,
+    "old": 523
+   },
+   "i2d_EC_PUBKEY@@OPENSSL_3.0.0": {
+    "new": 124,
+    "old": 231
+   },
+   "i2d_PUBKEY@@OPENSSL_3.0.0": {
+    "new": 627,
+    "old": 576
+   },
+   "i2d_RSA_PUBKEY@@OPENSSL_3.0.0": {
+    "new": 124,
+    "old": 231
+   },
+   "i2o_SCT_LIST@@OPENSSL_3.0.0": {
+    "new": 1005,
+    "old": 917
+   },
+   "v2i_ASN1_BIT_STRING@@OPENSSL_3.0.0": {
+    "new": 989,
+    "old": 1081
+   }
+  },
+  "size_changed_count": 364
+ },
+ "extern_c_signatures": {
+  "candidate": 9776,
+  "changed": [],
+  "shipped": 9776
+ },
+ "limits": [
+  "arity is not encoded in ELF; the signature comparison is source-level at the two commits",
+  "the shipped DSO carries no DWARF for crate types, so a binary struct-layout comparison is not possible"
+ ],
+ "repr_c": {
+  "added": [
+   "src/ec/ecdsa_ossl.rs::SignaturePublic"
+  ],
+  "body_changed": [
+   {
+    "item": "BnCtx",
+    "new": "pub struct BnCtx { pool: Vec<*mut BigNum>, used: usize, marks: Vec<usize>, mont: *mut BigNum, unmarked_frames: usize, libctx: *mut c_void, }",
+    "old": "pub struct BnCtx { pool: Vec<*mut BigNum>, used: usize, marks: Vec<usize>, mont: *mut BigNum, libctx: *mut c_void, }",
+    "path": "src/bn/ctx.rs"
+   }
+  ],
+  "candidate": 896,
+  "removed": [],
+  "shipped": 895
+ },
+ "schema": "openssl-rs.frc.consumer-closure-reeval.abi-diff/v1",
+ "shipped": {
+  "build_id": "929a451c16f821efeabe38bd17f06ccf96193b6c",
+  "path": "artifacts/phase2/install/lib/libcrypto.so.3",
+  "sha256": "6188dbdcdcb6d6883a258d53347a9615ca37954d15e808f00cdc5a11269dad52",
+  "source_commit": "4d93c937"
+ },
+ "tools": {
+  "nm": "GNU nm (GNU Binutils) 2.47",
+  "objdump": "GNU objdump (GNU Binutils) 2.47",
+  "python": "3.14.10",
+  "readelf": "GNU readelf (GNU Binutils) 2.47"
+ },
+ "version_suffixes_identical": true
+}

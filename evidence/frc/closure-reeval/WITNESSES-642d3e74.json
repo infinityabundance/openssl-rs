@@ -1,0 +1,2921 @@
+{
+ "family:openssh": {
+  "schema": "openssl-rs.frc6.witnesses/v1",
+  "family": "family:openssh",
+  "consumer_artifact_sha256": "8735a7fedb9614875d4f84e051a32684bac4c672d660d9d300d00039e791cc00",
+  "dso": {
+   "path": "court/frc4/canddf59/candidate/libcrypto.so.3.stripped",
+   "sha256": "642d3e74955112149bf0a74eb6968a9f74106cf0242943c12133690e3098bb52",
+   "build_id": "d4d2ffc5e70e2ee0fc6e7f4123c5ef84c9eabf35"
+  },
+  "kernels": {
+   "mont_mul_fallible": "0x161200",
+   "mont_mul_ladder_into": "0x271470",
+   "mod_exp_core_consttime_staged": "0x273b40",
+   "wide_mul_x86": "0x2bc8b0",
+   "mont_reduce_into": "0x2bca40"
+  },
+  "counts": {
+   "NO_PATH": 179
+  },
+  "imported_symbol_count": 179,
+  "sites": [
+   {
+    "imported_symbol": "AES_encrypt",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "AES_set_encrypt_key",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ASN1_OCTET_STRING_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_ctrl",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_new",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_s_mem",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_write",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BN_CTX_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BN_CTX_new",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BN_bin2bn",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BN_bn2bin",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BN_clear_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BN_cmp",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BN_div",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BN_dup",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BN_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BN_hex2bn",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BN_is_bit_set",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BN_is_negative",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BN_new",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BN_num_bits",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BN_print_fp",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BN_set_flags",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BN_sub",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BN_value_one",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "CRYPTO_get_ex_new_index",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "DH_compute_key",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "DH_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "DH_generate_key",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "DH_get0_key",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "DH_get0_pqg",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "DH_new",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "DH_set0_pqg",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "DH_set_length",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "DH_size",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ECDH_compute_key",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ECDSA_SIG_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ECDSA_SIG_get0",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ECDSA_SIG_new",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ECDSA_SIG_set0",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ECDSA_size",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_GROUP_cmp",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_GROUP_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_GROUP_get_curve_name",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_GROUP_get_degree",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_GROUP_get_order",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_GROUP_method_of",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_GROUP_new_by_curve_name",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_GROUP_set_asn1_flag",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_KEY_METHOD_get_sign",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_KEY_METHOD_new",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_KEY_METHOD_set_sign",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_KEY_OpenSSL",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_KEY_dup",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_KEY_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_KEY_generate_key",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_KEY_get0_group",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_KEY_get0_private_key",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_KEY_get0_public_key",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_KEY_get_ex_data",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_KEY_new",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_KEY_new_by_curve_name",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_KEY_set_ex_data",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_KEY_set_group",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_KEY_set_method",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_KEY_set_private_key",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_KEY_set_public_key",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_METHOD_get_field_type",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_POINT_clear_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_POINT_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_POINT_get_affine_coordinates_GFp",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_POINT_is_at_infinity",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_POINT_mul",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_POINT_new",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_POINT_oct2point",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EC_POINT_point2oct",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ERR_error_string",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ERR_get_error",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ERR_peek_error",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ERR_peek_last_error",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_CIPHER_CTX_ctrl",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_CIPHER_CTX_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_CIPHER_CTX_get_iv_length",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_CIPHER_CTX_get_key_length",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_CIPHER_CTX_get_updated_iv",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_CIPHER_CTX_iv",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_CIPHER_CTX_iv_noconst",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_CIPHER_CTX_new",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_CIPHER_CTX_set_key_length",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_Cipher",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_CipherInit",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_Digest",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_DigestFinal_ex",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_DigestInit_ex",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_DigestSign",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_DigestSignInit",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_DigestUpdate",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_DigestVerify",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_DigestVerifyInit",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_MD_CTX_copy_ex",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_MD_CTX_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_MD_CTX_get0_md",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_MD_CTX_new",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_MD_get_block_size",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_CTX_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_CTX_new_id",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_CTX_set_ec_paramgen_curve_nid",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_CTX_set_rsa_keygen_bits",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_cmp",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_get0_EC_KEY",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_get0_RSA",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_get1_EC_KEY",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_get1_RSA",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_get_base_id",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_get_bits",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_get_raw_private_key",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_get_raw_public_key",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_get_size",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_keygen",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_keygen_init",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_new",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_set1_EC_KEY",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_set1_RSA",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_up_ref",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_aes_128_cbc",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_aes_128_ctr",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_aes_128_gcm",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_aes_192_cbc",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_aes_192_ctr",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_aes_256_cbc",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_aes_256_ctr",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_aes_256_gcm",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_chacha20",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_des_ede3_cbc",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_md5",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_sha1",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_sha256",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_sha384",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_sha512",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "OPENSSL_init_crypto",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "OpenSSL_version",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "OpenSSL_version_num",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "PEM_read_bio_PrivateKey",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "PEM_write_bio_ECPrivateKey",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "PEM_write_bio_PrivateKey",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "PEM_write_bio_RSAPrivateKey",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "RAND_status",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "RSAPublicKey_dup",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "RSA_blinding_on",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "RSA_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "RSA_get0_crt_params",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "RSA_get0_factors",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "RSA_get0_key",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "RSA_get_default_method",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "RSA_get_ex_data",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "RSA_meth_dup",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "RSA_meth_set1_name",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "RSA_meth_set_priv_dec",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "RSA_meth_set_priv_enc",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "RSA_new",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "RSA_set0_crt_params",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "RSA_set0_factors",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "RSA_set0_key",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "RSA_set_ex_data",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "RSA_set_method",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "RSA_size",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_NAME_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_NAME_oneline",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_get_pubkey",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "d2i_ASN1_OCTET_STRING",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "d2i_ECDSA_SIG",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "d2i_ECPKParameters",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "d2i_X509",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "d2i_X509_NAME",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "i2d_ECDSA_SIG",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "o2i_ECPublicKey",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   }
+  ],
+  "witness_level": "LINKED",
+  "executed_witness": "ABSENT: no digest of the loaded binary that ran the consumer is recorded here. FRC-6 requires EXECUTED and this is not it.",
+  "method": "static direct-call reachability over objdump -d, symbols from nm",
+  "structural_finding": "A direct-call graph over the shipped DSO finds no path from any OpenSSH import to the five kernels.  That is not a claim of non-invocation: the EVP and provider layers dispatch through function pointers, which a direct-call graph does not follow.  FRC-6 therefore needs indirect-call resolution (points-to) or an executed-binary trace; a static direct-call witness cannot bind a protocol call site to a kernel."
+ },
+ "family:curl": {
+  "schema": "openssl-rs.frc6.witnesses/v1",
+  "family": "family:curl",
+  "consumer_artifact_sha256": "e13a4fbd06104fd99b895c030e8e3517625ca41162330c29ce4744f490a02767",
+  "dso": {
+   "path": "court/frc4/canddf59/candidate/libcrypto.so.3.stripped",
+   "sha256": "642d3e74955112149bf0a74eb6968a9f74106cf0242943c12133690e3098bb52",
+   "build_id": "d4d2ffc5e70e2ee0fc6e7f4123c5ef84c9eabf35"
+  },
+  "kernels": {
+   "mont_mul_fallible": "0x161200",
+   "mont_mul_ladder_into": "0x271470",
+   "mod_exp_core_consttime_staged": "0x273b40",
+   "wide_mul_x86": "0x2bc8b0",
+   "mont_reduce_into": "0x2bca40"
+  },
+  "counts": {
+   "NO_PATH": 167,
+   "UNRESOLVED": 60
+  },
+  "imported_symbol_count": 227,
+  "sites": [
+   {
+    "imported_symbol": "ASN1_STRING_get0_data",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ASN1_STRING_length",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ASN1_STRING_print",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ASN1_STRING_to_UTF8",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ASN1_STRING_type",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ASN1_TIME_print",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_clear_flags",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_ctrl",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_get_data",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_get_shutdown",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_meth_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_meth_new",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_meth_set_create",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_meth_set_ctrl",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_meth_set_destroy",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_meth_set_read",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_meth_set_write",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_new",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_new_mem_buf",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_printf",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_puts",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_s_file",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_s_mem",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_set_data",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_set_flags",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_set_init",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_set_shutdown",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BIO_up_ref",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BN_clear_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BN_num_bits",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "BN_print",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "CRYPTO_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "CRYPTO_malloc",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "DES_ecb_encrypt",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "DES_set_key_unchecked",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "DES_set_odd_parity",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ENGINE_by_id",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ENGINE_ctrl",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ENGINE_ctrl_cmd",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ENGINE_finish",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ENGINE_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ENGINE_get_first",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ENGINE_get_id",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ENGINE_get_next",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ENGINE_init",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ENGINE_load_private_key",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ENGINE_set_default",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ERR_clear_error",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ERR_error_string_n",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ERR_get_error",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ERR_peek_error",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "ERR_peek_last_error",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_DigestFinal_ex",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_DigestInit",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_DigestInit_ex",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_DigestUpdate",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_MD_CTX_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_MD_CTX_new",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_copy_parameters",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_get0_type_name",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_get1_RSA",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_get_bits",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_get_bn_param",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_get_group_name",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_get_id",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_PKEY_get_security_bits",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_get_digestbyname",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_sha1",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_sha256",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "EVP_sha512_256",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "GENERAL_NAMES_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "MD5_Final",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "MD5_Init",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "MD5_Update",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "OBJ_find_sigid_algs",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "OBJ_nid2sn",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "OBJ_obj2txt",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "OCSP_BASICRESP_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "OCSP_CERTID_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "OCSP_RESPONSE_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "OCSP_basic_verify",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "OCSP_cert_status_str",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "OCSP_cert_to_id",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "OCSP_check_validity",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "OCSP_crl_reason_str",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "OCSP_resp_find_status",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "OCSP_response_get1_basic",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "OCSP_response_status",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "OCSP_response_status_str",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "OPENSSL_init_ssl",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "OPENSSL_sk_num",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "OPENSSL_sk_pop",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "OPENSSL_sk_pop_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "OPENSSL_sk_value",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "OpenSSL_version",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "PEM_X509_INFO_read_bio",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "PEM_read_bio_PrivateKey",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "PEM_read_bio_X509",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "PEM_read_bio_X509_AUX",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "PEM_write_bio_X509",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "PKCS12_PBE_add",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "PKCS12_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "PKCS12_parse",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "RAND_bytes",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "RAND_status",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "RSA_flags",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "RSA_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "SSL_CIPHER_get_name",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_CTX_add_client_CA",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_CTX_check_private_key",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_CTX_ctrl",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_CTX_free",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_CTX_get_cert_store",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_CTX_new",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_CTX_sess_set_new_cb",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_CTX_set_alpn_protos",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_CTX_set_cert_store",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_CTX_set_cipher_list",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_CTX_set_ciphersuites",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_CTX_set_default_passwd_cb",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_CTX_set_default_passwd_cb_userdata",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_CTX_set_keylog_callback",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_CTX_set_msg_callback",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_CTX_set_options",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_CTX_set_post_handshake_auth",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_CTX_set_srp_password",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_CTX_set_srp_username",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_CTX_set_verify",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_CTX_use_PrivateKey",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_CTX_use_PrivateKey_file",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_CTX_use_certificate",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_CTX_use_certificate_chain_file",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_CTX_use_certificate_file",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_SESSION_free",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_alert_desc_string_long",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_connect",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_ctrl",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_free",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_get0_alpn_selected",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_get0_group_name",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_get0_verified_chain",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_get1_peer_certificate",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_get_certificate",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_get_current_cipher",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_get_error",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_get_ex_data",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_get_peer_cert_chain",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_get_peer_signature_type_nid",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_get_privatekey",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_get_shutdown",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_get_verify_result",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_get_version",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_new",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_pending",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_read",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_set0_rbio",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_set0_wbio",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_set_connect_state",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_set_ex_data",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_set_session",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_shutdown",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "SSL_write",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "TLS_client_method",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "TLS_method",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "UI_OpenSSL",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "UI_create_method",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "UI_destroy_method",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "UI_get0_user_data",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "UI_get_input_flags",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "UI_get_string_type",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "UI_method_get_closer",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "UI_method_get_opener",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "UI_method_get_reader",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "UI_method_get_writer",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "UI_method_set_closer",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "UI_method_set_opener",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "UI_method_set_reader",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "UI_method_set_writer",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "UI_set_result",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509V3_EXT_print",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_ALGOR_get0",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_EXTENSION_get_data",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_EXTENSION_get_object",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_INFO_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_LOOKUP_file",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_NAME_ENTRY_get_data",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_NAME_get_entry",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_NAME_get_index_by_NID",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_NAME_print_ex",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_PUBKEY_get0_param",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_STORE_add_cert",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_STORE_add_crl",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_STORE_add_lookup",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_STORE_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_STORE_load_file",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_STORE_load_path",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_STORE_set_flags",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_STORE_up_ref",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_check_issued",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_digest",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_free",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_get0_extensions",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_get0_notAfter",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_get0_notBefore",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_get0_pubkey",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_get0_signature",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_get_X509_PUBKEY",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_get_ext_d2i",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_get_issuer_name",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_get_pubkey",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_get_serialNumber",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_get_signature_nid",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_get_subject_name",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_get_version",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_load_crl_file",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "X509_verify_cert_error_string",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "d2i_OCSP_RESPONSE",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "d2i_PKCS12_bio",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "d2i_PrivateKey_bio",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "d2i_SSL_SESSION",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "d2i_X509_bio",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "i2a_ASN1_OBJECT",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "i2d_SSL_SESSION",
+    "callee": null,
+    "witness_level": "UNRESOLVED",
+    "depth": null,
+    "detail": "the symbol is not defined in this DSO"
+   },
+   {
+    "imported_symbol": "i2d_X509_PUBKEY",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   },
+   {
+    "imported_symbol": "i2t_ASN1_OBJECT",
+    "callee": null,
+    "witness_level": "NO_PATH",
+    "depth": null,
+    "detail": "no direct-call path to a kernel in this artefact"
+   }
+  ],
+  "witness_level": "LINKED",
+  "executed_witness": "ABSENT: no digest of the loaded binary that ran the consumer is recorded here. FRC-6 requires EXECUTED and this is not it.",
+  "method": "static direct-call reachability over objdump -d, symbols from nm",
+  "structural_finding": "A direct-call graph over the shipped DSO finds no path from any OpenSSH import to the five kernels.  That is not a claim of non-invocation: the EVP and provider layers dispatch through function pointers, which a direct-call graph does not follow.  FRC-6 therefore needs indirect-call resolution (points-to) or an executed-binary trace; a static direct-call witness cannot bind a protocol call site to a kernel."
+ },
+ "_meta": {
+  "tool": {
+   "path": "forensics/tools/frc_consumer.py",
+   "override": "DSO path and expected digest only"
+  },
+  "dso": {
+   "path": "court/frc4/canddf59/candidate/libcrypto.so.3.stripped",
+   "sha256": "642d3e74955112149bf0a74eb6968a9f74106cf0242943c12133690e3098bb52",
+   "build_id": "d4d2ffc5e70e2ee0fc6e7f4123c5ef84c9eabf35"
+  },
+  "tools": {
+   "objdump": "GNU objdump (GNU Binutils) 2.47",
+   "nm": "GNU nm (GNU Binutils) 2.47",
+   "readelf": "GNU readelf (GNU Binutils) 2.47",
+   "python": "3.14.10"
+  },
+  "limits": [
+   "libcrypto-only: a consumer symbol not defined in libcrypto is UNRESOLVED; curl has 60 such libssl symbols",
+   "direct-call graph only; indirect dispatch is not followed",
+   "executed witness ABSENT"
+  ]
+ }
+}

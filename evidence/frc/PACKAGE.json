@@ -20,6 +20,10 @@
    "sha256": "4288f9f46e820cdd7735c0b3cbbd962cadef7ccc3dc4f178cb74e38ccd511e86"
   },
   {
+   "path": "evidence/frc/CONSUMER-CLOSURE-REEVAL.md",
+   "sha256": "d517881be1c7cba072e8a18e8ffab4edcb2cf46f2f61f5d97e15056ffb098c26"
+  },
+  {
    "path": "evidence/frc/FRC10-EXTENTS.json",
    "sha256": "582a5dc32e98ddaf8a540145fdfca8358be3ff6a3cd05871663de46caa67e42d"
   },
@@ -46,6 +50,38 @@
   {
    "path": "evidence/frc/build_evidence.py",
    "sha256": "43ee1434a9631145293d5058c1fc3d968d00f7a7ab3af99b13cb935013d12547"
+  },
+  {
+   "path": "evidence/frc/closure-reeval/ABI-DIFF.json",
+   "sha256": "2a984df522c8853423b5fda042c4eaed5c2790902877a0eea93b5af6e0902407"
+  },
+  {
+   "path": "evidence/frc/closure-reeval/CALL-SITES-642d3e74.json",
+   "sha256": "dd685b3b44db60e289456441d42ab68e97a699dd076c3fe20d49e195c8a358e1"
+  },
+  {
+   "path": "evidence/frc/closure-reeval/CONSUMER-CLOSURE-NOTRUN.json",
+   "sha256": "73b622034f2ff52d5f6b9a0062c7c652970934b80cc852fc267266a8f08aad69"
+  },
+  {
+   "path": "evidence/frc/closure-reeval/WITNESSES-642d3e74.json",
+   "sha256": "749aa11d71b1e3a79b8335e7bfe24d99f077675a889f14028147eec64ef4851b"
+  },
+  {
+   "path": "evidence/frc/closure-reeval/abi_diff.py",
+   "sha256": "c908104f4dccc4ae82edb034f76d6e9bec47daef3bf67a1a633c49662c584a9a"
+  },
+  {
+   "path": "evidence/frc/closure-reeval/run_callsites.py",
+   "sha256": "d062086e865753f17c429a8b27c16b414e91ae2cf9518507980c09b747e4ddc2"
+  },
+  {
+   "path": "evidence/frc/closure-reeval/run_consumer.py",
+   "sha256": "ff178b70a06539513d7c6b60061f81c86799be72b318a5f460563009fcb6bd64"
+  },
+  {
+   "path": "evidence/frc/closure-reeval/sig_diff.py",
+   "sha256": "22876e5f9b8dd15e9b0660f064e7e7c1204e37da2cb9042b0c261ec9d1b00362"
   },
   {
    "path": "evidence/frc/p256-harnesses/01_mont_reduce_into.rs",
@@ -5240,6 +5276,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 1306,
- "root": "4030a210def7a0b12af3657faf66f282d1a44ee50269979300746e2dace70158"
+ "file_count": 1315,
+ "root": "4afb6689c497bb4d3f0da9c3f9c118c47e0ed8f1a2b81e388e988c846c7a37d2"
 }

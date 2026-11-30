@@ -1,0 +1,947 @@
+{
+ "counts": {
+  "blocked": 50,
+  "discharged": 0,
+  "excluded": 36,
+  "object": 13,
+  "source": 73,
+  "total": 86
+ },
+ "dso": {
+  "build_id": "d4d2ffc5e70e2ee0fc6e7f4123c5ef84c9eabf35",
+  "path": "court/frc4/canddf59/candidate/libcrypto.so.3.stripped",
+  "sha256": "642d3e74955112149bf0a74eb6968a9f74106cf0242943c12133690e3098bb52"
+ },
+ "expected_sha256": "642d3e74955112149bf0a74eb6968a9f74106cf0242943c12133690e3098bb52",
+ "indirect_calls": {
+  "note": "unresolved indirect call/jmp instructions are attributed to their enclosing function but cannot be resolved to a kernel target, so they are counted here and not listed as kernel sites",
+  "resolved_to_kernel": 0,
+  "total": 71114,
+  "unresolved": 71114
+ },
+ "indirect_resolved_to_kernel": [],
+ "inlined_helpers": [
+  "mont_n0",
+  "mul_add_carry",
+  "mont_mul_sos_into",
+  "mont_mul_cios_into",
+  "mont_mul_cios_fixed",
+  "mont_mul_cios_dispatch",
+  "mont_mul_fallible_with",
+  "redc_into"
+ ],
+ "kernels": {
+  "mod_exp_core_consttime_staged": {
+   "address": "0x273b40",
+   "name": "mod_exp_core_consttime_staged",
+   "present": true,
+   "size": "00000000000003a2",
+   "symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith29mod_exp_core_consttime_staged"
+  },
+  "mont_mul_fallible": {
+   "address": "0x161200",
+   "name": "mont_mul_fallible",
+   "present": true,
+   "size": "00000000000007ff",
+   "symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith17mont_mul_fallible"
+  },
+  "mont_mul_ladder_into": {
+   "address": "0x271470",
+   "name": "mont_mul_ladder_into",
+   "present": true,
+   "size": "0000000000002432",
+   "symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith20mont_mul_ladder_into"
+  },
+  "mont_reduce_into": {
+   "address": "0x2bca40",
+   "name": "mont_reduce_into",
+   "present": true,
+   "size": "000000000000043e",
+   "symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+  },
+  "wide_mul_x86": {
+   "address": "0x2bc8b0",
+   "name": "wide_mul_x86",
+   "present": true,
+   "size": "000000000000018c",
+   "symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25612wide_mul_x86"
+  }
+ },
+ "limits": [
+  "extent resolution is not refinement; this inventory names call sites, it proves nothing about the bytes",
+  "DISCHARGED is never assigned: FRC-1 and FRC-2 are PARTIAL, so a BLOCKED site is not a discharged precondition",
+  "an indirect call is resolved to a kernel only from the immediately preceding instruction's register load of that kernel's address; other indirect dispatch (PLT/GOT, trait-object vtables) is enumerated but unresolved",
+  "source test-only detection is conservative: a site is EXCLUDED only when positively inside `mod tests` / a `#[cfg(test)]` / `#[cfg(kani)]` item, so an unrecognised test site is BLOCKED, never falsely EXCLUDED",
+  "only this DSO digest and these five kernels (and their inlined helpers) are covered"
+ ],
+ "purpose": "mechanically derived call-site inventory for the cryptographic kernels, with each site DISCHARGED, EXCLUDED (written witness), or BLOCKED (named obligation). FRC-1 / FRC-2 are PARTIAL, so no site is DISCHARGED; a BLOCKED site is not a discharged precondition.",
+ "schema": "openssl-rs.frc5.call-sites/v1",
+ "sites": [
+  {
+   "callee": "mont_mul_fallible",
+   "caller": "BN_MONT_CTX_set",
+   "disposition": "BLOCKED",
+   "kind": "direct",
+   "location": "0x24e0e8",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_fallible` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "object",
+   "witness": null
+  },
+  {
+   "callee": "mont_mul_fallible",
+   "caller": "BN_mod_mul_montgomery",
+   "disposition": "BLOCKED",
+   "kind": "direct",
+   "location": "0x25453c",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_fallible` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "object",
+   "witness": null
+  },
+  {
+   "callee": "mont_mul_fallible",
+   "caller": "BN_to_montgomery",
+   "disposition": "BLOCKED",
+   "kind": "direct",
+   "location": "0x2591d3",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_fallible` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "object",
+   "witness": null
+  },
+  {
+   "callee": "mod_exp_core_consttime_staged",
+   "caller": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn4mont20bn_mod_exp_mont_impl",
+   "disposition": "BLOCKED",
+   "kind": "direct",
+   "location": "0x26a783",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mod_exp_core_consttime_staged` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "object",
+   "witness": null
+  },
+  {
+   "callee": "mont_mul_fallible",
+   "caller": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith15run_mont_ladder",
+   "disposition": "BLOCKED",
+   "kind": "direct",
+   "location": "0x26f55a",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_fallible` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "object",
+   "witness": null
+  },
+  {
+   "callee": "mont_mul_ladder_into",
+   "caller": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith15run_mont_ladder",
+   "disposition": "BLOCKED",
+   "kind": "direct",
+   "location": "0x26feb2",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_ladder_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "object",
+   "witness": null
+  },
+  {
+   "callee": "mont_mul_ladder_into",
+   "caller": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith15run_mont_ladder",
+   "disposition": "BLOCKED",
+   "kind": "direct",
+   "location": "0x27003d",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_ladder_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "object",
+   "witness": null
+  },
+  {
+   "callee": "mont_mul_ladder_into",
+   "caller": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith15run_mont_ladder",
+   "disposition": "BLOCKED",
+   "kind": "direct",
+   "location": "0x270228",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_ladder_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "object",
+   "witness": null
+  },
+  {
+   "callee": "mont_mul_ladder_into",
+   "caller": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith15run_mont_ladder",
+   "disposition": "BLOCKED",
+   "kind": "direct",
+   "location": "0x270397",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_ladder_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "object",
+   "witness": null
+  },
+  {
+   "callee": "mont_mul_fallible",
+   "caller": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith29mod_exp_core_consttime_staged",
+   "disposition": "BLOCKED",
+   "kind": "direct",
+   "location": "0x273d1b",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_fallible` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "object",
+   "witness": null
+  },
+  {
+   "callee": "mod_exp_core_consttime_staged",
+   "caller": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith42mod_exp_core_consttime_from_parts_prepared",
+   "disposition": "BLOCKED",
+   "kind": "direct",
+   "location": "0x2744e2",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mod_exp_core_consttime_staged` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "object",
+   "witness": null
+  },
+  {
+   "callee": "wide_mul_x86",
+   "caller": "_RNvXsg_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_4ArchINtB5_11FieldKernelNtB5_11FieldDomainE3mul",
+   "disposition": "BLOCKED",
+   "kind": "direct",
+   "location": "0x2eff34",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `wide_mul_x86` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "object",
+   "witness": null
+  },
+  {
+   "callee": "wide_mul_x86",
+   "caller": "_RNvXsg_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_4ArchINtB5_11FieldKernelNtB5_11FieldDomainE3sqr",
+   "disposition": "BLOCKED",
+   "kind": "direct",
+   "location": "0x2f05c4",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `wide_mul_x86` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "object",
+   "witness": null
+  },
+  {
+   "callee": "mul_add_carry",
+   "caller": "redc_into",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:1890",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mul_add_carry` are not discharged; the caller's Pre(c) => P is not established at this call site; `mul_add_carry` is inlined in the shipped DSO (no symbol), so FRC-4 source-to-binary correspondence is additionally unresolved",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mul_add_carry",
+   "caller": "mont_mul_sos_into",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:1947",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mul_add_carry` are not discharged; the caller's Pre(c) => P is not established at this call site; `mul_add_carry` is inlined in the shipped DSO (no symbol), so FRC-4 source-to-binary correspondence is additionally unresolved",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "redc_into",
+   "caller": "mont_mul_sos_into",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:1954",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `redc_into` are not discharged; the caller's Pre(c) => P is not established at this call site; `redc_into` is inlined in the shipped DSO (no symbol), so FRC-4 source-to-binary correspondence is additionally unresolved",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mul_add_carry",
+   "caller": "mont_mul_cios_into",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:1996",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mul_add_carry` are not discharged; the caller's Pre(c) => P is not established at this call site; `mul_add_carry` is inlined in the shipped DSO (no symbol), so FRC-4 source-to-binary correspondence is additionally unresolved",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mul_add_carry",
+   "caller": "mont_mul_cios_into",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:2007",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mul_add_carry` are not discharged; the caller's Pre(c) => P is not established at this call site; `mul_add_carry` is inlined in the shipped DSO (no symbol), so FRC-4 source-to-binary correspondence is additionally unresolved",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mul_add_carry",
+   "caller": "mont_mul_cios_into",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:2010",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mul_add_carry` are not discharged; the caller's Pre(c) => P is not established at this call site; `mul_add_carry` is inlined in the shipped DSO (no symbol), so FRC-4 source-to-binary correspondence is additionally unresolved",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mul_add_carry",
+   "caller": "mont_mul_cios_fixed",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:2091",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mul_add_carry` are not discharged; the caller's Pre(c) => P is not established at this call site; `mul_add_carry` is inlined in the shipped DSO (no symbol), so FRC-4 source-to-binary correspondence is additionally unresolved",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mul_add_carry",
+   "caller": "mont_mul_cios_fixed",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:2102",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mul_add_carry` are not discharged; the caller's Pre(c) => P is not established at this call site; `mul_add_carry` is inlined in the shipped DSO (no symbol), so FRC-4 source-to-binary correspondence is additionally unresolved",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mul_add_carry",
+   "caller": "mont_mul_cios_fixed",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:2105",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mul_add_carry` are not discharged; the caller's Pre(c) => P is not established at this call site; `mul_add_carry` is inlined in the shipped DSO (no symbol), so FRC-4 source-to-binary correspondence is additionally unresolved",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mont_mul_cios_into",
+   "caller": "mont_mul_cios_dispatch",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:2162",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_cios_into` are not discharged; the caller's Pre(c) => P is not established at this call site; `mont_mul_cios_into` is inlined in the shipped DSO (no symbol), so FRC-4 source-to-binary correspondence is additionally unresolved",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "redc_into",
+   "caller": "mont_sqr_into",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:2221",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `redc_into` are not discharged; the caller's Pre(c) => P is not established at this call site; `redc_into` is inlined in the shipped DSO (no symbol), so FRC-4 source-to-binary correspondence is additionally unresolved",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mont_mul_sos_into",
+   "caller": "mont_mul_ladder_into",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:2239",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_sos_into` are not discharged; the caller's Pre(c) => P is not established at this call site; `mont_mul_sos_into` is inlined in the shipped DSO (no symbol), so FRC-4 source-to-binary correspondence is additionally unresolved",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mont_mul_cios_dispatch",
+   "caller": "mont_mul_ladder_into",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:2240",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_cios_dispatch` are not discharged; the caller's Pre(c) => P is not established at this call site; `mont_mul_cios_dispatch` is inlined in the shipped DSO (no symbol), so FRC-4 source-to-binary correspondence is additionally unresolved",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mont_mul_sos_into",
+   "caller": "mont_mul_into",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:2256",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_sos_into` are not discharged; the caller's Pre(c) => P is not established at this call site; `mont_mul_sos_into` is inlined in the shipped DSO (no symbol), so FRC-4 source-to-binary correspondence is additionally unresolved",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mont_mul_fallible_with",
+   "caller": "mont_mul_fallible",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:2269",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_fallible_with` are not discharged; the caller's Pre(c) => P is not established at this call site; `mont_mul_fallible_with` is inlined in the shipped DSO (no symbol), so FRC-4 source-to-binary correspondence is additionally unresolved",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mont_mul_sos_into",
+   "caller": "mont_mul_fallible_with",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:2286",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_sos_into` are not discharged; the caller's Pre(c) => P is not established at this call site; `mont_mul_sos_into` is inlined in the shipped DSO (no symbol), so FRC-4 source-to-binary correspondence is additionally unresolved",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mont_mul_cios_into",
+   "caller": "mont_mul_fallible_with",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:2287",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_cios_into` are not discharged; the caller's Pre(c) => P is not established at this call site; `mont_mul_cios_into` is inlined in the shipped DSO (no symbol), so FRC-4 source-to-binary correspondence is additionally unresolved",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mod_exp_core_consttime_staged",
+   "caller": "mod_exp_core_consttime_width",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/arith.rs:2434",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mod_exp_core_consttime_staged`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mod_exp_core_consttime_staged",
+   "caller": "mod_exp_core_consttime_width_with",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/arith.rs:2455",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mod_exp_core_consttime_staged`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mod_exp_core_consttime_staged",
+   "caller": "mod_exp_core_consttime_from_parts_prepared",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:2522",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mod_exp_core_consttime_staged` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mont_n0",
+   "caller": "mod_exp_core_consttime_staged",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:2541",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_n0` are not discharged; the caller's Pre(c) => P is not established at this call site; `mont_n0` is inlined in the shipped DSO (no symbol), so FRC-4 source-to-binary correspondence is additionally unresolved",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mont_mul_fallible",
+   "caller": "mod_exp_core_consttime_staged",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:2552",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_fallible` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mod_exp_core_consttime_staged",
+   "caller": "mod_exp_core_consttime_policy",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:2647",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mod_exp_core_consttime_staged` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mont_mul_fallible",
+   "caller": "run_mont_ladder",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:2723",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_fallible` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mont_mul_ladder_into",
+   "caller": "run_mont_ladder",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:2760",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_ladder_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mont_mul_ladder_into",
+   "caller": "run_mont_ladder",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:2779",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_ladder_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mont_mul_ladder_into",
+   "caller": "run_mont_ladder_window",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:2854",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_ladder_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mont_mul_ladder_into",
+   "caller": "run_mont_ladder_window",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:2877",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_ladder_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mont_mul_ladder_into",
+   "caller": "run_mont_ladder_window",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:2891",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_ladder_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mont_mul_ladder_into",
+   "caller": "run_mont_ladder_window",
+   "disposition": "BLOCKED",
+   "location": "src/bn/arith.rs:2906",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_ladder_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mont_n0",
+   "caller": "pfp6_each_kernel_satisfies_the_congruence",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/arith.rs:5401",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_n0`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_mul_fallible",
+   "caller": "pfp6_each_kernel_satisfies_the_congruence",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/arith.rs:5405",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_mul_fallible`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_mul_fallible_with",
+   "caller": "pfp6_each_kernel_satisfies_the_congruence",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/arith.rs:5410",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_mul_fallible_with`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_n0",
+   "caller": "pfp6_cios_matches_the_reference",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/arith.rs:5438",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_n0`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_mul_fallible",
+   "caller": "pfp6_cios_matches_the_reference",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/arith.rs:5441",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_mul_fallible`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_mul_fallible_with",
+   "caller": "pfp6_cios_matches_the_reference",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/arith.rs:5445",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_mul_fallible_with`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_n0",
+   "caller": "pfp6_cios_matches_the_reference",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/arith.rs:5458",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_n0`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_mul_fallible",
+   "caller": "pfp6_cios_matches_the_reference",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/arith.rs:5463",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_mul_fallible`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_mul_fallible_with",
+   "caller": "pfp6_cios_matches_the_reference",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/arith.rs:5466",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_mul_fallible_with`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_n0",
+   "caller": "pfp6_dedicated_squaring_matches_the_reference",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/arith.rs:5486",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_n0`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_mul_fallible",
+   "caller": "pfp6_dedicated_squaring_matches_the_reference",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/arith.rs:5488",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_mul_fallible`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_n0",
+   "caller": "pfp6_dedicated_squaring_matches_the_reference",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/arith.rs:5501",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_n0`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_mul_fallible",
+   "caller": "pfp6_dedicated_squaring_matches_the_reference",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/arith.rs:5503",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_mul_fallible`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_n0",
+   "caller": "pfp6_geometry_fails_closed",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/arith.rs:5527",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_n0`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_mul_sos_into",
+   "caller": "pfp6_geometry_fails_closed",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/arith.rs:5532",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_mul_sos_into`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_mul_cios_into",
+   "caller": "pfp6_geometry_fails_closed",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/arith.rs:5541",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_mul_cios_into`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_mul_sos_into",
+   "caller": "pfp6_geometry_fails_closed",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/arith.rs:5554",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_mul_sos_into`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_mul_cios_into",
+   "caller": "pfp6_geometry_fails_closed",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/arith.rs:5563",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_mul_cios_into`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_mul_fallible_with",
+   "caller": "pfp6_geometry_fails_closed",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/arith.rs:5574",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_mul_fallible_with`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_mul_cios_into",
+   "caller": "pfp6_geometry_fails_closed",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/arith.rs:5578",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_mul_cios_into`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_mul_fallible_with",
+   "caller": "ma1_check_pair",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/arith.rs:5671",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_mul_fallible_with`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_mul_cios_dispatch",
+   "caller": "ma1_check_pair",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/arith.rs:5678",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_mul_cios_dispatch`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_n0",
+   "caller": "ma1_specialised_widths_match_the_generic_kernel",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/arith.rs:5699",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_n0`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_n0",
+   "caller": "ma1_unspecialised_widths_use_the_generic_kernel",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/arith.rs:5723",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_n0`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_n0",
+   "caller": "mont_n0_negates_the_inverse",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/arith.rs:5910",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_n0`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_mul_fallible_with",
+   "caller": "cios",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/carry_save.rs:257",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_mul_fallible_with`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_mul_fallible",
+   "caller": "run_width",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/carry_save.rs:341",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_mul_fallible`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_mul_fallible",
+   "caller": "the_fold_matches_the_generic_reduction_on_the_edge_classes",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/mersenne.rs:339",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_mul_fallible`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_mul_fallible",
+   "caller": "the_reduce_matches_the_generic_path_for_non_canonical_inputs",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/mersenne.rs:377",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_mul_fallible`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_mul_fallible",
+   "caller": "etp4_mont_mul_one_limb_exhaustive",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/mont.rs:2720",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_mul_fallible`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_mul_fallible",
+   "caller": "etp4_mont_mul_one_limb_boundary",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/mont.rs:2754",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_mul_fallible`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_mul_fallible",
+   "caller": "etp4_mont_mul_two_limb",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/mont.rs:2872",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_mul_fallible`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_mul_fallible",
+   "caller": "mont_set",
+   "disposition": "BLOCKED",
+   "location": "src/bn/mont.rs:327",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_fallible` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mont_mul_fallible",
+   "caller": "mont_reduce",
+   "disposition": "BLOCKED",
+   "location": "src/bn/mont.rs:838",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_fallible` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mont_mul_fallible",
+   "caller": "mont_reduce",
+   "disposition": "BLOCKED",
+   "location": "src/bn/mont.rs:952",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_fallible` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mont_mul_fallible",
+   "caller": "the_fold_matches_the_generic_reduction_on_the_edge_classes",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/solinas.rs:412",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_mul_fallible`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_mul_fallible",
+   "caller": "the_reduce_matches_the_generic_path_for_non_canonical_inputs",
+   "disposition": "EXCLUDED",
+   "location": "src/bn/solinas.rs:449",
+   "obligation": null,
+   "provenance": "source",
+   "test_only": true,
+   "witness": "test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` / inside a `mod tests` block and is not compiled into `artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside ReachableCallSites(`mont_mul_fallible`) and cannot violate the precondition in the shipped artefact"
+  },
+  {
+   "callee": "mont_reduce_into",
+   "caller": "mont_mul",
+   "disposition": "BLOCKED",
+   "location": "src/ec/p256.rs:799",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mont_reduce_into",
+   "caller": "from_limbs",
+   "disposition": "BLOCKED",
+   "location": "src/ec/p256.rs:811",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mont_reduce_into",
+   "caller": "to_limbs",
+   "disposition": "BLOCKED",
+   "location": "src/ec/p256.rs:817",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mont_reduce_into",
+   "caller": "sqr",
+   "disposition": "BLOCKED",
+   "location": "src/ec/p256.rs:830",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "mont_reduce_into",
+   "caller": "reduce",
+   "disposition": "BLOCKED",
+   "location": "src/ec/p256.rs:846",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  },
+  {
+   "callee": "wide_mul_x86",
+   "caller": "wide_mul_into",
+   "disposition": "BLOCKED",
+   "location": "src/ec/p256.rs:981",
+   "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `wide_mul_x86` are not discharged; the caller's Pre(c) => P is not established at this call site",
+   "provenance": "source",
+   "test_only": false,
+   "witness": null
+  }
+ ],
+ "tools": {
+  "nm": "GNU nm (GNU Binutils) 2.47",
+  "objdump": "GNU objdump (GNU Binutils) 2.47",
+  "python": "3.14.10",
+  "readelf": "GNU readelf (GNU Binutils) 2.47"
+ }
+}
