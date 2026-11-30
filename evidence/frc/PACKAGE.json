@@ -85,7 +85,7 @@
   },
   {
    "path": "evidence/frc3/ADJUDICATION-1d3aac93.md",
-   "sha256": "189e400143671cb146a583a56af3df31210646f09cda761f3d32871b968460dd"
+   "sha256": "f8d813ad0c064dd34be48cfca3847a24bb902f6637534c85690bcf307f91a564"
   },
   {
    "path": "evidence/frc3/ALLOC-FAILURE-DIFFERENTIAL.md",
@@ -117,7 +117,7 @@
   },
   {
    "path": "evidence/frc3/LEAKAGE-MODEL.md",
-   "sha256": "c34ff3ac290d7b671a6113ccd117b35c24816a9d7f192beea5dd0e32641d8ae3"
+   "sha256": "102df1b782f64dca2e65871a0bd374d0e4544a8146ca0b93fb26865f649a35c0"
   },
   {
    "path": "evidence/frc3/MECH01-DESIGN.md",
@@ -3552,6 +3552,18 @@
    "sha256": "213bd8424ac6be25716e6522081fd3f9a1f2a519031fec698a323422d88c1953"
   },
   {
+   "path": "evidence/frc3/fivelimb/authority-transcript.txt",
+   "sha256": "729492e082cb8e71cdea4873d2aaf5d395c34d17768b4a9f2d6af2a5664d6587"
+  },
+  {
+   "path": "evidence/frc3/fivelimb/probe.c",
+   "sha256": "058b5103ddb8b5353903e00fe59e4d56b4b94e81b967cec095fb635c4d8c9f62"
+  },
+  {
+   "path": "evidence/frc3/fivelimb/run.sh",
+   "sha256": "0e39ff3f7cd9526f6876e9990c7f65373a612e1d4fa89b42ba1a7aac00e2bcf4"
+  },
+  {
    "path": "evidence/frc3/raw/MANIFEST.json",
    "sha256": "b90c38447fa374dd5e81c1f77ccb062f6514cc8e588ea22e22da5717e0f07a05"
   },
@@ -3976,6 +3988,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 990,
- "root": "f96c69e971fecae3726dff250f150fb73fc0438b05237fe749776455bffb0bde"
+ "file_count": 993,
+ "root": "f919c9657eb758567a7b9b16747b46e36f4fd848ad1547cba9f7084dfb67564d"
 }

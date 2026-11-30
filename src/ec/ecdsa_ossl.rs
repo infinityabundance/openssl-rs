@@ -740,8 +740,10 @@ unsafe fn ecdsa_sign_setup(
          * checked: a four-limb `d >= n` is value-equivalent on both paths, because
          * the authority's Montgomery product reduces `d mod n` exactly as the
          * typed entry does (`LEAKAGE-MODEL.md` §3.7). A scalar that the typed entry
-         * cannot stage (negative, or five limbs) keeps the pre-change `BIGNUM`
-         * path end to end. Otherwise the generic sequence below runs unchanged. `k`
+         * cannot stage (negative, or five limbs) keeps the `BIGNUM` nonce path end
+         * to end; the signing arm then refuses a scalar wider than the order at the
+         * authority's coordinate (§3.11). Otherwise the generic sequence below runs
+         * unchanged. `k`
          * is wiped here instead of at the end of the caller, since it is no longer
          * needed once its inverse is typed.
          */
@@ -986,6 +988,11 @@ unsafe fn sign_sig_impl(
         }
 
         let i = BN_num_bits(order);
+        // The modulus' word count as the authority derives it: `BN_MONT_CTX_set`
+        // sets `ri = ceil(BN_num_bits(mod) / BN_BITS2) * BN_BITS2`, so
+        // `mont->N.top` is this many words for a normalised order. `i` is public
+        // curve geometry, not secret data.
+        let order_words = (i as usize).div_ceil(64);
         /*
          * Need to truncate digest if it is too long: first truncate whole bytes.
          */
@@ -1133,8 +1140,10 @@ unsafe fn sign_sig_impl(
                 // authority's Montgomery product does; a four-limb `d >= n`
                 // therefore produces the authority's value (LEAKAGE-MODEL.md
                 // §3.7), so there is no canonical-range predicate here. A
-                // negative or five-limb scalar is refused by `adopts_scalar` and
-                // stays on the generic sequence below.
+                // negative or wider-than-four-limb scalar is refused by
+                // `adopts_scalar` and stays on the generic sequence below, whose
+                // word-count check reproduces the authority's refusal of the
+                // five-limb class (LEAKAGE-MODEL.md §3.11).
                 None if crate::ec::p256::fixed_base::adopts_scalar(priv_key) => {
                     crate::ec::p256::fixed_base::try_sign_scalar(
                         group,
@@ -1170,12 +1179,14 @@ unsafe fn sign_sig_impl(
                     /*
                      * `None` is the generic-sequence fall-through. It is reached
                      * when the private scalar's shape was refused
-                     * (`adopts_scalar` false: negative or five limbs), or when a
-                     * typed entry declined an operand shape (`r`, `kinv` or `m`
-                     * outside the fixed width). In both cases a real `BIGNUM`
-                     * `ckinv` exists — the caller's in the `_ex` arm, or the
-                     * generic setup's — and the sequence below is exactly the
-                     * authority path.
+                     * (`adopts_scalar` false: negative or wider than the fixed
+                     * width), or when a typed entry declined an operand shape
+                     * (`r`, `kinv` or `m` outside the fixed width). In both cases a
+                     * real `BIGNUM` `ckinv` exists — the caller's in the `_ex` arm,
+                     * or the generic setup's — and the sequence below is exactly
+                     * the authority path, including the authority's own refusal of
+                     * a private scalar wider than the order (see the width check
+                     * before `BN_mod_mul_montgomery` below).
                      *
                      * The one `None` with a NULL `ckinv` would be a typed
                      * hand-off entry (`typed_setup` present) declining an operand
@@ -1199,9 +1210,48 @@ unsafe fn sign_sig_impl(
                      * see the module documentation. The fixed-pattern add writes `s` in place, so
                      * it is handed the same object as its first operand.
                      */
-                    if BN_to_montgomery(s, (*ret).r, (*group).mont_data, ctx) == 0
-                        || BN_mod_mul_montgomery(s, s, priv_key, (*group).mont_data, ctx) == 0
-                    {
+                    if BN_to_montgomery(s, (*ret).r, (*group).mont_data, ctx) == 0 {
+                        // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:362`, ERR_R_BN_LIB).
+                        raise_site(&err_sites::ECDSA_OSSL_362);
+                        return sign_sig_err(ret, ctx, m, kinv, ok);
+                    }
+                    /*
+                     * The authority's refusal of a private scalar wider than the
+                     * order, at its own coordinate.
+                     *
+                     * `bn_to_mont_fixed_top(s, ret->r, ...)` above leaves `s` at
+                     * the modulus' fixed word count `num`
+                     * (`bn_from_montgomery_word` sets `ret->top = nl`, and the
+                     * assembly arm sets `r->top = num`). The following
+                     * `bn_mul_mont_fixed_top(s, s, priv_key, ...)` returns 0
+                     * *before allocating* when `a->top + b->top > 2 * num`, which
+                     * with `a->top == num` is exactly `priv_key->top > num`
+                     * (`crypto/bn/bn_mont.c:56`). The authority reports it as
+                     * `ERR_R_BN_LIB` at `ecdsa_ossl.c:362`, after the key import
+                     * (which accepts it) and after the nonce setup on the
+                     * internally drawn arm.
+                     *
+                     * The crate's `BN_mod_mul_montgomery` normalises `s` on
+                     * write-back, so its `a` is not fixed-top and the product
+                     * bound cannot be recomputed there without reading a
+                     * nonce-derived length. The stored word count of the private
+                     * scalar is the same public-invalid representation class the
+                     * `adopts_scalar` shape test already branches on: no limb
+                     * value, no reduced magnitude and no nonce-derived length is
+                     * read, and every `d < order` has at most `num` words, so the
+                     * predicate is constant-false on the whole valid domain and
+                     * its taken arm is exactly the input class the authority
+                     * refuses (LEAKAGE-MODEL.md §3.11).
+                     */
+                    // SAFETY: `priv_key` is live; it came from
+                    // `EC_KEY_get0_private_key` above and this call does not mutate it.
+                    let private_words = (*priv_key).d.len();
+                    if private_words > order_words {
+                        // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:362`, ERR_R_BN_LIB).
+                        raise_site(&err_sites::ECDSA_OSSL_362);
+                        return sign_sig_err(ret, ctx, m, kinv, ok);
+                    }
+                    if BN_mod_mul_montgomery(s, s, priv_key, (*group).mont_data, ctx) == 0 {
                         // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:362`, ERR_R_BN_LIB).
                         raise_site(&err_sites::ECDSA_OSSL_362);
                         return sign_sig_err(ret, ctx, m, kinv, ok);
@@ -1543,7 +1593,9 @@ mod tests {
         BN_is_one, BN_is_word, BN_set_flags, BN_set_word, BN_FLG_CONSTTIME, BN_FLG_SECURE,
     };
     use crate::ec::curve::EC_GROUP_new_by_curve_name;
-    use crate::ec::ecdsa::{ECDSA_SIG_get0, ECDSA_SIG_set0, ECDSA_do_sign, ECDSA_sign_setup};
+    use crate::ec::ecdsa::{
+        ECDSA_SIG_get0, ECDSA_SIG_set0, ECDSA_do_sign, ECDSA_sign, ECDSA_sign_setup,
+    };
     use crate::ec::key::{
         EC_KEY_free, EC_KEY_generate_key, EC_KEY_get0_private_key, EC_KEY_new_by_curve_name,
         EC_KEY_set_private_key, EC_KEY_set_public_key,
@@ -2282,56 +2334,217 @@ mod tests {
         }
     }
 
-    /// A private scalar the typed signing entry cannot adopt (five limbs) must
-    /// keep the whole sign on the pre-change `BIGNUM` path: no typed inverse is
-    /// handed off, the generic sequence runs, and the sign still answers.
+    /// A private scalar **wider than the group order's word count** is refused at
+    /// the authority's own coordinate, and the observable outcome matches the
+    /// measured OpenSSL 3.6.4 transcript.
+    ///
+    /// `bn_mul_mont_fixed_top` returns 0 before allocating when
+    /// `a->top + b->top > 2 * num`; the preceding `bn_to_mont_fixed_top` leaves
+    /// `a = s` at the fixed word count `num`, so the condition is exactly
+    /// `priv_key->top > num` (`crypto/bn/bn_mont.c:56`). The authority reports it
+    /// as `ERR_R_BN_LIB` at `ecdsa_ossl.c:362`, after key import (which accepts
+    /// the scalar) and after nonce setup on the internally drawn arm.
+    ///
+    /// **Authority measurement** (`court/frc4/fivelimb/probe.c`, pinned
+    /// `openssl-3.6.4-production`): `d = 2n`, `2n + 1` and `2^256` (five limbs)
+    /// each give
+    /// - `EC_KEY_set_private_key` / `EC_KEY_set_public_key` return 1, no error;
+    /// - `ECDSA_do_sign_ex` and `ECDSA_do_sign` return NULL with **exactly one**
+    ///   queued record, code `0x08080003` (lib 16, reason 524291 = `ERR_R_BN_LIB`,
+    ///   file `../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c`, line 362, func
+    ///   `ossl_ecdsa_simple_sign_sig`);
+    /// - `ECDSA_sign` returns 0, writes `*siglen = 0`, and leaves every byte of
+    ///   the output buffer untouched;
+    /// - `in_r`, `in_kinv`, the stored private key and the public key are
+    ///   unchanged, and a repeated call fails identically (no cached state).
+    ///
+    /// The four-limb non-canonical cases (`n`, `n + 1`, `n + 2`, `2^256 - 1`),
+    /// which the authority *accepts*, remain asserted by
+    /// [`a_four_limb_private_scalar_at_or_above_the_order_takes_the_typed_arm`].
+    ///
+    /// *What makes this fail:* removing the word-count check makes the first
+    /// call sign (returns a signature, error queue empty); moving the check to
+    /// key import makes `EC_KEY_set_private_key` return 0; raising any site
+    /// other than `ECDSA_OSSL_362` changes the code/line; routing the refusal
+    /// through the typed entry changes `sign_count`; and any check that reads a
+    /// limb value rather than the stored word count is not the class measured
+    /// here.
     #[test]
-    fn a_non_adopted_private_scalar_falls_back_to_the_generic_sequence() {
+    fn a_private_scalar_wider_than_the_order_is_refused_at_the_authority_site() {
+        use crate::bn::arith::{BN_lshift, BN_lshift1};
+        use crate::runtime::err::{
+            ERR_clear_error, ERR_get_error, ERR_get_error_all, ERR_peek_error,
+        };
+
         let dgst = [0x5au8; 32];
-        // SAFETY: every object is created and released here.
+        // SAFETY: every object is created and released inside this test.
         unsafe {
-            let ec = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
-            assert!(!ec.is_null());
-            let group = EC_KEY_get0_group(ec);
-            assert!(!group.is_null());
-            let ctx = BN_CTX_new_ex(ptr::null_mut());
-            assert!(!ctx.is_null());
+            let order_owner = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
+            assert!(!order_owner.is_null());
+            let order = EC_GROUP_get0_order(EC_KEY_get0_group(order_owner));
+            assert!(!order.is_null());
 
-            // 40 bytes => five limbs, so the typed `import_scalar` refuses it.
-            let d = fixed_bn(&fixed_be(0x01, 40));
-            assert!(!d.is_null());
-            assert_eq!((*d).d.len(), 5, "the private scalar must have five limbs");
-            assert_eq!(EC_KEY_set_private_key(ec, d), 1);
+            // `2n` (five limbs) and `2^256` (five limbs): two values whose only
+            // shared property is the word count, so the test distinguishes the
+            // width class from a particular value.
+            let two_n = BN_dup(order);
+            let two_256 = BN_new();
+            assert!(!two_n.is_null() && !two_256.is_null());
+            assert_eq!(BN_lshift1(two_n, order), 1);
+            assert_eq!(BN_set_word(two_256, 1), 1);
+            assert_eq!(BN_lshift(two_256, two_256, 256), 1);
 
-            let public = EC_POINT_new(group);
-            assert!(!public.is_null());
-            assert_eq!(
-                EC_POINT_mul(group, public, d, ptr::null(), ptr::null(), ctx),
-                1
-            );
-            assert_eq!(EC_KEY_set_public_key(ec, public), 1);
-            EC_POINT_free(public);
+            for (label, d) in [("2n", two_n), ("2^256", two_256)] {
+                assert_eq!((*d).d.len(), 5, "{label}: five-limb input");
 
-            let typed_before = crate::ec::p256::fixed_base::probe::typed_kinv_count();
-            let before = crate::ec::p256::fixed_base::probe::sign_count();
-            let sig = ECDSA_do_sign(dgst.as_ptr(), dgst.len() as c_int, ec);
-            assert!(!sig.is_null(), "the pre-change path must still sign");
-            assert_eq!(
-                crate::ec::p256::fixed_base::probe::typed_kinv_count(),
-                typed_before,
-                "a non-adoptable private scalar must keep the hand-off on the BIGNUM path"
-            );
-            assert_eq!(
-                crate::ec::p256::fixed_base::probe::sign_count(),
-                before,
-                "the typed arm must not have run"
-            );
-            assert_eq!(BN_is_zero((*sig).s), 0, "s is non-zero");
+                let ec = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
+                assert!(!ec.is_null());
+                let group = EC_KEY_get0_group(ec);
+                let ctx = BN_CTX_new_ex(ptr::null_mut());
+                assert!(!group.is_null() && !ctx.is_null());
 
-            ECDSA_SIG_free(sig);
-            BN_free(d);
-            BN_CTX_free(ctx);
-            EC_KEY_free(ec);
+                // The probe's fixed nonce: k = 0x11..11, r = x(kG) mod n,
+                // kinv = k^-1 mod n.
+                let k_bytes = [0x11u8; 32];
+                let k = fixed_bn(&k_bytes);
+                let point = EC_POINT_new(group);
+                let r = BN_new();
+                let kinv = BN_new();
+                assert!(!k.is_null() && !point.is_null() && !r.is_null() && !kinv.is_null());
+                assert_eq!(
+                    EC_POINT_mul(group, point, k, ptr::null(), ptr::null(), ctx),
+                    1
+                );
+                assert_eq!(
+                    EC_POINT_get_affine_coordinates(group, point, r, ptr::null_mut(), ctx),
+                    1
+                );
+                assert_eq!(BN_nnmod(r, r, order, ctx), 1);
+                assert!(!BN_mod_inverse(kinv, k, order, ctx).is_null());
+
+                // Import accepts the scalar, exactly as the authority does.
+                ERR_clear_error();
+                assert_eq!(EC_KEY_set_private_key(ec, d), 1, "{label}: import accepted");
+                assert_eq!(ERR_peek_error(), 0, "{label}: import raises nothing");
+                let public = EC_POINT_new(group);
+                assert!(!public.is_null());
+                assert_eq!(
+                    EC_POINT_mul(group, public, d, ptr::null(), ptr::null(), ctx),
+                    1
+                );
+                assert_eq!(EC_KEY_set_public_key(ec, public), 1);
+                EC_POINT_free(public);
+
+                let priv_before = EC_KEY_get0_private_key(ec);
+                assert!(!priv_before.is_null());
+                let pub_before = EC_KEY_get0_public_key(ec);
+                let r_before = BN_dup(r);
+                let kinv_before = BN_dup(kinv);
+                assert!(!r_before.is_null() && !kinv_before.is_null());
+                let typed_before = crate::ec::p256::fixed_base::probe::typed_kinv_count();
+                let sign_before = crate::ec::p256::fixed_base::probe::sign_count();
+
+                // `ECDSA_do_sign_ex` with the caller's fixed (kinv, r): NULL and
+                // the authority's single record.
+                ERR_clear_error();
+                let sig = ECDSA_do_sign_ex(dgst.as_ptr(), dgst.len() as c_int, kinv, r, ec);
+                assert!(sig.is_null(), "{label}: do_sign_ex must refuse");
+                assert_eq!(
+                    ERR_peek_error(),
+                    0x0808_0003,
+                    "{label}: EC lib, ERR_R_BN_LIB"
+                );
+                let mut file: *const c_char = ptr::null();
+                let mut line: c_int = 0;
+                let mut func: *const c_char = ptr::null();
+                let mut data: *const c_char = ptr::null();
+                let mut flags: c_int = 0;
+                assert_eq!(
+                    ERR_get_error_all(
+                        &raw mut file,
+                        &raw mut line,
+                        &raw mut func,
+                        &raw mut data,
+                        &raw mut flags
+                    ),
+                    0x0808_0003
+                );
+                assert_eq!(line, 362, "{label}: ecdsa_ossl.c:362");
+                assert_eq!(
+                    core::ffi::CStr::from_ptr(file).to_bytes(),
+                    b"../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c",
+                    "{label}: the authority's own file"
+                );
+                assert_eq!(
+                    core::ffi::CStr::from_ptr(func).to_bytes(),
+                    b"ossl_ecdsa_simple_sign_sig",
+                    "{label}: the authority's own function"
+                );
+                assert_eq!(ERR_get_error(), 0, "{label}: exactly one record");
+
+                // Caller objects untouched: the signature object was never
+                // published and the inputs the caller still owns are unchanged.
+                assert_eq!(BN_ucmp(r, r_before), 0, "{label}: in_r unchanged");
+                assert_eq!(BN_ucmp(kinv, kinv_before), 0, "{label}: in_kinv unchanged");
+                assert!(EC_KEY_get0_private_key(ec) == priv_before);
+                assert!(EC_KEY_get0_public_key(ec) == pub_before);
+
+                // The internally drawn nonce arm fails the same way, after the
+                // same setup the authority performs.
+                ERR_clear_error();
+                let random_sig = ECDSA_do_sign(dgst.as_ptr(), dgst.len() as c_int, ec);
+                assert!(random_sig.is_null(), "{label}: do_sign must refuse");
+                assert_eq!(ERR_peek_error(), 0x0808_0003);
+                ERR_clear_error();
+
+                // `ECDSA_sign` answers 0, zeroes `*siglen`, and does not write
+                // the caller's output buffer.
+                let mut out = [0xa5u8; 144];
+                let mut outlen: c_uint = 0xdead_beef;
+                ERR_clear_error();
+                assert_eq!(
+                    ECDSA_sign(
+                        0,
+                        dgst.as_ptr(),
+                        dgst.len() as c_int,
+                        out.as_mut_ptr(),
+                        &raw mut outlen,
+                        ec
+                    ),
+                    0,
+                    "{label}: ECDSA_sign refuses"
+                );
+                assert_eq!(outlen, 0, "{label}: *siglen is zeroed");
+                assert!(out.iter().all(|&b| b == 0xa5), "{label}: output untouched");
+                assert_eq!(ERR_peek_error(), 0x0808_0003);
+                ERR_clear_error();
+
+                // The refusal is on the generic `BIGNUM` sequence, not the typed
+                // arm, and nothing about it is cached.
+                assert_eq!(
+                    crate::ec::p256::fixed_base::probe::typed_kinv_count(),
+                    typed_before,
+                    "{label}: no typed inverse hand-off"
+                );
+                assert_eq!(
+                    crate::ec::p256::fixed_base::probe::sign_count(),
+                    sign_before,
+                    "{label}: the typed arm must not have run"
+                );
+
+                BN_free(kinv_before);
+                BN_free(r_before);
+                BN_free(kinv);
+                BN_free(r);
+                BN_free(k);
+                EC_POINT_free(point);
+                BN_CTX_free(ctx);
+                EC_KEY_free(ec);
+            }
+
+            BN_free(two_n);
+            BN_free(two_256);
+            EC_KEY_free(order_owner);
         }
     }
 

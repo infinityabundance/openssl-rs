@@ -1,0 +1,176 @@
+# Authority transcript — five-limb private scalar refusal
+
+Instrument: court/frc4/fivelimb/probe.c (copy in this directory), linked against the
+pinned production prefix below; run inside docker/openssl-rs-court.sh on 2026-11-30.
+
+prefix libcrypto.so.3 sha256 611e511db4273c4b6b522031fd171efce71b80661bb8310c2a21dfd18ec0efd2 (7,295,816 B)
+prefix bin/openssl  sha256 8f7c39caae15077cf059461a267f9776d59d070a73794ed4cb6dc8219fc3e9a2
+probe source sha256 058b5103ddb8b5353903e00fe59e4d56b4b94e81b967cec095fb635c4d8c9f62
+probe binary sha256 7ed16619f0adbef7aabde163a347b0f17c36fa58fc2678a754dbdfa2f270c1dc
+compiler: gcc (Debian 12.2.0-14+deb12u1) 12.2.0
+
+Command (inside the court):
+  docker/openssl-rs-court.sh exec sh /work/court/frc4/fivelimb/run.sh
+
+Compiler deprecation warnings are omitted; the program output is verbatim.
+
+---------------------------------------------------------------------------
+
+OpenSSL authority: OpenSSL 3.6.4 25 Aug 2026
+order n limbs=4
+
+=== d = n - 1 (four-limb control) ===
+  d                            FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632550
+  bits=256 limbs=4  d>=n=0
+  EC_KEY_set_private_key => 1
+  import error queue (oldest first):
+    (empty)
+  import records=0, ERR_peek_error after drain=0x00000000
+  EC_KEY_set_public_key => 1
+  ECDSA_do_sign_ex => signature
+  do_sign_ex error queue (oldest first):
+    (empty)
+  do_sign_ex records=0, ERR_peek_error after drain=0x00000000
+  s                            0146910418B76C482597396315F4519221D52BCD44C996B9DE7BF80D605819AD
+  inputs untouched: in_r=1 in_kinv=1 priv_ptr=1 priv_hex=1 pub=1
+  ECDSA_do_sign => signature
+  do_sign error queue (oldest first):
+    (empty)
+  do_sign records=0, ERR_peek_error after drain=0x00000000
+  s                            0F6F4CFC2D5FFBF4E16BD2516B9FCBF72112ACDC931A67D2ED21B506C28445EE
+  ECDSA_sign => 1 outlen=0x48 buffer_all_0xa5=0
+  sign error queue (oldest first):
+    (empty)
+  sign records=0, ERR_peek_error after drain=0x00000000
+  repeat ECDSA_do_sign_ex => signature
+  repeat error queue (oldest first):
+    (empty)
+  repeat records=0, ERR_peek_error after drain=0x00000000
+
+=== d = n (four-limb non-canonical) ===
+  d                            FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
+  bits=256 limbs=4  d>=n=1
+  EC_KEY_set_private_key => 1
+  import error queue (oldest first):
+    (empty)
+  import records=0, ERR_peek_error after drain=0x00000000
+  EC_KEY_set_public_key => 1
+  ECDSA_do_sign_ex => signature
+  do_sign_ex error queue (oldest first):
+    (empty)
+  do_sign_ex records=0, ERR_peek_error after drain=0x00000000
+  s                            D2D2D2D200000000D2D2D2D2D2D2D2D29B910AAD2031919AAA9901554851A648
+  inputs untouched: in_r=1 in_kinv=1 priv_ptr=1 priv_hex=1 pub=1
+  ECDSA_do_sign => signature
+  do_sign error queue (oldest first):
+    (empty)
+  do_sign records=0, ERR_peek_error after drain=0x00000000
+  s                            BF8B0360C4120836D47BCB9A51B004246FA14828368EDD8BA1D9D597ABED8660
+  ECDSA_sign => 1 outlen=0x47 buffer_all_0xa5=0
+  sign error queue (oldest first):
+    (empty)
+  sign records=0, ERR_peek_error after drain=0x00000000
+  repeat ECDSA_do_sign_ex => signature
+  repeat error queue (oldest first):
+    (empty)
+  repeat records=0, ERR_peek_error after drain=0x00000000
+
+=== d = 2n (five limbs) ===
+  d                            01FFFFFFFE00000001FFFFFFFFFFFFFFFF79CDF55B4E2F3D09E7739585F8C64AA2
+  bits=257 limbs=5  d>=n=1
+  EC_KEY_set_private_key => 1
+  import error queue (oldest first):
+    (empty)
+  import records=0, ERR_peek_error after drain=0x00000000
+  EC_KEY_set_public_key => 1
+  ECDSA_do_sign_ex => NULL
+  do_sign_ex error queue (oldest first):
+    [0] code=0x08080003 lib=16 reason=524291 file=../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c line=362 func=ossl_ecdsa_simple_sign_sig data= flags=0x1
+  do_sign_ex records=1, ERR_peek_error after drain=0x00000000
+  inputs untouched: in_r=1 in_kinv=1 priv_ptr=1 priv_hex=1 pub=1
+  ECDSA_do_sign => NULL
+  do_sign error queue (oldest first):
+    [0] code=0x08080003 lib=16 reason=524291 file=../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c line=362 func=ossl_ecdsa_simple_sign_sig data= flags=0x1
+  do_sign records=1, ERR_peek_error after drain=0x00000000
+  ECDSA_sign => 0 outlen=0x0 buffer_all_0xa5=1
+  sign error queue (oldest first):
+    [0] code=0x08080003 lib=16 reason=524291 file=../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c line=362 func=ossl_ecdsa_simple_sign_sig data= flags=0x1
+  sign records=1, ERR_peek_error after drain=0x00000000
+  repeat ECDSA_do_sign_ex => NULL
+  repeat error queue (oldest first):
+    [0] code=0x08080003 lib=16 reason=524291 file=../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c line=362 func=ossl_ecdsa_simple_sign_sig data= flags=0x1
+  repeat records=1, ERR_peek_error after drain=0x00000000
+
+=== d = 2n + 1 (five limbs) ===
+  d                            01FFFFFFFE00000001FFFFFFFFFFFFFFFF79CDF55B4E2F3D09E7739585F8C64AA3
+  bits=257 limbs=5  d>=n=1
+  EC_KEY_set_private_key => 1
+  import error queue (oldest first):
+    (empty)
+  import records=0, ERR_peek_error after drain=0x00000000
+  EC_KEY_set_public_key => 1
+  ECDSA_do_sign_ex => NULL
+  do_sign_ex error queue (oldest first):
+    [0] code=0x08080003 lib=16 reason=524291 file=../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c line=362 func=ossl_ecdsa_simple_sign_sig data= flags=0x1
+  do_sign_ex records=1, ERR_peek_error after drain=0x00000000
+  inputs untouched: in_r=1 in_kinv=1 priv_ptr=1 priv_hex=1 pub=1
+  ECDSA_do_sign => NULL
+  do_sign error queue (oldest first):
+    [0] code=0x08080003 lib=16 reason=524291 file=../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c line=362 func=ossl_ecdsa_simple_sign_sig data= flags=0x1
+  do_sign records=1, ERR_peek_error after drain=0x00000000
+  ECDSA_sign => 0 outlen=0x0 buffer_all_0xa5=1
+  sign error queue (oldest first):
+    [0] code=0x08080003 lib=16 reason=524291 file=../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c line=362 func=ossl_ecdsa_simple_sign_sig data= flags=0x1
+  sign records=1, ERR_peek_error after drain=0x00000000
+  repeat ECDSA_do_sign_ex => NULL
+  repeat error queue (oldest first):
+    [0] code=0x08080003 lib=16 reason=524291 file=../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c line=362 func=ossl_ecdsa_simple_sign_sig data= flags=0x1
+  repeat records=1, ERR_peek_error after drain=0x00000000
+
+=== d = 2^256 (five limbs) ===
+  d                            010000000000000000000000000000000000000000000000000000000000000000
+  bits=257 limbs=5  d>=n=1
+  EC_KEY_set_private_key => 1
+  import error queue (oldest first):
+    (empty)
+  import records=0, ERR_peek_error after drain=0x00000000
+  EC_KEY_set_public_key => 1
+  ECDSA_do_sign_ex => NULL
+  do_sign_ex error queue (oldest first):
+    [0] code=0x08080003 lib=16 reason=524291 file=../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c line=362 func=ossl_ecdsa_simple_sign_sig data= flags=0x1
+  do_sign_ex records=1, ERR_peek_error after drain=0x00000000
+  inputs untouched: in_r=1 in_kinv=1 priv_ptr=1 priv_hex=1 pub=1
+  ECDSA_do_sign => NULL
+  do_sign error queue (oldest first):
+    [0] code=0x08080003 lib=16 reason=524291 file=../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c line=362 func=ossl_ecdsa_simple_sign_sig data= flags=0x1
+  do_sign records=1, ERR_peek_error after drain=0x00000000
+  ECDSA_sign => 0 outlen=0x0 buffer_all_0xa5=1
+  sign error queue (oldest first):
+    [0] code=0x08080003 lib=16 reason=524291 file=../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c line=362 func=ossl_ecdsa_simple_sign_sig data= flags=0x1
+  sign records=1, ERR_peek_error after drain=0x00000000
+  repeat ECDSA_do_sign_ex => NULL
+  repeat error queue (oldest first):
+    [0] code=0x08080003 lib=16 reason=524291 file=../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c line=362 func=ossl_ecdsa_simple_sign_sig data= flags=0x1
+  repeat records=1, ERR_peek_error after drain=0x00000000
+
+=== d = 2^320 (six limbs) ===
+  d                            0100000000000000000000000000000000000000000000000000000000000000000000000000000000
+  bits=321 limbs=6  d>=n=1
+  EC_KEY_set_private_key => 1
+  import error queue (oldest first):
+    (empty)
+  import records=0, ERR_peek_error after drain=0x00000000
+  EC_KEY_set_public_key => 1
+  ECDSA_do_sign_ex => NULL
+  do_sign_ex error queue (oldest first):
+    [0] code=0x08080003 lib=16 reason=524291 file=../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c line=362 func=ossl_ecdsa_simple_sign_sig data= flags=0x1
+  do_sign_ex records=1, ERR_peek_error after drain=0x00000000
+  inputs untouched: in_r=1 in_kinv=1 priv_ptr=1 priv_hex=1 pub=1
+  ECDSA_do_sign => NULL
+  do_sign error queue (oldest first):
+    [0] code=0x08080003 lib=16 reason=524291 file=../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c line=362 func=ossl_ecdsa_simple_sign_sig data= flags=0x1
+  do_sign records=1, ERR_peek_error after drain=0x00000000
+  ECDSA_sign => 0 outlen=0x0 buffer_all_0xa5=1
+  sign error queue (oldest first):
+    [0] code=0x08080003 lib=16 reason=524291 file=../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c line=362 func=ossl_ecdsa_simple_sign_sig data= flags=0x1
+  sign records=1, ERR_peek_error 

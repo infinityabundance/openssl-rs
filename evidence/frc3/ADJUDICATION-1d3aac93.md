@@ -2096,3 +2096,187 @@ required.
   `_arr` wrappers take an `int` array rather than a `BIGNUM` operand.
 - **Generation entry points** (`BN_generate_prime*`, `BN_X931_*`) take no
   caller-supplied value whose representation could be padded.
+
+---
+
+## 20. Post-fix — the five-limb private-scalar divergence is measured and resolved (2026-11-30)
+
+Appended after §19. Sections 1–19 are the historical record and are not edited;
+this section closes the compatibility residual §13.7 and §14.9 recorded as open
+and replaces the "open compatibility item" sentence at the end of
+`LEAKAGE-MODEL.md` §3.7 with the §3.11 record. Nothing here reopens the §13
+selection result or changes a verdict.
+
+### 20.1 Identity
+
+| | value |
+|---|---|
+| source | `staging` = `f770ea0b` plus the working-tree change: `src/ec/ecdsa_ossl.rs`, `src/ec/p256/fixed_base.rs`, `evidence/frc3/LEAKAGE-MODEL.md`, `evidence/frc3/fivelimb/` |
+| authority | `forensics/authorities/prefix/openssl-3.6.4-production`, `libcrypto.so.3` sha256 `611e511db4273c4b6b522031fd171efce71b80661bb8310c2a21dfd18ec0efd2`, 7,295,816 B; `OpenSSL 3.6.4 25 Aug 2026` |
+| probe | `court/frc4/fivelimb/probe.c`, sha256 `058b5103ddb8b5353903e00fe59e4d56b4b94e81b967cec095fb635c4d8c9f62`; binary sha256 `7ed16619f0adbef7aabde163a347b0f17c36fa58fc2678a754dbdfa2f270c1dc`; gcc 12.2.0; transcript `evidence/frc3/fivelimb/authority-transcript.txt` |
+| debug test binary | `target/debug/deps/openssl_rs-443788bf4e67085a`, sha256 `05cb8c5f9e78934380b3e37d6e453fc42e2e7fe7f8ede4862c43b92c33b49c37` (`CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_INCREMENTAL=0`) |
+| profile | debug test build in the running court (4 GiB cgroup cap, 4 GiB `RLIMIT_DATA`); host `available` 11 GiB before every heavy command; cgroup `memory.peak` 4,059,648,000 B, `memory.events` `oom`/`oom_kill` 0/0; no incident |
+
+### 20.2 The measured authority response
+
+`ECDSA_do_sign_ex` with the fixed nonce of `court/authority-dsign-measure`, a
+five-limb `d`, and a canonical public point. Full transcript in
+`evidence/frc3/fivelimb/authority-transcript.txt`.
+
+| `d` | words | import | `ECDSA_do_sign_ex` | `ECDSA_do_sign` | `ECDSA_sign` | records |
+|---|---:|---|---|---|---|---:|
+| `n - 1` | 4 | 1, no error | signature | signature | 1, DER written | 0 |
+| `n` | 4 | 1, no error | signature | signature | 1, DER written | 0 |
+| `2n` | 5 | 1, no error | **NULL** | **NULL** | 0, `*siglen = 0`, buffer untouched | 1 |
+| `2n + 1` | 5 | 1, no error | **NULL** | **NULL** | 0, `*siglen = 0`, buffer untouched | 1 |
+| `2^256` | 5 | 1, no error | **NULL** | **NULL** | 0, `*siglen = 0`, buffer untouched | 1 |
+| `2^320` | 6 | 1, no error | **NULL** | **NULL** | 0, `*siglen = 0`, buffer untouched | 1 |
+
+The one record, in queue order (there is exactly one, and the queue is empty
+after it is drained):
+
+```text
+code=0x08080003 lib=16 reason=524291
+file=../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c line=362
+func=ossl_ecdsa_simple_sign_sig
+```
+
+`524291 = 0x80003 = ERR_LIB_BN | ERR_RFLAG_COMMON`, i.e. `ERR_R_BN_LIB`, raised
+by the sign function at its Montgomery sequence — not at key import. `in_r`,
+`in_kinv`, `EC_KEY_get0_private_key` (pointer and value) and
+`EC_KEY_get0_public_key` are unchanged; a repeated call fails identically, so
+nothing is cached. The `flags`/`data` pair is error-state history (the authority's
+`err_clear(..., 0)` retains an allocated empty buffer if the slot had one), not a
+property of this raise.
+
+The cause is measured from the pinned source and matches the word-count result:
+`bn_to_mont_fixed_top` leaves `s` at the modulus' fixed word count `num`, and
+`bn_mul_mont_fixed_top` returns 0 before allocating when
+`a->top + b->top > 2 * num` (`crypto/bn/bn_mont.c:56`), i.e. `priv_key->top >
+num`. The condition is independent of `r`, the nonce and the scalar's magnitude
+within a width.
+
+### 20.3 What changed
+
+- `src/ec/ecdsa_ossl.rs`, generic sequence of `sign_sig_impl`: after the
+  successful `BN_to_montgomery(s, ret->r, ...)` and before
+  `BN_mod_mul_montgomery(s, s, priv_key, ...)`, the stored word count of the
+  private scalar is compared with `BN_num_bits(order).div_ceil(64)`; a wider
+  scalar raises `ECDSA_OSSL_362` and returns through `sign_sig_err`. This is the
+  authority's own record (lib 16, reason 524291, file, line 362, function) and
+  the authority's own failure point: import still accepts the scalar, and the
+  internally drawn arm still performs its setup before failing.
+- The check reads `(*priv_key).d.len()` only. It reads no limb value, no reduced
+  magnitude and no nonce-derived length; it is constant-false for every
+  `d < order`, so its only taken arm is the public-invalid representation class.
+  This is the same class as `adopts_scalar`'s `d.len() != LIMBS` test, not the
+  §2 length/limb-position channel. Analysis: `LEAKAGE-MODEL.md` §3.11.
+- Doc comments in `src/ec/ecdsa_ossl.rs` and `src/ec/p256/fixed_base.rs` that
+  said a five-limb `d` "stays generic" now say it stays generic and is refused
+  there at the authority's coordinate. No other production statement changed.
+- The old test `a_non_adopted_private_scalar_falls_back_to_the_generic_sequence`
+  asserted the pre-fix behaviour (a five-limb `d` signs). It is replaced by
+  `a_private_scalar_wider_than_the_order_is_refused_at_the_authority_site`.
+
+### 20.4 Tests and mutations
+
+New test, two five-limb values (`2n`, `2^256`), for each:
+
+1. `EC_KEY_set_private_key` and `EC_KEY_set_public_key` return 1 and raise
+   nothing (import unchanged; a check moved to import fails here).
+2. `ECDSA_do_sign_ex` and `ECDSA_do_sign` return NULL, `ERR_peek_error()` is
+   `0x08080003`, and `ERR_get_error_all` reports lib 16 / reason 524291 / line
+   362 / `ossl_ecdsa_simple_sign_sig` / the authority's file path; a second
+   `ERR_get_error()` is 0, so there is exactly one record.
+3. `in_r`, `in_kinv`, the stored private key (pointer and value) and the public
+   key are unchanged.
+4. `ECDSA_sign` returns 0, writes `*siglen = 0`, and leaves all 144 output bytes
+   at their sentinel value.
+5. `typed_kinv_count` and `sign_count` are unchanged, so the refusal is on the
+   generic `BIGNUM` sequence and not in the typed arm.
+
+The unchanged-domain halves are asserted by the existing tests, which pass in the
+same run: `a_four_limb_private_scalar_at_or_above_the_order_takes_the_typed_arm`
+(`n`, `n + 1`, `2^256 - 1` against the measured authority `s` values) and
+`the_typed_scalar_path_matches_the_generic_sequence_at_or_above_the_order`.
+
+**Mutations, measured, not asserted on paper.**
+
+| mutation | observed result |
+|---|---|
+| the width check is disabled (`if false && private_words > order_words`) | the new test fails at `2n: do_sign_ex must refuse` — the call signs, so the assertions are not vacuous |
+| the raise site is moved to `ECDSA_OSSL_366` (same lib/reason, line 366) | the new test fails at `2n: ecdsa_ossl.c:362` (`left: 366, right: 362`) — the line is asserted, not just the reason |
+| the comparison is `>=` instead of `>` | `ec::p384::tests::p384_ecdsa_sign_and_verify_take_the_fast_arm` and the P-521 counterpart fail: a valid key's scalar has exactly `order_words` words, so the boundary is `>` and not `>=` |
+| the check is moved to key import | the `EC_KEY_set_private_key == 1` assertion is where it would fail (the test asserts the authority's accepting import) |
+
+All three applied mutations were reverted; the tree under test is the unmutated
+one, and the gate below ran after the reverts.
+
+The four-limb non-canonical cases (`n`, `n + 1`, `n + 2`, `2^256 - 1`) are
+unchanged **by construction**: `adopts_scalar` admits a four-limb non-negative
+scalar, so it takes the typed arm and never reaches the generic-arm check. The
+existing `a_four_limb_private_scalar_at_or_above_the_order_takes_the_typed_arm`
+asserts the typed arm ran and reproduces the measured authority `s` values; its
+own documented mutations (feeding the unreduced `d`, or silently falling back to
+the generic path) remain the controls for that case. The `>=` mutation above
+shows the same boundary on a valid *generic-arm* key (P-384/P-521): a valid
+scalar has exactly `order_words` words, so the comparison must be `>`.
+
+### 20.5 Gate
+
+- `cargo fmt --all -- --check`: exit 0.
+- `cargo clippy --all-targets -- -D warnings`: exit 0
+  (`CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0`).
+- focused `cargo test --lib ec:: -- --test-threads=4`: **147 passed / 0 failed /
+  1 ignored** (the ignored test is pre-existing).
+- focused `cargo test --lib bn:: -- --test-threads=4`: **209 passed / 0 failed /
+  2 ignored**.
+- full `cargo test --lib -- --test-threads=4`: **2660 passed / 0 failed / 56
+  ignored** — the same floor as §19, one test replaced by one, none removed and
+  none newly ignored.
+
+**Allocation statement (the "cannot have moved" branch).** The check is a
+comparison of two `usize` values and adds no allocation on either path. On the
+refusal path it returns before `BN_mod_mul_montgomery`, which is exactly where
+the authority returns (before `BN_CTX_start` in `bn_mul_mont_fixed_top`); the
+only allocation that precedes it is `BN_to_montgomery`'s write into `s`, which
+the authority performs too and which occurs on the success path as well. No
+allocator seam, `unsafe` block count or `#[repr(C)]` layout changed, so no
+allocation site can have moved; the census and every-allocation-failure tests
+pass in the full suite above.
+
+### 20.6 Divergence entry
+
+The residual recorded at §13.7 ("A five-limb `d` (`2n`) stays on the generic
+sequence. The authority refuses it ... not repaired here"), at §14.9 ("A
+five-limb `d` stays on the generic sequence and the pre-existing authority
+divergence (§3.7) remains") and at the end of `LEAKAGE-MODEL.md` §3.7 is now
+**resolved**: the two, five- and six-limb classes are refused at the authority's
+semantic point with the authority's error record, and the four-limb class —
+canonical and non-canonical — is unchanged. The model's §3.7 sentence is marked
+superseded and §3.11 records the measurement, the branch classification and the
+residuals.
+
+### 20.7 Obligations not discharged
+
+- **The public BN surface is not fully matched.** `BN_mod_mul_montgomery` and
+  `BN_to_montgomery` still accept an operand wider than the modulus where the
+  authority returns 0. The signing entry now refuses, but a direct caller of
+  those BN entries observes a difference. Recorded, not repaired here.
+- **Caller-supplied `r`/`kinv` wider than the modulus are deliberately not
+  matched.** The authority refuses them at `:362`/`:375`; the crate's generic
+  sequence would still process them (code reading). Those operands are
+  nonce-derived, so reproducing the bound would branch on a nonce-derived length,
+  the channel `LEAKAGE-MODEL.md` §2/§3.10 prohibits. This is a recorded,
+  intentional compatibility consequence, not an omission.
+- **A fixed-top padded private scalar is not representable on the import path.**
+  The authority's `BN_dup` preserves a padded `top`; the crate's normalises, so a
+  caller-supplied fixed-top five-limb value whose magnitude fits would be
+  accepted by the crate and refused by the authority. The crate's public `BN_*`
+  surface does not construct that shape; recorded rather than repaired.
+- **No timing, cache, branch-predictor or constant-time claim.** The width check
+  is classified as a public-invalid representation predicate; this section
+  measures a compatibility outcome and reads source-level control flow, not a
+  compiled artefact's timing.
+- **No release-DSO rebuild and no SEAL evidence.** The subject is the debug test
+  binary named in §20.1, not a shipped DSO.

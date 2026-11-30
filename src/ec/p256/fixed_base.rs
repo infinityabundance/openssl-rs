@@ -872,7 +872,9 @@ pub(crate) unsafe fn try_inverse_order(
 /// `k⁻¹(m + r·(d mod n)) mod n` (see `evidence/frc3/LEAKAGE-MODEL.md` §3.7). A
 /// four-limb `d >= n` is therefore value-equivalent on both paths, so the old
 /// secret-dependent range check was removed. A five-limb `d` is outside the fixed
-/// width and stays generic.
+/// width and stays on the generic `BIGNUM` sequence, where the sign function
+/// reproduces the authority's own word-count refusal
+/// (`ecdsa_ossl.c:362`, `ERR_R_BN_LIB`); see §3.11.
 ///
 /// The only remaining observation is the shape (`neg`, `len`), which is a
 /// public-invalid-representation class and not a function of the scalar's
@@ -984,8 +986,10 @@ unsafe fn stage_limbs(bn: *const BigNum) -> Option<SecretLimbs4> {
 /// The reader refuses any operand whose representation is *not* the fixed width:
 /// `neg != 0` (public-invalid) or `d.len() != LIMBS` (a non-canonical width, or a
 /// scalar that never passed the fixed-width ingress). Those keep the caller on the
-/// generic `BIGNUM` sequence with its own semantics. It does **not** reduce modulo
-/// the order; canonicality is the caller's [`adopts_scalar`] decision.
+/// generic `BIGNUM` sequence, whose sign function refuses a scalar wider than the
+/// order at the authority's own coordinate (`ecdsa_ossl.c:362`; see
+/// `evidence/frc3/LEAKAGE-MODEL.md` §3.11). It does **not** reduce modulo the
+/// order; canonicality is the caller's [`adopts_scalar`] decision.
 ///
 /// # Safety
 ///

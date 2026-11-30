@@ -285,6 +285,10 @@ it; the crate's generic `BIGNUM` path currently succeeds. That is a
 **pre-existing** divergence, unrelated to the selection, and it is not repaired
 here. It is recorded as an open compatibility item, not a pass.
 
+> **Resolved (2026-11-30).** The paragraph above is the pre-fix record. The
+> authority's refusal and the crate's matching refusal are measured and
+> implemented in §3.11; the divergence is no longer open.
+
 ### 3.8 Caller-supplied representation metadata at an adoption boundary
 
 `EC_KEY_set_private_key(key, priv_key)` reads the caller's `BIGNUM` exactly once,
@@ -588,6 +592,125 @@ caller's `const BIGNUM` or reading uninitialised spare capacity
 (`MECH01-DESIGN.md` §6). The deterministic entry's crate-produced `kinv` was a
 different case (it failed §3.8 condition 1 outright) and is now eliminated
 (§3.9.2); this public fast path is unchanged.
+
+---
+
+### 3.11 A private scalar wider than the order is refused at the authority's own coordinate (2026-11-30)
+
+This subsection closes the compatibility residual §3.7 recorded and re-measures
+the authority rather than inferring from its source. It does **not** reopen the
+§3.7 selection result: the typed-vs-generic selection remains eliminated.
+
+**The measuring instrument.** `court/frc4/fivelimb/probe.c`, linked against the
+pinned production prefix `forensics/authorities/prefix/openssl-3.6.4-production`
+(OpenSSL 3.6.4, 25 Aug 2026). It supplies the same fixed nonce as
+`court/authority-dsign-measure` (`k = 0x11…11`, `r = x(kG) mod n`,
+`kinv = k⁻¹ mod n`, `m = 0x5a…5a`) and drains the error queue after every call
+with `ERR_get_error_all`.
+
+| `d` | words | `EC_KEY_set_private_key` | `ECDSA_do_sign_ex` / `ECDSA_do_sign` | records |
+|---|---:|---|---|---:|
+| `n - 1` | 4 | 1, no error | signature, no error | 0 |
+| `n` | 4 | 1, no error | signature, no error | 0 |
+| `2n` | 5 | 1, no error | **NULL** | 1 |
+| `2n + 1` | 5 | 1, no error | **NULL** | 1 |
+| `2^256` | 5 | 1, no error | **NULL** | 1 |
+| `2^320` | 6 | 1, no error | **NULL** | 1 |
+
+The single record is identical in every refused case and in queue order (there is
+only one):
+
+```text
+code=0x08080003 lib=16 reason=524291
+file=../../src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c line=362
+func=ossl_ecdsa_simple_sign_sig
+```
+
+`524291` is `ERR_R_BN_LIB` (`ERR_LIB_BN | ERR_RFLAG_COMMON`), and the record is
+the `ERR_raise(ERR_LIB_EC, ERR_R_BN_LIB)` at the authority's Montgomery sequence,
+not a key-import error. The queue is empty after the record is drained. On the
+same key, `ECDSA_sign` returns 0, writes `*siglen = 0`, and leaves every byte of
+the caller's output buffer untouched; `in_r`, `in_kinv`, the stored private key
+and the public key are unchanged; a repeated call fails identically, so no
+state is cached.
+
+**Why the authority refuses exactly this class.** `bn_to_mont_fixed_top(s,
+ret->r, …)` leaves `s` at the modulus' fixed word count `num`
+(`bn_from_montgomery_word` sets `ret->top = nl`;
+the assembly arm sets `r->top = num`). The following
+`bn_mul_mont_fixed_top(s, s, priv_key, …)` returns 0 **before allocating** when
+`a->top + b->top > 2 * num` (`crypto/bn/bn_mont.c:56`), which with
+`a->top == num` is exactly `priv_key->top > num`. The condition is therefore a
+function of the private scalar's word count, not of `r`, not of the nonce and
+not of the scalar's magnitude within a given width. Any word count above `num`
+refuses; every four-limb value, including the non-canonical `n … 2^256 - 1`, is
+accepted.
+
+**The crate.** `src/ec/ecdsa_ossl.rs`'s generic sequence now refuses on the same
+condition, at the same coordinate: after the successful
+`BN_to_montgomery(s, (*ret).r, …)` and before `BN_mod_mul_montgomery(s, s,
+priv_key, …)`, it reads `(*priv_key).d.len()` and, if it exceeds the order's
+word count `BN_num_bits(order).div_ceil(64)`, raises `ECDSA_OSSL_362` — the
+recorded authority site (lib 16, reason 524291, file, line 362, function) — and
+returns through `sign_sig_err`, exactly as the authority's `goto err` frees the
+`ECDSA_SIG` and returns NULL. `EC_KEY_set_private_key` still accepts the scalar
+and stores it with the authority's `BN_dup` shape, so import is unchanged.
+
+**Why the check is at the signing site and not inside
+`BN_mod_mul_montgomery`.** The crate's `BN_mod_mul_montgomery` writes back a
+normalised `BIGNUM`, so its first operand is not the authority's fixed-top `s`.
+Recomputing `a.top + b.top > 2 * num` from the crate's stored lengths would use
+a nonce-derived `r` length, and using significant lengths would miss the case
+where the authority's fixed `a.top = num` forces the sum over the bound. The
+private scalar's stored word count is the representation metadata the authority's
+single varying operand contributes, so the refusal is decided from it and the
+stored length is never derived from the nonce.
+
+**The branch is the public-invalid representation class, not a new
+secret-dependent branch.** `private_words > order_words` reads the stored limb
+count only. No limb value, reduced magnitude, index or nonce-derived length is
+read. Every `d < order` has at most `order_words` words, so the predicate is
+constant-false on the entire valid domain; the taken arm contains only scalars
+wider than the order, which are not valid P-256 order elements. This is the same
+class as `adopts_scalar`'s `d.len() != LIMBS` test (§3.7) and as §3.8's
+one-time representation observation, not the prohibited length/limb-position
+channel of §2. It also cannot reveal a *valid* scalar's word count: the width is
+fixed by the import path for every admitted P-256 key.
+
+**Domain preservation.** Every `d < n` takes the typed arm exactly as before and
+its value is unchanged; the four-limb non-canonical cases (`n`, `n + 1`, `n + 2`,
+`2^256 - 1`) still take the typed arm and still produce the authority values of
+§3.7, because the check is false for a four-limb scalar; a negative four-limb
+scalar is not refused by the width check and keeps its previous generic
+behaviour.
+
+**Allocation on the refusal path.** The authority allocates nothing inside the
+failing `bn_mul_mont_fixed_top` call: it returns at the word-count test before
+`BN_CTX_start`. The crate performs the same preceding step
+(`BN_to_montgomery` into `s`, whose storage the sequence already grows exactly as
+the authority's `bn_to_mont_fixed_top` does) and then returns at the width test
+before `BN_mod_mul_montgomery` reaches any allocation. On the internally drawn
+arm the nonce setup has already run, as it has on the authority, so the refusal
+path does not move an allocator seam.
+
+**Residual, recorded rather than hidden.** (a) The public
+`BN_mod_mul_montgomery` / `BN_to_montgomery` entries still accept an operand
+wider than the modulus where the authority returns 0; only the signing entry
+reproduces the bound. This is a BN-surface compatibility residual, not reachable
+through the signing path fixed here. (b) A caller-supplied `r` or `kinv` wider
+than the modulus still follows the crate's generic sequence (code reading, not
+measured) where the authority refuses (at `:362` for `r`, at `:375` for
+`kinv`); those operands are nonce-derived, so reproducing their word-count bound
+would branch on a nonce-derived length — the §2 channel §3.10 already records as
+prohibited — and is therefore deliberately not reproduced, not overlooked. (c) A caller-supplied `BIGNUM` whose stored width exceeds the
+order but whose *value* fits (a fixed-top padded value) is normalised by the
+import path's `BN_dup`, so the crate stores its value word count and does not
+refuse it, whereas the authority's `BN_dup` preserves the padded top and would.
+The crate's public `BN_*` surface does not construct that shape (only the
+crate-internal fixed-width four-limb storage does), so it is recorded rather
+than repaired. (d) No constant-time, cache, branch-predictor or timing claim is
+made; this section is a compatibility and control-flow classification, not a
+timing measurement.
 
 ---
 
