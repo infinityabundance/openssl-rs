@@ -476,7 +476,9 @@ pub unsafe extern "C" fn BN_div(
             let y = unsafe { as_ref(b) };
             parts_borrowed(y)
         };
-        if bd.is_empty() {
+        if limbs::is_zero(bd) {
+            // Value-based, so a fixed-width operand holding zero (`[0, 0, 0, 0]`)
+            // is the same division-by-zero the normalised empty magnitude is.
             // SAFETY: the site is a compile-time constant.
             unsafe { raise_site(&BN_DIV_217) };
             return 0;
@@ -562,9 +564,10 @@ pub unsafe extern "C" fn BN_nnmod(
             unsafe { raise_site(&BN_MOD_22) };
             return 0;
         }
-        if md.is_empty() {
+        if limbs::is_zero(md) {
             // The authority reaches this through `BN_mod` -> `BN_div`, so the
-            // coordinate is `BN_div`'s, not a `BN_nnmod` one.
+            // coordinate is `BN_div`'s, not a `BN_nnmod` one. Value-based for the
+            // same reason as `BN_div`.
             // SAFETY: the site is a compile-time constant.
             unsafe { raise_site(&BN_DIV_217) };
             return 0;
@@ -1277,7 +1280,11 @@ pub unsafe extern "C" fn BN_mask_bits(a: *mut BigNum, n: c_int) -> c_int {
         // value does not have is *reported* rather than accepted as a no-op. The check
         // also bounds the mask below: without it a huge `n` would try to allocate
         // `n / 64` limbs.
-        if (n as usize) / 64 >= dst.d.len() {
+        //
+        // Compare against the value's own limb count, not the stored width: a
+        // fixed-width magnitude with a leading zero limb has the same top limb as
+        // its normalised form, so the answer must not depend on how it is stored.
+        if (n as usize) / 64 >= limbs::significant_len(&dst.d) {
             return 0;
         }
         // A mask of `2^n - 1`.
@@ -1550,7 +1557,9 @@ pub(crate) mod ladder_probe {
 /// `None` for a zero modulus; the caller reports that at the coordinate the
 /// authority's own ladder would.
 pub(crate) fn mod_exp_core(ad: &[Limb], pd: &[Limb], md: &[Limb]) -> Option<Vec<Limb>> {
-    if md.is_empty() {
+    // A zero modulus is zero whatever width stores it; a fixed-width `[0, 0, 0, 0]`
+    // is the same failure the empty magnitude is, not a modulus of one.
+    if limbs::significant_len(md) == 0 {
         return None;
     }
     #[cfg(test)]
@@ -1559,7 +1568,9 @@ pub(crate) fn mod_exp_core(ad: &[Limb], pd: &[Limb], md: &[Limb]) -> Option<Vec<
     // one — the authority states this rule explicitly, and the naive loop gets the
     // `|m| == 1` case wrong by answering one.
     if limbs::bit_len(pd) == 0 {
-        return Some(if md.len() == 1 && md[0] == 1 {
+        // `|m| == 1` is a value test: a fixed-width modulus stores `[1, 0, 0, 0]`
+        // and is still one, so `x**0 mod 1` is zero there too.
+        return Some(if limbs::is_word(md, 1) {
             Vec::new()
         } else {
             crate::bn::alloc::try_zeroed(1, 1u64)?
@@ -2369,7 +2380,7 @@ enum LadderGeometry {
 }
 
 fn ladder_geometry(pd: &[Limb], md: &[Limb], declared_limbs: usize) -> Option<LadderGeometry> {
-    if md.is_empty() {
+    if limbs::significant_len(md) == 0 {
         return None;
     }
     // `x mod 1` is zero for every exponent, and Montgomery form needs an odd
@@ -2616,7 +2627,7 @@ pub(crate) fn mod_exp_core_consttime_policy(
     // The same degenerate-modulus answers as `ladder_geometry`, whose comments
     // give the reasons: `x mod 1` is zero, and an even modulus has no
     // Montgomery form.
-    if md.is_empty() {
+    if limbs::significant_len(md) == 0 {
         return None;
     }
     if md.len() == 1 && md[0] == 1 {
@@ -3036,8 +3047,8 @@ pub unsafe extern "C" fn BN_mod_sqrt(
         // before it does any work, with `p == 2` the single even value it handles; the
         // rejection is observable, so it is reproduced rather than folded into the
         // general non-residue answer.
-        if pd.is_empty() || limbs::is_even(&pd) || (pd.len() == 1 && pd[0] == 1) {
-            if pd.len() == 1 && pd[0] == 2 {
+        if limbs::significant_len(&pd) == 0 || limbs::is_even(&pd) || limbs::is_word(&pd, 1) {
+            if limbs::is_word(&pd, 2) {
                 // The only even prime: the root is `a`'s low bit.
                 // SAFETY: `inp` is null-or-live per this function's `# Safety`
                 // section; the shared reads above have ended.
@@ -3358,7 +3369,9 @@ mod tests {
 
     use super::*;
     use crate::bn::bignum::{
-        BN_bin2bn, BN_copy, BN_free, BN_get_word, BN_new, BN_set_flags, BN_set_word,
+        try_new_owned_fixed_top, BN_abs_is_word, BN_bin2bn, BN_bn2binpad, BN_bn2dec, BN_bn2hex,
+        BN_bn2mpi, BN_copy, BN_free, BN_get_word, BN_is_bit_set, BN_is_negative, BN_is_odd,
+        BN_is_one, BN_is_word, BN_is_zero, BN_new, BN_num_bits, BN_set_flags, BN_set_word,
     };
 
     /// A `BIGNUM` holding a machine word.
@@ -3557,6 +3570,321 @@ mod tests {
                 ] {
                     BN_free(p);
                 }
+            }
+        }
+    }
+
+    /// Free a `BN_bn2hex`/`BN_bn2dec` string and return it as a `String`.
+    fn take_cstring(p: *mut core::ffi::c_char) -> String {
+        // SAFETY: `p` is a live NUL-terminated block from `CRYPTO_malloc`, owned by
+        // this call.
+        unsafe {
+            if p.is_null() {
+                return "<null>".to_string();
+            }
+            let s = std::ffi::CStr::from_ptr(p).to_string_lossy().into_owned();
+            crate::runtime::mem::CRYPTO_free(p.cast(), core::ptr::null(), 0);
+            s
+        }
+    }
+
+    fn hex_of_bn(x: *const BigNum) -> String {
+        // SAFETY: `x` is live for this call in every caller below.
+        take_cstring(unsafe { BN_bn2hex(x) })
+    }
+
+    fn bytes_hex(v: &[u8]) -> String {
+        v.iter().map(|b| format!("{b:02x}")).collect()
+    }
+
+    /// The public `BN_*` observations of one operand. Every entry is a function of
+    /// the operand's **value**, so two representations of the same value must
+    /// produce identical transcripts.
+    ///
+    /// # Safety
+    ///
+    /// `x` is null or a live `BIGNUM`; the caller owns it and keeps it live.
+    unsafe fn public_observations(x: *const BigNum) -> Vec<(String, String)> {
+        let mut out: Vec<(String, String)> = Vec::new();
+        // SAFETY: `x` is live for the call, per this function's contract; every
+        // object allocated below is freed before the iteration ends.
+        unsafe {
+            let null_out: *mut BigNum = core::ptr::null_mut();
+            out.push(("is_zero".into(), BN_is_zero(x).to_string()));
+            out.push(("is_one".into(), BN_is_one(x).to_string()));
+            out.push(("is_word(5)".into(), BN_is_word(x, 5).to_string()));
+            out.push(("is_word(0)".into(), BN_is_word(x, 0).to_string()));
+            out.push(("abs_is_word(5)".into(), BN_abs_is_word(x, 5).to_string()));
+            out.push(("is_odd".into(), BN_is_odd(x).to_string()));
+            out.push(("is_negative".into(), BN_is_negative(x).to_string()));
+            out.push(("is_bit_set(3)".into(), BN_is_bit_set(x, 3).to_string()));
+            out.push(("num_bits".into(), BN_num_bits(x).to_string()));
+            out.push(("bn2hex".into(), hex_of_bn(x)));
+            out.push(("bn2dec".into(), take_cstring(BN_bn2dec(x))));
+
+            let mut buf = [0u8; 32];
+            let rc = BN_bn2binpad(x, buf.as_mut_ptr(), 32);
+            out.push(("bn2binpad32".into(), format!("{rc}:{}", bytes_hex(&buf))));
+
+            let need = BN_bn2mpi(x, core::ptr::null_mut());
+            let mut mpi = vec![0u8; need.max(0) as usize];
+            let wrote = BN_bn2mpi(x, mpi.as_mut_ptr());
+            out.push(("bn2mpi".into(), format!("{wrote}:{}", bytes_hex(&mpi))));
+
+            for shift in [1, 3, 65] {
+                let r = BN_new();
+                let rc = BN_lshift(r, x, shift);
+                out.push((format!("lshift({shift})"), format!("{rc}:{}", hex_of_bn(r))));
+                BN_free(r);
+                let r = BN_new();
+                let rc = BN_rshift(r, x, shift);
+                out.push((format!("rshift({shift})"), format!("{rc}:{}", hex_of_bn(r))));
+                BN_free(r);
+            }
+
+            for w in [7u64, 0] {
+                let c = copy_of(x);
+                let rc = BN_add_word(c, w);
+                out.push((format!("add_word({w})"), format!("{rc}:{}", hex_of_bn(c))));
+                BN_free(c);
+                let c = copy_of(x);
+                let rc = BN_sub_word(c, w);
+                out.push((format!("sub_word({w})"), format!("{rc}:{}", hex_of_bn(c))));
+                BN_free(c);
+                let c = copy_of(x);
+                let rc = BN_mul_word(c, w);
+                out.push((format!("mul_word({w})"), format!("{rc}:{}", hex_of_bn(c))));
+                BN_free(c);
+                let c = copy_of(x);
+                let rc = BN_div_word(c, w);
+                out.push((format!("div_word({w})"), format!("{rc}:{}", hex_of_bn(c))));
+                BN_free(c);
+                out.push((format!("mod_word({w})"), BN_mod_word(x, w).to_string()));
+            }
+
+            // A fixed public second operand for the binary operations.
+            let y = new_owned(vec![3, 4], 0);
+            let r = BN_new();
+            let rc = BN_add(r, x, y);
+            out.push(("add".into(), format!("{rc}:{}", hex_of_bn(r))));
+            BN_free(r);
+            let r = BN_new();
+            let rc = BN_sub(r, x, y);
+            out.push(("sub".into(), format!("{rc}:{}", hex_of_bn(r))));
+            BN_free(r);
+            let r = BN_new();
+            let rc = BN_mul(r, x, y, core::ptr::null_mut());
+            out.push(("mul".into(), format!("{rc}:{}", hex_of_bn(r))));
+            BN_free(r);
+            let r = BN_new();
+            let rc = BN_sqr(r, x, core::ptr::null_mut());
+            out.push(("sqr".into(), format!("{rc}:{}", hex_of_bn(r))));
+            BN_free(r);
+            out.push(("cmp(y)".into(), BN_cmp(x, y).to_string()));
+            out.push(("ucmp(y)".into(), BN_ucmp(x, y).to_string()));
+            let r = BN_new();
+            let rc = BN_gcd(r, x, y, core::ptr::null_mut());
+            out.push(("gcd(y)".into(), format!("{rc}:{}", hex_of_bn(r))));
+            BN_free(r);
+            out.push(("inverse_mod(y)".into(), {
+                let inv = BN_mod_inverse(null_out, x, y, core::ptr::null_mut());
+                if inv.is_null() {
+                    "<null>".to_string()
+                } else {
+                    let s = hex_of_bn(inv);
+                    BN_free(inv);
+                    s
+                }
+            }));
+            BN_free(y);
+
+            // `x` in the divisor/modulus role — the leading-zero-top-limb cases.
+            let dividend = new_owned(
+                vec![
+                    0x0123_4567_89ab_cdef,
+                    0xfedc_ba98_7654_3210,
+                    0x1111_2222_3333_4444,
+                    0x5555_6666_7777_8888,
+                ],
+                0,
+            );
+            let small_a = new_owned(vec![7], 0);
+            let small_b = new_owned(vec![9], 0);
+            let exp3 = new_owned(vec![3], 0);
+            let exp0 = new_owned(vec![], 0);
+
+            for (name, divisor) in [("div", dividend), ("div_small", small_a)] {
+                let q = BN_new();
+                let rr = BN_new();
+                let rc = BN_div(q, rr, divisor, x, core::ptr::null_mut());
+                out.push((
+                    name.into(),
+                    format!("{rc}:q={}:r={}", hex_of_bn(q), hex_of_bn(rr)),
+                ));
+                BN_free(q);
+                BN_free(rr);
+            }
+            {
+                let r = BN_new();
+                let rc = BN_nnmod(r, dividend, x, core::ptr::null_mut());
+                out.push(("nnmod".into(), format!("{rc}:{}", hex_of_bn(r))));
+                BN_free(r);
+            }
+            {
+                // The negative-dividend arm adds the modulus back; it must use the
+                // modulus' value too.
+                let neg = new_owned(vec![7], 1);
+                let r = BN_new();
+                let rc = BN_nnmod(r, neg, x, core::ptr::null_mut());
+                out.push(("nnmod_neg".into(), format!("{rc}:{}", hex_of_bn(r))));
+                BN_free(r);
+                BN_free(neg);
+            }
+            {
+                let r = BN_new();
+                let rc = BN_mod_add(r, small_a, small_b, x, core::ptr::null_mut());
+                out.push(("mod_add".into(), format!("{rc}:{}", hex_of_bn(r))));
+                BN_free(r);
+            }
+            {
+                let r = BN_new();
+                let rc = BN_mod_sub(r, small_a, small_b, x, core::ptr::null_mut());
+                out.push(("mod_sub".into(), format!("{rc}:{}", hex_of_bn(r))));
+                BN_free(r);
+            }
+            {
+                let r = BN_new();
+                let rc = BN_mod_mul(r, small_a, small_b, x, core::ptr::null_mut());
+                out.push(("mod_mul".into(), format!("{rc}:{}", hex_of_bn(r))));
+                BN_free(r);
+            }
+            {
+                let r = BN_new();
+                let rc = BN_mod_sqr(r, small_a, x, core::ptr::null_mut());
+                out.push(("mod_sqr".into(), format!("{rc}:{}", hex_of_bn(r))));
+                BN_free(r);
+            }
+            for (name, e) in [("mod_exp(3)", exp3), ("mod_exp(0)", exp0)] {
+                let r = BN_new();
+                let rc = BN_mod_exp(r, small_a, e, x, core::ptr::null_mut());
+                out.push((name.into(), format!("{rc}:{}", hex_of_bn(r))));
+                BN_free(r);
+            }
+            {
+                let r = BN_new();
+                let rc = BN_mod_lshift1(r, small_a, x, core::ptr::null_mut());
+                out.push(("mod_lshift1".into(), format!("{rc}:{}", hex_of_bn(r))));
+                BN_free(r);
+            }
+            // The `_quick` variants are documented only for `a, b < m`, so a zero
+            // or one modulus has no admissible nonzero operand and they are
+            // exercised only where the precondition can hold, with operands below
+            // `m`.
+            let two = new_owned(vec![2], 0);
+            if BN_cmp(x, two) > 0 {
+                let qa = new_owned(vec![1], 0);
+                let qb = new_owned(vec![2], 0);
+                let r = BN_new();
+                let rc = BN_mod_add_quick(r, qa, qb, x);
+                out.push(("mod_add_quick".into(), format!("{rc}:{}", hex_of_bn(r))));
+                BN_free(r);
+                let r = BN_new();
+                let rc = BN_mod_sub_quick(r, qa, qb, x);
+                out.push(("mod_sub_quick".into(), format!("{rc}:{}", hex_of_bn(r))));
+                BN_free(r);
+                let r = BN_new();
+                let rc = BN_mod_lshift1_quick(r, qa, x);
+                out.push(("mod_lshift1_quick".into(), format!("{rc}:{}", hex_of_bn(r))));
+                BN_free(r);
+                BN_free(qa);
+                BN_free(qb);
+            }
+            BN_free(two);
+            for n in [0, 3, 64] {
+                let c = copy_of(x);
+                let rc = BN_mask_bits(c, n);
+                out.push((format!("mask_bits({n})"), format!("{rc}:{}", hex_of_bn(c))));
+                BN_free(c);
+            }
+            out.push(("mod_inverse(x)".into(), {
+                let inv = BN_mod_inverse(null_out, small_a, x, core::ptr::null_mut());
+                if inv.is_null() {
+                    "<null>".to_string()
+                } else {
+                    let s = hex_of_bn(inv);
+                    BN_free(inv);
+                    s
+                }
+            }));
+
+            // `BN_mod_sqrt` only for a known-small prime modulus: a composite `p`
+            // whose Euler criterion happens to be one would drive its
+            // non-residue search unbounded, which is a property of that test
+            // oracle and not of the operand representation.
+            let is_five = BN_is_word(x, 5) != 0;
+            let is_seven = BN_is_word(x, 7) != 0;
+            if is_five || is_seven {
+                let root = BN_mod_sqrt(null_out, small_b, x, core::ptr::null_mut());
+                out.push(("mod_sqrt".into(), {
+                    if root.is_null() {
+                        "<null>".to_string()
+                    } else {
+                        let s = hex_of_bn(root);
+                        BN_free(root);
+                        s
+                    }
+                }));
+            }
+
+            for p in [dividend, small_a, small_b, exp3, exp0] {
+                BN_free(p);
+            }
+        }
+        out
+    }
+
+    /// Enumerate every public `BN_*` operation above on a normalised value and on
+    /// the same value padded to four limbs, and require identical answers.
+    ///
+    /// Mutation guarded: the entries `div`/`div_small`/`nnmod`/`mod_add`/
+    /// `mod_sub`/`mod_mul`/`mod_sqr`/`mod_exp` and `mask_bits` are exactly the
+    /// operations that disagreed before the value-based repair. Reverting
+    /// `divide_fallible`'s `significant_len(b)` (or `BN_mask_bits`'s
+    /// `significant_len(&dst.d)`) to the stored length makes this test fail on a
+    /// value whose top limb is zero; the divisor case was demonstrated during the
+    /// change by reverting that one expression and observing the shift-overflow
+    /// panic.
+    #[test]
+    fn fixed_width_operands_agree_with_normalised_across_the_public_surface() {
+        let values: &[Vec<Limb>] = &[
+            Vec::new(),
+            vec![5],
+            vec![u64::MAX],
+            vec![5, 7],
+            vec![5, 7, 9],
+            vec![7],
+        ];
+        for v in values {
+            // SAFETY: both objects are live, owned by this iteration, and freed at
+            // its end.
+            unsafe {
+                let normal = new_owned(v.clone(), 0);
+                let Some(fixed) = try_new_owned_fixed_top(v.clone(), 0, 4) else {
+                    unreachable!("a four-limb fixed-width allocation succeeds")
+                };
+                let want = public_observations(normal);
+                let got = public_observations(fixed);
+                assert_eq!(
+                    want.len(),
+                    got.len(),
+                    "the two transcripts observed the same operations"
+                );
+                for ((name, a), (_, b)) in want.iter().zip(got.iter()) {
+                    assert_eq!(a, b, "value {v:?} operation {name}");
+                    println!("value={v:?} op={name} -> {a}");
+                }
+                BN_free(normal);
+                BN_free(fixed);
             }
         }
     }

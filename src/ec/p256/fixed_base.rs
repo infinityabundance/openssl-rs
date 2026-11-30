@@ -58,7 +58,7 @@ use std::sync::OnceLock;
 use crate::bn::bignum::BigNum;
 use crate::bn::ctx::BnCtx;
 use crate::ec::smpl::{
-    declassify_coordinate, ec_method_field_is_plain, ossl_ec_GFp_simple_ladder_step,
+    declassify_coordinate_fixed, ec_method_field_is_plain, ossl_ec_GFp_simple_ladder_step,
     store_coordinate,
 };
 use crate::ec::{EcGroup, EcLadderFn, EcPoint};
@@ -1636,7 +1636,9 @@ pub(crate) unsafe fn try_sign_scalar_typed(
 ///
 /// Both entries above reach it with every operand in the fixed-width domain, so
 /// the arithmetic is the same whether `k⁻¹` arrived as a `BIGNUM` or directly as
-/// a [`P256Scalar`]. The final write is the only declassification.
+/// a [`P256Scalar`]. The final write is the only declassification, and it is
+/// published at the engine's public four-limb width: no value-derived length is
+/// installed while `s` is still a pending output (MECH-01, `s` context).
 ///
 /// # Safety
 ///
@@ -1659,7 +1661,7 @@ unsafe fn sign_adopted(
         u.mul(kinv_s, &mut out);
         let canonical = out.to_canonical();
 
-        if !declassify_coordinate(s_out, &canonical) {
+        if !declassify_coordinate_fixed(s_out, &canonical) {
             return Some(0);
         }
         #[cfg(test)]

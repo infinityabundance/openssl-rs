@@ -2696,6 +2696,55 @@ pub(crate) unsafe fn declassify_coordinate(dst: *mut BigNum, src: &Canonical4) -
     unsafe { store_coordinate(dst, src.as_limbs()) }
 }
 
+/// Store `src` at its own (public) width **without** trimming leading zero
+/// limbs, and without installing a value-derived `Vec::len`.
+///
+/// This is the fixed-width publication used for the signature components `r`
+/// and `s`. The engine produces each at a fixed four-limb width; writing all
+/// four limbs makes the installed length the public constant `4` rather than the
+/// position of the value's highest non-zero limb. A caller therefore cannot
+/// observe the pending output's top-limb position between this write and the
+/// ABI return, which is the MECH-01 length this was introduced to remove.
+///
+/// The value is still written into `[0, src.len())` first, so no limb of a
+/// previous value survives in the live region, and `bn.neg` is cleared. A value
+/// with leading zero limbs is the same magnitude the normalised form has; since
+/// the public arithmetic and encoders compare the value (see
+/// `AGENTS.md` §17 and `LEAKAGE-MODEL.md` §5.4), the representation is
+/// observationally invisible through them.
+///
+/// # Safety
+///
+/// `dst` is null or a live, uniquely-owned `BIGNUM` coordinate.
+pub(crate) unsafe fn store_coordinate_fixed(dst: *mut BigNum, src: &[limbs::Limb]) -> bool {
+    // SAFETY: the caller guarantees `dst` is null or a live, uniquely-owned
+    // `BIGNUM`; this is the only borrow of it in this call.
+    let Some(bn) = (unsafe { as_mut(dst) }) else {
+        return false;
+    };
+    if bn.d.capacity() < src.len() && !limbs::reserve_cleansed(&mut bn.d, src.len()) {
+        return false;
+    }
+    bn.d.clear();
+    // Capacity is at least `src.len()` here, so this cannot allocate. No limb is
+    // inspected: the installed length is the public `src.len()`.
+    bn.d.extend_from_slice(src);
+    bn.neg = 0;
+    true
+}
+
+/// The fixed-width counterpart of [`declassify_coordinate`]: keep the engine's
+/// four-limb width on the published value instead of trimming it.
+///
+/// # Safety
+///
+/// `dst` is null or a live, uniquely-owned `BIGNUM` coordinate.
+pub(crate) unsafe fn declassify_coordinate_fixed(dst: *mut BigNum, src: &Canonical4) -> bool {
+    // SAFETY: the caller's contract is exactly `store_coordinate_fixed`'s; `src`
+    // is a live engine value and is only read.
+    unsafe { store_coordinate_fixed(dst, src.as_limbs()) }
+}
+
 /// `int ossl_ec_GFp_simple_ladder_post(const EC_GROUP *group, EC_POINT *r, EC_POINT *s,
 /// EC_POINT *p, BN_CTX *ctx)` — `crypto/ec/ecp_smpl.c:1648-1720`.
 ///
@@ -2840,6 +2889,39 @@ mod tests {
                 before,
                 "the owned BN_value_one must be released with the key's point"
             );
+        }
+    }
+
+    /// The fixed-width publication installs the source's **public** width, not
+    /// the position of its highest non-zero limb, and the value is unchanged.
+    ///
+    /// Mutation guarded: replacing `store_coordinate_fixed` with the trimming
+    /// `store_coordinate` on the same four-limb source stores length 1 for the
+    /// value 1 — exactly the MECH-01 pre-publication length this boundary exists
+    /// to remove.
+    #[test]
+    fn fixed_width_publication_keeps_the_width_and_the_value() {
+        use crate::bn::bignum::{BN_bn2binpad, BN_is_one, BN_is_zero, BN_num_bits};
+
+        // SAFETY: `dst` is created and released here.
+        unsafe {
+            let dst = BN_new();
+            assert!(!dst.is_null());
+            assert!(store_coordinate_fixed(dst, &[1, 0, 0, 0]));
+            assert_eq!((*dst).d.len(), 4, "the public four-limb width is stored");
+            assert_eq!(BN_is_one(dst), 1, "the value is still one");
+            assert_eq!(BN_num_bits(dst), 1, "the bit length is still one");
+            let mut buf = [0u8; 4];
+            assert_eq!(BN_bn2binpad(dst, buf.as_mut_ptr(), 4), 4);
+            assert_eq!(buf, [0, 0, 0, 1], "the encoded value is still one");
+            BN_free(dst);
+
+            let zero = BN_new();
+            assert!(!zero.is_null());
+            assert!(store_coordinate_fixed(zero, &[0, 0, 0, 0]));
+            assert_eq!((*zero).d.len(), 4);
+            assert_eq!(BN_is_zero(zero), 1);
+            BN_free(zero);
         }
     }
 

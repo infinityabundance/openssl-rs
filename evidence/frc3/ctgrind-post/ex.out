@@ -1,0 +1,6 @@
+
+running 1 test
+test ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_ex_taints_nonce_inverse ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2710 filtered out; finished in 9.42s
+

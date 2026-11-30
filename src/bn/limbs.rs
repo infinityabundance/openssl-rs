@@ -387,6 +387,21 @@ pub(crate) fn cmp(a: &[Limb], b: &[Limb]) -> core::cmp::Ordering {
     Ordering::Equal
 }
 
+/// The number of limbs from the least significant up to and including the
+/// highest non-zero limb; `0` for an all-zero value.
+///
+/// This is the *value's* length. A normalised magnitude stores exactly this many
+/// limbs (`v.len()`), but a fixed-width magnitude keeps leading zero limbs, so a
+/// consumer that needs the mathematical length — a divisor's top limb for the D1
+/// shift, a modulus' width — must use this rather than `v.len()`.
+pub(crate) fn significant_len(v: &[Limb]) -> usize {
+    let mut len = v.len();
+    while len > 0 && v[len - 1] == 0 {
+        len -= 1;
+    }
+    len
+}
+
 /// The number of significant bits, or `0` for zero.
 pub(crate) fn bit_len(v: &[Limb]) -> usize {
     match v.iter().rposition(|&l| l != 0) {
@@ -813,7 +828,9 @@ pub(crate) fn rem(a: &[Limb], m: &[Limb]) -> Vec<Limb> {
 /// field reduction made. The loop is the same one [`div_rem_fallible`] runs; only
 /// the quotient write is omitted.
 pub(crate) fn rem_fallible(a: &[Limb], m: &[Limb]) -> Option<Vec<Limb>> {
-    if m.len() == 1 {
+    // The single-limb fast path must ask the value, not the stored width: a
+    // fixed-width modulus stores `[d, 0, 0, 0]` and is still a one-limb value.
+    if significant_len(m) == 1 {
         let (q, r) = div_rem_small_fallible(a, m[0])?;
         // The quotient has no reader here and derives from the (possibly secret)
         // dividend. Adopting it immediately makes its release cleanse the block;
@@ -851,20 +868,40 @@ pub(crate) fn div_rem_fallible(a: &[Limb], b: &[Limb]) -> Option<(Vec<Limb>, Vec
 /// allocated nor written, so a call costs two scratch allocations instead of three
 /// and the caller that discards the quotient stops paying for it (T29).
 fn divide_fallible(a: &[Limb], b: &[Limb], want_quotient: bool) -> Option<(Vec<Limb>, Vec<Limb>)> {
-    assert!(!b.is_empty(), "division by zero");
+    // The divisor's *value* length, not its stored length. A fixed-width operand
+    // carries leading zero limbs (`[5, 0, 0, 0]` for `5`); using `b.len()` would
+    // make `shift` 64 (an overflowing left shift) and could underflow `a.len()-n`.
+    // `b[..blen]` is the same mathematical divisor without mutating the caller's
+    // object, and for a normalised operand `blen == b.len()`, so every allocation
+    // and every loop bound is unchanged on the normal path.
+    let blen = significant_len(b);
+    if blen == 0 {
+        // A zero divisor is division by zero. Answer the ordinary failure value
+        // instead of letting a shift or a division panic; callers translate it to
+        // the authority's failure answer.
+        return None;
+    }
     if cmp(a, b) == core::cmp::Ordering::Less {
         let r = crate::bn::alloc::try_clone_slice(a)?;
         return Some((Vec::new(), r));
     }
+    let b = &b[..blen];
     if b.len() == 1 {
         let (q, r) = div_rem_small_fallible(a, b[0])?;
         let r = from_u64_fallible(r)?;
-        return Some((if want_quotient { q } else { Vec::new() }, r));
+        if want_quotient {
+            return Some((q, r));
+        }
+        // The quotient has no reader and derives from the (possibly secret)
+        // dividend, so its release cleanses the block, exactly as `rem_fallible`'s
+        // one-limb path does.
+        drop(SecretLimbs::from_vec(q));
+        return Some((Vec::new(), r));
     }
 
     // D1: normalise so the divisor's top limb has its high bit set. `shift` is the
     // leading-zero count of one limb, so it is at most 63 and a shift never needs a
-    // whole-limb move.
+    // whole-limb move. `b[blen-1]` is non-zero by construction.
     let shift = b[b.len() - 1].leading_zeros() as usize;
     // The divisor is either a shifted copy or the caller's own slice: when the top
     // limb is already normalised (`shift == 0`, which is the case for every NIST
@@ -1080,11 +1117,14 @@ pub(crate) fn mod_inverse(a: &[Limb], m: &[Limb]) -> Option<Vec<Limb>> {
     // There is no inverse modulo zero, and the question cannot be expressed as a
     // remainder: `rem` would assert. Answering `None` here rather than letting the
     // assertion fire is what keeps a misuse of the public entry point a reported
-    // failure instead of a panic crossing the ABI boundary.
-    if m.is_empty() {
+    // failure instead of a panic crossing the ABI boundary. Value-based, so a
+    // fixed-width zero (`[0, 0, 0, 0]`) is refused like the empty magnitude.
+    if significant_len(m) == 0 {
         return None;
     }
-    if m.len() == 1 && m[0] == 1 {
+    // `|m| == 1` is a value test: every residue is zero there. A fixed-width
+    // modulus stores `[1, 0, 0, 0]`, which is the same modulus.
+    if is_word(m, 1) {
         return Some(Vec::new());
     }
     let a = rem(a, m);
@@ -1499,6 +1539,18 @@ mod tests {
         assert!(mul(&Vec::new(), &[7]).is_empty());
     }
 
+    /// `significant_len` answers the value's limb count regardless of stored
+    /// width, which is the property every value-based division consumer relies on.
+    #[test]
+    fn significant_len_ignores_leading_zero_limbs() {
+        assert_eq!(significant_len(&[]), 0);
+        assert_eq!(significant_len(&[0, 0, 0, 0]), 0);
+        assert_eq!(significant_len(&[5]), 1);
+        assert_eq!(significant_len(&[5, 0, 0, 0]), 1);
+        assert_eq!(significant_len(&[0, 7, 0, 0]), 2);
+        assert_eq!(significant_len(&[1, 2, 3, 0]), 3);
+    }
+
     #[test]
     fn div_rem_satisfies_its_definition_on_awkward_shapes() {
         // q*b + r == a with r < b, over operands that exercise the D3 estimate and
@@ -1527,6 +1579,81 @@ mod tests {
         let (q, r) = div_rem(&from_hex("1000000000000000000000000"), &from_hex("1000"));
         assert_eq!(to_hex(&q), "1000000000000000000000");
         assert!(r.is_empty());
+    }
+
+    /// Division uses the divisor's **value**, not the width its storage carries.
+    ///
+    /// The mutation this guards is `let blen = significant_len(b)` in
+    /// [`divide_fallible`] reverting to `b.len()` (and `b[..blen]` to `b`): a
+    /// divisor padded with leading zero limbs then makes the D1 shift 64 and
+    /// overflows the left shift, and `a.len().checked_sub(n)` can underflow. It
+    /// was demonstrated by reverting that one expression and watching this test
+    /// panic with `attempt to shift left with overflow`.
+    #[test]
+    fn division_uses_the_divisor_value_not_its_stored_width() {
+        let cases = [
+            ("123456789abcdef0fedcba9876543210", "5"),
+            ("ffffffffffffffffffffffffffffffff", "10000000000000000"),
+            ("5", "5"),
+            ("6", "5"),
+            (
+                "123456789abcdef0fedcba9876543210",
+                "123456789abcdef0fedcba987654321",
+            ),
+        ];
+        let width = 6;
+        for (a, b) in cases {
+            let (av, bv) = (from_hex(a), from_hex(b));
+            let mut padded_b = bv.clone();
+            padded_b.resize(width, 0);
+            let mut padded_a = av.clone();
+            padded_a.resize(av.len() + 2, 0);
+
+            let Some(normal) = div_rem_fallible(&av, &bv) else {
+                unreachable!("a small allocation succeeds")
+            };
+            let Some(fixed) = div_rem_fallible(&av, &padded_b) else {
+                unreachable!("a small allocation succeeds")
+            };
+            assert_eq!(to_hex(&normal.0), to_hex(&fixed.0), "quotient for {a}/{b}");
+            assert_eq!(to_hex(&normal.1), to_hex(&fixed.1), "remainder for {a}/{b}");
+
+            // A padded dividend must not change the answer either.
+            let Some(both) = div_rem_fallible(&padded_a, &padded_b) else {
+                unreachable!("a small allocation succeeds")
+            };
+            assert_eq!(
+                to_hex(&normal.0),
+                to_hex(&both.0),
+                "padded dividend q for {a}/{b}"
+            );
+            assert_eq!(
+                to_hex(&normal.1),
+                to_hex(&both.1),
+                "padded dividend r for {a}/{b}"
+            );
+
+            let Some(normal_r) = rem_fallible(&av, &bv) else {
+                unreachable!("a small allocation succeeds")
+            };
+            let Some(fixed_r) = rem_fallible(&av, &padded_b) else {
+                unreachable!("a small allocation succeeds")
+            };
+            assert_eq!(to_hex(&normal_r), to_hex(&fixed_r), "rem for {a}/{b}");
+
+            // The constant-pattern division is a different loop; it must agree on
+            // the padded divisor as well.
+            let Some(ct) = div_rem_ct_fallible(&av, &padded_b) else {
+                unreachable!("a small allocation succeeds")
+            };
+            assert_eq!(to_hex(&normal.0), to_hex(&ct.0), "ct quotient for {a}/{b}");
+            assert_eq!(to_hex(&normal.1), to_hex(&ct.1), "ct remainder for {a}/{b}");
+        }
+
+        // A zero-valued fixed-width divisor is division by zero, the same failure
+        // the empty magnitude is, not a panic.
+        assert!(div_rem_fallible(&[5], &[0, 0, 0, 0]).is_none());
+        assert!(rem_fallible(&[5], &[0, 0, 0, 0]).is_none());
     }
 
     /// T28: the constant-pattern division must satisfy the same definition as the

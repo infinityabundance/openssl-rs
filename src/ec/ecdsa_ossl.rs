@@ -631,15 +631,19 @@ unsafe fn ecdsa_sign_setup(
          *
          * When the typed residue exists, the signature's first component is the
          * one-way declassification of the typed `r` into the `BIGNUM` the ABI
-         * returns. `store_coordinate` writes the canonical value and installs the
-         * normalised, value-derived length the pre-change `BN_nnmod` produced, so
-         * a caller-observable `r` is byte-identical. This is the only place the
-         * typed `r` becomes a `BIGNUM`, and the value is never read back into the
-         * typed interior.
+         * returns. The engine value is four limbs wide, and
+         * `declassify_coordinate_fixed` writes all four: the installed length is
+         * the public constant, not the position of `r`'s highest non-zero limb.
+         * That removes the MECH-01 pre-publication length without normalising a
+         * pending output (LEAKAGE-MODEL.md §5.4, measured 2026-11-30). The value
+         * is byte-identical through every public operation, which the
+         * fixed-width enumeration test checks. This is the only place the typed
+         * `r` becomes a `BIGNUM`, and the value is never read back into the typed
+         * interior.
          */
         if let Some(nonce) = typed_nonce.as_ref() {
             if let Some(r_typed) = nonce.r() {
-                if !crate::ec::smpl::declassify_coordinate(r, &r_typed.to_canonical()) {
+                if !crate::ec::smpl::declassify_coordinate_fixed(r, &r_typed.to_canonical()) {
                     // The published component's write. `r` was pre-grown with
                     // `BN_set_bit(r, order_bits)`, so this cannot allocate; a
                     // refusal is reported at the generic reduction's coordinate.

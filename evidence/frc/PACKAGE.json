@@ -73,7 +73,7 @@
   },
   {
    "path": "evidence/frc3/ADJUDICATION-1d3aac93.md",
-   "sha256": "e7440f738197f37f19587613737bc8c2366597021180f7c23f09f28f8f2cfd90"
+   "sha256": "dcef83f1dbf66305991465db03ab49cb4afe13de0474a066800aae3349deb03c"
   },
   {
    "path": "evidence/frc3/ALLOC-FAILURE-DIFFERENTIAL.md",
@@ -96,8 +96,16 @@
    "sha256": "84bc842411293e8628823e487ccc5d3a17f0f29061558a70fdd5986f68fd7a2b"
   },
   {
+   "path": "evidence/frc3/DIVISION-MUTATION-DEMONSTRATION.txt",
+   "sha256": "0029558ad7ef5e92f3a08e403f5129af883a29dd689f5ff88483abf9d5225e03"
+  },
+  {
+   "path": "evidence/frc3/FIXED-WIDTH-ENUMERATION.txt",
+   "sha256": "3c727841b32c17ed042d004f87c25aaa9ada7ac6df266f120c6f5c4456f3bc37"
+  },
+  {
    "path": "evidence/frc3/LEAKAGE-MODEL.md",
-   "sha256": "998ec4f87caccb8a878e69a5a5f2bb2503aca9f77080462fb9c9c9bfab12c239"
+   "sha256": "f24eab06170991ea14e2a1cc09b6a1997356bb66a389c85b4641960795decaeb"
   },
   {
    "path": "evidence/frc3/MECH01-DESIGN.md",
@@ -1254,6 +1262,54 @@
   {
    "path": "evidence/frc3/classification.json",
    "sha256": "e4ea6b70f28bf180682f034dbe558942e022028321a546475cdcf440f1e0d469"
+  },
+  {
+   "path": "evidence/frc3/ctgrind-post/control.out",
+   "sha256": "9269a03287df8d814590e1286fd26fa2373ff08d3e378e0c402ceb1391695134"
+  },
+  {
+   "path": "evidence/frc3/ctgrind-post/control.xml",
+   "sha256": "565bdc4602857807fae94cae034368d3ad94cd751db67105e8a1535c78d5840a"
+  },
+  {
+   "path": "evidence/frc3/ctgrind-post/ex.out",
+   "sha256": "35115003ded7b97c3dd7be70ebeee20735b87632a8e877a7e0594d5514c77f2e"
+  },
+  {
+   "path": "evidence/frc3/ctgrind-post/ex.xml",
+   "sha256": "1c9811db52a510aad3d5ea0233c32663a54ad3ef56a0dfc33262df0d38aca6d8"
+  },
+  {
+   "path": "evidence/frc3/ctgrind-post/sign.out",
+   "sha256": "1f03d5d3c5431cd487df1aab3c17e6b49c1201edef1dd037a8ddfa76d5f8773c"
+  },
+  {
+   "path": "evidence/frc3/ctgrind-post/sign.xml",
+   "sha256": "34a26b3b52f3069846750b4faa796a582c3b15fb20d431f60c0d9d69386cf282"
+  },
+  {
+   "path": "evidence/frc3/ctgrind-pre/control.out",
+   "sha256": "578720716cb541522e92b884cc877f21d6b4c3a343676fe2561520faa67c3f25"
+  },
+  {
+   "path": "evidence/frc3/ctgrind-pre/control.xml",
+   "sha256": "ab2de028e88757d14ee77f774e5a9c6da6d66b86de8142797c91b77f93f5a561"
+  },
+  {
+   "path": "evidence/frc3/ctgrind-pre/ex.out",
+   "sha256": "f561135c6fe265c5d7f4a62262d4f988dc17131b61291493d952ef197f2746ce"
+  },
+  {
+   "path": "evidence/frc3/ctgrind-pre/ex.xml",
+   "sha256": "32ea3e4037d20f7c5940379704ba852d72d59d6612bc182cc30e051f14454cf0"
+  },
+  {
+   "path": "evidence/frc3/ctgrind-pre/sign.out",
+   "sha256": "7d4d1551d6879ca96fdcc0d6c31e75ca922c4adf73feab3b365e038e0737e4ab"
+  },
+  {
+   "path": "evidence/frc3/ctgrind-pre/sign.xml",
+   "sha256": "0937800803ce3c37212be3fd5667d9d0b6fc9241bcc38aee7e5dd9f1f8638b8e"
   },
   {
    "path": "evidence/frc3/dso/KEYCLASS-OUTLIER.md",
@@ -3848,6 +3904,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 958,
- "root": "c505ccef8212947b9b72721a32277a818731ffa48677c1ccc9d638914cfd7945"
+ "file_count": 972,
+ "root": "c3e326dbed2c415db76240ffb16489b67623dce75b86c9064afca86ab977ba65"
 }

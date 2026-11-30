@@ -640,6 +640,35 @@ Two consequences are recorded rather than hidden:
   path, not at the setup write; it does not make the `normalise_branchless`
   context disappear, it moves it to a permitted point.
 
+### 5.5 Post-fix — the divergence is removed and the fixed-width repair is adopted (2026-11-30)
+
+§5.4 is the historical measurement on `staging = e369f05e`; it is not edited.
+Two changes make its conclusion stale:
+
+1. **The arithmetic is value-based.** `limbs::significant_len` gives the
+   divisor's value length, and `divide_fallible`, `BN_mask_bits`, the
+   `BN_mod_*` reduction family, `BN_mod_exp`'s special cases, `BN_mod_sqrt`'s
+   small-modulus predicates and `limbs::mod_inverse` now use it. The operations
+   §5.4 lists as disagreeing — `BN_div`, `BN_nnmod`, `BN_mod_add/sub/mul/sqr`,
+   `BN_mod_exp`, `BN_mask_bits` — agree for a normalised value and the same
+   value padded to four limbs. The enumeration is
+   `evidence/frc3/FIXED-WIDTH-ENUMERATION.txt`; the resulting compatibility
+   limits are recorded in `ADJUDICATION-1d3aac93.md` §17.8.
+2. **The fixed-width publication is adopted on the typed signing path.**
+   `store_coordinate_fixed` writes the engine's four-limb `Canonical4` without
+   trimming, so the installed `Vec::len` is the public constant `4`, not the
+   position of `r`'s or `s`'s highest non-zero limb. `ecdsa_sign_setup`
+   publishes `r` through it and `sign_adopted` publishes `s` through it.
+
+A pending output therefore carries no value-derived length between its write
+and the ABI return. ctgrind on the debug test binary shows the
+`normalise_branchless` and debug `set_len` contexts through `store_coordinate`
+fall to zero in both the `sign` and `ex` populations, control still firing
+(`17/18/7` → `5/6/1`; `ADJUDICATION-1d3aac93.md` §17.5). This removes the
+observation §5.4 identified; it is not a claim that the returned fixed-width
+representation is observationally identical for the families §17.8 lists as
+**NOT_RUN**, nor a constant-time result.
+
 ---
 
 ## 6. Compatibility is not a security justification

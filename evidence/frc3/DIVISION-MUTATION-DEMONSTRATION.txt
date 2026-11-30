@@ -1,0 +1,19 @@
+   Compiling openssl-rs v0.0.53 (/work)
+    Finished `test` profile [unoptimized] target(s) in 20.12s
+     Running unittests src/lib.rs (target/debug/deps/openssl_rs-443788bf4e67085a)
+
+thread 'bn::limbs::tests::division_uses_the_divisor_value_not_its_stored_width' (2506382) panicked at src/bn/limbs.rs:929:21:
+attempt to shift left with overflow
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+error: test failed, to rerun pass `--lib`
+
+running 1 test
+test bn::limbs::tests::division_uses_the_divisor_value_not_its_stored_width ... FAILED
+
+failures:
+
+failures:
+    bn::limbs::tests::division_uses_the_divisor_value_not_its_stored_width
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2710 filtered out; finished in 0.00s
+

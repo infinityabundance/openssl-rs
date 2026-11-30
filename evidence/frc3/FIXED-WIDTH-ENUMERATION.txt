@@ -1,0 +1,342 @@
+    Finished `test` profile [unoptimized] target(s) in 0.02s
+     Running unittests src/lib.rs (target/debug/deps/openssl_rs-443788bf4e67085a)
+
+running 1 test
+test bn::arith::tests::fixed_width_operands_agree_with_normalised_across_the_public_surface ... 
+thread 'bn::arith::tests::fixed_width_operands_agree_with_normalised_across_the_public_surface' (2491094) panicked at src/bn/limbs.rs:855:28:
+limbs::div_rem: allocation failed
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+openssl-rs: panic caught at the FFI boundary (defect); returning the documented failure value
+value=[] op=is_zero -> 1
+value=[] op=is_one -> 0
+value=[] op=is_word(5) -> 0
+value=[] op=is_word(0) -> 1
+value=[] op=abs_is_word(5) -> 0
+value=[] op=is_odd -> 0
+value=[] op=is_negative -> 0
+value=[] op=is_bit_set(3) -> 0
+value=[] op=num_bits -> 0
+value=[] op=bn2hex -> 0
+value=[] op=bn2dec -> 0
+value=[] op=bn2binpad32 -> 32:0000000000000000000000000000000000000000000000000000000000000000
+value=[] op=bn2mpi -> 4:00000000
+value=[] op=lshift(1) -> 1:0
+value=[] op=rshift(1) -> 1:0
+value=[] op=lshift(3) -> 1:0
+value=[] op=rshift(3) -> 1:0
+value=[] op=lshift(65) -> 1:0
+value=[] op=rshift(65) -> 1:0
+value=[] op=add_word(7) -> 1:07
+value=[] op=sub_word(7) -> 1:-07
+value=[] op=mul_word(7) -> 1:0
+value=[] op=div_word(7) -> 0:0
+value=[] op=mod_word(7) -> 0
+value=[] op=add_word(0) -> 1:0
+value=[] op=sub_word(0) -> 1:0
+value=[] op=mul_word(0) -> 1:0
+value=[] op=div_word(0) -> 18446744073709551615:0
+value=[] op=mod_word(0) -> 18446744073709551615
+value=[] op=add -> 1:040000000000000003
+value=[] op=sub -> 1:-040000000000000003
+value=[] op=mul -> 1:0
+value=[] op=sqr -> 1:0
+value=[] op=cmp(y) -> -1
+value=[] op=ucmp(y) -> -1
+value=[] op=gcd(y) -> 1:040000000000000003
+value=[] op=inverse_mod(y) -> <null>
+value=[] op=div -> 0:q=0:r=0
+value=[] op=div_small -> 0:q=0:r=0
+value=[] op=nnmod -> 0:0
+value=[] op=nnmod_neg -> 0:0
+value=[] op=mod_add -> 0:10
+value=[] op=mod_sub -> 0:-02
+value=[] op=mod_mul -> 0:3F
+value=[] op=mod_sqr -> 0:31
+value=[] op=mod_exp(3) -> 0:0
+value=[] op=mod_exp(0) -> 0:0
+value=[] op=mod_lshift1 -> 0:0E
+value=[] op=mask_bits(0) -> 0:0
+value=[] op=mask_bits(3) -> 0:0
+value=[] op=mask_bits(64) -> 0:0
+value=[] op=mod_inverse(x) -> <null>
+value=[5] op=is_zero -> 0
+value=[5] op=is_one -> 0
+value=[5] op=is_word(5) -> 1
+value=[5] op=is_word(0) -> 0
+value=[5] op=abs_is_word(5) -> 1
+value=[5] op=is_odd -> 1
+value=[5] op=is_negative -> 0
+value=[5] op=is_bit_set(3) -> 0
+value=[5] op=num_bits -> 3
+value=[5] op=bn2hex -> 05
+value=[5] op=bn2dec -> 5
+value=[5] op=bn2binpad32 -> 32:0000000000000000000000000000000000000000000000000000000000000005
+value=[5] op=bn2mpi -> 5:0000000105
+value=[5] op=lshift(1) -> 1:0A
+value=[5] op=rshift(1) -> 1:02
+value=[5] op=lshift(3) -> 1:28
+value=[5] op=rshift(3) -> 1:0
+value=[5] op=lshift(65) -> 1:0A0000000000000000
+value=[5] op=rshift(65) -> 1:0
+value=[5] op=add_word(7) -> 1:0C
+value=[5] op=sub_word(7) -> 1:-02
+value=[5] op=mul_word(7) -> 1:23
+value=[5] op=div_word(7) -> 5:0
+value=[5] op=mod_word(7) -> 5
+value=[5] op=add_word(0) -> 1:05
+value=[5] op=sub_word(0) -> 1:05
+value=[5] op=mul_word(0) -> 1:0
+value=[5] op=div_word(0) -> 18446744073709551615:05
+value=[5] op=mod_word(0) -> 18446744073709551615
+value=[5] op=add -> 1:040000000000000008
+value=[5] op=sub -> 1:-03FFFFFFFFFFFFFFFE
+value=[5] op=mul -> 1:14000000000000000F
+value=[5] op=sqr -> 1:19
+value=[5] op=cmp(y) -> -1
+value=[5] op=ucmp(y) -> -1
+value=[5] op=gcd(y) -> 1:01
+value=[5] op=inverse_mod(y) -> 01999999999999999B
+value=[5] op=div -> 1:q=1111147AE4B181B4D036A06D3D70A740FFC5BEEB4ADDA39CCD070DE181EF292F:r=04
+value=[5] op=div_small -> 1:q=01:r=02
+value=[5] op=nnmod -> 1:04
+value=[5] op=nnmod_neg -> 1:03
+value=[5] op=mod_add -> 1:01
+value=[5] op=mod_sub -> 1:03
+value=[5] op=mod_mul -> 1:03
+value=[5] op=mod_sqr -> 1:04
+value=[5] op=mod_exp(3) -> 1:03
+value=[5] op=mod_exp(0) -> 1:01
+value=[5] op=mod_lshift1 -> 1:04
+value=[5] op=mod_add_quick -> 1:03
+value=[5] op=mod_sub_quick -> 1:04
+value=[5] op=mod_lshift1_quick -> 1:02
+value=[5] op=mask_bits(0) -> 1:0
+value=[5] op=mask_bits(3) -> 1:05
+value=[5] op=mask_bits(64) -> 0:05
+value=[5] op=mod_inverse(x) -> 03
+value=[5] op=mod_sqrt -> 03
+value=[18446744073709551615] op=is_zero -> 0
+value=[18446744073709551615] op=is_one -> 0
+value=[18446744073709551615] op=is_word(5) -> 0
+value=[18446744073709551615] op=is_word(0) -> 0
+value=[18446744073709551615] op=abs_is_word(5) -> 0
+value=[18446744073709551615] op=is_odd -> 1
+value=[18446744073709551615] op=is_negative -> 0
+value=[18446744073709551615] op=is_bit_set(3) -> 1
+value=[18446744073709551615] op=num_bits -> 64
+value=[18446744073709551615] op=bn2hex -> FFFFFFFFFFFFFFFF
+value=[18446744073709551615] op=bn2dec -> 18446744073709551615
+value=[18446744073709551615] op=bn2binpad32 -> 32:000000000000000000000000000000000000000000000000ffffffffffffffff
+value=[18446744073709551615] op=bn2mpi -> 13:0000000900ffffffffffffffff
+value=[18446744073709551615] op=lshift(1) -> 1:01FFFFFFFFFFFFFFFE
+value=[18446744073709551615] op=rshift(1) -> 1:7FFFFFFFFFFFFFFF
+value=[18446744073709551615] op=lshift(3) -> 1:07FFFFFFFFFFFFFFF8
+value=[18446744073709551615] op=rshift(3) -> 1:1FFFFFFFFFFFFFFF
+value=[18446744073709551615] op=lshift(65) -> 1:01FFFFFFFFFFFFFFFE0000000000000000
+value=[18446744073709551615] op=rshift(65) -> 1:0
+value=[18446744073709551615] op=add_word(7) -> 1:010000000000000006
+value=[18446744073709551615] op=sub_word(7) -> 1:FFFFFFFFFFFFFFF8
+value=[18446744073709551615] op=mul_word(7) -> 1:06FFFFFFFFFFFFFFF9
+value=[18446744073709551615] op=div_word(7) -> 1:2492492492492492
+value=[18446744073709551615] op=mod_word(7) -> 1
+value=[18446744073709551615] op=add_word(0) -> 1:FFFFFFFFFFFFFFFF
+value=[18446744073709551615] op=sub_word(0) -> 1:FFFFFFFFFFFFFFFF
+value=[18446744073709551615] op=mul_word(0) -> 1:0
+value=[18446744073709551615] op=div_word(0) -> 18446744073709551615:FFFFFFFFFFFFFFFF
+value=[18446744073709551615] op=mod_word(0) -> 18446744073709551615
+value=[18446744073709551615] op=add -> 1:050000000000000002
+value=[18446744073709551615] op=sub -> 1:-030000000000000004
+value=[18446744073709551615] op=mul -> 1:03FFFFFFFFFFFFFFFEFFFFFFFFFFFFFFFD
+value=[18446744073709551615] op=sqr -> 1:FFFFFFFFFFFFFFFE0000000000000001
+value=[18446744073709551615] op=cmp(y) -> -1
+value=[18446744073709551615] op=ucmp(y) -> -1
+value=[18446744073709551615] op=gcd(y) -> 1:01
+value=[18446744073709551615] op=inverse_mod(y) -> 9249249249249249
+value=[18446744073709551615] op=div -> 1:q=555566667777888866668888AAAACCCD6543432120FEFEDD:r=66668888AAAACCCC
+value=[18446744073709551615] op=div_small -> 1:q=0:r=07
+value=[18446744073709551615] op=nnmod -> 1:66668888AAAACCCC
+value=[18446744073709551615] op=nnmod_neg -> 1:FFFFFFFFFFFFFFF8
+value=[18446744073709551615] op=mod_add -> 1:10
+value=[18446744073709551615] op=mod_sub -> 1:FFFFFFFFFFFFFFFD
+value=[18446744073709551615] op=mod_mul -> 1:3F
+value=[18446744073709551615] op=mod_sqr -> 1:31
+value=[18446744073709551615] op=mod_exp(3) -> 1:0157
+value=[18446744073709551615] op=mod_exp(0) -> 1:01
+value=[18446744073709551615] op=mod_lshift1 -> 1:0E
+value=[18446744073709551615] op=mod_add_quick -> 1:03
+value=[18446744073709551615] op=mod_sub_quick -> 1:FFFFFFFFFFFFFFFE
+value=[18446744073709551615] op=mod_lshift1_quick -> 1:02
+value=[18446744073709551615] op=mask_bits(0) -> 1:0
+value=[18446744073709551615] op=mask_bits(3) -> 1:07
+value=[18446744073709551615] op=mask_bits(64) -> 0:FFFFFFFFFFFFFFFF
+value=[18446744073709551615] op=mod_inverse(x) -> DB6DB6DB6DB6DB6D
+value=[5, 7] op=is_zero -> 0
+value=[5, 7] op=is_one -> 0
+value=[5, 7] op=is_word(5) -> 0
+value=[5, 7] op=is_word(0) -> 0
+value=[5, 7] op=abs_is_word(5) -> 0
+value=[5, 7] op=is_odd -> 1
+value=[5, 7] op=is_negative -> 0
+value=[5, 7] op=is_bit_set(3) -> 0
+value=[5, 7] op=num_bits -> 67
+value=[5, 7] op=bn2hex -> 070000000000000005
+value=[5, 7] op=bn2dec -> 129127208515966861317
+value=[5, 7] op=bn2binpad32 -> 32:0000000000000000000000000000000000000000000000070000000000000005
+value=[5, 7] op=bn2mpi -> 13:00000009070000000000000005
+value=[5, 7] op=lshift(1) -> 1:0E000000000000000A
+value=[5, 7] op=rshift(1) -> 1:038000000000000002
+value=[5, 7] op=lshift(3) -> 1:380000000000000028
+value=[5, 7] op=rshift(3) -> 1:E000000000000000
+value=[5, 7] op=lshift(65) -> 1:0E000000000000000A0000000000000000
+value=[5, 7] op=rshift(65) -> 1:03
+value=[5, 7] op=add_word(7) -> 1:07000000000000000C
+value=[5, 7] op=sub_word(7) -> 1:06FFFFFFFFFFFFFFFE
+value=[5, 7] op=mul_word(7) -> 1:310000000000000023
+value=[5, 7] op=div_word(7) -> 5:010000000000000000
+value=[5, 7] op=mod_word(7) -> 5
+value=[5, 7] op=add_word(0) -> 1:070000000000000005
+value=[5, 7] op=sub_word(0) -> 1:070000000000000005
+value=[5, 7] op=mul_word(0) -> 1:0
+value=[5, 7] op=div_word(0) -> 18446744073709551615:070000000000000005
+value=[5, 7] op=mod_word(0) -> 18446744073709551615
+value=[5, 7] op=add -> 1:0B0000000000000008
+value=[5, 7] op=sub -> 1:030000000000000002
+value=[5, 7] op=mul -> 1:1C0000000000000029000000000000000F
+value=[5, 7] op=sqr -> 1:3100000000000000460000000000000019
+value=[5, 7] op=cmp(y) -> 1
+value=[5, 7] op=ucmp(y) -> 1
+value=[5, 7] op=gcd(y) -> 1:01
+value=[5, 7] op=inverse_mod(y) -> 03FFFFFFFFFFFFFFFF
+value=[5, 7] op=div -> 1:q=0C30C57C5A35A5CA42DF9C62EB734A303DC8F41844276472:r=CC3680EE34E6D7B5
+value=[5, 7] op=div_small -> 1:q=0:r=07
+value=[5, 7] op=nnmod -> 1:CC3680EE34E6D7B5
+value=[5, 7] op=nnmod_neg -> 1:06FFFFFFFFFFFFFFFE
+value=[5, 7] op=mod_add -> 1:10
+value=[5, 7] op=mod_sub -> 1:070000000000000003
+value=[5, 7] op=mod_mul -> 1:3F
+value=[5, 7] op=mod_sqr -> 1:31
+value=[5, 7] op=mod_exp(3) -> 1:0157
+value=[5, 7] op=mod_exp(0) -> 1:01
+value=[5, 7] op=mod_lshift1 -> 1:0E
+value=[5, 7] op=mod_add_quick -> 1:03
+value=[5, 7] op=mod_sub_quick -> 1:070000000000000004
+value=[5, 7] op=mod_lshift1_quick -> 1:02
+value=[5, 7] op=mask_bits(0) -> 1:0
+value=[5, 7] op=mask_bits(3) -> 1:05
+value=[5, 7] op=mask_bits(64) -> 1:05
+value=[5, 7] op=mod_inverse(x) -> 040000000000000003
+value=[5, 7, 9] op=is_zero -> 0
+value=[5, 7, 9] op=is_one -> 0
+value=[5, 7, 9] op=is_word(5) -> 0
+value=[5, 7, 9] op=is_word(0) -> 0
+value=[5, 7, 9] op=abs_is_word(5) -> 0
+value=[5, 7, 9] op=is_odd -> 1
+value=[5, 7, 9] op=is_negative -> 0
+value=[5, 7, 9] op=is_bit_set(3) -> 0
+value=[5, 7, 9] op=num_bits -> 132
+value=[5, 7, 9] op=bn2hex -> 0900000000000000070000000000000005
+value=[5, 7, 9] op=bn2dec -> 3062541302288446171299498675401880764421
+value=[5, 7, 9] op=bn2binpad32 -> 32:0000000000000000000000000000000900000000000000070000000000000005
+value=[5, 7, 9] op=bn2mpi -> 21:000000110900000000000000070000000000000005
+value=[5, 7, 9] op=lshift(1) -> 1:12000000000000000E000000000000000A
+value=[5, 7, 9] op=rshift(1) -> 1:0480000000000000038000000000000002
+value=[5, 7, 9] op=lshift(3) -> 1:4800000000000000380000000000000028
+value=[5, 7, 9] op=rshift(3) -> 1:012000000000000000E000000000000000
+value=[5, 7, 9] op=lshift(65) -> 1:12000000000000000E000000000000000A0000000000000000
+value=[5, 7, 9] op=rshift(65) -> 1:048000000000000003
+value=[5, 7, 9] op=add_word(7) -> 1:090000000000000007000000000000000C
+value=[5, 7, 9] op=sub_word(7) -> 1:090000000000000006FFFFFFFFFFFFFFFE
+value=[5, 7, 9] op=mul_word(7) -> 1:3F00000000000000310000000000000023
+value=[5, 7, 9] op=div_word(7) -> 6:0149249249249249259249249249249249
+value=[5, 7, 9] op=mod_word(7) -> 6
+value=[5, 7, 9] op=add_word(0) -> 1:0900000000000000070000000000000005
+value=[5, 7, 9] op=sub_word(0) -> 1:0900000000000000070000000000000005
+value=[5, 7, 9] op=mul_word(0) -> 1:0
+value=[5, 7, 9] op=div_word(0) -> 18446744073709551615:0900000000000000070000000000000005
+value=[5, 7, 9] op=mod_word(0) -> 18446744073709551615
+value=[5, 7, 9] op=add -> 1:09000000000000000B0000000000000008
+value=[5, 7, 9] op=sub -> 1:0900000000000000030000000000000002
+value=[5, 7, 9] op=mul -> 1:2400000000000000370000000000000029000000000000000F
+value=[5, 7, 9] op=sqr -> 1:51000000000000007E000000000000008B00000000000000460000000000000019
+value=[5, 7, 9] op=cmp(y) -> 1
+value=[5, 7, 9] op=ucmp(y) -> 1
+value=[5, 7, 9] op=gcd(y) -> 1:01
+value=[5, 7, 9] op=inverse_mod(y) -> E213F2B3884FCACF
+value=[5, 7, 9] op=div -> 1:q=097B44444629B9D633692407963A937D:r=046794690DFBE98876001591419A86EC7E
+value=[5, 7, 9] op=div_small -> 1:q=0:r=07
+value=[5, 7, 9] op=nnmod -> 1:046794690DFBE98876001591419A86EC7E
+value=[5, 7, 9] op=nnmod_neg -> 1:090000000000000006FFFFFFFFFFFFFFFE
+value=[5, 7, 9] op=mod_add -> 1:10
+value=[5, 7, 9] op=mod_sub -> 1:0900000000000000070000000000000003
+value=[5, 7, 9] op=mod_mul -> 1:3F
+value=[5, 7, 9] op=mod_sqr -> 1:31
+value=[5, 7, 9] op=mod_exp(3) -> 1:0157
+value=[5, 7, 9] op=mod_exp(0) -> 1:01
+value=[5, 7, 9] op=mod_lshift1 -> 1:0E
+value=[5, 7, 9] op=mod_add_quick -> 1:03
+value=[5, 7, 9] op=mod_sub_quick -> 1:0900000000000000070000000000000004
+value=[5, 7, 9] op=mod_lshift1_quick -> 1:02
+value=[5, 7, 9] op=mask_bits(0) -> 1:0
+value=[5, 7, 9] op=mask_bits(3) -> 1:05
+value=[5, 7, 9] op=mask_bits(64) -> 1:05
+value=[5, 7, 9] op=mod_inverse(x) -> 014924924924924925924924924924924A
+value=[7] op=is_zero -> 0
+value=[7] op=is_one -> 0
+value=[7] op=is_word(5) -> 0
+value=[7] op=is_word(0) -> 0
+value=[7] op=abs_is_word(5) -> 0
+value=[7] op=is_odd -> 1
+value=[7] op=is_negative -> 0
+value=[7] op=is_bit_set(3) -> 0
+value=[7] op=num_bits -> 3
+value=[7] op=bn2hex -> 07
+value=[7] op=bn2dec -> 7
+value=[7] op=bn2binpad32 -> 32:0000000000000000000000000000000000000000000000000000000000000007
+value=[7] op=bn2mpi -> 5:0000000107
+value=[7] op=lshift(1) -> 1:0E
+value=[7] op=rshift(1) -> 1:03
+value=[7] op=lshift(3) -> 1:38
+value=[7] op=rshift(3) -> 1:0
+value=[7] op=lshift(65) -> 1:0E0000000000000000
+value=[7] op=rshift(65) -> 1:0
+value=[7] op=add_word(7) -> 1:0E
+value=[7] op=sub_word(7) -> 1:0
+value=[7] op=mul_word(7) -> 1:31
+value=[7] op=div_word(7) -> 0:01
+value=[7] op=mod_word(7) -> 0
+value=[7] op=add_word(0) -> 1:07
+value=[7] op=sub_word(0) -> 1:07
+value=[7] op=mul_word(0) -> 1:0
+value=[7] op=div_word(0) -> 18446744073709551615:07
+value=[7] op=mod_word(0) -> 18446744073709551615
+value=[7] op=add -> 1:04000000000000000A
+value=[7] op=sub -> 1:-03FFFFFFFFFFFFFFFC
+value=[7] op=mul -> 1:1C0000000000000015
+value=[7] op=sqr -> 1:31
+value=[7] op=cmp(y) -> -1
+value=[7] op=ucmp(y) -> -1
+value=[7] op=gcd(y) -> 1:01
+value=[7] op=inverse_mod(y) -> 02DB6DB6DB6DB6DB70
+value=[7] op=div -> 1:q=0C30C57C5A35A5CA4B94BBBBBE2BE52E6D8D3F3A5A0C0726DB97530ECA8641FD:r=04
+value=[7] op=div_small -> 1:q=01:r=0
+value=[7] op=nnmod -> 1:04
+value=[7] op=nnmod_neg -> 1:0
+value=[7] op=mod_add -> 1:02
+value=[7] op=mod_sub -> 1:05
+value=[7] op=mod_mul -> 1:0
+value=[7] op=mod_sqr -> 1:0
+value=[7] op=mod_exp(3) -> 1:0
+value=[7] op=mod_exp(0) -> 1:01
+value=[7] op=mod_lshift1 -> 1:0
+value=[7] op=mod_add_quick -> 1:03
+value=[7] op=mod_sub_quick -> 1:06
+value=[7] op=mod_lshift1_quick -> 1:02
+value=[7] op=mask_bits(0) -> 1:0
+value=[7] op=mask_bits(3) -> 1:07
+value=[7] op=mask_bits(64) -> 0:07
+value=[7] op=mod_inverse(x) -> <null>
+value=[7] op=mod_sqrt -> 04
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2709 filtered out; finished in 0.00s
+

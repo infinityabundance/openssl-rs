@@ -1572,3 +1572,185 @@ the 4 GiB cap; `memory.peak` reached `4,294,967,296` and `memory.events` stayed
 §24.6 receipt: `evidence/incidents/2026-11-30-1/RECEIPT.md`. The unit was
 reduced to `CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0` and was not retried
 at the failing size.
+
+## 17. Post-fix — value-based division and fixed-width `r`/`s` publication (2026-11-30)
+
+Appended after §16. Sections 1–16 are the historical record and are not edited.
+This section supersedes §16.2's "not repaired" conclusion and the first two
+bullets of §16.8 only where it says so.
+
+### 17.1 Identity
+
+| | value |
+|---|---|
+| source | `staging` = `3d33b301` plus this batch's working tree: `src/bn/limbs.rs`, `src/bn/arith.rs` (value-based division and reduction), `src/ec/smpl.rs`, `src/ec/ecdsa_ossl.rs`, `src/ec/p256/fixed_base.rs` (fixed-width publication) |
+| authority | `forensics/authorities/prefix/openssl-3.6.4-production` (unchanged; no authority measurement is newly claimed) |
+| debug test binary | `target/debug/deps/openssl_rs-443788bf4e67085a` (`CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_INCREMENTAL=0`), built in `openssl-rs-court-tools:1` |
+| ctgrind | `evidence/frc3/ctgrind-pre/{sign,control,ex}.xml` and `evidence/frc3/ctgrind-post/{sign,control,ex}.xml`; valgrind 3.19.0, `--error-limit=no --track-origins=yes --num-callers=40` |
+| enumeration | `evidence/frc3/FIXED-WIDTH-ENUMERATION.txt` |
+
+### 17.2 Stage 1 — division and reduction read the divisor/modulus by value
+
+`limbs::significant_len` answers the position of the highest non-zero limb plus
+one (zero for an all-zero value). `divide_fallible` now derives the divisor's
+length from it and divides by `b[..blen]`; the caller's object is neither
+mutated nor normalised. For a normalised divisor `blen == b.len()`, so every
+allocation, loop bound and result on the ordinary path is unchanged. A zero
+divisor (including a fixed-width `[0, 0, 0, 0]`) now answers `None` instead of
+reaching a `shift == 64` left shift or an `a.len() - n` underflow.
+
+Operations repaired or made value-based, and their entry points:
+
+- `BN_div`, `BN_nnmod`, and through them `BN_mod_add`, `BN_mod_sub`,
+  `BN_mod_mul`, `BN_mod_sqr`, `BN_mod_lshift`, `BN_mod_lshift1`, and the
+  non-Montgomery `BN_mod_exp` / `BN_mod_exp_simple` (`rem_fallible`,
+  `divide_fallible`, `mod_exp_core`).
+- `BN_mask_bits` compares `n / 64` against `significant_len(&d)` instead of the
+  stored length.
+- `rem_fallible`'s one-limb shortcut and `divide_fallible`'s one-limb arm use
+  the value length; the discarded quotient in the remainder-only arm is released
+  through `SecretLimbs`, matching the existing cleansed path.
+- `limbs::mod_inverse` treats `|m| == 1` and `|m| == 0` by value; `mod_exp_core`'s
+  zero-exponent `|m| == 1` case and zero-modulus case are value-based, as are
+  `ladder_geometry` and the constant-time policy's zero-modulus check.
+- `BN_mod_sqrt`'s `|p| == 1` / `|p| == 2` predicates are value-based.
+
+Inspected and **not** changed because they are already value-correct or outside
+the assumption:
+
+- `div_rem_ct_fallible` (the `BN_FLG_CONSTTIME` division): already indexes by
+  `get(j).unwrap_or(0)` and trims at the end, so a leading-zero divisor is
+  handled; the new test checks it against the value-based result.
+- `BN_mod_add_quick`, `BN_mod_sub_quick`, `BN_mod_lshift*_quick`: use
+  `limbs::cmp`/`bit_len` (value-based); their documented `a, b < m` domain has no
+  admissible nonzero operand for a zero modulus.
+- `BN_mod_word`/`BN_div_word`: the divisor is a word, not a `BIGNUM`.
+- `BN_mod_exp_mont*`/`BN_MONT_CTX_set`: the Montgomery radix `R = 2^(64*len)` is
+  internally consistent with the stored width, and a leading-zero modulus is
+  mathematically valid for REDC; not exercised by the enumeration (NOT_RUN).
+- `BN_mod_inverse_consttime`: fixed-width modulus not exhaustively exercised
+  (NOT_RUN); the public variable-time dispatch was repaired.
+- `BN_reciprocal`, the primality tests and the GF(2^m) family: not inspected in
+  this batch (NOT_RUN).
+
+**Timing property, stated and not worsened.** `divide_fallible` is a
+variable-time algorithm already: it branches on the divisor's top-limb
+`leading_zeros`, on the D3 quotient estimate and on the D6 add-back.
+`significant_len` adds a scan of the divisor's leading zero limbs. On a
+normalised divisor it examines exactly the top limb, which the existing
+`leading_zeros` already examines; on a fixed-width divisor it reveals the
+whole-limb zero count, the same class of top-limb information the (formerly
+overflowing) `leading_zeros` read would have used. No new secret datum reaches
+control flow, and the constant-time `div_rem_ct_fallible` is unchanged. The
+signing path does not call this division on `d`; its `BN_nnmod` reduces the
+public digest modulo the public order, both normalised, so `blen == b.len()` and
+its allocations are unchanged.
+
+### 17.3 The enumeration is clean
+
+The previous batch's probe is now a permanent test,
+`bn::arith::tests::fixed_width_operands_agree_with_normalised_across_the_public_surface`,
+and its transcript is `evidence/frc3/FIXED-WIDTH-ENUMERATION.txt`. For each of
+zero, one-, two- and three-limb values it compares the normalised object and the
+same value stored at four limbs across: `BN_is_zero`/`is_one`/`is_word`/
+`abs_is_word`/`is_odd`/`is_negative`/`is_bit_set`, `BN_num_bits`, `BN_cmp`/
+`BN_ucmp`, `BN_bn2hex`/`BN_bn2dec`/`BN_bn2binpad`/`BN_bn2mpi`, `BN_add`/`BN_sub`/
+`BN_mul`/`BN_sqr`, the word operations, `BN_lshift`/`BN_rshift`, `BN_gcd`,
+`BN_mod_inverse`, `BN_div` (two dividends), `BN_nnmod` (positive and negative
+dividend), `BN_mod_add`/`BN_mod_sub`/`BN_mod_mul`/`BN_mod_sqr`,
+`BN_mod_exp` (exponent 3 and 0), `BN_mod_lshift1`, the `_quick` variants within
+their domain, `BN_mask_bits`, and `BN_mod_sqrt` for the prime moduli 5 and 7.
+Every operation now agrees. The operations that disagreed in §16.2 — `BN_div`,
+`BN_nnmod`, `BN_mod_add/sub/mul/sqr`, `BN_mod_exp` and `BN_mask_bits` — are in
+that list.
+
+### 17.4 Stage 2 — fixed-width publication of `r` and `s`
+
+Because the enumeration is clean, the MECH-01 pre-publication length is removed
+on the typed signing path. `smpl::store_coordinate_fixed` writes the engine's
+whole four-limb `Canonical4` and installs the public constant length 4 without a
+value-derived `Vec::len`; it inspects no limb. `declassify_coordinate_fixed` is
+its typed entry. `ecdsa_sign_setup` publishes `r` through it and
+`sign_adopted` publishes `s` through it. `store_coordinate` (trimming) remains
+for the projective/intermediate coordinate write-backs and for
+`try_inverse_order`'s `kinv`, which are not the `r`/`s` publication.
+
+The returned components are the same magnitude the normalised form has; the
+enumeration above is the evidence that the public arithmetic and encoders treat
+the two representations identically. A new test,
+`ec::smpl::tests::fixed_width_publication_keeps_the_width_and_the_value`, pins
+the mechanism (a four-limb source yields `d.len() == 4`, and the value/encodings
+are unchanged), with its mutation stated: replacing it with the trimming
+`store_coordinate` restores length 1 for the value 1.
+
+### 17.5 ctgrind delta (debug test binary)
+
+Same two cases and control as §16.4, measured on the stage-1 tree (before) and
+the final tree (after), same binary path. Counts are the memcheck
+`UninitCondition` errors; the harness' `Leak_PossiblyLost` entries are excluded
+from both columns (they are the test harness' own retained allocations and are
+not secret contexts).
+
+| case | before | after | `normalise_branchless` frames (before → after) |
+|---|---:|---:|---|
+| `ctgrind_ecdsa_sign_taints_nonce_and_key` | 17 | 5 | 9 → 0 |
+| same, `CTGRIND_CONTROL=1` | 18 | 6 | 9 → 0 |
+| `ctgrind_ecdsa_sign_ex_taints_nonce_inverse` | 7 | 1 | 5 → 0 |
+
+The control adds exactly one error in both columns (17→18 and 5→6), so the
+instrument still fires. The debug-only `Vec::set_len` contexts also fall from
+2 to 0 in each population. The contexts that **remain** are the nonce-KDF
+candidate (`ossl_bn_gen_dsa_nonce_fixed_top_be32`), two in `ecdsa_sign_setup`,
+one in `typed_base_mul_x`, and the `BN_is_zero(s)` iterator short-circuit — the
+same set §16/§15 classified, with no `normalise_branchless` and no `set_len`
+context left. They are not evidence of a length channel through `store_coordinate`.
+
+### 17.6 Allocation statement
+
+No signing-entry allocation moved. `store_coordinate_fixed` has exactly
+`store_coordinate`'s allocation structure: `reserve_cleansed` only when
+`capacity < src.len()`, then `extend_from_slice(src)`. The removed
+`normalise_branchless` allocates nothing. For `r`, the destination was
+pre-grown with `BN_set_bit(r, order_bits)`, so no reserve runs under either
+form; for `s`, `BN_new`'s capacity is zero, so both forms reserve exactly four
+limbs. Count, size and order are identical; a sweep is therefore not required.
+
+### 17.7 Gate
+
+- `cargo fmt --all -- --check`: exit 0.
+- `cargo clippy --all-targets -- -D warnings`: exit 0
+  (`CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0`,
+  the OOM-reduced profile).
+- focused `cargo test --lib bn::`: **207 passed / 0 failed / 2 ignored**.
+- focused `cargo test --lib ec::`: **144 passed / 0 failed / 1 ignored**.
+- full `cargo test --lib -- --test-threads=4`: **2655 passed / 0 failed / 56
+  ignored** (floor 2651 + this batch's four new tests; none removed or newly
+  ignored).
+
+### 17.8 Obligations not discharged
+
+- **MECH-01's typed `r` and `s` pre-publication length is removed**, by the
+  ctgrind result in §17.5 (no `normalise_branchless`/`set_len` context) and the
+  fixed-width publication mechanism. This is a source-measured result on the
+  debug test binary, not a release-DSO measurement.
+- **MECH-01 on the generic (non-admitted) path is not claimed.** That path still
+  reduces through `BN_nnmod`, whose normalising store is the value's own
+  length; the named pre-publication contexts were the typed
+  `store_coordinate` writes.
+- **Returned `r`/`s` now carry leading zero limbs.** Their compatibility rests
+  on the value-based public surface of §17.3. Families not exercised there
+  (primality, GF(2^m), the NIST reductions, Montgomery entry points,
+  `BN_mod_sqrt` beyond `p ∈ {5, 7}`, `BN_reciprocal`) are **NOT_RUN** as
+  representation-compatibility evidence; `BN_usub`'s limb-count shortfall on a
+  zero modulus is a known out-of-domain edge in the `_quick` family.
+- **The pre-existing `EC_KEY_get0_private_key` arithmetic consequence is
+  repaired** in the operations of §17.2 (value-based division/reduction), which
+  is the §16.2 pre-existing defect. It is not claimed for the NOT_RUN families
+  above.
+- **The caller-supplied `kinv` address read** (§3.10, §16.9) remains open.
+- **The deterministic entry's crate-produced `kinv`** (§15.4) remains open.
+- **`try_inverse_order`** (`src/ec/p256/fixed_base.rs`) remains the
+  length-dependent read of a non-adopted nonce `k`; not touched here.
+- **`BN_get_word` value-based divergence** (§14.5.1): unchanged.
+- **No constant-time, cache, branch-predictor, speculation, EM or exploitability
+  claim.** The ctgrind counts are not a timing measurement.
