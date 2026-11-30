@@ -1,0 +1,13 @@
+==712== Callgrind, a call-graph generating cache profiler
+==712== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==712== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==712== Command: /work/court/frc4/mrt/mrt_sign bench limbs 3 5
+==712== 
+==712== For interactive control, run 'callgrind_control -h'.
+mrt.validate.exp=limbs class=3 curve=P-256 ok=1
+mrt.bench.exp=limbs class=3 curve=P-256 k=5 failures=0
+==712== 
+==712== Events    : Ir
+==712== Collected : 40775
+==712== 
+==712== I   refs:      40,775

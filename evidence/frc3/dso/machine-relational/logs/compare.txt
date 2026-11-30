@@ -1,0 +1,233 @@
+# Machine-relational per-instruction comparison
+
+Counts are self (exclusive) dynamic instruction counts per (ELF object, object-relative instruction address).
+
+`ndiff` is the number of addresses whose counts differ; the claim is `ndiff == 0`, not total equality.
+
+## Parse/validation
+
+runs parsed: 22
+
+
+| run | total Ir (self) | distinct addresses | annotate total |
+|---|---:|---:|---:|
+| calib_c0 | 40775 | 3268 | 40775 |
+| calib_c1 | 87145 | 2440 | 87145 |
+| digest_c0 | 40775 | 3268 | 40775 |
+| digest_c1 | 40775 | 3268 | 40775 |
+| digest_c2 | 40775 | 3268 | 40775 |
+| digest_c3 | 40735 | 3269 | 40735 |
+| limbs_c0 | 40775 | 3268 | 40775 |
+| limbs_c1 | 40775 | 3268 | 40775 |
+| limbs_c2 | 40775 | 3268 | 40775 |
+| limbs_c3 | 40775 | 3268 | 40775 |
+| limbs_c3_repeatA | 40775 | 3268 | 40775 |
+| limbs_c3_repeatB | 40775 | 3268 | 40775 |
+| negctl_c0 | 40775 | 3268 | 40775 |
+| negctl_c1 | 40775 | 3268 | 40775 |
+| nonce_c0 | 40775 | 3268 | 40775 |
+| nonce_c1 | 40775 | 3268 | 40775 |
+| nonce_c2 | 40775 | 3268 | 40775 |
+| nonce_c3 | 40775 | 3268 | 40775 |
+| nonce_c4 | 40775 | 3268 | 40775 |
+| weight_c0 | 40775 | 3268 | 40775 |
+| weight_c1 | 40775 | 3268 | 40775 |
+| weight_c2 | 40775 | 3268 | 40775 |
+
+## limbs
+
+| pair | total A | total B | Δtotal | ndiff | jdiff | max |Δ| |
+|---|---:|---:|---:|---:|---:|---:|
+| limbs_c0 vs limbs_c1 | 40775 | 40775 | +0 | 0 | 0 | 0 |
+| limbs_c0 vs limbs_c2 | 40775 | 40775 | +0 | 0 | 0 | 0 |
+| limbs_c0 vs limbs_c3 | 40775 | 40775 | +0 | 0 | 0 | 0 |
+| limbs_c1 vs limbs_c2 | 40775 | 40775 | +0 | 0 | 0 | 0 |
+| limbs_c1 vs limbs_c3 | 40775 | 40775 | +0 | 0 | 0 | 0 |
+| limbs_c2 vs limbs_c3 | 40775 | 40775 | +0 | 0 | 0 | 0 |
+
+## weight
+
+| pair | total A | total B | Δtotal | ndiff | jdiff | max |Δ| |
+|---|---:|---:|---:|---:|---:|---:|
+| weight_c0 vs weight_c1 | 40775 | 40775 | +0 | 0 | 0 | 0 |
+| weight_c0 vs weight_c2 | 40775 | 40775 | +0 | 0 | 0 | 0 |
+| weight_c1 vs weight_c2 | 40775 | 40775 | +0 | 0 | 0 | 0 |
+
+## nonce
+
+| pair | total A | total B | Δtotal | ndiff | jdiff | max |Δ| |
+|---|---:|---:|---:|---:|---:|---:|
+| nonce_c0 vs nonce_c1 | 40775 | 40775 | +0 | 0 | 0 | 0 |
+| nonce_c0 vs nonce_c2 | 40775 | 40775 | +0 | 0 | 0 | 0 |
+| nonce_c0 vs nonce_c3 | 40775 | 40775 | +0 | 0 | 0 | 0 |
+| nonce_c0 vs nonce_c4 | 40775 | 40775 | +0 | 0 | 0 | 0 |
+| nonce_c1 vs nonce_c2 | 40775 | 40775 | +0 | 0 | 0 | 0 |
+| nonce_c1 vs nonce_c3 | 40775 | 40775 | +0 | 0 | 0 | 0 |
+| nonce_c1 vs nonce_c4 | 40775 | 40775 | +0 | 0 | 0 | 0 |
+| nonce_c2 vs nonce_c3 | 40775 | 40775 | +0 | 0 | 0 | 0 |
+| nonce_c2 vs nonce_c4 | 40775 | 40775 | +0 | 0 | 0 | 0 |
+| nonce_c3 vs nonce_c4 | 40775 | 40775 | +0 | 0 | 0 | 0 |
+
+## digest
+
+| pair | total A | total B | Δtotal | ndiff | jdiff | max |Δ| |
+|---|---:|---:|---:|---:|---:|---:|
+| digest_c0 vs digest_c1 | 40775 | 40775 | +0 | 0 | 0 | 0 |
+| digest_c0 vs digest_c2 | 40775 | 40775 | +0 | 0 | 0 | 0 |
+| digest_c0 vs digest_c3 | 40775 | 40735 | +40 | 34 | 7 | 15 |
+| digest_c1 vs digest_c2 | 40775 | 40775 | +0 | 0 | 0 | 0 |
+| digest_c1 vs digest_c3 | 40775 | 40735 | +40 | 34 | 7 | 15 |
+| digest_c2 vs digest_c3 | 40775 | 40735 | +40 | 34 | 7 | 15 |
+
+### differing addresses: digest_c0 vs digest_c3
+
+| object | address | function | line | count A | count B | Δ |
+|---|---|---|---:|---:|---:|---:|
+| libcrypto.so.3 | 0x163450 | openssl_rs::bn::bignum::from_bytes | 0 | 5 | 20 | -15 |
+| libcrypto.so.3 | 0x163456 | openssl_rs::bn::bignum::from_bytes | 0 | 5 | 20 | -15 |
+| libcrypto.so.3 | 0x163458 | openssl_rs::bn::bignum::from_bytes | 0 | 0 | 15 | -15 |
+| libcrypto.so.3 | 0x16345b | openssl_rs::bn::bignum::from_bytes | 0 | 0 | 15 | -15 |
+| libcrypto.so.3 | 0x3c8190 | openssl_rs::ec::ecdsa_ossl::sign_sig_err | 0 | 20 | 5 | +15 |
+| libcrypto.so.3 | 0x3c8198 | openssl_rs::ec::ecdsa_ossl::sign_sig_err | 0 | 20 | 5 | +15 |
+| libcrypto.so.3 | 0x3c819b | openssl_rs::ec::ecdsa_ossl::sign_sig_err | 0 | 20 | 5 | +15 |
+| libcrypto.so.3 | 0x3c819e | openssl_rs::ec::ecdsa_ossl::sign_sig_err | 0 | 20 | 5 | +15 |
+| libc.so.6 | 0x9895d | malloc | 1357 | 50 | 45 | +5 |
+| libc.so.6 | 0x98961 | malloc | 3298 | 50 | 45 | +5 |
+| libc.so.6 | 0x98965 | malloc | 3298 | 50 | 45 | +5 |
+| libc.so.6 | 0x152a89 | __memcpy_avx_unaligned_erms | 273 | 10 | 5 | +5 |
+| libc.so.6 | 0x152a8d | __memcpy_avx_unaligned_erms | 274 | 10 | 5 | +5 |
+| libc.so.6 | 0x152a91 | __memcpy_avx_unaligned_erms | 275 | 10 | 5 | +5 |
+| libc.so.6 | 0x152a97 | __memcpy_avx_unaligned_erms | 278 | 10 | 5 | +5 |
+| libc.so.6 | 0x152a9d | __memcpy_avx_unaligned_erms | 279 | 10 | 5 | +5 |
+| libc.so.6 | 0x152aa1 | __memcpy_avx_unaligned_erms | 280 | 10 | 5 | +5 |
+| libc.so.6 | 0x152aa7 | __memcpy_avx_unaligned_erms | 283 | 10 | 5 | +5 |
+| libc.so.6 | 0x152aaa | __memcpy_avx_unaligned_erms | 283 | 10 | 5 | +5 |
+| libc.so.6 | 0x152ab0 | __memcpy_avx_unaligned_erms | 313 | 5 | 10 | -5 |
+| libc.so.6 | 0x152ab3 | __memcpy_avx_unaligned_erms | 314 | 5 | 10 | -5 |
+| libc.so.6 | 0x152ab5 | __memcpy_avx_unaligned_erms | 316 | 5 | 10 | -5 |
+| libc.so.6 | 0x152ab8 | __memcpy_avx_unaligned_erms | 317 | 5 | 10 | -5 |
+| libc.so.6 | 0x152b00 | __memcpy_avx_unaligned_erms | 372 | 0 | 5 | -5 |
+| libc.so.6 | 0x152b05 | __memcpy_avx_unaligned_erms | 373 | 0 | 5 | -5 |
+
+… 9 more (full list in differing-addresses.json)
+
+
+### differing addresses: digest_c1 vs digest_c3
+
+| object | address | function | line | count A | count B | Δ |
+|---|---|---|---:|---:|---:|---:|
+| libcrypto.so.3 | 0x163450 | openssl_rs::bn::bignum::from_bytes | 0 | 5 | 20 | -15 |
+| libcrypto.so.3 | 0x163456 | openssl_rs::bn::bignum::from_bytes | 0 | 5 | 20 | -15 |
+| libcrypto.so.3 | 0x163458 | openssl_rs::bn::bignum::from_bytes | 0 | 0 | 15 | -15 |
+| libcrypto.so.3 | 0x16345b | openssl_rs::bn::bignum::from_bytes | 0 | 0 | 15 | -15 |
+| libcrypto.so.3 | 0x3c8190 | openssl_rs::ec::ecdsa_ossl::sign_sig_err | 0 | 20 | 5 | +15 |
+| libcrypto.so.3 | 0x3c8198 | openssl_rs::ec::ecdsa_ossl::sign_sig_err | 0 | 20 | 5 | +15 |
+| libcrypto.so.3 | 0x3c819b | openssl_rs::ec::ecdsa_ossl::sign_sig_err | 0 | 20 | 5 | +15 |
+| libcrypto.so.3 | 0x3c819e | openssl_rs::ec::ecdsa_ossl::sign_sig_err | 0 | 20 | 5 | +15 |
+| libc.so.6 | 0x9895d | malloc | 1357 | 50 | 45 | +5 |
+| libc.so.6 | 0x98961 | malloc | 3298 | 50 | 45 | +5 |
+| libc.so.6 | 0x98965 | malloc | 3298 | 50 | 45 | +5 |
+| libc.so.6 | 0x152a89 | __memcpy_avx_unaligned_erms | 273 | 10 | 5 | +5 |
+| libc.so.6 | 0x152a8d | __memcpy_avx_unaligned_erms | 274 | 10 | 5 | +5 |
+| libc.so.6 | 0x152a91 | __memcpy_avx_unaligned_erms | 275 | 10 | 5 | +5 |
+| libc.so.6 | 0x152a97 | __memcpy_avx_unaligned_erms | 278 | 10 | 5 | +5 |
+| libc.so.6 | 0x152a9d | __memcpy_avx_unaligned_erms | 279 | 10 | 5 | +5 |
+| libc.so.6 | 0x152aa1 | __memcpy_avx_unaligned_erms | 280 | 10 | 5 | +5 |
+| libc.so.6 | 0x152aa7 | __memcpy_avx_unaligned_erms | 283 | 10 | 5 | +5 |
+| libc.so.6 | 0x152aaa | __memcpy_avx_unaligned_erms | 283 | 10 | 5 | +5 |
+| libc.so.6 | 0x152ab0 | __memcpy_avx_unaligned_erms | 313 | 5 | 10 | -5 |
+| libc.so.6 | 0x152ab3 | __memcpy_avx_unaligned_erms | 314 | 5 | 10 | -5 |
+| libc.so.6 | 0x152ab5 | __memcpy_avx_unaligned_erms | 316 | 5 | 10 | -5 |
+| libc.so.6 | 0x152ab8 | __memcpy_avx_unaligned_erms | 317 | 5 | 10 | -5 |
+| libc.so.6 | 0x152b00 | __memcpy_avx_unaligned_erms | 372 | 0 | 5 | -5 |
+| libc.so.6 | 0x152b05 | __memcpy_avx_unaligned_erms | 373 | 0 | 5 | -5 |
+
+… 9 more (full list in differing-addresses.json)
+
+
+### differing addresses: digest_c2 vs digest_c3
+
+| object | address | function | line | count A | count B | Δ |
+|---|---|---|---:|---:|---:|---:|
+| libcrypto.so.3 | 0x163450 | openssl_rs::bn::bignum::from_bytes | 0 | 5 | 20 | -15 |
+| libcrypto.so.3 | 0x163456 | openssl_rs::bn::bignum::from_bytes | 0 | 5 | 20 | -15 |
+| libcrypto.so.3 | 0x163458 | openssl_rs::bn::bignum::from_bytes | 0 | 0 | 15 | -15 |
+| libcrypto.so.3 | 0x16345b | openssl_rs::bn::bignum::from_bytes | 0 | 0 | 15 | -15 |
+| libcrypto.so.3 | 0x3c8190 | openssl_rs::ec::ecdsa_ossl::sign_sig_err | 0 | 20 | 5 | +15 |
+| libcrypto.so.3 | 0x3c8198 | openssl_rs::ec::ecdsa_ossl::sign_sig_err | 0 | 20 | 5 | +15 |
+| libcrypto.so.3 | 0x3c819b | openssl_rs::ec::ecdsa_ossl::sign_sig_err | 0 | 20 | 5 | +15 |
+| libcrypto.so.3 | 0x3c819e | openssl_rs::ec::ecdsa_ossl::sign_sig_err | 0 | 20 | 5 | +15 |
+| libc.so.6 | 0x9895d | malloc | 1357 | 50 | 45 | +5 |
+| libc.so.6 | 0x98961 | malloc | 3298 | 50 | 45 | +5 |
+| libc.so.6 | 0x98965 | malloc | 3298 | 50 | 45 | +5 |
+| libc.so.6 | 0x152a89 | __memcpy_avx_unaligned_erms | 273 | 10 | 5 | +5 |
+| libc.so.6 | 0x152a8d | __memcpy_avx_unaligned_erms | 274 | 10 | 5 | +5 |
+| libc.so.6 | 0x152a91 | __memcpy_avx_unaligned_erms | 275 | 10 | 5 | +5 |
+| libc.so.6 | 0x152a97 | __memcpy_avx_unaligned_erms | 278 | 10 | 5 | +5 |
+| libc.so.6 | 0x152a9d | __memcpy_avx_unaligned_erms | 279 | 10 | 5 | +5 |
+| libc.so.6 | 0x152aa1 | __memcpy_avx_unaligned_erms | 280 | 10 | 5 | +5 |
+| libc.so.6 | 0x152aa7 | __memcpy_avx_unaligned_erms | 283 | 10 | 5 | +5 |
+| libc.so.6 | 0x152aaa | __memcpy_avx_unaligned_erms | 283 | 10 | 5 | +5 |
+| libc.so.6 | 0x152ab0 | __memcpy_avx_unaligned_erms | 313 | 5 | 10 | -5 |
+| libc.so.6 | 0x152ab3 | __memcpy_avx_unaligned_erms | 314 | 5 | 10 | -5 |
+| libc.so.6 | 0x152ab5 | __memcpy_avx_unaligned_erms | 316 | 5 | 10 | -5 |
+| libc.so.6 | 0x152ab8 | __memcpy_avx_unaligned_erms | 317 | 5 | 10 | -5 |
+| libc.so.6 | 0x152b00 | __memcpy_avx_unaligned_erms | 372 | 0 | 5 | -5 |
+| libc.so.6 | 0x152b05 | __memcpy_avx_unaligned_erms | 373 | 0 | 5 | -5 |
+
+… 9 more (full list in differing-addresses.json)
+
+
+## negctl
+
+| pair | total A | total B | Δtotal | ndiff | jdiff | max |Δ| |
+|---|---:|---:|---:|---:|---:|---:|
+| negctl_c0 vs negctl_c1 | 40775 | 40775 | +0 | 0 | 0 | 0 |
+
+## calib
+
+| pair | total A | total B | Δtotal | ndiff | jdiff | max |Δ| |
+|---|---:|---:|---:|---:|---:|---:|
+| calib_c0 vs calib_c1 | 40775 | 87145 | -46370 | 3542 | 119 | 720 |
+
+### differing addresses: calib_c0 vs calib_c1
+
+| object | address | function | line | count A | count B | Δ |
+|---|---|---|---:|---:|---:|---:|
+| libcrypto.so.3 | 0x1617f0 | openssl_rs::bn::arith::mont_mul_fallible | 0 | 0 | 720 | -720 |
+| libcrypto.so.3 | 0x1617f3 | openssl_rs::bn::arith::mont_mul_fallible | 0 | 0 | 720 | -720 |
+| libcrypto.so.3 | 0x1617f9 | openssl_rs::bn::arith::mont_mul_fallible | 0 | 0 | 720 | -720 |
+| libcrypto.so.3 | 0x1617fc | openssl_rs::bn::arith::mont_mul_fallible | 0 | 0 | 720 | -720 |
+| libcrypto.so.3 | 0x161801 | openssl_rs::bn::arith::mont_mul_fallible | 0 | 0 | 720 | -720 |
+| libcrypto.so.3 | 0x161804 | openssl_rs::bn::arith::mont_mul_fallible | 0 | 0 | 720 | -720 |
+| libcrypto.so.3 | 0x161808 | openssl_rs::bn::arith::mont_mul_fallible | 0 | 0 | 720 | -720 |
+| libcrypto.so.3 | 0x16180c | openssl_rs::bn::arith::mont_mul_fallible | 0 | 0 | 720 | -720 |
+| libcrypto.so.3 | 0x16180f | openssl_rs::bn::arith::mont_mul_fallible | 0 | 0 | 720 | -720 |
+| libcrypto.so.3 | 0x161813 | openssl_rs::bn::arith::mont_mul_fallible | 0 | 0 | 720 | -720 |
+| libcrypto.so.3 | 0x161817 | openssl_rs::bn::arith::mont_mul_fallible | 0 | 0 | 720 | -720 |
+| libcrypto.so.3 | 0x16181a | openssl_rs::bn::arith::mont_mul_fallible | 0 | 0 | 720 | -720 |
+| libcrypto.so.3 | 0x16181d | openssl_rs::bn::arith::mont_mul_fallible | 0 | 0 | 720 | -720 |
+| libcrypto.so.3 | 0x161820 | openssl_rs::bn::arith::mont_mul_fallible | 0 | 0 | 720 | -720 |
+| libcrypto.so.3 | 0x161840 | openssl_rs::bn::arith::mont_mul_fallible | 0 | 0 | 540 | -540 |
+| libcrypto.so.3 | 0x161842 | openssl_rs::bn::arith::mont_mul_fallible | 0 | 0 | 540 | -540 |
+| libcrypto.so.3 | 0x161846 | openssl_rs::bn::arith::mont_mul_fallible | 0 | 0 | 540 | -540 |
+| libcrypto.so.3 | 0x161849 | openssl_rs::bn::arith::mont_mul_fallible | 0 | 0 | 540 | -540 |
+| libcrypto.so.3 | 0x16184d | openssl_rs::bn::arith::mont_mul_fallible | 0 | 0 | 540 | -540 |
+| libcrypto.so.3 | 0x161850 | openssl_rs::bn::arith::mont_mul_fallible | 0 | 0 | 540 | -540 |
+| libcrypto.so.3 | 0x161853 | openssl_rs::bn::arith::mont_mul_fallible | 0 | 0 | 540 | -540 |
+| libcrypto.so.3 | 0x1616a0 | openssl_rs::bn::arith::mont_mul_fallible | 0 | 0 | 360 | -360 |
+| libcrypto.so.3 | 0x1616a3 | openssl_rs::bn::arith::mont_mul_fallible | 0 | 0 | 360 | -360 |
+| libcrypto.so.3 | 0x1616a8 | openssl_rs::bn::arith::mont_mul_fallible | 0 | 0 | 360 | -360 |
+| libcrypto.so.3 | 0x1616ab | openssl_rs::bn::arith::mont_mul_fallible | 0 | 0 | 360 | -360 |
+
+… 3517 more (full list in differing-addresses.json)
+
+
+## determinism (same class, repeated run)
+
+| pair | ndiff | jdiff | Δtotal |
+|---|---:|---:|---:|
+| limbs_c3 vs limbs_c3_repeatA | 0 | 0 | +0 |
+| limbs_c3 vs limbs_c3_repeatB | 0 | 0 | +0 |
+| limbs_c3_repeatA vs limbs_c3_repeatB | 0 | 0 | +0 |
+

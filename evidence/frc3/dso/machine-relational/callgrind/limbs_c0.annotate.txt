@@ -1,0 +1,150 @@
+--------------------------------------------------------------------------------
+Profile data file '/work/evidence/frc3/dso/machine-relational/callgrind/limbs_c0.data.1' (creator: callgrind-3.19.0)
+--------------------------------------------------------------------------------
+I1 cache: 
+D1 cache: 
+LL cache: 
+Timerange: Basic block 0 - 4552
+Trigger: Client Request
+Profiled target:  /work/court/frc4/mrt/mrt_sign bench limbs 0 5 (PID 679, part 1)
+Events recorded:  Ir
+Events shown:     Ir
+Event sort order: Ir
+Thresholds:       100
+Include dirs:     
+User annotated:   
+Auto-annotation:  on
+
+--------------------------------------------------------------------------------
+Ir              
+--------------------------------------------------------------------------------
+40,775 (100.0%)  PROGRAM TOTALS
+
+--------------------------------------------------------------------------------
+Ir               file:function
+--------------------------------------------------------------------------------
+10,360 (25.41%)  ???:openssl_rs::ec::p256::mont_reduce_into [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+ 4,640 (11.38%)  ???:<openssl_rs::ec::p256::P256Scalar>::from_canonical_reduced [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+ 3,570 ( 8.76%)  ???:openssl_rs::bn::bignum::from_bytes [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+ 3,200 ( 7.85%)  ./malloc/./malloc/malloc.c:_int_free [/usr/lib/x86_64-linux-gnu/libc.so.6]
+ 2,345 ( 5.75%)  ???:openssl_rs::ec::p256::fixed_base::sign_adopted [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+ 2,240 ( 5.49%)  ???:<openssl_rs::ec::p256::P256Scalar>::mul [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+ 2,050 ( 5.03%)  ./malloc/./malloc/malloc.c:malloc [/usr/lib/x86_64-linux-gnu/libc.so.6]
+ 1,960 ( 4.81%)  ???:openssl_rs::ec::p256::fixed_base::try_sign_scalar [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+ 1,050 ( 2.58%)  ./malloc/./malloc/malloc.c:free [/usr/lib/x86_64-linux-gnu/libc.so.6]
+ 1,000 ( 2.45%)  ???:<alloc::raw_vec::RawVecInner>::finish_grow [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+   960 ( 2.35%)  ???:openssl_rs::ec::ecdsa_ossl::sign_sig_impl [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+   815 ( 2.00%)  ???:openssl_rs::ec::p256::fixed_base::admits [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+   535 ( 1.31%)  ???:openssl_rs::ec::p256::fixed_base::import_scalar [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+   495 ( 1.21%)  ???:openssl_rs::bn::bignum::try_new_owned [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+   490 ( 1.20%)  ???:<openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+   415 ( 1.02%)  ???:BN_nnmod [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+   405 ( 0.99%)  ???:__rustc::__rdl_alloc [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+   370 ( 0.91%)  ???:openssl_rs::bn::limbs::divide_fallible [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+   335 ( 0.82%)  ???:openssl_rs::ec::p256::fixed_base::stage_limbs [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+   330 ( 0.81%)  ???:openssl_rs::ec::ecdsa_ossl::sign_sig_err [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+   320 ( 0.78%)  ???:openssl_rs::bn::limbs::reserve_cleansed [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+   305 ( 0.75%)  ???:openssl_rs::bn::ctx::new_ctx [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+   285 ( 0.70%)  ???:BN_copy [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+   255 ( 0.63%)  ???:BN_new [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+   200 ( 0.49%)  ???:openssl_rs::ec::p256::fixed_base::adopts_scalar [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+   180 ( 0.44%)  ???:BN_num_bits [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+   170 ( 0.42%)  ./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:__memcpy_avx_unaligned_erms [/usr/lib/x86_64-linux-gnu/libc.so.6]
+   165 ( 0.40%)  ???:BN_CTX_free [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+   165 ( 0.40%)  ???:openssl_rs::bn::limbs::rem_fallible [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+   155 ( 0.38%)  ./string/../sysdeps/x86_64/multiarch/memset-vec-unaligned-erms.S:__memset_avx2_unaligned_erms [/usr/lib/x86_64-linux-gnu/libc.so.6]
+   155 ( 0.38%)  ???:CRYPTO_zalloc [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+   150 ( 0.37%)  ./malloc/./malloc/arena.c:free
+   120 ( 0.29%)  ???:BN_bin2bn [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+    90 ( 0.22%)  ???:ECDSA_SIG_free [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+    80 ( 0.20%)  evidence/frc3/dso/machine-relational/harness/mrt_sign.c:main [/work/court/frc4/mrt/mrt_sign]
+    50 ( 0.12%)  ???:ossl_ecdsa_sign_sig [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+    45 ( 0.11%)  ???:ECDSA_do_sign_ex [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+    45 ( 0.11%)  ???:__rustc::__rdl_dealloc [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+    45 ( 0.11%)  ???:__rustc::__rust_alloc [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+    45 ( 0.11%)  ???:__rustc::__rust_dealloc [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+    45 ( 0.11%)  ???:__rustc::__rust_no_alloc_shim_is_unstable_v2 [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+    40 ( 0.10%)  ???:BN_CTX_new_ex [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+    30 ( 0.07%)  ???:core::ptr::drop_glue::<core::option::Option<openssl_rs::ec::ecdsa_ossl::PresetTyped>> [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+    30 ( 0.07%)  ???:core::ptr::drop_glue::<core::option::Option<openssl_rs::ec::p256::fixed_base::TypedSetup>> [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+    30 ( 0.07%)  ???:ossl_ecdsa_simple_sign_sig [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+     5 ( 0.01%)  ???:openssl_rs::runtime::mem::default_free [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+     5 ( 0.01%)  ???:openssl_rs::runtime::mem::default_malloc [/work/court/frc4/canddf59/lib/libcrypto.so.3]
+
+--------------------------------------------------------------------------------
+-- Auto-annotated source: evidence/frc3/dso/machine-relational/harness/mrt_sign.c
+--------------------------------------------------------------------------------
+Ir          
+
+-- line 335 ----------------------------------------
+ .               BN_clear_free(x);
+ .               EC_POINT_free(p);
+ .               BN_CTX_free(ctx);
+ .               return ok;
+ .           }
+ .           
+ .           static ECDSA_SIG *sign_with(const struct cls_ctx *c)
+ .           {
+35 ( 0.09%)      return ECDSA_do_sign_ex(c->spec.msg, c->spec.msglen, c->kinv, c->r, c->key);
+37,870 (92.88%)  => ???:ECDSA_do_sign_ex (5x)
+ .           }
+ .           
+ .           static void print_bn(const char *tag, const BIGNUM *b)
+ .           {
+ .               char *h = b ? BN_bn2hex(b) : NULL;
+ .               printf("%s=%s\n", tag, h ? h : "?");
+ .               OPENSSL_free(h);
+ .           }
+-- line 351 ----------------------------------------
+-- line 460 ----------------------------------------
+ .                   describe(&c[0], e, cls);
+ .                   return 0;
+ .               }
+ .           
+ .               if (strcmp(argv[1], "selfcheck") == 0)
+ .                   return 0;
+ .           
+ .               if (strcmp(argv[1], "bench") == 0) {
+ 1 ( 0.00%)          unsigned long k = 0, failures = 0;
+ .                   unsigned long j;
+ .           
+ .                   if (argc < 5) {
+ .                       fprintf(stderr, "bench needs K\n");
+ .                       return 2;
+ .                   }
+ .                   k = strtoul(argv[4], NULL, 10);
+ .                   if (k == 0)
+ .                       return 2;
+ .           
+ .                   CALLGRIND_ZERO_STATS;
+ 2 ( 0.00%)          CALLGRIND_START_INSTRUMENTATION;
+17 ( 0.04%)          for (j = 0; j < k; j++) {
+ .                       ECDSA_SIG *s = sign_with(&c[0]);
+10 ( 0.02%)              if (s == NULL)
+ .                           failures++;
+ .                       else
+15 ( 0.04%)                  ECDSA_SIG_free(s);
+2,825 ( 6.93%)  => ???:ECDSA_SIG_free (5x)
+ .                   }
+ .                   CALLGRIND_STOP_INSTRUMENTATION;
+ .                   CALLGRIND_DUMP_STATS;
+ .                   printf("mrt.bench.exp=%s class=%d curve=%s k=%lu failures=%lu\n",
+ .                          exp_name(e), cls, curve_name(c[0].spec.nid), k, failures);
+ .                   return failures == 0 ? 0 : 3;
+ .               }
+ .           
+-- line 494 ----------------------------------------
+
+--------------------------------------------------------------------------------
+The following files chosen for auto-annotation could not be found:
+--------------------------------------------------------------------------------
+  ./malloc/./malloc/arena.c
+  ./malloc/./malloc/malloc.c
+  ./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S
+  ./string/../sysdeps/x86_64/multiarch/memset-vec-unaligned-erms.S
+
+--------------------------------------------------------------------------------
+Ir          
+--------------------------------------------------------------------------------
+80 ( 0.20%)  events annotated
+

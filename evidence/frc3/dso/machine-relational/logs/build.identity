@@ -1,0 +1,15 @@
+== subject (deployment DSO, stripped)
+642d3e74955112149bf0a74eb6968a9f74106cf0242943c12133690e3098bb52  /work/court/frc4/canddf59/lib/libcrypto.so.3
+build-id d4d2ffc5e70e2ee0fc6e7f4123c5ef84c9eabf35
+== unstripped companion (symbols only; same build-id)
+68e753eeaf68a9d53e7c31b231fb637f6a429475464ac864ad3815bb2c8aaf14  /work/court/frc4/canddf59/candidate/libcrypto.so.3.unstripped
+build-id d4d2ffc5e70e2ee0fc6e7f4123c5ef84c9eabf35
+== headers
+/work/artifacts/phase2/install/include/openssl/bn.h
+/work/artifacts/phase2/install/include/openssl/ec.h
+/work/artifacts/phase2/install/include/openssl/ecdsa.h
+== toolchain
+cc (Debian 12.2.0-14+deb12u1) 12.2.0
+valgrind-3.19.0
+Linux 7.3.5-2-cachyos x86_64
+model name	: 13th Gen Intel(R) Core(TM) i9-13900K

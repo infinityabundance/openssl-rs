@@ -168,6 +168,10 @@
    "sha256": "102df1b782f64dca2e65871a0bd374d0e4544a8146ca0b93fb26865f649a35c0"
   },
   {
+   "path": "evidence/frc3/MACHINE-RELATIONAL-TIMING.md",
+   "sha256": "de1b294fb9f4822766022291d2bbdbbee7a27133adf91a5ee6904ebd8ef09d20"
+  },
+  {
    "path": "evidence/frc3/MECH01-DESIGN.md",
    "sha256": "77d7d94d670883a996456f765cfd5aa9150c7f95870480aea0d52b174bfb5aea"
   },
@@ -3892,6 +3896,414 @@
    "sha256": "d1c8e1f4438adb35cd6a2441e3fd2474e8e35b5f5dc52001b1343b8a31b1dc97"
   },
   {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/calib_c0.annotate.txt",
+   "sha256": "88cac9f36253f6eafc40e733002d9f8ddd8b770bdf0332e6150992cd9afa589d"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/calib_c0.data",
+   "sha256": "0cd9480b1e54a120c58c4ccba8c03bb6de7cc364f61596c351d16e537ff2dcf0"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/calib_c0.data.1",
+   "sha256": "5b4077fd8639cb064bcf49941496acd72ef1c749a0dc7c3d7cbf9f4855d291dd"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/calib_c0.log",
+   "sha256": "208eeec79710daee2b031bed0eff5e08b912ec077d8ac19aedfe2e72a106e965"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/calib_c1.annotate.txt",
+   "sha256": "bdcda13d31ba9c712047f4dd2c9550ed1ddbdf5c22cb2b34da8c8964d8b6d235"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/calib_c1.data",
+   "sha256": "e9fa4fde5554262ad42253084163d015eebb9f78591bc5a4226ade843d379040"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/calib_c1.data.1",
+   "sha256": "f5ae12c28d29b4767c3fc97dbcac26e40274b39676d533fbb6304af01968ba82"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/calib_c1.log",
+   "sha256": "2939365507b3914ed1c3e850a82dc07b1a1aee4dbfa168fcfb5b2c4563b847de"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/digest_c0.annotate.txt",
+   "sha256": "cdaf4f6670e13a61cb149b8d89175dd325cfc73a706bee61edf1cb5212ecdd14"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/digest_c0.data",
+   "sha256": "783c8163dde7e07f2c330ab70fd2d6a6dcca00a6644222376abbe991adf53721"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/digest_c0.data.1",
+   "sha256": "85597dd256915a363d1a34913e50098bac2fa49af08d1d67dc10e375e45ea46b"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/digest_c0.log",
+   "sha256": "514c9b590730f07cb2b5bb26443530ed3446410cb1462736cb791c0f8986ef61"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/digest_c1.annotate.txt",
+   "sha256": "c650d067491c61fc1fee222d819a95fc067a9ee01bdc90c3f03bda46174d1ef9"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/digest_c1.data",
+   "sha256": "7e7d52623b792ffdedf278fdf15cbecaa83bdcf355eaef4560ec4681d507d683"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/digest_c1.data.1",
+   "sha256": "86d557d16edd96dae670bb3e603c5df2d0fcda4ec3c0f9c0dbdad0d4b510ffbc"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/digest_c1.log",
+   "sha256": "08d5e11b9733420e773cf1675012313d1e7982c8ecad0c2bac69660d6c098963"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/digest_c2.annotate.txt",
+   "sha256": "4bfd6fc8a90baca041b7ddcd67e21b2f6d8e1bd5c20ac8677a04b205777db716"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/digest_c2.data",
+   "sha256": "9e84792c1875180395655dd873b6074f1636126d667921da11da3eb6fb12fa82"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/digest_c2.data.1",
+   "sha256": "d66ad05a9317052ee906391bd8b2a811d0c5ff577006386571ba9f1308d3e425"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/digest_c2.log",
+   "sha256": "e618b947b6aa83347e563691d369241f555ecd6cc07b8562ef802e34118f30ef"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/digest_c3.annotate.txt",
+   "sha256": "746baada1dc6afc5c187ceaa7a75c5cc969f98ae358213ff2bb79257945e380e"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/digest_c3.data",
+   "sha256": "db2294171672d65ba24488edf2886321080e10b4b0f1b70a9e875f963ee5ed54"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/digest_c3.data.1",
+   "sha256": "5d11b7f905d97be582d306893cecfe1b4a940d2dab2fa95b4fab41cd80cbc480"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/digest_c3.log",
+   "sha256": "abec628cf41bf107536fdbaf7fee9b25bec362542c374fb2e9e5bc0086f7fb23"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/limbs_c0.annotate.txt",
+   "sha256": "1a8fb95a76cb9f242bdd2723efb440877305f038fb334d65dad8dabd19ca933c"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/limbs_c0.data",
+   "sha256": "0f47e9c8eb5cf22d78633d083b292402d36bea099f6f0f28a41c38c407d8b51d"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/limbs_c0.data.1",
+   "sha256": "0852b8cbf287056fdfbfadd7aa99cf0db61a2a859ffbddfb7db9a4eaf9c37cd6"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/limbs_c0.log",
+   "sha256": "2ddf2b71220cd390e702457b2c44dd6d039977e54a798f03963e9c19d07ae05d"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/limbs_c1.annotate.txt",
+   "sha256": "29ed55f9abc7a5b5fefce81ad32d9279d755b98b0f1b0abf9307d57b05456d58"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/limbs_c1.data",
+   "sha256": "57425c7218e4a6a12298c973337332104537585ec5500237a0ab92fc17b8357a"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/limbs_c1.data.1",
+   "sha256": "87559cbd3a2e7b2476274d22d28d00d02e2eb2028b4b2190475af8eb033bb15f"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/limbs_c1.log",
+   "sha256": "980986ab50fd998fff63f6d4eacb61b3550ad16c89a3e6fbe75f04071bfefd41"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/limbs_c2.annotate.txt",
+   "sha256": "0ce45e7f341c219cf70f1c6619634fac7ef18bf25655dcdcabdc0bbf8600e54c"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/limbs_c2.data",
+   "sha256": "9177d68a6577c612abb132562839bba0963a5dda5a7c0ca508ee7ef6ad8fc0b2"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/limbs_c2.data.1",
+   "sha256": "62501ecb2bbece3547053f4dc6a7046cac130527d9840aa7126264e23009aa83"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/limbs_c2.log",
+   "sha256": "bafbaf91b3a4c8d51b98b2f1815d34c193567acd9093ee332b2fcdac2004d57e"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/limbs_c3.annotate.txt",
+   "sha256": "95880c98dca40ea945bfdc4203ec793b1f2a6a0a5b46eff202e478a6c31d24f1"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/limbs_c3.data",
+   "sha256": "08f867a70f93e6f0eb59ead599a8dda1de2f037c5cb54c003b3098264e133bdd"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/limbs_c3.data.1",
+   "sha256": "91532d3f43fbc65b3c94c6b6cafca08fadf717e69ab8e2cb69161b7d5d121830"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/limbs_c3.log",
+   "sha256": "36103d06ce1b298d18be07ba000cd1626bb955b86d114fadac4fc40066b2d395"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/limbs_c3_repeatA.annotate.txt",
+   "sha256": "b6f6b00fdaf549fd95235ef2313064059b913b380261f3ad42fde1720b53b710"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/limbs_c3_repeatA.data",
+   "sha256": "369591cbd45c2e73ff3afce9c5b1f2ef8799dbebb4910a8b1780fa8dc089335d"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/limbs_c3_repeatA.data.1",
+   "sha256": "01e62e70d1014b627f68dd1ec2c36222c16f43770bff27cd3d4262f05f0a983d"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/limbs_c3_repeatA.log",
+   "sha256": "cb3d7e01e1584135040bd7c86fc1b190c857d58f1c57899eb1a51969fa5b61a5"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/limbs_c3_repeatB.annotate.txt",
+   "sha256": "cc943a4daeca840224e74633aa6ae2df1434ca85f7b9a5f140bf638b803860b1"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/limbs_c3_repeatB.data",
+   "sha256": "24021be28572452167e465c21ed793caf9057a1edaecf644e5618695e1ded9b2"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/limbs_c3_repeatB.data.1",
+   "sha256": "4bffee500ba17bdab2e69af13ab1344d5a6f97f927af23ea7534995f766e310f"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/limbs_c3_repeatB.log",
+   "sha256": "02bca4329cf3ec40f53b8a0daeab1439fc324cb37353d834cddd5716d21a401c"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/negctl_c0.annotate.txt",
+   "sha256": "392b739613abca78fc2da7c007e665ea0fac1819ca4c8b6e80e1ecad0934453e"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/negctl_c0.data",
+   "sha256": "dcffca6ec6e810ae449d8acd144a377246b4f1d68a6c8b37c7cf1ed81b5021eb"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/negctl_c0.data.1",
+   "sha256": "48458717ae43432eb06eef3f5a00fd65557f113d6f7d7dd431bd6ccbd9a9422c"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/negctl_c0.log",
+   "sha256": "cab264f1f776504656f373007f12f12a367df9fadbc394726ef056bdf5b9de58"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/negctl_c1.annotate.txt",
+   "sha256": "41d27077fbad50f1923c6465cdfef146232046fc2455e6b83ae33deab344969f"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/negctl_c1.data",
+   "sha256": "082fb233c9e9cfb0f76f1ccaaa01867213d6cc7d0218c9101ae38ecb10975e60"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/negctl_c1.data.1",
+   "sha256": "c9b8982cf178be25dd22f4745e5c047508311f07a88f92ced54d7b0f95d7d2db"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/negctl_c1.log",
+   "sha256": "54da97ceb41f52b22e558a5c179ff6acda3e083919fd8c36d24ec5bc8531eac5"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/nonce_c0.annotate.txt",
+   "sha256": "40dabd68d5c010818d4dd0ffbaef0831699c41e2d84357b76ec76d665dead816"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/nonce_c0.data",
+   "sha256": "2369ab75590f16b59520030298a69b3c120bef080f124b2133dd47609b614dfc"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/nonce_c0.data.1",
+   "sha256": "e1be65f02f8d25824749eba710f176c8e70d456fbdf76d1d0fcd06c846b7e028"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/nonce_c0.log",
+   "sha256": "ad91aafd7825bcd814987e11a31c088c69f36cf756e9f95c3c2710aa5d0ecec3"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/nonce_c1.annotate.txt",
+   "sha256": "dc76a24adb09f7dc4ee8f9c01e293be4d4f64f82a0a582e6d6293792e1484fc0"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/nonce_c1.data",
+   "sha256": "8cbffceec201c071f90e57ecf166ddfa1b30241e08b887100f20745c44e21436"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/nonce_c1.data.1",
+   "sha256": "51b8e5359cc83714c6d8a3ddb40ded51a4787f8bc54fe7ff4cbca1525f4f1125"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/nonce_c1.log",
+   "sha256": "3e4eef48d55cca674134724ea604e2ac26bad2c094d7ec29330db8afb067306c"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/nonce_c2.annotate.txt",
+   "sha256": "ff193164c9fc676f3ba5f22d98e996bf87ca45d1c402fde419862d1f5838cb11"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/nonce_c2.data",
+   "sha256": "2a16782b53430190a19c4755d1cc2b78567221caed1046d2e75e871ba9b4c9d2"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/nonce_c2.data.1",
+   "sha256": "3265b17441ed4ffccd460a5f4539970fe5192ad0837beb6ce81e87ec116df2bb"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/nonce_c2.log",
+   "sha256": "1cbb67d7f332c3db8afb505befeb9121fe3a267f6e83bad4cb77d9748c3e7da5"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/nonce_c3.annotate.txt",
+   "sha256": "edf6e9a90c1a0c61831fe80c4f6d20e381ff5c0b7662ffcc002ed6efda825232"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/nonce_c3.data",
+   "sha256": "e43b8b330c800b54c7e2d8f085a0a1d369f70f8e28b759921fd61d3f5afa32b5"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/nonce_c3.data.1",
+   "sha256": "0f3da64c6f26a43795b30d029469afa98c21fd7dd3ef35599f029b88c2bffdb3"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/nonce_c3.log",
+   "sha256": "48d142eeca24fff54bc98ebd20f36cfc8f13280b61c7688366db422f7cb27328"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/nonce_c4.annotate.txt",
+   "sha256": "e359d504944926d7ea34def1385d36baf2d0f2ae4d623e5202621890333003be"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/nonce_c4.data",
+   "sha256": "978a1c8924193bcba0ea3f5164d271d892d6391522e42d2c960fc67aeff55821"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/nonce_c4.data.1",
+   "sha256": "fe453734462b76dff93690999f551bac07a35c58f4f9b218d024d20816218e42"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/nonce_c4.log",
+   "sha256": "94de047fa23e18b8e9d523e6dc3e24e5fae024614e73c4546b4279e0244770ca"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/weight_c0.annotate.txt",
+   "sha256": "2a4d25af24e6d6bef0962d90cfdaf5d4dc0ef033f3702d9c24e8753481e8d1e5"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/weight_c0.data",
+   "sha256": "16d53b8ef350da87712caca381f028a84e91d7dbe7ed369c09fcf47d90f54108"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/weight_c0.data.1",
+   "sha256": "54ccffae260626cd1acc30a4a0b3e443e9c34958b8b4f26ab36172db914b3fc8"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/weight_c0.log",
+   "sha256": "8ce8072afee41187d0ea6db583ec4fe50eaae080f55dcbeb38dd029f669db8ea"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/weight_c1.annotate.txt",
+   "sha256": "fcf59c09ba29528df061f820de9e6748cf519b7bd4bf49bc2b5462ccf8fb69fa"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/weight_c1.data",
+   "sha256": "4fba4309e6e15b0cd44e63ad35c665c90eec3b083f7444bffe9a1fb4dca194ac"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/weight_c1.data.1",
+   "sha256": "a82e2cffdbef4eedd868aff4679cd81ec58e47e011e94694f44620151f50bd01"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/weight_c1.log",
+   "sha256": "57fb60a262e73651343e4e5146127159470da9d75fbd1d26937ea92a1435296c"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/weight_c2.annotate.txt",
+   "sha256": "46a2545817507574db9ef970c67c5ed798e597d0d268f66032186911212ed8af"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/weight_c2.data",
+   "sha256": "7d24962d820ed9197f664f2c0328e2712ebf6e1988ac04d5bb6fc3a7326224a9"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/weight_c2.data.1",
+   "sha256": "28284b6b8d9f42049ed9efe307c75e6b0d6d7f4b92cb81a296462f86d054a579"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/callgrind/weight_c2.log",
+   "sha256": "c45e8f1dc2d062af75f2084344b5215c0f197d57f2f1c53909feea1c3e690c46"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/harness/mrt_sign.c",
+   "sha256": "9384aa2a9d500ca9ae7c92dd8dd66e4af4fabd204087139b6825f214fb3303c9"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/logs/build.binary",
+   "sha256": "d641b7b2327bd94dd045e5f349a49fb803935ed59476498f667dade25a795946"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/logs/build.identity",
+   "sha256": "6211b215d0f687fe98f17046fc7e6702562b6d24ca04b0034d387e29e3f6e464"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/logs/classes.txt",
+   "sha256": "0a1e1e3a2ac089230f62697c7ba84a53706f804a8b3af7b263a98a50afba2689"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/logs/compare.txt",
+   "sha256": "f067630d3702f9b8299a3e1d03cbc80449b2e78cc280a48b42f6089563e5f305"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/logs/differing-addresses.json",
+   "sha256": "91e2a1bb8abafd71601d5dcc38bb8f0951e850f5163b7b1c5bcf320efedd5bed"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/logs/run.identity",
+   "sha256": "0f9aa4ad2c3a209d7f56425ded0cfb8935ecdef8a13ad98a2627c7f69049e7ae"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/logs/run_index.txt",
+   "sha256": "726a80264c4c24b999ba6ac2d5ba56e3dcd3edd6e9ca3e2e00baa6ac22f924bf"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/logs/symbolize.txt",
+   "sha256": "668e60a8fed89665d3fed17e5af51ae3be482b12d938ab4b86ce844ee2296fe1"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/scripts/__pycache__/compare_instr.cpython-311.pyc",
+   "sha256": "b31149462912295d875d00ef7f4580f94385336256d227325006ce80ac40798c"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/scripts/build.sh",
+   "sha256": "b7b52d22a9507dccf56b3b0ea46a91fc5d3a79a745bc5ba3c76f3cb3f9ce1f53"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/scripts/compare_instr.py",
+   "sha256": "0dc54c291f08c0b4761aeeb92b64eb2ca688b0fae2f69dc0377089b4d65b3983"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/scripts/run_callgrind.sh",
+   "sha256": "b4001c6401fc386f0e82c5bf8cdf82a61252899569e318d0a6092b436b1f9156"
+  },
+  {
+   "path": "evidence/frc3/dso/machine-relational/scripts/symbolize.py",
+   "sha256": "fcf25c68df30da6609f8f919deb8dcabe08a27bc39332b128e5d3dcc274fdad5"
+  },
+  {
    "path": "evidence/frc3/dso/raw/callgrind.select.p256.data",
    "sha256": "a031e80d530370d3b335630ee5d7edc92512e3764423cb1dad3903a2974d2adc"
   },
@@ -4828,6 +5240,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 1203,
- "root": "55f6e27bcc8d7d9ee54c9fdf3294de1e3ef2f92058ab0ab682c1906fe106070e"
+ "file_count": 1306,
+ "root": "4030a210def7a0b12af3657faf66f282d1a44ee50269979300746e2dace70158"
 }
