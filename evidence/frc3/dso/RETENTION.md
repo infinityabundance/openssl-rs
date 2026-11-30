@@ -179,3 +179,35 @@ three DSO forms. The split report (retained at
 `court/frc4/canonical-candidate/logs/split-report.json`) records which sections
 were removed, that only `.debug_*` sections were removed, and that every
 executable section is byte-identical before and after stripping.
+
+## FRC-3 keyclass-outlier raw evidence (2026-11-29)
+
+The `limb2` keyclass outlier study (`evidence/frc3/dso/KEYCLASS-OUTLIER.md`)
+produced ≈247 MB of raw measurement bytes. Those bytes are retained **outside**
+the repository, following the `court/` pattern above, and are not committed:
+
+```
+court/frc3/keyclass-outlier-raw/
+  <same relative paths as evidence/frc3/dso/keyclass-outlier/>
+```
+
+| role | value |
+|---|---|
+| durable root | `court/frc3/keyclass-outlier-raw/` |
+| raw files | 1609 |
+| total size | 259,428,473 B (247.4 MiB) |
+| raw CSV samples | 791 `.csv.gz`, 258,626,550 B |
+| per-run logs | 799 `.log`, 494,387 B |
+| callgrind raw parts | 16 `.data`/`.data.1`, 158,992 B |
+| compiled harness binaries | 3, 148,544 B |
+| manifest | `evidence/frc3/dso/keyclass-outlier/RAW-MANIFEST.json` |
+| manifest root | `69f483dc6c9c5324933f4d530143ecac603b4118bc095cfcebd87d0de69055f0` |
+
+The manifest lists every raw file with path, category, size and sha256; the root
+is the sha256 over `path\0sha256\n` for entries sorted by path. The repository
+keeps the ≈1.2 MB interpretation-and-reproduction subset — report, analysis
+JSON/Markdown, per-run `run_index_*.txt` summary rows, harness `*.c` sources,
+scripts, processed callgrind `.annotate.txt`, and `logs/build.{identity,binaries}`.
+`court/` is gitignored and is not referenced by `evidence/frc/PACKAGE.json`.
+Reproduction commands are in `KEYCLASS-OUTLIER.md` §10; the location and
+verification recipe are in §11.

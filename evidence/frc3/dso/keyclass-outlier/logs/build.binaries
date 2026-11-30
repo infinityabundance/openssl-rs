@@ -1,0 +1,13 @@
+== binaries
+-rwxr-xr-x 1 root root 64512 Nov 30 04:38 /work/evidence/frc3/dso/keyclass-outlier/build/keyclass_dudect
+-rwxr-xr-x 1 root root 48488 Nov 30 04:38 /work/evidence/frc3/dso/keyclass-outlier/build/keyclass_paired
+-rwxr-xr-x 1 root root 35544 Nov 30 04:38 /work/evidence/frc3/dso/keyclass-outlier/build/keyclass_paired_v2
+5bca388213aff1c4f732fa87d324e5d069ed74d4e026e498b25ac5097c275276  /work/evidence/frc3/dso/keyclass-outlier/build/keyclass_dudect
+858018dd04fff0602139299d7e0df54a980be5f2eccf3565eb942fbeef6bffa3  /work/evidence/frc3/dso/keyclass-outlier/build/keyclass_paired
+301910350e9bba5ebccb2c36e69ab959fcad5d410579c099a386329d2b20ddf2  /work/evidence/frc3/dso/keyclass-outlier/build/keyclass_paired_v2
+== NEEDED
+ 0x0000000000000001 (NEEDED)             Shared library: [libcrypto.so.3]
+ 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [libcrypto.so.3]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]

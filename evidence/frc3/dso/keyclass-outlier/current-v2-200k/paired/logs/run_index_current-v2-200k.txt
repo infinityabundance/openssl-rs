@@ -1,0 +1,21 @@
+subject tag=current-v2-200k sha256=d54ae8826aecade371cba8341124da8809192ac72bf7d110f80f6667f178268e build-id=141d7fd666e993a041c4474a3b2ace157a9092ad
+limb2 paired run=1 cpu=2 trials=200000 rc=0 wall_ms=405 rows=200001 ok
+limb2 paired run=2 cpu=3 trials=200000 rc=0 wall_ms=417 rows=200001 ok
+limb2 paired run=3 cpu=4 trials=200000 rc=0 wall_ms=432 rows=200001 ok
+limb2 paired run=4 cpu=5 trials=200000 rc=0 wall_ms=403 rows=200001 ok
+limb2 paired run=5 cpu=6 trials=200000 rc=0 wall_ms=411 rows=200001 ok
+limb2 paired run=6 cpu=7 trials=200000 rc=0 wall_ms=405 rows=200001 ok
+limb2 paired run=7 cpu=8 trials=200000 rc=0 wall_ms=420 rows=200001 ok
+limb2 paired run=8 cpu=9 trials=200000 rc=0 wall_ms=418 rows=200001 ok
+limb2 paired run=9 cpu=10 trials=200000 rc=0 wall_ms=406 rows=200001 ok
+limb2 paired run=10 cpu=11 trials=200000 rc=0 wall_ms=398 rows=200001 ok
+negctl paired run=1 cpu=2 trials=200000 rc=0 wall_ms=407 rows=200001 ok
+negctl paired run=2 cpu=3 trials=200000 rc=0 wall_ms=401 rows=200001 ok
+negctl paired run=3 cpu=4 trials=200000 rc=0 wall_ms=406 rows=200001 ok
+negctl paired run=4 cpu=5 trials=200000 rc=0 wall_ms=439 rows=200001 ok
+negctl paired run=5 cpu=6 trials=200000 rc=0 wall_ms=413 rows=200001 ok
+negctl paired run=6 cpu=7 trials=200000 rc=0 wall_ms=413 rows=200001 ok
+negctl paired run=7 cpu=8 trials=200000 rc=0 wall_ms=411 rows=200001 ok
+negctl paired run=8 cpu=9 trials=200000 rc=0 wall_ms=416 rows=200001 ok
+negctl paired run=9 cpu=10 trials=200000 rc=0 wall_ms=404 rows=200001 ok
+negctl paired run=10 cpu=11 trials=200000 rc=0 wall_ms=400 rows=200001 ok

@@ -1,0 +1,32 @@
+limb2 class=0 k=200 rc=0
+limb2 c0 k200: .           PROGRAM TOTALS (calculated)
+limb2 class=1 k=200 rc=0
+limb2 c1 k200: .           PROGRAM TOTALS (calculated)
+negctl class=0 k=200 rc=0
+negctl c0 k200: .           PROGRAM TOTALS (calculated)
+negctl class=1 k=200 rc=0
+negctl c1 k200: .           PROGRAM TOTALS (calculated)
+limb2 class=0 k=5 rc=0
+limb2 c0 k5: .           PROGRAM TOTALS (calculated)
+limb2 class=1 k=5 rc=0
+limb2 c1 k5: .           PROGRAM TOTALS (calculated)
+negctl class=0 k=5 rc=0
+negctl c0 k5: .           PROGRAM TOTALS (calculated)
+negctl class=1 k=5 rc=0
+negctl c1 k5: .           PROGRAM TOTALS (calculated)
+limb2 class=0 k=200 rc=0
+limb2 c0 k200: 1,623,807 (100.0%)  PROGRAM TOTALS
+limb2 class=1 k=200 rc=0
+limb2 c1 k200: 1,623,807 (100.0%)  PROGRAM TOTALS
+negctl class=0 k=200 rc=0
+negctl c0 k200: 1,623,807 (100.0%)  PROGRAM TOTALS
+negctl class=1 k=200 rc=0
+negctl c1 k200: 1,623,807 (100.0%)  PROGRAM TOTALS
+limb2 class=0 k=5 rc=0
+limb2 c0 k5: 40,602 (100.0%)  PROGRAM TOTALS
+limb2 class=1 k=5 rc=0
+limb2 c1 k5: 40,602 (100.0%)  PROGRAM TOTALS
+negctl class=0 k=5 rc=0
+negctl c0 k5: 40,602 (100.0%)  PROGRAM TOTALS
+negctl class=1 k=5 rc=0
+negctl c1 k5: 40,602 (100.0%)  PROGRAM TOTALS

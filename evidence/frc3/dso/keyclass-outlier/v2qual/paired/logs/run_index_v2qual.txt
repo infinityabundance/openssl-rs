@@ -1,0 +1,6 @@
+subject tag=v2qual sha256=d54ae8826aecade371cba8341124da8809192ac72bf7d110f80f6667f178268e build-id=141d7fd666e993a041c4474a3b2ace157a9092ad
+negctl paired run=1 cpu=2 trials=50000 rc=0 wall_ms=120 rows=50001 ok
+negctl paired run=2 cpu=3 trials=50000 rc=0 wall_ms=120 rows=50001 ok
+negctl paired run=3 cpu=4 trials=50000 rc=0 wall_ms=122 rows=50001 ok
+negctl paired run=4 cpu=5 trials=50000 rc=0 wall_ms=122 rows=50001 ok
+negctl paired run=5 cpu=6 trials=50000 rc=0 wall_ms=116 rows=50001 ok

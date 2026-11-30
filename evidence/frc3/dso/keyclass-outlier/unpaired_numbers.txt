@@ -1,0 +1,24 @@
+== current
+  limb2 n=120 fires=0
+    raw t   min/med/max -3.939 -0.076 +2.810
+    max|t|  min/med/max -8.97 -1.25 +13.79
+    winsor  min/med/max -8.10 +0.01 +2.43
+    winsor + / -: 60 / 60 ; Stouffer -4.86
+  negctl n=100 fires=0
+    raw t   min/med/max -2.388 -0.089 +2.516
+    max|t|  min/med/max -3.17 +1.46 +3.45
+    winsor  min/med/max -2.06 -0.02 +2.43
+    winsor + / -: 49 / 51 ; Stouffer -0.63
+== bridge
+  limb2 n=120 fires=2
+    raw t   min/med/max -3.336 -0.149 +5.487
+    max|t|  min/med/max -21.87 +1.04 +42.06
+    winsor  min/med/max -8.02 +0.16 +40.54
+    winsor + / -: 65 / 55 ; Stouffer +3.79
+    FIRE run=213 cpu=14 raw=-2.608 max=-9.81 winsor=-8.02
+    FIRE run=901 cpu=12 raw=+5.487 max=+42.06 winsor=+40.54
+  negctl n=100 fires=0
+    raw t   min/med/max -2.744 -0.174 +1.747
+    max|t|  min/med/max -3.78 +0.96 +3.05
+    winsor  min/med/max -2.29 +0.11 +2.11
+    winsor + / -: 55 / 45 ; Stouffer +0.58

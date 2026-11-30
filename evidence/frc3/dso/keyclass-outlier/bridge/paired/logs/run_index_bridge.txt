@@ -1,0 +1,21 @@
+subject tag=bridge sha256=e44afcdb80909da2a649272da5ea4e782b0cb2792d72ca0e7de61c8555681619 build-id=7678ec50919585f93226e7dc43ed7bef680d5672
+limb2 paired run=1 cpu=2 trials=50000 rc=0 wall_ms=117 rows=50001 ok
+limb2 paired run=2 cpu=3 trials=50000 rc=0 wall_ms=120 rows=50001 ok
+limb2 paired run=3 cpu=4 trials=50000 rc=0 wall_ms=119 rows=50001 ok
+limb2 paired run=4 cpu=5 trials=50000 rc=0 wall_ms=124 rows=50001 ok
+limb2 paired run=5 cpu=6 trials=50000 rc=0 wall_ms=126 rows=50001 ok
+limb2 paired run=6 cpu=7 trials=50000 rc=0 wall_ms=120 rows=50001 ok
+limb2 paired run=7 cpu=8 trials=50000 rc=0 wall_ms=119 rows=50001 ok
+limb2 paired run=8 cpu=9 trials=50000 rc=0 wall_ms=117 rows=50001 ok
+limb2 paired run=9 cpu=10 trials=50000 rc=0 wall_ms=120 rows=50001 ok
+limb2 paired run=10 cpu=11 trials=50000 rc=0 wall_ms=126 rows=50001 ok
+negctl paired run=1 cpu=2 trials=50000 rc=0 wall_ms=119 rows=50001 ok
+negctl paired run=2 cpu=3 trials=50000 rc=0 wall_ms=119 rows=50001 ok
+negctl paired run=3 cpu=4 trials=50000 rc=0 wall_ms=118 rows=50001 ok
+negctl paired run=4 cpu=5 trials=50000 rc=0 wall_ms=118 rows=50001 ok
+negctl paired run=5 cpu=6 trials=50000 rc=0 wall_ms=124 rows=50001 ok
+negctl paired run=6 cpu=7 trials=50000 rc=0 wall_ms=117 rows=50001 ok
+negctl paired run=7 cpu=8 trials=50000 rc=0 wall_ms=118 rows=50001 ok
+negctl paired run=8 cpu=9 trials=50000 rc=0 wall_ms=119 rows=50001 ok
+negctl paired run=9 cpu=10 trials=50000 rc=0 wall_ms=122 rows=50001 ok
+negctl paired run=10 cpu=11 trials=50000 rc=0 wall_ms=127 rows=50001 ok
