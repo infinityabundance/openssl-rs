@@ -1937,6 +1937,14 @@ mod tests {
                 let r = fixed_bn(&fixed_be(rs, rl));
                 let m = fixed_bn(&fixed_be(ms, ml));
                 assert!(!d.is_null() && !kinv.is_null() && !r.is_null() && !m.is_null());
+                // The production key ingress stores `d` at the fixed four-limb
+                // width; establish the same storage before the typed entry reads
+                // it at fixed offsets. `r`, `kinv` and `m` keep the ordinary
+                // variable-length operands.
+                assert!(
+                    crate::ec::p256::fixed_base::establish_private_scalar_storage(d),
+                    "case {case}: the private scalar must be established at fixed width"
+                );
                 assert_eq!(BN_nnmod(m, m, order, ctx), 1, "case {case}: reduce m");
 
                 // Old path: the exact Montgomery sequence MECH-03 replaces.

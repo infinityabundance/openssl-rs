@@ -1,0 +1,22 @@
+==2347== Memcheck, a memory error detector
+==2347== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==2347== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==2347== Command: /work/evidence/frc3/alloc-failure/build/leak_probe.C 3
+==2347== Parent PID: 1875
+==2347== 
+==2347== 
+==2347== HEAP SUMMARY:
+==2347==     in use at exit: 4,861 bytes in 71 blocks
+==2347==   total heap usage: 304 allocs, 233 frees, 14,902 bytes allocated
+==2347== 
+==2347== LEAK SUMMARY:
+==2347==    definitely lost: 0 bytes in 0 blocks
+==2347==    indirectly lost: 0 bytes in 0 blocks
+==2347==      possibly lost: 0 bytes in 0 blocks
+==2347==    still reachable: 4,861 bytes in 71 blocks
+==2347==         suppressed: 0 bytes in 0 blocks
+==2347== Reachable blocks (those to which a pointer was found) are not shown.
+==2347== To see them, rerun with: --leak-check=full --show-leak-kinds=all
+==2347== 
+==2347== For lists of detected and suppressed errors, rerun with: -s
+==2347== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)

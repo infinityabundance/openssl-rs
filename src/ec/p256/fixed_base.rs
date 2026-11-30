@@ -860,27 +860,34 @@ pub(crate) unsafe fn try_inverse_order(
 }
 
 /// True when the typed signing entry may consume this `BIGNUM` as the private
-/// scalar: a non-negative magnitude of at most [`LIMBS`] significant limbs that
-/// is **numerically below the group order**.
+/// scalar: a fixed-width, non-negative magnitude that is **numerically below the
+/// group order**.
 ///
-/// The shape half is the same `neg` and normalised-length test [`import_scalar`]
-/// performs. The range half is necessary because [`import_scalar`] reduces modulo
-/// the order ([`P256Scalar::from_canonical_reduced`]) whereas the pre-change
-/// `BIGNUM` Montgomery sequence consumes the magnitude unreduced. A
-/// non-canonical `d` must therefore keep the whole sign on that generic sequence
-/// instead of being silently reduced. Reading the value — not only the length —
-/// is one more observation site on `d`; it is recorded here, not claimed
-/// constant-time.
+/// The shape half is the storage invariant [`stage_private_scalar`] enforces: the
+/// key's scalar was established at fixed width ([`LIMBS`] limbs, high limbs zero)
+/// by the import path, so the value is read at fixed offsets and no index depends
+/// on the secret. The range half is necessary because the typed entry reduces
+/// modulo the order whereas the pre-change `BIGNUM` Montgomery sequence consumes
+/// the magnitude unreduced. A non-canonical `d` must therefore keep the whole sign
+/// on that generic sequence instead of being silently reduced.
+///
+/// The remaining observation is the **final predicate** `d < n`: its taken path is
+/// the non-canonical-key path, whose key is not a valid typed P-256 scalar and is
+/// kept on the legacy sequence for compatibility. It is modelled as a validity
+/// predicate (see `evidence/frc3/LEAKAGE-MODEL.md` §3.7); the fixed-offset read
+/// above is what removed the length/address half of the original observation.
 ///
 /// # Safety
 ///
-/// `bn` is null or a live `BIGNUM` that is not mutated for the call.
+/// `bn` is null or a live `BIGNUM` that is not mutated for the call. A non-null
+/// `BIGNUM` that is the private scalar of an `EC_KEY` has the fixed-width storage
+/// invariant established by the import path.
 pub(crate) unsafe fn adopts_scalar(bn: *const BigNum) -> bool {
     // SAFETY: the caller guarantees `bn` is null or live and unmutated.
-    match unsafe { stage_limbs(bn) } {
+    match unsafe { stage_private_scalar(bn) } {
         // `ct_ge` is branchless; the comparison that follows selects the
         // typed-vs-generic path from a secret value, which is the recorded
-        // observation site, not a constant-time claim.
+        // validity-predicate site, not a constant-time claim.
         Some(ordinary) => ct_ge(ordinary.limbs(), &ORDER_MODULUS) == 0,
         None => false,
     }
@@ -970,8 +977,127 @@ unsafe fn stage_limbs(bn: *const BigNum) -> Option<SecretLimbs4> {
     Some(ordinary)
 }
 
-/// Adopt a live `BIGNUM`'s magnitude as a fixed-width order scalar **and invert
-/// it**, for the internal signing path only.
+/// Read a **fixed-width private scalar** at four fixed offsets.
+///
+/// This is the signing ingress for the EC key's `d` after it has been established
+/// in fixed-width storage ([`establish_private_scalar_storage`] or
+/// [`new_fixed_width_private`]). The stored value has `d.len() == LIMBS` and every
+/// limb in `0..LIMBS` initialised (zero in the high positions when the magnitude is
+/// shorter), so all four loads are at constant offsets from the allocation base and
+/// no index register is derived from the secret's value or length.
+///
+/// The reader refuses any operand whose representation is *not* the fixed width:
+/// `neg != 0` (public-invalid) or `d.len() != LIMBS` (a non-canonical width, or a
+/// scalar that never passed the fixed-width ingress). Those keep the caller on the
+/// generic `BIGNUM` sequence with its own semantics. It does **not** reduce modulo
+/// the order; canonicality is the caller's [`adopts_scalar`] decision.
+///
+/// # Safety
+///
+/// `bn` is null or a live `BIGNUM` that is not mutated for the call.
+unsafe fn stage_private_scalar(bn: *const BigNum) -> Option<SecretLimbs4> {
+    // SAFETY: the caller guarantees null-or-live and unmutated.
+    let value = unsafe { crate::bn::bignum::as_ref(bn) }?;
+    if value.neg != 0 || value.d.len() != LIMBS {
+        return None;
+    }
+    // `d.len() == LIMBS` establishes that limbs `0..LIMBS` are initialised and lie
+    // within the allocation, so a raw read at each fixed offset is in bounds and
+    // reads only initialised storage. The loop bound is the public curve width.
+    let base = value.d.as_ptr();
+    let mut ordinary = SecretLimbs4::zero();
+    for (i, dst) in ordinary.limbs_mut().iter_mut().enumerate() {
+        // SAFETY: `i < LIMBS == d.len()`, so `base.add(i)` is a live, initialised
+        // limb of this operand's allocation.
+        *dst = unsafe { core::ptr::read(base.add(i)) };
+    }
+    Some(ordinary)
+}
+
+/// Read a fixed-width private scalar and reduce it to a [`P256Scalar`].
+///
+/// Same storage contract as [`stage_private_scalar`].
+///
+/// # Safety
+///
+/// `bn` is null or a live private-scalar `BIGNUM` with the fixed-width storage
+/// invariant established, not mutated for the call.
+unsafe fn import_private_scalar(bn: *const BigNum) -> Option<P256Scalar> {
+    // SAFETY: the caller's contract.
+    let ordinary = unsafe { stage_private_scalar(bn) }?;
+    Some(P256Scalar::from_canonical_reduced(ordinary.limbs()))
+}
+
+/// Build the fixed-width storage for a private scalar from a caller `BIGNUM`.
+///
+/// `Some` is a fresh object with `d.len() == LIMBS` whose limbs are the
+/// zero-extension of the operand's magnitude. It stages the operand **once**, with
+/// the constant-instruction [`stage_limbs`] masked read, then copies exactly
+/// [`LIMBS`] limbs into a fixed-width object; it never runs `normalise`, so the
+/// key-import trim `while v.last() == Some(&0)` no longer executes on the secret.
+///
+/// `None` means the operand is negative or wider than [`LIMBS`] (public-invalid for
+/// a P-256 order element) or the allocation was refused; the caller keeps the
+/// authority's `BN_dup` shape in that case.
+///
+/// # Safety
+///
+/// `bn` is null or a live `BIGNUM` that is not mutated for the call.
+pub(crate) unsafe fn new_fixed_width_private(bn: *const BigNum) -> Option<*mut BigNum> {
+    // SAFETY: the caller's contract.
+    let staged = unsafe { stage_limbs(bn) }?;
+    let mut d = Vec::new();
+    d.try_reserve_exact(LIMBS).ok()?;
+    d.extend_from_slice(staged.limbs());
+    crate::bn::bignum::try_new_owned_fixed_top(d, 0, LIMBS)
+}
+
+/// Establish the fixed-width private-scalar storage on an existing object, in
+/// place.
+///
+/// The keygen, octet-import, object-copy and DHKEM ingress points already hold a
+/// normalised private-scalar `BIGNUM`; this rewrites its limbs at the fixed width
+/// and sets `d.len() == LIMBS`, so the signing ingress reads fixed offsets. The
+/// value is staged with the same constant-instruction [`stage_limbs`] read and the
+/// writer performs exactly [`LIMBS`] stores, whatever the operand's normalised
+/// length.
+///
+/// `false` means the operand is negative or wider than [`LIMBS`], or capacity could
+/// not be reserved; the object is then left exactly as it was (the caller keeps the
+/// generic `BIGNUM` path), so a `false` answer never leaves a half-written value.
+///
+/// # Safety
+///
+/// `bn` is null or a live, uniquely-owned `BIGNUM` that is not aliased for the
+/// call.
+pub(crate) unsafe fn establish_private_scalar_storage(bn: *mut BigNum) -> bool {
+    // SAFETY: the caller's contract.
+    let Some(staged) = (unsafe { stage_limbs(bn) }) else {
+        return false;
+    };
+    // Reserve first, so the limb rewrite below cannot fail after a partial write.
+    // SAFETY: `bn` is live and uniquely owned per this function's contract, so the
+    // reservation cannot alias another owner; it moves no value state.
+    if unsafe { crate::bn::bignum::bn_wexpand(bn, LIMBS as c_int) }.is_null() {
+        return false;
+    }
+    // SAFETY: `bn` is live and uniquely owned per this function's contract, and no
+    // other borrow is live here.
+    let Some(value) = (unsafe { crate::bn::bignum::as_mut(bn) }) else {
+        return false;
+    };
+    let base = value.d.as_mut_ptr();
+    for (i, &limb) in staged.limbs().iter().enumerate() {
+        // SAFETY: capacity is at least `LIMBS` after the `bn_wexpand`, so each
+        // fixed offset `0..LIMBS` is writable; `Limb` has no destructor. Writing
+        // the staged value over the live prefix and zeros into the former spare
+        // capacity initialises exactly the four limbs `set_len` will expose.
+        unsafe { core::ptr::write(base.add(i), limb) };
+    }
+    // SAFETY: all `LIMBS` limbs just written are initialised and within capacity.
+    unsafe { value.d.set_len(LIMBS) };
+    true
+}
 ///
 /// This is the one adoption boundary Design B step 1 introduces. The nonce `k`
 /// produced by `ecdsa_sign_setup` is read here exactly once — its `neg` flag, its
@@ -1268,25 +1394,25 @@ pub(crate) unsafe fn typed_nonce_admits(group: *const EcGroup) -> bool {
 /// Adopt the private scalar as a typed order element, for the nonce KDF's
 /// fixed-width private-key input.
 ///
-/// **Precondition:** the caller has established [`adopts_scalar`] — a
-/// non-negative magnitude of at most [`LIMBS`] limbs that is numerically below
-/// the order. Under that condition the reduction
+/// **Precondition:** the caller has established [`adopts_scalar`] — the scalar is
+/// in the fixed-width storage established at import and is numerically below the
+/// order. Under that condition the reduction
 /// [`P256Scalar::from_canonical_reduced`] performs is the identity, so the value
 /// is preserved exactly. On the fully typed nonce path this one adoption is also
 /// handed to the signing arm (through [`TypedSetup::typed_d`]), which is why it
 /// must not be repeated there.
 ///
-/// The returned value is a [`P256Scalar`] with a volatile wipe and no length
-/// field.
+/// The value is read at the four fixed offsets of [`stage_private_scalar`]; the
+/// returned [`P256Scalar`] has a volatile wipe and no length field.
 ///
 /// # Safety
 ///
-/// `bn` is NULL or a live `BIGNUM` that is not mutably aliased for the call, and
-/// the caller has established [`adopts_scalar`] for it.
+/// `bn` is NULL or a live fixed-width private-scalar `BIGNUM` that is not mutated
+/// for the call, and the caller has established [`adopts_scalar`] for it.
 pub(crate) unsafe fn admit_private_scalar(bn: *const BigNum) -> Option<P256Scalar> {
     // SAFETY: the caller guarantees `bn` is NULL or live and has established the
-    // admitted shape and canonical range.
-    unsafe { import_scalar(bn) }
+    // admitted fixed-width shape and canonical range.
+    unsafe { import_private_scalar(bn) }
 }
 
 /// Draw the signing nonce directly into a [`P256Scalar`] on the admitted P-256
@@ -1396,8 +1522,11 @@ pub(crate) unsafe fn try_sign_scalar(
 
         // Every fixed-width intermediate below is a `P256Scalar`, whose
         // `SecretLimbs4` wipes on `Drop` — success, early return or unwind.
+        // `d` is the key's private scalar, established at fixed width by the
+        // import path, so it is read at fixed offsets; `r`, `kinv` and `m` are
+        // caller/published operands and keep the external-operand staging.
         let r_s = import_scalar(r)?;
-        let d_s = import_scalar(d)?;
+        let d_s = import_private_scalar(d)?;
         let kinv_s = import_scalar(kinv)?;
         let m_s = import_scalar(m)?;
 
@@ -1450,9 +1579,10 @@ pub(crate) unsafe fn try_sign_scalar_with_typed_inverse(
         }
 
         // `SecretLimbs4` wipes on `Drop`; `kinv` is owned by the caller, whose
-        // own `Drop` wipes it on every exit.
+        // own `Drop` wipes it on every exit. `d` is the fixed-width private
+        // scalar; `r` and `m` keep the external-operand staging.
         let r_s = import_scalar(r)?;
-        let d_s = import_scalar(d)?;
+        let d_s = import_private_scalar(d)?;
         let m_s = import_scalar(m)?;
 
         sign_adopted(s_out, &r_s, &d_s, kinv, &m_s)
@@ -1508,7 +1638,7 @@ pub(crate) unsafe fn try_sign_scalar_typed(
                 sign_adopted(s_out, r, d_s, kinv, &m_s)
             }
             None => {
-                let d_s = import_scalar(d)?;
+                let d_s = import_private_scalar(d)?;
                 let m_s = import_scalar(m)?;
                 sign_adopted(s_out, r, &d_s, kinv, &m_s)
             }
@@ -1949,7 +2079,8 @@ mod tests {
     /// The pre-existing refusal tests only exercise non-admitted groups, where
     /// `admits` short-circuits before the operand checks. This case holds the
     /// group admitted and varies one operand position at a time, so the `neg` and
-    /// `len > LIMBS` branches in [`import_scalar`] are the reason for each `None`.
+    /// `len` refusals in [`import_scalar`] (for `r`, `kinv`, `m`) and in
+    /// [`stage_private_scalar`] (for `d`) are the reason for each `None`.
     /// It also confirms the refusal is side-effect-free: the probe does not
     /// advance and `s_out` keeps its previous magnitude.
     #[test]
@@ -1959,7 +2090,16 @@ mod tests {
             let c = Ctx::new();
             assert!(admits(c.group), "the standard group must be admitted");
 
-            let valid = bn(vec![0x1234_5678_9abc_def0, 0x0fed_cba9_8765_4321]);
+            // Four limbs, so the fixed-width private-scalar ingress admits the
+            // `d` position and a bad operand in another position is what refuses
+            // the call. A shorter `valid` value would make the `d` staging refuse
+            // independently and weaken the test.
+            let valid = bn(vec![
+                0x1234_5678_9abc_def0,
+                0x0fed_cba9_8765_4321,
+                0x0000_0000_0000_1111,
+                0x0000_0000_0000_2222,
+            ]);
             let mut negative = bn(vec![0x1234_5678_9abc_def0]);
             negative.neg = 1;
             let wide = bn(vec![1, 2, 3, 4, 5]);
@@ -2381,5 +2521,76 @@ mod tests {
         wide.neg = 0;
         // SAFETY: live, unmutated operand.
         assert!(unsafe { stage_limbs(&raw const wide) }.is_none());
+    }
+
+    /// The fixed-width private-scalar storage keeps `d.len() == LIMBS` and the
+    /// high limbs zero, and the signing ingress reads it at fixed offsets. The
+    /// public observables are unchanged: `BN_num_bits` and `BN_cmp` see the same
+    /// value as the normalised source.
+    #[test]
+    fn fixed_width_private_storage_preserves_the_value() {
+        let values: [Vec<Limb>; 5] = [
+            Vec::new(),
+            vec![0x0123_4567_89ab_cdef],
+            vec![0x1111_2222_3333_4444, 0x5555_6666_7777_8888],
+            vec![1, 2, 3],
+            vec![1, 2, 3, 4],
+        ];
+        for value in values {
+            let b = bn(value.clone());
+            // SAFETY: live objects, created and released here.
+            unsafe {
+                let bits_before = crate::bn::bignum::BN_num_bits(&raw const b);
+                let p = new_fixed_width_private(&raw const b).expect("shape admitted");
+                assert_eq!((*p).d.len(), LIMBS, "the stored width is fixed");
+                let staged = stage_private_scalar(p).expect("fixed reader admits it");
+                let mut expected = [0u64; LIMBS];
+                expected[..value.len()].copy_from_slice(&value);
+                assert_eq!(staged.limbs(), &expected, "value {value:?}");
+                assert_eq!(
+                    crate::bn::bignum::BN_num_bits(p),
+                    bits_before,
+                    "BN_num_bits must not change for value {value:?}"
+                );
+                assert_eq!(
+                    crate::bn::arith::BN_cmp(p, &raw const b),
+                    0,
+                    "comparison must not change for value {value:?}"
+                );
+                crate::bn::bignum::BN_free(p);
+            }
+        }
+    }
+
+    /// The in-place establishment used by keygen, octet import, copy and DHKEM
+    /// widens a normalised scalar to the fixed width without changing its value,
+    /// and the fixed reader then loads all four limbs at constant offsets.
+    #[test]
+    fn establish_private_storage_widens_in_place() {
+        let values: [Vec<Limb>; 5] = [
+            Vec::new(),
+            vec![0x0123_4567_89ab_cdef],
+            vec![0x1111_2222_3333_4444, 0x5555_6666_7777_8888],
+            vec![1, 2, 3],
+            vec![1, 2, 3, 4],
+        ];
+        for value in values {
+            let mut b = bn(value.clone());
+            // SAFETY: live, uniquely-owned object for this call.
+            unsafe {
+                let bits_before = crate::bn::bignum::BN_num_bits(&raw const b);
+                assert!(establish_private_scalar_storage(&raw mut b));
+                assert_eq!(b.d.len(), LIMBS, "the stored width is fixed");
+                let staged = stage_private_scalar(&raw const b).expect("fixed reader admits it");
+                let mut expected = [0u64; LIMBS];
+                expected[..value.len()].copy_from_slice(&value);
+                assert_eq!(staged.limbs(), &expected, "value {value:?}");
+                assert_eq!(
+                    crate::bn::bignum::BN_num_bits(&raw const b),
+                    bits_before,
+                    "BN_num_bits must not change for value {value:?}"
+                );
+            }
+        }
     }
 }

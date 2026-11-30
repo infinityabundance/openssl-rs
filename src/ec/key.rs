@@ -372,6 +372,14 @@ pub unsafe extern "C" fn EC_KEY_copy(dest: *mut EcKey, src: *const EcKey) -> *mu
                         return ptr::null_mut();
                     }
                 }
+                // Standard P-256: `BN_copy` reproduces the source's four limbs; make
+                // sure the fixed-width storage invariant holds on the destination as
+                // well (a normalised source is widened here).
+                if crate::ec::p256::fixed_base::admits((*dest).group) {
+                    let _ = crate::ec::p256::fixed_base::establish_private_scalar_storage(
+                        (*dest).priv_key,
+                    );
+                }
             }
         }
 
@@ -667,6 +675,13 @@ unsafe fn ec_generate_key(eckey: *mut EcKey, pairwise_test: c_int) -> c_int {
             );
         }
 
+        // Standard P-256: keep the private scalar at the fixed four-limb width so
+        // the signing ingress reads it at fixed offsets. The value is unchanged;
+        // a failed reservation leaves the normalised object and the generic path.
+        if crate::ec::p256::fixed_base::admits(group) {
+            let _ = crate::ec::p256::fixed_base::establish_private_scalar_storage(priv_key);
+        }
+
         (*eckey).priv_key = priv_key;
         (*eckey).pub_key = pub_key;
         priv_key = ptr::null_mut();
@@ -768,6 +783,10 @@ pub unsafe extern "C" fn ossl_ec_generate_key_dhkem(
         ) <= 0
         {
             return ec_generate_key_dhkem_end(eckey, ok);
+        }
+        if crate::ec::p256::fixed_base::admits((*eckey).group) {
+            let _ =
+                crate::ec::p256::fixed_base::establish_private_scalar_storage((*eckey).priv_key);
         }
         if (*eckey).pub_key.is_null() {
             (*eckey).pub_key = EC_POINT_new((*eckey).group);
@@ -1370,6 +1389,15 @@ pub unsafe extern "C" fn EC_KEY_get0_private_key(key: *const EcKey) -> *const Bi
 /// leaks the secret's length. The long comment at `:772-809` is the authority's and is quoted in
 /// the doc of [`ossl_ec_key_simple_generate_key`]'s neighbourhood rather than repeated.
 ///
+/// **Fixed-width storage for P-256.** For the standard P-256 group the copy is built at the fixed
+/// four-limb width instead of the authority's normalised length: `d.len() == LIMBS`, every limb in
+/// `0..LIMBS` initialised, and the high limbs zero when the magnitude is shorter. The value is
+/// staged once with the constant-instruction ingress and copied without `normalise`, so the
+/// import-time trim does not branch on the secret. Signing then reads the four limbs at fixed
+/// offsets ([`crate::ec::p256::fixed_base`]); `BN_num_bits`, serialisation, comparison and the
+/// generic arithmetic are value-based and therefore unchanged. A negative or wider-than-four-limb
+/// scalar is public-invalid and keeps the authority's `BN_dup` shape.
+///
 /// # Safety
 ///
 /// `key` is a live key with a group whose order is set; `priv_key` is NULL or a live `BIGNUM`.
@@ -1409,13 +1437,39 @@ pub unsafe extern "C" fn EC_KEY_set_private_key(key: *mut EcKey, priv_key: *cons
             return 0; /* intentional for legacy compatibility */
         }
 
-        let tmp_key = BN_dup(priv_key);
-        if tmp_key.is_null() {
-            return 0;
-        }
+        let tmp_key = if crate::ec::p256::fixed_base::admits((*key).group) {
+            // Standard P-256: establish the private scalar at the fixed four-limb
+            // width. This is the storage half of the typed signing ingress — the
+            // reader loads all four limbs at fixed offsets, so neither the
+            // representation length nor the load address depends on the value.
+            // The constructor copies the staged four limbs without running
+            // `normalise`, so the key-import trim no longer executes on the secret.
+            //
+            // A negative or wider-than-four-limb scalar is public-invalid for a
+            // P-256 order element and keeps the authority's `BN_dup` shape.
+            match crate::ec::p256::fixed_base::new_fixed_width_private(priv_key) {
+                Some(fixed) => fixed,
+                None => {
+                    let copy = BN_dup(priv_key);
+                    if copy.is_null() {
+                        return 0;
+                    }
+                    copy
+                }
+            }
+        } else {
+            let copy = BN_dup(priv_key);
+            if copy.is_null() {
+                return 0;
+            }
+            copy
+        };
 
         BN_set_flags(tmp_key, BN_FLG_CONSTTIME);
 
+        // Preserve the authority's preallocation. `bn_wexpand` copies the live
+        // limbs only, so a fixed-width object keeps its four values (and its
+        // `d.len() == LIMBS`) across the growth.
         let fixed_top = bn_get_top(order) + 2;
         if bn_wexpand(tmp_key, fixed_top).is_null() {
             BN_clear_free(tmp_key);
@@ -1819,6 +1873,10 @@ pub unsafe extern "C" fn ossl_ec_key_simple_oct2priv(
             // SAFETY: a compile-time-constant site (`ec_key.c:1004`, ERR_R_BN_LIB).
             raise_site(&err_sites::EC_KEY_1004);
             return 0;
+        }
+        if crate::ec::p256::fixed_base::admits((*eckey).group) {
+            let _ =
+                crate::ec::p256::fixed_base::establish_private_scalar_storage((*eckey).priv_key);
         }
         (*eckey).dirty_cnt += 1;
         1

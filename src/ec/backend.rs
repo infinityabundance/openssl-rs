@@ -960,6 +960,11 @@ pub unsafe extern "C" fn ossl_ec_key_dup(src: *const EcKey, selection: c_int) ->
                 {
                     break 'build;
                 }
+                if crate::ec::p256::fixed_base::admits((*ret).group) {
+                    let _ = crate::ec::p256::fixed_base::establish_private_scalar_storage(
+                        (*ret).priv_key,
+                    );
+                }
                 if let Some(keycopy) = (*(*(*ret).group).meth).keycopy {
                     if keycopy(ret, src) == 0 {
                         break 'build;

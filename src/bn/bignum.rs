@@ -228,6 +228,64 @@ pub(crate) fn new_owned_consttime(mut d: Vec<Limb>, neg: c_int, width: usize) ->
     }
 }
 
+/// A heap `BIGNUM` whose magnitude is kept at a **fixed public limb width**.
+///
+/// This is the storage half of the private-scalar ingress: the EC key stores its
+/// scalar with `d.len() == width` and every limb in `0..width` initialised, the
+/// high limbs zero when the value is shorter. A reader may therefore load all
+/// `width` limbs at fixed offsets without a value-derived index and without
+/// touching uninitialised spare capacity — the property the mask-plus-`d[0]`
+/// staging could not provide.
+///
+/// The chain is used for the key's private scalar only. It is **not** a general
+/// `BIGNUM` representation and must not be produced by `store`/`normalise`, which
+/// trim to the significant length as the authority does; the fixed width is
+/// installed once at key import and the scalar is never stored back into.
+///
+/// `d.len()` must not exceed `width`. A shorter input is zero-extended without a
+/// value-dependent branch; no trim runs, so no `while v.last() == 0` loop observes
+/// the secret's magnitude. `neg` is stored as supplied: the caller passes `0` for
+/// the non-negative private scalar, so no `is the magnitude zero` test runs on the
+/// secret limbs. (That test would be a branch on the value, which is exactly what
+/// this constructor exists to avoid; a caller that needs the "no negative zero"
+/// invariant for a possibly-zero magnitude must pass `neg == 0`.)
+pub(crate) fn try_new_owned_fixed_top(
+    mut d: Vec<Limb>,
+    neg: c_int,
+    width: usize,
+) -> Option<*mut BigNum> {
+    if d.len() > width {
+        // A caller asking to keep a value at a width it already exceeds would have
+        // to truncate, which is not this constructor's contract. Refuse.
+        cleanse_storage(&mut d);
+        return None;
+    }
+    if d.len() < width {
+        if d.try_reserve_exact(width - d.len()).is_err() {
+            cleanse_storage(&mut d);
+            return None;
+        }
+        d.resize(width, 0);
+    }
+    match crate::bn::alloc::try_boxed(BigNum {
+        d,
+        neg,
+        flags: BN_FLG_MALLOCED,
+    }) {
+        Ok(p) => {
+            #[cfg(test)]
+            live_probe::allocated();
+            Some(p)
+        }
+        // Boxing failed and handed the value back; it may be secret, so cleanse
+        // before the ordinary drop releases it.
+        Err(mut value) => {
+            cleanse_storage(&mut value.d);
+            None
+        }
+    }
+}
+
 /// A heap `BIGNUM` carrying `BN_FLG_STATIC_DATA`, the crate's model of the authority's
 /// `const BIGNUM` objects in `.rodata`.
 ///
