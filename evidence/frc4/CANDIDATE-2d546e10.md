@@ -8,10 +8,11 @@ checked against those bytes and all matched.
 ```yaml
 candidate:        stripped DSO sha256 2d546e10774a1d60216836b648c4296f62ac1235eb4ad7f475a53fdd081c9072
 status:           SUPERSEDED (measurement-only debug=1 build)
-source:           HEAD f8c58f07 + seven modified src files (committed as 6834d9e8; inferred, see §1)
+source:           HEAD f8c58f07 + seven modified src files (committed as 6834d9e8; proven by construction, see §1/§4)
 build-id:         d5353a71e6c634b94d31e4c30d11099488416c75
+build-input root: 5115e6d9… (923 inputs: 917 files + 6 environment entries)
 baseline:         release debug=1, CARGO_INCREMENTAL=0
-reproduction:     NOT_RUN (single build)
+reproduction:     PASS — two independent rebuilds of 6834d9e8; every digest identical
 measurements:     post-fix allocation sweep; no aborts; leak probe 0/0
 ```
 
@@ -40,10 +41,18 @@ files under `src/`:
 `rand_lib.rs` is not in this working-tree change: it was already part of
 `f8c58f07`. Eight minutes after the build, the same seven-file change was
 committed as `6834d9e8` (parent exactly `f8c58f07`; `git diff f8c58f07..6834d9e8
--- src` names exactly these seven files). **The binding to `6834d9e8` is
-inferred, not byte-proven:** `postfix_build.sh` did not generate a build-input
-manifest and the build-time file bytes were not retained. This is recorded as an
-open identity obligation, not a pass.
+-- src` names exactly these seven files).
+
+**The binding to `6834d9e8` was originally inferred, not byte-proven:**
+`postfix_build.sh` did not generate a build-input manifest and the build-time
+file bytes were not retained. That inference (parent, identical seven-file set,
+eight-minute gap) is retained here as the prior state.
+
+**It is now proven by construction (2026-11-30).** Two independent rebuilds from
+a `git archive` of `6834d9e8` reproduce all seven recorded digests exactly and
+derive the same build-input root, `5115e6d9…` — the root already recorded for
+source `6834d9e8` by candidate `1d3aac93`. The artifact binding therefore no
+longer rests on an argument about the parent and timing; see §4.
 
 ## 2. Build configuration
 
@@ -63,8 +72,21 @@ open identity obligation, not a pass.
 Toolchain: `rustc 1.98.1 (48a229cea 2026-09-01)`, `cargo 1.98.1 (797e8a9bc
 2026-08-05)`, `cc (Debian 12.2.0-14+deb12u1) 12.2.0`, GNU ld 2.40.
 
-**No build-input manifest exists for this build.** `postfix.git` records file
-names, not hashes.
+**The build-input manifest was missing for the original single build;**
+`postfix.git` recorded file names, not hashes. It has now been generated from
+the reproduced build (2026-11-30) with the repository's own tool:
+
+```
+$ python3 forensics/tools/build_identity.py --write --profile release \
+    --root <git-archive of 6834d9e8> --target-dir <that build's target>
+build-inputs: wrote … (923 inputs, root 5115e6d93b33098c0749ebfd678877c6697cdd2b06d3fb1303b83e682841008c)
+```
+
+Both independent builds produced the identical manifest (sha256 `b35efda8…`),
+retained at `evidence/frc4/BUILD-INPUTS-2d546e10.json`. The root is the same
+identity already recorded for `6834d9e8` by `1d3aac93`; the release input set
+does not depend on the debug profile. The six environment entries record
+`<unset>` as in `44ed26db`; the CC/AR wrapper contents are bound separately.
 
 ## 3. Artifacts — all present and verified against bytes
 
@@ -99,11 +121,45 @@ detached DWARF carries the executable sections as `NOBITS`.
 
 ## 4. Reproduction
 
-**NOT_RUN.** Only one build exists (`court/frc4/postfix`); there is no second
-output or target directory. The recipe is `court/frc4/postfix_build.sh`, but a
-reproduction claim would also require a regenerated build-input manifest to bind
-the source bytes. Single-build digests are verified against this build's own
-logs; they are not presented as reproduced.
+**PASS (2026-11-30).** Two independent builds from a `git archive` of the
+committed source `6834d9e8`, each into its own source/output/target directory,
+with the recorded recipe (release, `CARGO_PROFILE_RELEASE_DEBUG=1`,
+`CARGO_INCREMENTAL=0`, remapped `/build/src` and `/build/target`, reused
+`court/frc4/fix/shell`). Every recorded digest matched exactly, in both builds
+and between them.
+
+| artefact | recorded | build `2d-a` | build `2d-b` | verdict |
+|---|---|---|---|---|
+| archive | `f3d87c80…` | `f3d87c80…` | `f3d87c80…` | **MATCH** |
+| rlib | `c266c646…` | `c266c646…` | `c266c646…` | **MATCH** |
+| unstripped DSO | `fb1817fd…` | `fb1817fd…` | `fb1817fd…` | **MATCH** |
+| detached DWARF | `266bc498…` | `266bc498…` | `266bc498…` | **MATCH** |
+| stripped DSO | `2d546e10…` | `2d546e10…` | `2d546e10…` | **MATCH** |
+| GNU build-id | `d5353a71…` | `d5353a71…` | `d5353a71…` | **MATCH** |
+| `.text` | `24ab91f7…`, 5,314,526 B | `24ab91f7…`, 5,314,526 B | `24ab91f7…`, 5,314,526 B | **MATCH** |
+| build-input root | — | `5115e6d9…` (923 inputs) | `5115e6d9…` (923 inputs) | identical |
+
+Memory (court `openssl-rs-frc4repro`, cap 4g, `RLIMIT_DATA` 4 GiB, one heavy
+command at a time; `memory.peak` is read-only so a per-build peak is the 0.5 s
+`memory.current` high-water):
+
+| build | sampled peak | cgroup high-water after | oom / oom_kill |
+|---|---:|---:|---:|
+| `2d-a` | 2,672,975,872 B / 2.49 GiB | 2,696,642,560 B / 2.51 GiB | 0 / 0 |
+| `2d-b` | 2,894,446,592 B / 2.70 GiB | 2,902,704,128 B / 2.70 GiB | 0 / 0 |
+
+No `RLIMIT_DATA` abort occurred. Host `MemAvailable` was ~18.2 GiB at each
+start, leaving ~14 GiB of host reserve outside the 4 GiB cap.
+
+**Environment restoration.** A first `2d-a` attempt failed before compiling: the
+fresh court had no crates.io index cache, so `cargo build --offline` could not
+resolve the locked dev-dependency `loom`. The index metadata (not package
+sources; `Cargo.lock` still pins every version) was restored from a sibling
+court, after which the build was identical to the record. This is an environment
+dependency of offline resolution, not a source or toolchain difference.
+
+**Tests: NOT_RUN.** No test-suite gate is required for this batch; it changes no
+source, only evidence.
 
 ## 5. Measurements bound to this artifact
 
@@ -133,15 +189,18 @@ KEYCLASS and a test-seam scan were **not run** on this artifact.
 606b63c3  source 19363b7b  stripped 606b63c3…  build-id a01fb203…  .text 40dae03d… (5,312,574 B)
 8e48150a  source 196889d8  stripped 8e48150a…  build-id 9102166a…  .text 172d1254… (5,316,958 B)
 1d3aac93  source 6834d9e8  stripped 1d3aac93…  build-id 93245d13…  .text 80c0d0a0… (5,311,870 B)
-2d546e10  source f8c58f07 + 7-file change (inferred = 6834d9e8), debug=1
+2d546e10  source f8c58f07 + 7-file change (= 6834d9e8; proven by construction), debug=1
           stripped 2d546e10…  build-id d5353a71…  .text 24ab91f7… (5,314,526 B)
+          reproduced twice from 6834d9e8 (2026-11-30); build-input root 5115e6d9…
 ```
 
 ## 8. Not determined / retained obligations
 
-* The build-time working tree's byte equality to `6834d9e8` is inferred, not
-  proven; no build-time manifest or file hashes were retained.
-* No second build exists, so reproducibility is `NOT_RUN`.
+* The original build-time working tree was not retained; its byte equality to
+  `6834d9e8` is now proven by construction (§4): a rebuild from `6834d9e8`
+  reproduces every digest.
+* Reproduction is `PASS` (two independent builds, 2026-11-30).
+* The six environment entries in the manifest record `<unset>`, not values.
 * The detached DWARF's executable sections are `NOBITS`.
 * No ctgrind, KEYCLASS, Miri, ASan or test-seam scan was run on this artifact.
 * No exploitability is shown or claimed.

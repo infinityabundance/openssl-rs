@@ -5,6 +5,8 @@
   "status": "canonical",
   "status_note": "Current candidate build (GNU build-id 7678ec50..., release debug=2, source eea6f810 = build-time 9d90f09f plus the fixed-width private-scalar change). This receipt and CANDIDATE-e44afcdb.json describe ONE build, not two: 44ed26db is the unstripped DSO, e44afcdb is the stripped DSO, and their .text is byte-identical.",
   "generated_utc": "2026-11-29",
+  "updated_utc": "2026-11-30",
+  "update_note": "2026-11-30: reproduction demonstrated by two independent rebuilds from the committed source eea6f810; every recorded digest and the build-input root 750827b0 matched.",
   "generated_by": "conversion subagent; every digest below was recomputed from bytes in this tree before writing. Recorded values were taken from the build's own logs and evidence/frc3/ADJUDICATION-1d3aac93.md section 12, then checked against the bytes; all matched.",
   "source": {
     "commit": "eea6f81071cf2a1c3d2176c0c2cdd77a54c10117",
@@ -22,7 +24,7 @@
       ],
       "recorded_by": "court/frc4/mech01fix/logs/mech01fix.git (`git status --porcelain=v1` at build time)",
       "committed_as": "eea6f81071cf2a1c3d2176c0c2cdd77a54c10117",
-      "binding": "VERIFIED for the five changed files: `git diff 9d90f09f..eea6f810 -- src` names exactly these five files; each file's sha256 in the build-time manifest equals `git show eea6f810:<path>`; the build-input manifest root is self-consistent. The commit also adds evidence/doc files that are not build inputs.",
+      "binding": "VERIFIED for the five changed files: `git diff 9d90f09f..eea6f810 -- src` names exactly these five files; each file's sha256 in the build-time manifest equals `git show eea6f810:<path>`; the build-input manifest root is self-consistent. The commit also adds evidence/doc files that are not build inputs. PROVEN BY CONSTRUCTION (2026-11-30): two independent rebuilds from a `git archive` of eea6f810 reproduce every recorded digest and derive the recorded build-input root 750827b0...; see `reproduction`.",
       "changed_files_sha256_from_eea6f810": [
         {"path": "src/bn/bignum.rs", "sha256": "1ae5776cb99eeafd5b3d45909947915cbc4a1ad8d94e1553705958e75fd884db"},
         {"path": "src/ec/backend.rs", "sha256": "96dba08b7af7f7c82707fc4dab7c39e643946721e9da8d7304429e8ec66e4d51"},
@@ -45,6 +47,12 @@
       "missing": 0,
       "root_recomputed": "750827b099702836b2b001d29b7a63e05c85185d7c0c9118354a2c59d7f10866",
       "note": "All 917 file inputs were re-hashed from the current tree against the stored manifest: 0 mismatches, 0 missing. The six environment inputs are the '<unset>' sentinels described below."
+    },
+    "reproduction_verification": {
+      "generated_utc": "2026-11-30",
+      "builds": 2,
+      "root": "750827b099702836b2b001d29b7a63e05c85185d7c0c9118354a2c59d7f10866",
+      "result": "PASS — both independent rebuilds regenerated the identical 923-input manifest with root 750827b0..., matching the recorded build-time root. Manifest sha256 4ad559fe04b36495d950029ff21ae65996689a00184b6530b4e0e47e40bbef39 (both builds)."
     },
     "environment_entries": {
       "names": ["AR", "CC", "OPENSSL_RS_COMPAT", "OPENSSL_RS_ENGINESDIR", "OPENSSL_RS_MODULESDIR", "OPENSSL_RS_OPENSSLDIR"],
@@ -169,11 +177,76 @@
     "split_verdict": "SPLIT_VERIFIED (evidence/frc4/split_strip.py; court/frc4/mech01fix/candidate/split-report.json verdict VERIFIED). No prior .text digest was recorded for this candidate; the value above was computed from the bytes now."
   },
   "reproduction": {
-    "result": "NOT_RUN",
-    "detail": "One build of this candidate exists (court/frc4/mech01fix). There is no second output/target directory, so byte-identical reproduction is NOT_RUN, not PASS. The build-input identity is strong (923 inputs, root 750827b0..., 917/917 file inputs re-hashed with 0 mismatches), but an independent rebuild has not been performed.",
+    "result": "PASS",
+    "reproduced_utc": "2026-11-30",
+    "detail": "Two independent builds from `git archive eea6f810`, each into its own source/output/target directory, using the recorded canon2 recipe (release, CARGO_PROFILE_RELEASE_DEBUG=2, remapped /build/src and /build/target, shell regenerated from the new archive). Every recorded digest matched exactly in both builds; the two builds also agreed with each other, and both derived the recorded build-input root 750827b0....",
+    "method": "court/frc4/repro/repro_build.sh canon2 <tag> <src> <out> <target> eea6f810; each source root is a `git archive` of eea6f810 with the gitignored authority tree exposed at its recorded relative path; target is inside the source root so build_identity.py can resolve it.",
+    "digest_comparison": {
+      "archive": "MATCH",
+      "rlib": "MATCH",
+      "unstripped_dso": "MATCH",
+      "detached_dwarf": "MATCH",
+      "stripped_dso": "MATCH",
+      "build_id": "MATCH",
+      "text": "MATCH"
+    },
     "builds": [
-      {"name": "mech01fix", "out": "court/frc4/mech01fix", "target": "court/frc4/mech01fix-target", "manifest_root": "750827b099702836b2b001d29b7a63e05c85185d7c0c9118354a2c59d7f10866", "court": "dedicated court (peak sampled 3,910,029,312 B at the 4 GiB cap; cgroup oom/oom_kill unchanged)"}
-    ]
+      {
+        "name": "44-a",
+        "src": "court/frc4/repro/44-a/src (git archive eea6f810)",
+        "out": "court/frc4/repro/44-a/out",
+        "target": "court/frc4/repro/44-a/src/target",
+        "archive_sha256": "563817bc79acd667020eec428794b26a87ce6f0add358c660ccfbbb7d6292b92",
+        "rlib_sha256": "f3cf4df72f1b5a914b7f0c330645543e4da9274b2665f0b0dabd483fb2c00855",
+        "unstripped_dso_sha256": "44ed26db2737f0b5d04ee9878e0a5f39b2b83dd8d65c26be7821ba5e12f00941",
+        "detached_dwarf_sha256": "c39aeb18dbde3bcb97c1da63983d815aef21d7890227ff22c3a1d80888954113",
+        "stripped_dso_sha256": "e44afcdb80909da2a649272da5ea4e782b0cb2792d72ca0e7de61c8555681619",
+        "build_id": "7678ec50919585f93226e7dc43ed7bef680d5672",
+        "text_sha256": "3f9f3883fa0ece27c4574b710b182c554277fe3be5a0b39f61d8e33c61087ff5",
+        "text_size": 5315422,
+        "manifest_root": "750827b099702836b2b001d29b7a63e05c85185d7c0c9118354a2c59d7f10866",
+        "manifest_sha256": "4ad559fe04b36495d950029ff21ae65996689a00184b6530b4e0e47e40bbef39",
+        "sampled_peak_bytes": 2890153984,
+        "cgroup_peak_bytes_after": 2965721088,
+        "rlimit_data_kib": 4194304,
+        "oom": 0,
+        "oom_kill": 0
+      },
+      {
+        "name": "44-b",
+        "src": "court/frc4/repro/44-b/src (git archive eea6f810)",
+        "out": "court/frc4/repro/44-b/out",
+        "target": "court/frc4/repro/44-b/src/target",
+        "archive_sha256": "563817bc79acd667020eec428794b26a87ce6f0add358c660ccfbbb7d6292b92",
+        "rlib_sha256": "f3cf4df72f1b5a914b7f0c330645543e4da9274b2665f0b0dabd483fb2c00855",
+        "unstripped_dso_sha256": "44ed26db2737f0b5d04ee9878e0a5f39b2b83dd8d65c26be7821ba5e12f00941",
+        "detached_dwarf_sha256": "c39aeb18dbde3bcb97c1da63983d815aef21d7890227ff22c3a1d80888954113",
+        "stripped_dso_sha256": "e44afcdb80909da2a649272da5ea4e782b0cb2792d72ca0e7de61c8555681619",
+        "build_id": "7678ec50919585f93226e7dc43ed7bef680d5672",
+        "text_sha256": "3f9f3883fa0ece27c4574b710b182c554277fe3be5a0b39f61d8e33c61087ff5",
+        "text_size": 5315422,
+        "manifest_root": "750827b099702836b2b001d29b7a63e05c85185d7c0c9118354a2c59d7f10866",
+        "manifest_sha256": "4ad559fe04b36495d950029ff21ae65996689a00184b6530b4e0e47e40bbef39",
+        "sampled_peak_bytes": 3908403200,
+        "cgroup_peak_bytes_after": 4013658112,
+        "rlimit_data_kib": 4194304,
+        "oom": 0,
+        "oom_kill": 0
+      }
+    ],
+    "memory_measurement": {
+      "court": "openssl-rs-frc4repro",
+      "cgroup_cap_bytes": 4294967296,
+      "cgroup_cap": "4g",
+      "mem_available_kib_at_build_start": [19036700, 19040072],
+      "host_reserve": "MemAvailable minus the 4g cap was about 14 GiB at each start",
+      "rlimit_data_kib": 4194304,
+      "rlimit_data_abort": "none",
+      "oom_events": "0 oom / 0 oom_kill across the court",
+      "note": "memory.peak is read-only in this container, so per-build observed peaks are the 0.5 s memory.current high-water; cgroup_peak_bytes_after is the court's monotonic high-water after that build. The court was dedicated to this batch."
+    },
+    "environment_restoration": "The fresh court needed the crates.io index metadata (restored from a sibling court) for `cargo build --offline` to resolve the locked dev-dependency `loom`; Cargo.lock still pins every version, so the resolved graph is unchanged.",
+    "tests": "NOT_RUN -- no test-suite gate is required for this batch; it changes no source, only evidence."
   },
   "measurements": {
     "ctgrind": {
@@ -235,12 +308,12 @@
       "606b63c3": {"source": "19363b7b", "stripped": "606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348", "build_id": "a01fb20392f806b7bfbf99931d03db9b919bb428", "text_sha256": "40dae03dbc394449583193b652023799559e1d9703cd931891b0411c39b08c60", "text_size": 5312574},
       "8e48150a": {"source": "196889d8", "stripped": "8e48150adca1ca1e17b5f0a6c5d0378fff70f552b4e1003f13c9fb406e453511", "build_id": "9102166a617bb2aa89b714dae9e0df84e19a6d57", "text_sha256": "172d1254f8085e743cca582de7cbd50e723a8521eef34e1ad65ef75d7f5ca155", "text_size": 5316958},
       "1d3aac93": {"source": "6834d9e8", "stripped": "1d3aac93d289cfbd60d539bc84d3a839fe445158b9a9a3a9f695c388ad2a52fd", "build_id": "93245d13ccc015d9c03b15e1309cffe9f8284966", "text_sha256": "80c0d0a0985c9fe5ce1f822da2002ed7d64475342406a33065d5032ce014df03", "text_size": 5311870},
-      "2d546e10": {"source": "f8c58f07 + seven-file change (inferred = 6834d9e8)", "stripped": "2d546e10774a1d60216836b648c4296f62ac1235eb4ad7f475a53fdd081c9072", "build_id": "d5353a71e6c634b94d31e4c30d11099488416c75", "text_sha256": "24ab91f785eef15fd72872351d90eb8d9b60432a260b1508d2a5e66ea401170e", "text_size": 5314526},
+      "2d546e10": {"source": "f8c58f07 + seven-file change (= 6834d9e8; proven by construction 2026-11-30)", "stripped": "2d546e10774a1d60216836b648c4296f62ac1235eb4ad7f475a53fdd081c9072", "build_id": "d5353a71e6c634b94d31e4c30d11099488416c75", "text_sha256": "24ab91f785eef15fd72872351d90eb8d9b60432a260b1508d2a5e66ea401170e", "text_size": 5314526},
       "44ed26db/e44afcdb": {"source": "eea6f810 (build HEAD 9d90f09f + five-file change)", "unstripped": "44ed26db2737f0b5d04ee9878e0a5f39b2b83dd8d65c26be7821ba5e12f00941", "stripped": "e44afcdb80909da2a649272da5ea4e782b0cb2792d72ca0e7de61c8555681619", "build_id": "7678ec50919585f93226e7dc43ed7bef680d5672", "text_sha256": "3f9f3883fa0ece27c4574b710b182c554277fe3be5a0b39f61d8e33c61087ff5", "text_size": 5315422}
     }
   },
   "not_determined": [
-    "No independent second build exists, so reproducibility is NOT_RUN.",
+    "Reproduction is PASS (two independent builds, 2026-11-30); the earlier NOT_RUN state is superseded by this update, not deleted from the record.",
     "The six environment inputs record the '<unset>' sentinel, not the CC/AR values; the wrapper contents are bound separately.",
     "court/frc4/mech01fix/ctgrind/summary.json is stale (pre-fix counts); attribution.json is the measurement record.",
     "The single limb2 dudect fire in KEYCLASS campaign 1 did not reproduce in campaign 2; it is not a pass.",

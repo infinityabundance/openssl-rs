@@ -162,10 +162,11 @@
     "split_verdict": "SPLIT_VERIFIED (court/frc4/mech01fix/candidate/split-report.json verdict VERIFIED). The stripped .text is byte-identical to the unstripped 44ed26db .text."
   },
   "reproduction": {
-    "result": "NOT_RUN",
-    "detail": "One build exists. There is no second build of this source, so reproduction is NOT_RUN, not PASS. The build-input identity is verified (923 inputs, root 750827b0..., 917/917 file inputs match with 0 mismatches).",
+    "result": "PASS",
+    "reproduced_utc": "2026-11-30",
+    "detail": "This is the stripped sibling of the 44ed26db build, not an independent candidate. Two independent rebuilds of the same source (eea6f810) reproduce both the unstripped 44ed26db digest and this stripped e44afcdb digest, plus the same build-input root 750827b0...; see CANDIDATE-44ed26db.json `reproduction` for the two-build record.",
     "builds": [
-      {"name": "mech01fix", "out": "court/frc4/mech01fix", "target": "court/frc4/mech01fix-target", "manifest_root": "750827b099702836b2b001d29b7a63e05c85185d7c0c9118354a2c59d7f10866"}
+      {"name": "44-a/44-b (same build as 44ed26db)", "stripped_dso_sha256": "e44afcdb80909da2a649272da5ea4e782b0cb2792d72ca0e7de61c8555681619", "manifest_root": "750827b099702836b2b001d29b7a63e05c85185d7c0c9118354a2c59d7f10866"}
     ]
   },
   "measurements": {
@@ -213,12 +214,12 @@
       "606b63c3": {"source": "19363b7b", "stripped": "606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348", "build_id": "a01fb20392f806b7bfbf99931d03db9b919bb428", "text_sha256": "40dae03dbc394449583193b652023799559e1d9703cd931891b0411c39b08c60", "text_size": 5312574},
       "8e48150a": {"source": "196889d8", "stripped": "8e48150adca1ca1e17b5f0a6c5d0378fff70f552b4e1003f13c9fb406e453511", "build_id": "9102166a617bb2aa89b714dae9e0df84e19a6d57", "text_sha256": "172d1254f8085e743cca582de7cbd50e723a8521eef34e1ad65ef75d7f5ca155", "text_size": 5316958},
       "1d3aac93": {"source": "6834d9e8", "stripped": "1d3aac93d289cfbd60d539bc84d3a839fe445158b9a9a3a9f695c388ad2a52fd", "build_id": "93245d13ccc015d9c03b15e1309cffe9f8284966", "text_sha256": "80c0d0a0985c9fe5ce1f822da2002ed7d64475342406a33065d5032ce014df03", "text_size": 5311870},
-      "2d546e10": {"source": "f8c58f07 + seven-file change (inferred = 6834d9e8)", "stripped": "2d546e10774a1d60216836b648c4296f62ac1235eb4ad7f475a53fdd081c9072", "build_id": "d5353a71e6c634b94d31e4c30d11099488416c75", "text_sha256": "24ab91f785eef15fd72872351d90eb8d9b60432a260b1508d2a5e66ea401170e", "text_size": 5314526},
+      "2d546e10": {"source": "f8c58f07 + seven-file change (= 6834d9e8; proven by construction 2026-11-30)", "stripped": "2d546e10774a1d60216836b648c4296f62ac1235eb4ad7f475a53fdd081c9072", "build_id": "d5353a71e6c634b94d31e4c30d11099488416c75", "text_sha256": "24ab91f785eef15fd72872351d90eb8d9b60432a260b1508d2a5e66ea401170e", "text_size": 5314526},
       "e44afcdb/44ed26db": {"source": "eea6f810 (build HEAD 9d90f09f + five-file change)", "stripped": "e44afcdb80909da2a649272da5ea4e782b0cb2792d72ca0e7de61c8555681619", "unstripped": "44ed26db2737f0b5d04ee9878e0a5f39b2b83dd8d65c26be7821ba5e12f00941", "build_id": "7678ec50919585f93226e7dc43ed7bef680d5672", "text_sha256": "3f9f3883fa0ece27c4574b710b182c554277fe3be5a0b39f61d8e33c61087ff5", "text_size": 5315422}
     }
   },
   "not_determined": [
-    "No independent second build exists, so reproducibility is NOT_RUN.",
+    "Reproduction is PASS (two independent rebuilds of the same build, 2026-11-30); this artifact was not independently built on its own.",
     "The six environment inputs record the '<unset>' sentinel, not the CC/AR values.",
     "court/frc4/mech01fix/ctgrind/summary.json is stale (pre-fix counts); attribution.json is the measurement record.",
     "The single limb2 dudect fire in campaign 1 did not reproduce in campaign 2; it is not a pass.",

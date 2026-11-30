@@ -12,7 +12,7 @@ status:           CANONICAL (stripped deployment/measurement artifact of the 44e
 build-id:         7678ec50919585f93226e7dc43ed7bef680d5672
 source:           eea6f810 = build HEAD 9d90f09f + five-file fixed-width ingress
 baseline:         release debug=2
-reproduction:     NOT_RUN (single build)
+reproduction:     PASS — two rebuilds of the same 44ed26db build; this stripped digest reproduced
 ```
 
 **This is not an independent candidate.** `e44afcdb` is the **stripped** form of
@@ -86,9 +86,12 @@ Exactly the eight `.debug_*` sections were removed; `SPLIT_VERIFIED`
 
 ## 4. Reproduction
 
-**NOT_RUN.** One build exists; there is no second output/target directory. The
-build-input identity is verified, but an independent rebuild has not been
-performed.
+**PASS (2026-11-30).** This is the stripped sibling of the `44ed26db` build, not
+an independent candidate. Two independent rebuilds of the same source
+(`eea6f810`) reproduce the unstripped `44ed26db` digest, the detached DWARF
+`c39aeb18…`, **this** stripped digest `e44afcdb…`, and the build-input root
+`750827b0…`. The two-build record and memory measurements are in
+`CANDIDATE-44ed26db` §5.
 
 ## 5. Measurements bound to this stripped artifact
 
@@ -127,7 +130,8 @@ source:   eea6f810 (build HEAD 9d90f09f + five-file fixed-width change)
 
 ## 8. Not determined / retained obligations
 
-* No second build exists; reproducibility is `NOT_RUN`.
+* Reproduction of the underlying build is `PASS` (two independent rebuilds,
+  2026-11-30); this stripped artifact was not independently built on its own.
 * The six environment inputs record the `<unset>` sentinel.
 * The `ctgrind/summary.json` stale-count inconsistency (§5).
 * The single `limb2` dudect fire in campaign 1 did not reproduce; it is not a

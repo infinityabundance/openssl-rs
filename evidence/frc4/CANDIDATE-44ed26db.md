@@ -13,7 +13,7 @@ source:           eea6f810 = build HEAD 9d90f09f + five-file fixed-width ingress
 build-id:         7678ec50919585f93226e7dc43ed7bef680d5672
 build-input root: 750827b0… (923 inputs: 917 files + 6 environment entries; 917/917 match)
 baseline:         release debug=2
-reproduction:     NOT_RUN (single build)
+reproduction:     PASS — two independent rebuilds of eea6f810; every digest and the manifest root identical
 ```
 
 **This is one build, not two.** `44ed26db` is the **unstripped** DSO; its
@@ -121,9 +121,41 @@ non-debug section was removed. `SPLIT_VERIFIED`
 
 ## 5. Reproduction
 
-**NOT_RUN.** Only one build exists (`court/frc4/mech01fix`). The build-input
-identity is strong (923 inputs, root `750827b0…`, 917/917 file inputs match), but
-an independent rebuild has not been performed. This is `NOT_RUN`, not `PASS`.
+**PASS (2026-11-30).** Two independent builds from a `git archive` of the
+committed source `eea6f810`, each into its own source/output/target directory,
+with the recorded canon2 recipe (release, `CARGO_PROFILE_RELEASE_DEBUG=2`, remapped
+`/build/src` and `/build/target`, shell regenerated from the new archive). Every
+recorded digest matched exactly, in both builds and between them, and both
+derived the recorded build-input root.
+
+| artefact | recorded | build `44-a` | build `44-b` | verdict |
+|---|---|---|---|---|
+| archive | `563817bc…` | `563817bc…` | `563817bc…` | **MATCH** |
+| rlib | `f3cf4df7…` | `f3cf4df7…` | `f3cf4df7…` | **MATCH** |
+| unstripped DSO | `44ed26db…` | `44ed26db…` | `44ed26db…` | **MATCH** |
+| detached DWARF | `c39aeb18…` | `c39aeb18…` | `c39aeb18…` | **MATCH** |
+| stripped DSO | `e44afcdb…` | `e44afcdb…` | `e44afcdb…` | **MATCH** |
+| GNU build-id | `7678ec50…` | `7678ec50…` | `7678ec50…` | **MATCH** |
+| `.text` | `3f9f3883…`, 5,315,422 B | `3f9f3883…`, 5,315,422 B | `3f9f3883…`, 5,315,422 B | **MATCH** |
+| build-input root | `750827b0…` | `750827b0…` (923 inputs) | `750827b0…` (923 inputs) | **MATCH** |
+
+Memory (court `openssl-rs-frc4repro`, cap 4g, `RLIMIT_DATA` 4 GiB, one heavy
+command at a time; `memory.peak` is read-only so a per-build peak is the 0.5 s
+`memory.current` high-water):
+
+| build | sampled peak | cgroup high-water after | oom / oom_kill |
+|---|---:|---:|---:|
+| `44-a` | 2,890,153,984 B / 2.69 GiB | 2,965,721,088 B / 2.76 GiB | 0 / 0 |
+| `44-b` | 3,908,403,200 B / 3.64 GiB | 4,013,658,112 B / 3.74 GiB | 0 / 0 |
+
+No `RLIMIT_DATA` abort occurred, and the 4 GiB cgroup cap was not reached
+(high-water 3.74 GiB). Host `MemAvailable` was ~18.2 GiB at each start, leaving
+~14 GiB of host reserve outside the cap. The fresh court needed the crates.io
+index metadata (restored from a sibling court) for offline resolution of the
+locked `loom` dev-dependency; `Cargo.lock` still pins every version.
+
+**Tests: NOT_RUN.** No test-suite gate is required for this batch; it changes no
+source, only evidence.
 
 ## 6. Measurements bound to this build
 
@@ -162,15 +194,17 @@ attribution JSON is the measurement record.
 606b63c3  source 19363b7b  stripped 606b63c3…  build-id a01fb203…  .text 40dae03d… (5,312,574 B)
 8e48150a  source 196889d8  stripped 8e48150a…  build-id 9102166a…  .text 172d1254… (5,316,958 B)
 1d3aac93  source 6834d9e8  stripped 1d3aac93…  build-id 93245d13…  .text 80c0d0a0… (5,311,870 B)
-2d546e10  source f8c58f07 + 7-file change (inferred = 6834d9e8), debug=1
+2d546e10  source f8c58f07 + 7-file change (= 6834d9e8; proven by construction 2026-11-30), debug=1
           stripped 2d546e10…  build-id d5353a71…  .text 24ab91f7… (5,314,526 B)
 44ed26db/e44afcdb  source eea6f810 (HEAD 9d90f09f + five-file change), debug=2
           unstripped 44ed26db…  stripped e44afcdb…  build-id 7678ec50…  .text 3f9f3883… (5,315,422 B)
+          reproduced twice from eea6f810 (2026-11-30); build-input root 750827b0…
 ```
 
 ## 9. Not determined / retained obligations
 
-* No second build exists; reproducibility is `NOT_RUN`.
+* Reproduction is `PASS` (two independent builds, 2026-11-30); the prior
+  `NOT_RUN` state is superseded by this update, not erased.
 * The six environment inputs record `<unset>`, not their values.
 * The `ctgrind/summary.json` stale-count inconsistency (§6).
 * The single `limb2` dudect fire in campaign 1 did not reproduce; it is not a

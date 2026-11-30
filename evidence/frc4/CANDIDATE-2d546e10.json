@@ -5,6 +5,8 @@
   "status": "superseded",
   "status_note": "Measurement-only release build at debug=1, made for the post-fix allocation-failure sweep. It was never the canonical deployment candidate (the canonical profile is debug=2). Its sweep result remains valid for this exact artifact; it is superseded as a candidate by 1d3aac93 and then by the 44ed26db/e44afcdb build.",
   "generated_utc": "2026-11-29",
+  "updated_utc": "2026-11-30",
+  "update_note": "2026-11-30: reproduction demonstrated by two independent rebuilds from the committed source 6834d9e8; the source binding is now proven by construction and the missing build-input manifest has been generated and retained.",
   "generated_by": "conversion subagent; every digest below was recomputed from bytes in this tree before writing. Recorded values were taken from the build's own logs and evidence/frc3/ALLOC-FAILURE-DIFFERENTIAL.md, then checked against the bytes; all matched.",
   "source": {
     "head_at_build": "f8c58f07e471dc7fb7f73f5d2ae03396c8dd34be",
@@ -24,7 +26,8 @@
       "committed_as": "6834d9e8442df92e1eaa06607d577380054bff93",
       "committed_tree": "1395a8cbd6fb3a0cb170ea1da025cf0ff80935d2",
       "committed_subject": "FRC-3: the allocation-failure differential found four defects; all four are fixed",
-      "binding": "INFERRED, not byte-proven. 6834d9e8's parent is exactly f8c58f07; `git diff f8c58f07..6834d9e8 -- src` names exactly the same seven files; the commit was made eight minutes after this build. No build-input manifest was generated and the build-time bytes were not retained, so the equality of the build tree to 6834d9e8 is an inference from those three facts.",
+      "binding": "PROVEN BY CONSTRUCTION (2026-11-30). An independent rebuild from a `git archive` of 6834d9e8 reproduces all seven recorded digests exactly -- archive, rlib, unstripped DSO, detached DWARF, stripped DSO, GNU build-id and .text -- in two independent builds, and the build-input identity derived from each rebuild is 5115e6d9..., the root already recorded for source 6834d9e8 by candidate 1d3aac93. The original build-time bytes were still not retained, but the artifact binding no longer rests on inference. See `reproduction` and `build_input_manifest`.",
+      "binding_was_previously_inferred": "Before 2026-11-30 the binding was INFERRED, not byte-proven: 6834d9e8's parent is exactly f8c58f07; `git diff f8c58f07..6834d9e8 -- src` names exactly the same seven files; the commit was made eight minutes after this build; no build-input manifest was generated and the build-time bytes were not retained. That reasoning is retained here as the prior state; it is no longer the basis of the binding.",
       "changed_files_sha256_from_6834d9e8": [
         {"path": "src/bn/bignum.rs", "sha256": "b2cac021c5672bba7bde7f5f1e9b506dda00b2cc3de322393ca9839b7bab21e5"},
         {"path": "src/bn/ctx.rs", "sha256": "8f1b9c376ffc6b745af1619b1fbd0258511fc8b652f7b391e88e8ad369ef06dc"},
@@ -38,9 +41,18 @@
     }
   },
   "build_input_manifest": {
-    "present": false,
-    "reason": "court/frc4/postfix_build.sh does not invoke forensics/tools/build_identity.py. No manifest exists for this build; postfix.git records the modified file NAMES but not their hashes. This is a retained identity obligation, not a pass.",
-    "consequence": "The source binding above is inferred from the parent/file-set/timing of 6834d9e8. It would become proven only by regenerating the manifest from a retained build tree or by a reproducible rebuild."
+    "present": true,
+    "root": "5115e6d93b33098c0749ebfd678877c6697cdd2b06d3fb1303b83e682841008c",
+    "input_count": 923,
+    "file_inputs": 917,
+    "environment_inputs": 6,
+    "profile": "release",
+    "generated_utc": "2026-11-30",
+    "generated_by": "forensics/tools/build_identity.py --write --profile release, run against each independent reproduction build (git archive of 6834d9e8) with its own target directory. Both builds produced the identical manifest, sha256 b35efda8917f584c61b1ef9777b1eb6221fa2b94e3a6ef9aaec5a6ed3aa31447.",
+    "retained_at": "evidence/frc4/BUILD-INPUTS-2d546e10.json",
+    "cross_check": "Root 5115e6d9... is the build-input identity already recorded for source 6834d9e8 by candidate 1d3aac93; the release build-input set does not depend on the debug profile, so the debug=1 artifact and the debug=2 1d3aac93 artifact have the same source identity.",
+    "environment_limitation": "As in 44ed26db, the six environment inputs (AR, CC, OPENSSL_RS_COMPAT, OPENSSL_RS_ENGINESDIR, OPENSSL_RS_MODULESDIR, OPENSSL_RS_OPENSSLDIR) record the digest of the literal `<unset>` because the generator runs outside the env -i build subshell; the manifest binds their names, not their values. The CC/AR wrapper contents are bound separately in build_configuration.",
+    "why_it_was_originally_missing": "court/frc4/postfix_build.sh does not invoke forensics/tools/build_identity.py. postfix.git recorded modified file NAMES, not hashes, so no manifest existed for the original single build."
   },
   "toolchain": {
     "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
@@ -158,11 +170,76 @@
     "split_verdict": "SPLIT_VERIFIED (evidence/frc4/split_strip.py; court/frc4/postfix/candidate/split-report.json verdict VERIFIED). No prior .text digest was recorded for this candidate; the value above was computed from the bytes now."
   },
   "reproduction": {
-    "result": "NOT_RUN",
-    "detail": "Only one build of this debug=1 artifact exists (court/frc4/postfix). No second output/target directory was built, so byte-identical reproduction is NOT_RUN, not PASS. The build recipe is court/frc4/postfix_build.sh; the build-input manifest was not generated, so even a rebuild would need a regenerated manifest to establish source identity.",
+    "result": "PASS",
+    "reproduced_utc": "2026-11-30",
+    "detail": "Two independent builds from `git archive 6834d9e8`, each into its own source/output/target directory, using the recorded postfix recipe (release, CARGO_PROFILE_RELEASE_DEBUG=1, CARGO_INCREMENTAL=0, remapped /build/src and /build/target, reused court/frc4/fix/shell). Every recorded digest matched exactly in both builds; the two builds also agreed with each other. Reproduction is therefore demonstrated, not asserted.",
+    "method": "court/frc4/repro/repro_build.sh postfix <tag> <src> <out> <target> 6834d9e8; each source root is a `git archive` of 6834d9e8 with the gitignored authority tree exposed at its recorded relative path; target is inside the source root so build_identity.py can resolve it.",
+    "digest_comparison": {
+      "archive": "MATCH",
+      "rlib": "MATCH",
+      "unstripped_dso": "MATCH",
+      "detached_dwarf": "MATCH",
+      "stripped_dso": "MATCH",
+      "build_id": "MATCH",
+      "text": "MATCH"
+    },
     "builds": [
-      {"name": "postfix", "out": "court/frc4/postfix", "target": "court/frc4/postfix-target", "manifest_root": null, "court": "openssl-rs-court / openssl-rs-frc3-allocfail (sweep)"}
-    ]
+      {
+        "name": "2d-a",
+        "src": "court/frc4/repro/2d-a/src (git archive 6834d9e8)",
+        "out": "court/frc4/repro/2d-a/out",
+        "target": "court/frc4/repro/2d-a/src/target",
+        "archive_sha256": "f3d87c809c0bfd5d43cccfb8646e1af40227d1f62cbf791f3d7d9215d048b091",
+        "rlib_sha256": "c266c646f66e80b0ed0d9360d9aebd715b9c2eb48f7ef2065fa369be3848d158",
+        "unstripped_dso_sha256": "fb1817fd2b9144b8a280e58d84f006c31242cfff129a7958a7395c936a44ffef",
+        "detached_dwarf_sha256": "266bc4985c3417ef711ca4dd902965722e8b6fc3387c4ee3c6351bb5b6d3aac6",
+        "stripped_dso_sha256": "2d546e10774a1d60216836b648c4296f62ac1235eb4ad7f475a53fdd081c9072",
+        "build_id": "d5353a71e6c634b94d31e4c30d11099488416c75",
+        "text_sha256": "24ab91f785eef15fd72872351d90eb8d9b60432a260b1508d2a5e66ea401170e",
+        "text_size": 5314526,
+        "manifest_root": "5115e6d93b33098c0749ebfd678877c6697cdd2b06d3fb1303b83e682841008c",
+        "manifest_sha256": "b35efda8917f584c61b1ef9777b1eb6221fa2b94e3a6ef9aaec5a6ed3aa31447",
+        "sampled_peak_bytes": 2672975872,
+        "cgroup_peak_bytes_after": 2696642560,
+        "rlimit_data_kib": 4194304,
+        "oom": 0,
+        "oom_kill": 0
+      },
+      {
+        "name": "2d-b",
+        "src": "court/frc4/repro/2d-b/src (git archive 6834d9e8)",
+        "out": "court/frc4/repro/2d-b/out",
+        "target": "court/frc4/repro/2d-b/src/target",
+        "archive_sha256": "f3d87c809c0bfd5d43cccfb8646e1af40227d1f62cbf791f3d7d9215d048b091",
+        "rlib_sha256": "c266c646f66e80b0ed0d9360d9aebd715b9c2eb48f7ef2065fa369be3848d158",
+        "unstripped_dso_sha256": "fb1817fd2b9144b8a280e58d84f006c31242cfff129a7958a7395c936a44ffef",
+        "detached_dwarf_sha256": "266bc4985c3417ef711ca4dd902965722e8b6fc3387c4ee3c6351bb5b6d3aac6",
+        "stripped_dso_sha256": "2d546e10774a1d60216836b648c4296f62ac1235eb4ad7f475a53fdd081c9072",
+        "build_id": "d5353a71e6c634b94d31e4c30d11099488416c75",
+        "text_sha256": "24ab91f785eef15fd72872351d90eb8d9b60432a260b1508d2a5e66ea401170e",
+        "text_size": 5314526,
+        "manifest_root": "5115e6d93b33098c0749ebfd678877c6697cdd2b06d3fb1303b83e682841008c",
+        "manifest_sha256": "b35efda8917f584c61b1ef9777b1eb6221fa2b94e3a6ef9aaec5a6ed3aa31447",
+        "sampled_peak_bytes": 2894446592,
+        "cgroup_peak_bytes_after": 2902704128,
+        "rlimit_data_kib": 4194304,
+        "oom": 0,
+        "oom_kill": 0
+      }
+    ],
+    "memory_measurement": {
+      "court": "openssl-rs-frc4repro",
+      "cgroup_cap_bytes": 4294967296,
+      "cgroup_cap": "4g",
+      "mem_available_kib_at_build_start": [19083920, 19102432],
+      "host_reserve": "MemAvailable minus the 4g cap was about 14 GiB at each start",
+      "rlimit_data_kib": 4194304,
+      "rlimit_data_abort": "none",
+      "oom_events": "0 oom / 0 oom_kill across the court",
+      "note": "memory.peak is read-only in this container, so per-build observed peaks are the 0.5 s memory.current high-water; cgroup_peak_bytes_after is the court's monotonic high-water after that build. The court was dedicated to this batch."
+    },
+    "environment_restoration": "A first 2d-a attempt failed before compiling: the freshly created court had no crates.io index cache, so `cargo build --offline` could not resolve the locked dev-dependency `loom`. The index cache (metadata only; Cargo.lock still pins every version) was restored from a sibling court, after which the build was identical to the record. This is an environment dependency of offline resolution, not a source or toolchain difference.",
+    "tests": "NOT_RUN -- no test-suite gate is required for this batch; it changes no source, only evidence."
   },
   "measurements": {
     "allocation_failure_postfix": {
@@ -200,12 +277,12 @@
       "606b63c3": {"source": "19363b7b", "stripped": "606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348", "build_id": "a01fb20392f806b7bfbf99931d03db9b919bb428", "text_sha256": "40dae03dbc394449583193b652023799559e1d9703cd931891b0411c39b08c60", "text_size": 5312574},
       "8e48150a": {"source": "196889d8", "stripped": "8e48150adca1ca1e17b5f0a6c5d0378fff70f552b4e1003f13c9fb406e453511", "build_id": "9102166a617bb2aa89b714dae9e0df84e19a6d57", "text_sha256": "172d1254f8085e743cca582de7cbd50e723a8521eef34e1ad65ef75d7f5ca155", "text_size": 5316958},
       "1d3aac93": {"source": "6834d9e8", "stripped": "1d3aac93d289cfbd60d539bc84d3a839fe445158b9a9a3a9f695c388ad2a52fd", "build_id": "93245d13ccc015d9c03b15e1309cffe9f8284966", "text_sha256": "80c0d0a0985c9fe5ce1f822da2002ed7d64475342406a33065d5032ce014df03", "text_size": 5311870},
-      "2d546e10": {"source": "f8c58f07 + seven-file change (inferred = 6834d9e8)", "stripped": "2d546e10774a1d60216836b648c4296f62ac1235eb4ad7f475a53fdd081c9072", "build_id": "d5353a71e6c634b94d31e4c30d11099488416c75", "text_sha256": "24ab91f785eef15fd72872351d90eb8d9b60432a260b1508d2a5e66ea401170e", "text_size": 5314526}
+      "2d546e10": {"source": "f8c58f07 + seven-file change (= 6834d9e8; proven by construction 2026-11-30)", "stripped": "2d546e10774a1d60216836b648c4296f62ac1235eb4ad7f475a53fdd081c9072", "build_id": "d5353a71e6c634b94d31e4c30d11099488416c75", "text_sha256": "24ab91f785eef15fd72872351d90eb8d9b60432a260b1508d2a5e66ea401170e", "text_size": 5314526}
     }
   },
   "not_determined": [
-    "Byte-for-byte equality of the build-time working tree to commit 6834d9e8 is inferred from the parent, the identical seven-file set, and the eight-minute gap; no build-time manifest or file hashes were retained.",
-    "No second build exists, so reproducibility is NOT_RUN.",
+    "The original build-time working tree was never retained, so its byte equality to 6834d9e8 is not directly observable. The artifact binding is nevertheless proven by construction: a rebuild from 6834d9e8 reproduces every recorded digest and the same build-input root. See `reproduction`.",
+    "Reproduction is PASS (two independent builds) as of 2026-11-30; the earlier NOT_RUN state is retained in `binding_was_previously_inferred` and in the update note.",
     "The detached DWARF's executable sections are NOBITS, so section-content hashes apply only to the unstripped and stripped forms.",
     "No ctgrind, KEYCLASS, Miri, ASan, or test-seam scan was run on this debug=1 artifact.",
     "No exploitability is shown or claimed."
