@@ -829,7 +829,7 @@ pub(crate) unsafe fn try_inverse_order(
     x: *const BigNum,
 ) -> Option<c_int> {
     // SAFETY: the caller guarantees the live objects above. The operand is
-    // copied out before `r` is written, so `r` aliasing `x` is safe.
+    // staged out before `r` is written, so `r` aliasing `x` is safe.
     unsafe {
         if r.is_null() || x.is_null() {
             return None;
@@ -838,18 +838,14 @@ pub(crate) unsafe fn try_inverse_order(
             return None;
         }
 
-        // `neg` and the limb count are public operand metadata; a negative or
-        // wider-than-four-limb value keeps the generic path's semantics.
-        let mut ordinary = [0u64; LIMBS];
-        {
-            let operand = &*x;
-            if operand.neg != 0 || operand.d.len() > LIMBS {
-                return None;
-            }
-            ordinary[..operand.d.len()].copy_from_slice(&operand.d);
-        }
-
-        let scalar = P256Scalar::from_canonical_reduced(&ordinary);
+        // `neg` and the limb count are the operand representation class; a
+        // negative or wider-than-four-limb value keeps the generic path's
+        // semantics. The staging is `stage_limbs`, so all four limb loads are
+        // performed at a fixed iteration count for every 1–4 limb magnitude: a
+        // secret `k`'s normalised length no longer selects the size of a
+        // `copy_from_slice`. (`stage_limbs`' own load-address residual is the
+        // separately recorded MECH-01 obligation, not a new one.)
+        let scalar = import_scalar(x)?;
         let inverse = scalar.invert();
         let canonical = inverse.to_canonical();
         if !store_coordinate(r, canonical.as_limbs()) {

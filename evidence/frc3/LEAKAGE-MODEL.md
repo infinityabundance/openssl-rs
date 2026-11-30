@@ -406,16 +406,18 @@ and the function is not called. Every call that reached its staging read had
 caller never consumed. It was therefore an observation with no effect on the
 signature; §3.9.1 records the proof and the evidence.
 
-**The deterministic entry reads a crate-produced `kinv` per signature.**
-`ossl_ecdsa_deterministic_sign` calls `ecdsa_sign_setup` with a NULL typed
-hand-off (so the inverse is a normalised `BIGNUM`) and then re-enters through
-`ECDSA_do_sign_ex`; `try_sign_scalar` reads that crate-produced `kinv` through
-`stage_limbs`. The provider takes this branch for any `nonce_type != 0`
+**The deterministic entry read a crate-produced `kinv` per signature — eliminated 2026-11-30.**
+Historically `ossl_ecdsa_deterministic_sign` called `ecdsa_sign_setup` with a
+NULL typed hand-off (so the inverse was a normalised `BIGNUM`) and then re-entered
+through `ECDSA_do_sign_ex`; `try_sign_scalar` read that crate-produced `kinv`
+through `stage_limbs`. The provider takes this branch for any `nonce_type != 0`
 (`src/provider/ecdsa_sig.rs`), the parameter is not range-checked, and setup's
 `nonce_type == 1` arm is the only one the crate refuses (D333), so
-`nonce_type ∉ {0,1}` reaches the sign. §3.8 condition 1 fails (the crate
-produced the value). Recorded open; see §3.9's closing note and
-`ADJUDICATION-1d3aac93.md` §15 for why it cannot be staged at fixed width here.
+`nonce_type ∉ {0,1}` reaches the sign. §3.8 condition 1 failed (the crate
+produced the value), so it was `PROHIBITED_OPEN`. The entry now threads the
+**same typed hand-off** `ossl_ecdsa_simple_sign_sig` already consumed, so the
+inverse never becomes a `BIGNUM` and is never staged. §3.9.2 records the proof,
+the two constraints the earlier analysis named, and how each is preserved.
 
 **The public fast path is the same read without the internal re-entry.**
 `ECDSA_sign_setup` followed by `ECDSA_do_sign_ex` with the returned `(kinv, r)`
@@ -468,11 +470,83 @@ direct comb-vs-generic test now builds a `P256Scalar` and calls
 was *reachable but observationally inert*; it is not a claim that the path was
 unreachable.
 
-A separate, pre-existing reader is not changed here: `try_inverse_order`
-(`fixed_base.rs`) copies `operand.d.len()` limbs in the generic order inverse,
-so a non-adopted key's generic nonce `k` is still read at a length-dependent
-size on that arm. It is outside this batch and is recorded as an open item in
-`ADJUDICATION-1d3aac93.md` §16.8.
+A separate, pre-existing reader was `try_inverse_order` (`fixed_base.rs`),
+which copied `operand.d.len()` limbs in the generic order inverse. It is **not**
+a non-P-256 arm: the function is gated by `admits`, which only the standard
+P-256 group passes, so the copy ran only for P-256 (via the public
+`ECDSA_sign_setup` entry, the then-unthreaded deterministic entry, or the internal
+path when `d` was not admitted). §3.9.3 records the 2026-11-30 repair, which
+stages through `stage_limbs` at fixed width instead of a secret-length copy;
+the `stage_limbs` load-address residual is the already-recorded MECH-01
+obligation, not a new one.
+
+### 3.9.2 Post-fix — the deterministic entry's typed hand-off (2026-11-30)
+
+`ossl_ecdsa_deterministic_sign` now calls `ecdsa_sign_setup` with the typed slot
+and, when that produces a `TypedSetup`, hands it straight to the shared signing
+body (`sign_sig_impl`) instead of re-entering through `ECDSA_do_sign_ex` with a
+`BIGNUM` `kinv`. The body consumes `try_sign_scalar_typed`: `k⁻¹` and `r` are
+`P256Scalar`s, `d` is read at fixed offsets, and only the **public** digest `m`
+is staged. No `BIGNUM` `k⁻¹` is constructed and no `stage_limbs` read of a
+crate-produced secret occurs.
+
+The earlier analysis named two reasons this could not be done through the ABI
+body. Both are real *constraints on how to thread it*, not blockers:
+
+1. **Digest length.** The deterministic entry must feed `ecdsa_sign_setup` the
+   **raw** `dlen`; `ossl_ecdsa_simple_sign_sig`'s internal-setup call feeds the
+   **truncated** `dgst_len` (it truncates before the loop). Reusing that call
+   would change the nonce KDF for digests wider than the order. The fix calls
+   setup from the deterministic entry with the raw `dlen` and lets the body
+truncate only `m`, exactly as the authority does (`ecdsa_ossl.c:95-130` vs
+   `:268-409`).
+2. **`s == 0`.** The authority raises `EC_R_NEED_NEW_SETUP_VALUES` when a fixed
+   `(kinv, r)` yields `s == 0`, instead of redrawing. A pre-computed typed nonce
+   is equally fixed, so the body takes a `nonce_fixed` decision that is true for
+   the caller-supplied pair **and** for the preset typed hand-off. No retry is
+   attempted; the retry path is unchanged for the generating arm.
+
+Gating and equivalence:
+
+- The typed slot is requested only when the `ECDSA_do_sign_ex` dispatch would
+  reach `ossl_ecdsa_sign_sig` → `ossl_ecdsa_simple_sign_sig` (function-pointer
+  identity of both `EC_KEY_METHOD.sign_sig` and `EC_METHOD.ecdsa_sign_sig`). A
+  custom key or curve method keeps the `BIGNUM` re-entry unchanged.
+- The typed nonce draw is the same `ossl_bn_gen_dsa_nonce_fixed_top_be32`
+  transcript the internal typed path already uses; for `nonce_type ∉ {0,1}` it
+  takes the same DSA-style KDF as the generic draw, and `nonce_type == 1` still
+  answers the D333 refusal on both arms.
+- The published `r` is copied into the signature (the entry keeps ownership),
+  exactly as the caller-supplied `in_r` arm copies its operand, so the DER bytes
+  are unchanged. A new test pins typed == generic (DER-identical) for a 48-byte
+  digest and `nonce_type = 2`, and a second pins the `s == 0` no-redraw
+  semantics. `ADJUDICATION-1d3aac93.md` §18 has the disassembly and gates.
+
+**Scope.** This eliminates the deterministic entry's read. The public
+`ECDSA_sign_setup` → `ECDSA_do_sign_ex` path (§3.10) still stages a
+caller-supplied `kinv`; that external-operand obligation is unchanged.
+
+### 3.9.3 Post-fix — `try_inverse_order` stages at fixed width (2026-11-30)
+
+`try_inverse_order` (`fixed_base.rs`) no longer does
+`ordinary[..operand.d.len()].copy_from_slice(&operand.d)`. It calls the same
+`import_scalar` → `stage_limbs` ingress every other non-adopted operand already
+uses: four limb loads at a fixed iteration count, with the index selected by a
+constant-time presence mask and passed through `value_barrier`. A secret `k`'s
+normalised length therefore no longer selects the size of a `copy_from_slice`
+(a `memcpy`/`rep movs` of `len*8` bytes on the old arm). The **load address**
+still varies with the length for an absent limb — that is `stage_limbs`' own
+residual, already recorded for MECH-01; it is not claimed fixed here.
+
+**Reachability, stated rather than implied.** The function is gated by `admits`,
+which only the standard P-256 group passes, so the arm is **P-256 only**; no
+other curve reaches it (they take the generic Fermat ladder, which this batch
+does not touch, and variable-length BIGNUM arithmetic there remains a separate
+named obligation). On P-256 it was reachable with a secret nonce through the
+public `ECDSA_sign_setup` entry, through the then-unthreaded deterministic entry
+(now removed from this arm by §3.9.2), and through the internal sign path when
+`d` was not admitted (negative or five limbs). The repair therefore removes the
+secret-length copy for exactly the P-256 arm it was reachable on.
 
 ### 3.10 Caller-supplied `kinv` on `ECDSA_do_sign_ex` — not admitted
 
@@ -511,7 +585,9 @@ conditions 2–3 and at the identity of the observer. Removing it needs the same
 structural change §3.9 records (read a fixed-width owner, not a normalised
 `BIGNUM`'s variable-length storage), which cannot be done without mutating the
 caller's `const BIGNUM` or reading uninitialised spare capacity
-(`MECH01-DESIGN.md` §6).
+(`MECH01-DESIGN.md` §6). The deterministic entry's crate-produced `kinv` was a
+different case (it failed §3.8 condition 1 outright) and is now eliminated
+(§3.9.2); this public fast path is unchanged.
 
 ---
 

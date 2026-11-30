@@ -242,13 +242,51 @@ pub unsafe extern "C" fn ossl_ecdsa_sign(
     }
 }
 
+/// True when the `ECDSA_do_sign_ex` dispatch would reach [`ossl_ecdsa_simple_sign_sig`] for this
+/// key: the default `EC_KEY_METHOD` (`sign_sig = ossl_ecdsa_sign_sig`) over a group method whose
+/// `ecdsa_sign_sig` is the simple body. Only then can the deterministic entry hand the typed nonce
+/// to [`sign_sig_impl`] directly and stay byte-for-byte equivalent to the `BIGNUM` re-entry.
+///
+/// # Safety
+///
+/// `eckey` is NULL or a live key whose group and method pointers, when non-NULL, are live.
+unsafe fn sign_dispatch_is_default(eckey: *const EcKey) -> bool {
+    // SAFETY: the caller guarantees the pointers are NULL or live.
+    unsafe {
+        if eckey.is_null() {
+            return false;
+        }
+        let key = &*eckey;
+        if key.meth.is_null() {
+            return false;
+        }
+        if !(*key.meth).sign_sig.is_some_and(|f| {
+            core::ptr::fn_addr_eq(f, ossl_ecdsa_sign_sig as crate::ec::EcKeySignSigFn)
+        }) {
+            return false;
+        }
+        if key.group.is_null() {
+            return false;
+        }
+        let group_meth = (*key.group).meth;
+        if group_meth.is_null() {
+            return false;
+        }
+        (*group_meth).ecdsa_sign_sig.is_some_and(|f| {
+            core::ptr::fn_addr_eq(f, ossl_ecdsa_simple_sign_sig as crate::ec::EcKeySignSigFn)
+        })
+    }
+}
+
 /// `int ossl_ecdsa_deterministic_sign(const unsigned char *dgst, int dlen, unsigned char *sig,
 /// unsigned int *siglen, EC_KEY *eckey, unsigned int nonce_type, const char *digestname,
 /// OSSL_LIB_CTX *libctx, const char *propq)` — `crypto/ec/ecdsa_ossl.c:95-130`. Internal.
 ///
 /// The deterministic signature path the provider calls; it takes the long `ecdsa_sign_setup` with a
-/// nonce type and a digest name, so its one reachable arm on this crate is D333's reduction (see
-/// the module documentation).
+/// nonce type and a digest name. When the default signing dispatch is in effect it threads the
+/// typed nonce hand-off straight into [`sign_sig_impl`], so the crate-produced inverse never becomes
+/// a normalised `BIGNUM`; on any custom method/curve it keeps the `BIGNUM` re-entry. Its one
+/// reachable `nonce_type == 1` arm on this crate is D333's reduction (see the module documentation).
 ///
 /// # Safety
 ///
@@ -285,6 +323,12 @@ pub unsafe extern "C" fn ossl_ecdsa_deterministic_sign(
         }
 
         *siglen = 0;
+        // Thread the typed nonce hand-off only when the dispatch below is our own
+        // simple signing body. A caller that installed a custom `EC_KEY_METHOD` or
+        // a custom curve method expects the `BIGNUM` `(kinv, r)` contract, so the
+        // slot stays NULL and `ecdsa_sign_setup` keeps the generic path.
+        let default_path = sign_dispatch_is_default(eckey);
+        let mut typed_setup: Option<TypedSetup> = None;
         if ecdsa_sign_setup(
             eckey,
             ptr::null_mut(),
@@ -296,15 +340,33 @@ pub unsafe extern "C" fn ossl_ecdsa_deterministic_sign(
             digestname,
             libctx,
             propq,
-            // ABI path: `in_kinv` is handed to `ECDSA_do_sign_ex` below, so the
-            // inverse must be a real `BIGNUM`.
-            ptr::null_mut(),
+            if default_path {
+                &raw mut typed_setup
+            } else {
+                ptr::null_mut()
+            },
         ) == 0
         {
             return 0;
         }
 
-        let s = ECDSA_do_sign_ex(dgst, dlen, kinv, r, eckey);
+        // On the typed path `kinv` is NULL and `r` is the published component. The
+        // body copies `r` (the entry keeps ownership) and consumes the typed
+        // inverse directly, so no `BIGNUM` `k⁻¹` is built and no `stage_limbs` read
+        // of a crate-produced secret occurs. The generic arm re-enters exactly as
+        // before.
+        let s = if let Some(setup) = typed_setup.take() {
+            sign_sig_impl(
+                dgst,
+                dlen,
+                ptr::null(),
+                ptr::null(),
+                eckey,
+                Some(PresetTyped { setup, r }),
+            )
+        } else {
+            ECDSA_do_sign_ex(dgst, dlen, kinv, r, eckey)
+        };
         if s.is_null() {
             BN_clear_free(kinv);
             BN_clear_free(r);
@@ -341,11 +403,13 @@ pub unsafe extern "C" fn ossl_ecdsa_deterministic_sign(
 /// slots holding the same `BIGNUM`) would be a double release. `dgst` is NULL or readable for
 /// `dlen` bytes when `dlen` is positive; `digestname`/`propq` are NULL or NUL-terminated.
 ///
-/// `typed_setup` is the **internal typed hand-off**. It is non-NULL only for
-/// `ossl_ecdsa_simple_sign_sig`, whose caller cannot observe the intermediate
-/// values; every ABI entry point (`ossl_ecdsa_simple_sign_setup` behind
-/// `ECDSA_sign_setup`, and `ossl_ecdsa_deterministic_sign`) passes NULL and
-/// therefore keeps the `BIGNUM` path below unchanged. A non-NULL slot receives
+/// `typed_setup` is the **internal typed hand-off**. It is non-NULL for
+/// `ossl_ecdsa_simple_sign_sig` and for `ossl_ecdsa_deterministic_sign` when the
+/// default signing dispatch is in effect; in both cases the consumer cannot
+/// observe a `BIGNUM` `k⁻¹`. The ABI entry point `ossl_ecdsa_simple_sign_setup`
+/// behind `ECDSA_sign_setup`, and a deterministic entry over a custom key or
+/// curve method, pass NULL and therefore keep the `BIGNUM` path below unchanged.
+/// A non-NULL slot receives
 /// the typed `k⁻¹` (and, when the typed comb is admitted, the typed
 /// `r = x(k·G) mod n`) on success and `*kinvp` is left NULL, so no `BIGNUM` `k⁻¹`
 /// is ever written; the published `r` `BIGNUM` is still written, as the output
@@ -659,12 +723,14 @@ unsafe fn ecdsa_sign_setup(
          *
          * `ossl_ecdsa_simple_sign_sig` passes a non-NULL `typed_setup` because on
          * that path the inverse (and, when the typed comb ran, `r`) is consumed by
-         * a typed signing entry and no caller can observe a `BIGNUM` `k⁻¹`. Every
-         * ABI entry point — `ECDSA_sign_setup` through
-         * `ossl_ecdsa_simple_sign_setup`, and `ossl_ecdsa_deterministic_sign` —
-         * passes NULL and keeps the `BIGNUM` path below unchanged, so a caller
-         * that supplied `kinvp` still receives exactly the same value, with the
-         * same error semantics.
+         * a typed signing entry and no caller can observe a `BIGNUM` `k⁻¹`.
+         * `ossl_ecdsa_deterministic_sign` also passes one when the default signing
+         * dispatch is in effect, for the same reason. The remaining ABI entry
+         * point — `ECDSA_sign_setup` through `ossl_ecdsa_simple_sign_setup`, and a
+         * deterministic entry over a custom key or curve method — passes NULL and
+         * keeps the `BIGNUM` path below unchanged, so a caller that supplied
+         * `kinvp` still receives exactly the same value, with the same error
+         * semantics.
          *
          * The typed values are produced only where the generic sequence would
          * have reached the typed kernels: the same group admission, no
@@ -813,6 +879,42 @@ pub unsafe extern "C" fn ossl_ecdsa_simple_sign_sig(
     in_r: *const BigNum,
     eckey: *mut EcKey,
 ) -> *mut EcdsaSig {
+    // SAFETY: this function's own contract.
+    unsafe { sign_sig_impl(dgst, dgst_len, in_kinv, in_r, eckey, None) }
+}
+
+/// A typed nonce hand-off pre-computed by [`ossl_ecdsa_deterministic_sign`].
+///
+/// The deterministic entry itself calls `ecdsa_sign_setup`, so it can hand the
+/// typed inverse (and typed `r`) it produced straight to the signing body instead
+/// of re-entering through `ECDSA_do_sign_ex` with a normalised `BIGNUM` `kinv`.
+/// `r` is the published first component; the entry keeps ownership and the body
+/// copies it, exactly as the caller-supplied `in_r` arm copies its operand.
+struct PresetTyped {
+    setup: TypedSetup,
+    r: *const BigNum,
+}
+
+/// The shared body of [`ossl_ecdsa_simple_sign_sig`] and the deterministic entry.
+///
+/// `preset_typed` is `None` on every ABI path. When it is `Some`, the one
+/// permitted attempt consumes the supplied typed nonce and `nonce_fixed` is true,
+/// so an `s == 0` result raises `EC_R_NEED_NEW_SETUP_VALUES` exactly as the
+/// caller-supplied `(kinv, r)` arm does instead of redrawing.
+///
+/// # Safety
+///
+/// The requirements are [`ossl_ecdsa_simple_sign_sig`]'s. In addition, when
+/// `preset_typed` is `Some`, its `r` is a live `BIGNUM` that outlives the call and
+/// its typed setup belongs to this call.
+unsafe fn sign_sig_impl(
+    dgst: *const c_uchar,
+    dgst_len: c_int,
+    in_kinv: *const BigNum,
+    in_r: *const BigNum,
+    eckey: *mut EcKey,
+    preset_typed: Option<PresetTyped>,
+) -> *mut EcdsaSig {
     // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
     unsafe {
         let mut ok: c_int = 0;
@@ -821,6 +923,11 @@ pub unsafe extern "C" fn ossl_ecdsa_simple_sign_sig(
         let mut m: *mut BigNum = ptr::null_mut();
         let mut ctx: *mut BnCtx = ptr::null_mut();
         let mut dgst_len = dgst_len;
+        let mut preset_typed = preset_typed;
+        // A caller-supplied `(kinv, r)` pair, or a pre-computed typed nonce, is
+        // fixed: the authority raises `EC_R_NEED_NEW_SETUP_VALUES` on `s == 0`
+        // rather than drawing a fresh nonce.
+        let nonce_fixed = preset_typed.is_some() || (!in_kinv.is_null() && !in_r.is_null());
 
         let group = EC_KEY_get0_group(eckey);
         let priv_key = EC_KEY_get0_private_key(eckey);
@@ -929,7 +1036,19 @@ pub unsafe extern "C" fn ossl_ecdsa_simple_sign_sig(
             #[cfg(test)]
             crate::ec::p256::fixed_base::probe::record_slot_state(typed_setup.is_none());
             let ckinv: *const BigNum;
-            if in_kinv.is_null() || in_r.is_null() {
+            if let Some(preset) = preset_typed.take() {
+                // Deterministic entry: `ecdsa_sign_setup` already drew the nonce
+                // and produced the typed inverse, so no `BIGNUM` `kinv` exists.
+                // The published `r` is copied, exactly as the caller-supplied arm
+                // below copies `in_r`; the entry retains ownership of it.
+                typed_setup = Some(preset.setup);
+                ckinv = ptr::null();
+                if BN_copy((*ret).r, preset.r).is_null() {
+                    // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:348`, ERR_R_BN_LIB).
+                    raise_site(&err_sites::ECDSA_OSSL_348);
+                    return sign_sig_err(ret, ctx, m, kinv, ok);
+                }
+            } else if in_kinv.is_null() || in_r.is_null() {
                 let mut kinvp: *mut BigNum = kinv;
                 let mut rp: *mut BigNum = (*ret).r;
                 if ecdsa_sign_setup(
@@ -1115,10 +1234,11 @@ pub unsafe extern "C" fn ossl_ecdsa_simple_sign_sig(
 
             if BN_is_zero(s) != 0 {
                 /*
-                 * if kinv and r have been supplied by the caller, don't generate new kinv and r
-                 * values
+                 * if kinv and r have been supplied by the caller -- or the
+                 * deterministic entry supplied a fixed typed nonce -- don't generate
+                 * new kinv and r values
                  */
-                if !in_kinv.is_null() && !in_r.is_null() {
+                if nonce_fixed {
                     // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:385`,
                     // EC_R_NEED_NEW_SETUP_VALUES).
                     raise_site(&err_sites::ECDSA_OSSL_385);
@@ -2783,6 +2903,285 @@ mod tests {
             BN_free(n_plus_1);
             BN_free(all_ones);
             BN_free(just_n);
+            BN_CTX_free(ctx);
+            EC_KEY_free(ec);
+        }
+    }
+
+    /// The deterministic entry threads the typed nonce hand-off: on the default
+    /// P-256 signing dispatch, `ossl_ecdsa_deterministic_sign` consumes the typed
+    /// inverse directly, so the crate-produced `kinv` never becomes a normalised
+    /// `BIGNUM` and is never staged. The signature must stay byte-identical to the
+    /// pre-change generic re-entry, including for a digest wider than the order
+    /// (the nonce KDF consumes the *raw* `dlen`, not the truncated one) and for a
+    /// `nonce_type` that is neither 0 nor 1.
+    #[test]
+    fn the_deterministic_entry_consumes_the_typed_nonce_and_matches_the_generic_path() {
+        use crate::ec::p256::fixed_base::probe::{
+            set_typed_disabled, sign_count, typed_kinv_count,
+        };
+        use crate::rand::rand_lib::deterministic_test_source::arm;
+
+        // A digest wider than the P-256 order: the KDF must see all 48 bytes while
+        // the signing arithmetic truncates `m` to 32.
+        let dgst = [0x9cu8; 48];
+        // SAFETY: every object is created and released here.
+        unsafe {
+            let ec = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
+            assert!(!ec.is_null());
+            let group = EC_KEY_get0_group(ec);
+            assert!(!group.is_null());
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+
+            let d = fixed_bn(&fixed_be(0x42, 32));
+            assert!(!d.is_null());
+            assert_eq!((*d).d.len(), 4);
+            assert_eq!(EC_KEY_set_private_key(ec, d), 1);
+            let public = EC_POINT_new(group);
+            assert!(!public.is_null());
+            assert_eq!(
+                EC_POINT_mul(group, public, d, ptr::null(), ptr::null(), ctx),
+                1
+            );
+            assert_eq!(EC_KEY_set_public_key(ec, public), 1);
+            EC_POINT_free(public);
+
+            let sig_size = ECDSA_size(ec) as usize;
+            assert!(sig_size > 0);
+
+            const SEED: u64 = 0x0de7_e2d1_0000_0002;
+            const NONCE_TYPE: c_uint = 2; // neither 0 (random) nor 1 (RFC 6979)
+            let digestname = c"SHA256".as_ptr();
+
+            let mut typed_sig = vec![0u8; sig_size];
+            let mut typed_len: c_uint = 0;
+            let kinv_before = typed_kinv_count();
+            let sign_before = sign_count();
+            set_typed_disabled(false);
+            let typed_ret = {
+                let _g = arm(SEED);
+                ossl_ecdsa_deterministic_sign(
+                    dgst.as_ptr(),
+                    dgst.len() as c_int,
+                    typed_sig.as_mut_ptr(),
+                    &mut typed_len,
+                    ec,
+                    NONCE_TYPE,
+                    digestname,
+                    ptr::null_mut(),
+                    ptr::null(),
+                )
+            };
+            assert_eq!(typed_ret, 1, "the deterministic typed sign must succeed");
+            assert_eq!(
+                typed_kinv_count(),
+                kinv_before + 1,
+                "the typed inverse must be produced, so the typed arm ran"
+            );
+            assert_eq!(
+                sign_count(),
+                sign_before + 1,
+                "the typed sign arm must run, not the generic fall-through"
+            );
+
+            let mut generic_sig = vec![0u8; sig_size];
+            let mut generic_len: c_uint = 0;
+            let kinv_before_generic = typed_kinv_count();
+            set_typed_disabled(true);
+            let generic_ret = {
+                let _g = arm(SEED);
+                ossl_ecdsa_deterministic_sign(
+                    dgst.as_ptr(),
+                    dgst.len() as c_int,
+                    generic_sig.as_mut_ptr(),
+                    &mut generic_len,
+                    ec,
+                    NONCE_TYPE,
+                    digestname,
+                    ptr::null_mut(),
+                    ptr::null(),
+                )
+            };
+            set_typed_disabled(false);
+            assert_eq!(
+                generic_ret, 1,
+                "the generic deterministic sign must succeed"
+            );
+            assert_eq!(
+                typed_kinv_count(),
+                kinv_before_generic,
+                "the disabled typed path must not produce a typed inverse"
+            );
+
+            assert_eq!(typed_len, generic_len);
+            assert_eq!(
+                &typed_sig[..typed_len as usize],
+                &generic_sig[..generic_len as usize],
+                "the typed deterministic signature must equal the generic re-entry, DER included"
+            );
+            assert_eq!(
+                ossl_ecdsa_verify(
+                    0,
+                    dgst.as_ptr(),
+                    dgst.len() as c_int,
+                    typed_sig.as_ptr(),
+                    typed_len as c_int,
+                    ec,
+                ),
+                1,
+                "the typed deterministic signature must verify"
+            );
+
+            BN_free(d);
+            BN_CTX_free(ctx);
+            EC_KEY_free(ec);
+        }
+    }
+
+    /// The deterministic entry keeps the authority's fixed-nonce `s == 0`
+    /// semantics: because the nonce is supplied (now typed), a zero `s` raises
+    /// `EC_R_NEED_NEW_SETUP_VALUES` and does not redraw. The forced-redraw seam
+    /// turns the first successful typed attempt into `s == 0`; the entry must fail
+    /// with exactly one attempt and one typed inverse.
+    #[test]
+    fn the_deterministic_entry_does_not_redraw_on_zero_s() {
+        use crate::ec::p256::fixed_base::probe::{
+            arm_forced_redraw, attempt_rs, clear_attempt_rs, set_typed_disabled,
+            take_forced_redraw, typed_kinv_count,
+        };
+        use crate::rand::rand_lib::deterministic_test_source::arm;
+
+        let dgst = [0x6bu8; 32];
+        // SAFETY: every object is created and released here.
+        unsafe {
+            let ec = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
+            assert!(!ec.is_null());
+            let group = EC_KEY_get0_group(ec);
+            assert!(!group.is_null());
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+
+            let d = fixed_bn(&fixed_be(0x11, 32));
+            assert!(!d.is_null());
+            assert_eq!(EC_KEY_set_private_key(ec, d), 1);
+            let public = EC_POINT_new(group);
+            assert!(!public.is_null());
+            assert_eq!(
+                EC_POINT_mul(group, public, d, ptr::null(), ptr::null(), ctx),
+                1
+            );
+            assert_eq!(EC_KEY_set_public_key(ec, public), 1);
+            EC_POINT_free(public);
+
+            let sig_size = ECDSA_size(ec) as usize;
+            let mut sig = vec![0u8; sig_size];
+            let mut siglen: c_uint = 0;
+
+            let _ = take_forced_redraw();
+            clear_attempt_rs();
+            set_typed_disabled(false);
+            let kinv_before = typed_kinv_count();
+            arm_forced_redraw();
+            let ret = {
+                let _g = arm(0x0de7_e2d1_0000_0003);
+                ossl_ecdsa_deterministic_sign(
+                    dgst.as_ptr(),
+                    dgst.len() as c_int,
+                    sig.as_mut_ptr(),
+                    &mut siglen,
+                    ec,
+                    2,
+                    c"SHA256".as_ptr(),
+                    ptr::null_mut(),
+                    ptr::null(),
+                )
+            };
+            // Always drain a one-shot seam so it cannot leak to another test.
+            let _ = take_forced_redraw();
+            assert_eq!(ret, 0, "a zero s with a fixed nonce must fail, not redraw");
+            assert_eq!(siglen, 0);
+            assert_eq!(
+                typed_kinv_count(),
+                kinv_before + 1,
+                "exactly one typed nonce attempt: no redraw"
+            );
+            assert_eq!(
+                attempt_rs().len(),
+                1,
+                "exactly one signing attempt: no redraw"
+            );
+
+            BN_free(d);
+            BN_CTX_free(ctx);
+            EC_KEY_free(ec);
+        }
+    }
+
+    /// Allocation-failure sweep for the changed half of the deterministic path: the
+    /// typed nonce setup. (The signing and DER-encoding halves are unchanged, and the
+    /// deterministic entry reproduces the authority's unchecked `i2d_ECDSA_SIG`
+    /// return, so a whole-entry sweep would flag that pre-existing behaviour rather
+    /// than a regression here.) Every distinct seam-visible allocation the typed
+    /// setup reaches must, when failed, be reported as a setup failure rather than
+    /// abort, and the setup must succeed once the seam is disarmed.
+    #[test]
+    fn every_allocation_failure_in_the_typed_setup_is_reported() {
+        use crate::rand::rand_lib::deterministic_test_source::arm;
+
+        let dgst = [0x9cu8; 48];
+        const SEED: u64 = 0x0de7_e2d1_0000_0004;
+        let digestname = c"SHA256".as_ptr();
+        // SAFETY: every object is created and released here.
+        unsafe {
+            let ec = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
+            assert!(!ec.is_null());
+            let group = EC_KEY_get0_group(ec);
+            assert!(!group.is_null());
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+
+            let d = fixed_bn(&fixed_be(0x55, 32));
+            assert!(!d.is_null());
+            assert_eq!(EC_KEY_set_private_key(ec, d), 1);
+            let public = EC_POINT_new(group);
+            assert!(!public.is_null());
+            assert_eq!(
+                EC_POINT_mul(group, public, d, ptr::null(), ptr::null(), ctx),
+                1
+            );
+            assert_eq!(EC_KEY_set_public_key(ec, public), 1);
+            EC_POINT_free(public);
+
+            let allocations = crate::bn::alloc::test_fail::sweep_sites(|| {
+                let mut kinv: *mut BigNum = ptr::null_mut();
+                let mut r: *mut BigNum = ptr::null_mut();
+                let mut typed: Option<TypedSetup> = None;
+                let ok = {
+                    let _g = arm(SEED);
+                    ecdsa_sign_setup(
+                        ec,
+                        ptr::null_mut(),
+                        &raw mut kinv,
+                        &raw mut r,
+                        dgst.as_ptr(),
+                        dgst.len() as c_int,
+                        2,
+                        digestname,
+                        ptr::null_mut(),
+                        ptr::null(),
+                        &raw mut typed,
+                    ) == 1
+                };
+                let hand_off = ok && typed.is_some();
+                drop(typed);
+                BN_clear_free(kinv);
+                BN_clear_free(r);
+                hand_off
+            });
+            assert!(allocations > 0, "the seam must see the typed setup");
+
+            BN_free(d);
             BN_CTX_free(ctx);
             EC_KEY_free(ec);
         }

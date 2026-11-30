@@ -1754,3 +1754,231 @@ limbs. Count, size and order are identical; a sweep is therefore not required.
 - **`BN_get_word` value-based divergence** (§14.5.1): unchanged.
 - **No constant-time, cache, branch-predictor, speculation, EM or exploitability
   claim.** The ctgrind counts are not a timing measurement.
+
+---
+
+## 18. Post-fix — the deterministic entry consumes the typed nonce, and `try_inverse_order` stages at fixed width (2026-11-30)
+
+Appended after §17. Sections 1–17 are the historical record and are not edited.
+This section supersedes §17.8's last two bullets (deterministic `kinv`,
+`try_inverse_order`) only where it says so.
+
+### 18.1 Identity
+
+| | value |
+|---|---|
+| source | `staging` = `15c4551e` plus this batch's working tree: `src/ec/ecdsa_ossl.rs` (deterministic typed hand-off), `src/ec/p256/fixed_base.rs` (`try_inverse_order` staging) |
+| authority | `forensics/authorities/src/openssl-3.6.4/crypto/ec/ecdsa_ossl.c` (`:95-130`, `:268-409`); `forensics/authorities/prefix/openssl-3.6.4-production` (unchanged; no authority measurement is newly claimed) |
+| debug test binary | `target/debug/deps/openssl_rs-443788bf4e67085a` (`CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_INCREMENTAL=0`), sha256 `87783873…`; built in `openssl-rs-court-tools:1` |
+| release archive | `target/release/libopenssl_rs.a` (`cargo build --release --lib`, `CARGO_PROFILE_RELEASE_DEBUG=2`), sha256 `936efb25…` |
+| disassembly companion | `court/frc3/dettyped/libcrypto-dis.so`, locally linked (`cc -shared --whole-archive libopenssl_rs.a`), build-id `16ce09fb36351c4d5e0805005e5982051093b66d`, sha256 `273743b7…`. **Not** the canonical version-scripted FRC companion; no compatibility claim is made for it. It is used only because linked call targets are named, which the relocatable archive's relocation dump cannot show. |
+| ctgrind raw | `evidence/frc3/dettyped/ctgrind/{before,after}/{sign,control,ex}.xml`; valgrind 3.19.0, `--error-limit=no --track-origins=yes --num-callers=40 --xml=yes` |
+| incident | `evidence/incidents/2026-11-30-2/RECEIPT.md` (reduced-profile variable not forwarded through `docker exec`) |
+
+### 18.2 The two named constraints — verified, not inherited
+
+§15.4/§17.8 said producing `kinv` typed would change (a) the digest length fed
+to the nonce KDF and (b) the `s == 0` `NEED_NEW_SETUP_VALUES` semantics. Both
+statements are correct about **threading through `ossl_ecdsa_simple_sign_sig`'s
+own setup call**; neither is a blocker on a dedicated entry, because the
+deterministic function calls setup and sign itself.
+
+- **(a) Digest length.** In the authority, `ossl_ecdsa_deterministic_sign`
+  (`ecdsa_ossl.c:95-130`) calls `ecdsa_sign_setup(…, dgst, dlen, …)` with the
+  **raw** `dlen`, then `ECDSA_do_sign_ex(dgst, dlen, …)`, which truncates a
+  local `dgst_len` only for `m`. `ossl_ecdsa_simple_sign_sig` (`:268-409`)
+  truncates `dgst_len` *before* calling setup, so its internal setup sees the
+  truncated length. Reusing that call would therefore draw a different nonce
+  for digests wider than the order. The change calls setup from the
+  deterministic entry with the raw `dlen` and lets the shared body truncate only
+  `m`, reproducing the authority's two call sites.
+- **(b) `s == 0`.** The authority raises `EC_R_NEED_NEW_SETUP_VALUES` when a
+  fixed `(kinv, r)` gives `s == 0` and does not redraw. A pre-computed typed
+  nonce is equally fixed. The shared body computes `nonce_fixed = preset.is_some()
+  || (in_kinv != NULL && in_r != NULL)` once, and the `s == 0` branch tests it;
+  the generating arm's retry path is byte-for-byte unchanged.
+
+Both are constraints on *where* the typed value is threaded, satisfied by
+threading it in the deterministic entry rather than through the ABI body.
+
+### 18.3 What changed
+
+`src/ec/ecdsa_ossl.rs`:
+
+- `ossl_ecdsa_simple_sign_sig` is now a thin `#[no_mangle] extern "C"` wrapper
+  over `sign_sig_impl(..., preset_typed = None)`; the body is otherwise the
+  existing one.
+- `sign_sig_impl` takes `Option<PresetTyped>` (a `TypedSetup` plus the borrowed
+  published `r`). When present it installs the typed setup, copies the published
+  `r` exactly as the caller-supplied `in_r` arm does, and uses `nonce_fixed`.
+- `ossl_ecdsa_deterministic_sign` requests the typed slot only when
+  `sign_dispatch_is_default(eckey)` — `EC_KEY_METHOD.sign_sig` is
+  `ossl_ecdsa_sign_sig` **and** `EC_METHOD.ecdsa_sign_sig` is
+  `ossl_ecdsa_simple_sign_sig` (function-pointer identity). Otherwise it passes
+  NULL and keeps the `BIGNUM` re-entry, so a custom key or curve method is
+  unaffected. On the typed path it calls `sign_sig_impl` directly with the
+  raw `dlen`.
+
+`src/ec/p256/fixed_base.rs`: `try_inverse_order` replaces
+`ordinary[..operand.d.len()].copy_from_slice(&operand.d)` with
+`import_scalar(x)?` (the `stage_limbs` ingress). The value is unchanged
+(`from_canonical_reduced` on the zero-extended magnitude); the copy length is
+now a fixed four iterations.
+
+### 18.4 Reachability of the generic inverse — the honest scope
+
+`try_inverse_order` is gated by `admits(group)`, which only the **standard
+P-256 group** passes (field/order/`a`/`b`/cofactor/generator constants, the
+plain method and the ladder-step identity). It is therefore **not** reachable
+for any other curve; those take the generic Fermat ladder in
+`ec_field_inverse_mod_ord`, which this batch does not touch, and variable-length
+BIGNUM arithmetic for them remains the separately named obligation. On P-256 the
+length-dependent copy was reached with a secret `k` through:
+
+1. the public `ECDSA_sign_setup` entry (`ossl_ecdsa_simple_sign_setup`, typed
+   slot NULL) — still reachable; this batch removes its secret-length copy;
+2. the deterministic entry — reachable before this batch, removed from the arm
+   by §18.3 (it now uses the typed inverse);
+3. the internal sign path when `d` is not admitted (negative or five limbs) or
+   the typed nonce kernel is refused — still reachable; same repair applies.
+
+The repair removes the secret-**length** copy on exactly the P-256 arm it was
+reachable on. The `stage_limbs` **load-address** residual (an absent limb reads
+`d[0]`) remains and is the already-recorded MECH-01 address obligation; it is
+not claimed fixed here.
+
+### 18.5 Disassembly of the changed paths (companion `16ce09fb…`)
+
+`ossl_ecdsa_deterministic_sign` (section size `0x640`) has exactly four named
+call targets: `raise_site` ×2, `Option<TypedSetup>` drop glue ×2,
+`ecdsa_sign_setup` ×1 and **`sign_sig_impl` ×1**. There is **no** `call` to
+`try_sign_scalar`, `stage_limbs` or `import_scalar`. Its forty `(base,index,8)`
+operations are all `movq $0x0,…` zero-fill stores and `lea`; there is no masked
+index *load*:
+
+```text
+248e95/248f75/249025/249105: lea (%rcx,%rsi,8),%rcx    ; zero-fill loop
+(all other index forms)     movq $0x0,(%rcx,%rsi,8)     ; zero-fill store
+call <sign_sig_impl>                                    ; typed path
+call <ecdsa_sign_setup>                                 ; nonce draw
+call <Option<TypedSetup>::drop_glue>                    ; typed owner wiped
+```
+
+`sign_sig_impl` calls all three arms (`try_sign_scalar_typed`,
+`try_sign_scalar_with_typed_inverse`, `try_sign_scalar`); the typed arm is the
+one the preset selects. `try_sign_scalar_typed` reads the private scalar at the
+two fixed offsets and stages only `m`:
+
+```text
+try_sign_scalar_typed @ 0x3806b0
+  380789  movups (%rax),%xmm0          ; d limb 0..1, fixed offset
+  380790  movups 0x10(%rax),%xmm0      ; d limb 2..3, fixed offset
+  380af9  and (%rax,%r8,8),%rdi        ; m, masked-index staging
+  380b33  and (%rax,%r9,8),%r8         ; m
+  380b6f  and (%rax,%r10,8),%r9        ; m
+```
+
+`try_sign_scalar_typed` has **one** `stage_limbs` call and no `import_scalar`
+call; the generic `try_sign_scalar` (the BIGNUM `kinv` arm) has `import_scalar`
+plus `stage_limbs`. `r` and `k⁻¹` are `P256Scalar`s with no length and no
+variable-index load. The deterministic entry therefore no longer reaches the
+per-signature staging of a crate-produced `kinv`.
+
+`try_inverse_order` (section size `0xcbf`) now has the four masked-index loads of
+the inlined `stage_limbs` and **no `memcpy`/`rep movs`**:
+
+```text
+try_inverse_order @ 0x37f880
+  37f8f6  and (%rax),%rdx              ; limb 0, fixed
+  37f8ff  cmp $0x2,%rcx / setae %sil   ; presence of limb 1
+  37f92f  and (%rax,%r8,8),%rdi        ; limb 1 (index 0 or 1)
+  37f938  cmp $0x3,%rcx / setae %dil
+  37f969  and (%rax,%r9,8),%r8         ; limb 2 (index 0 or 2)
+  37f973  cmp $0x4,%rcx / sete %r8b
+  37f9a5  and (%rax,%r10,8),%r9        ; limb 3 (index 0 or 3)
+```
+
+The index registers are formed from `%rcx` (the normalised limb count), so the
+address still varies with the secret length (the MECH-01 residual); the *size of
+the copy* no longer does.
+
+### 18.6 ctgrind delta
+
+The same two cases and control as §17.5, measured on the baseline tree
+(`git checkout` of the two files) and the final tree, same binary path, same
+valgrind options. Counts are memcheck `UninitCondition` errors; the harness'
+`Leak_PossiblyLost` entries are excluded (they are the harness' own retained
+allocations).
+
+| case | before | after |
+|---|---:|---:|
+| `ctgrind_ecdsa_sign_taints_nonce_and_key` | 5 | 5 |
+| same, `CTGRIND_CONTROL=1` | 6 | 6 |
+| `ctgrind_ecdsa_sign_ex_taints_nonce_inverse` | 1 | 1 |
+
+Nothing moved; the control adds exactly one error in both columns, so the
+instrument still fires. These cases exercise the internal typed path and the
+caller-supplied-`kinv` path; neither reaches `try_inverse_order`, and the
+deterministic-entry change is covered by the new tests and the §18.5
+disassembly, not by these populations. As §7.5 records, ctgrind does not report
+the staging address channel, so a quiet run is not evidence that the address is
+constant.
+
+### 18.7 Allocation statement
+
+The deterministic typed path's allocation set is a **strict subset** of the
+old path's: the typed setup allocates no `BIGNUM` `k` and the typed inverse
+performs no Montgomery `BN_CTX` work. The sign body allocates the same objects
+in the same order, and its `BN_copy(ret->r, r)` is identical to the old
+caller-supplied `in_r` copy. No new fallible allocation is introduced and no
+failure site changes; the only moved allocations are removals.
+
+A `sweep_sites` sweep was therefore scoped to the part whose allocations moved,
+the typed setup: `ec::ecdsa_ossl::tests::every_allocation_failure_in_the_typed_setup_is_reported`
+fails each distinct seam-visible site in turn and requires the setup to report
+failure, then succeed with the seam disarmed. The **whole-entry** sweep was
+tried first and correctly flagged a *pre-existing* authority behaviour — the
+deterministic entry (like `ossl_ecdsa_sign`, `ecdsa_ossl.c:95-130`) does not
+check `i2d_ECDSA_SIG`'s return, so an allocation failure there still returns 1
+with a bogus `siglen`. That is the authority's behaviour, is unchanged by this
+batch, and is not a regression; changing it would be a divergence and is left
+open (see §18.9). The sweep axis checks failure *reporting*, not leaks; a
+valgrind leak axis for failing runs is `NOT_RUN`.
+
+### 18.8 Gate
+
+- `cargo fmt --all -- --check`: exit 0.
+- `cargo clippy --all-targets -- -D warnings`: exit 0
+  (`CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0`, the
+  OOM-reduced profile).
+- focused `cargo test --lib ec::`: **147 passed / 0 failed / 1 ignored**
+  (144 before; the three additions are the new tests).
+- full `cargo test --lib -- --test-threads=4`: **2658 passed / 0 failed / 56
+  ignored** (floor 2655 + three new tests; none removed or newly ignored).
+- New tests:
+  `the_deterministic_entry_consumes_the_typed_nonce_and_matches_the_generic_path`
+  (typed == generic DER for a 48-byte digest and `nonce_type = 2`, and the typed
+  arm runs); `the_deterministic_entry_does_not_redraw_on_zero_s`;
+  `every_allocation_failure_in_the_typed_setup_is_reported`.
+
+### 18.9 Obligations not discharged
+
+- **The public `ECDSA_sign_setup` → `ECDSA_do_sign_ex` caller-supplied `kinv`
+  read remains `PROHIBITED_OPEN`** (§3.10, §16.9). This batch changes neither the
+  ABI nor the caller's `const BIGNUM` contract.
+- **`try_inverse_order`'s `stage_limbs` load-address residual remains** (MECH-01).
+  The secret-length copy is removed; the address channel is not.
+- **Non-P-256 variable-length BIGNUM arithmetic** is unchanged and remains a
+  separate named obligation. No claim is made for it.
+- **The unchecked `i2d_ECDSA_SIG` return in the deterministic entry** is the
+  authority's exact behaviour and is not changed. An allocation failure during
+  encoding still returns success with a value-derived `*siglen`; that is a
+  pre-existing risk, newly *observed* by the whole-entry sweep, and deliberately
+  not "fixed" into a divergence.
+- **The release DSO's allocation/ctgrind evidence is not re-taken on this
+  candidate.** The ctgrind populations are a debug-test-binary result; the
+  disassembly is on a locally linked unstripped companion from the release
+  archive, not the canonical FRC companion. A SEAL rebuild binds both to `S`.
+- **No constant-time, cache, branch-predictor, speculation, EM or exploitability
+  claim.** The ctgrind counts and the §18.5 disassembly are not a timing
+  measurement.

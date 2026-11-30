@@ -73,7 +73,7 @@
   },
   {
    "path": "evidence/frc3/ADJUDICATION-1d3aac93.md",
-   "sha256": "dcef83f1dbf66305991465db03ab49cb4afe13de0474a066800aae3349deb03c"
+   "sha256": "3d0f338f11266390d38efcb0874f6af295d0021d18223c2e873ac6d69a6caa70"
   },
   {
    "path": "evidence/frc3/ALLOC-FAILURE-DIFFERENTIAL.md",
@@ -105,7 +105,7 @@
   },
   {
    "path": "evidence/frc3/LEAKAGE-MODEL.md",
-   "sha256": "f24eab06170991ea14e2a1cc09b6a1997356bb66a389c85b4641960795decaeb"
+   "sha256": "12c41ec718abd4dae79352bacdb859569971d0d758f928ab16663dd5d42b814c"
   },
   {
    "path": "evidence/frc3/MECH01-DESIGN.md",
@@ -1310,6 +1310,30 @@
   {
    "path": "evidence/frc3/ctgrind-pre/sign.xml",
    "sha256": "0937800803ce3c37212be3fd5667d9d0b6fc9241bcc38aee7e5dd9f1f8638b8e"
+  },
+  {
+   "path": "evidence/frc3/dettyped/ctgrind/after/control.xml",
+   "sha256": "6e428f19f08eaa42649c2c46016e4144c0a9a4b085e3a3c5e2047b21a87809b9"
+  },
+  {
+   "path": "evidence/frc3/dettyped/ctgrind/after/ex.xml",
+   "sha256": "2c7ebdab69e25d89994fc888e2514066449a40dab2e7ea4e435a2a63606ba832"
+  },
+  {
+   "path": "evidence/frc3/dettyped/ctgrind/after/sign.xml",
+   "sha256": "714873bf488bfb9ed6bcd0d81aa32ffe48dc4cceed48b57ee3178d921ea898a5"
+  },
+  {
+   "path": "evidence/frc3/dettyped/ctgrind/before/control.xml",
+   "sha256": "9666763a11efc9a69aad25ea1203a4a97df5fc91d043e3d6f83a16260b5e056d"
+  },
+  {
+   "path": "evidence/frc3/dettyped/ctgrind/before/ex.xml",
+   "sha256": "9e8e845791125ce314adb79120c45dc8a4a97aefff87248bdf7a5df065af1b69"
+  },
+  {
+   "path": "evidence/frc3/dettyped/ctgrind/before/sign.xml",
+   "sha256": "c7ee2be562cfd821341533d33178f309bf41f5201dbc73d9a767cbbeb09e007d"
   },
   {
    "path": "evidence/frc3/dso/KEYCLASS-OUTLIER.md",
@@ -3904,6 +3928,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 972,
- "root": "c3e326dbed2c415db76240ffb16489b67623dce75b86c9064afca86ab977ba65"
+ "file_count": 978,
+ "root": "abffbb400ad959c72704842eec8b94316e655236e696751f7cd4ec517398bc9c"
 }
