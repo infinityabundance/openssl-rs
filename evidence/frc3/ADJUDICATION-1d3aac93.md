@@ -756,3 +756,295 @@ here.
   section does not touch it.
 - No constant-time, cache, speculation or exploitability claim. The ctgrind debug
   populations and the authority probe are not a proof.
+
+---
+
+## 14. Post-fix — the import-time ingress is an adopted boundary (2026-11-29)
+
+This section is added after §13. Sections 1–13 are the historical record and are
+not edited. §14 chooses between the two resolutions the task left open for the
+**one-time** read of the caller's variable-length private-scalar `BIGNUM`, and
+binds the choice to a candidate, a disassembly, a test and a ctgrind population.
+
+### 14.1 Identity
+
+| | value |
+|---|---|
+| source | `staging` = `f09ee499` plus a **comment- and test-only** working-tree change (`src/ec/p256/fixed_base.rs` doc comments, `src/ec/ecdsa_ossl.rs` tests). No production statement is added, removed or reordered. |
+| unstripped companion | `court/frc4/mech01import/candidate/libcrypto.so.3`, sha256 `228e32c37e4d0fb0466922de73576421c07169db29f6035288a9a03a512d9284`, 73,111,296 bytes |
+| detached DWARF | `court/frc4/mech01import/candidate/libcrypto.so.3.debug`, sha256 `9dec91c192c8a988110cb688488e81ea9344451dda8ffd80e686a876253e4308`, 63,676,968 bytes |
+| measurement subject (stripped) | `court/frc4/mech01import/lib/libcrypto.so.3`, sha256 `7268ff463312be75a4c1bcff86f83917433832812b2a3a07025ee5cf9add6a1e` |
+| GNU build-id | `f45a4791707a48cb3df0aba6f16f911d76b820c9` (all three forms) |
+| archive / rlib | `136bf0f48f7a19fa3e99322c912067dd2c942c1f127057c0c48ec79ed3324488` / `1476704664d7c46c072ce1e22637818d21a3444c1a981f7c0ea926a79186e572` |
+| profile | release, `CARGO_PROFILE_RELEASE_DEBUG=2`, `CARGO_BUILD_JOBS=4`; sampled peak 2,584,989,696 B at the 4 GiB cgroup cap; `memory.events` `oom`/`oom_kill` unchanged at 2/2 (historical), no new OOM |
+| debug test binary | `target/debug/deps/openssl_rs-5db681622f212b68`, sha256 `55bf28fda10e1d62b116b45f51d27e54b9e6f51d015d4ea6541c553891d633e2` |
+| machinery | `court/frc4/canon2_build.sh mech01import /work/court/frc4/mech01import /work/court/frc4/mech01fix-target` (same procedure as `1d3aac93`); logs `court/frc4/mech01import/logs/mech01import.*` |
+| ctgrind raw | `court/frc4/mech01import/ctgrind-debug/{sign,control,ex}.xml` (valgrind 3.19.0, `--error-limit=no --track-origins=yes --num-callers=40`) |
+
+The companion is a rebuilt library, not the shipped
+`artifacts/phase2/install/lib/libcrypto.so.3`; no claim is made about the
+shipped DSO in this section.
+
+### 14.2 Decision: (b), the adoption-boundary decision, not Design A
+
+**Design A cannot reach the object at issue without breaking its own contract.**
+The open read is of a caller-owned `const BIGNUM *` passed to
+`EC_KEY_set_private_key`. To make that object's limb count constant at the point
+of the read, one of three things is required:
+
+1. **mutate the caller's object** to the fixed width before reading it — a write
+   through a `const BIGNUM *`, observable by the caller, and unsafe for an object
+   flagged `BN_FLG_STATIC_DATA`;
+2. **read the source allocation's spare capacity** up to four limbs — the spare
+   limbs are uninitialised, which AGENTS.md §2 forbids; or
+3. **require callers to pre-establish a wide top** — `BN_bin2bn`, the ordinary
+   way a caller constructs a scalar, produces a normalised value, so this is a
+   public-contract change.
+
+Each is a refusal under `MECH01-DESIGN.md` §6. Design A remains the right end
+state for a *crate-produced* scalar (it would remove the one-time
+`establish_private_scalar_storage` read at keygen/DHKEM/octet import), but it does
+not remove the caller-boundary read, which is the item this batch owns.
+
+A **full** Design A — real `BN_FLG_FIXED_TOP` storage semantics for secure
+`BIGNUM`s — is the roughly twelve-file, generic-`BIGNUM`-semantics change costed
+in `MECH01-DESIGN.md` §4.1. It widens the representation consequence beyond the
+narrow key-scalar storage already landed: `BN_is_one`, `BN_is_word`/
+`BN_abs_is_word` and `BN_get_word` would need to become value-based (or the
+divergence would grow), and every other representation-testing consumer would
+need an audit. That is a BOUNDARY + SEAL batch, not this one, and it would still
+not touch the caller's `const` object. Taking it would half-land the
+representation change.
+
+**Therefore (b):** the import-time read is admitted as an *adopted-boundary*
+observation under `LEAKAGE-MODEL.md` §3.8, and the proof obligation — that no
+per-signature path reads the caller's variable-length object afterwards — is
+discharged below. The masked read is **not** claimed as eliminated. That is the
+honest scope: eliminated from every signature; retained once at import.
+
+### 14.3 The proof obligation, discharged
+
+The only public entry that adopts a caller-owned `const BIGNUM *` as the private
+scalar is `EC_KEY_set_private_key` (`src/ec/key.rs:1405`). It reads the argument
+once, through `new_fixed_width_private` (`src/ec/p256/fixed_base.rs:1057`) →
+`stage_limbs` (`:937`), and stores a **new** object:
+
+- canonical shape: `new_fixed_width_private` → `try_new_owned_fixed_top`, a fresh
+  four-limb object;
+- refused shape (negative, five limbs): `BN_dup`, also a fresh object.
+
+Either way `(*key).priv_key = tmp_key` (`key.rs:1480`) stores the fresh object,
+and `EC_KEY_get0_private_key` (`key.rs:1379`) returns that stored pointer. The
+caller's object is never retained.
+
+Every per-signature read of `d` goes through that stored pointer:
+
+| entry | site | reader | limbs loaded |
+|---|---|---|---|
+| `ecdsa_sign_setup` admission | `src/ec/ecdsa_ossl.rs:439` | `adopts_scalar` → `stage_private_scalar` | none (shape only) |
+| `ecdsa_sign_setup` typed hand-off | `:442` | `admit_private_scalar` → `stage_private_scalar` | fixed `0, 8, 0x10, 0x18` |
+| typed nonce KDF input | `:507` | `private_scalar_kdf_input` → `stage_private_scalar` | fixed `0, 8, 0x10, 0x18` |
+| final sign, typed `d` | `:1019` / `:1656` | `typed_d` (already typed) | none |
+| final sign, staged `d` | `:1028`, `:1044` | `try_sign_scalar*` → `import_private_scalar` → `stage_private_scalar` | fixed `0, 8, 0x10, 0x18` |
+
+The generic nonce KDF (`ossl_bn_gen_dsa_nonce_fixed_top(..., priv_key, ...)`,
+`ecdsa_ossl.rs:565`) runs only when `typed_private` is `None`; it reads the
+**stored** `priv_key` through `BN_bn2binpad`, whose `bit_len(d)` is MECH-06, and
+not the caller's object. The generic final-sign fall-through
+(`ecdsa_ossl.rs:1108-1129`) is reached only when `adopts_scalar` refused the
+stored shape, i.e. the stored object is a normalised `BN_dup` copy — again not the
+caller's object.
+
+The source sites outside this table (`ec_generate_key`, `ossl_ec_key_simple_oct2priv`,
+`EC_KEY_copy`, `ossl_ec_key_dup`, DHKEM) call `establish_private_scalar_storage`
+on a **crate-owned** object once per key operation. They are one-time setup reads,
+not the caller boundary and not per-signature; `LEAKAGE-MODEL.md` §3.8 records
+them as retained, not covered by the caller-known argument.
+
+The two method-table `set_private` slots that `EC_KEY_set_private_key` invokes
+before storing anything are `None` in every crate table (`src/ec/mod.rs`,
+`kmeth.rs`, `nist.rs`, `smpl.rs`, `smpl2.rs`, `mont.rs`). An application-supplied
+callback is application code operating on the application's own object and is
+outside this read-site enumeration; it is not a crate observation.
+
+### 14.4 Disassembly (unstripped companion, build-id `f45a4791…`)
+
+**Import path.** `stage_limbs` @ `0x3dbf30` (a standalone symbol; the same body is
+inlined into `new_fixed_width_private` @ `0x3e0430`). `%rcx` is `d.len()`.
+
+```text
+3dbf6b  and  (%rax),%rdx               ; limb 0 @ +0x00          (fixed)
+3dbf9c  and  (%rax,%r9,8),%r8          ; limb 1 @ +8*r9,  r9 = (n >= 2) ? 1 : 0
+3dbfcf  and  (%rax,%r10,8),%r9         ; limb 2 @ +8*r10, r10 = (n >= 3) ? 2 : 0
+3dc002  and  (%rax,%r11,8),%r10        ; limb 3 @ +8*r11, r11 = (n == 4) ? 3 : 0
+```
+
+The index registers are formed from `%rcx` by `cmp`/`setcc`/`neg`/`and`; the
+load addresses at offsets 8, 16 and 24 therefore **vary with the operand's
+normalised length**. This is the retained import-time address channel, reported
+rather than hidden. The three `cmp`/`jae` guards are the presence/bounds tests;
+only limb 0 is at a constant displacement.
+
+**Per-signature readers.** All are fixed-displacement loads from the limb-array
+base (`BigNum+0x8`), with no index register:
+
+```text
+adopts_scalar @ 0x3dce40:
+  3dce49  cmpl $0x0,0x18(%rdi)          ; neg == 0
+  3dce53  cmpq $0x4,0x10(%rdi)          ; d.len() == LIMBS
+  ...     (no limb load; the stack SecretLimbs4 is zeroed and the shape accepted)
+
+admit_private_scalar @ 0x3dfac0:
+  3dfad6  cmpq $0x4,0x10(%rsi)          ; d.len() == LIMBS
+  3dfae6  mov  0x8(%rsi),%rcx           ; limb-array base
+  3dfaea  movups (%rcx),%xmm0           ; limbs 0,1 @ +0x00,+0x08
+  3dfaf1  movups 0x10(%rcx),%xmm0       ; limbs 2,3 @ +0x10,+0x18
+
+private_scalar_kdf_input @ 0x3e09f0:
+  3e0a06  cmpq $0x4,0x10(%rsi)
+  3e0a11  mov  0x8(%rsi),%rcx
+  3e0a15  mov  (%rcx),%rdx              ; limb 0 @ +0x00
+  3e0a18  mov  0x8(%rcx),%rsi           ; limb 1 @ +0x08
+  3e0a1c  mov  0x10(%rcx),%rdi          ; limb 2 @ +0x10
+  3e0a29  mov  0x18(%rcx),%rcx          ; limb 3 @ +0x18
+```
+
+No `(%base,%index,8)` form and no index register derived from the scalar or its
+length appears in any of the three. `EC_KEY_set_private_key` calls
+`new_fixed_width_private` at `0x592ff7`; the copy it stores is the object these
+readers receive.
+
+In the three `try_sign_scalar*` functions the masked
+`and (%rax,%r10,8),%r9` instruction is still present, but it belongs to
+`import_scalar` staging `r`, `kinv` or `m` (the retained external-operand read),
+not to `d`. For `d` the same functions show the fixed-width pair. In
+`try_sign_scalar` @ `0x3dd0c0`, the `r` staging is the masked load at `0x3dd214`
+and the `d` read is `cmpq $0x4,0x10(%r13)` / `mov 0x8(%r13),%rax` /
+`movups (%rax)` / `movups 0x10(%rax)` at `0x3dd369`; the split repeats at
+`0x3dfc88` in `try_sign_scalar_with_typed_inverse` and at `0x3e1211` in
+`try_sign_scalar_typed`. No indexed load reads `d`.
+
+### 14.5 Consumer analysis for the normalised-representation invariant
+
+The fixed-width storage (landed in §12) is the representation the caller can
+observe through `EC_KEY_get0_private_key`. For a scalar with a **zero top limb**
+this is exactly where the invariant matters.
+
+| consumer | reads | result for a zero-top-limb fixed-width `d` | authority-observable change |
+|---|---|---|---|
+| `BN_num_bits` | `limbs::bit_len` = `rposition` over nonzero limbs (`src/bn/limbs.rs:350`) | the significant bit count | **none** |
+| `BN_cmp` / `BN_ucmp` | `limbs::cmp` trims trailing zeros (`limbs.rs:328`) | the same ordering | **none** |
+| `BN_bn2bin` / `BN_bn2binpad` | `bit_len`, then `to_bytes` with a public loop bound (`bignum.rs:1399,1585,1612`) | the same bytes | **none** |
+| `i2d_ECPrivateKey`, `EC_KEY_priv2oct`, provider export | `BN_num_bits`/`BN_bn2binpad`/`BN_cmp` | the same encodings | **none** |
+| `bn_get_top` | `d.len()` (`bignum.rs:2230`) | `4` instead of the value's top | **none on `d`**: applied to the order (`key.rs:1473`, `backend.rs:688`), the group field/cardinality (`mult.rs`), and DSA `q`; never to the private scalar |
+| generic `BIGNUM` arithmetic | `d.len()` in several helpers | not reached with the fixed-width `d` on the typed path; the generic fallback holds a normalised `BN_dup` copy | **none on the typed path** |
+| `BN_is_one` | `d.len() == 1 && d[0] == 1` (`bignum.rs:1023`) | false for value 1 | **yes** |
+| `BN_is_word` / `BN_abs_is_word` | `Vec` equality includes `len` (`bignum.rs:1039`) | false for a one-limb word | **yes** |
+| `BN_get_word` | `d.len() > 1 → BN_ULONG_MAX` (`bignum.rs:1167`) | `ULONG_MAX` for a word-sized value | **yes** |
+
+The last three are the authority's `top`-based tests (`a->top == 1`, `a->top > 1`)
+ported unchanged. For a normalised value they agree with the value; for the
+fixed-width key storage they do not. **Reachability:** the stored object is what
+`EC_KEY_get0_private_key` returns. On the keygen and octet-import paths it is the
+`BN_secure_new` scalar itself (the fixed width is established in place), so a
+zero-top-limb value there is a `BN_FLG_SECURE` value; on `EC_KEY_set_private_key`
+the copy is `BN_FLG_CONSTTIME`-flagged. A small scalar is therefore a reachable
+input to all three predicates. This is **recorded as a deliberate consequence**
+of the storage, with its consequence (a caller inspecting
+`EC_KEY_get0_private_key` sees a different word-predicate answer for a
+zero-top-limb scalar), not as a property to preserve. The named repair is to make
+the three predicates compare the trimmed magnitude; it is not taken in this
+batch because it is a separate public-`BN_*` change.
+`the_fixed_width_storage_is_visible_to_the_length_based_word_predicates`
+characterises the current answer so a future repair cannot land silently.
+
+`BN_num_bits`, serialisation and comparison — the observables this batch is
+required to preserve — are **unchanged**, and the test asserts all three.
+
+### 14.6 The tests, and the demonstrated mutation
+
+`the_sign_path_reads_the_key_owned_scalar_not_the_callers_bignum`
+(`src/ec/ecdsa_ossl.rs`) uses a 32-byte scalar whose most significant limb is
+zero (normalised width three, fixed width four) and asserts:
+
+1. `EC_KEY_get0_private_key(ec)` is a **different pointer** from the caller's
+   `BIGNUM`, with `d.len() == 4`;
+2. `BN_num_bits`, `BN_bn2bin` and `BN_cmp` return the same value as the caller's
+   object (the §14.5 value-based consumers);
+3. two `ECDSA_do_sign_ex` calls with the **same** fixed `(kinv, r)`, one before
+   and one after `BN_set_word(caller_d, 7)`, produce identical `r` and `s` and a
+   signature that verifies under the original public key; the key's stored
+   scalar still holds the imported value.
+
+**Mutation (stated and demonstrated).** In `EC_KEY_set_private_key`, replace
+`(*key).priv_key = tmp_key;` with
+`(*key).priv_key = priv_key as *mut BigNum;` (retain the caller's object). Build
+and run the exact test:
+
+```text
+cargo test --lib -- --test-threads=4 --exact \
+  ec::ecdsa_ossl::tests::the_sign_path_reads_the_key_owned_scalar_not_the_callers_bignum
+
+thread '...the_sign_path_reads_the_key_owned_scalar_not_the_callers_bignum' panicked at src/ec/ecdsa_ossl.rs:2873:13:
+the key must own a distinct scalar, not the caller's object
+test result: FAILED. 0 passed; 1 failed; ...
+```
+
+Reverting the line restores the pass. The test therefore detects the "the key
+re-reads the caller's object" defect at the property it protects.
+
+### 14.7 ctgrind populations (debug test binary `55bf28fd…`)
+
+The same two cases as §13.5, rebuilt from the current tree, run under valgrind
+3.19.0 with `--error-limit=no --track-origins=yes --num-callers=40 --xml=yes`:
+
+| case | errors/contexts | innermost sites |
+|---|---:|---|
+| `ctgrind_ecdsa_sign_taints_nonce_and_key` | **17** | `normalise_branchless` ×8, `ecdsa_sign_setup` ×2, KDF closure ×1, `typed_base_mul_x` ×1, `Vec::set_len` precondition ×1, `offset_from_unsigned` precondition ×1, `min` ×1, `next<u64>` ×1, `is_zero` iterator ×1 |
+| same, `CTGRIND_CONTROL=1` | **18** | the same, plus the deliberate test branch exactly once |
+| `ctgrind_ecdsa_sign_ex_taints_nonce_inverse` | **7** | `normalise_branchless` ×4, `Vec::set_len` precondition ×1, `next<u64>` ×1, `is_zero` iterator ×1 |
+
+All errors are `UninitCondition`; zero `UninitValue`. The counts are identical
+to §13.5 (**17 / 18 / 7**), so **nothing moved**. The control adds exactly one
+context, so the instrument still discriminates. `stage_limbs`,
+`new_fixed_width_private`, `stage_private_scalar`, `adopts_scalar`,
+`admit_private_scalar`, `private_scalar_kdf_input` and
+`EC_KEY_set_private_key` appear in **none** of the three XMLs. That is consistent
+with the source and with the address blind spot of §7: the import masked-index
+address is not something memcheck reports; the disassembly in §14.4 is the
+evidence for it. A quiet ctgrind run is not evidence that the import address is
+constant, and it is not reported as one.
+
+### 14.8 Gate and allocation differential
+
+- `cargo fmt --all -- --check`: exit 0.
+- `cargo clippy --all-targets -- -D warnings`: exit 0.
+- focused `cargo test --lib -- --test-threads=4 ec::`: **143 passed / 0 failed / 1 ignored** (the ignored test is pre-existing).
+- full `cargo test --lib -- --test-threads=4`: **2649 passed / 0 failed / 56 ignored**. The floor was 2647/0/56; the two additions are the tests in §14.6. No test was removed or newly ignored.
+- **Allocation differential.** The production diff is doc comments only; the test
+diff is inside `#[cfg(test)] mod tests`. No allocation site, `unsafe` block or
+`repr(C)` layout changed, so no allocation site can have moved. The allocation
+census and the every-allocation-failure tests pass in the full suite above. A
+re-sweep of `ALLOC-FAILURE-DIFFERENTIAL.md` was therefore not required; this is
+the "show it cannot have moved" branch of the requirement, not a skipped sweep.
+
+### 14.9 Obligations not discharged
+
+- **The import-time masked read is retained, not eliminated.** It executes once
+  per key import, its load address varies with the caller's normalised length,
+  and it is permitted only by the §3.8 scope decision. Design A was not taken.
+- **One-time crate-owned ingress reads remain**: `establish_private_scalar_storage`
+  at keygen/DHKEM/octet import stages a crate-produced normalised scalar with the
+  same masked index. They are not per-signature and are not covered by §3.8's
+  caller-known argument; recorded, not removed.
+- **Caller-supplied `kinv`/`r` per signature** still use the masked `stage_limbs`
+  read (§12.8). Not touched here.
+- **`BN_is_one`/`BN_is_word`/`BN_get_word` diverge** for a zero-top-limb fixed-width
+  scalar (§14.5). Recorded, with the named repair; not repaired here.
+- **MECH-06** (`BN_bn2binpad(d)`'s `bit_len`) is unchanged on the generic nonce
+  path.
+- **A five-limb `d`** stays on the generic sequence and the pre-existing
+  authority divergence (§3.7) remains.
+- **No constant-time, cache, branch-predictor, speculation, EM or exploitability
+  claim.** The debug ctgrind populations and one release companion are not a
+  proof; the companion is not the shipped DSO.

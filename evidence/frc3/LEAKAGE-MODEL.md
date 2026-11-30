@@ -285,6 +285,84 @@ it; the crate's generic `BIGNUM` path currently succeeds. That is a
 **pre-existing** divergence, unrelated to the selection, and it is not repaired
 here. It is recorded as an open compatibility item, not a pass.
 
+### 3.8 Caller-supplied representation metadata at an adoption boundary
+
+`EC_KEY_set_private_key(key, priv_key)` reads the caller's `BIGNUM` exactly once,
+in `new_fixed_width_private` → `stage_limbs` (`src/ec/p256/fixed_base.rs`), and
+that read loads limb `i` at `d[i & present]` where `present` is derived from the
+operand's **normalised limb count**. The load address therefore depends on the
+caller's representation length at the import. §2 lists an address that is a
+function of a secret as prohibited. This subsection records a **scope decision**
+about that one read; it does not claim the address is constant.
+
+The import-time read is **not a prohibited observation** only when all three of
+the following hold, and each is an obligation that must be discharged rather than
+assumed:
+
+1. **The value is the caller's.** The observed object is supplied by the caller,
+   remains owned by the caller, and the caller already possesses both its value
+   and its length. The read reveals no representation fact to the caller that the
+   caller did not already know; it is not a crate-generated secret.
+2. **The read is one-time and at the adoption boundary.** The crate copies the
+   scalar into **distinct crate-owned fixed-width storage** and retains no
+   reference to the caller's object. The observed metadata is not carried into the
+   per-signature interior.
+3. **No per-signature path reads the caller's variable-length object.** Every
+   later read of the private scalar is of the crate-owned fixed-width copy, at a
+   constant limb offset. This is the reading that makes an attacker's repeated
+   observations uninformative: a signature cannot re-observe the caller's length.
+
+This does **not** reclassify `d`: it remains `SECRET_DATA` under §1.1 for its
+whole lifetime, including the crate's copy. The decision scopes one observation
+the caller can already make, and it is conditional on the per-signature interior
+remaining fixed-address; it is not a public-data claim.
+
+**Discharged read-site enumeration.** `EC_KEY_set_private_key`
+(`src/ec/key.rs:1405`) is the only public entry that adopts a caller-owned
+`const BIGNUM *` as the private scalar. It calls `new_fixed_width_private`
+(`src/ec/p256/fixed_base.rs:1057`) or `BN_dup` and stores the resulting **new**
+object at `(*key).priv_key` (`key.rs:1480`); `EC_KEY_get0_private_key` returns
+that stored object (`key.rs:1379`). The import read is `stage_limbs`
+(`fixed_base.rs:937`), called from `new_fixed_width_private` only for a
+caller-supplied scalar. Every per-signature read is one of:
+
+| reader | site | what it loads |
+|---|---|---|
+| `adopts_scalar` | `fixed_base.rs:890` | shape only (`neg`, `d.len() == 4`); no limb load |
+| `admit_private_scalar` → `import_private_scalar` → `stage_private_scalar` | `fixed_base.rs:1433`, `1024`, `997` | limbs at fixed offsets `0, 8, 0x10, 0x18` |
+| `private_scalar_kdf_input` → `stage_private_scalar` | `fixed_base.rs:1453`, `997` | the same four fixed offsets |
+| `try_sign_scalar`, `try_sign_scalar_with_typed_inverse`, `try_sign_scalar_typed` | `fixed_base.rs:1572`, `1628`, `1684` | `d` through `import_private_scalar` (or the already-typed `typed_d`) |
+
+The generic nonce KDF on the non-typed arm
+(`ossl_bn_gen_dsa_nonce_fixed_top(..., priv_key, ...)`, `src/ec/ecdsa_ossl.rs:565`)
+reads `(*key).priv_key`, the stored copy, through `BN_bn2binpad`; it does not
+reach the caller's object. Its value-shaped `bit_len(d)` is MECH-06, a separate
+observation. Keygen, octet import, `EC_KEY_copy` and the DHKEM draw call
+`establish_private_scalar_storage` on a **crate-owned** object once per key
+operation; that is a one-time setup read, not the caller-boundary class above and
+not per-signature.
+
+**What this exception does not cover.**
+
+- A **crate-generated** secret at a one-time ingress (keygen, DHKEM, octet
+  import): the caller did not supply the value, so condition 1 fails. The masked
+  index there remains a one-time setup observation, recorded and not claimed as
+  eliminated.
+- A caller-supplied operand read **per signature** (`in_kinv`, `in_r` on
+  `ECDSA_do_sign_ex`): condition 2 fails. Those are the retained external-operand
+  address obligation, not this exception. The nonce `k` adopted by
+  `adopt_typed_nonce` is likewise a per-signature adoption of a crate-owned
+  secret.
+- Any widening to public APIs that read caller memory at secret-dependent
+  addresses on more than an adoption boundary.
+
+The physical address channel is real and is reported as such: the unstripped
+release companion shows `and (%rax,%r9,8)` (and the two other masked-index loads)
+in `stage_limbs`/`new_fixed_width_private`, with `%r9` derived from
+`d.len()`. The decision is about acceptable scope, not about a constant address;
+the evidence and the per-signature fixed-offset disassembly are in
+`ADJUDICATION-1d3aac93.md` §14.
+
 ---
 
 ## 4. Public-data observations
@@ -428,6 +506,14 @@ the masked-index read (its source is not ours), so the import read retains an
 address component; only the stored representation and the per-signature signing
 ingress are fixed. That residual is named in `ADJUDICATION-1d3aac93.md` §12.8.
 
+**Post-fix scope (2026-11-29).** §3.8 now states the decision that governs that
+one-time read and its proof obligation: it is admissible only because the object
+is the caller's own, the read is at the adoption boundary, and the crate retains a
+distinct fixed-width copy that every per-signature reader uses. The read-site
+enumeration, the disassembly of both readers, and the test that overwrites the
+caller's object after import are in `ADJUDICATION-1d3aac93.md` §14. It remains a
+real address-channel instruction at import; it is scoped, not eliminated.
+
 **The release-store blind spot.** `normalise_branchless`
 (`src/bn/limbs.rs:63-77`) installs a value-derived `Vec::len` with no branch.
 The debug test binary reports its `set_len` precondition check (a debug-only
@@ -486,6 +572,21 @@ correct status for a mechanism that remains a retained obligation.
 5. **The authority is not the security standard** (§6).
 6. **No exploitability claim.** A `PROHIBITED_OPEN` observation is a leakage
    channel under the model; no key-recovery or exploitability is claimed.
+7. **The fixed-width private-scalar representation has a recorded consumer
+   consequence.** The key stores `d` with `d.len() == LIMBS`, so a scalar whose
+   top limb is zero is no longer in the crate's normalised form. `BN_num_bits`,
+   `BN_bn2bin`/`BN_bn2binpad`, `BN_cmp`/`BN_ucmp` and the generic arithmetic are
+   value-based and are unchanged; `bn_get_top` is length-based but is applied to
+   the order/field, never to `d`. `BN_is_one`, `BN_is_word`/`BN_abs_is_word` and
+   `BN_get_word` are ported from the authority's `top`-based tests and **do**
+   observe the stored width for a zero-top-limb scalar, so a caller that reads
+   `EC_KEY_get0_private_key` and calls one of them sees a different answer than
+   the authority's normalised `BIGNUM` would give. This is recorded as a
+   deliberate consequence of the storage (not a property to preserve); the named
+   repair is to make those three predicates compare the trimmed magnitude. It is
+   out of scope for the import-ingress batch and is tested as a characterisation
+   in `the_fixed_width_storage_is_visible_to_the_length_based_word_predicates`
+   (`ADJUDICATION-1d3aac93.md` §14.5).
 
 ---
 
@@ -518,7 +619,8 @@ For a retained ctgrind context:
 
 - `evidence/frc3/ADJUDICATION-1d3aac93.md` and
   `evidence/frc3/ADJUDICATION-1d3aac93.json` — every retained context under
-  this model.
+  this model. Its §12–§14 are post-fix sections; §14 covers the import-boundary
+  decision of §3.8.
 - `evidence/frc4/CANDIDATE-1d3aac93.md` — candidate and measurement identity.
 - `evidence/frc3/dso/REPORT.md` — the deployment-DSO populations.
 - `evidence/frc3/dso/KEYCLASS.md` — the fixed-nonce key-class timing result.
@@ -531,3 +633,7 @@ For a retained ctgrind context:
   `e44afcdb…`, build-id `7678ec50…`), and
   `court/frc4/mech01fix/keyclass/summary.md` / `keyclass2/summary.md` for the
   `limb2`/`len` re-run.
+- `court/frc4/mech01import/candidate/libcrypto.so.3` (unstripped, sha256
+  `228e32c3…`, build-id `f45a4791…`, source `f09ee499` plus the comment/test-only
+  working tree) and `court/frc4/mech01import/ctgrind-debug/` (the 17/18/7
+  debug-binary populations of §14.7).

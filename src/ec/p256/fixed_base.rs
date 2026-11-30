@@ -1035,6 +1035,18 @@ unsafe fn import_private_scalar(bn: *const BigNum) -> Option<P256Scalar> {
 /// [`LIMBS`] limbs into a fixed-width object; it never runs `normalise`, so the
 /// key-import trim `while v.last() == Some(&0)` no longer executes on the secret.
 ///
+/// **This is the only read of a caller-supplied private-scalar `BIGNUM`.** The
+/// returned object is distinct from `bn` and is what the key stores; every later
+/// per-signature read goes through [`stage_private_scalar`] at the four fixed
+/// offsets. The masked index below therefore has import-only scope: it can observe
+/// the operand's normalised length once, on a value the caller supplied and still
+/// owns, and never during a signature. That scope, and the reason the one-time
+/// observation is admissible, are stated in `evidence/frc3/LEAKAGE-MODEL.md` §3.8.
+/// Removing even this read is not possible for an arbitrary caller `BIGNUM`
+/// without either mutating the caller's `const` object or reading uninitialised
+/// spare capacity (AGENTS.md §2), which is why the residual is scoped rather than
+/// claimed as removed.
+///
 /// `None` means the operand is negative or wider than [`LIMBS`] (public-invalid for
 /// a P-256 order element) or the allocation was refused; the caller keeps the
 /// authority's `BN_dup` shape in that case.
@@ -1060,6 +1072,12 @@ pub(crate) unsafe fn new_fixed_width_private(bn: *const BigNum) -> Option<*mut B
 /// value is staged with the same constant-instruction [`stage_limbs`] read and the
 /// writer performs exactly [`LIMBS`] stores, whatever the operand's normalised
 /// length.
+///
+/// Unlike [`new_fixed_width_private`], the operand here is **crate-owned**: it was
+/// just produced by keygen, `BN_bin2bn`, `BN_copy` or the DHKEM draw, so the
+/// masked index observes a value that never crosses a caller boundary in variable
+/// form. It runs once per key setup, never per signature; the per-signature readers
+/// are [`stage_private_scalar`] and [`private_scalar_kdf_input`].
 ///
 /// `false` means the operand is negative or wider than [`LIMBS`], or capacity could
 /// not be reserved; the object is then left exactly as it was (the caller keeps the

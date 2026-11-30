@@ -1442,9 +1442,10 @@ pub unsafe extern "C" fn ossl_ecdsa_simple_verify_sig(
 mod tests {
     use super::*;
 
-    use crate::bn::arith::{BN_add, BN_add_word, BN_mod_add, BN_mod_inverse};
+    use crate::bn::arith::{BN_add, BN_add_word, BN_cmp, BN_mod_add, BN_mod_inverse};
     use crate::bn::bignum::{
-        BN_dup, BN_free, BN_get_flags, BN_hex2bn, BN_set_flags, BN_FLG_CONSTTIME, BN_FLG_SECURE,
+        BN_bn2bin, BN_dup, BN_free, BN_get_flags, BN_get_word, BN_hex2bn, BN_is_one, BN_is_word,
+        BN_set_flags, BN_set_word, BN_FLG_CONSTTIME, BN_FLG_SECURE,
     };
     use crate::ec::curve::EC_GROUP_new_by_curve_name;
     use crate::ec::ecdsa::{ECDSA_SIG_get0, ECDSA_SIG_set0, ECDSA_do_sign, ECDSA_sign_setup};
@@ -2808,6 +2809,192 @@ mod tests {
             BN_free(all_ones);
             BN_free(just_n);
             BN_CTX_free(ctx);
+            EC_KEY_free(ec);
+        }
+    }
+
+    /// The key's signing path reads only the crate-owned fixed-width private
+    /// scalar; the caller's variable-length `BIGNUM` is read once, at
+    /// `EC_KEY_set_private_key`, and never again.
+    ///
+    /// The scalar here has a **zero top limb** (its normalised width is three
+    /// limbs; the fixed-width storage is four), so it is exactly the value class
+    /// where a consumer that assumed normalisation could differ. This test fixes
+    /// what the caller observes at that boundary: `BN_num_bits`, `BN_bn2bin` and
+    /// `BN_cmp` are value-based and see the same number as the caller's object.
+    ///
+    /// The import copies the scalar into a **distinct** object and the sign uses
+    /// that copy. Mutating the caller's object afterwards therefore cannot change
+    /// a signature: both signs below use the same fixed `(kinv, r)` and the same
+    /// key-owned `d`, so `s` must be identical.
+    ///
+    /// **Mutation (statement):** make `EC_KEY_set_private_key` retain the caller's
+    /// object (`(*key).priv_key = priv_key as *mut BigNum` instead of `tmp_key`).
+    /// The `BN_set_word(d, 7)` below then changes the scalar the signing path
+    /// reads, so the pointer-inequality assertion fails first and the `s`
+    /// equality would fail next. Reverting the line restores the pass; the
+    /// observed failure output is recorded in `evidence/frc3/ADJUDICATION-1d3aac93.md`
+    /// §14.
+    #[test]
+    fn the_sign_path_reads_the_key_owned_scalar_not_the_callers_bignum() {
+        let dgst = [0x3cu8; 32];
+        // A 32-byte big-endian scalar whose most significant limb is zero: the
+        // normalised width is three limbs, the fixed-width storage four.
+        let mut scalar = [0u8; 32];
+        scalar[8..].copy_from_slice(&[
+            0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee,
+            0xff, 0x00, 0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xde, 0xf0,
+        ]);
+
+        // SAFETY: every object is created and released here; every pointer is
+        // null-checked before use.
+        unsafe {
+            let ec = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
+            assert!(!ec.is_null());
+            let group = EC_KEY_get0_group(ec);
+            assert!(!group.is_null());
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+
+            let d = fixed_bn(&scalar);
+            assert!(!d.is_null());
+            assert_eq!(
+                (*d).d.len(),
+                3,
+                "the caller's scalar is normalised to three limbs"
+            );
+            let bits = BN_num_bits(d);
+            let words_before = BN_dup(d);
+            assert!(!words_before.is_null());
+
+            assert_eq!(EC_KEY_set_private_key(ec, d), 1);
+            let priv_key = EC_KEY_get0_private_key(ec);
+            assert!(!priv_key.is_null());
+            assert!(
+                !core::ptr::eq(priv_key, d as *const BigNum),
+                "the key must own a distinct scalar, not the caller's object"
+            );
+            assert_eq!(
+                (*priv_key).d.len(),
+                4,
+                "the key's copy is stored at the fixed four-limb width"
+            );
+            assert_eq!(
+                BN_num_bits(priv_key),
+                bits,
+                "BN_num_bits is value-based: the zero top limb does not change it"
+            );
+            assert_eq!(BN_cmp(priv_key, d), 0, "comparison is value-based");
+
+            // Serialisation is value-based too: both encode the same bytes.
+            let n = usize::try_from(bits).unwrap_or(0).div_ceil(8);
+            let n_c = c_int::try_from(n).unwrap_or(-1);
+            let mut from_priv = vec![0u8; n];
+            let mut from_caller = vec![0u8; n];
+            assert_eq!(BN_bn2bin(priv_key, from_priv.as_mut_ptr()), n_c);
+            assert_eq!(BN_bn2bin(d, from_caller.as_mut_ptr()), n_c);
+            assert_eq!(from_priv, from_caller, "serialisation is value-based");
+
+            // The public key is the original scalar's; the key keeps signing with
+            // the original after the caller's object is overwritten.
+            let public = EC_POINT_new(group);
+            assert!(!public.is_null());
+            assert_eq!(
+                EC_POINT_mul(group, public, d, ptr::null(), ptr::null(), ctx),
+                1
+            );
+            assert_eq!(EC_KEY_set_public_key(ec, public), 1);
+            EC_POINT_free(public);
+
+            let mut kinv: *mut BigNum = ptr::null_mut();
+            let mut r: *mut BigNum = ptr::null_mut();
+            assert_eq!(ECDSA_sign_setup(ec, ptr::null_mut(), &mut kinv, &mut r), 1);
+            assert!(!kinv.is_null() && !r.is_null());
+
+            let first = ECDSA_do_sign_ex(dgst.as_ptr(), dgst.len() as c_int, kinv, r, ec);
+            assert!(!first.is_null(), "the first sign must succeed");
+
+            // Overwrite the caller's object. A `BIGNUM` the signing path still
+            // read would now be seven (one limb); the key-owned copy is untouched.
+            assert_eq!(BN_set_word(d, 7), 1);
+            assert_eq!(BN_num_bits(d), 3);
+
+            let second = ECDSA_do_sign_ex(dgst.as_ptr(), dgst.len() as c_int, kinv, r, ec);
+            assert!(!second.is_null(), "the second sign must succeed");
+            assert_eq!(
+                BN_ucmp((*first).r, (*second).r),
+                0,
+                "r must not depend on the caller's object"
+            );
+            assert_eq!(
+                BN_ucmp((*first).s, (*second).s),
+                0,
+                "s must not depend on the caller's object"
+            );
+            assert_eq!(
+                BN_ucmp(priv_key, words_before),
+                0,
+                "the key's scalar still holds the imported value"
+            );
+            assert_eq!(
+                ECDSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, second, ec),
+                1,
+                "the signature verifies under the original public key"
+            );
+
+            ECDSA_SIG_free(first);
+            ECDSA_SIG_free(second);
+            BN_clear_free(kinv);
+            BN_free(r);
+            BN_free(words_before);
+            BN_free(d);
+            BN_CTX_free(ctx);
+            EC_KEY_free(ec);
+        }
+    }
+
+    /// The fixed-width storage is **visible** to the length-based word
+    /// predicates. This test records a deliberate consequence of the storage,
+    /// not a property to preserve.
+    ///
+    /// `EC_KEY_set_private_key` stores the scalar with `d.len() == 4`, while
+    /// `BN_is_one`, `BN_is_word` and `BN_get_word` are ported from the
+    /// authority's `top`-based tests (`a->top == 1`, `a->top > 1`). A scalar
+    /// whose value fits one limb but whose top limb is zero is therefore seen
+    /// differently through those three predicates: the caller's object answers
+    /// the authority's value, the key's storage does not.
+    ///
+    /// The value-based consumers are unaffected, which is what the sibling test
+    /// establishes: `BN_num_bits`, `BN_bn2bin` and `BN_cmp` all use the value.
+    /// The named repair for the three length-based predicates is to make them
+    /// compare the trimmed magnitude as well; it is not taken here because it
+    /// is a separate public-`BN_*` change and not part of the import ingress.
+    /// The consequence is recorded in `ADJUDICATION-1d3aac93.md` §14.5.
+    #[test]
+    fn the_fixed_width_storage_is_visible_to_the_length_based_word_predicates() {
+        // SAFETY: every object is created and released here.
+        unsafe {
+            let ec = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
+            assert!(!ec.is_null());
+            let one = fixed_bn(&[1u8]);
+            assert!(!one.is_null());
+            assert_eq!(EC_KEY_set_private_key(ec, one), 1);
+            let stored = EC_KEY_get0_private_key(ec);
+            assert!(!stored.is_null());
+
+            assert_eq!((*one).d.len(), 1, "the caller's object is normalised");
+            assert_eq!((*stored).d.len(), 4, "the key's storage is fixed width");
+            assert_eq!(BN_is_one(one), 1, "the caller's object is one");
+            assert_eq!(BN_is_one(stored), 0, "the stored width hides len == 1");
+            assert_eq!(BN_is_word(one, 1), 1);
+            assert_eq!(BN_is_word(stored, 1), 0);
+            assert_ne!(BN_get_word(stored), 1);
+
+            // The three value-based consumers agree for the same value.
+            assert_eq!(BN_num_bits(stored), BN_num_bits(one));
+            assert_eq!(BN_cmp(stored, one), 0);
+
+            BN_free(one);
             EC_KEY_free(ec);
         }
     }
