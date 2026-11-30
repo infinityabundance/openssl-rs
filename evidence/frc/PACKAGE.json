@@ -3880,6 +3880,10 @@
    "sha256": "f0cd226df93e1b2b3226081fb8a6e4c359194ca51968f5abc9218865548fcc8f"
   },
   {
+   "path": "evidence/frc4/INDEPENDENT-REPRODUCTION.md",
+   "sha256": "9b60ff13312cfef5d34f38cf53735c198b7b998e3bbcd502b8692f3d4f807b61"
+  },
+  {
    "path": "evidence/frc4/INLINE-EXTENTS.json",
    "sha256": "a7ccf6e8d32070b26242726c8fe916b72f4487afa1c4a696d9e81db7712e4e2d"
   },
@@ -3928,6 +3932,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 978,
- "root": "abffbb400ad959c72704842eec8b94316e655236e696751f7cd4ec517398bc9c"
+ "file_count": 979,
+ "root": "0f2c98571a319d4575f8738e6b57405647c131031caa1e6877822df2afd0e027"
 }
