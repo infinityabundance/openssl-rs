@@ -1,0 +1,242 @@
+{
+  "schema": "openssl-rs/frc4/candidate/v1",
+  "candidate": "e44afcdb",
+  "candidate_digest_scope": "stripped DSO (sha256 e44afcdb80909da2a649272da5ea4e782b0cb2792d72ca0e7de61c8555681619)",
+  "status": "canonical",
+  "status_note": "This is the STRIPPED deployment and measurement artifact of the same build whose unstripped companion is 44ed26db (GNU build-id 7678ec50...). It is NOT an independent candidate and it is not correctly described as sweep-only: the allocation-sweep rerun, the 28-run ctgrind campaign and both KEYCLASS campaigns all loaded this stripped file. Its .text is byte-identical to 44ed26db's. The pair is one build; see CANDIDATE-44ed26db.json.",
+  "generated_utc": "2026-11-29",
+  "generated_by": "conversion subagent; every digest below was recomputed from bytes in this tree before writing. Recorded values were taken from the build's own logs and evidence/frc3/ADJUDICATION-1d3aac93.md section 12, then checked against the bytes; all matched.",
+  "source": {
+    "commit": "eea6f81071cf2a1c3d2176c0c2cdd77a54c10117",
+    "subject": "FRC-3: an explicit leakage model, and the private scalar now enters at fixed width",
+    "tree": "2fc9e74b2c2a186c8ab9583e5e87e8ac7e19532c",
+    "head_at_build": "9d90f09fa8b95828621d99cd31480b4264352683",
+    "head_tree_at_build": "560ab81483def3abcb8f7922064c6ab052ef2e07",
+    "build_worktree": {
+      "modified_files": [
+        "src/bn/bignum.rs",
+        "src/ec/backend.rs",
+        "src/ec/ecdsa_ossl.rs",
+        "src/ec/key.rs",
+        "src/ec/p256/fixed_base.rs"
+      ],
+      "committed_as": "eea6f81071cf2a1c3d2176c0c2cdd77a54c10117",
+      "binding": "VERIFIED for the five changed files: `git diff 9d90f09f..eea6f810 -- src` names exactly these five; each build-time manifest sha256 equals `git show eea6f810:<path>`.",
+      "changed_files_sha256_from_eea6f810": [
+        {"path": "src/bn/bignum.rs", "sha256": "1ae5776cb99eeafd5b3d45909947915cbc4a1ad8d94e1553705958e75fd884db"},
+        {"path": "src/ec/backend.rs", "sha256": "96dba08b7af7f7c82707fc4dab7c39e643946721e9da8d7304429e8ec66e4d51"},
+        {"path": "src/ec/ecdsa_ossl.rs", "sha256": "bed89d04f7e7deb5624361fad235f356d748eba3ad0342821b38b6e868a2d3ad"},
+        {"path": "src/ec/key.rs", "sha256": "f119100afcd4fd91c8c7e20abbfb87fad79d1dc96ba850ed8f9b013bb060e31a"},
+        {"path": "src/ec/p256/fixed_base.rs", "sha256": "398bfc3cde3537954e794b636d23252585994bf4e544f504bb8784fc374d36b8"}
+      ]
+    }
+  },
+  "build_input_manifest": {
+    "profile": "release",
+    "input_count": 923,
+    "file_inputs": 917,
+    "environment_inputs": 6,
+    "root": "750827b099702836b2b001d29b7a63e05c85185d7c0c9118354a2c59d7f10866",
+    "root_provenance": "court/frc4/mech01fix/logs/mech01fix.build-inputs.json, written at build time by forensics/tools/build_identity.py. The tracked atlas manifest currently holds 5115e6d9... (the 1d3aac93 build) because it was restored to HEAD after this build.",
+    "verification": {
+      "files_hashed_from_disk": 917,
+      "mismatches": 0,
+      "missing": 0,
+      "root_recomputed": "750827b099702836b2b001d29b7a63e05c85185d7c0c9118354a2c59d7f10866"
+    },
+    "environment_entries": {
+      "names": ["AR", "CC", "OPENSSL_RS_COMPAT", "OPENSSL_RS_ENGINESDIR", "OPENSSL_RS_MODULESDIR", "OPENSSL_RS_OPENSSLDIR"],
+      "recorded_digest_for_all_six": "5a42f60a790863f8c06e57327bf7116900a94dc23154b1e785a0b734d7afaf74",
+      "meaning": "sha256 of the literal '<unset>'; the generator runs outside the `env -i` build subshell and does not bind the variable values.",
+      "consequence": "The CC and AR wrapper contents are bound separately in build_configuration."
+    }
+  },
+  "toolchain": {
+    "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+    "cargo": "cargo 1.98.1 (797e8a9bc 2026-08-05)",
+    "cc": "cc (Debian 12.2.0-14+deb12u1) 12.2.0",
+    "ld": "GNU ld (GNU Binutils for Debian) 2.40",
+    "pinned_channel": "1.98.1",
+    "rust_toolchain_toml_sha256": "51b89aac2174179a4470434e6666f9f54d52309005332324154cdeeb1f66dd58",
+    "cargo_toml_sha256": "326d114737e56ece7e59ef1daf316a75b54bb4fd99aae092ee3e4d457d9c2b2a",
+    "cargo_lock_sha256": "23b921155c6928975ad9ce2ae11055a118de3404c6975270c5e581cb129a2ce7",
+    "build_rs_sha256": "c03d22e7530eee163b8b2255920d3a5df1582e6ba98a54c4a5d3b93349b9005f"
+  },
+  "build_configuration": {
+    "profile": "release",
+    "debug": 2,
+    "debug_env": "CARGO_PROFILE_RELEASE_DEBUG=2",
+    "incremental": "not set explicitly; cargo's release default",
+    "overflow_checks": true,
+    "panic": "unwind",
+    "features": [],
+    "dependencies": [],
+    "test_only_dependency": "loom 0.7.2 is under [target.'cfg(loom)'.dev-dependencies] and is not compiled by a release --lib build.",
+    "rustflags": "--remap-path-prefix=/work=/build/src --remap-path-prefix=/work/court/frc4/mech01fix-target=/build/target",
+    "cc_wrapper": {
+      "content": "#!/bin/sh\nexec cc -ffile-prefix-map=/work=/build/src \"$@\"\n",
+      "sha256": "8c026076786dd0b3be4f3e515f02226e0cba3178b10ee4f3f5f7c565d0812ee5"
+    },
+    "ar_wrapper": {
+      "content": "#!/bin/sh\nop=$1; shift; exec ar \"${op}D\" \"$@\"\n",
+      "sha256": "8700355bb8af3732c93659e859f8c70de30d745bbfbcbb3e8fe619fdaca0d14c"
+    },
+    "environment": {
+      "LC_ALL": "C.UTF-8",
+      "LANG": "C.UTF-8",
+      "SOURCE_DATE_EPOCH": "1609459200",
+      "CARGO_BUILD_JOBS": "4",
+      "offline": true
+    },
+    "machinery": "court/frc4/canon2_build.sh <TAG> <OUT> <TARGET>; shell regenerated from this build's archive.",
+    "tools": {
+      "phase2_shell.py_sha256": "151d703f30c9d4437258680a5dfc2bf67a2bd360dc84a61a76e9159c30b80ed7",
+      "implemented_surface.py_sha256": "f5df950e8f08b14777ef427e5ee5cca07e54880fd0599d17c9adb15e2d87401a",
+      "build_identity.py_sha256": "6611aff422b8ea7ed79d93ea400f4a86d5734785113bed6874ad44bb4577b9cd",
+      "libcrypto_ld_sha256": "75fb6eff05e5cf7677f46f03fb8ed6e7bbaa24a96f1e20702f74c524e1b51275"
+    }
+  },
+  "artifacts": [
+    {
+      "role": "archive",
+      "path": "court/frc4/mech01fix-target/release/libopenssl_rs.a",
+      "sha256": "563817bc79acd667020eec428794b26a87ce6f0add358c660ccfbbb7d6292b92",
+      "size": 170341366,
+      "present": true,
+      "verified_against_bytes": true
+    },
+    {
+      "role": "rlib",
+      "path": "court/frc4/mech01fix-target/release/libopenssl_rs.rlib (copy at court/frc4/mech01fix/candidate/libopenssl_rs.rlib)",
+      "sha256": "f3cf4df72f1b5a914b7f0c330645543e4da9274b2665f0b0dabd483fb2c00855",
+      "size": 183312294,
+      "present": true,
+      "verified_against_bytes": true
+    },
+    {
+      "role": "unstripped_dso",
+      "path": "court/frc4/mech01fix/candidate/libcrypto.so.3.unstripped (identical copy at court/frc4/mech01fix/candidate/libcrypto.so.3)",
+      "sha256": "44ed26db2737f0b5d04ee9878e0a5f39b2b83dd8d65c26be7821ba5e12f00941",
+      "size": 73075680,
+      "present": true,
+      "verified_against_bytes": true
+    },
+    {
+      "role": "detached_dwarf",
+      "path": "court/frc4/mech01fix/candidate/libcrypto.so.3.debug",
+      "sha256": "c39aeb18dbde3bcb97c1da63983d815aef21d7890227ff22c3a1d80888954113",
+      "size": 63637256,
+      "present": true,
+      "verified_against_bytes": true
+    },
+    {
+      "role": "stripped_dso",
+      "path": "court/frc4/mech01fix/candidate/libcrypto.so.3.stripped (deployment copy court/frc4/mech01fix/lib/libcrypto.so.3)",
+      "sha256": "e44afcdb80909da2a649272da5ea4e782b0cb2792d72ca0e7de61c8555681619",
+      "size": 12429152,
+      "present": true,
+      "verified_against_bytes": true
+    }
+  ],
+  "build_id": {
+    "value": "7678ec50919585f93226e7dc43ed7bef680d5672",
+    "present_in": ["unstripped", "detached_dwarf", "stripped"],
+    "verified_by": "readelf -n on each of the three files; identical in all three",
+    "sha1_scheme": "gnu"
+  },
+  "executable_sections": {
+    "hashed_in": ["unstripped", "stripped"],
+    "identical_between_those_forms": true,
+    "sections": [
+      {"name": ".init", "size": 23, "sha256": "1533f6ba956865bd0afc4e56c23125fee46ad17b309141b931fab27b5095d724"},
+      {"name": ".plt", "size": 160, "sha256": "264e3ea937cc677edf1371d386b963efdec193de3bf4fb21ff81aaba40e1da67"},
+      {"name": ".plt.got", "size": 88, "sha256": "44d371f086e195d4c880098f2d2312bd6729895a681af4d754e33fbaedbc46e9"},
+      {"name": ".text", "size": 5315422, "sha256": "3f9f3883fa0ece27c4574b710b182c554277fe3be5a0b39f61d8e33c61087ff5"},
+      {"name": ".fini", "size": 9, "sha256": "66e6f54550612182b4ad78f30b140dd08318b968db3878de2db65fef87dc04d7"}
+    ],
+    "removed_sections": [".debug_aranges", ".debug_info", ".debug_abbrev", ".debug_line", ".debug_frame", ".debug_str", ".debug_loc", ".debug_ranges"],
+    "added_sections": [],
+    "retained_section_mismatches": 0,
+    "non_debug_sections_removed": [],
+    "detached_dwarf_note": "The --only-keep-debug form carries the executable sections as NOBITS, so it has no executable content to hash; its build-id is the same value.",
+    "split_verdict": "SPLIT_VERIFIED (court/frc4/mech01fix/candidate/split-report.json verdict VERIFIED). The stripped .text is byte-identical to the unstripped 44ed26db .text."
+  },
+  "reproduction": {
+    "result": "NOT_RUN",
+    "detail": "One build exists. There is no second build of this source, so reproduction is NOT_RUN, not PASS. The build-input identity is verified (923 inputs, root 750827b0..., 917/917 file inputs match with 0 mismatches).",
+    "builds": [
+      {"name": "mech01fix", "out": "court/frc4/mech01fix", "target": "court/frc4/mech01fix-target", "manifest_root": "750827b099702836b2b001d29b7a63e05c85185d7c0c9118354a2c59d7f10866"}
+    ]
+  },
+  "measurements": {
+    "allocation_failure_rerun": {
+      "subject": "this stripped DSO loaded from court/frc4/mech01fix/lib",
+      "evidence": "evidence/frc3/alloc-failure/mech01fix/postfix-sweep.json; identity.sha256 = e44afcdb..., identity.source_head = 9d90f09f...",
+      "result": "sign 20 allocations, sign_setup 26, sign_buf 24; all counts stable; all 73 swept rows process_status=ok; 0 aborts; the seven shared seam coordinates same=true; leak probe n1/n3 0 definitely/0 indirectly lost.",
+      "documented_in": "ADJUDICATION-1d3aac93.md section 12.7"
+    },
+    "ctgrind": {
+      "subject": "this stripped DSO; DWARF c39aeb18",
+      "evidence": "court/frc4/mech01fix/ctgrind/attribution.json; 28 runs, all rc=0",
+      "counts_from_attribution": {
+        "P1-sign-tainted-d": {"contexts": 7, "errors": 42},
+        "P1b-sign-with-setup": {"contexts": 8, "errors": 8},
+        "P2-ex-tainted-kinv": {"contexts": 2, "errors": 12},
+        "P2b-ex-tainted-kinv-and-d": {"contexts": 3, "errors": 18},
+        "P3-tainted-digest": {"contexts": 15, "errors": 90},
+        "qualification-probe": {"contexts": 4, "errors": 7},
+        "control-positive-cmpnaive": {"contexts": 1, "errors": 4096},
+        "control-negative-cmpcmp": {"contexts": 0, "errors": 0}
+      },
+      "evidence_inconsistency": "court/frc4/mech01fix/ctgrind/summary.json still carries the PRE-fix counts (P1b 9/9, probe 5/8); attribution.json and ADJUDICATION section 12.5 carry the post-fix counts (8/8, 4/7). The summary is stale; recorded as a finding."
+    },
+    "keyclass": {
+      "subject": "this stripped DSO loaded from court/frc4/mech01fix/lib",
+      "evidence": "court/frc4/mech01fix/keyclass/summary.md and keyclass2/summary.md; 20 runs each, N=60,000, fixed mode",
+      "result": "campaign 1: limb2 1/20 fires (Z +12.3, one non-reproducible outlier), len 0/20, negctl 0/20. campaign 2: limb2 0/20 (Z -0.3), len 0/20, negctl 0/20. Calibration: cmpcmp state 1, cmpnaive state 0 in both.",
+      "documented_in": "ADJUDICATION-1d3aac93.md section 12.6"
+    },
+    "gate": {
+      "subject": "the final source tree (eea6f810), not this DSO",
+      "fmt": {"rc": 0},
+      "clippy": {"rc": 0, "command": "cargo clippy --all-targets -- -D warnings"},
+      "test": {"passed": 2647, "failed": 0, "ignored": 56},
+      "note": "Source-bound; see ADJUDICATION-1d3aac93.md section 12.7."
+    }
+  },
+  "cross_reference": {
+    "sibling_44ed26db": "evidence/frc4/CANDIDATE-44ed26db.json/.md - the UNSTRIPPED companion of this same build (build-id 7678ec50...) and the disassembly subject. One build, two forms; neither is an independent candidate.",
+    "retained_1d3aac93": "evidence/frc4/CANDIDATE-1d3aac93.json/.md - prior canonical candidate; retained.",
+    "retained_2d546e10": "evidence/frc4/CANDIDATE-2d546e10.json/.md - debug=1 post-fix allocation-sweep build; retained.",
+    "canonical_606b63c3": "evidence/frc4/CANONICAL-BUILD.md and evidence/frc3/dso/RETENTION.md - committed frc3 deployment subject; retained.",
+    "digest_chain": {
+      "606b63c3": {"source": "19363b7b", "stripped": "606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348", "build_id": "a01fb20392f806b7bfbf99931d03db9b919bb428", "text_sha256": "40dae03dbc394449583193b652023799559e1d9703cd931891b0411c39b08c60", "text_size": 5312574},
+      "8e48150a": {"source": "196889d8", "stripped": "8e48150adca1ca1e17b5f0a6c5d0378fff70f552b4e1003f13c9fb406e453511", "build_id": "9102166a617bb2aa89b714dae9e0df84e19a6d57", "text_sha256": "172d1254f8085e743cca582de7cbd50e723a8521eef34e1ad65ef75d7f5ca155", "text_size": 5316958},
+      "1d3aac93": {"source": "6834d9e8", "stripped": "1d3aac93d289cfbd60d539bc84d3a839fe445158b9a9a3a9f695c388ad2a52fd", "build_id": "93245d13ccc015d9c03b15e1309cffe9f8284966", "text_sha256": "80c0d0a0985c9fe5ce1f822da2002ed7d64475342406a33065d5032ce014df03", "text_size": 5311870},
+      "2d546e10": {"source": "f8c58f07 + seven-file change (inferred = 6834d9e8)", "stripped": "2d546e10774a1d60216836b648c4296f62ac1235eb4ad7f475a53fdd081c9072", "build_id": "d5353a71e6c634b94d31e4c30d11099488416c75", "text_sha256": "24ab91f785eef15fd72872351d90eb8d9b60432a260b1508d2a5e66ea401170e", "text_size": 5314526},
+      "e44afcdb/44ed26db": {"source": "eea6f810 (build HEAD 9d90f09f + five-file change)", "stripped": "e44afcdb80909da2a649272da5ea4e782b0cb2792d72ca0e7de61c8555681619", "unstripped": "44ed26db2737f0b5d04ee9878e0a5f39b2b83dd8d65c26be7821ba5e12f00941", "build_id": "7678ec50919585f93226e7dc43ed7bef680d5672", "text_sha256": "3f9f3883fa0ece27c4574b710b182c554277fe3be5a0b39f61d8e33c61087ff5", "text_size": 5315422}
+    }
+  },
+  "not_determined": [
+    "No independent second build exists, so reproducibility is NOT_RUN.",
+    "The six environment inputs record the '<unset>' sentinel, not the CC/AR values.",
+    "court/frc4/mech01fix/ctgrind/summary.json is stale (pre-fix counts); attribution.json is the measurement record.",
+    "The single limb2 dudect fire in campaign 1 did not reproduce in campaign 2; it is not a pass.",
+    "The detached DWARF's executable sections are NOBITS.",
+    "Miri, ASan, a full strip --strip-unneeded, and DSSE/Rekor attestation were not run.",
+    "No exploitability is shown or claimed."
+  ],
+  "artifact_search": {
+    "searched": [
+      "court/frc4/mech01fix and mech01fix-target",
+      "court/frc4/postfix and postfix-target",
+      "court/frc4/canonical-candidate",
+      "court/frc4/canon2, canon2b, canon2c and their target dirs",
+      "court/frc4/fix, fix-target, fresh, fresh-target",
+      "court/frc3",
+      "court/tmp (pfp54 is a different intermediate, build-id 83eccb95)",
+      "evidence/ (no committed copy of this candidate)"
+    ],
+    "duplicates": "candidate/libcrypto.so.3.stripped and lib/libcrypto.so.3 are the same bytes; there is no other build."
+  }
+}

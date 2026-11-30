@@ -60,6 +60,71 @@ artefact and is a **different** file; it was not modified by this measurement.
 first line hashes the committed copy as well; the remaining three can only be
 checked where the retention directory above exists.
 
+## Candidate retention policy (updated 2026-11-29)
+
+**Exactly one candidate DSO is committed as bytes.** It is
+`evidence/frc3/dso/lib/libcrypto.so.3`, sha256
+`606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348`, 12,435,696 B
+(12 MB). This is the deployment subject to which the committed frc3 measurement
+is bound and the file the frc3 scripts reference. No second DSO is committed.
+
+**Superseded and measurement-only candidates are retained by digest plus their
+reproducible build recipe, not as bytes.** The current records are:
+
+| candidate | build-id | source | stripped DSO | unstripped | DWARF | status |
+|---|---|---|---|---|---|---|
+| `606b63c3` | `a01fb203…` | `19363b7b` | `606b63c3…` 12,435,696 B (committed) | `6a38e84f…` 73,270,360 B | `2c505973…` 63,831,944 B | committed canonical subject |
+| `8e48150a` | `9102166a…` | `196889d8` | `8e48150a…` 12,442,304 B | `01d1e4ba…` 73,335,152 B | `c124dcd5…` 63,892,640 B | superseded |
+| `1d3aac93` | `93245d13…` | `6834d9e8` | `1d3aac93…` 12,434,040 B | `9100818d…` 73,250,480 B | `a2efb3af…` 63,816,160 B | superseded (3 builds identical) |
+| `2d546e10` | `d5353a71…` | `f8c58f07` + 7-file change (inferred = `6834d9e8`) | `2d546e10…` 12,436,144 B | `fb1817fd…` 36,894,760 B | `266bc498…` 27,456,336 B | superseded, debug=1 measurement build |
+| `44ed26db` / `e44afcdb` | `7678ec50…` | `eea6f810` (build HEAD `9d90f09f` + 5-file change) | `e44afcdb…` 12,429,152 B | `44ed26db…` 73,075,680 B | `c39aeb18…` 63,637,256 B | current frc4 candidate, single build |
+
+`44ed26db` and `e44afcdb` are the unstripped and stripped forms of **one** build,
+not two candidates. Their `.text` is byte-identical
+(`3f9f3883…`, 5,315,422 B) and their build-id is the same. The receipts are
+`evidence/frc4/CANDIDATE-44ed26db.*` and `CANDIDATE-e44afcdb.*`; the earlier
+`CANDIDATE-8e48150a.*` and `CANDIDATE-1d3aac93.*` remain valid records of their
+own subjects and are not deleted.
+
+**Citable-evidence rule.** A candidate's evidence is citable only while its
+digest is reproducible from the named source. Reproducibility status is part of
+the identity: `1d3aac93` was reproduced byte-identically from three independent
+output/target directories; `2d546e10` and the `7678ec50` build are **single
+builds**, so their digests are verified against their own build logs and
+artifacts but independent reproduction is `NOT_RUN`. A receipt for a single
+build is citable as the identity of that exact artifact; it must not be
+presented as reproduced.
+
+**No second 12 MB DSO was added in this batch.** The current frc4 candidate is
+retained by digest and recipe because: (a) the committed `606b63c3` is not merely
+superseded — it is the hard-coded subject of the committed frc3 measurement
+scripts, and removing/replacing its bytes would invalidate that evidence; (b)
+adding `e44afcdb` beside it would make two committed 12 MB DSOs, contrary to the
+one-candidate rule; and (c) the candidate's build-input manifest (923 inputs,
+root `750827b0…`, 917/917 file inputs matching) and recipe are already enough to
+reproduce and check the digest. If the campaign promotes the `7678ec50` build to
+the committed deployment subject, **replace, do not add**: commit only the
+stripped `e44afcdb` (12,429,152 B, the same order as the existing file and the
+only form a loader needs), and retain `606b63c3` by digest. Never commit the
+unstripped `44ed26db` (73,075,680 B) or its DWARF (63,637,256 B). That promotion
+is a separate, deliberate change: it must update every script that names the old
+digest (§“Scripts that name the committed DSO”), not change them silently.
+
+### Scripts that name the committed DSO
+
+`evidence/frc3/dso/lib/libcrypto.so.3` currently hashes to `606b63c3` and build-id
+`a01fb203…`, matching what the scripts expect. The current frc4 candidate's
+harness loads `court/frc4/mech01fix/lib`, not this path, so **no script needs to
+change now**. If the committed bytes are ever replaced with `e44afcdb`, these
+would have to change in the same change: `evidence/frc3/dso/scripts/build.sh`
+(hard-codes the candidate path and `606b63c3`), `scripts/make_manifest.py`
+(digest and symlink target), `scripts/attribute.py` (`DSO_BASE` and digest),
+`evidence/frc3/dso/keyclass/scripts/*.sh` (the `evidence/frc3/dso/lib` path),
+`evidence/frc3/alloc-failure/scripts/build.sh` and `sweep.py` (subject B path),
+and the `MANIFEST.json` / `SUBJECTS.sha256` / `REPORT.md` records. Those are
+historical-subject records; editing them would also require re-running the frc3
+measurement, not just re-pointing a path.
+
 ## Rebuild recipe
 
 The canonical candidate and its split are recorded in full in
