@@ -256,24 +256,36 @@ fn refuses(md: &[Limb]) -> bool {
 /// **Ordering of the preparation.** Every check that can refuse on public
 /// geometry — the zero/even test, the `c_int` radix range and the doubling of
 /// `R`'s bit length — runs before the first secret-bearing allocation, so a
-/// refusal costs no secret lifetime. The modulus is normalised by the `BigNum`
-/// representation the only caller reads (`normalise` trims the magnitude), and
-/// `MONT_RADIX_BITS` is a constant; neither needs a value-dependent check.
+/// refusal costs no secret lifetime. `R`'s width is the modulus' *value* length:
+/// the authority derives it from `BN_num_bits`, and a fixed-width modulus stores
+/// leading zero limbs that must not enlarge the radix. For a normalised modulus
+/// — every secret CRT modulus, which no operation leaves padded — the value
+/// length is the stored length, so the scan examines only the already-public
+/// "top limb is non-zero" fact and every allocation size is unchanged; only a
+/// padded fixed-width modulus, which is public representation geometry produced
+/// by the signing path, changes.
 ///
 /// **Adoption at production.** Each value that derives from the modulus is moved
 /// into [`SecretBuf`] at the statement that produces it. An ordinary `Vec` never
 /// holds a modulus-derived intermediate across a later fallible step, so an
 /// allocation failure cannot release one uncleansed.
 fn mont_set(mont: &mut MontCtx, m: &[Limb]) -> bool {
-    if refuses(m) {
+    // The modulus' *value* length, not its stored length: a fixed-width modulus
+    // carries leading zero limbs (`[n0, n1, 0, 0]`), and the authority derives
+    // `R = 2^(64 * ceil(bits(m)/64))` from `BN_num_bits`, which ignores them.
+    // For a normalised modulus `significant_len` is exactly `m.len()` (its top
+    // limb is non-zero, which is public geometry), so every normalised modulus —
+    // including the secret RSA CRT primes — takes the same path and the same
+    // allocation sizes as before; only a padded modulus changes.
+    let slen = limbs::significant_len(m);
+    if slen == 0 || refuses(m) {
         return false;
     }
-    // Public geometry first. `ri = ceil(bits / 64) * 64`; for a normalised modulus
-    // that is exactly `64 * m.len()`: its top limb is non-zero, so the bit length
-    // lies in `((len-1)*64, len*64]` and the ceiling is `len`. Computing it from
-    // the public limb count rather than `limbs::bit_len` keeps a secret CRT
-    // modulus' top-limb leading zeros out of a branch.
-    let Some(ri_bits) = m.len().checked_mul(64) else {
+    let m = &m[..slen];
+    // Public geometry first. `ri = ceil(bits / 64) * 64`; with the value-length
+    // view its top limb is non-zero, so the bit length lies in
+    // `((slen-1)*64, slen*64]` and the ceiling is `slen`.
+    let Some(ri_bits) = slen.checked_mul(64) else {
         return false;
     };
     let Ok(ri) = c_int::try_from(ri_bits) else {
@@ -283,9 +295,11 @@ fn mont_set(mont: &mut MontCtx, m: &[Limb]) -> bool {
         return false;
     };
     // `RR = R^2 mod m` with `R = 2^ri`. Fixed-pattern doubling from public
-    // geometry; the contents of a secret modulus never select a branch, an index
-    // or a loop bound (T6). The returned vector is adopted at the call that
-    // produces it, so no ordinary `Vec` owns it beyond the producing statement.
+    // geometry; the contents of the normalised modulus never select a branch, an
+    // index or a loop bound (T6) — the value-length scan above examines only its
+    // already-public non-zero top limb. The returned vector is adopted at the
+    // call that produces it, so no ordinary `Vec` owns it beyond the producing
+    // statement.
     let Some(rr) = limbs::pow2_mod_consttime(rr_bits, m).map(SecretBuf::from_vec) else {
         return false;
     };
@@ -417,12 +431,12 @@ fn solinas384_active(mc: &MontCtx) -> bool {
 
 /// Whether `mc` is a prepared domain for exactly `md`.
 ///
-/// The structural half compares public geometry — limb width, radix, reduction
-/// kernel, the declared radix width and the prepared buffers' extents — and can
-/// refuse early without reading any modulus limb, because those values are
-/// public. The content half compares the whole modulus with a full-width
-/// accumulation and a single equality test; there is no per-limb early exit, so
-/// the loop's control flow depends only on the public width.
+/// The structural half compares public geometry — the modulus' value width,
+/// radix, reduction kernel, the declared radix width and the prepared buffers'
+/// extents — and can refuse early without reading any modulus limb, because
+/// those values are public. The content half compares the whole modulus with a
+/// full-width accumulation and a single equality test; there is no per-limb early
+/// exit, so the loop's control flow depends only on the public width.
 ///
 /// **Classification of the comparison's control flow.** It reveals only whether
 /// two stored copies of the same modulus agree, and on the legitimate path they
@@ -431,7 +445,10 @@ fn solinas384_active(mc: &MontCtx) -> bool {
 /// was prepared from. A disagreement means the caller handed a stale context,
 /// which is a correctness fault, not secret information.
 fn context_matches(mc: &MontCtx, md: &[Limb]) -> bool {
-    let width = md.len();
+    // The operand's *value* width. `mont_set` now prepares the domain at the
+    // value width, so a padded operand is the same domain as its normalised
+    // form; for a normalised operand this is exactly `md.len()`.
+    let width = limbs::significant_len(md);
     if width == 0 {
         return false;
     }
@@ -452,11 +469,13 @@ fn context_matches(mc: &MontCtx, md: &[Limb]) -> bool {
     {
         return false;
     }
-    // Contents. The loop bound is the public width and the accumulator is read
-    // in full on every call; only the final comparison consults the result. The
-    // two buffers have the same checked length, so `zip` visits the whole width.
+    // Contents. The loop bound is the caller's stored width and the accumulator is
+    // read in full on every call; only the final comparison consults the result.
+    // Limbs above the value width read as zero through `get`, so a padded operand
+    // compares equal without a value-dependent loop bound or early exit.
     let mut diff = 0u64;
-    for (stored, operand) in mc.n.iter().zip(md.iter()) {
+    for (i, &operand) in md.iter().enumerate() {
+        let stored = mc.n.get(i).copied().unwrap_or(0);
         diff |= stored ^ operand;
     }
     // `n0` is derived from `md[0]`, so a context whose modulus matches but whose
@@ -611,8 +630,10 @@ pub unsafe extern "C" fn BN_MONT_CTX_set(
             return 0;
         };
         // A zero modulus is refused quietly; an even one through the inverse the
-        // authority cannot form, and that raise is observable.
-        if md.is_empty() {
+        // authority cannot form, and that raise is observable. Both tests are on
+        // the value, so a fixed-width zero (`[0, 0, 0, 0]`) is the same refusal as
+        // the empty magnitude rather than reaching the even-modulus raise.
+        if limbs::significant_len(md) == 0 {
             return 0;
         }
         if !mont_set(dst, md) {

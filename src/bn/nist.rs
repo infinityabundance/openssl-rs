@@ -27,7 +27,7 @@ use core::ffi::c_int;
 use crate::bn::arith::BN_nnmod;
 use crate::bn::bignum::{as_ref, parts, BigNum};
 use crate::bn::ctx::BnCtx;
-use crate::bn::limbs::Limb;
+use crate::bn::limbs::{self, Limb};
 use crate::bn::primes::{
     BN_get0_nist_prime_192, BN_get0_nist_prime_224, BN_get0_nist_prime_256, BN_get0_nist_prime_384,
     BN_get0_nist_prime_521,
@@ -45,7 +45,10 @@ pub(crate) type NistReduce =
 /// `prime` must be a live `BIGNUM`, which the static getters guarantee.
 unsafe fn is_value(pd: &[Limb], prime: *const BigNum) -> bool {
     // SAFETY: the caller guarantees `prime` is live.
-    parts(unsafe { as_ref(prime) }).0 == pd
+    let (qd, _) = parts(unsafe { as_ref(prime) });
+    // A padded copy of a static prime is the same value, so compare by value
+    // rather than by stored limbs (`limbs::cmp` ignores leading zero limbs).
+    limbs::cmp(&qd, pd) == core::cmp::Ordering::Equal
 }
 
 /// The one body all five reducers share.

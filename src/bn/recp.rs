@@ -315,7 +315,11 @@ pub unsafe extern "C" fn BN_RECP_CTX_set(
     guard_ffi(0, || {
         // SAFETY: `d` is null-or-live per this function's `# Safety` section.
         let x = unsafe { as_ref(d) };
-        let (dd, dn) = parts(x);
+        let (mut dd, dn) = parts(x);
+        // A padded zero (`[0, 0, 0, 0]`) is the same zero divisor as the empty
+        // magnitude. Trim once so the refusal is value-based and the stored
+        // divisor has no leading zero limbs.
+        limbs::normalise(&mut dd);
         // SAFETY: `recp` is null-or-live per this function's `# Safety` section.
         let Some(dst) = (unsafe { as_mut_recp(recp) }) else {
             return 0;
@@ -497,7 +501,9 @@ pub unsafe extern "C" fn BN_mod_exp_recp(
         // The zero-exponent rule is checked before the modulus is looked at, which is
         // why `0^0 mod 0` answers one here rather than failing.
         if limbs::bit_len(&pd) == 0 {
-            let zero = md.len() == 1 && md[0] == 1;
+            // `|m| == 1` by value: a fixed-width modulus stores `[1, 0, 0, 0]`
+            // and is still one, so the zero-exponent answer is zero there too.
+            let zero = limbs::is_word(&md, 1);
             // SAFETY: `r` is null-or-live per this function's `# Safety` section.
             return c_int::from(store(
                 unsafe { as_mut(r) },

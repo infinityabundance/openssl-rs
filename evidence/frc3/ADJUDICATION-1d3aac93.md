@@ -1982,3 +1982,117 @@ valgrind leak axis for failing runs is `NOT_RUN`.
 - **No constant-time, cache, branch-predictor, speculation, EM or exploitability
   claim.** The ctgrind counts and the §18.5 disassembly are not a timing
   measurement.
+
+---
+
+## 19. Post-fix — the extended representation-invariance court (2026-11-30)
+
+Appended after §18. Sections 1–18 are the historical record and are not edited.
+
+### 19.1 Identity
+
+| | value |
+|---|---|
+| source | `staging` = `9499696b` plus this batch's working tree: `src/bn/invariance.rs` (new), `src/bn/mod.rs`, `src/bn/{kron,mont,nist,recp}.rs` |
+| court | `bn::invariance::fixed_width_operands_agree_across_the_extended_public_surface` and `bn::invariance::mod_exp_core_is_value_based_for_every_operand_position`, run by `cargo test --lib` |
+| evidence | `evidence/frc3/REPRESENTATION-INVARIANCE.md` (coverage matrix, disagreement transcript, mutations) |
+| authority | unchanged; no new authority measurement is claimed |
+
+### 19.2 The property and the court
+
+For every public `BN_*` operation, a value stored with leading zero limbs must
+produce the same observable result as the same value normalised. This is the
+obligation the fixed-width `r`/`s` publication (§17.4) creates for a consumer
+that applies public arithmetic to a returned component. §17.8 left primality,
+GF(2^m), the NIST reductions, the Montgomery entry points, `BN_reciprocal`, the
+inverse variants, `BN_mod_sqrt`, `BN_kronecker` and the word/shift forms as
+**NOT_RUN**; they are run here.
+
+The runner executes each case once normalised and once per operand position
+with only that position padded, and compares the return value, every output
+value (by value, not representation), the error queue and each operand's
+mutation. Padding each position independently is the property, not an
+enumeration: the 2026-11-30 division defect lived in the divisor, not the
+dividend. The complete operation × position matrix is in the evidence file.
+
+### 19.3 Disagreements found and repaired
+
+| # | operation | position | normalised | padded | repair |
+|---|---|---|---|---|---|
+| 1 | `BN_kronecker` (b = 0) | a | `1` | `0` | trim `av`/`bv` from `parts` |
+| 2 | `BN_kronecker` (a = 0) | a | `0` | `-2` (panic caught) | same trim |
+| 3 | `BN_RECP_CTX_set` (d = 0) | d | `set=0` | `set=1` | trim `dd`; refuse by value |
+| 4 | `BN_mod_exp_recp` (p = 0, m = 1) | m | `1:0` | `1:0000000000000001` | `limbs::is_word(&md, 1)` |
+| 5 | `BN_MONT_CTX_set` (m = 0) | m | quiet `0` | `0` + `BN_R_NO_INVERSE` | `significant_len(md) == 0` |
+| 6 | `BN_to_montgomery`, `BN_from_montgomery`, `BN_mod_mul_montgomery`, copied-context `BN_to_montgomery` | m | `R = 2^128` | `R = 2^320` | `mont_set` uses `significant_len`; `context_matches` uses the value width |
+| 7 | `BN_nist_mod_func` (padded P-256) | p | selects `BN_nist_mod_256` | `none` | compare with `limbs::cmp` |
+
+Group 2 reached the FFI panic boundary, which returned the documented failure
+value: no undefined behaviour occurred. Group 6's value-based `mont_set`
+exposed `context_matches`'s stored-width comparison (a padded prime reaching
+Miller–Rabin through `BN_mod_exp_mont` was refused with `BN_R_INVALID_RANGE`),
+so the context comparison was made value-based while keeping its full-width,
+no-early-exit accumulation on the normalised path. All seven are
+**representation/compatibility** defects; none is a memory-safety defect. The
+court reports zero disagreements after the repairs.
+
+### 19.4 Mutation sensitivity (demonstrated, restored)
+
+- Reverting `divide_fallible`'s `let blen = significant_len(b);` to
+  `let blen = b.len();` produced **21 disagreements** (division, reduction,
+  inverse, reciprocal, exponent and primality entries). `src/bn/limbs.rs` was
+  restored byte-for-byte (`sha256` `ef3bc541…`) and `git diff` for that file is
+  empty.
+- Reverting `mont_set`'s `let slen = limbs::significant_len(m);` to
+  `let slen = m.len();` produced **34 disagreements**, including all four
+  Montgomery operations and the primality entries that reach Miller–Rabin
+  through the prepared domain. `src/bn/mont.rs` was restored byte-for-byte
+  (`sha256` `638777b86d…`) and its `git diff` digest is the pre-mutation digest
+  `074cf1741f…`.
+
+### 19.5 Allocation statement
+
+No allocation on a normalised-input path changed. In `mont_set`,
+`significant_len` equals `m.len()` for every normalised modulus, so `ri_bits`,
+`pow2_mod_consttime`, `clone_secret`, `try_zeroed(m.len())` and
+`mont_mul_fallible` keep identical sizes and order; only a padded modulus, which
+previously built a different `R`, now uses the value width. `context_matches`
+allocates nothing; its loop bound is the caller's stored width (the value width
+for a normalised operand). The trims, `limbs::is_word`, `limbs::cmp` and the
+court itself add no allocation to any product path. A sweep is therefore not
+required.
+
+### 19.6 Gate
+
+- `cargo fmt --all -- --check`: exit 0.
+- `cargo clippy --all-targets -- -D warnings`: exit 0
+  (`CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0`).
+- focused `cargo test --lib bn::`: **209 passed / 0 failed / 2 ignored**.
+- focused `cargo test --lib bn::invariance`: **2 passed / 0 failed**.
+- full `cargo test --lib -- --test-threads=4`: **2660 passed / 0 failed / 56
+  ignored** (floor 2658 + this batch's two tests; none removed or newly ignored).
+
+### 19.7 Obligations not discharged
+
+- **This is representation compatibility, not a constant-time or timing result.**
+  It does not change §17.8's MECH-01 conclusions about the pending `r`/`s`
+  representation, and it makes no cache, branch-predictor, speculation or EM
+  claim.
+- **The specialised Montgomery kernels** (Mersenne P-521, Solinas P-384) are
+  `NOT_RUN`: they require exact modulus identity and the court's modulus is a
+  generic two-limb odd value.
+- **`BN_mod_exp_mont`, `BN_mod_exp_mont_consttime`, `BN_mod_exp_mont_consttime_x2`,
+  `BN_mod_exp2_mont` and `BN_mod_exp_mont_word`** are not in the brief and are
+  not swept per operand position; their ladder is value-based and the
+  prepared-domain validation is exercised through the Montgomery entries.
+- **Even-degree `BN_GF2m_mod_solve_quad`** draws a random `rho`, so its value is
+  not deterministic; the odd-degree arm is covered here and the existing GF(2^m)
+  tests check the even-degree relation.
+- **Miller–Rabin-only composites** are base-dependent and are `NOT_RUN`; primes
+  are covered for every primality entry and small-factor composites for the
+  trial-division entries.
+- **`BN_are_coprime`** and the `BN_GF2m_*_arr` wrappers are not part of the
+  brief's list; `BN_are_coprime` shares `limbs::gcd` with `BN_gcd`, and the
+  `_arr` wrappers take an `int` array rather than a `BIGNUM` operand.
+- **Generation entry points** (`BN_generate_prime*`, `BN_X931_*`) take no
+  caller-supplied value whose representation could be padded.

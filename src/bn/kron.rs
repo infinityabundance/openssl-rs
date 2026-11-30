@@ -57,6 +57,12 @@ pub unsafe extern "C" fn BN_kronecker(
         let (x, y) = unsafe { (as_ref(a), as_ref(b)) };
         let (mut av, mut aneg) = parts(x);
         let (mut bv, bneg) = parts(y);
+        // `parts` clones the stored magnitude, which a fixed-width object may
+        // carry with leading zero limbs. Every later length test asks whether the
+        // *value* is empty or one, so trim the representation once here rather
+        // than letting `av.len()`/`bv.len()` stand in for the value.
+        limbs::normalise(&mut av);
+        limbs::normalise(&mut bv);
 
         // Cohen's step 1.
         if bv.is_empty() {

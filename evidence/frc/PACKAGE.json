@@ -85,7 +85,7 @@
   },
   {
    "path": "evidence/frc3/ADJUDICATION-1d3aac93.md",
-   "sha256": "3d0f338f11266390d38efcb0874f6af295d0021d18223c2e873ac6d69a6caa70"
+   "sha256": "189e400143671cb146a583a56af3df31210646f09cda761f3d32871b968460dd"
   },
   {
    "path": "evidence/frc3/ALLOC-FAILURE-DIFFERENTIAL.md",
@@ -117,7 +117,7 @@
   },
   {
    "path": "evidence/frc3/LEAKAGE-MODEL.md",
-   "sha256": "12c41ec718abd4dae79352bacdb859569971d0d758f928ab16663dd5d42b814c"
+   "sha256": "c34ff3ac290d7b671a6113ccd117b35c24816a9d7f192beea5dd0e32641d8ae3"
   },
   {
    "path": "evidence/frc3/MECH01-DESIGN.md",
@@ -126,6 +126,10 @@
   {
    "path": "evidence/frc3/RECEIPT.md",
    "sha256": "541b24cc1c931a40536f729c0be8af4fa8805055dd7536712f81d2b52cff1238"
+  },
+  {
+   "path": "evidence/frc3/REPRESENTATION-INVARIANCE.md",
+   "sha256": "d98077c28f8ff0d48f3edd77575ad33eac2c138e43b34e0514096c99a27f8afd"
   },
   {
    "path": "evidence/frc3/REVIEW-declass.md",
@@ -3948,6 +3952,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 983,
- "root": "9681440f1d4e2cd7a9e4803ebb34e3a69128ab38c3f6d40af01384bf74d093ba"
+ "file_count": 984,
+ "root": "12207bf7d797048b5baccd46111589e9e454eab819b219f7ee1b703f608b45b8"
 }

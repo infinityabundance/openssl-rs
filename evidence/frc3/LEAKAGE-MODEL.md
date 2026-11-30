@@ -745,6 +745,56 @@ observation §5.4 identified; it is not a claim that the returned fixed-width
 representation is observationally identical for the families §17.8 lists as
 **NOT_RUN**, nor a constant-time result.
 
+### 5.6 Post-fix — the `NOT_RUN` families are run, and seven representation defects repaired (2026-11-30)
+
+§5.5 left the families `ADJUDICATION-1d3aac93.md` §17.8 lists as **NOT_RUN**
+outside the representation-compatibility claim. They are no longer unexercised.
+`src/bn/invariance.rs` is a permanent court in `cargo test --lib`: it executes
+each operation once with every operand normalised and once per operand position
+with only that position padded, and compares the return value, every output
+value, the error queue and each operand's mutation.
+
+It covers primality (`BN_is_prime_ex`, `BN_is_prime_fasttest_ex`,
+`BN_check_prime`, the deprecated spellings and the Miller–Rabin helper), the
+GF(2^m) family, the NIST reductions and `BN_nist_mod_func`, the Montgomery
+context/conversion/multiply entries, `BN_reciprocal` and the reciprocal family,
+the variable-time, flagged and strict constant-time inverses, `BN_mod_sqrt`, the
+word and shift forms, `BN_kronecker`, `BN_gcd`, `BN_nnmod`, and every operand
+position of the division/reduction family.
+
+The first run found six disagreements; exercising an odd Montgomery modulus then
+surfaced the radix-width defect, whose repair exposed the prepared-context
+validation:
+
+- `BN_kronecker` keyed its zero/one tests on the stored length (padded `a=1,b=0`
+  answered `0`, padded `a=0` reached `rem` with an empty divisor and answered
+  `-2` through the panic boundary);
+- `BN_RECP_CTX_set` accepted a padded zero divisor (`set=1`);
+- `BN_mod_exp_recp`'s zero-exponent `|m| == 1` test used the stored length;
+- `BN_MONT_CTX_set` raised `BN_R_NO_INVERSE` for a padded zero modulus;
+- `mont_set` derived `R` from the stored limb count, so a padded modulus built a
+  different domain (`R = 2^320` instead of `2^128`) and `BN_to_montgomery`,
+  `BN_from_montgomery` and `BN_mod_mul_montgomery` disagreed; `context_matches`
+  then refused the padded operand at the prepared-domain check;
+- `BN_nist_mod_func` compared stored limbs, so a padded P-256 selected no
+  reducer.
+
+All seven are repaired by value-based tests (`significant_len`, `limbs::cmp`,
+`limbs::is_word`, one normalising trim from `parts`), and the court is clean.
+The repairs allocate nothing on a normalised-input path: `significant_len`
+equals `m.len()` for every normalised modulus, so the Montgomery sizes and order
+are unchanged; only a padded modulus changes. The full record, coverage matrix,
+the two demonstrated mutations (reverting the divisor's value length gives 21
+disagreements; reverting `mont_set`'s value width gives 34) and the remaining
+`NOT_RUN` entries (specialised Montgomery kernels, the `BN_mod_exp_mont*`
+ladders, even-degree `BN_GF2m_mod_solve_quad`, Miller–Rabin-only composites) are
+in `evidence/frc3/REPRESENTATION-INVARIANCE.md`.
+
+This is representation **compatibility**, not a constant-time or timing result,
+and it does not alter §5.4/§5.5's conclusion about the pending `r`
+representation; it removes the "`NOT_RUN` families" caveat from the
+compatibility half.
+
 ---
 
 ## 6. Compatibility is not a security justification

@@ -67,6 +67,11 @@ pub(crate) mod divstep;
 pub(crate) mod exp;
 pub mod gf2m;
 pub(crate) mod intern;
+// The permanent representation-invariance court: a value with leading zero
+// limbs must answer identically to the same value normalised across the public
+// `BN_*` surface. Test-only; defines no export.
+#[cfg(test)]
+mod invariance;
 pub mod kron;
 pub mod limbs;
 pub(crate) mod mersenne;
