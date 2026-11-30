@@ -17,7 +17,7 @@
  "files": [
   {
    "path": "docs/FRC-TODO.md",
-   "sha256": "17e7db2c4679ae844f28dfe139b5f8f34756cbbedf5e01a6a8e863a690552336"
+   "sha256": "4288f9f46e820cdd7735c0b3cbbd962cadef7ccc3dc4f178cb74e38ccd511e86"
   },
   {
    "path": "evidence/frc/FRC10-EXTENTS.json",
@@ -32,6 +32,10 @@
    "sha256": "09504b236d02c83f7f37df968ab07d892bfeeecc95fe216f2b1b4d96c78ca737"
   },
   {
+   "path": "evidence/frc/P256-INVARIANTS.md",
+   "sha256": "11c09df01b2c52508caa41a40d6645dac3e584c0844ba6c3e315c39da9363c71"
+  },
+  {
    "path": "evidence/frc/RECEIPT.md",
    "sha256": "5fa8e641b325d4bd9a9b127508ae8081f1a8d14687af43b5a29d7d2d25541582"
   },
@@ -42,6 +46,42 @@
   {
    "path": "evidence/frc/build_evidence.py",
    "sha256": "43ee1434a9631145293d5058c1fc3d968d00f7a7ab3af99b13cb935013d12547"
+  },
+  {
+   "path": "evidence/frc/p256-harnesses/01_mont_reduce_into.rs",
+   "sha256": "04132224fd46a761cb44ef87c6638e2aba250192f99044bbbc0b02ed1a9ecb9c"
+  },
+  {
+   "path": "evidence/frc/p256-harnesses/01c_redc_correction.rs",
+   "sha256": "9508a8f8388b51ca12011dddb0c934fde5de9b916e1beb1a11297274d08682ad"
+  },
+  {
+   "path": "evidence/frc/p256-harnesses/01x_redc_arith.rs",
+   "sha256": "7ec1d4237ebf98387f9c132f7246ee5bdba18a7365d94e847d5a6a512535154b"
+  },
+  {
+   "path": "evidence/frc/p256-harnesses/02_add_sub.rs",
+   "sha256": "8b6dda74d3fafec6a0324c6e99698a817f05342ebcdd3b5d13e7b85bb28a620a"
+  },
+  {
+   "path": "evidence/frc/p256-harnesses/03_mul_composition.rs",
+   "sha256": "104ccbd4c9a4517b3801db88bfca78997c8442706009ef7c00fe468fef5e02a2"
+  },
+  {
+   "path": "evidence/frc/p256-harnesses/06_domain_separation.rs",
+   "sha256": "dd55753d415634c69b5a90638f83d851bef33cf9a2f844b1ff3fb0d4b27088d4"
+  },
+  {
+   "path": "evidence/frc/p256-harnesses/check_constants.py",
+   "sha256": "0ea7215e6b6f1332ae98a00efb9a88c40795c0f81bf009521819a72f3ed7a9dd"
+  },
+  {
+   "path": "evidence/frc/p256-harnesses/mutants.rs",
+   "sha256": "3325c03f6d7caa58547ea6e4191e8c3e5bf32595e6f2d4b579a9d0ccaf75e87a"
+  },
+  {
+   "path": "evidence/frc/p256-harnesses/run.sh",
+   "sha256": "bb20694712b83c8619b1663b7a85385c6fe4e275a3105ba8bb190ea2fe5a0395"
   },
   {
    "path": "evidence/frc/resolve_frc10_extents.py",
@@ -4788,6 +4828,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 1193,
- "root": "bd7ac54c2949e489ce2a66543c585c1948000e92550fa1229734a134a30707ca"
+ "file_count": 1203,
+ "root": "55f6e27bcc8d7d9ee54c9fdf3294de1e3ef2f92058ab0ab682c1906fe106070e"
 }
