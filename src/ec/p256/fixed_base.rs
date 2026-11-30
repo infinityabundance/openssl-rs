@@ -1155,14 +1155,13 @@ pub(crate) unsafe fn typed_order_inverse(
     }
 }
 
-/// A nonce adopted into the typed signing pipeline, before `r` acceptance.
+/// A nonce drawn directly into the typed signing pipeline (Design B step 3).
 ///
-/// `k` is read from the caller's `BIGNUM` exactly once, at [`adopt_typed_nonce`],
-/// and thereafter exists only as a [`P256Scalar`], which has no length field and
-/// wipes on `Drop`. `r` is `x(k·G) mod n` computed by [`typed_base_mul_x`] when
-/// the typed comb is available; it is `None` when only the typed inverse is
-/// admissible (the Design B step 1 state), and the caller then keeps the generic
-/// `k·G`/`x`/`BN_nnmod` sequence and takes the mixed signing arm.
+/// Both `k` and `r` are produced in the typed domain by [`draw_typed_nonce`] and
+/// [`typed_base_mul_x`]; no `BIGNUM` nonce exists on this path, so no
+/// variable-length read of `k` occurs. `k` is a [`P256Scalar`], which has no
+/// length field and wipes on `Drop`. `r` is `x(k·G) mod n` computed by
+/// [`typed_base_mul_x`].
 pub(crate) struct TypedNonce {
     k: P256Scalar,
     r: Option<P256Scalar>,
@@ -1228,62 +1227,6 @@ impl TypedSetup {
     /// `EcKey` and cannot go stale.
     pub(crate) fn typed_d(&self) -> Option<&P256Scalar> {
         self.typed_d.as_ref()
-    }
-}
-
-/// Adopt the nonce `k` for the internal signing pipeline and compute
-/// `x(k·G) mod n` in the typed domain when the typed comb is available.
-///
-/// This is the one adoption of `k` on the typed path: its `neg` flag, its
-/// normalised length and the masked limb staging inside [`import_scalar`] are
-/// read here, and every later use (`k·G` and the inverse) works on the typed
-/// value. The admission conditions are those under which the generic sequence
-/// would have reached the typed kernels:
-///
-/// * [`admits`] — the standard P-256 group and tracked generator;
-/// * no method-provided `field_inverse_mod_ord`, and `mont_data` present — the
-///   generic order inverse refuses without them, so the typed inverse must not
-///   be taken;
-/// * for `x(k·G)`: the group's `mul` column is NULL, i.e. `EC_POINT_mul` falls
-///   through to `ossl_ec_wNAF_mul`, whose generator arm is the typed comb's
-///   caller. A method-provided multiplication keeps its own semantics and this
-///   function returns `r = None` so the caller runs it unchanged.
-///
-/// `None` means the typed inverse is not admissible and the whole sign must stay
-/// on the generic sequence. `Some` with `r = None` means only step 1 applies.
-///
-/// # Safety
-///
-/// `group` is a live group; `k` is null or a live `BIGNUM` that is not mutably
-/// aliased for the call.
-pub(crate) unsafe fn adopt_typed_nonce(
-    group: *const EcGroup,
-    k: *const BigNum,
-) -> Option<TypedNonce> {
-    // SAFETY: the caller guarantees `group` and `k` are live (or null); `admits`
-    // re-checks the group identity and `import_scalar` re-checks the operand shape.
-    unsafe {
-        if k.is_null() || !admits(group) {
-            return None;
-        }
-        // `ossl_ec_group_do_inverse_ord` dispatches a method-provided inverse
-        // first and `ec_field_inverse_mod_ord` refuses without `mont_data`;
-        // both must keep that behaviour rather than be bypassed here.
-        if (*(*group).meth).field_inverse_mod_ord.is_some() || (*group).mont_data.is_null() {
-            return None;
-        }
-        let scalar = import_scalar(k)?;
-        // `EC_POINT_mul` calls the method's own `mul` when the column is
-        // non-NULL; only the fall-through to `ossl_ec_wNAF_mul` reaches the comb.
-        let r = if (*(*group).meth).mul.is_none() {
-            typed_base_mul_x(&scalar)
-        } else {
-            None
-        };
-        let nonce = TypedNonce { k: scalar, r };
-        #[cfg(test)]
-        probe::record_typed_nonce();
-        Some(nonce)
     }
 }
 

@@ -1345,3 +1345,230 @@ that the staging address is constant.
 - **No constant-time, cache, branch-predictor, speculation, EM or exploitability
   claim.** The debug ctgrind populations and the §14 companion are not a proof;
   item B's newly identified arms are not measured at all.
+
+---
+
+## 16. Post-fix — MECH-01 fixed-width publication tested, the mixed nonce arm removed, and caller `kinv` adjudicated (2026-11-30)
+
+Appended after §15. Sections 1–15 are the historical record and are not edited;
+this section supersedes §15.8 only for the items it names.
+
+### 16.1 Identity
+
+| | value |
+|---|---|
+| source | `staging` = `e369f05e` plus this batch's working-tree change: `src/ec/ecdsa_ossl.rs`, `src/ec/p256/fixed_base.rs` (mixed nonce adoption removed; one test rewritten) |
+| authority | `forensics/authorities/prefix/openssl-3.6.4-production` (unchanged; no authority measurement is newly claimed) |
+| companion | `court/frc4/item3/candidate/libcrypto.so.3` (unstripped), GNU build-id `a80456dafcf6f5df694765b1d2781462ee47f05b`, sha256 `96ac2f8a…`; stripped `59066b97…`; release, `CARGO_PROFILE_RELEASE_DEBUG=2`, remapped source `/build/src` |
+| debug test binary | `target/debug/deps/openssl_rs-443788bf4e67085a` (`CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_INCREMENTAL=0`) |
+| ctgrind raw | `court/frc4/signpred/ctgrind-item3/{sign,control,ex}.xml`; valgrind 3.19.0, `--error-limit=no --track-origins=yes --num-callers=40` |
+| profile | debug test build and release companion at the court's 4 GiB cgroup cap and 4 GiB `RLIMIT_DATA`; release sampled peak **3,451,359,232 B (3.21 GiB)**, cgroup `memory.peak` remained `4,294,967,296` (the cap), `memory.events` `oom=2 oom_kill=2` unchanged. See the incident in §16.9. |
+
+### 16.2 Item (i) — MECH-01 fixed-width publication is **not** observationally identical; not adopted
+
+The question was whether publishing `r` and `s` at fixed width (so that
+`store_coordinate` installs no value-derived `Vec::len` before the value is
+irrevocably output) is invisible through the public API, now that `BN_num_bits`
+is value-based and the word predicates compare the value.
+
+**It is not.** A temporary `#[cfg(test)]` probe (run from a working tree that was
+reverted after the measurement) constructed a normalised value and the same
+value padded to four limbs (`[v,0,0,0]`) and compared every public operation it
+exercised. Predicates (`BN_is_zero`/`is_one`/`is_word`/`abs_is_word`/`is_odd`/
+`is_negative`/`is_bit_set`/`get_word`), `BN_num_bits`, `BN_cmp`/`BN_ucmp`,
+`BN_bn2bin`/`BN_bn2binpad`/`BN_bn2mpi`/`BN_bn2hex`/`BN_bn2dec`, `BN_add`,
+`BN_sub`, `BN_mul`, `BN_lshift`/`BN_rshift`, `BN_add_word`/`BN_sub_word`/
+`BN_mul_word`/`BN_div_word`/`BN_mod_word`, `BN_gcd` and `BN_mod_inverse`
+agreed. The observed mismatches (reproduced from the probe, with the large limb
+vectors elided):
+
+```text
+one-limb(5) div_as_divisor: normal=1:q=[...]/0:r=[2]/0 fixed=0:q=[]/0:r=[]/0
+one-limb(5) nnmod_as_m:     normal=1:[2]/0              fixed=0:[]/0
+one-limb(5) mod_exp_as_m:   normal=1:[]/0               fixed=0:[]/0
+one-limb(5) mod_add_as_m:   normal=1:[2]/0              fixed=0:[...]/0
+one-limb(5) mod_sub_as_m:   normal=1:[2]/0              fixed=0:[...]/0
+one-limb(5) mod_mul_as_m:   normal=1:[]/0               fixed=0:[...]/0
+one-limb(5) mod_sqr_as_m:   normal=1:[]/0               fixed=0:[100]/0
+one-limb(5) mask_bits:      normal=0:[5]/0              fixed=1:[5]/0
+two-limb    div_as_divisor: normal=1:q=[...]/0:r=[...]/0 fixed=0:q=[]/0:r=[]/0
+two-limb    nnmod_as_m:     normal=1:[...]/0           fixed=0:[]/0
+three-limb  div_as_divisor: normal=1:q=[1]/0:r=[...]/0 fixed=0:q=[]/0:r=[]/0
+zero        mask_bits:      normal=0:[]/0              fixed=1:[]/0
+```
+
+A `guard_ffi` panic was observed inside the fixed-width division: `attempt to
+shift left with overflow` at `src/bn/limbs.rs:892` (`un[k] = (l << shift) | back`
+with `shift == 64`); `guard_ffi` caught it and returned the documented failure
+value `0` to the caller. `divide_fallible` assumes the divisor's top limb is
+non-zero so that the D1 normalisation shift is at most 63; a fixed-width
+leading-zero top limb violates that, and `a.len().checked_sub(n)` can also
+underflow.
+
+**Conclusion: `PROHIBITED_OPEN`, not repaired.** The fixed-width publication
+would move the top-limb-zero observation into a functional failure of public
+arithmetic, in the same rare event. The disagreeing operations are `BN_div`
+(as divisor), `BN_nnmod` (as modulus), `BN_mod_add`/`BN_mod_sub`/`BN_mod_mul`/
+`BN_mod_sqr` (as modulus), `BN_mod_exp` (as modulus) and `BN_mask_bits`
+(return code). Families not exercised by the probe (primality, GF(2^m), the
+NIST reductions, `BN_kronecker`, `BN_mod_sqrt`, `BN_mod_lshift*`, the
+signed/native encoders) are **NOT_RUN**; they do not change the conclusion
+because a disagreement is already established.
+
+**Pre-existing consequence, recorded.** The private scalar is already stored
+fixed-width (`d.len() == LIMBS`), and `EC_KEY_get0_private_key` returns that
+object. An application that passes it as the divisor/modulus to the operations
+above hits the same failure when `d`'s top limb is zero (`~2^-64` for a
+generated key; deterministic for a caller-set small `d`). The signing interior
+does not call these entry points on `d`, so this is a public-API behaviour
+defect, not a signing failure. It is **not** repaired in this batch.
+
+A sound repair is either to make the division path value-based for a
+leading-zero divisor (generic arithmetic; also removes the `d` consequence) or
+to keep `r`/`s` fixed-width only while pending and install the length after the
+output is irrevocably committed. Neither is attempted here.
+
+### 16.3 Item (ii) — the mixed `adopt_typed_nonce` arm is eliminated
+
+`adopt_typed_nonce` staged a crate-drawn nonce `k` through `import_scalar` →
+`stage_limbs`, a secret-length index. It was recorded latent in §15.4. The arm
+is now **removed**, by the reachability argument in `LEAKAGE-MODEL.md` §3.9.1:
+
+- it ran only when `want_typed && !typed_nonce_admits(group)`;
+- its own gates returned before staging for `!admits`, a method inverse, or a
+  null Montgomery context;
+- after those gates the only remaining refusal was `mul.is_some()` (the
+  non-Montgomery kernel is test-only), and it then returned `r = None`;
+- the caller consumed the adoption only when `r().is_some()`, so a `None` only
+  meant the unchanged generic `EC_POINT_mul` → `BN_nnmod` sequence ran.
+
+The adoption was reachable but **observationally inert**: its only effect was
+the staging read itself. Deleting it is therefore behaviour-preserving, and it
+removes the only production call that reached `stage_limbs(k)`. The function and
+its call site are gone from `src/ec/p256/fixed_base.rs` and
+`src/ec/ecdsa_ossl.rs`; the `typed_accepted`/`attempt` control flow goes with it.
+
+Two tests changed, not to hide the removal:
+
+- `the_typed_k_times_g_x_matches_the_generic_path` now builds the nonce as a
+  `P256Scalar` (`from_be_bytes_admitted`) and calls `typed_base_mul_x`, so the
+  comb-vs-generic equality check is retained without a `BIGNUM` adoption.
+- the method-provided-`mul` test now asserts that **no** typed nonce is adopted
+  (`typed_nonce_count` unchanged), which is the stronger statement the removal
+  makes true.
+
+`try_inverse_order` is a different, pre-existing reader and is not touched; see
+§16.8.
+
+One consequence, recorded rather than silently left: `TypedNonce` now has no
+constructor that sets `r = None`, so `TypedSetup::r()` is always `Some` and the
+`try_sign_scalar_with_typed_inverse` arm of the signing match is no longer
+reachable from production. It is retained because its operands are the typed
+`kinv` and the pending/published `r` (no secret-length `kinv` read) and its
+characterisation tests call it directly; deleting it is a separate cleanup, not
+part of this elimination.
+
+### 16.4 ctgrind populations (debug test binary)
+
+Same two cases and control as §15.6, rebuilt from the current tree:
+
+| case | errors | result |
+|---|---:|---|
+| `ctgrind_ecdsa_sign_taints_nonce_and_key` | 17 | identical function set to §15.6 |
+| same, `CTGRIND_CONTROL=1` | 18 | the same plus the deliberate test branch exactly once |
+| `ctgrind_ecdsa_sign_ex_taints_nonce_inverse` | 7 | `normalise_branchless` ×4, `Vec::set_len` ×1, `next<u64>` ×1, `is_zero` iterator ×1 |
+
+Counts are **17 / 18 / 7**, identical to §15.6; nothing moved and the control
+still fires. `stage_limbs`, `adopt_typed_nonce`, `try_sign_scalar*` and
+`try_sign_scalar_typed` appear in none of the three XMLs, consistent with the
+memcheck address blind spot of §7.5. The disassembly below is the evidence for
+the address channel.
+
+### 16.5 Disassembly of the changed setup (companion `a80456da…`)
+
+`adopt_typed_nonce` is **absent** from `.symtab`. `ecdsa_sign_setup`
+(`0x1c35c0`, 1023 lines) contains:
+
+- no `call` to `stage_limbs`, `adopt_typed_nonce`, `try_inverse_order` or an
+  indirect equivalent for the removed path;
+- `30` occurrences of the `(base,index,8)` addressing form, and **every one is a
+  zero-fill store** (`movq $0x0,(%rcx,%rsi,8)` and its unrolled neighbours, or
+  `lea (%rcx,%rsi,8)`): compiler-generated allocation/zeroing loops whose index
+  is the buffer position (`%rsi`/`%rdx` incremented by 8 or 1), not a limb value
+  or a secret-derived length;
+- zero non-store masked-index operations. The former `and (%rax,%r9,8)` in the
+  inlined adoption is gone.
+
+The remaining calls from the setup are `adopts_scalar`, `admits`,
+`admit_private_scalar`, `private_scalar_kdf_input`, `draw_typed_nonce`,
+`typed_base_mul_x`, `declassify_coordinate`, `ossl_bn_is_word_fixed_top`, the two
+nonce draws, `BN_nnmod`, `BN_set_bit`, `BN_num_bits`, `setup_err` and
+`raise_site`. The private-scalar readers are the fixed-offset
+`stage_private_scalar` (inside the called functions), unchanged from §14.4.
+
+`stage_limbs` remains a symbol (`0x235f60`) because `try_sign_scalar` still
+stages `r`, `kinv` and `m`; that ingress is unchanged and remains the §3.9/§3.10
+classification.
+
+### 16.6 Allocation statement
+
+No signing-entry allocation moved. The removed call staged `k` into a stack
+`SecretLimbs4` (`stage_limbs` performs no heap allocation) and produced no
+consumed typed value; on the shipped path the function was not called at all.
+The typed draw path (`draw_typed_nonce`, `typed_base_mul_x`, `sign_adopted`) is
+untouched. An allocation sweep is therefore not required; the statement is the
+reason it cannot have moved.
+
+### 16.7 Gate
+
+- `cargo fmt --all -- --check`: exit 0.
+- `cargo clippy --all-targets -- -D warnings`: exit 0 (`CARGO_PROFILE_DEV_DEBUG=0
+  CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0`, the OOM-reduced profile).
+- focused `cargo test --lib bn::`: **204 passed / 0 failed / 2 ignored**.
+- focused `cargo test --lib ec::`: **143 passed / 0 failed / 1 ignored**.
+- full `cargo test --lib -- --test-threads=4`: **2651 passed / 0 failed / 56
+  ignored** (floor 2651; no test removed or newly ignored).
+
+### 16.8 Obligations not discharged
+
+- **MECH-01 (`r`'s pre-publication length) remains `PROHIBITED_OPEN`.** §16.2
+  establishes that the fixed-width publication repair is not observationally
+  identical through the public API; the deferred-publication alternative is
+  named but not implemented.
+- **The pre-existing fixed-width-private-scalar arithmetic consequence** (§16.2):
+  `EC_KEY_get0_private_key`'s object can fail as a divisor/modulus in
+  `BN_div`/`BN_mod_*`/`BN_mask_bits` when its top limb is zero. Not repaired.
+- **The caller-supplied `kinv` address read** (§3.10, §15.8): retained open; the
+  §3.8 analogy fails.
+- **The deterministic entry's crate-produced `kinv`** (§15.4): retained open; its
+  elimination is structural.
+- **`try_inverse_order`** (`src/ec/p256/fixed_base.rs`): the generic order
+  inverse copies `operand.d.len()` limbs into an `ordinary` array, a
+  length-dependent read of a secret `k` on the non-adopted arm (five-limb `d`,
+  or a group whose typed inverse is refused). It is **not** a `stage_limbs`
+  reader and was outside this batch; newly recorded, not repaired.
+- **`BN_get_word` value-based divergence** (§14.5.1): unchanged.
+- **No constant-time, cache, branch-predictor, speculation, EM or exploitability
+  claim.** The disassembly and ctgrind populations are not a timing measurement.
+
+### 16.9 Item (iii) — caller-supplied `kinv` on `ECDSA_do_sign_ex`: the exception does not hold
+
+The full analysis is `LEAKAGE-MODEL.md` §3.10. In short: the value is the
+caller's (condition 1 of §3.8 holds), but §3.8's conditions 2 (one-time) and 3
+(no per-signature read of the caller's variable-length object) fail, and the
+observer of the address channel is a co-resident party, not necessarily the
+caller. Same-process/same-domain caller knowledge is not same-domain *observer*
+knowledge. The argument therefore does **not** support the same exception; the
+read stays `PROHIBITED_OPEN` as the named external-operand address obligation.
+It would not have covered a library-generated secret in any case (the
+deterministic entry's `kinv`).
+
+### 16.10 Memory incident
+
+The temporary probe's first build used the default test profile (`debug=2`,
+incremental on) and was killed by `rustc-LLVM ERROR: out of memory` (SIGABRT) at
+the 4 GiB cap; `memory.peak` reached `4,294,967,296` and `memory.events` stayed
+`oom=2 oom_kill=2` (the per-process bound preceded the cgroup OOM counter).
+§24.6 receipt: `evidence/incidents/2026-11-30-1/RECEIPT.md`. The unit was
+reduced to `CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0` and was not retried
+at the failing size.

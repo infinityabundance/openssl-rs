@@ -375,7 +375,7 @@ does not widen the exception.
 | `import_scalar(r)` (`try_sign_scalar`, `try_sign_scalar_with_typed_inverse`) | `r` | pending output — the published component **before** the ABI return of §1.5 | per signature | no: not `SECRET_DATA`. Its variable length is the MECH-01 length observation, not a secret-value channel |
 | `import_scalar(kinv)` (`try_sign_scalar`) | `kinv` | `SECRET_DATA`; supplied by the caller to `ECDSA_do_sign_ex`/`ECDSA_sign_ex` (including a value the caller first obtained from `ECDSA_sign_setup`) | per signature | **no**: condition 2 fails — a per-signature operand is not one-time, so a fresh secret could be supplied for every signature |
 | `import_scalar(m)` (`try_sign_scalar*`) | `m` | `PUBLIC_DATA` (the message digest) | per signature | not regulated: a public length, §4 |
-| `import_scalar(k)` (`adopt_typed_nonce`) | `k` | `SECRET_DATA`, crate-drawn nonce | per signature **on the mixed arm only** | **no**: condition 1 fails (not caller-supplied) |
+| `import_scalar(k)` (`adopt_typed_nonce`) | `k` | `SECRET_DATA`, crate-drawn nonce | **eliminated 2026-11-30** — the mixed arm never produced a consumed typed nonce and is removed (§3.9.1) | n/a — no reader remains |
 | `stage_limbs` (`new_fixed_width_private`) | caller `d` | `SECRET_DATA` | once, at import | **yes** — the decision in §3.8 |
 | `stage_limbs` (`establish_private_scalar_storage`) | crate `d` | `SECRET_DATA` | once, at crate key setup | no: recorded as retained, not per-signature |
 
@@ -397,6 +397,14 @@ the constant `Mont` (`src/ec/p256.rs`), so every group `admits` also satisfies
 called. A group with a different method or a non-Montgomery kernel would have to
 pass `admits`'s exact-parameter and ladder-identity checks first. The arm is
 recorded open and latent, not claimed eliminated.
+
+**Post-fix (2026-11-30): eliminated, not merely latent.** The arm is removed.
+`adopt_typed_nonce` could produce a typed `r` only when `mul.is_none()`, but that
+same condition makes `typed_nonce_admits` true, so the fully typed draw is taken
+and the function is not called. Every call that reached its staging read had
+`mul.is_some()` (or a non-Montgomery kernel) and returned `r = None`, which the
+caller never consumed. It was therefore an observation with no effect on the
+signature; §3.9.1 records the proof and the evidence.
 
 **The deterministic entry reads a crate-produced `kinv` per signature.**
 `ossl_ecdsa_deterministic_sign` calls `ecdsa_sign_setup` with a NULL typed
@@ -423,6 +431,87 @@ refused by AGENTS.md §2 and `MECH01-DESIGN.md` §6.
 
 The per-function disassembly (which load, which addressing mode, and which index
 register can vary with a secret) is in `ADJUDICATION-1d3aac93.md` §15.5.
+
+### 3.9.1 Post-fix — the mixed `adopt_typed_nonce` arm is eliminated (2026-11-30)
+
+The row above is a historical classification; the arm no longer exists. The
+reachability proof, from the shipped configuration:
+
+1. `ecdsa_sign_setup` enters the typed nonce path only when
+   `typed_private.is_some()`, where
+   `typed_private = want_typed && typed_nonce_admits(group)` and
+   `want_typed = typed_setup != NULL && !test-disabled && adopts_scalar(d)`.
+2. When `typed_private` is `Some`, the loop takes the typed draw and never calls
+   the mixed adoption.
+3. So the adoption ran only when `want_typed && !typed_nonce_admits(group)`.
+   `typed_nonce_admits` = `admits` ∧ no method `mul` ∧ no method
+   `field_inverse_mod_ord` ∧ `mont_data != NULL` ∧ the Montgomery kernel; in the
+   shipped build the kernel is the constant `Mont` (`default_kernel_id()` returns
+   `KernelId::Mont`).
+4. `adopt_typed_nonce` returned early before staging for `!admits`, for a method
+   `field_inverse_mod_ord`, and for a null `mont_data`. After those gates, the
+   only `typed_nonce_admits` condition that could still be false is
+   `mul.is_some()` (the non-Montgomery kernel is test-only); it then staged `k`
+   and returned `r = None`.
+5. The caller accepted a nonce only when `r().is_some()`. With `r = None` it
+   fell through to the generic `EC_POINT_mul` → `BN_nnmod` sequence and dropped
+   the adopted value. The adoption never influenced a signature; its only
+   observable effect was the secret-length staging read.
+
+The function and its call site are deleted. `adopt_typed_nonce` is absent from
+the rebuilt unstripped companion (build-id `a80456dafcf6f5df694765b1d2781462ee47f05b`),
+`ecdsa_sign_setup` contains no `stage_limbs` call and no masked-index load (its
+only `(base,index,8)` operations are compiler zero-fill stores), the ctgrind
+populations are unchanged at 17/18/7 with the control still firing, and the
+direct comb-vs-generic test now builds a `P256Scalar` and calls
+`typed_base_mul_x` instead of adopting a `BIGNUM`. This eliminates a path that
+was *reachable but observationally inert*; it is not a claim that the path was
+unreachable.
+
+A separate, pre-existing reader is not changed here: `try_inverse_order`
+(`fixed_base.rs`) copies `operand.d.len()` limbs in the generic order inverse,
+so a non-adopted key's generic nonce `k` is still read at a length-dependent
+size on that arm. It is outside this batch and is recorded as an open item in
+`ADJUDICATION-1d3aac93.md` §16.8.
+
+### 3.10 Caller-supplied `kinv` on `ECDSA_do_sign_ex` — not admitted
+
+`try_sign_scalar` stages a caller-supplied `kinv` through
+`import_scalar` → `stage_limbs` once per signature. The question is whether
+§3.8's adoption-boundary exception extends to it because the value is the
+caller's and is supplied once per call. **It does not**, under this model.
+
+- **Who observes.** The address channel is not an observation the caller makes
+  through the API; it is a memory-access pattern visible to a co-resident
+  observer of the process (cache, timing, address trace). The caller knows
+  `kinv`'s value and length because the caller computed it, but a third-party
+  co-resident observer does not, and the model's address prohibition is not
+  restricted to the API caller.
+- **What §3.8 actually requires.** Condition 1 (the value is the caller's) is
+  necessary but not sufficient. Conditions 2 (one-time at the adoption boundary)
+  and 3 (no per-signature read of the caller's variable-length object) fail:
+  `kinv` is read on every `ECDSA_do_sign_ex` call, and the caller can supply a
+  fresh value each time. The one-time condition is what made the import read
+  uninformative under repeated observation.
+- **Trust boundary.** If the caller is in the same process and the same
+  protection domain, the value does not cross a confidentiality boundary on the
+  way in. That does not create a boundary around the *observer*: an observer
+  that can see our access pattern but not our memory (or the caller's) learns
+  the normalized length of a value it did not supply. Same-domain caller
+  knowledge is not the same as same-domain observer knowledge.
+- **What a hypothetical exception would not cover.** A value produced inside the
+  library and read before the caller knows it: the deterministic entry's
+  crate-produced `kinv` (§3.9; `ADJUDICATION-1d3aac93.md` §15.4) and any future
+  library-generated nonce handed out only after it has been used. Those fail
+  condition 1 outright.
+
+**Status: `PROHIBITED_OPEN`**, retained as the named external-operand address
+obligation. It is not admitted by analogy to §3.8; the analogy fails at
+conditions 2–3 and at the identity of the observer. Removing it needs the same
+structural change §3.9 records (read a fixed-width owner, not a normalised
+`BIGNUM`'s variable-length storage), which cannot be done without mutating the
+caller's `const BIGNUM` or reading uninitialised spare capacity
+(`MECH01-DESIGN.md` §6).
 
 ---
 
@@ -503,6 +592,53 @@ This is the rule the earlier bulk claim ("the 136 occurrences are the public
 
 The `declassify_coordinate` name does not change this: it is a representation
 boundary, and the value it writes is not declassified until the ABI return.
+
+### 5.4 The fixed-width publication repair is not observationally identical (measured 2026-11-30)
+
+The candidate repair in `ADJUDICATION-1d3aac93.md` §8 was to publish `r` and `s`
+at fixed width, so that no value-derived length is installed while the value is
+still pending. After the value-based repairs to `BN_num_bits` and the word
+predicates, that looked sufficient. It is not: a caller can apply *arithmetic*
+to the returned component, and the generic division path assumes a normalised
+divisor.
+
+A temporary `#[cfg(test)]` probe on `staging = e369f05e` compared public `BN_*`
+operations on a normalised value and on the same value padded to four limbs
+(`[v,0,0,0]`), for `v` of one, two and three limbs and zero. Predicates,
+`BN_num_bits`, `BN_cmp`/`BN_ucmp`, the byte/hex/dec/MPI encoders,
+`BN_add`/`BN_sub`/`BN_mul`, the word operations, the shifts, `BN_gcd` and
+`BN_mod_inverse` agreed. The following disagreed:
+
+| operation | normalised | fixed width | mechanism |
+|---|---|---|---|
+| `BN_div(q, r, a, v, ctx)`, `v` the divisor | quotient/remainder | `0` (failure) | `divide_fallible` assumes the divisor's top limb is non-zero: `shift = b[last].leading_zeros()` is 64, `l << shift` overflows (caught by `guard_ffi`), and `a.len().checked_sub(n)` can underflow |
+| `BN_nnmod(r, a, v, ctx)`, `v` the modulus | remainder | `0` | the same division path |
+| `BN_mod_add`/`BN_mod_sub`/`BN_mod_mul`/`BN_mod_sqr`, `v` the modulus | result | `0`; the output holds the unreduced intermediate | the same reduction |
+| `BN_mod_exp(r, a, p, v, ctx)`, `v` the modulus | result | `0` (one-limb population) | the same reduction |
+| `BN_mask_bits(v, n)` | `0` | `1` | the function branches on the representation length (`n / 64` against `d.len()`) |
+
+So a fixed-width `r`/`s` would move the top-limb-zero event from a length
+observation to a functional failure in the public arithmetic, in exactly the
+event the length channel was hiding. **The repair is not adopted**; MECH-01's
+`r` context remains `PROHIBITED_OPEN`.
+
+Two consequences are recorded rather than hidden:
+
+- **Pre-existing, same class.** The private scalar is already stored fixed-width
+  (`d.len() == LIMBS`). `EC_KEY_get0_private_key` returns that object, so an
+  application that passes it to `BN_div`/`BN_mod_*` as the divisor/modulus hits
+  the same failure when `d`'s top limb is zero (`~2^-64` for a generated key;
+  deterministic for a caller-set small `d`). This is a compatibility/behaviour
+  defect introduced by the fixed-width private storage and is not repaired here.
+  The signing interior does not call these entry points on `d`.
+- **A sound alternative.** Either make the division path value-based for a
+  leading-zero divisor (a generic-arithmetic change that also removes the
+  pre-existing consequence), or keep `r`/`s` fixed-width while pending and
+  install the value-derived length only once the output is irrevocably
+  committed (the second candidate in `ADJUDICATION-1d3aac93.md` §8). The
+  latter is permitted by §5.2 because the observation then happens on the return
+  path, not at the setup write; it does not make the `normalise_branchless`
+  context disappear, it moves it to a permitted point.
 
 ---
 

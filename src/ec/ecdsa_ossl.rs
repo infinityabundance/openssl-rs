@@ -586,73 +586,44 @@ unsafe fn ecdsa_sign_setup(
             }
 
             /*
-             * Design B step 2 — typed `x(k·G) mod n`.
+             * Design B step 2 — the generic `x(k·G) mod n`.
              *
-             * On the internal path the nonce is adopted once into the typed
-             * pipeline, `x(k·G)` is produced by the typed comb and reduced
-             * modulo the group order in the typed domain. No `BIGNUM` holds `x`
-             * or the reduced `r`: the published `r` is written below, at the
-             * output boundary, from the typed residue. When the typed comb is not
-             * admissible (`adopt_typed_nonce` returns `r == None`, e.g. a
-             * method-provided multiplication or a non-Montgomery field kernel)
-             * the unchanged generic sequence below runs and, if the typed inverse
-             * was admitted, the mixed step-1 signing arm consumes it.
+             * The typed residue is produced only by the fully typed nonce draw
+             * above (`typed_private.is_some()`). The former mixed adoption of a
+             * `BIGNUM` nonce is removed: whenever this branch is reachable, the
+             * typed comb cannot run for that nonce (a method-provided `mul`, or a
+             * field kernel that is not the Montgomery one), so the adoption could
+             * never produce a typed `r`; its only effect was a secret-length
+             * staging read of `k` (`LEAKAGE-MODEL.md` §3.9). Removing it
+             * eliminates that read rather than leaving it latent.
              *
-             * `r == 0` is the authority's redraw condition. The typed test is a
-             * branchless mask over the fixed-width limbs and the accept/redraw
-             * branch is the same predicate the generic `BN_is_zero(r)` below
-             * selects on; `r` is the published component, so the predicate
-             * reveals public output, not a secret.
+             * `r == 0` is the authority's redraw condition. The accept/redraw
+             * branch is on the published component, so it reveals public output,
+             * not a secret.
              */
-            let mut typed_accepted = false;
-            let mut attempt: Option<crate::ec::p256::fixed_base::TypedNonce> = None;
-            if want_typed {
-                attempt = crate::ec::p256::fixed_base::adopt_typed_nonce(group, k);
-                if let Some(nonce) = attempt.as_ref() {
-                    if nonce.r().is_some() {
-                        #[cfg(test)]
-                        let forced_zero = crate::ec::p256::fixed_base::probe::take_forced_r_zero();
-                        #[cfg(not(test))]
-                        let forced_zero = false;
-                        if nonce.r_is_zero() || forced_zero {
-                            // A redrawn nonce, exactly as the generic `r == 0`
-                            // branch below; nothing is published for this attempt.
-                            continue;
-                        }
-                        typed_accepted = true;
-                    }
-                }
+            /* compute r the x-coordinate of generator * k */
+            if EC_POINT_mul(group, tmp_point, k, ptr::null(), ptr::null(), ctx) == 0 {
+                // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:221`, ERR_R_EC_LIB).
+                raise_site(&err_sites::ECDSA_OSSL_221);
+                return setup_err(ctx, ctx_in, k, r, x, tmp_point, ret);
             }
 
-            if !typed_accepted {
-                /* compute r the x-coordinate of generator * k */
-                if EC_POINT_mul(group, tmp_point, k, ptr::null(), ptr::null(), ctx) == 0 {
-                    // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:221`, ERR_R_EC_LIB).
-                    raise_site(&err_sites::ECDSA_OSSL_221);
-                    return setup_err(ctx, ctx_in, k, r, x, tmp_point, ret);
-                }
-
-                if EC_POINT_get_affine_coordinates(group, tmp_point, x, ptr::null_mut(), ctx) == 0 {
-                    // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:226`, ERR_R_EC_LIB).
-                    raise_site(&err_sites::ECDSA_OSSL_226);
-                    return setup_err(ctx, ctx_in, k, r, x, tmp_point, ret);
-                }
-
-                if BN_nnmod(r, x, order, ctx) == 0 {
-                    // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:231`, ERR_R_BN_LIB).
-                    raise_site(&err_sites::ECDSA_OSSL_231);
-                    return setup_err(ctx, ctx_in, k, r, x, tmp_point, ret);
-                }
-                if BN_is_zero(r) == 0 {
-                    break;
-                }
-                // A rejected `r` redraws the nonce; a typed nonce for this
-                // attempt is dropped (and wiped) with `attempt`.
-                continue;
+            if EC_POINT_get_affine_coordinates(group, tmp_point, x, ptr::null_mut(), ctx) == 0 {
+                // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:226`, ERR_R_EC_LIB).
+                raise_site(&err_sites::ECDSA_OSSL_226);
+                return setup_err(ctx, ctx_in, k, r, x, tmp_point, ret);
             }
 
-            typed_nonce = attempt;
-            break;
+            if BN_nnmod(r, x, order, ctx) == 0 {
+                // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:231`, ERR_R_BN_LIB).
+                raise_site(&err_sites::ECDSA_OSSL_231);
+                return setup_err(ctx, ctx_in, k, r, x, tmp_point, ret);
+            }
+            if BN_is_zero(r) == 0 {
+                break;
+            }
+            // A rejected `r` redraws the nonce.
+            continue;
         }
 
         /*
@@ -3068,13 +3039,13 @@ mod tests {
                 typed_draw_before,
                 "no typed nonce may be drawn when the method provides mul"
             );
-            // `adopt_typed_nonce` only runs when the generic path produced a
-            // non-null `BIGNUM k`, so an adoption proves the generic draw ran.
-            // (The mixed step-1/2 arm may still adopt that value and hand off a
-            // typed inverse; that is not the typed *draw* this predicate gates.)
-            assert!(
-                crate::ec::p256::fixed_base::probe::typed_nonce_count() > typed_nonce_before,
-                "the generic BIGNUM nonce must be the one adopted"
+            // The mixed `BIGNUM`-nonce adoption is removed: when the typed comb
+            // cannot run (here, a method-provided `mul`), the generic path draws
+            // no typed nonce and stages no secret `k` through a typed entry.
+            assert_eq!(
+                crate::ec::p256::fixed_base::probe::typed_nonce_count(),
+                typed_nonce_before,
+                "the generic path must not adopt a typed nonce"
             );
 
             (*group_mut).meth = original_meth;
@@ -3310,23 +3281,16 @@ mod tests {
                 );
                 assert_eq!(BN_nnmod(reference, x, order, ctx), 1);
 
-                let nonce = crate::ec::p256::fixed_base::adopt_typed_nonce(group, k);
+                let mut k_be = [0u8; 32];
+                let offset = 32 - k_bytes.len();
+                k_be[offset..].copy_from_slice(k_bytes);
+                let scalar = crate::ec::p256::P256Scalar::from_be_bytes_admitted(&k_be);
+                let typed_r = crate::ec::p256::fixed_base::typed_base_mul_x(&scalar);
                 assert!(
-                    nonce.is_some(),
-                    "case {case}: the typed nonce pipeline must be admitted"
-                );
-                assert!(
-                    nonce.is_some(),
-                    "case {case}: the typed nonce pipeline must be admitted"
-                );
-                let Some(nonce) = nonce else {
-                    return;
-                };
-                assert!(
-                    nonce.r().is_some(),
+                    typed_r.is_some(),
                     "case {case}: the typed comb must be admitted"
                 );
-                let Some(typed_r) = nonce.r() else {
+                let Some(typed_r) = typed_r else {
                     return;
                 };
                 let typed_bn = BN_new();
