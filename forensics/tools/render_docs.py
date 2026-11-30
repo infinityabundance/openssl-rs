@@ -53,7 +53,7 @@ BUILD_GLOB = "build-*.json"
 # The build-input identity manifest (``PFP-85``) shares the ``build-*.json``
 # prefix but is not a build receipt: it carries per-input digests, not the
 # library artefacts.  Skip it by schema so the two identities stay separate.
-BUILD_INPUT_SCHEMA = "openssl-rs.build-input-identity/v1"
+BUILD_INPUT_SCHEMA = "openssl-rs.build-input-identity/"
 
 # Display names used in the rendered blocks (repo-relative, short).
 ATLAS_S = "forensics/downstream/runtime-functional-atlas.json"
@@ -127,7 +127,7 @@ def build_identity(refresh: Path, version: str) -> dict:
     matches = []
     for path in sorted(refresh.glob(BUILD_GLOB)):
         data = load_json(path)
-        if data.get("schema") == BUILD_INPUT_SCHEMA:
+        if str(data.get("schema") or "").startswith(BUILD_INPUT_SCHEMA):
             continue
         if str(data.get("version")) == version:
             matches.append((path, data))

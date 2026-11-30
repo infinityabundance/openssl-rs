@@ -27,9 +27,14 @@ source:                eea6f81071cf2a1c3d2176c0c2cdd77a54c10117 (tree 2fc9e74b2c
 build-input root:      750827b099702836b2b001d29b7a63e05c85185d7c0c9118354a2c59d7f10866 (923 inputs)
 verdict:               artifacts + build-id IDENTICAL in 7 of 7 builds; build-input root IDENTICAL in 6 of 7
                        (A omits the gitignored authority tree — F5, explained)
-findings:              F1 empty cargo cache cannot resolve the lock; F2 the path remap is load-bearing;
-                       F3 the artifact is toolchain-bound; F4 the manifest covers the library, not the packaging;
+findings:              F1 empty cargo cache cannot resolve the lock — **RESOLVED 2026-11-30 (§10)**;
+                       F2 the path remap is load-bearing;
+                       F3 the artifact is toolchain-bound;
+                       F4 the manifest covered the library, not the packaging — **RESOLVED 2026-11-30 (§10)**;
                        F5 the authority tree changes the input root; F6 a receipt's archive path no longer matches its digest
+closure:               the candidate is reproduced byte-for-byte from 963 manifest-listed files (961 unique)
+                       with an empty cargo cache and no network (§10): archive, rlib, unstripped, DWARF,
+                       stripped and build-id identical, source root 750827b0 identical
 self-limits:           one physical host, one kernel, one CPU architecture, one compiler/linker version
 ```
 
@@ -172,7 +177,7 @@ candidate copies** in `court/frc4/mech01fix/candidate/`.
 
 ## 5. Findings
 
-### F1 (build-blocking; an environment input the manifest does not name)
+### F1 (build-blocking; an environment input the manifest did not name — RESOLVED 2026-11-30)
 
 An empty cargo home is **not sufficient** to build this crate, even though the
 release library has no dependencies:
@@ -219,6 +224,21 @@ rather than suspected:
   recipe, or make the lock-only resolution possible (`--config` vending), so the
   hidden input becomes a named one.
 
+**Resolved (2026-11-30).** The recommendation above was implemented rather than
+left as advice. The 1,625,540 B / 31-file `registry/index` tree is now vendored
+at `forensics/repro/crates-index/registry/index` (a fresh clone contains it, so
+no fetch step is required), and `build_identity.py` derives it as the
+**cargo-index** input family by walking the tree — it is not a hand-maintained
+list. Each file is content-addressed at the position it occupies inside
+`CARGO_HOME` (`registry/index/…`), so the family root is exactly the root
+recorded in this finding, `9126251117836e0be4b26e48e6c292a16583ade7db85add03136b972608f1977`.
+`--check` refuses an absent or empty family (`BI_FAMILY_MISSING`) and any
+digest drift (`BI_FAMILY_DRIFT`). Proof by experiment, not argument: the sandbox
+of §10, with an empty cargo cache and `--network none`, resolves `loom 0.7.2`
+from these bytes alone and builds the artifact; the same sandbox without them
+still fails with exactly the `no matching package named 'loom'` error quoted
+above.
+
 ### F2 (the path remap is load-bearing, and only for non-executable content)
 
 Without `--remap-path-prefix` (probe D), the artifacts do not reproduce, but the
@@ -253,7 +273,7 @@ the artifact is bound to `rustc 1.98.1 (48a229cea 2026-09-01)`. `rust-version`
 and `rust-toolchain.toml` are part of the identity, and the refusal is the
 desired behaviour.
 
-### F4 (manifest completeness is true for the rustc unit and false for the packaging step)
+### F4 (manifest completeness was true for the rustc unit and false for the packaging step — RESOLVED 2026-11-30)
 
 The sandbox experiment was run three times because it kept finding real,
 different things:
@@ -278,6 +298,19 @@ release manifest is not a test-profile manifest"): it is also not a
 DSO-packaging manifest. A consumer reproducing only the library needs the 917
 files; a consumer reproducing the deployment DSO additionally needs the named
 recipe artefacts, which `build_identity.py` does not enumerate.
+
+**Resolved (2026-11-30).** The packaging inputs are now a declared family.
+`forensics/repro/PACKAGING-INPUTS.json` names the entry points
+(`implemented_surface.py`, `phase2_shell.py`, `build_identity.py`,
+`build_phase2.sh`, `split_strip.py`) and the data files (the authority registry,
+the default-authority alias, `BUILD_RECORDS.json`, the implemented-surface seed,
+the two authority symbol atlases, and `artifacts/phase2/libcrypto.ld`).
+`build_identity.py` derives the **Python import closure** of the entry points
+itself, so `atlas_common` and `elf_symbols` are inputs because they are imported,
+not because a human remembered them; the family is 15 files with root
+`b8277dc7…` for the current candidate and `ecab9017…` for source `eea6f810`.
+An absent declaration, an absent entry point or an absent data file is a named
+refusal, never an omission. §10 reproduces the DSO from exactly these files.
 
 ### F5 (a gitignored tree is part of the build-input identity)
 
@@ -393,8 +426,11 @@ profile peak (2.69 GiB cgroup) and remains under the 4 GiB `AGENTS.md` §6.1 row
 
 A claim of “independently reproduced” would require a second host with a
 different kernel and, ideally, a different compiler build, and would still have
-to carry F1 and F2 as named conditions. Neither is available here, and none is
-asserted.
+to carry F2 and the authority-tree acquisition (§10) as named conditions.
+Neither is available here, and none is asserted. F1 is no longer one of the
+conditions: §10 reproduces the candidate from 963 manifest-listed files with an
+empty cargo cache and no network, so the registry metadata is a declared input
+rather than an undocumented dependency.
 
 ---
 
@@ -425,3 +461,191 @@ sh court/frc4/indep/run.sh A4 openssl-rs-court-indep:2 de_DE.UTF-8 \
 <target> <remap> [toolchain]`. Logs, per-section evidence and the four artifacts
 land in `court/frc4/indep/<tag>/out/` (gitignored). The record of every run in
 this document is in `court/frc4/indep/<tag>/out/logs/`.
+
+---
+
+## 10. F1 and F4 closed by declaration and by experiment (2026-11-30)
+
+This section is a later batch, prepared on `staging` = `a8cf0734` plus the
+tooling and evidence changes it describes. It changes no Rust source, so no
+library-test gate applies; the tool tests and the experiments below are the
+evidence.
+
+### 10.1 What was declared, and where
+
+| input family | declaration | content-addressed by |
+|---|---|---|
+| **source** (unchanged) | cargo dep-info + `build.rs` output + mandatory manifests | `build_identity.py` top-level `inputs`/`root` |
+| **cargo-index** (new, F1) | the files themselves, vendored at `forensics/repro/crates-index/registry/index` | `build_identity.py` family `cargo-index`, per-file sha256 at the `CARGO_HOME` position `registry/index/…` |
+| **packaging** (new, F4) | `forensics/repro/PACKAGING-INPUTS.json` (entry points + data files) | `build_identity.py` family `packaging`, per-file sha256 plus the Python import closure it derives |
+
+The manifest schema is now `openssl-rs.build-input-identity/v2`. The top-level
+`inputs`/`root`/`input_count` keep their previous meaning (the source family), so
+every earlier receipt's source identity is unchanged; `families`,
+`total_input_count` and `manifest_root` are additive. `build_identity.py --check`
+compares every family, refuses an absent family (`BI_FAMILY_MISSING`) and any
+family drift (`BI_FAMILY_DRIFT`), and returns 0 on the current candidate.
+
+| family | files | root |
+|---|---:|---|
+| source (`eea6f810`, authority tree present) | 923 (917 files + 6 env) | `750827b0…` (unchanged) |
+| source (current candidate) | 923 (917 files + 6 env) | `e0becc2c…` |
+| cargo-index | 31 (1,625,540 B) | `91262511…` (the F1 root, reproduced); tree root `ce44d55b…` |
+| packaging (`eea6f810` tool bytes) | 15 | `ecab9017…` |
+| packaging (current candidate) | 15 | `abd87c97…` |
+
+Why the index is vendored rather than fetched: 1.6 MB is small enough that
+committing it makes a fresh clone genuinely self-sufficient, and a fetch would
+reintroduce a network input into the reproducibility claim. The bytes are stable
+(the sparse-index cache carries an `etag`, not a timestamp);
+`forensics/repro/crates-index/README.md` gives the install command, the
+re-obtaining procedure and both roots for a third party.
+
+### 10.2 Iterations: three, each finding one thing
+
+Sandbox = a fresh docker volume containing **only manifest-listed files**,
+seeded with the vendored index (or not, for the negative control), run with
+`--network none` and an empty cargo cache. Reference = the same source built in
+the varied venue. Every run is at the 4 GiB cgroup cap, `CARGO_BUILD_JOBS=4`,
+one at a time.
+
+| iteration | sandbox contained | outcome | what it added |
+|---|---|---|---|
+| SB1 | source family only (917 files) | **fails** `error: no matching package named 'loom' found; location searched: crates.io index` | nothing — this is F1 reproduced |
+| SB2 | + cargo-index (948 files) | archive and rlib reproduce; manifest step **fails** `python3: can't open file '…/forensics/tools/build_identity.py'` | + cargo-index (31 files) |
+| SB3 | + packaging (963 files) | **succeeds**: all five digests and both roots identical | + packaging (15 files) |
+
+The manifest tool now reports the packaging gap itself: in SB2 it stops at the
+first missing packaging input (`forensics/tools/build_identity.py`) instead of
+the later `ModuleNotFoundError: atlas_common`. For source `eea6f810`, SB5 needed
+**one** sandbox iteration because the three families were already complete; no
+new input was discovered.
+
+### 10.3 Digests
+
+| run | venue / input | archive | rlib | unstripped | DWARF | stripped | build-id | source root | manifest root |
+|---|---|---|---|---|---|---|---|---|---|
+| V2 | current candidate, full tree (tool bytes D1) | `e5925f85` | `3453b5c3` | `304575af` | `1c926ac7` | `34d5ae15` | `d9b19e55` | `e0becc2c` | `6e4002ad` |
+| SB3 | current candidate, 963 files (D1) | `e5925f85` | `3453b5c3` | `304575af` | `1c926ac7` | `34d5ae15` | `d9b19e55` | `e0becc2c` | `6e4002ad` |
+| SB4 | current candidate, 963 files, altbase + umask 077 (D1) | `e5925f85` | `3453b5c3` | `304575af` | `1c926ac7` | `34d5ae15` | `d9b19e55` | `e0becc2c` | `6e4002ad` |
+| **SB6** | current candidate, 963 files, **final tool bytes D2** | `e5925f85` | `3453b5c3` | `304575af` | `1c926ac7` | `34d5ae15` | `d9b19e55` | `e0becc2c` | `f82c952c` |
+| V3 | `eea6f810`, authority tree **absent** | `563817bc` | `f3cf4df7` | `44ed26db` | `c39aeb18` | `e44afcdb` | `7678ec50` | `05e176b8` (911) | `5a94e757` |
+| V4 | `eea6f810`, authority tree present | `563817bc` | `f3cf4df7` | `44ed26db` | `c39aeb18` | `e44afcdb` | `7678ec50` | `750827b0` (923) | `55c6154a` |
+| **SB5** | `eea6f810`, **963 files (961 unique)** | `563817bc` | `f3cf4df7` | `44ed26db` | `c39aeb18` | `e44afcdb` | `7678ec50` | `750827b0` (923) | `55c6154a` |
+
+SB5's four DSO/rlib outputs are `cmp`-identical to the retained candidate in
+`court/frc4/mech01fix/candidate/`, and `.text` is
+`3f9f3883…` / 5,315,422 B, as recorded in §4. V3/V4 also reproduce the F5
+result: the authority tree changes the source root and not the artifact.
+
+**D1/D2.** `build_identity.py` is itself a declared packaging input, which is the
+correct behaviour but has a visible consequence: the `tree_root` field added in
+the final edit moved the packaging root from `b8277dc7…` (D1, used by
+V2/SB3/SB4) to `abd87c97…` (D2) and the current manifest root to `f82c952c…`.
+The artifact is unchanged, and **SB6** re-runs the whole experiment from the
+D2 manifest so the completeness claim is bound to the final bytes, not to the
+earlier ones.
+
+The manifest for source `eea6f810` is committed at
+`evidence/frc4/BUILD-INPUTS-eea6f810.json`; the manifest `build_identity.py
+--check` validates is the tracked `…/atlas-refresh/build-inputs-0.0.53-release.json`
+(current candidate, root `e0becc2c…`).
+
+### 10.4 Variation on the completed manifest
+
+* **SB3** is the completed current-candidate manifest under the full variation:
+  user/uid 2001, `/srv/indep/…` paths, `de_DE.UTF-8`, `Pacific/Kiritimati`,
+  hostname `indep-sb3`, `TMPDIR` inside the volume, umask 022, empty cargo cache,
+  `--network none`, a fresh image and cgroup.
+* **SB4** repeats it on the **different base-image digest** (`openssl-rs-court-altbase:1`),
+  `fr_FR.UTF-8`, `Europe/Paris`, hostname `indep-sb4` and **umask 077**.
+* **SB5** repeats it for source `eea6f810` on `openssl-rs-court-indep:2`.
+* **SB6** is the final-byte binding: the same variation as SB3, run from the
+  manifest regenerated after the last tool edit (`f82c952c…`).
+
+All four reproduce the same digests. `getent hosts static.crates.io` and
+`github.com` return NXDOMAIN in every build identity record.
+
+### 10.5 Memory (four quantities, separately)
+
+Every build container: cgroup cap **4 GiB** (4,294,967,296 B),
+`--memory-swap=4g`, `--memory-reservation=4g`, `--pids-limit=2048`, `--cpus=4`.
+Host `available` was **14 GiB** immediately before every run, so
+`cap = min(4g, available − 8g) = 4g`, host reserve ≈10 GiB. `RLIMIT_DATA` was
+unlimited in these containers; no `RLIMIT_DATA` abort occurred. `oom`,
+`oom_kill` and `oom_group_kill` were **0** in every run.
+
+| run | observed peak (cgroup `memory.peak`) | sampled max (`memory.current`) | cgroup cap | host reserve |
+|---|---:|---:|---:|---:|
+| V2 (current, full) | 2,660,478,976 B / 2.48 GiB | 2,611,265,536 B / 2.43 GiB | 4 GiB | ≈10 GiB |
+| SB1 (fails at resolve) | 39,325,696 B / 0.04 GiB | — | 4 GiB | ≈10 GiB |
+| SB2 (fails at manifest) | 2,735,968,256 B / 2.55 GiB | 2,677,272,576 B / 2.49 GiB | 4 GiB | ≈10 GiB |
+| SB3 (success) | 2,652,008,448 B / 2.47 GiB | 2,583,162,880 B / 2.41 GiB | 4 GiB | ≈10 GiB |
+| SB4 (success, altbase) | 2,978,406,400 B / 2.77 GiB | 2,923,741,184 B / 2.72 GiB | 4 GiB | ≈10 GiB |
+| V3 (`eea6f810`, 911) | 2,794,557,440 B / 2.60 GiB | 2,702,884,864 B / 2.52 GiB | 4 GiB | ≈10 GiB |
+| V4 (`eea6f810`, 923) | 2,633,887,744 B / 2.45 GiB | 2,608,324,608 B / 2.43 GiB | 4 GiB | ≈10 GiB |
+| SB5 (success, `eea6f810`) | 2,572,910,592 B / 2.40 GiB | 2,527,633,408 B / 2.35 GiB | 4 GiB | ≈10 GiB |
+| SB6 (success, final bytes) | 2,622,636,032 B / 2.44 GiB | 2,571,661,312 B / 2.39 GiB | 4 GiB | ≈10 GiB |
+
+The largest observed peak in this batch (2.98 GB) is below the recorded release
+profile peak row in `AGENTS.md` §6.1 and well below the 4 GiB cap.
+
+### 10.6 The new completeness claim, and what is still undeclared
+
+> **Claim.** The FRC-4 candidate (stripped DSO `e44afcdb…`, build-id
+> `7678ec50…`) and its companions reproduce byte-for-byte with source root
+> `750827b0…` from a sandbox containing **only the 963 files named by the
+> extended manifest** (961 unique paths), with an empty cargo cache, the
+> crates.io index supplied only as the vendored metadata, and the network
+> disabled. The same construction reproduces the current candidate
+> (`34d5ae15…`, build-id `d9b19e55…`, source root `e0becc2c…`) from the final
+> manifest bytes (SB6).
+
+> **Fresh clone.** For everything the repository contains, a fresh clone plus
+> the manifest is now sufficient: crate sources, the packaging tools and the
+> registry index are all tracked, so there is **no fetch step** for them. The
+> artifact itself reproduces from 911 source files without the authority tree
+> (V3). The **input root `750827b0…`** additionally requires the gitignored
+> authority tree (F5); that is a documented acquisition step
+> (`forensics/authorities/SOURCE_MANIFEST.3.6.4.json`, `authority_acquire.py`,
+> verified by `authority_source_check.py`, root `27d9917b…`, 5,873 files), not an
+> omission. No other network step remains.
+
+The phrase “sufficient” is about **inputs**, not about skipping the build:
+`build_identity.py --check` deliberately requires cargo's dep-info, so a fresh
+clone builds once and then checks (an underivable set is `BI_DEPINFO_MISSING`, a
+refusal). Only `forensics/repro/crates-index/registry/index` is installed into
+`CARGO_HOME`; the README beside it is documentation and is not part of the
+cargo-index root.
+
+Still undeclared, stated rather than hidden:
+
+* the **host-side harness** (`court/frc4/indep/run.sh`, `build.sh`) is gitignored
+  scratch, not a candidate input. The commands it runs are tracked
+  (`forensics/tools/build_phase2.sh`, `evidence/frc4/split_strip.py`), and both
+  are in the packaging family; the harness itself must be re-typed by a third
+  party.
+* **cargo's own `.fingerprint` dep-info and build-script output** are read to
+  *derive* the source family, but they are build output, not inputs. They are
+  regenerated by the build.
+* `implemented-surface.json` is both a declared seed and an output of the
+  packaging step. The recipe runs `build_identity.py --write` before
+  `implemented_surface.py` regenerates it, so the manifest records the seed; the
+  regenerated content is a deterministic function of the archive and the
+  declared symbol atlas, and SB3/SB5 show the DSO does not depend on the seed's
+  identity beyond that.
+* the manifest is not a **test-profile** manifest (`CANONICAL-BUILD.md` §2.1);
+  this batch did not change that limitation.
+
+### 10.7 Checks run
+
+```
+$ python3 -m unittest forensics.tools.tests.test_build_identity -v   # 20 tests, OK
+$ python3 forensics/tools/build_identity.py --check --profile release
+build-inputs: ok: the candidate's build-input root matches its manifest    # rc 0
+$ python3 forensics/tools/frc_package.py --write && … --check              # rc 0
+```
+
+No Rust source changed in this batch, so `cargo test --lib` was not required
+and is reported as **NOT_RUN** for this section; the artifact equality above is
+stronger evidence about the build than a unit-test pass would be.

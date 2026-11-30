@@ -764,7 +764,10 @@ def _check_build_input_identity(
             f"the manifest is unreadable: {error}",
         )]
     findings: list[Finding] = []
-    if document.get("schema") != "openssl-rs.build-input-identity/v1":
+    if document.get("schema") not in (
+        "openssl-rs.build-input-identity/v1",
+        "openssl-rs.build-input-identity/v2",
+    ):
         findings.append(Finding(
             RS_BUILD_INPUT_MISMATCH, version, "build_input_identity.manifest",
             f"the manifest schema is {document.get('schema')!r}",
@@ -795,6 +798,52 @@ def _check_build_input_identity(
             RS_BUILD_INPUT_MISMATCH, version, "build_input_identity.manifest",
             "the manifest has no well-formed inputs list",
         ))
+    # A v2 manifest additionally declares families; each must reproduce its own
+    # root, and the combined root must cover every family entry.  Without this, a
+    # family could be edited without moving any root the release gate checks.
+    families = document.get("families")
+    if families is not None:
+        if not isinstance(families, list) or not families:
+            findings.append(Finding(
+                RS_BUILD_INPUT_MISMATCH, version, "build_input_identity.families",
+                "the manifest declares an empty or malformed families list",
+            ))
+        else:
+            combined: list[tuple[str, str]] = []
+            for family in families:
+                entries = family.get("inputs") if isinstance(family, dict) else None
+                if not isinstance(entries, list) or not all(
+                    isinstance(item, dict)
+                    and isinstance(item.get("path"), str)
+                    and isinstance(item.get("sha256"), str)
+                    for item in entries
+                ):
+                    findings.append(Finding(
+                        RS_BUILD_INPUT_MISMATCH, version, "build_input_identity.families",
+                        f"family {family.get('name')!r} has no well-formed inputs list",
+                    ))
+                    continue
+                recomputed_family = build_identity._root(
+                    [(item["path"], item["sha256"]) for item in entries]
+                )
+                if recomputed_family != str(family.get("root") or ""):
+                    findings.append(Finding(
+                        RS_BUILD_INPUT_MISMATCH, version, "build_input_identity.families",
+                        f"family {family.get('name')!r} inputs do not hash to its root: "
+                        f"recomputed {recomputed_family[:16]}…, recorded "
+                        f"{str(family.get('root'))[:16]}…",
+                    ))
+                combined.extend(
+                    (f"{family.get('name')}/{item['path']}", item["sha256"])
+                    for item in entries
+                )
+            manifest_root = document.get("manifest_root")
+            if manifest_root is not None and combined:
+                if build_identity._root(combined) != str(manifest_root):
+                    findings.append(Finding(
+                        RS_BUILD_INPUT_MISMATCH, version, "build_input_identity.families",
+                        "the family entries do not hash to the recorded manifest_root",
+                    ))
     if str(document.get("root") or "") != str(block.get("root") or ""):
         findings.append(Finding(
             RS_BUILD_INPUT_MISMATCH, version, "build_input_identity.root",

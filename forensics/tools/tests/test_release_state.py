@@ -322,6 +322,49 @@ class NegativeControls(unittest.TestCase):
         self.assertIn(rs.RS_BUILD_INPUT_MISMATCH, codes(findings))
 
 
+    def test_build_input_family_drift_is_caught(self) -> None:
+        """A v2 family whose entries no longer hash to its root is refused.
+
+        The declaration families (cargo-index, packaging) are checked
+        independently: editing one family entry while leaving every recorded
+        root untouched must still be caught, so a family cannot be tampered
+        with behind a consistent top-level root.
+        """
+        manifest_name = real_build()["build_input_identity"]["manifest"]
+        manifest = load(Path(manifest_name).name)
+        build = copy.deepcopy(real_build())
+        # The newest *published* release may still carry a v1 source-only
+        # manifest.  Promote the fixture to v2 so the family rule is exercised
+        # regardless of which release is newest.
+        if "families" not in manifest:
+            manifest["schema"] = "openssl-rs.build-input-identity/v2"
+            manifest["families"] = [{
+                "name": "source",
+                "kind": "fixture",
+                "input_count": len(manifest["inputs"]),
+                "root": manifest["root"],
+                "inputs": manifest["inputs"],
+            }]
+            manifest["total_input_count"] = len(manifest["inputs"])
+            manifest["manifest_root"] = build_identity._root([
+                (f"source/{item['path']}", item["sha256"])
+                for item in manifest["inputs"]
+            ])
+        family = next(
+            item for item in manifest["families"] if item["name"] == "source"
+        )
+        family["inputs"][0]["sha256"] = "0" * 64
+
+        with tempfile.TemporaryDirectory() as tmp:
+            atlas = Path(tmp) / rs.ATLAS
+            atlas.mkdir(parents=True)
+            (atlas / Path(manifest_name).name).write_text(
+                json.dumps(manifest, sort_keys=True), encoding="utf-8"
+            )
+            findings = rs._check_build_input_identity(VERSION, build, Path(tmp))
+        self.assertIn(rs.RS_BUILD_INPUT_MISMATCH, codes(findings))
+
+
 class SupersedeRule(unittest.TestCase):
     """A marked correction is non-asserting; the unqualified claim is refused."""
 

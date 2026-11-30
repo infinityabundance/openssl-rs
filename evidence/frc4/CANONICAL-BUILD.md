@@ -143,6 +143,16 @@ built the test binary and reproduced it (§4). **The release manifest is not a t
 manifest**; `build_identity.py` currently understands only the `dep-lib-openssl_rs` unit. Making it
 learn the test unit is recorded as follow-up, not claimed done.
 
+**Postscript (2026-11-30).** The manifest schema is now
+`openssl-rs.build-input-identity/v2` and declares three families: the source
+family unchanged (`inputs`/`root`/`input_count` keep their meaning), the vendored
+crates.io index metadata (F1), and the DSO packaging inputs (F4). The sandbox
+above was complete for the *library* unit; a later experiment reproduces the
+whole candidate — archive, rlib, unstripped, DWARF, stripped and build-id — from
+963 manifest-listed files with an empty cargo cache and no network. See
+`INDEPENDENT-REPRODUCTION.md` §10. The test-profile limitation in this paragraph
+is unchanged.
+
 ---
 
 ## 3. Split and strip

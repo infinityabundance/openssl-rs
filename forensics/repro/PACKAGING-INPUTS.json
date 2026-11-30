@@ -1,0 +1,26 @@
+{
+  "schema": "openssl-rs.packaging-inputs/v1",
+  "why": "The release DSO is not produced by rustc alone. After `cargo build --release --lib`, the packaging step derives the implemented surface from the archive (implemented_surface.py), emits the ABI shell (phase2_shell.py), compiles the shell object, links with the version script (cc -shared), and splits/strips the result (split_strip.py). FRC-4 finding F4 showed that these inputs were outside the build-input manifest: a sandbox containing only the manifest's 917 source files died at `ModuleNotFoundError: No module named 'atlas_common'`, then at `atlas_common.AtlasError: build records missing: forensics/atlas/BUILD_RECORDS.json`. This declaration names them so build_identity.py content-addresses them as the `packaging` family. The Python import closure of the entry points is derived by build_identity.py, not listed here, so a newly imported module cannot be omitted.",
+  "observed_by": "sandbox completeness experiment recorded in evidence/frc4/INDEPENDENT-REPRODUCTION.md (F4 resolution)",
+  "entry_points": [
+    "forensics/tools/build_identity.py",
+    "forensics/tools/implemented_surface.py",
+    "forensics/tools/phase2_shell.py",
+    "forensics/tools/build_phase2.sh",
+    "evidence/frc4/split_strip.py"
+  ],
+  "data_files": [
+    "forensics/authorities/AUTHORITIES.json",
+    "forensics/multitrack/default-authority.json",
+    "forensics/atlas/BUILD_RECORDS.json",
+    "forensics/atlas/implemented-surface.json",
+    "forensics/atlas/openssl-3.6.4-production/symbols-libcrypto.json",
+    "forensics/atlas/openssl-3.6.4-production/symbols-libssl.json",
+    "artifacts/phase2/libcrypto.ld"
+  ],
+  "notes": [
+    "`implemented-surface.json` is both a declared seed and an output: implemented_surface.py regenerates it from the built archive before phase2_shell.py reads it. build_identity.py must therefore run after `cargo build` and before the packaging step, which is the recipe's order.",
+    "`build_phase2.sh` is the tracked, authoritative statement of the packaging command sequence; the host-side harness that calls it is not an input of the candidate.",
+    "The symbol atlas under `forensics/atlas/openssl-3.6.4-production/` is addressed by the authority the default alias names; a change of alias changes which atlas is an input, and both files are declared so the change is visible."
+  ]
+}

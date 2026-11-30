@@ -3836,6 +3836,10 @@
    "sha256": "b35efda8917f584c61b1ef9777b1eb6221fa2b94e3a6ef9aaec5a6ed3aa31447"
   },
   {
+   "path": "evidence/frc4/BUILD-INPUTS-eea6f810.json",
+   "sha256": "4d23277a835db316ac41bc206b15e98a24a114121af654e4ca5ed7aae94c9aff"
+  },
+  {
    "path": "evidence/frc4/CANDIDATE-1d3aac93.json",
    "sha256": "d1259ab67cab47d744f124569d76f97ea7dd70025a3dd88704c316b834535719"
   },
@@ -3877,11 +3881,11 @@
   },
   {
    "path": "evidence/frc4/CANONICAL-BUILD.md",
-   "sha256": "f0cd226df93e1b2b3226081fb8a6e4c359194ca51968f5abc9218865548fcc8f"
+   "sha256": "2de1ce61ce23e2c4ec1d018b70b16b08d4084b8e94ac075f3c0509343da4cd78"
   },
   {
    "path": "evidence/frc4/INDEPENDENT-REPRODUCTION.md",
-   "sha256": "9b60ff13312cfef5d34f38cf53735c198b7b998e3bbcd502b8692f3d4f807b61"
+   "sha256": "799b0ba254a573e79a806c222b23c2638f39815be8808eab959e5a30d00872bd"
   },
   {
    "path": "evidence/frc4/INLINE-EXTENTS.json",
@@ -3932,6 +3936,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 979,
- "root": "0f2c98571a319d4575f8738e6b57405647c131031caa1e6877822df2afd0e027"
+ "file_count": 980,
+ "root": "42e571db81452bb3e8a8201f17afa49f7b0ba067622b5fc230bb90d846d8c513"
 }

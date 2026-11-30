@@ -18,9 +18,30 @@ This tool therefore derives the set from cargo's own records:
 * the manifests that cannot be omitted (``Cargo.toml``, ``Cargo.lock``,
   ``build.rs``, ``rust-toolchain.toml``).
 
-Nothing is inferred.  A missing dep-info, a missing build-script output, or an
-input that cannot be hashed is a **refusal**, never an omission: an identity that
-silently omits one input would let a real source change through unnoticed.
+Those are the **source family**, and their root is the top-level ``root`` field.
+
+Two further families are declared because the FRC-4 independent reproduction
+found them to be real inputs that neither cargo nor ``build.rs`` can name (F1
+and F4 in ``evidence/frc4/INDEPENDENT-REPRODUCTION.md``):
+
+* **cargo-index** — the crates.io sparse-index metadata, vendored under
+  ``forensics/repro/crates-index`` so that a fresh clone resolves the locked
+  ``loom`` dev-dependency offline with an otherwise empty cargo cache.  It is
+  discovered by walking the vendored tree, not by a hand-maintained file list;
+  each file is content-addressed at the position it occupies in ``CARGO_HOME``
+  (``registry/index/...``), which is the root F1 recorded.
+* **packaging** — the DSO packaging step (`implemented_surface.py` ->
+  `phase2_shell.py` -> rustc -> `cc -shared` -> `split_strip.py`) reads Python
+  modules, the authority symbol atlas, `BUILD_RECORDS.json`, the version script
+  and the implemented-surface seed.  `forensics/repro/PACKAGING-INPUTS.json`
+  names the entry points and the data files; the tool derives the **Python
+  import closure** of the entry points itself, so a newly imported module cannot
+  be omitted, and every named file is hashed and refused if absent.
+
+Nothing is inferred.  A missing dep-info, a missing build-script output, an
+absent family, or an input that cannot be hashed is a **refusal**, never an
+omission: an identity that silently omits one input would let a real source
+change through unnoticed.
 
 The reproducible DSO digest remains the authoritative artefact identity.  This
 manifest is the cheap pre-filter in front of it, and the natural input to the
@@ -38,6 +59,7 @@ SPDX-License-Identifier: Apache-2.0
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import json
 import os
@@ -49,9 +71,23 @@ from pathlib import Path
 
 ATLAS = Path("forensics/memory-safety/campaign/safe-c33/atlas-refresh")
 MANIFEST = "build-inputs-{version}-{profile}.json"
-SCHEMA = "openssl-rs.build-input-identity/v1"
+SCHEMA = "openssl-rs.build-input-identity/v2"
 
 MANDATORY = ("Cargo.toml", "Cargo.lock", "build.rs", "rust-toolchain.toml")
+
+# The vendored crates.io sparse-index metadata.  `registry/index` is exactly the
+# subtree cargo reads from `$CARGO_HOME`; keeping that shape means the vendored
+# tree can be installed with a single `cp -a` and its root is the one F1
+# recorded (91262511…).
+CARGO_INDEX_VENDOR = Path("forensics/repro/crates-index")
+CARGO_INDEX_SUBDIR = Path("registry/index")
+
+# The DSO packaging inputs that no cargo record can name.
+PACKAGING_DECLARATION = Path("forensics/repro/PACKAGING-INPUTS.json")
+
+FAMILY_SOURCE = "source"
+FAMILY_INDEX = "cargo-index"
+FAMILY_PACKAGING = "packaging"
 
 BI_MANIFEST_MISSING = "BI_MANIFEST_MISSING"
 BI_DEPINFO_MISSING = "BI_DEPINFO_MISSING"
@@ -59,6 +95,8 @@ BI_BUILD_OUTPUT_MISSING = "BI_BUILD_OUTPUT_MISSING"
 BI_INPUT_UNREADABLE = "BI_INPUT_UNREADABLE"
 BI_ROOT_MISMATCH = "BI_ROOT_MISMATCH"
 BI_INPUT_DRIFT = "BI_INPUT_DRIFT"
+BI_FAMILY_MISSING = "BI_FAMILY_MISSING"
+BI_FAMILY_DRIFT = "BI_FAMILY_DRIFT"
 
 
 class Refusal(RuntimeError):
@@ -198,6 +236,145 @@ def _hash_input(root: Path, declared: str) -> list[tuple[str, str]]:
     return [(str(path.relative_to(root)), _sha256_file(path))]
 
 
+def _import_closure(root: Path, entry_points: list[str]) -> list[str]:
+    """The repository-local Python modules reachable from the entry points.
+
+    The packaging step is a Python pipeline, so a newly imported module is an
+    input the moment it is imported.  Static import parsing is deliberate: it is
+    deterministic, needs no archive to be built, and refuses to depend on the
+    ambient ``sys.path``.  Only modules that resolve to ``forensics/tools/<m>.py``
+    are followed; stdlib and third-party imports are not part of the candidate.
+    """
+    tools = root / "forensics" / "tools"
+    seen: set[str] = set()
+    queue = [path for path in entry_points if path.endswith(".py")]
+    while queue:
+        relative = queue.pop()
+        if relative in seen:
+            continue
+        seen.add(relative)
+        source = root / relative
+        if not source.is_file():
+            raise Refusal(
+                BI_FAMILY_MISSING,
+                f"packaging entry point {relative!r} is absent; the packaging family "
+                "cannot be derived",
+            )
+        try:
+            tree = ast.parse(source.read_text(encoding="utf-8", errors="replace"))
+        except SyntaxError as error:
+            raise Refusal(
+                BI_INPUT_UNREADABLE, f"packaging entry point {relative!r} does not parse: {error}"
+            ) from error
+        modules: set[str] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                modules.update(alias.name.split(".")[0] for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                modules.add(node.module.split(".")[0])
+        for module in modules:
+            candidate = f"forensics/tools/{module}.py"
+            if (tools / f"{module}.py").is_file() and candidate not in seen:
+                queue.append(candidate)
+    return sorted(seen)
+
+
+def _family(name: str, kind: str, entries: list[dict], **extra) -> dict:
+    document = {
+        "name": name,
+        "kind": kind,
+        "input_count": len(entries),
+        "root": _root([(entry["path"], entry["sha256"]) for entry in entries]),
+        "inputs": entries,
+    }
+    document.update(extra)
+    return document
+
+
+def _cargo_index_family(root: Path) -> dict:
+    """The vendored sparse-index metadata, addressed by its CARGO_HOME position.
+
+    Nothing here is hand-listed: every file under the vendored tree is an input.
+    An absent or empty tree is a refusal, because that is exactly the F1 defect —
+    an offline build that cannot resolve the lock.
+    """
+    vendor = root / CARGO_INDEX_VENDOR
+    index = vendor / CARGO_INDEX_SUBDIR
+    if not index.is_dir():
+        raise Refusal(
+            BI_FAMILY_MISSING,
+            f"{CARGO_INDEX_VENDOR / CARGO_INDEX_SUBDIR} is absent; without it an empty "
+            "cargo cache cannot resolve the locked dev-dependency offline (F1)",
+        )
+    entries: list[dict] = []
+    tree_entries: list[tuple[str, str]] = []
+    for child in sorted(index.rglob("*")):
+        if child.is_file():
+            relative = child.relative_to(index)
+            digest = _sha256_file(child)
+            entries.append({
+                "path": str(CARGO_INDEX_SUBDIR / relative),
+                "repo_path": str(child.relative_to(root)),
+                "sha256": digest,
+            })
+            tree_entries.append((str(relative), digest))
+    if not entries:
+        raise Refusal(BI_FAMILY_MISSING, f"{index} contains no files; an empty index is a refusal")
+    return _family(
+        FAMILY_INDEX,
+        "vendored crates.io sparse-index metadata (install with `cp -a "
+        f"{CARGO_INDEX_VENDOR}/registry $CARGO_HOME/`)",
+        entries,
+        install_root=str(CARGO_INDEX_SUBDIR),
+        # Both conventions are recorded: `root` addresses the files where cargo
+        # reads them from, and `tree_root` addresses the tree as it sits on disk
+        # relative to `registry/index` (the root F1 quoted beside its size).
+        tree_root=_root(tree_entries),
+    )
+
+
+def _packaging_family(root: Path) -> dict:
+    """The DSO packaging inputs: declared data files plus a derived import closure."""
+    declaration_path = root / PACKAGING_DECLARATION
+    if not declaration_path.is_file():
+        raise Refusal(
+            BI_FAMILY_MISSING,
+            f"{PACKAGING_DECLARATION} is absent; the DSO packaging step's inputs are then "
+            "undeclared (F4)",
+        )
+    try:
+        declaration = json.loads(declaration_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        raise Refusal(
+            BI_INPUT_UNREADABLE, f"{PACKAGING_DECLARATION} is not valid JSON: {error}"
+        ) from error
+
+    entry_points = declaration.get("entry_points") or []
+    data_files = declaration.get("data_files") or []
+    if not entry_points:
+        raise Refusal(
+            BI_FAMILY_MISSING, f"{PACKAGING_DECLARATION} names no packaging entry points"
+        )
+
+    named = sorted(set(entry_points) | set(data_files) | {str(PACKAGING_DECLARATION)})
+    entries: list[dict] = []
+    for relative in named:
+        path = root / relative
+        if not path.is_file():
+            raise Refusal(
+                BI_FAMILY_MISSING,
+                f"declared packaging input {relative!r} is absent; the packaging family "
+                "would omit it",
+            )
+        entries.append({"path": relative, "sha256": _sha256_file(path)})
+
+    for module in _import_closure(root, entry_points):
+        if module not in named:
+            entries.append({"path": module, "sha256": _sha256_file(root / module)})
+    entries.sort(key=lambda entry: entry["path"])
+    return _family(FAMILY_PACKAGING, "declared DSO packaging inputs and their imports", entries)
+
+
 def derive(root: Path, target_dir: Path, profile: str) -> dict:
     entries: list[tuple[str, str]] = []
 
@@ -249,6 +426,18 @@ def derive(root: Path, target_dir: Path, profile: str) -> dict:
         for name, value in hashed_env.items()
     )
 
+    source_inputs = [{"path": path, "sha256": sha} for path, sha in sorted(entries)]
+    families = [
+        _family(FAMILY_SOURCE, "cargo dep-info, build-script outputs and mandatory manifests",
+                source_inputs),
+        _cargo_index_family(root),
+        _packaging_family(root),
+    ]
+    combined = [
+        (f"{family['name']}/{entry['path']}", entry["sha256"])
+        for family in families
+        for entry in family["inputs"]
+    ]
     return {
         "schema": SCHEMA,
         "profile": profile,
@@ -259,9 +448,14 @@ def derive(root: Path, target_dir: Path, profile: str) -> dict:
         "toolchain": _toolchain(root),
         "declared_env": hashed_env,
         "excluded": excluded,
-        "inputs": [{"path": path, "sha256": sha} for path, sha in sorted(entries)],
+        # The top-level inputs/root/input_count remain the source family so that
+        # every earlier receipt's source identity keeps its meaning.
+        "inputs": source_inputs,
         "root": _root(entries),
         "input_count": len(entries),
+        "families": families,
+        "total_input_count": sum(family["input_count"] for family in families),
+        "manifest_root": _root(combined),
     }
 
 
@@ -336,6 +530,43 @@ def check(root: Path, target_dir: Path, profile: str) -> list[Refusal]:
         expected = {entry["path"]: entry["sha256"] for entry in recorded["inputs"]}
         if expected.get(item["path"]) != item["sha256"]:
             return [Refusal(BI_INPUT_DRIFT, f"{item['path']} differs from the manifest")]
+
+    recorded_families = {family["name"]: family for family in recorded.get("families") or []}
+    if not recorded_families:
+        return [Refusal(
+            BI_FAMILY_DRIFT,
+            "the manifest records no input families; it predates the cargo-index and "
+            "packaging declarations and must be regenerated with --write",
+        )]
+    for family in current["families"]:
+        previous = recorded_families.get(family["name"])
+        if previous is None:
+            return [Refusal(
+                BI_FAMILY_DRIFT,
+                f"input family {family['name']!r} is current but not recorded; the manifest "
+                "must be regenerated with --write",
+            )]
+        if previous.get("root") != family["root"]:
+            old = {entry["path"]: entry["sha256"] for entry in previous.get("inputs") or []}
+            new = {entry["path"]: entry["sha256"] for entry in family["inputs"]}
+            drift = sorted(
+                f"{key} ({'added' if key not in old else 'removed' if key not in new else 'changed'})"
+                for key in set(old) | set(new)
+                if old.get(key) != new.get(key)
+            )
+            return [Refusal(
+                BI_FAMILY_DRIFT,
+                f"input family {family['name']!r} root {family['root'][:16]}… differs from "
+                f"the recorded {str(previous.get('root'))[:16]}…; drifting inputs: "
+                + ", ".join(drift[:8]) + (" …" if len(drift) > 8 else ""),
+            )]
+    for name in recorded_families:
+        if name not in {family["name"] for family in current["families"]}:
+            return [Refusal(
+                BI_FAMILY_MISSING,
+                f"input family {name!r} is recorded but no longer derivable; it must not be "
+                "dropped silently",
+            )]
     return []
 
 
@@ -357,7 +588,10 @@ def main(argv: list[str]) -> int:
             path = write(root, target_dir, args.profile)
             document = json.loads(path.read_text(encoding="utf-8"))
             print(f"build-inputs: wrote {path.relative_to(root)} "
-                  f"({document['input_count']} inputs, root {document['root']})")
+                  f"({document['input_count']} source inputs, root {document['root']}; "
+                  f"{document['total_input_count']} inputs across "
+                  f"{len(document['families'])} families, manifest root "
+                  f"{document['manifest_root']})")
             return 0
         refusals = check(root, target_dir, args.profile)
     except Refusal as refusal:

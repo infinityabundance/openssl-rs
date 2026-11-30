@@ -27,6 +27,7 @@ Run directly (`python3 forensics/tools/tests/test_build_identity.py`) or with
 
 from __future__ import annotations
 
+import json
 import shutil
 import sys
 import tempfile
@@ -80,6 +81,26 @@ class Fixture(unittest.TestCase):
         self.write("src/lib.rs", "pub fn marker() {}\n")
         self.write("config/abi.json", "{}\n")
 
+    def families(self) -> None:
+        """The two declared families F1/F4 added: index metadata and packaging."""
+        self.write("forensics/repro/crates-index/registry/index/config.json", "{}\n")
+        self.write(
+            "forensics/repro/crates-index/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/lo/om/loom",
+            "loom\n",
+        )
+        self.write(
+            "forensics/repro/PACKAGING-INPUTS.json",
+            json.dumps({
+                "entry_points": ["forensics/tools/packaging_entry.py"],
+                "data_files": ["forensics/atlas/BUILD_RECORDS.json"],
+            }),
+        )
+        # The entry point imports atlas_common; the closure must add it without
+        # the declaration naming it.
+        self.write("forensics/tools/packaging_entry.py", "from atlas_common import thing\n")
+        self.write("forensics/tools/atlas_common.py", "thing = 1\n")
+        self.write("forensics/atlas/BUILD_RECORDS.json", "{}\n")
+
     def dep_info(self) -> Path:
         path = self.target / "debug" / ".fingerprint" / "openssl-rs-fixture" / "dep-lib-openssl_rs"
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -123,6 +144,7 @@ class DeriveTests(Fixture):
 
     def setup_fixture(self) -> None:
         self.cargo()
+        self.families()
         self.dep_info()
         self.build_output(
             "cargo:rerun-if-changed=/work/config/abi.json",
@@ -143,8 +165,65 @@ class DeriveTests(Fixture):
             build_identity._root([(i["path"], i["sha256"]) for i in document["inputs"]]),
         )
 
+    def test_families_are_derived_and_rooted_separately(self) -> None:
+        self.setup_fixture()
+        document = build_identity.derive(self.root, self.target, "debug")
+        families = {family["name"]: family for family in document["families"]}
+        self.assertEqual(set(families), {"source", "cargo-index", "packaging"})
+        # The source family root is the historical top-level root, unchanged.
+        self.assertEqual(families["source"]["root"], document["root"])
+        # The index is addressed by its CARGO_HOME position, not its repo path.
+        index_paths = {entry["path"] for entry in families["cargo-index"]["inputs"]}
+        self.assertIn("registry/index/config.json", index_paths)
+        self.assertNotIn("registry/index/../..", index_paths)
+        for entry in families["cargo-index"]["inputs"]:
+            self.assertTrue((self.root / entry["repo_path"]).is_file())
+        # Both address conventions are recorded: the CARGO_HOME position and the
+        # tree as it sits under registry/index.
+        self.assertEqual(
+            families["cargo-index"]["tree_root"],
+            build_identity._root([
+                (entry["path"].removeprefix("registry/index/"), entry["sha256"])
+                for entry in families["cargo-index"]["inputs"]
+            ]),
+        )
+        # The import closure adds a module the declaration never named.
+        packaging_paths = {entry["path"] for entry in families["packaging"]["inputs"]}
+        self.assertIn("forensics/tools/atlas_common.py", packaging_paths)
+        self.assertIn("forensics/tools/packaging_entry.py", packaging_paths)
+        self.assertIn("forensics/repro/PACKAGING-INPUTS.json", packaging_paths)
+        self.assertEqual(document["total_input_count"], sum(
+            family["input_count"] for family in document["families"]
+        ))
+        self.assertEqual(document["manifest_root"], build_identity._root([
+            (f"{family['name']}/{entry['path']}", entry["sha256"])
+            for family in document["families"]
+            for entry in family["inputs"]
+        ]))
+
+    def test_absent_cargo_index_family_is_refused(self) -> None:
+        self.cargo()
+        self.families()
+        shutil.rmtree(self.root / "forensics/repro/crates-index")
+        self.dep_info()
+        self.build_output("cargo:rerun-if-changed=/work/config/abi.json")
+        with self.assertRaises(build_identity.Refusal) as caught:
+            build_identity.derive(self.root, self.target, "debug")
+        self.assertEqual(caught.exception.code, build_identity.BI_FAMILY_MISSING)
+
+    def test_absent_packaging_declaration_is_refused(self) -> None:
+        self.cargo()
+        self.families()
+        (self.root / "forensics/repro/PACKAGING-INPUTS.json").unlink()
+        self.dep_info()
+        self.build_output("cargo:rerun-if-changed=/work/config/abi.json")
+        with self.assertRaises(build_identity.Refusal) as caught:
+            build_identity.derive(self.root, self.target, "debug")
+        self.assertEqual(caught.exception.code, build_identity.BI_FAMILY_MISSING)
+
     def test_duplicate_declaration_is_hashed_once(self) -> None:
         self.cargo()
+        self.families()
         self.dep_info()  # names src/lib.rs relatively
         self.build_output("cargo:rerun-if-changed=/work/src/lib.rs")  # same file, absolutely
         document = build_identity.derive(self.root, self.target, "debug")
@@ -194,6 +273,7 @@ class CheckTests(Fixture):
 
     def test_write_then_check_is_clean_and_drift_is_refused(self) -> None:
         self.cargo()
+        self.families()
         self.dep_info()
         self.build_output(
             "cargo:rerun-if-changed=/work/config/abi.json",
@@ -205,6 +285,27 @@ class CheckTests(Fixture):
         self.write("src/lib.rs", "pub fn changed() {}\n")
         refusals = build_identity.check(self.root, self.target, "debug")
         self.assertEqual([refusal.code for refusal in refusals], [build_identity.BI_ROOT_MISMATCH])
+
+    def test_family_drift_is_refused(self) -> None:
+        self.cargo()
+        self.families()
+        self.dep_info()
+        self.build_output("cargo:rerun-if-changed=/work/config/abi.json")
+        build_identity.write(self.root, self.target, "debug")
+        self.write("forensics/atlas/BUILD_RECORDS.json", '{"changed": true}\n')
+        refusals = build_identity.check(self.root, self.target, "debug")
+        self.assertEqual([refusal.code for refusal in refusals], [build_identity.BI_FAMILY_DRIFT])
+        self.assertIn("packaging", refusals[0].detail)
+
+    def test_removed_family_is_refused(self) -> None:
+        self.cargo()
+        self.families()
+        self.dep_info()
+        self.build_output("cargo:rerun-if-changed=/work/config/abi.json")
+        build_identity.write(self.root, self.target, "debug")
+        shutil.rmtree(self.root / "forensics/repro/crates-index")
+        refusals = build_identity.check(self.root, self.target, "debug")
+        self.assertEqual([refusal.code for refusal in refusals], [build_identity.BI_FAMILY_MISSING])
 
 
 if __name__ == "__main__":
