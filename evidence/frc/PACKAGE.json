@@ -132,6 +132,10 @@
    "sha256": "d98077c28f8ff0d48f3edd77575ad33eac2c138e43b34e0514096c99a27f8afd"
   },
   {
+   "path": "evidence/frc3/RESIDUALS-FINAL.md",
+   "sha256": "4ae3b9e0f1193681df3226c3085026859de40e58cdf142b88a3952b2d321a5f2"
+  },
+  {
    "path": "evidence/frc3/REVIEW-declass.md",
    "sha256": "b1c4a291c7b12d56d8673d927eb6a0eb9cbb48be7856eb837f4871b9d8682ce2"
   },
@@ -3988,6 +3992,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 993,
- "root": "f919c9657eb758567a7b9b16747b46e36f4fd848ad1547cba9f7084dfb67564d"
+ "file_count": 994,
+ "root": "d041fa5f2f65b596e7c8bb5844e35590c52ea7d8df1c3191768f05f54059f823"
 }
