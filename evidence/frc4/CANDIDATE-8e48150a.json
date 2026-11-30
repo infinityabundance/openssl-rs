@@ -1,0 +1,389 @@
+{
+  "schema": "openssl-rs/frc4/candidate/v1",
+  "candidate": "8e48150a",
+  "generated_utc": "2026-11-29",
+  "generated_by": "conversion subagent; every digest below was recomputed from bytes in this tree before writing",
+  "source": {
+    "commit": "196889d8ae32d647e448177bf6ab89b799f2ad07",
+    "subject": "FRC-3: the private key's limb count no longer sets the work done at ingress",
+    "tree": "1f95c19cfd4d0a1d6caabbcb31096a62ba922950",
+    "build_worktree": {
+      "head": "49451a886aa30ad73efd00e41bb77ef5f41a3bf8",
+      "head_tree": "e7e07810561f1a404b13e0b50b4efc1a63845e22",
+      "modified": [
+        "src/ec/p256/fixed_base.rs",
+        "src/runtime/constant_time.rs"
+      ],
+      "note": "The build ran from the parent commit plus these two modified files (court/frc4/fix/logs/fix.git and court/frc4/fresh/logs/fix.git). Their sha256 values equal the blobs at 196889d8, so the build-relevant source is 196889d8's source; 196889d8 additionally contains the evidence commit."
+    },
+    "changed_files": [
+      {
+        "path": "src/ec/p256/fixed_base.rs",
+        "sha256": "b2d53430105a50f7d7905f6c48444c3e9677ebc6e9740584d3602b84fb2c7aab",
+        "verified_against": "git show 196889d8:src/ec/p256/fixed_base.rs and the working-tree file; both match"
+      },
+      {
+        "path": "src/runtime/constant_time.rs",
+        "sha256": "8f075bbf44490b0c24d9a72ef988e2a65d9ba003db244fa003a943f9a42101a5",
+        "verified_against": "git show 196889d8:src/runtime/constant_time.rs and the working-tree file; both match"
+      }
+    ]
+  },
+  "build_input_manifest": {
+    "profile": "release",
+    "input_count": 923,
+    "root": "e883806010c87d66604cea7067ebc2bfb17718d35850b2b87bf39472faf5a333",
+    "root_provenance": "court/frc4/fresh/logs/build-inputs-release.json; recomputed from that file's own 923 entries with forensics/tools/build_identity.py::_root",
+    "verification": {
+      "non_environment_inputs": 917,
+      "tracked_inputs_checked_against_196889d8_bytes": 905,
+      "untracked_authority_inputs_hashed_from_disk": 12,
+      "mismatches": 0,
+      "missing": 0
+    },
+    "path_dependence": {
+      "explanation": "The root hashes <env:CC> and <env:AR>, which are absolute wrapper paths, so two builds from different directories have different roots even when their artifacts are byte-identical.",
+      "fix_build_root": "41bcdf6087e7f9ee65604e57075a5592c1914570c5d6e3c594adacb651c1446e",
+      "fresh_build_root": "e883806010c87d66604cea7067ebc2bfb17718d35850b2b87bf39472faf5a333",
+      "difference": "only <env:CC> (<path>/fix/cc.sh vs <path>/fresh/cc.sh) and <env:AR> differ; all 917 file inputs and the other environment entries are identical"
+    },
+    "findings": [
+      "Both build logs (court/frc4/fix/logs/fix.build-inputs.log and court/frc4/fresh/logs/fix.build-inputs.log) print root e6055724ad3b3a259a35a0110fe9d3d2d8d21e76287ff376fff444b787d61527. Neither stored manifest reproduces that root; the stored roots are 41bcdf60 (fix) and e8838060 (fresh), each self-consistent. The logged root is recorded here as an unresolved identity discrepancy, not as a verified value.",
+      "The four artifact digests below are identical across the fix and fresh builds despite the manifest-root difference; the root difference did not affect the artifacts."
+    ]
+  },
+  "toolchain": {
+    "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+    "cargo": "cargo 1.98.1 (797e8a9bc 2026-08-05)",
+    "cc": "cc (Debian 12.2.0-14+deb12u1) 12.2.0",
+    "ld": "GNU ld (GNU Binutils for Debian) 2.40",
+    "pinned_channel": "1.98.1",
+    "rust_toolchain_toml_sha256": "51b89aac2174179a4470434e6666f9f54d52309005332324154cdeeb1f66dd58",
+    "cargo_toml_sha256": "326d114737e56ece7e59ef1daf316a75b54bb4fd99aae092ee3e4d457d9c2b2a",
+    "cargo_lock_sha256": "23b921155c6928975ad9ce2ae11055a118de3404c6975270c5e581cb129a2ce7",
+    "build_rs_sha256": "c03d22e7530eee163b8b2255920d3a5df1582e6ba98a54c4a5d3b93349b9005f"
+  },
+  "build_configuration": {
+    "profile": "release",
+    "debug": 2,
+    "debug_env": "CARGO_PROFILE_RELEASE_DEBUG=2",
+    "overflow_checks": true,
+    "panic": "unwind",
+    "features": [],
+    "dependencies": [],
+    "rustflags": "--remap-path-prefix=/work=/build/src --remap-path-prefix=/work/court/frc4/<fix|fresh>-target=/build/target",
+    "cc_wrapper": {
+      "content": "#!/bin/sh\nexec cc -ffile-prefix-map=/work=/build/src \"$@\"\n",
+      "sha256": "8c026076786dd0b3be4f3e515f02226e0cba3178b10ee4f3f5f7c565d0812ee5"
+    },
+    "ar_wrapper": {
+      "content": "#!/bin/sh\nop=$1; shift; exec ar \"${op}D\" \"$@\"\n",
+      "sha256": "8700355bb8af3732c93659e859f8c70de30d745bbfbcbb3e8fe619fdaca0d14c"
+    },
+    "environment": {
+      "LC_ALL": "C.UTF-8",
+      "LANG": "C.UTF-8",
+      "SOURCE_DATE_EPOCH": "1609459200",
+      "CARGO_BUILD_JOBS": "4",
+      "offline": true
+    },
+    "tools": {
+      "phase2_shell.py_sha256": "151d703f30c9d4437258680a5dfc2bf67a2bd360dc84a61a76e9159c30b80ed7",
+      "implemented_surface.py_sha256": "f5df950e8f08b14777ef427e5ee5cca07e54880fd0599d17c9adb15e2d87401a",
+      "build_identity.py_sha256": "6611aff422b8ea7ed79d93ea400f4a86d5734785113bed6874ad44bb4577b9cd",
+      "libcrypto_ld_sha256": "75fb6eff05e5cf7677f46f03fb8ed6e7bbaa24a96f1e20702f74c524e1b51275"
+    }
+  },
+  "artifacts": [
+    {
+      "role": "archive",
+      "path": "court/frc4/fix-target/release/libopenssl_rs.a (also court/frc4/fresh-target/release/libopenssl_rs.a)",
+      "sha256": "a59567ce5844881e4e3972a51085133a909968d6eeeb25709610530518fe2d4e",
+      "size": 171252536,
+      "present": true,
+      "verified_against_bytes": true
+    },
+    {
+      "role": "unstripped_dso",
+      "path": "court/frc4/fix/candidate/libcrypto.so.3.unstripped (and libcrypto.so.3)",
+      "sha256": "01d1e4bae6ff36ba84fd014790253d8df82d2ebd7dcf82e6e87c7650ea939344",
+      "size": 73335152,
+      "present": true,
+      "verified_against_bytes": true
+    },
+    {
+      "role": "detached_dwarf",
+      "path": "court/frc4/fix/candidate/libcrypto.so.3.debug",
+      "sha256": "c124dcd546023e35264f4d6bceb6ad5574ef011ebae9b5aa3ccc1e62afb1fbb4",
+      "size": 63892640,
+      "present": true,
+      "verified_against_bytes": true
+    },
+    {
+      "role": "stripped_dso",
+      "path": "court/frc4/fix/candidate/libcrypto.so.3.stripped (and court/frc4/fix/lib/libcrypto.so.3)",
+      "sha256": "8e48150adca1ca1e17b5f0a6c5d0378fff70f552b4e1003f13c9fb406e453511",
+      "size": 12442304,
+      "present": true,
+      "verified_against_bytes": true
+    },
+    {
+      "role": "rlib",
+      "path": "court/frc4/fix/candidate/libopenssl_rs.rlib",
+      "sha256": "3051c0f6dc1dee3f9e3fd5161f5adc1f07f844874e15be1376d9945261a77ca3",
+      "size": 184211648,
+      "present": true,
+      "verified_against_bytes": true
+    }
+  ],
+  "build_id": {
+    "value": "9102166a617bb2aa89b714dae9e0df84e19a6d57",
+    "present_in": [
+      "unstripped",
+      "detached_dwarf",
+      "stripped"
+    ],
+    "verified_by": "readelf -n on each of the three files"
+  },
+  "executable_sections": {
+    "hashed_in": [
+      "unstripped",
+      "stripped"
+    ],
+    "identical_between_those_forms": true,
+    "sections": [
+      {
+        "name": ".init",
+        "size": 23,
+        "sha256": "9c5fcf1af9eddaf7655d7bdc07bfcd78e998051d581ba78c1995d7c0b7552887"
+      },
+      {
+        "name": ".plt",
+        "size": 160,
+        "sha256": "fd6daefe3d07ee4d505ec000bbe565815b44781b6ad3769992836e0d6bd71466"
+      },
+      {
+        "name": ".plt.got",
+        "size": 88,
+        "sha256": "f35e63f5e02e7df6fd78914eb8e90a21f09b19fc15d75342d196e16e83ad16ee"
+      },
+      {
+        "name": ".text",
+        "size": 5316958,
+        "sha256": "172d1254f8085e743cca582de7cbd50e723a8521eef34e1ad65ef75d7f5ca155"
+      },
+      {
+        "name": ".fini",
+        "size": 9,
+        "sha256": "66e6f54550612182b4ad78f30b140dd08318b968db3878de2db65fef87dc04d7"
+      }
+    ],
+    "detached_dwarf_note": "The --only-keep-debug file carries the executable sections as NOBITS, so it has no executable content to hash; its build-id is still the same value. This is not a missing measurement of a content-bearing form."
+  },
+  "reproduction": {
+    "result": "IDENTICAL",
+    "detail": "Two builds from different target directories produced the same archive (a59567ce), unstripped DSO (01d1e4ba), detached DWARF (c124dcd5), stripped DSO (8e48150a) and build-id (9102166a).",
+    "builds": [
+      {
+        "name": "fix",
+        "target": "court/frc4/fix-target",
+        "manifest_root": "41bcdf6087e7f9ee65604e57075a5592c1914570c5d6e3c594adacb651c1446e",
+        "sampled_cgroup_memory_current_max_bytes": 3099021312
+      },
+      {
+        "name": "fresh",
+        "target": "court/frc4/fresh-target",
+        "manifest_root": "e883806010c87d66604cea7067ebc2bfb17718d35850b2b87bf39472faf5a333",
+        "sampled_cgroup_memory_current_max_bytes": 3952009216
+      }
+    ],
+    "peak_note": "The commit message says 'peak 3.95 GiB at the 4 GiB cap'. The fresh build's sampled max is 3,952,009,216 B, which is 3.95 GB (decimal) but 3.68 GiB; the unit in the commit message is incorrect. No cgroup memory.peak was retained for these builds, so only the sampled memory.current maximum is recorded.",
+    "canonical_606b63c3": "untouched; the build scripts wrote only to court/frc4/fix* and court/frc4/fresh*"
+  },
+  "measurements": {
+    "deployment_ctgrind": {
+      "evidence": "court/frc4/fix/ctgrind/attribution.json (DWARF subject: court/frc4/fix/candidate/libcrypto.so.3.debug, i.e. c124dcd5)",
+      "subject": "the post-fix deployment DSO (stripped 8e48150a, unstripped 01d1e4ba, DWARF c124dcd5)",
+      "counts": {
+        "P1-sign-tainted-d": {
+          "contexts": 7,
+          "errors": 42,
+          "kinds": [
+            "UninitCondition"
+          ]
+        },
+        "P1b-sign-with-setup": {
+          "contexts": 9,
+          "errors": 9,
+          "kinds": [
+            "UninitCondition"
+          ]
+        },
+        "P2-ex-tainted-kinv": {
+          "contexts": 2,
+          "errors": 12,
+          "kinds": [
+            "UninitCondition"
+          ]
+        },
+        "P2b-ex-tainted-kinv-and-d": {
+          "contexts": 3,
+          "errors": 18,
+          "kinds": [
+            "UninitCondition"
+          ]
+        },
+        "P3-tainted-digest": {
+          "contexts": 15,
+          "errors": 90,
+          "kinds": [
+            "UninitCondition",
+            "UninitValue"
+          ]
+        },
+        "qualification-probe": {
+          "contexts": 5,
+          "errors": 8,
+          "kinds": [
+            "UninitCondition"
+          ]
+        },
+        "control-positive-cmpnaive": {
+          "contexts": 1,
+          "errors": 4096,
+          "kinds": [
+            "UninitCondition"
+          ]
+        },
+        "control-negative-cmpcmp": {
+          "contexts": 0,
+          "errors": 0,
+          "note": "empty <errorcounts> in court/frc4/fix/ctgrind/raw/cmpcmp.xml; the must-not-fire control produced no error"
+        }
+      },
+      "note": "contexts is the number of attribution entries; errors is the sum of the per-case counts. These match the commit message (7/42, 2/12, 3/18, 15/90)."
+    },
+    "keyclass": {
+      "before": {
+        "subject": "stripped deployment DSO 606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348",
+        "evidence": "evidence/frc3/dso/KEYCLASS.md",
+        "experiments": {
+          "limb2": {
+            "dudect_fires": 5,
+            "direction_positive_negative": "20/0",
+            "stouffer_z_winsor": 31.4,
+            "median_winsor75_t": 6.98,
+            "median_winsor75_diff_tsc": 1.265
+          },
+          "len": {
+            "dudect_fires": 6,
+            "direction_positive_negative": "16/4",
+            "stouffer_z_winsor": 22.2,
+            "median_winsor75_t": 3.02,
+            "median_winsor75_diff_tsc": 0.495
+          },
+          "wt": {
+            "dudect_fires": 0,
+            "direction_positive_negative": "11/9",
+            "stouffer_z_winsor": -0.4,
+            "median_winsor75_t": 0.07,
+            "median_winsor75_diff_tsc": 0.008
+          },
+          "objctl": {
+            "dudect_fires": 1,
+            "note": "one whole-run transient with identical key values in both classes; excluded, Z is approximately 0",
+            "direction_positive_negative": "12/8",
+            "stouffer_z_winsor": -23.0,
+            "median_winsor75_t": 0.33,
+            "median_winsor75_diff_tsc": 0.055
+          },
+          "negctl": {
+            "dudect_fires": 0,
+            "direction_positive_negative": "7/13",
+            "stouffer_z_winsor": -1.6,
+            "median_winsor75_t": -0.36,
+            "median_winsor75_diff_tsc": -0.041
+          }
+        }
+      },
+      "after": {
+        "subject": "post-fix candidate (stripped 8e48150a)",
+        "evidence": "court/frc4/fix/keyclass/logs/keyclass_headline.json",
+        "experiments": {
+          "limb2": {
+            "dudect_fires": 0,
+            "direction_positive_negative": "8/12",
+            "stouffer_z_winsor": -1.3858518236972632,
+            "median_winsor75_t": -0.35195848956479203,
+            "median_winsor75_diff_tsc": -0.05725676628583187
+          },
+          "len": {
+            "dudect_fires": 0,
+            "direction_positive_negative": "11/9",
+            "stouffer_z_winsor": -0.1308902101384562,
+            "median_winsor75_t": 0.04383450064308635,
+            "median_winsor75_diff_tsc": 0.007219580816808957
+          },
+          "negctl": {
+            "dudect_fires": 0,
+            "direction_positive_negative": "9/11",
+            "stouffer_z_winsor": 0.3101052815287712,
+            "median_winsor75_t": -0.10386355019034169,
+            "median_winsor75_diff_tsc": -0.01687957232888948
+          }
+        },
+        "calibration": {
+          "cmpcmp": {
+            "raw_t": [
+              0.34294819613459376,
+              0.16714447806651098,
+              -0.42148310859274135
+            ],
+            "states": [
+              1,
+              1,
+              1
+            ],
+            "expected": "must not fire"
+          },
+          "cmpnaive": {
+            "raw_t": [
+              -1006.6237830731238,
+              -969.2928225072311,
+              -1243.959739816144
+            ],
+            "states": [
+              0,
+              0,
+              0
+            ],
+            "expected": "must fire"
+          }
+        }
+      },
+      "note": "The before and after statistics are computed on two different artifacts. They are not a before/after of one binary; the after artifact is the post-fix candidate this receipt binds."
+    }
+  },
+  "test_seam_scan": {
+    "patterns": "deterministic_test_source|ArmedStream|arm_forced_nonce_zero|take_forced_nonce_zero|typed_draw_count|typed_nonce_count|CTGRIND|VALGRIND_MAKE_MEM_DEFINED|ctgrind|forced_nonce|forced_redraw|openssl_rs_test_seam",
+    "results": {
+      "evidence/frc3/dso/lib/libcrypto.so.3 (606b63c3)": {
+        "strings": 0,
+        "nm": 0,
+        "raw_bytes": 0
+      },
+      "court/frc4/fix/lib/libcrypto.so.3 (8e48150a)": {
+        "strings": 0,
+        "nm": 0,
+        "raw_bytes": 0
+      }
+    },
+    "post_change_absence": "NOT_RUN: both binaries predate the #[cfg(test)] thread-binding guard change; a rebuilt debug=2 DSO containing it does not exist. Gate: evidence/frc4/CANONICAL-BUILD.md section 6 seam scan at the candidate that includes the change."
+  },
+  "not_determined": [
+    "The build logs' root e6055724 was not reproduced by either stored manifest and is recorded as an unresolved discrepancy, not as a verified value.",
+    "The commit message's callgrind instruction counts were not re-verified: the retained corpus has no annotate text for the final run (only .data files), so they are not restated here.",
+    "No exploitability was shown for any measured channel; none is claimed.",
+    "The detached DWARF's executable sections are NOBITS, so section-content hashes apply only to the unstripped and stripped forms."
+  ]
+}

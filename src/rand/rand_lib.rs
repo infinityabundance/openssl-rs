@@ -931,6 +931,8 @@ pub extern "C" fn RAND_status() -> c_int {
 #[cfg(test)]
 pub(crate) mod deterministic_test_source {
     use core::cell::Cell;
+    use core::marker::PhantomData;
+    use std::rc::Rc;
 
     std::thread_local! {
         static STREAM: Cell<Option<u64>> = const { Cell::new(None) };
@@ -954,7 +956,10 @@ pub(crate) mod deterministic_test_source {
     #[must_use = "bind the guard for the armed scope; dropping it immediately restores the DRBG path"]
     pub(crate) fn arm(seed: u64) -> ArmedStream {
         let previous = STREAM.with(|s| s.replace(Some(seed | 1)));
-        ArmedStream { previous }
+        ArmedStream {
+            previous,
+            _thread_bound: PhantomData,
+        }
     }
 
     /// Fills `buf` from the armed stream, answering `false` when the thread is not armed.
@@ -986,9 +991,36 @@ pub(crate) mod deterministic_test_source {
     }
 
     /// Restores the stream state that was current when the guard was created.
+    ///
+    /// The guard is bound to the thread that armed the stream. Its `Drop` restores a
+    /// thread-local, so moving it to another thread and dropping it there would disarm
+    /// that thread (which was never armed) and leave the arming thread armed. The
+    /// zero-sized `PhantomData<Rc<()>>` removes `Send` and `Sync` by construction, so
+    /// there is no runtime field that could be omitted and let the guard migrate.
+    ///
+    /// The executable control is `tests::the_guard_is_neither_send_nor_sync`, whose
+    /// ambiguity assertion is compiled by `cargo test --lib` and fails to compile if the
+    /// type regains either auto trait. The `compile_fail` snippets below follow this
+    /// repository's existing compile-fail mechanism (`src/context/dispatch.rs`), but they
+    /// are **documentation, not a control** here: this module is `#[cfg(test)]` and
+    /// `pub(crate)`, so rustdoc does not document it in the library a doctest is compiled
+    /// against and an external doctest cannot name the type; the repository's CI runs
+    /// `cargo test --lib`, not `cargo test --doc`.
+    ///
+    /// ```compile_fail
+    /// fn assert_send<T: Send>() {}
+    /// assert_send::<openssl_rs::rand::rand_lib::deterministic_test_source::ArmedStream>();
+    /// ```
+    ///
+    /// ```compile_fail
+    /// fn assert_sync<T: Sync>() {}
+    /// assert_sync::<openssl_rs::rand::rand_lib::deterministic_test_source::ArmedStream>();
+    /// ```
     #[must_use = "dropping the guard restores the previous stream state"]
     pub(crate) struct ArmedStream {
         previous: Option<u64>,
+        /// Keeps the guard on the thread whose thread-local `Drop` restores.
+        _thread_bound: PhantomData<Rc<()>>,
     }
 
     impl Drop for ArmedStream {
@@ -999,7 +1031,33 @@ pub(crate) mod deterministic_test_source {
 
     #[cfg(test)]
     mod tests {
-        use super::{arm, fill, STREAM};
+        use super::{arm, fill, ArmedStream, STREAM};
+
+        // --- compile-time negative controls -----------------------------------------
+        // The guard's thread binding is an auto-trait property. These assertions fail to
+        // compile if `ArmedStream` regains `Send` or `Sync`: only one of the two `A` impls
+        // applies while the type is negative, so `_` is inferred; a positive impl makes both
+        // apply and the type parameter ambiguous. Unlike the `compile_fail` doctests on the
+        // type, this is compiled by `cargo test --lib`, which is the gate CI runs.
+        trait AmbiguousIfSend<A> {}
+        impl<T: ?Sized> AmbiguousIfSend<()> for T {}
+        impl<T: ?Sized + Send> AmbiguousIfSend<u8> for T {}
+
+        trait AmbiguousIfSync<A> {}
+        impl<T: ?Sized> AmbiguousIfSync<()> for T {}
+        impl<T: ?Sized + Sync> AmbiguousIfSync<u8> for T {}
+
+        fn assert_not_send<T: ?Sized + AmbiguousIfSend<A>, A>() {}
+        fn assert_not_sync<T: ?Sized + AmbiguousIfSync<A>, A>() {}
+
+        /// Compile-time control: the body has no runtime assertion, because the check is
+        /// the build itself. If the guard becomes `Send` or `Sync`, these calls no longer
+        /// infer `A` and `cargo test --lib` fails to compile.
+        #[test]
+        fn the_guard_is_neither_send_nor_sync() {
+            assert_not_send::<ArmedStream, _>();
+            assert_not_sync::<ArmedStream, _>();
+        }
 
         /// An inner guard must restore the outer arming state instead of disarming it.
         #[test]
@@ -1029,6 +1087,53 @@ pub(crate) mod deterministic_test_source {
                 !fill(&mut byte),
                 "the outermost guard restores the DRBG path"
             );
+        }
+
+        /// A guard dropped while unwinding restores the state that was current when it
+        /// was created, not the unarmed (DRBG) state.
+        #[allow(clippy::panic)] // the test deliberately unwinds to exercise the guard's drop
+        #[test]
+        fn unwinding_restores_the_previous_stream_state() {
+            let mut byte = [0u8; 1];
+            let outer = arm(0x1111_2222_3333_4444);
+            assert!(fill(&mut byte), "the outer arm is active");
+            let outer_state = STREAM.with(|s| s.get());
+
+            let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let _inner = arm(0x5555_6666_7777_8888);
+                assert!(fill(&mut byte), "the inner arm is active");
+                std::panic::panic_any("unwind through the armed guard");
+            }));
+            assert!(outcome.is_err(), "the closure must have panicked");
+            assert_eq!(
+                STREAM.with(|s| s.get()),
+                outer_state,
+                "the inner guard's drop restores the outer state during unwinding"
+            );
+            assert!(fill(&mut byte), "the outer arm is still active");
+
+            drop(outer);
+            assert!(
+                !fill(&mut byte),
+                "the outermost guard restores the DRBG path"
+            );
+        }
+
+        /// Arming is thread-local: a new thread starts unarmed and arming this thread
+        /// does not arm it. The guard is not `Send`, so it cannot be moved there.
+        #[test]
+        fn arming_one_thread_does_not_arm_another() {
+            let mut byte = [0u8; 1];
+            let _guard = arm(0x0bad_c0de_1234_5678);
+            assert!(fill(&mut byte), "the arming thread is armed");
+
+            let joined = std::thread::spawn(|| fill(&mut [0u8; 1])).join();
+            assert!(joined.is_ok(), "the probe thread panicked");
+            assert!(
+                !joined.unwrap_or(true),
+                "a new thread starts with its own unarmed stream"
+            );
+            assert!(fill(&mut byte), "the arming thread remains armed");
         }
     }
 }

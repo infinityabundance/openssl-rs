@@ -366,6 +366,10 @@ dudect max \|t\| 23.03 at 60,000 measurements) is yet another artifact; it is
 consistent with the public digest channel seen here, but it is not the same
 subject as `606b63c3…` either.
 
+**Superseded subject (evidence only):** commit `88d4a765`'s subject calls that
+message-taint result a "leak on the shipped ECDSA sign path"; it is the public
+digest channel only. See `evidence/frc3/SUPERSEDE-88d4a765.md`.
+
 ---
 
 ## 8. Undetermined / not established

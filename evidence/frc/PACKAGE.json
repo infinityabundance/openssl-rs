@@ -17,7 +17,7 @@
  "files": [
   {
    "path": "docs/FRC-TODO.md",
-   "sha256": "88db9b196d776cf51b15b972f820a44d09be460a4f9408097227e1b44ed0b709"
+   "sha256": "560765091ff6ff6f029ae06f29d97fe061db2bbba5210df5046758996447a0a2"
   },
   {
    "path": "evidence/frc/FRONTIER-GAPS.json",
@@ -89,7 +89,7 @@
   },
   {
    "path": "evidence/frc3/RECEIPT.md",
-   "sha256": "ee991dff8e30e0d69829c234d8f6d3e2f73541a5bbfdf8a398199c3f59d9fe01"
+   "sha256": "541b24cc1c931a40536f729c0be8af4fa8805055dd7536712f81d2b52cff1238"
   },
   {
    "path": "evidence/frc3/REVIEW-declass.md",
@@ -110,6 +110,10 @@
   {
    "path": "evidence/frc3/REVIEW-typednonce.md",
    "sha256": "786d49b96f34c342516ca1650d2a0fafa9cde17529eff0c07553727a85419713"
+  },
+  {
+   "path": "evidence/frc3/SUPERSEDE-88d4a765.md",
+   "sha256": "ffa3b327e9e86921054aaf4c62a60b9274ba40225b57b2749cb35cff88369333"
   },
   {
    "path": "evidence/frc3/TIMING.json",
@@ -197,7 +201,7 @@
   },
   {
    "path": "evidence/frc3/dso/REPORT.md",
-   "sha256": "4a65092f3a791a4b57fc5d2e808b7011780311d3c49d1e48561204dc0e65f1ff"
+   "sha256": "0cfc775592fba139f3416bf025ebe976357cfcc82ec2da87caf408e3fc574494"
   },
   {
    "path": "evidence/frc3/dso/RETENTION.md",
@@ -2388,6 +2392,14 @@
    "sha256": "1af491c38fada4023918cfd1be467fa698defcb59d67379cba741ad017151e96"
   },
   {
+   "path": "evidence/frc4/CANDIDATE-8e48150a.json",
+   "sha256": "63c1656dcfc762e0fae94fd064cc6df35bb336c14adbde3f60a8bb789bf23367"
+  },
+  {
+   "path": "evidence/frc4/CANDIDATE-8e48150a.md",
+   "sha256": "2d6cecef78ae139709ff4a40629178817363260dd21a3bbf089f3cc06304f399"
+  },
+  {
    "path": "evidence/frc4/CANONICAL-BUILD.md",
    "sha256": "f0cd226df93e1b2b3226081fb8a6e4c359194ca51968f5abc9218865548fcc8f"
   },
@@ -2440,6 +2452,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 606,
- "root": "5a5883d74506e98becf5efc64a2facd5682fba352a87556ab381eaf59c20eaa0"
+ "file_count": 609,
+ "root": "2c8437152f5800bf6aa15606f7f182f203641c5fdcfc9d76f8b7e2f6e531c30f"
 }

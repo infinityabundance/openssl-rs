@@ -336,6 +336,13 @@ message, and dudect detects a statistically significant timing difference
 (`max |t| = 23.03`). This contradicts the relational property FRC-3 exists to
 establish, so FRC-3 remains **PARTIAL**, not DONE.
 
+> **Superseded subject (evidence only, 2026-11-29):** the commit subject of
+> `88d4a765` ("ctgrind and dudect both detect a leak on the shipped ECDSA sign
+> path") overstates this result: only the **public message digest** was tainted.
+> The measurement, the counts and the verdict above are unchanged. See
+> `evidence/frc3/SUPERSEDE-88d4a765.md` for the correction and for the evidence
+> that later established secret dependence.
+
 **Not established, and named:** the strongest claim available is “a leak was
 detected by ctgrind and dudect under the stated model” — it is **not** a claim
 about the nonce k or the private key d (neither was tainted), and it is **not**
