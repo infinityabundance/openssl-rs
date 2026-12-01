@@ -12,8 +12,9 @@ category numbers.
 
 ## 1. Scope and inventory
 
-The graph covers the three native post-quantum families and their provider
-integration:
+The graph covers the three native post-quantum families, their provider
+integration, and (additively, from 2026-12-01) the classical primitives and TLS
+hybrid groups the repository implements:
 
 | Family | Source module | Provider integration |
 |--------|---------------|----------------------|
@@ -43,6 +44,19 @@ Campaign A method. Confirmed anchors:
   `arith.rs`; ML-DSA uses `q = 8380417` (`src/ml_dsa/mod.rs`) and `ntt.rs`.
   SLH-DSA has no NTT or modulus.
 
+### 1.1 Classical and hybrid surface (added 2026-12-01)
+
+Inventory used `git ls-files` + `grep -c` only, matching the Campaign A method.
+
+| Surface | Evidence paths |
+|---------|----------------|
+| AES / AES-GCM | `src/aes.rs`, `src/aes/reference.rs`, `src/aes/portable.rs`, `src/modes/gcm.rs`, `src/provider/cipher_gcm.rs`, `src/evp/e_aes.rs` |
+| X25519 / ECDHE | `src/ec/curve25519.rs`, `src/ec/ecdh_ossl.rs`, `src/provider/ecx_exch.rs`, `src/provider/ecdh_exch.rs`, `src/ssl/t1_lib.rs` |
+| ECDSA (P-256) | `src/ec/p256.rs`, `src/ec/ecdsa.rs`, `src/ec/ecdsa_ossl.rs`, `src/provider/ecdsa_sig.rs` |
+| RSA | `src/rsa/sign.rs`, `src/rsa/pss.rs`, `src/rsa/ossl.rs`, `src/rsa/gen.rs`, `src/rsa/schemes.rs`, `src/provider/rsa_sig.rs`, `src/provider/rsa_enc.rs`, `src/bn/rsa_fips186_4.rs` |
+| SHA-2 | `src/digest/sha2.rs` (reuses the existing `HASH_COLLISION` node) |
+| Hybrid groups | `src/provider/mlx_kem.rs`, `src/provider/kem.rs`, `src/provider/keymgmt.rs`, `src/provider/capabilities.rs`, `src/ssl/t1_lib.rs`, `src/ec/p256.rs`, `src/ec/p384.rs`, `src/ec/curve448.rs` |
+
 ---
 
 ## 2. Schema
@@ -52,10 +66,16 @@ Campaign A method. Confirmed anchors:
 - `schema_version`, `generated_utc`, `description`, `edge_semantics` — metadata.
 - `sources[]` — Campaign A source ids (`id`, `campaign_index`, `url`,
   `campaign_status`). `campaign_index` is the 0-based index into
-  `docs/CAMPAIGN-A/sources.json` `sources[]`.
+  `docs/CAMPAIGN-A/sources.json` `sources[]`. The classical/hybrid increment also
+  declares local standard anchors (`STD-FIPS197`, `STD-SP800-38D`,
+  `STD-FIPS186-5`, `STD-RFC7748`, `STD-RFC8017`) with `campaign_status:
+  "UNVERIFIED"` and no `campaign_index`; they are `standard_ref` anchors, not
+  Campaign A retreivals. `CA-RFC9954` and `CA-RFC10024` are Campaign A indices 11
+  and 12.
 - `assumptions[]` — nodes:
   - `id` (stable UPPER_SNAKE),
-  - `kind` (one of the enumerated assumption kinds),
+  - `kind` (one of the enumerated assumption kinds; the classical/hybrid
+    increment adds `EC_DH` and `AEAD_INTEGRITY` to the enum in `validate.py`),
   - `statement` (one sentence, no numeric security),
   - `scope`,
   - `health_state` (see §3),
@@ -66,6 +86,9 @@ Campaign A method. Confirmed anchors:
 - `mechanisms[]` — one entry per parameter set:
   - `id`, `family`, `parameter_set`, `standard_ref` (source id), `evidence_refs`,
   - `properties[]`, each with `name`, `assumptions[]`, `reduction_ref`, `status`.
+    `reduction_ref` may be a source id, an obligation id, a repo-relative path
+    that resolves under the repository root, or the literal `UNVERIFIED`.
+    Hybrid properties may also carry a string `surviving_component_model` note.
 - `obligations[]` — `id`, `mechanisms[]`, `state`, `evidence_refs`.
 - `consumers[]` — `id`, `families_exposed[]`, `evidence_refs`, `non_claims`.
 
@@ -123,6 +146,76 @@ SLH-DSA.
 
 ---
 
+## 4.1 Classical and hybrid extension (added 2026-12-01)
+
+The graph was extended **additively** to the classical primitives the repository
+implements and to the TLS hybrid groups it exposes. No existing node, edge or
+consumer entry was removed.
+
+### New assumptions
+
+| id | kind | health_state | grounding |
+|----|------|--------------|-----------|
+| `EC_DLOG` | `EC_DLOG` | `ESTABLISHED` | `src/ec/curve25519.rs`, `curve448.rs`, `p256.rs`, `p384.rs`, `ecdh_ossl.rs`, `ecdsa_ossl.rs` |
+| `EC_DH_CDH` | `EC_DH` | `ESTABLISHED` | ECDHE/exchange paths; reduces to `EC_DLOG` |
+| `AES_PRP` | `PRP` | `ESTABLISHED` | `src/aes*`, `src/modes/gcm.rs`; standard anchor `STD-FIPS197` |
+| `AES_GCM_INTEGRITY` | `AEAD_INTEGRITY` | `ESTABLISHED` | `src/modes/gcm.rs`, `src/provider/cipher_gcm.rs`; requires `AES_PRP` |
+| `RSA_INVERSION` | `RSA_INVERSION` | `ESTABLISHED` | `src/rsa/*`, `src/bn/rsa_fips186_4.rs` |
+| `RSA_FACTORING` | `FACTORING` | `ESTABLISHED` | `src/rsa/gen.rs`, `src/rsa/check.rs` |
+
+`HASH_COLLISION` was **reused**, not duplicated: its scope now also names the
+SHA-2 digests used by ECDSA/RSA, and `src/digest/sha2.rs` was added to its
+evidence. No new hash node was created.
+
+### New edges
+
+- `EC_DH_CDH → EC_DLOG` (`REDUCES_TO`)
+- `RSA_INVERSION → RSA_FACTORING` (`REDUCES_TO`)
+- `AES_GCM_INTEGRITY → AES_PRP` (`REQUIRES`)
+
+### New mechanisms
+
+- `AES_128_GCM`, `AES_256_GCM` (family `AES-GCM`; properties
+  `CONFIDENTIALITY` and `AUTHENTICATED_ENCRYPTION`).
+- `X25519`, `P256_ECDH` (family `ECDH`; property `KEY_AGREEMENT`).
+- `P256_ECDSA` (family `ECDSA`; property `SIGNATURE_UNFORGEABILITY`).
+- `RSA_2048`, `RSA_3072` (family `RSA`; `SIGNATURE_UNFORGEABILITY` and
+  `CONFIDENTIALITY`).
+- `X25519MLKEM768`, `X448MLKEM1024`, `SecP256r1MLKEM768`,
+  `SecP384r1MLKEM1024` (family `HYBRID-KEM`; property `HYBRID_KEX_SECURITY`).
+
+Every new property has `status: UNVERIFIED` and `reduction_ref: UNVERIFIED`
+(the hybrids cite `CA-RFC10024`), because no reduction was re-derived in this
+increment.
+
+### Hybrid surviving-component model
+
+Each hybrid `HYBRID_KEX_SECURITY` property cites **both** `EC_DH_CDH` and
+`MLKEM_INDCCA_REDUCTION`. Per RFC 9954 / RFC 10024, the TLS 1.3 hybrid shared
+secret concatenates the classical and ML-KEM shared secrets before the key
+schedule, so the construction **survives if at least one component survives**
+(the OR / surviving-component model), subject to the combiner and transcript
+binding being sound. This OR model is recorded in each property's
+`surviving_component_model` note but is **UNVERIFIED**: the security proof was
+not retrieved or re-checked. Impact propagation is deliberately *conservative*
+and flags a hybrid when **either** component is weakened, which is stricter than
+the OR security claim.
+
+### New obligations
+
+`AES_GCM_IV_UNIQUENESS` (`OPEN`), and `ECDH_PUBLIC_KEY_VALIDATION`,
+`RSA_PADDING_CHECKS`, `SHA2_PRIMITIVE_BINDING`, `HYBRID_COMBINER_BINDING` (all
+`UNVERIFIED`).
+
+### Consumer exposure
+
+`NGINX`, `HAPROXY` and `REDIS` now list `HYBRID-KEM` alongside `ML-KEM`, because
+the atlas records a negotiated `X25519MLKEM768` group. No classical-only
+per-connection negotiation was recorded, so no consumer lists `AES-GCM`,
+`ECDH`, `ECDSA` or `RSA`.
+
+---
+
 ## 5. Impact propagation
 
 `impact.py --assumption ID` computes impact in four deterministic steps:
@@ -173,6 +266,21 @@ because no PQC negotiation was observed for them.
 - **Hash/signature assumptions** (`HASH_COLLISION`, `HASH_PREIMAGE`,
   `HASH_SECOND_PREIMAGE`, `PRF`, `ROM`, `QROM`) are `ESTABLISHED` as standard
   modelling assumptions, not as properties proven about the concrete code.
+- **Classical standard anchors are `UNVERIFIED`.** `STD-FIPS197`,
+  `STD-SP800-38D`, `STD-FIPS186-5`, `STD-RFC7748` and `STD-RFC8017` are declared
+  locally as `standard_ref` anchors; they were **not** retrieved in Campaign A
+  (only `CA-RFC9954` and `CA-RFC10024` were). Their existence/status is not
+  verified here.
+- **Every classical and hybrid property `reduction_ref` is `UNVERIFIED`** (the
+  hybrids cite `CA-RFC10024` as a specification, not as a verified proof). No
+  reduction was re-derived in this increment.
+- **Hybrid surviving-component (OR) model is stated, not verified.**
+  `HYBRID_COMBINER_BINDING` is `UNVERIFIED`; no security proof for the
+  concatenation combiner was retrieved or checked.
+- **Classical implementations were not audited here.** AES, EC, RSA and SHA-2
+  correctness and side-channel behaviour were not reviewed; that corresponds to
+  `AES_GCM_IV_UNIQUENESS` (`OPEN`), `ECDH_PUBLIC_KEY_VALIDATION`,
+  `RSA_PADDING_CHECKS` and `SHA2_PRIMITIVE_BINDING` (`UNVERIFIED`).
 
 This increment does **not** graduate any mechanism to `SAFETY_DISCHARGED` or
 `SAFE_COMPATIBLE`. AGENTS.md §7's dependency-closure rule still applies in full.
@@ -205,11 +313,18 @@ None of those files were edited in this increment.
 
 ```sh
 python3 docs/CAMPAIGN-B/validate.py docs/CAMPAIGN-B/assumptions.json
+python3 docs/CAMPAIGN-B/validate.py --repo-root . /path/to/copy.json
 python3 docs/CAMPAIGN-B/impact.py --assumption MODULE_LWE
+python3 docs/CAMPAIGN-B/impact.py --assumption EC_DLOG
 python3 docs/CAMPAIGN-B/impact.py --all
 ```
 
-Captured artefacts: `validate.log`, `impact-MODULE_LWE.log`, and
-`validate-negative.log` (negative control with an injected dangling ref and a
-numeric `security_level`; the validator exits nonzero and both violations are
-reported).
+`validate.py` computes its repository root from the **script's own location**
+(`docs/CAMPAIGN-B/validate.py` -> two directories up) by default; `--repo-root`
+overrides it. Validating a copy of the graph elsewhere therefore no longer
+spuriously flags repo-relative references.
+
+Captured artefacts: `validate.log`, `impact-MODULE_LWE.log`,
+`impact-EC_DLOG.log`, `impact-all.log`, and `validate-negative.log` (negative
+control with an injected dangling ref and a numeric `security_level`; the
+validator exits nonzero and both violations are reported).

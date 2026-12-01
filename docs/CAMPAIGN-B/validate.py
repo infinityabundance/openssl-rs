@@ -12,13 +12,23 @@ Checks:
   * any numeric field named probability, bits, confidence, security_level or
     bit_security, at any nesting depth.
 
+Repo-relative references (evidence_refs and reduction_ref) are resolved against
+an explicit repository root. The default is derived from *this script's* own
+location (docs/CAMPAIGN-B/validate.py -> two directories up), so the behaviour
+no longer depends on where the graph file itself lives.
+
 Usage:
     python3 docs/CAMPAIGN-B/validate.py docs/CAMPAIGN-B/assumptions.json
+    python3 docs/CAMPAIGN-B/validate.py --repo-root /path/to/repo graph.json
 """
 
+import argparse
 import json
 import sys
 from pathlib import Path
+
+# docs/CAMPAIGN-B/validate.py -> repository root (independent of the graph path).
+DEFAULT_REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
 HEALTH_STATES = {
     "ESTABLISHED", "ACTIVE_DEVELOPMENT", "ASYMPTOTIC_WEAKENING",
@@ -27,9 +37,9 @@ HEALTH_STATES = {
 }
 
 ASSUMPTION_KINDS = {
-    "FACTORING", "RSA_INVERSION", "FF_DLOG", "EC_DLOG", "LWE", "RING_LWE",
+    "FACTORING", "RSA_INVERSION", "FF_DLOG", "EC_DLOG", "EC_DH", "LWE", "RING_LWE",
     "MODULE_LWE", "SIS", "MODULE_SIS", "CODE_DECODING", "HASH_PREIMAGE",
-    "HASH_SECOND_PREIMAGE", "HASH_COLLISION", "PRF", "PRP", "ROM", "QROM",
+    "HASH_SECOND_PREIMAGE", "HASH_COLLISION", "PRF", "PRP", "AEAD_INTEGRITY", "ROM", "QROM",
     "ENTROPY", "SECURITY_REDUCTION", "IMPLEMENTATION",
 }
 
@@ -52,10 +62,10 @@ REQUIRED_FIELDS = {
 
 
 class Checker:
-    def __init__(self, graph_path):
+    def __init__(self, graph_path, repo_root):
         self.graph_path = Path(graph_path).resolve()
-        # docs/CAMPAIGN-B/assumptions.json -> repository root
-        self.repo_root = self.graph_path.parent.parent.parent
+        # Repo-relative refs resolve against an explicit root, never the graph path.
+        self.repo_root = Path(repo_root).resolve()
         self.violations = []
         self.ids = {}
         self.assumption_ids = set()
@@ -208,9 +218,11 @@ class Checker:
                         self.fail("%s: dangling assumption ref %r" % (pwhere, ref))
                 reduction_ref = prop.get("reduction_ref")
                 if reduction_ref != "UNVERIFIED" and reduction_ref not in self.source_ids \
-                        and reduction_ref not in self.obligation_ids:
+                        and reduction_ref not in self.obligation_ids \
+                        and not self.is_path(reduction_ref):
                     self.fail("%s: dangling reduction_ref %r (must be source id, "
-                              "obligation id, or UNVERIFIED)" % (pwhere, reduction_ref))
+                              "obligation id, repo path, or UNVERIFIED)"
+                              % (pwhere, reduction_ref))
 
         for index, node in enumerate(graph.get("obligations", [])):
             where = "obligations[%d](%s)" % (index, node.get("id"))
@@ -258,10 +270,16 @@ class Checker:
 
 
 def main(argv):
-    if len(argv) != 2:
-        print("usage: python3 validate.py <assumptions.json>")
-        return 2
-    return Checker(argv[1]).run()
+    parser = argparse.ArgumentParser(
+        description="Validate the Campaign-B cryptographic assumption graph.")
+    parser.add_argument("graph", help="path to assumptions.json")
+    parser.add_argument(
+        "--repo-root",
+        default=str(DEFAULT_REPO_ROOT),
+        help="repository root for resolving repo-relative references "
+             "(default: this script's repository root, two directories up)")
+    args = parser.parse_args(argv[1:])
+    return Checker(args.graph, args.repo_root).run()
 
 
 if __name__ == "__main__":

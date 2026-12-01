@@ -46,6 +46,98 @@
         "docs/CAMPAIGN-B/impact.py"
       ],
       "state": "first increment validated (13 assumptions / 16 edges / 18 mechanisms / 24 properties / 8 obligations, 0 violations); impact MODULE_LWE reports 12 SLH-DSA mechanisms unaffected; negative control fires; all obligations OPEN or UNVERIFIED; no mechanism graduated"
+    },
+    "campaign_b_assumption_graph_extension": {
+      "documents": [
+        "docs/CAMPAIGN-B/assumptions.json",
+        "docs/CAMPAIGN-B/ASSUMPTION-GRAPH.md",
+        "docs/CAMPAIGN-B/validate.py",
+        "docs/CAMPAIGN-B/impact.py",
+        "docs/CAMPAIGN-B/validate.log"
+      ],
+      "written": "2026-12-01T23:40:00Z",
+      "supersedes": "campaign_b_assumption_graph (13 assumptions / 16 edges / 18 mechanisms / 24 properties / 8 obligations); that entry is retained as the first increment",
+      "counts": {
+        "assumptions": 19,
+        "assumption_edges": 19,
+        "mechanisms": 29,
+        "properties": 39,
+        "obligations": 13,
+        "consumers": 5,
+        "sources": 14
+      },
+      "state": "extended increment (classical + hybrid surface) independently re-adjudicated by a non-author: validate.py exits 0 with 0 violations and reproduces validate.log exactly; negative control (dangling evidence_ref plus numeric bits) exits 1 naming both violations; a clean copy under /tmp with --repo-root . exits 0, so the graph-location residual is fixed; every obligation remains OPEN or UNVERIFIED and no mechanism graduated",
+      "new_assumptions": [
+        "AES_PRP",
+        "AES_GCM_INTEGRITY",
+        "EC_DLOG",
+        "EC_DH_CDH",
+        "RSA_INVERSION",
+        "RSA_FACTORING"
+      ],
+      "new_mechanisms": [
+        "AES_128_GCM",
+        "AES_256_GCM",
+        "X25519",
+        "P256_ECDH",
+        "P256_ECDSA",
+        "RSA_2048",
+        "RSA_3072",
+        "X25519MLKEM768",
+        "X448MLKEM1024",
+        "SecP256r1MLKEM768",
+        "SecP384r1MLKEM1024"
+      ],
+      "hybrid_nodes": {
+        "mechanisms": [
+          "X25519MLKEM768",
+          "X448MLKEM1024",
+          "SecP256r1MLKEM768",
+          "SecP384r1MLKEM1024"
+        ],
+        "property": "HYBRID_KEX_SECURITY",
+        "assumptions": [
+          "EC_DH_CDH",
+          "MLKEM_INDCCA_REDUCTION"
+        ],
+        "surviving_component_model": "OR combiner recorded per node as stated, not verified; impact propagation still flags the hybrid when either component weakens, which is conservative and deliberate"
+      },
+      "new_obligations": [
+        "AES_GCM_IV_UNIQUENESS",
+        "ECDH_PUBLIC_KEY_VALIDATION",
+        "RSA_PADDING_CHECKS",
+        "SHA2_PRIMITIVE_BINDING",
+        "HYBRID_COMBINER_BINDING"
+      ],
+      "consumer_exposure": "NGINX, HAPROXY and REDIS expose ML-KEM and HYBRID-KEM per the committed atlas rows; OPENSSH and CURL expose no family in the inspected rows",
+      "graph_sha256": "796ad9e34c4d48a836997f3fae9f437bfd5119883bee7ba9e554c5759d7d1e10",
+      "validator_sha256": "bb820e42f118c6047fc0604aa995c65cde3869360126b982bbc89f05a06baa79",
+      "identity_note": "the extended graph is UNCOMMITTED in the working tree at this checkpoint: HEAD cef80ea7f still carries the first increment (13/16/18/24/8) while the working tree carries 19/19/29/39/13. All counts and controls are bound to graph_sha256, not to the commit; the orchestrator's commit preserves the bytes, and any later edit invalidates the adjudication and requires a re-run."
+    },
+    "campaign_e_incident_rehearsal": {
+      "path": "docs/CAMPAIGN-E/",
+      "documents": [
+        "docs/CAMPAIGN-E/incidents.json",
+        "docs/CAMPAIGN-E/rehearse.py",
+        "docs/CAMPAIGN-E/rehearsal.log",
+        "docs/CAMPAIGN-E/canary.log",
+        "docs/CAMPAIGN-E/RECEIPT.md"
+      ],
+      "written": "2026-12-01T23:40:00Z",
+      "source_commit": "cef80ea7f",
+      "state": "rehearsal demonstrated: 8 synthetic real-category events plus 1 canary over the Campaign-B graph; canary reports AFFECTED: 0 and enumerates 29 mechanisms / 13 obligations / 5 consumers / 19 assumptions unaffected; authored-vs-derived EVIDENCE_CROSSCHECK MATCH for all 9 events; output deterministic (byte-identical repeat); unknown incident id exits 2, bad trigger/obligation/scope exits 3; all reports SYNTHETIC and segregated from src/ and the build",
+      "obligations_state": "every Campaign-B obligation is still OPEN or UNVERIFIED: a routing rehearsal adds no evidence and closes nothing",
+      "needs_build_window": true,
+      "finding": "for a Module-LWE event the signature migration path is SLH-DSA (hash-based, diverse), but no mathematically diverse KEM is implemented: FrodoKEM/HQC are P1 and NOT admitted; hybrid KEMs survive by their recorded OR combiner only if the classical half survives",
+      "non_claims": "no real vulnerability or cryptanalysis asserted; no build/test/benchmark run; no mechanism graduated",
+      "inputs_sha256": {
+        "incidents.json": "8f1df99202c132ac48467fcedba017c6d68c854d0aabc05999d6f0daa7363220",
+        "rehearse.py": "3071b10ec8079c8c06148cad371ba3a9a1dd6cabdef86806cbad304dc72c66be",
+        "rehearsal.log": "9a55af3538f63bd76d010b43772399794ea2bbb309f64e5c3111a8cfaf0ea438",
+        "canary.log": "70c47660056a99abd10a4cdde8d487971e3f4890c3dc5230da10db5a7b9aa635"
+      },
+      "graph_sha256": "796ad9e34c4d48a836997f3fae9f437bfd5119883bee7ba9e554c5759d7d1e10",
+      "identity_note": "rehearsed against the working-tree graph digest above, not against a commit that contains it; re-run rehearse.py --all and regenerate both logs if the graph changes."
     }
   },
   "completed_claims": [
@@ -64,7 +156,9 @@
     "EC UNSAFE-FOOTPRINT CLOSED (2026-12-01, bounded unit): ec shipped unsafe_sites 1721 -> 1674 and shipped extern_c_fns 547 -> 545, both exactly at the recorded core-module bound (1674 / 545). The 47-site unsafe excess was re-derived per file and converted by mechanism: the asn1 PACKET read cursor is now a borrowed slice (get_1/get_sub/data/decode_der_length and the DER encode/decode helpers take &BigNum/&mut BigNum and are safe); smpl store_coordinate/store_coordinate_fixed/declassify_coordinate/declassify_coordinate_fixed are exclusive-borrow (&mut BigNum) entry points with the raw adoption removed; mont_field_data and set_group_special_reduction take references; p384/p521/fixed_base admits take a reference or Option<&EcGroup>; ec_method_field_is_plain takes &EcMethod; internal helpers in ecdsa_ossl/lib/mult/asn1/depr take references, and ec_curve_nid2curve and bn_num_bytes are fully safe; EC_ec_pre_comp_dup/_free dropped an unnecessary extern C ABI. No ABI change: everything touched is pub(crate)/private, and exported signatures, repr(C) layouts and SONAMEs are untouched. Library 2676 passed / 0 failed / 56 ignored; clippy -D warnings clean; fmt clean. Phase 18 HOSTILE-BOUNDARY-REGISTER pass and phase 20 RT-CUSTODIAN-RESIDUALS pass; CUSTODIAN-BOUNDARY-REGISTER still fails on RT-RECEIPT-CLOSURE and RT-SUBSTITUTION-WITNESS (FRF-chain / candidate-identity drift, unrelated to ec). hidden obligations: 0.",
     "Allocator-bridge ownership transitions adjudicated and fixed (2026-12-01, working tree on 28170f76d): the runtime layout witness previously fed the allocator routing, and the three allocator symbols resolved independently, so (a) a late layout rejection, (b) a partially resolvable triple, (c) a concurrent first-use race, and (d) a same-thread reentrant allocation could each release a block through a table that did not allocate it. Reproduced (b) end to end against the pre-fix build (free-only interposer -> invalid free, exit 134) and replaced the per-symbol caches with one all-or-nothing, monotone, layout-independent AllocatorRouting; err_state_ptr is shared only when the triple is SHARED. Evidence/safe-compatible/BRIDGE-OWNERSHIP-TRANSITIONS.md; probes under evidence/safe-compatible/tools/; gate fmt/clippy/2682 tests PASS. Uncommitted; orchestrator to commit.",
     "campaign-a-research-admission: docs/CAMPAIGN-A/01-RESEARCH-ADMISSION.md + sources.json recorded (2026-12-01). Primary paper PDF text BLOCKED (no-extractable-text); Lean/nanoda replay NOT_RUN; independent review NOT_RUN; standards checks mostly VERIFIED, ISO/IEC 18033-2 Amd 2 BLOCKED (cloudflare-403). No numeric security data is asserted.",
-    "campaign-b-assumption-graph-skeleton: docs/CAMPAIGN-B/{assumptions.json, ASSUMPTION-GRAPH.md, validate.py, impact.py} (2026-12-01). Independently re-verified at 13 assumptions / 16 edges / 18 mechanisms / 24 properties / 8 obligations, 0 violations; MODULE_LWE impact leaves 12 SLH-DSA mechanisms unaffected; negative control (dangling evidence_ref + numeric security_level) exits nonzero naming both. Every obligation OPEN or UNVERIFIED; no mechanism graduated."
+    "campaign-b-assumption-graph-skeleton: docs/CAMPAIGN-B/{assumptions.json, ASSUMPTION-GRAPH.md, validate.py, impact.py} (2026-12-01). Independently re-verified at 13 assumptions / 16 edges / 18 mechanisms / 24 properties / 8 obligations, 0 violations; MODULE_LWE impact leaves 12 SLH-DSA mechanisms unaffected; negative control (dangling evidence_ref + numeric security_level) exits nonzero naming both. Every obligation OPEN or UNVERIFIED; no mechanism graduated.",
+    "campaign-b-graph-extension: the Campaign-B graph extended to 19 assumptions / 19 edges / 29 mechanisms / 39 properties / 13 obligations over the classical and hybrid surface, independently re-adjudicated (validate.py exit 0, 0 violations, counts reproducing validate.log; negative control exits 1 naming a dangling evidence_ref and a numeric bits field; clean /tmp copy with --repo-root . exits 0). Hybrid nodes carry a stated-but-unverified OR surviving-component model. No obligation changed state and no mechanism graduated. Evidence: docs/CAMPAIGN-B/.",
+    "campaign-e-incident-rehearsal: a build-free, synthetic, segregated incident rehearsal over the Campaign-B graph, 8 real-category events plus 1 canary; canary AFFECTED: 0 with the full unaffected set enumerated; evidence cross-check MATCH; deterministic; Module-LWE events show SLH-DSA as the diverse signature path and no diverse KEM implemented. It demonstrates routing, not cryptanalysis, closes no obligation and is NOT_RUN for assurance pending a build window. Evidence: docs/CAMPAIGN-E/RECEIPT.md."
   ],
   "active_obligation": {
     "id": "CONSUMER-SAFE-COMPATIBLE-OPENSSH-CURL",

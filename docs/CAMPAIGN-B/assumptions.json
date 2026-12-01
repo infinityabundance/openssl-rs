@@ -10,7 +10,14 @@
     {"id": "CA-PEIKERT-X", "campaign_index": 5, "url": "https://x.com/ChrisPeikert/status/2127543051232907656", "campaign_status": "FETCHED"},
     {"id": "CA-FIPS203", "campaign_index": 6, "url": "https://csrc.nist.gov/pubs/fips/203/final", "campaign_status": "VERIFIED"},
     {"id": "CA-FIPS204", "campaign_index": 7, "url": "https://csrc.nist.gov/pubs/fips/204/final", "campaign_status": "VERIFIED"},
-    {"id": "CA-FIPS205", "campaign_index": 8, "url": "https://csrc.nist.gov/pubs/fips/205/final", "campaign_status": "VERIFIED"}
+    {"id": "CA-FIPS205", "campaign_index": 8, "url": "https://csrc.nist.gov/pubs/fips/205/final", "campaign_status": "VERIFIED"},
+    {"id": "CA-RFC9954", "campaign_index": 11, "url": "https://www.rfc-editor.org/info/rfc9954", "campaign_status": "VERIFIED"},
+    {"id": "CA-RFC10024", "campaign_index": 12, "url": "https://www.rfc-editor.org/info/rfc10024", "campaign_status": "VERIFIED"},
+    {"id": "STD-FIPS197", "url": "https://csrc.nist.gov/pubs/fips/197/final", "campaign_status": "UNVERIFIED", "note": "AES standard anchor; not retrieved in Campaign A."},
+    {"id": "STD-SP800-38D", "url": "https://csrc.nist.gov/pubs/sp/800/38/d/final", "campaign_status": "UNVERIFIED", "note": "GCM standard anchor; not retrieved in Campaign A."},
+    {"id": "STD-FIPS186-5", "url": "https://csrc.nist.gov/pubs/fips/186/5/final", "campaign_status": "UNVERIFIED", "note": "ECDSA/ECDH standard anchor; not retrieved in Campaign A."},
+    {"id": "STD-RFC7748", "url": "https://www.rfc-editor.org/info/rfc7748", "campaign_status": "UNVERIFIED", "note": "X25519/X448 standard anchor; not retrieved in Campaign A."},
+    {"id": "STD-RFC8017", "url": "https://www.rfc-editor.org/info/rfc8017", "campaign_status": "UNVERIFIED", "note": "RSA PKCS#1 standard anchor; not retrieved in Campaign A."}
   ],
   "assumptions": [
     {
@@ -35,9 +42,9 @@
       "id": "HASH_COLLISION",
       "kind": "HASH_COLLISION",
       "statement": "The SHA-2 and SHA-3/SHAKE digests used by the three families are collision resistant.",
-      "scope": "Digest binding in ML-KEM, ML-DSA and SLH-DSA.",
+      "scope": "Digest binding in ML-KEM, ML-DSA and SLH-DSA, and the SHA-2 digests used by ECDSA and RSA signatures.",
       "health_state": "ESTABLISHED",
-      "evidence_refs": ["CA-FIPS203", "CA-FIPS204", "CA-FIPS205", "src/digest/sha3.rs", "src/ml_dsa/hash.rs", "src/slh_dsa/hash.rs"],
+      "evidence_refs": ["CA-FIPS203", "CA-FIPS204", "CA-FIPS205", "src/digest/sha3.rs", "src/digest/sha2.rs", "src/ml_dsa/hash.rs", "src/slh_dsa/hash.rs"],
       "non_claims": ["No collision attack on the implemented digest instantiations is known to this campaign.", "The src/digest implementations were not audited for correctness in this increment."]
     },
     {
@@ -129,6 +136,60 @@
       "health_state": "ESTABLISHED",
       "evidence_refs": ["CA-FIPS205", "src/slh_dsa/dsa.rs", "src/slh_dsa/hash.rs", "src/slh_dsa/params.rs"],
       "non_claims": ["The reduction is not re-verified in this campaign.", "The reduction_ref of the corresponding properties is UNVERIFIED."]
+    },
+    {
+      "id": "EC_DLOG",
+      "kind": "EC_DLOG",
+      "statement": "Computing discrete logarithms is hard in the Curve25519, Curve448 and NIST P-256/P-384 groups the implementation uses for ephemeral key exchange and ECDSA.",
+      "scope": "X25519/X448 key agreement, NIST P-256/P-384 ECDHE, and NIST P-256 ECDSA.",
+      "health_state": "ESTABLISHED",
+      "evidence_refs": ["src/ec/curve25519.rs", "src/ec/curve448.rs", "src/ec/p256.rs", "src/ec/p384.rs", "src/ec/ecdh_ossl.rs", "src/ec/ecdsa_ossl.rs"],
+      "non_claims": ["No concrete attack on an implemented group is established here.", "The src/ec implementations were not audited for correctness in this increment.", "This node records no numeric security level."]
+    },
+    {
+      "id": "EC_DH_CDH",
+      "kind": "EC_DH",
+      "statement": "The computational Diffie-Hellman assumption holds in the Curve25519, Curve448 and NIST P-256/P-384 groups used for ephemeral key exchange.",
+      "scope": "TLS 1.3 ECDHE using X25519/X448 and NIST P-256/P-384, including the classical half of the hybrid key exchanges.",
+      "health_state": "ESTABLISHED",
+      "evidence_refs": ["src/ec/curve25519.rs", "src/ec/curve448.rs", "src/ec/p256.rs", "src/ec/ecdh_ossl.rs", "src/provider/ecx_exch.rs", "src/provider/ecdh_exch.rs"],
+      "non_claims": ["No reduction from CDH to DLOG is re-verified here.", "Public-key validation for the classical component is a separate obligation.", "This node records no numeric security level."]
+    },
+    {
+      "id": "AES_PRP",
+      "kind": "PRP",
+      "statement": "AES with the implemented key sizes behaves as a pseudorandom permutation on 128-bit blocks.",
+      "scope": "AES-128 and AES-256 as used by AES-GCM (and the wider AES mode surface).",
+      "health_state": "ESTABLISHED",
+      "evidence_refs": ["src/aes.rs", "src/aes/reference.rs", "src/aes/portable.rs", "src/modes/gcm.rs", "STD-FIPS197"],
+      "non_claims": ["AES is assumed secure as a PRP from the standard; it is not proven here.", "The src/aes implementations were not audited for correctness in this increment.", "This node records no numeric security level."]
+    },
+    {
+      "id": "AES_GCM_INTEGRITY",
+      "kind": "AEAD_INTEGRITY",
+      "statement": "GCM authentication rejects any ciphertext/tag forgery not produced by the authenticated encryption operation.",
+      "scope": "AES-GCM authenticated encryption and decryption.",
+      "health_state": "ESTABLISHED",
+      "evidence_refs": ["src/modes/gcm.rs", "src/provider/cipher_gcm.rs"],
+      "non_claims": ["Integrity is conditional on per-key IV/nonce uniqueness, recorded as a separate obligation.", "Constant-time tag comparison is not established here.", "This node records no numeric security level."]
+    },
+    {
+      "id": "RSA_INVERSION",
+      "kind": "RSA_INVERSION",
+      "statement": "Inverting the RSA function without the private key is hard for the implemented RSA key sizes.",
+      "scope": "RSA-2048 and RSA-3072 signatures (PKCS#1 v1.5, PSS) and encryption (OAEP).",
+      "health_state": "ESTABLISHED",
+      "evidence_refs": ["src/rsa/ossl.rs", "src/rsa/sign.rs", "src/rsa/pss.rs", "src/rsa/schemes.rs", "src/bn/rsa_fips186_4.rs"],
+      "non_claims": ["No concrete attack on an implemented key size is established here.", "The src/rsa implementations were not audited for correctness in this increment.", "This node records no numeric security level."]
+    },
+    {
+      "id": "RSA_FACTORING",
+      "kind": "FACTORING",
+      "statement": "Factoring the modulus of the implemented RSA key sizes is hard.",
+      "scope": "RSA-2048 and RSA-3072 key generation and validation.",
+      "health_state": "ESTABLISHED",
+      "evidence_refs": ["src/rsa/gen.rs", "src/rsa/check.rs", "src/bn/rsa_fips186_4.rs"],
+      "non_claims": ["Factoring hardness is assumed from the standard; it is not proven here.", "This node records no numeric security level."]
     }
   ],
   "edges": [
@@ -147,7 +208,10 @@
     {"from": "SLHDSA_EUFCMA_REDUCTION", "to": "ROM", "relation": "ASSUMED_IN_MODEL"},
     {"from": "SLHDSA_EUFCMA_REDUCTION", "to": "ENTROPY", "relation": "REQUIRES"},
     {"from": "ROM", "to": "HASH_COLLISION", "relation": "REQUIRES"},
-    {"from": "QROM", "to": "HASH_COLLISION", "relation": "REQUIRES"}
+    {"from": "QROM", "to": "HASH_COLLISION", "relation": "REQUIRES"},
+    {"from": "EC_DH_CDH", "to": "EC_DLOG", "relation": "REDUCES_TO"},
+    {"from": "RSA_INVERSION", "to": "RSA_FACTORING", "relation": "REDUCES_TO"},
+    {"from": "AES_GCM_INTEGRITY", "to": "AES_PRP", "relation": "REQUIRES"}
   ],
   "mechanisms": [
     {
@@ -257,6 +321,87 @@
       "id": "SLHDSA_SHAKE_256F", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHAKE-256f", "standard_ref": "CA-FIPS205",
       "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
       "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
+    },
+    {
+      "id": "AES_128_GCM", "family": "AES-GCM", "parameter_set": "AES-128-GCM", "standard_ref": "STD-SP800-38D",
+      "evidence_refs": ["src/provider/cipher_gcm.rs", "src/modes/gcm.rs", "src/evp/e_aes.rs"],
+      "properties": [
+        {"name": "CONFIDENTIALITY", "assumptions": ["AES_PRP"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
+        {"name": "AUTHENTICATED_ENCRYPTION", "assumptions": ["AES_PRP", "AES_GCM_INTEGRITY"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
+      ]
+    },
+    {
+      "id": "AES_256_GCM", "family": "AES-GCM", "parameter_set": "AES-256-GCM", "standard_ref": "STD-SP800-38D",
+      "evidence_refs": ["src/provider/cipher_gcm.rs", "src/modes/gcm.rs", "src/evp/e_aes.rs"],
+      "properties": [
+        {"name": "CONFIDENTIALITY", "assumptions": ["AES_PRP"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
+        {"name": "AUTHENTICATED_ENCRYPTION", "assumptions": ["AES_PRP", "AES_GCM_INTEGRITY"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
+      ]
+    },
+    {
+      "id": "X25519", "family": "ECDH", "parameter_set": "X25519", "standard_ref": "STD-RFC7748",
+      "evidence_refs": ["src/ec/curve25519.rs", "src/ec/ecdh_ossl.rs", "src/provider/ecx_exch.rs", "src/ssl/t1_lib.rs"],
+      "properties": [
+        {"name": "KEY_AGREEMENT", "assumptions": ["EC_DH_CDH"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
+      ]
+    },
+    {
+      "id": "P256_ECDH", "family": "ECDH", "parameter_set": "NIST P-256", "standard_ref": "STD-FIPS186-5",
+      "evidence_refs": ["src/ec/p256.rs", "src/ec/ecdh_ossl.rs", "src/provider/ecdh_exch.rs"],
+      "properties": [
+        {"name": "KEY_AGREEMENT", "assumptions": ["EC_DH_CDH"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
+      ]
+    },
+    {
+      "id": "P256_ECDSA", "family": "ECDSA", "parameter_set": "NIST P-256", "standard_ref": "STD-FIPS186-5",
+      "evidence_refs": ["src/ec/p256.rs", "src/ec/ecdsa.rs", "src/ec/ecdsa_ossl.rs", "src/provider/ecdsa_sig.rs"],
+      "properties": [
+        {"name": "SIGNATURE_UNFORGEABILITY", "assumptions": ["EC_DLOG", "HASH_COLLISION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
+      ]
+    },
+    {
+      "id": "RSA_2048", "family": "RSA", "parameter_set": "RSA-2048", "standard_ref": "STD-RFC8017",
+      "evidence_refs": ["src/rsa/sign.rs", "src/rsa/pss.rs", "src/rsa/gen.rs", "src/provider/rsa_sig.rs", "src/provider/rsa_enc.rs"],
+      "properties": [
+        {"name": "SIGNATURE_UNFORGEABILITY", "assumptions": ["RSA_INVERSION", "HASH_COLLISION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
+        {"name": "CONFIDENTIALITY", "assumptions": ["RSA_INVERSION", "HASH_COLLISION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
+      ]
+    },
+    {
+      "id": "RSA_3072", "family": "RSA", "parameter_set": "RSA-3072", "standard_ref": "STD-RFC8017",
+      "evidence_refs": ["src/rsa/sign.rs", "src/rsa/pss.rs", "src/rsa/gen.rs", "src/provider/rsa_sig.rs", "src/provider/rsa_enc.rs"],
+      "properties": [
+        {"name": "SIGNATURE_UNFORGEABILITY", "assumptions": ["RSA_INVERSION", "HASH_COLLISION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
+        {"name": "CONFIDENTIALITY", "assumptions": ["RSA_INVERSION", "HASH_COLLISION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
+      ]
+    },
+    {
+      "id": "X25519MLKEM768", "family": "HYBRID-KEM", "parameter_set": "X25519MLKEM768", "standard_ref": "CA-RFC9954",
+      "evidence_refs": ["src/provider/mlx_kem.rs", "src/provider/kem.rs", "src/provider/keymgmt.rs", "src/provider/capabilities.rs", "src/ssl/t1_lib.rs"],
+      "properties": [
+        {"name": "HYBRID_KEX_SECURITY", "assumptions": ["EC_DH_CDH", "MLKEM_INDCCA_REDUCTION"], "reduction_ref": "CA-RFC10024", "status": "UNVERIFIED", "surviving_component_model": "The TLS 1.3 hybrid shared secret concatenates the classical (X25519) and ML-KEM-768 secrets before the key schedule, so the construction survives if at least one component survives (OR model). The model is stated, not verified; impact propagation conservatively flags the hybrid when either component weakens."}
+      ]
+    },
+    {
+      "id": "X448MLKEM1024", "family": "HYBRID-KEM", "parameter_set": "X448MLKEM1024", "standard_ref": "CA-RFC10024",
+      "evidence_refs": ["src/provider/mlx_kem.rs", "src/provider/kem.rs", "src/provider/keymgmt.rs", "src/ec/curve448.rs"],
+      "properties": [
+        {"name": "HYBRID_KEX_SECURITY", "assumptions": ["EC_DH_CDH", "MLKEM_INDCCA_REDUCTION"], "reduction_ref": "CA-RFC10024", "status": "UNVERIFIED", "surviving_component_model": "Concatenation combiner over X448 and ML-KEM-1024; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens."}
+      ]
+    },
+    {
+      "id": "SecP256r1MLKEM768", "family": "HYBRID-KEM", "parameter_set": "SecP256r1MLKEM768", "standard_ref": "CA-RFC10024",
+      "evidence_refs": ["src/provider/mlx_kem.rs", "src/provider/kem.rs", "src/provider/keymgmt.rs", "src/ec/p256.rs"],
+      "properties": [
+        {"name": "HYBRID_KEX_SECURITY", "assumptions": ["EC_DH_CDH", "MLKEM_INDCCA_REDUCTION"], "reduction_ref": "CA-RFC10024", "status": "UNVERIFIED", "surviving_component_model": "Concatenation combiner over NIST P-256 and ML-KEM-768; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens."}
+      ]
+    },
+    {
+      "id": "SecP384r1MLKEM1024", "family": "HYBRID-KEM", "parameter_set": "SecP384r1MLKEM1024", "standard_ref": "CA-RFC10024",
+      "evidence_refs": ["src/provider/mlx_kem.rs", "src/provider/kem.rs", "src/provider/keymgmt.rs", "src/ec/p384.rs"],
+      "properties": [
+        {"name": "HYBRID_KEX_SECURITY", "assumptions": ["EC_DH_CDH", "MLKEM_INDCCA_REDUCTION"], "reduction_ref": "CA-RFC10024", "status": "UNVERIFIED", "surviving_component_model": "Concatenation combiner over NIST P-384 and ML-KEM-1024; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens."}
+      ]
     }
   ],
   "obligations": [
@@ -307,6 +452,36 @@
       "mechanisms": ["MLKEM_512", "MLKEM_768", "MLKEM_1024", "MLDSA_44", "MLDSA_65", "MLDSA_87", "SLHDSA_SHA2_128S", "SLHDSA_SHA2_128F", "SLHDSA_SHA2_192S", "SLHDSA_SHA2_192F", "SLHDSA_SHA2_256S", "SLHDSA_SHA2_256F", "SLHDSA_SHAKE_128S", "SLHDSA_SHAKE_128F", "SLHDSA_SHAKE_192S", "SLHDSA_SHAKE_192F", "SLHDSA_SHAKE_256S", "SLHDSA_SHAKE_256F"],
       "state": "UNVERIFIED",
       "evidence_refs": ["src/rand/mod.rs", "src/ml_kem/key.rs", "src/slh_dsa/key.rs", "src/provider/ml_dsa_sig.rs", "src/provider/seed_src.rs"]
+    },
+    {
+      "id": "AES_GCM_IV_UNIQUENESS",
+      "mechanisms": ["AES_128_GCM", "AES_256_GCM"],
+      "state": "OPEN",
+      "evidence_refs": ["src/modes/gcm.rs", "src/provider/cipher_gcm.rs"]
+    },
+    {
+      "id": "ECDH_PUBLIC_KEY_VALIDATION",
+      "mechanisms": ["X25519", "P256_ECDH", "X25519MLKEM768", "X448MLKEM1024", "SecP256r1MLKEM768", "SecP384r1MLKEM1024"],
+      "state": "UNVERIFIED",
+      "evidence_refs": ["src/ec/ecdh_ossl.rs", "src/ec/ecx_key.rs", "src/provider/ecdh_exch.rs", "src/provider/ecx_exch.rs"]
+    },
+    {
+      "id": "RSA_PADDING_CHECKS",
+      "mechanisms": ["RSA_2048", "RSA_3072"],
+      "state": "UNVERIFIED",
+      "evidence_refs": ["src/rsa/ossl.rs", "src/rsa/pss.rs", "src/provider/rsa_sig.rs", "src/provider/rsa_enc.rs"]
+    },
+    {
+      "id": "SHA2_PRIMITIVE_BINDING",
+      "mechanisms": ["P256_ECDSA", "RSA_2048", "RSA_3072"],
+      "state": "UNVERIFIED",
+      "evidence_refs": ["src/digest/sha2.rs", "src/ec/ecdsa_ossl.rs", "src/rsa/sign.rs"]
+    },
+    {
+      "id": "HYBRID_COMBINER_BINDING",
+      "mechanisms": ["X25519MLKEM768", "X448MLKEM1024", "SecP256r1MLKEM768", "SecP384r1MLKEM1024"],
+      "state": "UNVERIFIED",
+      "evidence_refs": ["src/provider/mlx_kem.rs", "src/ssl/t1_lib.rs", "CA-RFC9954", "CA-RFC10024"]
     }
   ],
   "consumers": [
@@ -324,21 +499,21 @@
     },
     {
       "id": "NGINX",
-      "families_exposed": ["ML-KEM"],
+      "families_exposed": ["ML-KEM", "HYBRID-KEM"],
       "evidence_refs": ["docs/PHASE-17-DOWNSTREAM-SEAL.md", "forensics/downstream/runtime-functional-atlas.json"],
-      "non_claims": ["The atlas records a negotiated X25519MLKEM768 group for an nginx TLS workload; that is hybrid ML-KEM exposure, not a standalone ML-KEM key-establishment claim.", "No ML-DSA or SLH-DSA exposure was observed."]
+      "non_claims": ["The atlas records a negotiated X25519MLKEM768 group for an nginx TLS workload; that is HYBRID-KEM exposure, not a standalone ML-KEM key-establishment claim.", "No ML-DSA or SLH-DSA exposure was observed.", "No classical-only AES-GCM/ECDHE/ECDSA/RSA negotiation was recorded per connection in the inspected atlas rows."]
     },
     {
       "id": "HAPROXY",
-      "families_exposed": ["ML-KEM"],
+      "families_exposed": ["ML-KEM", "HYBRID-KEM"],
       "evidence_refs": ["docs/PHASE-17-DOWNSTREAM-SEAL.md", "forensics/downstream/runtime-functional-atlas.json"],
-      "non_claims": ["The atlas records a negotiated X25519MLKEM768 group for a haproxy TLS workload; hybrid exposure only.", "No ML-DSA or SLH-DSA exposure was observed."]
+      "non_claims": ["The atlas records a negotiated X25519MLKEM768 group for a haproxy TLS workload; that is HYBRID-KEM exposure, not a standalone ML-KEM key-establishment claim.", "No ML-DSA or SLH-DSA exposure was observed.", "No classical-only AES-GCM/ECDHE/ECDSA/RSA negotiation was recorded per connection in the inspected atlas rows."]
     },
     {
       "id": "REDIS",
-      "families_exposed": ["ML-KEM"],
+      "families_exposed": ["ML-KEM", "HYBRID-KEM"],
       "evidence_refs": ["docs/SEAL-CENSUS.md", "forensics/downstream/runtime-functional-atlas.json"],
-      "non_claims": ["The atlas records a negotiated X25519MLKEM768 group for a redis TLS workload; hybrid exposure only.", "No ML-DSA or SLH-DSA exposure was observed."]
+      "non_claims": ["The atlas records a negotiated X25519MLKEM768 group for a redis TLS workload; that is HYBRID-KEM exposure, not a standalone ML-KEM key-establishment claim.", "No ML-DSA or SLH-DSA exposure was observed.", "No classical-only AES-GCM/ECDHE/ECDSA/RSA negotiation was recorded per connection in the inspected atlas rows."]
     }
   ]
 }

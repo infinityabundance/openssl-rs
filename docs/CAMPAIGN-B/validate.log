@@ -1,10 +1,10 @@
 GRAPH SUMMARY
-assumptions: 13
-assumption_edges: 16
-mechanisms: 18
-properties: 24
-obligations: 8
+assumptions: 19
+assumption_edges: 19
+mechanisms: 29
+properties: 39
+obligations: 13
 consumers: 5
-sources: 7
+sources: 14
 VIOLATIONS: 0
 RESULT: PASS

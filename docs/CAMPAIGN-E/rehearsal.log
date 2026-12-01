@@ -1,0 +1,638 @@
+==============================================================================
+INCIDENT: SYN-2026-001
+KIND: ASYMPTOTIC_CRYPTANALYSIS
+TRIGGER: MODULE_LWE
+SCOPE: ASYMPTOTIC_ONLY
+SYNTHETIC: yes — no cryptanalytic claim, no defect asserted
+SUMMARY: Synthetic rehearsal in which the published asymptotic structured-lattice result is assumed, for graph stress-testing only, to apply at the implemented fixed degree; no cryptanalytic claim is made.
+AFFECTED: 10
+UNAFFECTED: 19 mechanisms / 5 obligations / 2 consumers / 16 assumptions
+EVIDENCE_CROSSCHECK: MATCH
+REACHED_ASSUMPTIONS: MLDSA_EUFCMA_REDUCTION, MLKEM_INDCCA_REDUCTION, MODULE_LWE
+
+DIRECTLY AFFECTED
+  count: 0 mechanism(s), 0 property row(s)
+  (none)
+
+INDIRECTLY AFFECTED
+  count: 10 mechanism(s) reached transitively, 10 property row(s)
+  MLDSA_44::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=MLDSA_EUFCMA_REDUCTION
+  MLDSA_65::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=MLDSA_EUFCMA_REDUCTION
+  MLDSA_87::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=MLDSA_EUFCMA_REDUCTION
+  MLKEM_1024::IND_CCA_CONFIDENTIALITY [status=UNVERIFIED] assumptions=MLKEM_INDCCA_REDUCTION
+  MLKEM_512::IND_CCA_CONFIDENTIALITY [status=UNVERIFIED] assumptions=MLKEM_INDCCA_REDUCTION
+  MLKEM_768::IND_CCA_CONFIDENTIALITY [status=UNVERIFIED] assumptions=MLKEM_INDCCA_REDUCTION
+  SecP256r1MLKEM768::HYBRID_KEX_SECURITY [status=UNVERIFIED] assumptions=EC_DH_CDH,MLKEM_INDCCA_REDUCTION
+  SecP384r1MLKEM1024::HYBRID_KEX_SECURITY [status=UNVERIFIED] assumptions=EC_DH_CDH,MLKEM_INDCCA_REDUCTION
+  X25519MLKEM768::HYBRID_KEX_SECURITY [status=UNVERIFIED] assumptions=EC_DH_CDH,MLKEM_INDCCA_REDUCTION
+  X448MLKEM1024::HYBRID_KEX_SECURITY [status=UNVERIFIED] assumptions=EC_DH_CDH,MLKEM_INDCCA_REDUCTION
+  affected obligations (8): ECDH_PUBLIC_KEY_VALIDATION, ENTROPY_SOURCE_AUDIT, HASH_PRIMITIVE_BINDING, HYBRID_COMBINER_BINDING, MLDSA_RANDOMIZED_SIGNING, MLDSA_REJECTION_SAMPLING, MLKEM_IMPLICIT_REJECTION_CT, NTT_CORRECTNESS
+
+UNAFFECTED
+  mechanisms (19): AES_128_GCM, AES_256_GCM, P256_ECDH, P256_ECDSA, RSA_2048, RSA_3072, SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S, X25519
+  obligations (5): AES_GCM_IV_UNIQUENESS, RSA_PADDING_CHECKS, SHA2_PRIMITIVE_BINDING, SLHDSA_ADDRESS_DOMAIN, SLHDSA_HASH_DISPATCH
+  consumers (2): CURL, OPENSSH
+  assumptions (16): AES_GCM_INTEGRITY, AES_PRP, EC_DH_CDH, EC_DLOG, ENTROPY, HASH_COLLISION, HASH_PREIMAGE, HASH_SECOND_PREIMAGE, IMPL_CONSTANT_TIME, MODULE_SIS, PRF, QROM, ROM, RSA_FACTORING, RSA_INVERSION, SLHDSA_EUFCMA_REDUCTION
+
+MIGRATION OPTIONS
+  - EUF_CMA_UNFORGEABILITY: unaffected implemented candidate(s): SLHDSA_SHA2_128F(SLH-DSA), SLHDSA_SHA2_128S(SLH-DSA), SLHDSA_SHA2_192F(SLH-DSA), SLHDSA_SHA2_192S(SLH-DSA), SLHDSA_SHA2_256F(SLH-DSA), SLHDSA_SHA2_256S(SLH-DSA), SLHDSA_SHAKE_128F(SLH-DSA), SLHDSA_SHAKE_128S(SLH-DSA), SLHDSA_SHAKE_192F(SLH-DSA), SLHDSA_SHAKE_192S(SLH-DSA), SLHDSA_SHAKE_256F(SLH-DSA), SLHDSA_SHAKE_256S(SLH-DSA)
+  - HYBRID_KEX_SECURITY: no unaffected implemented mechanism in this graph provides this property.
+  - IND_CCA_CONFIDENTIALITY: no unaffected implemented mechanism in this graph provides this property.
+      no mathematically diverse KEM implemented; FrodoKEM/HQC are P1 and NOT admitted.
+      a classical-only KEM/ECDH substitution restores interoperability, not post-quantum confidentiality.
+  all unaffected implemented mechanisms (19): AES_128_GCM, AES_256_GCM, P256_ECDH, P256_ECDSA, RSA_2048, RSA_3072, SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S, X25519
+  - surviving-component model on SecP256r1MLKEM768::HYBRID_KEX_SECURITY: Concatenation combiner over NIST P-256 and ML-KEM-768; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens.
+  - surviving-component model on SecP384r1MLKEM1024::HYBRID_KEX_SECURITY: Concatenation combiner over NIST P-384 and ML-KEM-1024; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens.
+  - surviving-component model on X25519MLKEM768::HYBRID_KEX_SECURITY: The TLS 1.3 hybrid shared secret concatenates the classical (X25519) and ML-KEM-768 secrets before the key schedule, so the construction survives if at least one component survives (OR model). The model is stated, not verified; impact propagation conservatively flags the hybrid when either component weakens.
+  - surviving-component model on X448MLKEM1024::HYBRID_KEX_SECURITY: Concatenation combiner over X448 and ML-KEM-1024; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens.
+  caveat: property names are graph-local, not a global vocabulary: two mechanisms sharing a name are candidates for review, never established substitutes (for example RSA CONFIDENTIALITY is public-key encryption while AES CONFIDENTIALITY is symmetric, and SLH-DSA records EUF_CMA_UNFORGEABILITY where the other signature families record SIGNATURE_UNFORGEABILITY).
+
+REQUIRED NEW EVIDENCE
+  obligations attached to affected mechanisms: 8
+  - ECDH_PUBLIC_KEY_VALIDATION state=UNVERIFIED mechanisms_affected=4 (SecP256r1MLKEM768, SecP384r1MLKEM1024, X25519MLKEM768, X448MLKEM1024)
+  - ENTROPY_SOURCE_AUDIT state=UNVERIFIED mechanisms_affected=6 (MLDSA_44, MLDSA_65, MLDSA_87, MLKEM_1024, MLKEM_512, MLKEM_768)
+  - HASH_PRIMITIVE_BINDING state=UNVERIFIED mechanisms_affected=6 (MLDSA_44, MLDSA_65, MLDSA_87, MLKEM_1024, MLKEM_512, MLKEM_768)
+  - HYBRID_COMBINER_BINDING state=UNVERIFIED mechanisms_affected=4 (SecP256r1MLKEM768, SecP384r1MLKEM1024, X25519MLKEM768, X448MLKEM1024)
+  - MLDSA_RANDOMIZED_SIGNING state=OPEN mechanisms_affected=3 (MLDSA_44, MLDSA_65, MLDSA_87)
+  - MLDSA_REJECTION_SAMPLING state=OPEN mechanisms_affected=3 (MLDSA_44, MLDSA_65, MLDSA_87)
+  - MLKEM_IMPLICIT_REJECTION_CT state=OPEN mechanisms_affected=3 (MLKEM_1024, MLKEM_512, MLKEM_768)
+  - NTT_CORRECTNESS state=UNVERIFIED mechanisms_affected=6 (MLDSA_44, MLDSA_65, MLDSA_87, MLKEM_1024, MLKEM_512, MLKEM_768)
+  note: a state is not re-established by this rehearsal; closing any
+        obligation requires code execution in a measured build window.
+
+PRESERVED EVIDENCE
+  unaffected mechanisms (19): AES_128_GCM, AES_256_GCM, P256_ECDH, P256_ECDSA, RSA_2048, RSA_3072, SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S, X25519
+  unaffected obligations and their state:
+    - AES_GCM_IV_UNIQUENESS state=OPEN
+    - RSA_PADDING_CHECKS state=UNVERIFIED
+    - SHA2_PRIMITIVE_BINDING state=UNVERIFIED
+    - SLHDSA_ADDRESS_DOMAIN state=UNVERIFIED
+    - SLHDSA_HASH_DISPATCH state=UNVERIFIED
+  unaffected consumers (2): CURL, OPENSSH
+  note: preserved means bound to its exact source identity (§22); an unrelated edit elsewhere does not invalidate it, an edit to the mechanism it cites does.
+
+==============================================================================
+INCIDENT: SYN-2026-002
+KIND: PARAMETER_TARGETED_ANALYSIS
+TRIGGER: MODULE_LWE
+SCOPE: PARAMETER_SPECIFIC
+SYNTHETIC: yes — no cryptanalytic claim, no defect asserted
+SUMMARY: Synthetic rehearsal in which a hypothetical parameter-targeted analysis is assumed to apply to ML-KEM-512 only; it asserts no real result and probes whether the graph can express parameter specificity at all.
+AFFECTED: 10
+UNAFFECTED: 19 mechanisms / 5 obligations / 2 consumers / 16 assumptions
+EVIDENCE_CROSSCHECK: MATCH
+REACHED_ASSUMPTIONS: MLDSA_EUFCMA_REDUCTION, MLKEM_INDCCA_REDUCTION, MODULE_LWE
+
+DIRECTLY AFFECTED
+  count: 0 mechanism(s), 0 property row(s)
+  (none)
+
+INDIRECTLY AFFECTED
+  count: 10 mechanism(s) reached transitively, 10 property row(s)
+  MLDSA_44::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=MLDSA_EUFCMA_REDUCTION
+  MLDSA_65::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=MLDSA_EUFCMA_REDUCTION
+  MLDSA_87::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=MLDSA_EUFCMA_REDUCTION
+  MLKEM_1024::IND_CCA_CONFIDENTIALITY [status=UNVERIFIED] assumptions=MLKEM_INDCCA_REDUCTION
+  MLKEM_512::IND_CCA_CONFIDENTIALITY [status=UNVERIFIED] assumptions=MLKEM_INDCCA_REDUCTION
+  MLKEM_768::IND_CCA_CONFIDENTIALITY [status=UNVERIFIED] assumptions=MLKEM_INDCCA_REDUCTION
+  SecP256r1MLKEM768::HYBRID_KEX_SECURITY [status=UNVERIFIED] assumptions=EC_DH_CDH,MLKEM_INDCCA_REDUCTION
+  SecP384r1MLKEM1024::HYBRID_KEX_SECURITY [status=UNVERIFIED] assumptions=EC_DH_CDH,MLKEM_INDCCA_REDUCTION
+  X25519MLKEM768::HYBRID_KEX_SECURITY [status=UNVERIFIED] assumptions=EC_DH_CDH,MLKEM_INDCCA_REDUCTION
+  X448MLKEM1024::HYBRID_KEX_SECURITY [status=UNVERIFIED] assumptions=EC_DH_CDH,MLKEM_INDCCA_REDUCTION
+  affected obligations (8): ECDH_PUBLIC_KEY_VALIDATION, ENTROPY_SOURCE_AUDIT, HASH_PRIMITIVE_BINDING, HYBRID_COMBINER_BINDING, MLDSA_RANDOMIZED_SIGNING, MLDSA_REJECTION_SAMPLING, MLKEM_IMPLICIT_REJECTION_CT, NTT_CORRECTNESS
+
+UNAFFECTED
+  mechanisms (19): AES_128_GCM, AES_256_GCM, P256_ECDH, P256_ECDSA, RSA_2048, RSA_3072, SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S, X25519
+  obligations (5): AES_GCM_IV_UNIQUENESS, RSA_PADDING_CHECKS, SHA2_PRIMITIVE_BINDING, SLHDSA_ADDRESS_DOMAIN, SLHDSA_HASH_DISPATCH
+  consumers (2): CURL, OPENSSH
+  assumptions (16): AES_GCM_INTEGRITY, AES_PRP, EC_DH_CDH, EC_DLOG, ENTROPY, HASH_COLLISION, HASH_PREIMAGE, HASH_SECOND_PREIMAGE, IMPL_CONSTANT_TIME, MODULE_SIS, PRF, QROM, ROM, RSA_FACTORING, RSA_INVERSION, SLHDSA_EUFCMA_REDUCTION
+
+MIGRATION OPTIONS
+  - EUF_CMA_UNFORGEABILITY: unaffected implemented candidate(s): SLHDSA_SHA2_128F(SLH-DSA), SLHDSA_SHA2_128S(SLH-DSA), SLHDSA_SHA2_192F(SLH-DSA), SLHDSA_SHA2_192S(SLH-DSA), SLHDSA_SHA2_256F(SLH-DSA), SLHDSA_SHA2_256S(SLH-DSA), SLHDSA_SHAKE_128F(SLH-DSA), SLHDSA_SHAKE_128S(SLH-DSA), SLHDSA_SHAKE_192F(SLH-DSA), SLHDSA_SHAKE_192S(SLH-DSA), SLHDSA_SHAKE_256F(SLH-DSA), SLHDSA_SHAKE_256S(SLH-DSA)
+  - HYBRID_KEX_SECURITY: no unaffected implemented mechanism in this graph provides this property.
+  - IND_CCA_CONFIDENTIALITY: no unaffected implemented mechanism in this graph provides this property.
+      no mathematically diverse KEM implemented; FrodoKEM/HQC are P1 and NOT admitted.
+      a classical-only KEM/ECDH substitution restores interoperability, not post-quantum confidentiality.
+  all unaffected implemented mechanisms (19): AES_128_GCM, AES_256_GCM, P256_ECDH, P256_ECDSA, RSA_2048, RSA_3072, SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S, X25519
+  - surviving-component model on SecP256r1MLKEM768::HYBRID_KEX_SECURITY: Concatenation combiner over NIST P-256 and ML-KEM-768; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens.
+  - surviving-component model on SecP384r1MLKEM1024::HYBRID_KEX_SECURITY: Concatenation combiner over NIST P-384 and ML-KEM-1024; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens.
+  - surviving-component model on X25519MLKEM768::HYBRID_KEX_SECURITY: The TLS 1.3 hybrid shared secret concatenates the classical (X25519) and ML-KEM-768 secrets before the key schedule, so the construction survives if at least one component survives (OR model). The model is stated, not verified; impact propagation conservatively flags the hybrid when either component weakens.
+  - surviving-component model on X448MLKEM1024::HYBRID_KEX_SECURITY: Concatenation combiner over X448 and ML-KEM-1024; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens.
+  caveat: property names are graph-local, not a global vocabulary: two mechanisms sharing a name are candidates for review, never established substitutes (for example RSA CONFIDENTIALITY is public-key encryption while AES CONFIDENTIALITY is symmetric, and SLH-DSA records EUF_CMA_UNFORGEABILITY where the other signature families record SIGNATURE_UNFORGEABILITY).
+
+REQUIRED NEW EVIDENCE
+  obligations attached to affected mechanisms: 8
+  - ECDH_PUBLIC_KEY_VALIDATION state=UNVERIFIED mechanisms_affected=4 (SecP256r1MLKEM768, SecP384r1MLKEM1024, X25519MLKEM768, X448MLKEM1024)
+  - ENTROPY_SOURCE_AUDIT state=UNVERIFIED mechanisms_affected=6 (MLDSA_44, MLDSA_65, MLDSA_87, MLKEM_1024, MLKEM_512, MLKEM_768)
+  - HASH_PRIMITIVE_BINDING state=UNVERIFIED mechanisms_affected=6 (MLDSA_44, MLDSA_65, MLDSA_87, MLKEM_1024, MLKEM_512, MLKEM_768)
+  - HYBRID_COMBINER_BINDING state=UNVERIFIED mechanisms_affected=4 (SecP256r1MLKEM768, SecP384r1MLKEM1024, X25519MLKEM768, X448MLKEM1024)
+  - MLDSA_RANDOMIZED_SIGNING state=OPEN mechanisms_affected=3 (MLDSA_44, MLDSA_65, MLDSA_87)
+  - MLDSA_REJECTION_SAMPLING state=OPEN mechanisms_affected=3 (MLDSA_44, MLDSA_65, MLDSA_87)
+  - MLKEM_IMPLICIT_REJECTION_CT state=OPEN mechanisms_affected=3 (MLKEM_1024, MLKEM_512, MLKEM_768)
+  - NTT_CORRECTNESS state=UNVERIFIED mechanisms_affected=6 (MLDSA_44, MLDSA_65, MLDSA_87, MLKEM_1024, MLKEM_512, MLKEM_768)
+  note: a state is not re-established by this rehearsal; closing any
+        obligation requires code execution in a measured build window.
+
+PRESERVED EVIDENCE
+  unaffected mechanisms (19): AES_128_GCM, AES_256_GCM, P256_ECDH, P256_ECDSA, RSA_2048, RSA_3072, SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S, X25519
+  unaffected obligations and their state:
+    - AES_GCM_IV_UNIQUENESS state=OPEN
+    - RSA_PADDING_CHECKS state=UNVERIFIED
+    - SHA2_PRIMITIVE_BINDING state=UNVERIFIED
+    - SLHDSA_ADDRESS_DOMAIN state=UNVERIFIED
+    - SLHDSA_HASH_DISPATCH state=UNVERIFIED
+  unaffected consumers (2): CURL, OPENSSH
+  note: preserved means bound to its exact source identity (§22); an unrelated edit elsewhere does not invalidate it, an edit to the mechanism it cites does.
+
+==============================================================================
+INCIDENT: SYN-2026-003
+KIND: FAMILY_COMPROMISE
+TRIGGER: MODULE_LWE
+SCOPE: FAMILY_COMPROMISE
+SYNTHETIC: yes — no cryptanalytic claim, no defect asserted
+SUMMARY: Synthetic rehearsal in which the Module-LWE assumption underlying the ML-DSA signature family is assumed to cease holding entirely; this is a family-scope graph stress test, not a statement about any deployed system.
+AFFECTED: 10
+UNAFFECTED: 19 mechanisms / 5 obligations / 2 consumers / 16 assumptions
+EVIDENCE_CROSSCHECK: MATCH
+REACHED_ASSUMPTIONS: MLDSA_EUFCMA_REDUCTION, MLKEM_INDCCA_REDUCTION, MODULE_LWE
+
+DIRECTLY AFFECTED
+  count: 0 mechanism(s), 0 property row(s)
+  (none)
+
+INDIRECTLY AFFECTED
+  count: 10 mechanism(s) reached transitively, 10 property row(s)
+  MLDSA_44::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=MLDSA_EUFCMA_REDUCTION
+  MLDSA_65::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=MLDSA_EUFCMA_REDUCTION
+  MLDSA_87::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=MLDSA_EUFCMA_REDUCTION
+  MLKEM_1024::IND_CCA_CONFIDENTIALITY [status=UNVERIFIED] assumptions=MLKEM_INDCCA_REDUCTION
+  MLKEM_512::IND_CCA_CONFIDENTIALITY [status=UNVERIFIED] assumptions=MLKEM_INDCCA_REDUCTION
+  MLKEM_768::IND_CCA_CONFIDENTIALITY [status=UNVERIFIED] assumptions=MLKEM_INDCCA_REDUCTION
+  SecP256r1MLKEM768::HYBRID_KEX_SECURITY [status=UNVERIFIED] assumptions=EC_DH_CDH,MLKEM_INDCCA_REDUCTION
+  SecP384r1MLKEM1024::HYBRID_KEX_SECURITY [status=UNVERIFIED] assumptions=EC_DH_CDH,MLKEM_INDCCA_REDUCTION
+  X25519MLKEM768::HYBRID_KEX_SECURITY [status=UNVERIFIED] assumptions=EC_DH_CDH,MLKEM_INDCCA_REDUCTION
+  X448MLKEM1024::HYBRID_KEX_SECURITY [status=UNVERIFIED] assumptions=EC_DH_CDH,MLKEM_INDCCA_REDUCTION
+  affected obligations (8): ECDH_PUBLIC_KEY_VALIDATION, ENTROPY_SOURCE_AUDIT, HASH_PRIMITIVE_BINDING, HYBRID_COMBINER_BINDING, MLDSA_RANDOMIZED_SIGNING, MLDSA_REJECTION_SAMPLING, MLKEM_IMPLICIT_REJECTION_CT, NTT_CORRECTNESS
+
+UNAFFECTED
+  mechanisms (19): AES_128_GCM, AES_256_GCM, P256_ECDH, P256_ECDSA, RSA_2048, RSA_3072, SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S, X25519
+  obligations (5): AES_GCM_IV_UNIQUENESS, RSA_PADDING_CHECKS, SHA2_PRIMITIVE_BINDING, SLHDSA_ADDRESS_DOMAIN, SLHDSA_HASH_DISPATCH
+  consumers (2): CURL, OPENSSH
+  assumptions (16): AES_GCM_INTEGRITY, AES_PRP, EC_DH_CDH, EC_DLOG, ENTROPY, HASH_COLLISION, HASH_PREIMAGE, HASH_SECOND_PREIMAGE, IMPL_CONSTANT_TIME, MODULE_SIS, PRF, QROM, ROM, RSA_FACTORING, RSA_INVERSION, SLHDSA_EUFCMA_REDUCTION
+
+MIGRATION OPTIONS
+  - EUF_CMA_UNFORGEABILITY: unaffected implemented candidate(s): SLHDSA_SHA2_128F(SLH-DSA), SLHDSA_SHA2_128S(SLH-DSA), SLHDSA_SHA2_192F(SLH-DSA), SLHDSA_SHA2_192S(SLH-DSA), SLHDSA_SHA2_256F(SLH-DSA), SLHDSA_SHA2_256S(SLH-DSA), SLHDSA_SHAKE_128F(SLH-DSA), SLHDSA_SHAKE_128S(SLH-DSA), SLHDSA_SHAKE_192F(SLH-DSA), SLHDSA_SHAKE_192S(SLH-DSA), SLHDSA_SHAKE_256F(SLH-DSA), SLHDSA_SHAKE_256S(SLH-DSA)
+  - HYBRID_KEX_SECURITY: no unaffected implemented mechanism in this graph provides this property.
+  - IND_CCA_CONFIDENTIALITY: no unaffected implemented mechanism in this graph provides this property.
+      no mathematically diverse KEM implemented; FrodoKEM/HQC are P1 and NOT admitted.
+      a classical-only KEM/ECDH substitution restores interoperability, not post-quantum confidentiality.
+  all unaffected implemented mechanisms (19): AES_128_GCM, AES_256_GCM, P256_ECDH, P256_ECDSA, RSA_2048, RSA_3072, SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S, X25519
+  - surviving-component model on SecP256r1MLKEM768::HYBRID_KEX_SECURITY: Concatenation combiner over NIST P-256 and ML-KEM-768; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens.
+  - surviving-component model on SecP384r1MLKEM1024::HYBRID_KEX_SECURITY: Concatenation combiner over NIST P-384 and ML-KEM-1024; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens.
+  - surviving-component model on X25519MLKEM768::HYBRID_KEX_SECURITY: The TLS 1.3 hybrid shared secret concatenates the classical (X25519) and ML-KEM-768 secrets before the key schedule, so the construction survives if at least one component survives (OR model). The model is stated, not verified; impact propagation conservatively flags the hybrid when either component weakens.
+  - surviving-component model on X448MLKEM1024::HYBRID_KEX_SECURITY: Concatenation combiner over X448 and ML-KEM-1024; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens.
+  caveat: property names are graph-local, not a global vocabulary: two mechanisms sharing a name are candidates for review, never established substitutes (for example RSA CONFIDENTIALITY is public-key encryption while AES CONFIDENTIALITY is symmetric, and SLH-DSA records EUF_CMA_UNFORGEABILITY where the other signature families record SIGNATURE_UNFORGEABILITY).
+
+REQUIRED NEW EVIDENCE
+  obligations attached to affected mechanisms: 8
+  - ECDH_PUBLIC_KEY_VALIDATION state=UNVERIFIED mechanisms_affected=4 (SecP256r1MLKEM768, SecP384r1MLKEM1024, X25519MLKEM768, X448MLKEM1024)
+  - ENTROPY_SOURCE_AUDIT state=UNVERIFIED mechanisms_affected=6 (MLDSA_44, MLDSA_65, MLDSA_87, MLKEM_1024, MLKEM_512, MLKEM_768)
+  - HASH_PRIMITIVE_BINDING state=UNVERIFIED mechanisms_affected=6 (MLDSA_44, MLDSA_65, MLDSA_87, MLKEM_1024, MLKEM_512, MLKEM_768)
+  - HYBRID_COMBINER_BINDING state=UNVERIFIED mechanisms_affected=4 (SecP256r1MLKEM768, SecP384r1MLKEM1024, X25519MLKEM768, X448MLKEM1024)
+  - MLDSA_RANDOMIZED_SIGNING state=OPEN mechanisms_affected=3 (MLDSA_44, MLDSA_65, MLDSA_87)
+  - MLDSA_REJECTION_SAMPLING state=OPEN mechanisms_affected=3 (MLDSA_44, MLDSA_65, MLDSA_87)
+  - MLKEM_IMPLICIT_REJECTION_CT state=OPEN mechanisms_affected=3 (MLKEM_1024, MLKEM_512, MLKEM_768)
+  - NTT_CORRECTNESS state=UNVERIFIED mechanisms_affected=6 (MLDSA_44, MLDSA_65, MLDSA_87, MLKEM_1024, MLKEM_512, MLKEM_768)
+  note: a state is not re-established by this rehearsal; closing any
+        obligation requires code execution in a measured build window.
+
+PRESERVED EVIDENCE
+  unaffected mechanisms (19): AES_128_GCM, AES_256_GCM, P256_ECDH, P256_ECDSA, RSA_2048, RSA_3072, SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S, X25519
+  unaffected obligations and their state:
+    - AES_GCM_IV_UNIQUENESS state=OPEN
+    - RSA_PADDING_CHECKS state=UNVERIFIED
+    - SHA2_PRIMITIVE_BINDING state=UNVERIFIED
+    - SLHDSA_ADDRESS_DOMAIN state=UNVERIFIED
+    - SLHDSA_HASH_DISPATCH state=UNVERIFIED
+  unaffected consumers (2): CURL, OPENSSH
+  note: preserved means bound to its exact source identity (§22); an unrelated edit elsewhere does not invalidate it, an edit to the mechanism it cites does.
+
+==============================================================================
+INCIDENT: SYN-2026-004
+KIND: PRIMITIVE_WEAKENING
+TRIGGER: HASH_COLLISION
+SCOPE: FAMILY_COMPROMISE
+SYNTHETIC: yes — no cryptanalytic claim, no defect asserted
+SUMMARY: Synthetic rehearsal in which SHA-2 collision resistance is assumed to fail as a family; the single graph node also covers SHA-3/SHAKE, so the propagated set is a deliberate over-approximation.
+AFFECTED: 25
+UNAFFECTED: 4 mechanisms / 1 obligations / 2 consumers / 13 assumptions
+EVIDENCE_CROSSCHECK: MATCH
+REACHED_ASSUMPTIONS: HASH_COLLISION, MLDSA_EUFCMA_REDUCTION, MLKEM_INDCCA_REDUCTION, QROM, ROM, SLHDSA_EUFCMA_REDUCTION
+
+DIRECTLY AFFECTED
+  count: 3 mechanism(s), 5 property row(s)
+  P256_ECDSA::SIGNATURE_UNFORGEABILITY [status=UNVERIFIED] assumptions=EC_DLOG,HASH_COLLISION
+  RSA_2048::SIGNATURE_UNFORGEABILITY [status=UNVERIFIED] assumptions=RSA_INVERSION,HASH_COLLISION
+  RSA_2048::CONFIDENTIALITY [status=UNVERIFIED] assumptions=RSA_INVERSION,HASH_COLLISION
+  RSA_3072::SIGNATURE_UNFORGEABILITY [status=UNVERIFIED] assumptions=RSA_INVERSION,HASH_COLLISION
+  RSA_3072::CONFIDENTIALITY [status=UNVERIFIED] assumptions=RSA_INVERSION,HASH_COLLISION
+
+INDIRECTLY AFFECTED
+  count: 22 mechanism(s) reached transitively, 22 property row(s)
+  MLDSA_44::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=MLDSA_EUFCMA_REDUCTION
+  MLDSA_65::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=MLDSA_EUFCMA_REDUCTION
+  MLDSA_87::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=MLDSA_EUFCMA_REDUCTION
+  MLKEM_1024::IND_CCA_CONFIDENTIALITY [status=UNVERIFIED] assumptions=MLKEM_INDCCA_REDUCTION
+  MLKEM_512::IND_CCA_CONFIDENTIALITY [status=UNVERIFIED] assumptions=MLKEM_INDCCA_REDUCTION
+  MLKEM_768::IND_CCA_CONFIDENTIALITY [status=UNVERIFIED] assumptions=MLKEM_INDCCA_REDUCTION
+  SLHDSA_SHA2_128F::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=SLHDSA_EUFCMA_REDUCTION
+  SLHDSA_SHA2_128S::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=SLHDSA_EUFCMA_REDUCTION
+  SLHDSA_SHA2_192F::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=SLHDSA_EUFCMA_REDUCTION
+  SLHDSA_SHA2_192S::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=SLHDSA_EUFCMA_REDUCTION
+  SLHDSA_SHA2_256F::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=SLHDSA_EUFCMA_REDUCTION
+  SLHDSA_SHA2_256S::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=SLHDSA_EUFCMA_REDUCTION
+  SLHDSA_SHAKE_128F::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=SLHDSA_EUFCMA_REDUCTION
+  SLHDSA_SHAKE_128S::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=SLHDSA_EUFCMA_REDUCTION
+  SLHDSA_SHAKE_192F::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=SLHDSA_EUFCMA_REDUCTION
+  SLHDSA_SHAKE_192S::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=SLHDSA_EUFCMA_REDUCTION
+  SLHDSA_SHAKE_256F::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=SLHDSA_EUFCMA_REDUCTION
+  SLHDSA_SHAKE_256S::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=SLHDSA_EUFCMA_REDUCTION
+  SecP256r1MLKEM768::HYBRID_KEX_SECURITY [status=UNVERIFIED] assumptions=EC_DH_CDH,MLKEM_INDCCA_REDUCTION
+  SecP384r1MLKEM1024::HYBRID_KEX_SECURITY [status=UNVERIFIED] assumptions=EC_DH_CDH,MLKEM_INDCCA_REDUCTION
+  X25519MLKEM768::HYBRID_KEX_SECURITY [status=UNVERIFIED] assumptions=EC_DH_CDH,MLKEM_INDCCA_REDUCTION
+  X448MLKEM1024::HYBRID_KEX_SECURITY [status=UNVERIFIED] assumptions=EC_DH_CDH,MLKEM_INDCCA_REDUCTION
+  affected obligations (12): ECDH_PUBLIC_KEY_VALIDATION, ENTROPY_SOURCE_AUDIT, HASH_PRIMITIVE_BINDING, HYBRID_COMBINER_BINDING, MLDSA_RANDOMIZED_SIGNING, MLDSA_REJECTION_SAMPLING, MLKEM_IMPLICIT_REJECTION_CT, NTT_CORRECTNESS, RSA_PADDING_CHECKS, SHA2_PRIMITIVE_BINDING, SLHDSA_ADDRESS_DOMAIN, SLHDSA_HASH_DISPATCH
+
+UNAFFECTED
+  mechanisms (4): AES_128_GCM, AES_256_GCM, P256_ECDH, X25519
+  obligations (1): AES_GCM_IV_UNIQUENESS
+  consumers (2): CURL, OPENSSH
+  assumptions (13): AES_GCM_INTEGRITY, AES_PRP, EC_DH_CDH, EC_DLOG, ENTROPY, HASH_PREIMAGE, HASH_SECOND_PREIMAGE, IMPL_CONSTANT_TIME, MODULE_LWE, MODULE_SIS, PRF, RSA_FACTORING, RSA_INVERSION
+
+MIGRATION OPTIONS
+  - CONFIDENTIALITY: unaffected implemented candidate(s): AES_128_GCM(AES-GCM), AES_256_GCM(AES-GCM)
+  - EUF_CMA_UNFORGEABILITY: no unaffected implemented mechanism in this graph provides this property.
+  - HYBRID_KEX_SECURITY: no unaffected implemented mechanism in this graph provides this property.
+  - IND_CCA_CONFIDENTIALITY: no unaffected implemented mechanism in this graph provides this property.
+      no mathematically diverse KEM implemented; FrodoKEM/HQC are P1 and NOT admitted.
+      a classical-only KEM/ECDH substitution restores interoperability, not post-quantum confidentiality.
+  - SIGNATURE_UNFORGEABILITY: no unaffected implemented mechanism in this graph provides this property.
+  all unaffected implemented mechanisms (4): AES_128_GCM, AES_256_GCM, P256_ECDH, X25519
+  - surviving-component model on SecP256r1MLKEM768::HYBRID_KEX_SECURITY: Concatenation combiner over NIST P-256 and ML-KEM-768; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens.
+  - surviving-component model on SecP384r1MLKEM1024::HYBRID_KEX_SECURITY: Concatenation combiner over NIST P-384 and ML-KEM-1024; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens.
+  - surviving-component model on X25519MLKEM768::HYBRID_KEX_SECURITY: The TLS 1.3 hybrid shared secret concatenates the classical (X25519) and ML-KEM-768 secrets before the key schedule, so the construction survives if at least one component survives (OR model). The model is stated, not verified; impact propagation conservatively flags the hybrid when either component weakens.
+  - surviving-component model on X448MLKEM1024::HYBRID_KEX_SECURITY: Concatenation combiner over X448 and ML-KEM-1024; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens.
+  caveat: property names are graph-local, not a global vocabulary: two mechanisms sharing a name are candidates for review, never established substitutes (for example RSA CONFIDENTIALITY is public-key encryption while AES CONFIDENTIALITY is symmetric, and SLH-DSA records EUF_CMA_UNFORGEABILITY where the other signature families record SIGNATURE_UNFORGEABILITY).
+
+REQUIRED NEW EVIDENCE
+  obligations attached to affected mechanisms: 12
+  - ECDH_PUBLIC_KEY_VALIDATION state=UNVERIFIED mechanisms_affected=4 (SecP256r1MLKEM768, SecP384r1MLKEM1024, X25519MLKEM768, X448MLKEM1024)
+  - ENTROPY_SOURCE_AUDIT state=UNVERIFIED mechanisms_affected=18 (MLDSA_44, MLDSA_65, MLDSA_87, MLKEM_1024, MLKEM_512, MLKEM_768, SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S)
+  - HASH_PRIMITIVE_BINDING state=UNVERIFIED mechanisms_affected=18 (MLDSA_44, MLDSA_65, MLDSA_87, MLKEM_1024, MLKEM_512, MLKEM_768, SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S)
+  - HYBRID_COMBINER_BINDING state=UNVERIFIED mechanisms_affected=4 (SecP256r1MLKEM768, SecP384r1MLKEM1024, X25519MLKEM768, X448MLKEM1024)
+  - MLDSA_RANDOMIZED_SIGNING state=OPEN mechanisms_affected=3 (MLDSA_44, MLDSA_65, MLDSA_87)
+  - MLDSA_REJECTION_SAMPLING state=OPEN mechanisms_affected=3 (MLDSA_44, MLDSA_65, MLDSA_87)
+  - MLKEM_IMPLICIT_REJECTION_CT state=OPEN mechanisms_affected=3 (MLKEM_1024, MLKEM_512, MLKEM_768)
+  - NTT_CORRECTNESS state=UNVERIFIED mechanisms_affected=6 (MLDSA_44, MLDSA_65, MLDSA_87, MLKEM_1024, MLKEM_512, MLKEM_768)
+  - RSA_PADDING_CHECKS state=UNVERIFIED mechanisms_affected=2 (RSA_2048, RSA_3072)
+  - SHA2_PRIMITIVE_BINDING state=UNVERIFIED mechanisms_affected=3 (P256_ECDSA, RSA_2048, RSA_3072)
+  - SLHDSA_ADDRESS_DOMAIN state=UNVERIFIED mechanisms_affected=12 (SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S)
+  - SLHDSA_HASH_DISPATCH state=UNVERIFIED mechanisms_affected=12 (SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S)
+  note: a state is not re-established by this rehearsal; closing any
+        obligation requires code execution in a measured build window.
+
+PRESERVED EVIDENCE
+  unaffected mechanisms (4): AES_128_GCM, AES_256_GCM, P256_ECDH, X25519
+  unaffected obligations and their state:
+    - AES_GCM_IV_UNIQUENESS state=OPEN
+  unaffected consumers (2): CURL, OPENSSH
+  note: preserved means bound to its exact source identity (§22); an unrelated edit elsewhere does not invalidate it, an edit to the mechanism it cites does.
+
+==============================================================================
+INCIDENT: SYN-2026-005
+KIND: IMPLEMENTATION_DEFECT
+TRIGGER: AES_GCM_INTEGRITY
+SCOPE: IMPLEMENTATION_DEFECT
+SYNTHETIC: yes — no cryptanalytic claim, no defect asserted
+SUMMARY: Synthetic rehearsal of an internal provider defect in AEAD IV/nonce handling, used to check that an implementation-scope event names the IV-uniqueness obligation and reaches no lattice assumption.
+AFFECTED: 2
+UNAFFECTED: 27 mechanisms / 12 obligations / 5 consumers / 18 assumptions
+EVIDENCE_CROSSCHECK: MATCH
+REACHED_ASSUMPTIONS: AES_GCM_INTEGRITY
+
+DIRECTLY AFFECTED
+  count: 2 mechanism(s), 2 property row(s)
+  AES_128_GCM::AUTHENTICATED_ENCRYPTION [status=UNVERIFIED] assumptions=AES_PRP,AES_GCM_INTEGRITY
+  AES_256_GCM::AUTHENTICATED_ENCRYPTION [status=UNVERIFIED] assumptions=AES_PRP,AES_GCM_INTEGRITY
+
+INDIRECTLY AFFECTED
+  count: 0 mechanism(s) reached transitively, 0 property row(s)
+  (none)
+  affected obligations (1): AES_GCM_IV_UNIQUENESS
+
+UNAFFECTED
+  mechanisms (27): MLDSA_44, MLDSA_65, MLDSA_87, MLKEM_1024, MLKEM_512, MLKEM_768, P256_ECDH, P256_ECDSA, RSA_2048, RSA_3072, SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S, SecP256r1MLKEM768, SecP384r1MLKEM1024, X25519, X25519MLKEM768, X448MLKEM1024
+  obligations (12): ECDH_PUBLIC_KEY_VALIDATION, ENTROPY_SOURCE_AUDIT, HASH_PRIMITIVE_BINDING, HYBRID_COMBINER_BINDING, MLDSA_RANDOMIZED_SIGNING, MLDSA_REJECTION_SAMPLING, MLKEM_IMPLICIT_REJECTION_CT, NTT_CORRECTNESS, RSA_PADDING_CHECKS, SHA2_PRIMITIVE_BINDING, SLHDSA_ADDRESS_DOMAIN, SLHDSA_HASH_DISPATCH
+  consumers (5): CURL, HAPROXY, NGINX, OPENSSH, REDIS
+  assumptions (18): AES_PRP, EC_DH_CDH, EC_DLOG, ENTROPY, HASH_COLLISION, HASH_PREIMAGE, HASH_SECOND_PREIMAGE, IMPL_CONSTANT_TIME, MLDSA_EUFCMA_REDUCTION, MLKEM_INDCCA_REDUCTION, MODULE_LWE, MODULE_SIS, PRF, QROM, ROM, RSA_FACTORING, RSA_INVERSION, SLHDSA_EUFCMA_REDUCTION
+
+MIGRATION OPTIONS
+  - AUTHENTICATED_ENCRYPTION: no unaffected implemented mechanism in this graph provides this property.
+  all unaffected implemented mechanisms (27): MLDSA_44, MLDSA_65, MLDSA_87, MLKEM_1024, MLKEM_512, MLKEM_768, P256_ECDH, P256_ECDSA, RSA_2048, RSA_3072, SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S, SecP256r1MLKEM768, SecP384r1MLKEM1024, X25519, X25519MLKEM768, X448MLKEM1024
+  caveat: property names are graph-local, not a global vocabulary: two mechanisms sharing a name are candidates for review, never established substitutes (for example RSA CONFIDENTIALITY is public-key encryption while AES CONFIDENTIALITY is symmetric, and SLH-DSA records EUF_CMA_UNFORGEABILITY where the other signature families record SIGNATURE_UNFORGEABILITY).
+
+REQUIRED NEW EVIDENCE
+  obligations attached to affected mechanisms: 1
+  - AES_GCM_IV_UNIQUENESS state=OPEN mechanisms_affected=2 (AES_128_GCM, AES_256_GCM)
+  note: a state is not re-established by this rehearsal; closing any
+        obligation requires code execution in a measured build window.
+
+PRESERVED EVIDENCE
+  unaffected mechanisms (27): MLDSA_44, MLDSA_65, MLDSA_87, MLKEM_1024, MLKEM_512, MLKEM_768, P256_ECDH, P256_ECDSA, RSA_2048, RSA_3072, SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S, SecP256r1MLKEM768, SecP384r1MLKEM1024, X25519, X25519MLKEM768, X448MLKEM1024
+  unaffected obligations and their state:
+    - ECDH_PUBLIC_KEY_VALIDATION state=UNVERIFIED
+    - ENTROPY_SOURCE_AUDIT state=UNVERIFIED
+    - HASH_PRIMITIVE_BINDING state=UNVERIFIED
+    - HYBRID_COMBINER_BINDING state=UNVERIFIED
+    - MLDSA_RANDOMIZED_SIGNING state=OPEN
+    - MLDSA_REJECTION_SAMPLING state=OPEN
+    - MLKEM_IMPLICIT_REJECTION_CT state=OPEN
+    - NTT_CORRECTNESS state=UNVERIFIED
+    - RSA_PADDING_CHECKS state=UNVERIFIED
+    - SHA2_PRIMITIVE_BINDING state=UNVERIFIED
+    - SLHDSA_ADDRESS_DOMAIN state=UNVERIFIED
+    - SLHDSA_HASH_DISPATCH state=UNVERIFIED
+  unaffected consumers (5): CURL, HAPROXY, NGINX, OPENSSH, REDIS
+  note: preserved means bound to its exact source identity (§22); an unrelated edit elsewhere does not invalidate it, an edit to the mechanism it cites does.
+
+==============================================================================
+INCIDENT: SYN-2026-006
+KIND: ENTROPY_DEFECT
+TRIGGER: ENTROPY
+SCOPE: RANDOMNESS_DEFECT
+SYNTHETIC: yes — no cryptanalytic claim, no defect asserted
+SUMMARY: Synthetic rehearsal in which the operating-system entropy source is assumed defective, used to check whether the graph routes an entropy failure to every randomised key-generation and signing path.
+AFFECTED: 22
+UNAFFECTED: 7 mechanisms / 3 obligations / 2 consumers / 15 assumptions
+EVIDENCE_CROSSCHECK: MATCH
+REACHED_ASSUMPTIONS: ENTROPY, MLDSA_EUFCMA_REDUCTION, MLKEM_INDCCA_REDUCTION, SLHDSA_EUFCMA_REDUCTION
+
+DIRECTLY AFFECTED
+  count: 0 mechanism(s), 0 property row(s)
+  (none)
+
+INDIRECTLY AFFECTED
+  count: 22 mechanism(s) reached transitively, 22 property row(s)
+  MLDSA_44::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=MLDSA_EUFCMA_REDUCTION
+  MLDSA_65::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=MLDSA_EUFCMA_REDUCTION
+  MLDSA_87::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=MLDSA_EUFCMA_REDUCTION
+  MLKEM_1024::IND_CCA_CONFIDENTIALITY [status=UNVERIFIED] assumptions=MLKEM_INDCCA_REDUCTION
+  MLKEM_512::IND_CCA_CONFIDENTIALITY [status=UNVERIFIED] assumptions=MLKEM_INDCCA_REDUCTION
+  MLKEM_768::IND_CCA_CONFIDENTIALITY [status=UNVERIFIED] assumptions=MLKEM_INDCCA_REDUCTION
+  SLHDSA_SHA2_128F::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=SLHDSA_EUFCMA_REDUCTION
+  SLHDSA_SHA2_128S::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=SLHDSA_EUFCMA_REDUCTION
+  SLHDSA_SHA2_192F::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=SLHDSA_EUFCMA_REDUCTION
+  SLHDSA_SHA2_192S::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=SLHDSA_EUFCMA_REDUCTION
+  SLHDSA_SHA2_256F::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=SLHDSA_EUFCMA_REDUCTION
+  SLHDSA_SHA2_256S::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=SLHDSA_EUFCMA_REDUCTION
+  SLHDSA_SHAKE_128F::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=SLHDSA_EUFCMA_REDUCTION
+  SLHDSA_SHAKE_128S::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=SLHDSA_EUFCMA_REDUCTION
+  SLHDSA_SHAKE_192F::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=SLHDSA_EUFCMA_REDUCTION
+  SLHDSA_SHAKE_192S::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=SLHDSA_EUFCMA_REDUCTION
+  SLHDSA_SHAKE_256F::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=SLHDSA_EUFCMA_REDUCTION
+  SLHDSA_SHAKE_256S::EUF_CMA_UNFORGEABILITY [status=UNVERIFIED] assumptions=SLHDSA_EUFCMA_REDUCTION
+  SecP256r1MLKEM768::HYBRID_KEX_SECURITY [status=UNVERIFIED] assumptions=EC_DH_CDH,MLKEM_INDCCA_REDUCTION
+  SecP384r1MLKEM1024::HYBRID_KEX_SECURITY [status=UNVERIFIED] assumptions=EC_DH_CDH,MLKEM_INDCCA_REDUCTION
+  X25519MLKEM768::HYBRID_KEX_SECURITY [status=UNVERIFIED] assumptions=EC_DH_CDH,MLKEM_INDCCA_REDUCTION
+  X448MLKEM1024::HYBRID_KEX_SECURITY [status=UNVERIFIED] assumptions=EC_DH_CDH,MLKEM_INDCCA_REDUCTION
+  affected obligations (10): ECDH_PUBLIC_KEY_VALIDATION, ENTROPY_SOURCE_AUDIT, HASH_PRIMITIVE_BINDING, HYBRID_COMBINER_BINDING, MLDSA_RANDOMIZED_SIGNING, MLDSA_REJECTION_SAMPLING, MLKEM_IMPLICIT_REJECTION_CT, NTT_CORRECTNESS, SLHDSA_ADDRESS_DOMAIN, SLHDSA_HASH_DISPATCH
+
+UNAFFECTED
+  mechanisms (7): AES_128_GCM, AES_256_GCM, P256_ECDH, P256_ECDSA, RSA_2048, RSA_3072, X25519
+  obligations (3): AES_GCM_IV_UNIQUENESS, RSA_PADDING_CHECKS, SHA2_PRIMITIVE_BINDING
+  consumers (2): CURL, OPENSSH
+  assumptions (15): AES_GCM_INTEGRITY, AES_PRP, EC_DH_CDH, EC_DLOG, HASH_COLLISION, HASH_PREIMAGE, HASH_SECOND_PREIMAGE, IMPL_CONSTANT_TIME, MODULE_LWE, MODULE_SIS, PRF, QROM, ROM, RSA_FACTORING, RSA_INVERSION
+
+MIGRATION OPTIONS
+  - EUF_CMA_UNFORGEABILITY: no unaffected implemented mechanism in this graph provides this property.
+  - HYBRID_KEX_SECURITY: no unaffected implemented mechanism in this graph provides this property.
+  - IND_CCA_CONFIDENTIALITY: no unaffected implemented mechanism in this graph provides this property.
+      no mathematically diverse KEM implemented; FrodoKEM/HQC are P1 and NOT admitted.
+      a classical-only KEM/ECDH substitution restores interoperability, not post-quantum confidentiality.
+  all unaffected implemented mechanisms (7): AES_128_GCM, AES_256_GCM, P256_ECDH, P256_ECDSA, RSA_2048, RSA_3072, X25519
+  - surviving-component model on SecP256r1MLKEM768::HYBRID_KEX_SECURITY: Concatenation combiner over NIST P-256 and ML-KEM-768; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens.
+  - surviving-component model on SecP384r1MLKEM1024::HYBRID_KEX_SECURITY: Concatenation combiner over NIST P-384 and ML-KEM-1024; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens.
+  - surviving-component model on X25519MLKEM768::HYBRID_KEX_SECURITY: The TLS 1.3 hybrid shared secret concatenates the classical (X25519) and ML-KEM-768 secrets before the key schedule, so the construction survives if at least one component survives (OR model). The model is stated, not verified; impact propagation conservatively flags the hybrid when either component weakens.
+  - surviving-component model on X448MLKEM1024::HYBRID_KEX_SECURITY: Concatenation combiner over X448 and ML-KEM-1024; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens.
+  caveat: property names are graph-local, not a global vocabulary: two mechanisms sharing a name are candidates for review, never established substitutes (for example RSA CONFIDENTIALITY is public-key encryption while AES CONFIDENTIALITY is symmetric, and SLH-DSA records EUF_CMA_UNFORGEABILITY where the other signature families record SIGNATURE_UNFORGEABILITY).
+
+REQUIRED NEW EVIDENCE
+  obligations attached to affected mechanisms: 10
+  - ECDH_PUBLIC_KEY_VALIDATION state=UNVERIFIED mechanisms_affected=4 (SecP256r1MLKEM768, SecP384r1MLKEM1024, X25519MLKEM768, X448MLKEM1024)
+  - ENTROPY_SOURCE_AUDIT state=UNVERIFIED mechanisms_affected=18 (MLDSA_44, MLDSA_65, MLDSA_87, MLKEM_1024, MLKEM_512, MLKEM_768, SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S)
+  - HASH_PRIMITIVE_BINDING state=UNVERIFIED mechanisms_affected=18 (MLDSA_44, MLDSA_65, MLDSA_87, MLKEM_1024, MLKEM_512, MLKEM_768, SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S)
+  - HYBRID_COMBINER_BINDING state=UNVERIFIED mechanisms_affected=4 (SecP256r1MLKEM768, SecP384r1MLKEM1024, X25519MLKEM768, X448MLKEM1024)
+  - MLDSA_RANDOMIZED_SIGNING state=OPEN mechanisms_affected=3 (MLDSA_44, MLDSA_65, MLDSA_87)
+  - MLDSA_REJECTION_SAMPLING state=OPEN mechanisms_affected=3 (MLDSA_44, MLDSA_65, MLDSA_87)
+  - MLKEM_IMPLICIT_REJECTION_CT state=OPEN mechanisms_affected=3 (MLKEM_1024, MLKEM_512, MLKEM_768)
+  - NTT_CORRECTNESS state=UNVERIFIED mechanisms_affected=6 (MLDSA_44, MLDSA_65, MLDSA_87, MLKEM_1024, MLKEM_512, MLKEM_768)
+  - SLHDSA_ADDRESS_DOMAIN state=UNVERIFIED mechanisms_affected=12 (SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S)
+  - SLHDSA_HASH_DISPATCH state=UNVERIFIED mechanisms_affected=12 (SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S)
+  note: a state is not re-established by this rehearsal; closing any
+        obligation requires code execution in a measured build window.
+
+PRESERVED EVIDENCE
+  unaffected mechanisms (7): AES_128_GCM, AES_256_GCM, P256_ECDH, P256_ECDSA, RSA_2048, RSA_3072, X25519
+  unaffected obligations and their state:
+    - AES_GCM_IV_UNIQUENESS state=OPEN
+    - RSA_PADDING_CHECKS state=UNVERIFIED
+    - SHA2_PRIMITIVE_BINDING state=UNVERIFIED
+  unaffected consumers (2): CURL, OPENSSH
+  note: preserved means bound to its exact source identity (§22); an unrelated edit elsewhere does not invalidate it, an edit to the mechanism it cites does.
+
+==============================================================================
+INCIDENT: SYN-2026-007
+KIND: COMPILER_SIDE_CHANNEL
+TRIGGER: IMPL_CONSTANT_TIME
+SCOPE: SIDE_CHANNEL_REGRESSION
+SYNTHETIC: yes — no cryptanalytic claim, no defect asserted
+SUMMARY: Synthetic rehearsal in which a compiler change is assumed to reintroduce secret-dependent control flow into the constant-time code paths.
+AFFECTED: 6
+UNAFFECTED: 23 mechanisms / 7 obligations / 2 consumers / 18 assumptions
+EVIDENCE_CROSSCHECK: MATCH
+REACHED_ASSUMPTIONS: IMPL_CONSTANT_TIME
+
+DIRECTLY AFFECTED
+  count: 6 mechanism(s), 6 property row(s)
+  MLDSA_44::SIDE_CHANNEL_RESISTANCE [status=UNVERIFIED] assumptions=IMPL_CONSTANT_TIME
+  MLDSA_65::SIDE_CHANNEL_RESISTANCE [status=UNVERIFIED] assumptions=IMPL_CONSTANT_TIME
+  MLDSA_87::SIDE_CHANNEL_RESISTANCE [status=UNVERIFIED] assumptions=IMPL_CONSTANT_TIME
+  MLKEM_1024::SIDE_CHANNEL_RESISTANCE [status=UNVERIFIED] assumptions=IMPL_CONSTANT_TIME
+  MLKEM_512::SIDE_CHANNEL_RESISTANCE [status=UNVERIFIED] assumptions=IMPL_CONSTANT_TIME
+  MLKEM_768::SIDE_CHANNEL_RESISTANCE [status=UNVERIFIED] assumptions=IMPL_CONSTANT_TIME
+
+INDIRECTLY AFFECTED
+  count: 0 mechanism(s) reached transitively, 0 property row(s)
+  (none)
+  affected obligations (6): ENTROPY_SOURCE_AUDIT, HASH_PRIMITIVE_BINDING, MLDSA_RANDOMIZED_SIGNING, MLDSA_REJECTION_SAMPLING, MLKEM_IMPLICIT_REJECTION_CT, NTT_CORRECTNESS
+
+UNAFFECTED
+  mechanisms (23): AES_128_GCM, AES_256_GCM, P256_ECDH, P256_ECDSA, RSA_2048, RSA_3072, SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S, SecP256r1MLKEM768, SecP384r1MLKEM1024, X25519, X25519MLKEM768, X448MLKEM1024
+  obligations (7): AES_GCM_IV_UNIQUENESS, ECDH_PUBLIC_KEY_VALIDATION, HYBRID_COMBINER_BINDING, RSA_PADDING_CHECKS, SHA2_PRIMITIVE_BINDING, SLHDSA_ADDRESS_DOMAIN, SLHDSA_HASH_DISPATCH
+  consumers (2): CURL, OPENSSH
+  assumptions (18): AES_GCM_INTEGRITY, AES_PRP, EC_DH_CDH, EC_DLOG, ENTROPY, HASH_COLLISION, HASH_PREIMAGE, HASH_SECOND_PREIMAGE, MLDSA_EUFCMA_REDUCTION, MLKEM_INDCCA_REDUCTION, MODULE_LWE, MODULE_SIS, PRF, QROM, ROM, RSA_FACTORING, RSA_INVERSION, SLHDSA_EUFCMA_REDUCTION
+
+MIGRATION OPTIONS
+  - SIDE_CHANNEL_RESISTANCE: no unaffected implemented mechanism in this graph provides this property.
+  all unaffected implemented mechanisms (23): AES_128_GCM, AES_256_GCM, P256_ECDH, P256_ECDSA, RSA_2048, RSA_3072, SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S, SecP256r1MLKEM768, SecP384r1MLKEM1024, X25519, X25519MLKEM768, X448MLKEM1024
+  caveat: property names are graph-local, not a global vocabulary: two mechanisms sharing a name are candidates for review, never established substitutes (for example RSA CONFIDENTIALITY is public-key encryption while AES CONFIDENTIALITY is symmetric, and SLH-DSA records EUF_CMA_UNFORGEABILITY where the other signature families record SIGNATURE_UNFORGEABILITY).
+
+REQUIRED NEW EVIDENCE
+  obligations attached to affected mechanisms: 6
+  - ENTROPY_SOURCE_AUDIT state=UNVERIFIED mechanisms_affected=6 (MLDSA_44, MLDSA_65, MLDSA_87, MLKEM_1024, MLKEM_512, MLKEM_768)
+  - HASH_PRIMITIVE_BINDING state=UNVERIFIED mechanisms_affected=6 (MLDSA_44, MLDSA_65, MLDSA_87, MLKEM_1024, MLKEM_512, MLKEM_768)
+  - MLDSA_RANDOMIZED_SIGNING state=OPEN mechanisms_affected=3 (MLDSA_44, MLDSA_65, MLDSA_87)
+  - MLDSA_REJECTION_SAMPLING state=OPEN mechanisms_affected=3 (MLDSA_44, MLDSA_65, MLDSA_87)
+  - MLKEM_IMPLICIT_REJECTION_CT state=OPEN mechanisms_affected=3 (MLKEM_1024, MLKEM_512, MLKEM_768)
+  - NTT_CORRECTNESS state=UNVERIFIED mechanisms_affected=6 (MLDSA_44, MLDSA_65, MLDSA_87, MLKEM_1024, MLKEM_512, MLKEM_768)
+  note: a state is not re-established by this rehearsal; closing any
+        obligation requires code execution in a measured build window.
+
+PRESERVED EVIDENCE
+  unaffected mechanisms (23): AES_128_GCM, AES_256_GCM, P256_ECDH, P256_ECDSA, RSA_2048, RSA_3072, SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S, SecP256r1MLKEM768, SecP384r1MLKEM1024, X25519, X25519MLKEM768, X448MLKEM1024
+  unaffected obligations and their state:
+    - AES_GCM_IV_UNIQUENESS state=OPEN
+    - ECDH_PUBLIC_KEY_VALIDATION state=UNVERIFIED
+    - HYBRID_COMBINER_BINDING state=UNVERIFIED
+    - RSA_PADDING_CHECKS state=UNVERIFIED
+    - SHA2_PRIMITIVE_BINDING state=UNVERIFIED
+    - SLHDSA_ADDRESS_DOMAIN state=UNVERIFIED
+    - SLHDSA_HASH_DISPATCH state=UNVERIFIED
+  unaffected consumers (2): CURL, OPENSSH
+  note: preserved means bound to its exact source identity (§22); an unrelated edit elsewhere does not invalidate it, an edit to the mechanism it cites does.
+
+==============================================================================
+INCIDENT: SYN-2026-008
+KIND: PROOF_INVALIDATION
+TRIGGER: MLKEM_INDCCA_REDUCTION
+SCOPE: PROOF_INVALIDATION
+SYNTHETIC: yes — no cryptanalytic claim, no defect asserted
+SUMMARY: Synthetic rehearsal in which the ML-KEM IND-CCA security-reduction proof is assumed invalidated, used to check that a proof-scope event leaves the other two reduction nodes unaffected.
+AFFECTED: 7
+UNAFFECTED: 22 mechanisms / 7 obligations / 2 consumers / 18 assumptions
+EVIDENCE_CROSSCHECK: MATCH
+REACHED_ASSUMPTIONS: MLKEM_INDCCA_REDUCTION
+
+DIRECTLY AFFECTED
+  count: 7 mechanism(s), 7 property row(s)
+  MLKEM_1024::IND_CCA_CONFIDENTIALITY [status=UNVERIFIED] assumptions=MLKEM_INDCCA_REDUCTION
+  MLKEM_512::IND_CCA_CONFIDENTIALITY [status=UNVERIFIED] assumptions=MLKEM_INDCCA_REDUCTION
+  MLKEM_768::IND_CCA_CONFIDENTIALITY [status=UNVERIFIED] assumptions=MLKEM_INDCCA_REDUCTION
+  SecP256r1MLKEM768::HYBRID_KEX_SECURITY [status=UNVERIFIED] assumptions=EC_DH_CDH,MLKEM_INDCCA_REDUCTION
+  SecP384r1MLKEM1024::HYBRID_KEX_SECURITY [status=UNVERIFIED] assumptions=EC_DH_CDH,MLKEM_INDCCA_REDUCTION
+  X25519MLKEM768::HYBRID_KEX_SECURITY [status=UNVERIFIED] assumptions=EC_DH_CDH,MLKEM_INDCCA_REDUCTION
+  X448MLKEM1024::HYBRID_KEX_SECURITY [status=UNVERIFIED] assumptions=EC_DH_CDH,MLKEM_INDCCA_REDUCTION
+
+INDIRECTLY AFFECTED
+  count: 0 mechanism(s) reached transitively, 0 property row(s)
+  (none)
+  affected obligations (6): ECDH_PUBLIC_KEY_VALIDATION, ENTROPY_SOURCE_AUDIT, HASH_PRIMITIVE_BINDING, HYBRID_COMBINER_BINDING, MLKEM_IMPLICIT_REJECTION_CT, NTT_CORRECTNESS
+
+UNAFFECTED
+  mechanisms (22): AES_128_GCM, AES_256_GCM, MLDSA_44, MLDSA_65, MLDSA_87, P256_ECDH, P256_ECDSA, RSA_2048, RSA_3072, SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S, X25519
+  obligations (7): AES_GCM_IV_UNIQUENESS, MLDSA_RANDOMIZED_SIGNING, MLDSA_REJECTION_SAMPLING, RSA_PADDING_CHECKS, SHA2_PRIMITIVE_BINDING, SLHDSA_ADDRESS_DOMAIN, SLHDSA_HASH_DISPATCH
+  consumers (2): CURL, OPENSSH
+  assumptions (18): AES_GCM_INTEGRITY, AES_PRP, EC_DH_CDH, EC_DLOG, ENTROPY, HASH_COLLISION, HASH_PREIMAGE, HASH_SECOND_PREIMAGE, IMPL_CONSTANT_TIME, MLDSA_EUFCMA_REDUCTION, MODULE_LWE, MODULE_SIS, PRF, QROM, ROM, RSA_FACTORING, RSA_INVERSION, SLHDSA_EUFCMA_REDUCTION
+
+MIGRATION OPTIONS
+  - HYBRID_KEX_SECURITY: no unaffected implemented mechanism in this graph provides this property.
+  - IND_CCA_CONFIDENTIALITY: no unaffected implemented mechanism in this graph provides this property.
+      no mathematically diverse KEM implemented; FrodoKEM/HQC are P1 and NOT admitted.
+      a classical-only KEM/ECDH substitution restores interoperability, not post-quantum confidentiality.
+  all unaffected implemented mechanisms (22): AES_128_GCM, AES_256_GCM, MLDSA_44, MLDSA_65, MLDSA_87, P256_ECDH, P256_ECDSA, RSA_2048, RSA_3072, SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S, X25519
+  - surviving-component model on SecP256r1MLKEM768::HYBRID_KEX_SECURITY: Concatenation combiner over NIST P-256 and ML-KEM-768; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens.
+  - surviving-component model on SecP384r1MLKEM1024::HYBRID_KEX_SECURITY: Concatenation combiner over NIST P-384 and ML-KEM-1024; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens.
+  - surviving-component model on X25519MLKEM768::HYBRID_KEX_SECURITY: The TLS 1.3 hybrid shared secret concatenates the classical (X25519) and ML-KEM-768 secrets before the key schedule, so the construction survives if at least one component survives (OR model). The model is stated, not verified; impact propagation conservatively flags the hybrid when either component weakens.
+  - surviving-component model on X448MLKEM1024::HYBRID_KEX_SECURITY: Concatenation combiner over X448 and ML-KEM-1024; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens.
+  caveat: property names are graph-local, not a global vocabulary: two mechanisms sharing a name are candidates for review, never established substitutes (for example RSA CONFIDENTIALITY is public-key encryption while AES CONFIDENTIALITY is symmetric, and SLH-DSA records EUF_CMA_UNFORGEABILITY where the other signature families record SIGNATURE_UNFORGEABILITY).
+
+REQUIRED NEW EVIDENCE
+  obligations attached to affected mechanisms: 6
+  - ECDH_PUBLIC_KEY_VALIDATION state=UNVERIFIED mechanisms_affected=4 (SecP256r1MLKEM768, SecP384r1MLKEM1024, X25519MLKEM768, X448MLKEM1024)
+  - ENTROPY_SOURCE_AUDIT state=UNVERIFIED mechanisms_affected=3 (MLKEM_1024, MLKEM_512, MLKEM_768)
+  - HASH_PRIMITIVE_BINDING state=UNVERIFIED mechanisms_affected=3 (MLKEM_1024, MLKEM_512, MLKEM_768)
+  - HYBRID_COMBINER_BINDING state=UNVERIFIED mechanisms_affected=4 (SecP256r1MLKEM768, SecP384r1MLKEM1024, X25519MLKEM768, X448MLKEM1024)
+  - MLKEM_IMPLICIT_REJECTION_CT state=OPEN mechanisms_affected=3 (MLKEM_1024, MLKEM_512, MLKEM_768)
+  - NTT_CORRECTNESS state=UNVERIFIED mechanisms_affected=3 (MLKEM_1024, MLKEM_512, MLKEM_768)
+  note: a state is not re-established by this rehearsal; closing any
+        obligation requires code execution in a measured build window.
+
+PRESERVED EVIDENCE
+  unaffected mechanisms (22): AES_128_GCM, AES_256_GCM, MLDSA_44, MLDSA_65, MLDSA_87, P256_ECDH, P256_ECDSA, RSA_2048, RSA_3072, SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S, X25519
+  unaffected obligations and their state:
+    - AES_GCM_IV_UNIQUENESS state=OPEN
+    - MLDSA_RANDOMIZED_SIGNING state=OPEN
+    - MLDSA_REJECTION_SAMPLING state=OPEN
+    - RSA_PADDING_CHECKS state=UNVERIFIED
+    - SHA2_PRIMITIVE_BINDING state=UNVERIFIED
+    - SLHDSA_ADDRESS_DOMAIN state=UNVERIFIED
+    - SLHDSA_HASH_DISPATCH state=UNVERIFIED
+  unaffected consumers (2): CURL, OPENSSH
+  note: preserved means bound to its exact source identity (§22); an unrelated edit elsewhere does not invalidate it, an edit to the mechanism it cites does.
+
+==============================================================================
+INCIDENT: SYN-2026-009
+KIND: CANARY
+TRIGGER: (none)
+SCOPE: ASYMPTOTIC_ONLY
+SYNTHETIC: yes — no cryptanalytic claim, no defect asserted
+SUMMARY: Synthetic canary with no triggering assumption; it must propagate to zero mechanisms and is the negative control for this rehearsal tool.
+AFFECTED: 0
+UNAFFECTED: 29 mechanisms / 13 obligations / 5 consumers / 19 assumptions
+EVIDENCE_CROSSCHECK: MATCH
+
+DIRECTLY AFFECTED
+  count: 0 mechanism(s), 0 property row(s)
+  (none)
+
+INDIRECTLY AFFECTED
+  count: 0 mechanism(s) reached transitively, 0 property row(s)
+  (none)
+  affected obligations (0): (none)
+
+UNAFFECTED
+  mechanisms (29): AES_128_GCM, AES_256_GCM, MLDSA_44, MLDSA_65, MLDSA_87, MLKEM_1024, MLKEM_512, MLKEM_768, P256_ECDH, P256_ECDSA, RSA_2048, RSA_3072, SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S, SecP256r1MLKEM768, SecP384r1MLKEM1024, X25519, X25519MLKEM768, X448MLKEM1024
+  obligations (13): AES_GCM_IV_UNIQUENESS, ECDH_PUBLIC_KEY_VALIDATION, ENTROPY_SOURCE_AUDIT, HASH_PRIMITIVE_BINDING, HYBRID_COMBINER_BINDING, MLDSA_RANDOMIZED_SIGNING, MLDSA_REJECTION_SAMPLING, MLKEM_IMPLICIT_REJECTION_CT, NTT_CORRECTNESS, RSA_PADDING_CHECKS, SHA2_PRIMITIVE_BINDING, SLHDSA_ADDRESS_DOMAIN, SLHDSA_HASH_DISPATCH
+  consumers (5): CURL, HAPROXY, NGINX, OPENSSH, REDIS
+  assumptions (19): AES_GCM_INTEGRITY, AES_PRP, EC_DH_CDH, EC_DLOG, ENTROPY, HASH_COLLISION, HASH_PREIMAGE, HASH_SECOND_PREIMAGE, IMPL_CONSTANT_TIME, MLDSA_EUFCMA_REDUCTION, MLKEM_INDCCA_REDUCTION, MODULE_LWE, MODULE_SIS, PRF, QROM, ROM, RSA_FACTORING, RSA_INVERSION, SLHDSA_EUFCMA_REDUCTION
+
+MIGRATION OPTIONS
+  (no property is affected; every implemented mechanism is available)
+  all unaffected implemented mechanisms (29): AES_128_GCM, AES_256_GCM, MLDSA_44, MLDSA_65, MLDSA_87, MLKEM_1024, MLKEM_512, MLKEM_768, P256_ECDH, P256_ECDSA, RSA_2048, RSA_3072, SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S, SecP256r1MLKEM768, SecP384r1MLKEM1024, X25519, X25519MLKEM768, X448MLKEM1024
+  caveat: property names are graph-local, not a global vocabulary: two mechanisms sharing a name are candidates for review, never established substitutes (for example RSA CONFIDENTIALITY is public-key encryption while AES CONFIDENTIALITY is symmetric, and SLH-DSA records EUF_CMA_UNFORGEABILITY where the other signature families record SIGNATURE_UNFORGEABILITY).
+
+REQUIRED NEW EVIDENCE
+  obligations attached to affected mechanisms: 0
+  (none)
+  note: a state is not re-established by this rehearsal; closing any
+        obligation requires code execution in a measured build window.
+
+PRESERVED EVIDENCE
+  unaffected mechanisms (29): AES_128_GCM, AES_256_GCM, MLDSA_44, MLDSA_65, MLDSA_87, MLKEM_1024, MLKEM_512, MLKEM_768, P256_ECDH, P256_ECDSA, RSA_2048, RSA_3072, SLHDSA_SHA2_128F, SLHDSA_SHA2_128S, SLHDSA_SHA2_192F, SLHDSA_SHA2_192S, SLHDSA_SHA2_256F, SLHDSA_SHA2_256S, SLHDSA_SHAKE_128F, SLHDSA_SHAKE_128S, SLHDSA_SHAKE_192F, SLHDSA_SHAKE_192S, SLHDSA_SHAKE_256F, SLHDSA_SHAKE_256S, SecP256r1MLKEM768, SecP384r1MLKEM1024, X25519, X25519MLKEM768, X448MLKEM1024
+  unaffected obligations and their state:
+    - AES_GCM_IV_UNIQUENESS state=OPEN
+    - ECDH_PUBLIC_KEY_VALIDATION state=UNVERIFIED
+    - ENTROPY_SOURCE_AUDIT state=UNVERIFIED
+    - HASH_PRIMITIVE_BINDING state=UNVERIFIED
+    - HYBRID_COMBINER_BINDING state=UNVERIFIED
+    - MLDSA_RANDOMIZED_SIGNING state=OPEN
+    - MLDSA_REJECTION_SAMPLING state=OPEN
+    - MLKEM_IMPLICIT_REJECTION_CT state=OPEN
+    - NTT_CORRECTNESS state=UNVERIFIED
+    - RSA_PADDING_CHECKS state=UNVERIFIED
+    - SHA2_PRIMITIVE_BINDING state=UNVERIFIED
+    - SLHDSA_ADDRESS_DOMAIN state=UNVERIFIED
+    - SLHDSA_HASH_DISPATCH state=UNVERIFIED
+  unaffected consumers (5): CURL, HAPROXY, NGINX, OPENSSH, REDIS
+  note: preserved means bound to its exact source identity (§22); an unrelated edit elsewhere does not invalidate it, an edit to the mechanism it cites does.
+
