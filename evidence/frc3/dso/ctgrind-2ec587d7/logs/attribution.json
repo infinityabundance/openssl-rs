@@ -1,0 +1,1736 @@
+{
+  "raw_dir": "evidence/frc3/dso/ctgrind-2ec587d7/raw",
+  "dwarf": "/work/court/frc4/u1d6b0/candidate/libcrypto.so.3.debug",
+  "dso_basename": "libcrypto.so.3.stripped",
+  "populations": {
+    "control-positive-cmpnaive": [
+      {
+        "count": 4096,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "cmpnaive",
+            4096
+          ]
+        ],
+        "harness_top": "do_cmpnaive",
+        "top": null,
+        "stack": []
+      }
+    ],
+    "P3-tainted-digest": [
+      {
+        "count": 6,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "digest_k0_d32",
+            1
+          ],
+          [
+            "digest_k0_d48",
+            1
+          ],
+          [
+            "digest_k1_d32",
+            1
+          ],
+          [
+            "digest_k1_d48",
+            1
+          ],
+          [
+            "digest_k2_d32",
+            1
+          ],
+          [
+            "digest_k2_d48",
+            1
+          ]
+        ],
+        "harness_top": "openssl_rs::bn::bignum::from_bytes",
+        "top": {
+          "fn": "openssl_rs::bn::bignum::from_bytes",
+          "obj": "libcrypto.so.3.stripped",
+          "ip": "0x49B5E76",
+          "off": 1457782,
+          "is_dso": true,
+          "dwarf_fn": "<u64 as core::cmp::PartialEq>::eq",
+          "dwarf_loc": "/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/cmp.rs:1878"
+        },
+        "stack": [
+          {
+            "fn": "openssl_rs::bn::bignum::from_bytes",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x49B5E76",
+            "off": 1457782,
+            "is_dso": true,
+            "dwarf_fn": "<u64 as core::cmp::PartialEq>::eq",
+            "dwarf_loc": "/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/cmp.rs:1878"
+          },
+          {
+            "fn": "BN_bin2bn",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4DA2E7B",
+            "off": 5574267,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::bn::bignum::BN_bin2bn::{closure#0}",
+            "dwarf_loc": "/build/src/src/bn/bignum.rs:1484"
+          },
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C70D32",
+            "off": 4320562,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:1030"
+          },
+          {
+            "fn": "ossl_ecdsa_simple_sign_sig",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C954B3",
+            "off": 4469939,
+            "is_dso": true,
+            "dwarf_fn": "ossl_ecdsa_simple_sign_sig",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:913"
+          }
+        ]
+      },
+      {
+        "count": 6,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "digest_k0_d32",
+            1
+          ],
+          [
+            "digest_k0_d48",
+            1
+          ],
+          [
+            "digest_k1_d32",
+            1
+          ],
+          [
+            "digest_k1_d48",
+            1
+          ],
+          [
+            "digest_k2_d32",
+            1
+          ],
+          [
+            "digest_k2_d48",
+            1
+          ]
+        ],
+        "harness_top": "openssl_rs::bn::limbs::divide_fallible",
+        "top": {
+          "fn": "openssl_rs::bn::limbs::divide_fallible",
+          "obj": "libcrypto.so.3.stripped",
+          "ip": "0x4B64A4E",
+          "off": 3222094,
+          "is_dso": true,
+          "dwarf_fn": "openssl_rs::bn::limbs::cmp",
+          "dwarf_loc": "/build/src/src/bn/limbs.rs:372"
+        },
+        "stack": [
+          {
+            "fn": "openssl_rs::bn::limbs::divide_fallible",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4B64A4E",
+            "off": 3222094,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::bn::limbs::cmp",
+            "dwarf_loc": "/build/src/src/bn/limbs.rs:372"
+          },
+          {
+            "fn": "openssl_rs::bn::limbs::rem_fallible",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4B64125",
+            "off": 3219749,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::bn::limbs::rem_fallible",
+            "dwarf_loc": "/build/src/src/bn/limbs.rs:841"
+          },
+          {
+            "fn": "BN_nnmod",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4B8CD43",
+            "off": 3386691,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::bn::arith::BN_nnmod::{closure#0}",
+            "dwarf_loc": "/build/src/src/bn/arith.rs:580"
+          },
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C70D8A",
+            "off": 4320650,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:1058"
+          },
+          {
+            "fn": "ossl_ecdsa_simple_sign_sig",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C954B3",
+            "off": 4469939,
+            "is_dso": true,
+            "dwarf_fn": "ossl_ecdsa_simple_sign_sig",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:913"
+          }
+        ]
+      },
+      {
+        "count": 6,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "digest_k0_d32",
+            1
+          ],
+          [
+            "digest_k0_d48",
+            1
+          ],
+          [
+            "digest_k1_d32",
+            1
+          ],
+          [
+            "digest_k1_d48",
+            1
+          ],
+          [
+            "digest_k2_d32",
+            1
+          ],
+          [
+            "digest_k2_d48",
+            1
+          ]
+        ],
+        "harness_top": "openssl_rs::bn::limbs::divide_fallible",
+        "top": {
+          "fn": "openssl_rs::bn::limbs::divide_fallible",
+          "obj": "libcrypto.so.3.stripped",
+          "ip": "0x4B64A8E",
+          "off": 3222158,
+          "is_dso": true,
+          "dwarf_fn": "openssl_rs::bn::limbs::cmp",
+          "dwarf_loc": "/build/src/src/bn/limbs.rs:382"
+        },
+        "stack": [
+          {
+            "fn": "openssl_rs::bn::limbs::divide_fallible",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4B64A8E",
+            "off": 3222158,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::bn::limbs::cmp",
+            "dwarf_loc": "/build/src/src/bn/limbs.rs:382"
+          },
+          {
+            "fn": "openssl_rs::bn::limbs::rem_fallible",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4B64125",
+            "off": 3219749,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::bn::limbs::rem_fallible",
+            "dwarf_loc": "/build/src/src/bn/limbs.rs:841"
+          },
+          {
+            "fn": "BN_nnmod",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4B8CD43",
+            "off": 3386691,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::bn::arith::BN_nnmod::{closure#0}",
+            "dwarf_loc": "/build/src/src/bn/arith.rs:580"
+          },
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C70D8A",
+            "off": 4320650,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:1058"
+          },
+          {
+            "fn": "ossl_ecdsa_simple_sign_sig",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C954B3",
+            "off": 4469939,
+            "is_dso": true,
+            "dwarf_fn": "ossl_ecdsa_simple_sign_sig",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:913"
+          }
+        ]
+      },
+      {
+        "count": 6,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "digest_k0_d32",
+            1
+          ],
+          [
+            "digest_k0_d48",
+            1
+          ],
+          [
+            "digest_k1_d32",
+            1
+          ],
+          [
+            "digest_k1_d48",
+            1
+          ],
+          [
+            "digest_k2_d32",
+            1
+          ],
+          [
+            "digest_k2_d48",
+            1
+          ]
+        ],
+        "harness_top": "openssl_rs::bn::limbs::divide_fallible",
+        "top": {
+          "fn": "openssl_rs::bn::limbs::divide_fallible",
+          "obj": "libcrypto.so.3.stripped",
+          "ip": "0x4B64A90",
+          "off": 3222160,
+          "is_dso": true,
+          "dwarf_fn": "openssl_rs::bn::limbs::divide_fallible",
+          "dwarf_loc": "/build/src/src/bn/limbs.rs:884"
+        },
+        "stack": [
+          {
+            "fn": "openssl_rs::bn::limbs::divide_fallible",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4B64A90",
+            "off": 3222160,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::bn::limbs::divide_fallible",
+            "dwarf_loc": "/build/src/src/bn/limbs.rs:884"
+          },
+          {
+            "fn": "openssl_rs::bn::limbs::rem_fallible",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4B64125",
+            "off": 3219749,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::bn::limbs::rem_fallible",
+            "dwarf_loc": "/build/src/src/bn/limbs.rs:841"
+          },
+          {
+            "fn": "BN_nnmod",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4B8CD43",
+            "off": 3386691,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::bn::arith::BN_nnmod::{closure#0}",
+            "dwarf_loc": "/build/src/src/bn/arith.rs:580"
+          },
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C70D8A",
+            "off": 4320650,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:1058"
+          },
+          {
+            "fn": "ossl_ecdsa_simple_sign_sig",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C954B3",
+            "off": 4469939,
+            "is_dso": true,
+            "dwarf_fn": "ossl_ecdsa_simple_sign_sig",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:913"
+          }
+        ]
+      },
+      {
+        "count": 6,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "digest_k0_d32",
+            1
+          ],
+          [
+            "digest_k0_d48",
+            1
+          ],
+          [
+            "digest_k1_d32",
+            1
+          ],
+          [
+            "digest_k1_d48",
+            1
+          ],
+          [
+            "digest_k2_d32",
+            1
+          ],
+          [
+            "digest_k2_d48",
+            1
+          ]
+        ],
+        "harness_top": "BN_nnmod",
+        "top": {
+          "fn": "BN_nnmod",
+          "obj": "libcrypto.so.3.stripped",
+          "ip": "0x4B8CE35",
+          "off": 3386933,
+          "is_dso": true,
+          "dwarf_fn": "openssl_rs::bn::limbs::normalise",
+          "dwarf_loc": "/build/src/src/bn/limbs.rs:42"
+        },
+        "stack": [
+          {
+            "fn": "BN_nnmod",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4B8CE35",
+            "off": 3386933,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::bn::limbs::normalise",
+            "dwarf_loc": "/build/src/src/bn/limbs.rs:42"
+          },
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C70D8A",
+            "off": 4320650,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:1058"
+          },
+          {
+            "fn": "ossl_ecdsa_simple_sign_sig",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C954B3",
+            "off": 4469939,
+            "is_dso": true,
+            "dwarf_fn": "ossl_ecdsa_simple_sign_sig",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:913"
+          }
+        ]
+      },
+      {
+        "count": 6,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "digest_k0_d32",
+            1
+          ],
+          [
+            "digest_k0_d48",
+            1
+          ],
+          [
+            "digest_k1_d32",
+            1
+          ],
+          [
+            "digest_k1_d48",
+            1
+          ],
+          [
+            "digest_k2_d32",
+            1
+          ],
+          [
+            "digest_k2_d48",
+            1
+          ]
+        ],
+        "harness_top": "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32",
+        "top": {
+          "fn": "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32",
+          "obj": "libcrypto.so.3.stripped",
+          "ip": "0x4B9EBC0",
+          "off": 3460032,
+          "is_dso": true,
+          "dwarf_fn": "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32::{closure#0}",
+          "dwarf_loc": "/build/src/src/bn/rand.rs:1346"
+        },
+        "stack": [
+          {
+            "fn": "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4B9EBC0",
+            "off": 3460032,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32::{closure#0}",
+            "dwarf_loc": "/build/src/src/bn/rand.rs:1346"
+          },
+          {
+            "fn": "openssl_rs::ec::p256::fixed_base::draw_typed_nonce",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C4D9CF",
+            "off": 4176335,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::p256::fixed_base::draw_typed_nonce",
+            "dwarf_loc": "/build/src/src/ec/p256/fixed_base.rs:1493"
+          },
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C716D9",
+            "off": 4323033,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:605"
+          },
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C70E33",
+            "off": 4320819,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:1089"
+          },
+          {
+            "fn": "ossl_ecdsa_simple_sign_sig",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C954B3",
+            "off": 4469939,
+            "is_dso": true,
+            "dwarf_fn": "ossl_ecdsa_simple_sign_sig",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:913"
+          }
+        ]
+      },
+      {
+        "count": 6,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "digest_k0_d32",
+            1
+          ],
+          [
+            "digest_k0_d48",
+            1
+          ],
+          [
+            "digest_k1_d32",
+            1
+          ],
+          [
+            "digest_k1_d48",
+            1
+          ],
+          [
+            "digest_k2_d32",
+            1
+          ],
+          [
+            "digest_k2_d48",
+            1
+          ]
+        ],
+        "harness_top": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "top": {
+          "fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+          "obj": "libcrypto.so.3.stripped",
+          "ip": "0x4C7172A",
+          "off": 4323114,
+          "is_dso": true,
+          "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+          "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:617"
+        },
+        "stack": [
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C7172A",
+            "off": 4323114,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:617"
+          },
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C70E33",
+            "off": 4320819,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:1089"
+          },
+          {
+            "fn": "ossl_ecdsa_simple_sign_sig",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C954B3",
+            "off": 4469939,
+            "is_dso": true,
+            "dwarf_fn": "ossl_ecdsa_simple_sign_sig",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:913"
+          }
+        ]
+      },
+      {
+        "count": 6,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "digest_k0_d32",
+            1
+          ],
+          [
+            "digest_k0_d48",
+            1
+          ],
+          [
+            "digest_k1_d32",
+            1
+          ],
+          [
+            "digest_k1_d48",
+            1
+          ],
+          [
+            "digest_k2_d32",
+            1
+          ],
+          [
+            "digest_k2_d48",
+            1
+          ]
+        ],
+        "harness_top": "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+        "top": {
+          "fn": "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+          "obj": "libcrypto.so.3.stripped",
+          "ip": "0x4C4DF05",
+          "off": 4177669,
+          "is_dso": true,
+          "dwarf_fn": "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+          "dwarf_loc": "/build/src/src/ec/p256/fixed_base.rs:1297"
+        },
+        "stack": [
+          {
+            "fn": "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C4DF05",
+            "off": 4177669,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+            "dwarf_loc": "/build/src/src/ec/p256/fixed_base.rs:1297"
+          },
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C71740",
+            "off": 4323136,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:621"
+          },
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C70E33",
+            "off": 4320819,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:1089"
+          },
+          {
+            "fn": "ossl_ecdsa_simple_sign_sig",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C954B3",
+            "off": 4469939,
+            "is_dso": true,
+            "dwarf_fn": "ossl_ecdsa_simple_sign_sig",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:913"
+          }
+        ]
+      },
+      {
+        "count": 6,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "digest_k0_d32",
+            1
+          ],
+          [
+            "digest_k0_d48",
+            1
+          ],
+          [
+            "digest_k1_d32",
+            1
+          ],
+          [
+            "digest_k1_d48",
+            1
+          ],
+          [
+            "digest_k2_d32",
+            1
+          ],
+          [
+            "digest_k2_d48",
+            1
+          ]
+        ],
+        "harness_top": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "top": {
+          "fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+          "obj": "libcrypto.so.3.stripped",
+          "ip": "0x4C71791",
+          "off": 4323217,
+          "is_dso": true,
+          "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+          "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:633"
+        },
+        "stack": [
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C71791",
+            "off": 4323217,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:633"
+          },
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C70E33",
+            "off": 4320819,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:1089"
+          },
+          {
+            "fn": "ossl_ecdsa_simple_sign_sig",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C954B3",
+            "off": 4469939,
+            "is_dso": true,
+            "dwarf_fn": "ossl_ecdsa_simple_sign_sig",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:913"
+          }
+        ]
+      },
+      {
+        "count": 6,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "digest_k0_d32",
+            1
+          ],
+          [
+            "digest_k0_d48",
+            1
+          ],
+          [
+            "digest_k1_d32",
+            1
+          ],
+          [
+            "digest_k1_d48",
+            1
+          ],
+          [
+            "digest_k2_d32",
+            1
+          ],
+          [
+            "digest_k2_d48",
+            1
+          ]
+        ],
+        "harness_top": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+        "top": {
+          "fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+          "obj": "libcrypto.so.3.stripped",
+          "ip": "0x4C7110D",
+          "off": 4321549,
+          "is_dso": true,
+          "dwarf_fn": "<core::slice::iter::Iter<u64> as core::iter::traits::iterator::Iterator>::all::<openssl_rs::bn::limbs::is_zero::{closure#0}>",
+          "dwarf_loc": "/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/iter/macros.rs:315"
+        },
+        "stack": [
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C7110D",
+            "off": 4321549,
+            "is_dso": true,
+            "dwarf_fn": "<core::slice::iter::Iter<u64> as core::iter::traits::iterator::Iterator>::all::<openssl_rs::bn::limbs::is_zero::{closure#0}>",
+            "dwarf_loc": "/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/iter/macros.rs:315"
+          },
+          {
+            "fn": "ossl_ecdsa_simple_sign_sig",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C954B3",
+            "off": 4469939,
+            "is_dso": true,
+            "dwarf_fn": "ossl_ecdsa_simple_sign_sig",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:913"
+          }
+        ]
+      }
+    ],
+    "P2-ex-tainted-kinv": [
+      {
+        "count": 6,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "ex_k0_d32",
+            1
+          ],
+          [
+            "ex_k0_d48",
+            1
+          ],
+          [
+            "ex_k1_d32",
+            1
+          ],
+          [
+            "ex_k1_d48",
+            1
+          ],
+          [
+            "ex_k2_d32",
+            1
+          ],
+          [
+            "ex_k2_d48",
+            1
+          ]
+        ],
+        "harness_top": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+        "top": {
+          "fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+          "obj": "libcrypto.so.3.stripped",
+          "ip": "0x4C7110D",
+          "off": 4321549,
+          "is_dso": true,
+          "dwarf_fn": "<core::slice::iter::Iter<u64> as core::iter::traits::iterator::Iterator>::all::<openssl_rs::bn::limbs::is_zero::{closure#0}>",
+          "dwarf_loc": "/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/iter/macros.rs:315"
+        },
+        "stack": [
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C7110D",
+            "off": 4321549,
+            "is_dso": true,
+            "dwarf_fn": "<core::slice::iter::Iter<u64> as core::iter::traits::iterator::Iterator>::all::<openssl_rs::bn::limbs::is_zero::{closure#0}>",
+            "dwarf_loc": "/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/iter/macros.rs:315"
+          },
+          {
+            "fn": "ossl_ecdsa_simple_sign_sig",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C954B3",
+            "off": 4469939,
+            "is_dso": true,
+            "dwarf_fn": "ossl_ecdsa_simple_sign_sig",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:913"
+          }
+        ]
+      }
+    ],
+    "P2b-ex-tainted-kinv-and-d": [
+      {
+        "count": 6,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "exd_k0_d32",
+            1
+          ],
+          [
+            "exd_k0_d48",
+            1
+          ],
+          [
+            "exd_k1_d32",
+            1
+          ],
+          [
+            "exd_k1_d48",
+            1
+          ],
+          [
+            "exd_k2_d32",
+            1
+          ],
+          [
+            "exd_k2_d48",
+            1
+          ]
+        ],
+        "harness_top": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+        "top": {
+          "fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+          "obj": "libcrypto.so.3.stripped",
+          "ip": "0x4C7110D",
+          "off": 4321549,
+          "is_dso": true,
+          "dwarf_fn": "<core::slice::iter::Iter<u64> as core::iter::traits::iterator::Iterator>::all::<openssl_rs::bn::limbs::is_zero::{closure#0}>",
+          "dwarf_loc": "/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/iter/macros.rs:315"
+        },
+        "stack": [
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C7110D",
+            "off": 4321549,
+            "is_dso": true,
+            "dwarf_fn": "<core::slice::iter::Iter<u64> as core::iter::traits::iterator::Iterator>::all::<openssl_rs::bn::limbs::is_zero::{closure#0}>",
+            "dwarf_loc": "/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/iter/macros.rs:315"
+          },
+          {
+            "fn": "ossl_ecdsa_simple_sign_sig",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C954B3",
+            "off": 4469939,
+            "is_dso": true,
+            "dwarf_fn": "ossl_ecdsa_simple_sign_sig",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:913"
+          }
+        ]
+      }
+    ],
+    "qualification-probe": [
+      {
+        "count": 1,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "probe",
+            1
+          ]
+        ],
+        "harness_top": "openssl_rs::bn::bignum::from_bytes",
+        "top": {
+          "fn": "openssl_rs::bn::bignum::from_bytes",
+          "obj": "libcrypto.so.3.stripped",
+          "ip": "0x49B5E76",
+          "off": 1457782,
+          "is_dso": true,
+          "dwarf_fn": "<u64 as core::cmp::PartialEq>::eq",
+          "dwarf_loc": "/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/cmp.rs:1878"
+        },
+        "stack": [
+          {
+            "fn": "openssl_rs::bn::bignum::from_bytes",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x49B5E76",
+            "off": 1457782,
+            "is_dso": true,
+            "dwarf_fn": "<u64 as core::cmp::PartialEq>::eq",
+            "dwarf_loc": "/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/cmp.rs:1878"
+          },
+          {
+            "fn": "BN_bin2bn",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4DA2EEF",
+            "off": 5574383,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::bn::bignum::BN_bin2bn::{closure#0}::{closure#0}",
+            "dwarf_loc": "/build/src/src/bn/bignum.rs:1477"
+          }
+        ]
+      },
+      {
+        "count": 2,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "probe",
+            1
+          ],
+          [
+            "probe",
+            1
+          ]
+        ],
+        "harness_top": "BN_bn2binpad",
+        "top": {
+          "fn": "BN_bn2binpad",
+          "obj": "libcrypto.so.3.stripped",
+          "ip": "0x4DA3399",
+          "off": 5575577,
+          "is_dso": true,
+          "dwarf_fn": "<core::slice::iter::Iter<u64> as core::iter::traits::iterator::Iterator>::rposition::<openssl_rs::bn::limbs::bit_len::{closure#0}>",
+          "dwarf_loc": "/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/iter/macros.rs:407"
+        },
+        "stack": [
+          {
+            "fn": "BN_bn2binpad",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4DA3399",
+            "off": 5575577,
+            "is_dso": true,
+            "dwarf_fn": "<core::slice::iter::Iter<u64> as core::iter::traits::iterator::Iterator>::rposition::<openssl_rs::bn::limbs::bit_len::{closure#0}>",
+            "dwarf_loc": "/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/iter/macros.rs:407"
+          }
+        ]
+      },
+      {
+        "count": 2,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "probe",
+            1
+          ],
+          [
+            "probe",
+            1
+          ]
+        ],
+        "harness_top": "BN_bn2binpad",
+        "top": {
+          "fn": "BN_bn2binpad",
+          "obj": "libcrypto.so.3.stripped",
+          "ip": "0x4DA33C6",
+          "off": 5575622,
+          "is_dso": true,
+          "dwarf_fn": "openssl_rs::bn::limbs::bit_len",
+          "dwarf_loc": "/build/src/src/bn/limbs.rs:409"
+        },
+        "stack": [
+          {
+            "fn": "BN_bn2binpad",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4DA33C6",
+            "off": 5575622,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::bn::limbs::bit_len",
+            "dwarf_loc": "/build/src/src/bn/limbs.rs:409"
+          }
+        ]
+      },
+      {
+        "count": 2,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "probe",
+            1
+          ],
+          [
+            "probe",
+            1
+          ]
+        ],
+        "harness_top": "BN_bn2binpad",
+        "top": {
+          "fn": "BN_bn2binpad",
+          "obj": "libcrypto.so.3.stripped",
+          "ip": "0x4DA33E4",
+          "off": 5575652,
+          "is_dso": true,
+          "dwarf_fn": "openssl_rs::bn::bignum::padded_bytes",
+          "dwarf_loc": "/build/src/src/bn/bignum.rs:1641"
+        },
+        "stack": [
+          {
+            "fn": "BN_bn2binpad",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4DA33E4",
+            "off": 5575652,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::bn::bignum::padded_bytes",
+            "dwarf_loc": "/build/src/src/bn/bignum.rs:1641"
+          }
+        ]
+      }
+    ],
+    "P1b-sign-with-setup": [
+      {
+        "count": 1,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "sign_full_k1_d32",
+            1
+          ]
+        ],
+        "harness_top": "openssl_rs::bn::bignum::from_bytes",
+        "top": {
+          "fn": "openssl_rs::bn::bignum::from_bytes",
+          "obj": "libcrypto.so.3.stripped",
+          "ip": "0x49B5E76",
+          "off": 1457782,
+          "is_dso": true,
+          "dwarf_fn": "<u64 as core::cmp::PartialEq>::eq",
+          "dwarf_loc": "/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/cmp.rs:1878"
+        },
+        "stack": [
+          {
+            "fn": "openssl_rs::bn::bignum::from_bytes",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x49B5E76",
+            "off": 1457782,
+            "is_dso": true,
+            "dwarf_fn": "<u64 as core::cmp::PartialEq>::eq",
+            "dwarf_loc": "/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/cmp.rs:1878"
+          },
+          {
+            "fn": "BN_bin2bn",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4DA2EEF",
+            "off": 5574383,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::bn::bignum::BN_bin2bn::{closure#0}::{closure#0}",
+            "dwarf_loc": "/build/src/src/bn/bignum.rs:1477"
+          }
+        ]
+      },
+      {
+        "count": 1,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "sign_full_k1_d32",
+            1
+          ]
+        ],
+        "harness_top": "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32",
+        "top": {
+          "fn": "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32",
+          "obj": "libcrypto.so.3.stripped",
+          "ip": "0x4B9EBC0",
+          "off": 3460032,
+          "is_dso": true,
+          "dwarf_fn": "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32::{closure#0}",
+          "dwarf_loc": "/build/src/src/bn/rand.rs:1346"
+        },
+        "stack": [
+          {
+            "fn": "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4B9EBC0",
+            "off": 3460032,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32::{closure#0}",
+            "dwarf_loc": "/build/src/src/bn/rand.rs:1346"
+          },
+          {
+            "fn": "openssl_rs::ec::p256::fixed_base::draw_typed_nonce",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C4D9CF",
+            "off": 4176335,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::p256::fixed_base::draw_typed_nonce",
+            "dwarf_loc": "/build/src/src/ec/p256/fixed_base.rs:1493"
+          },
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C716D9",
+            "off": 4323033,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:605"
+          },
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C70E33",
+            "off": 4320819,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:1089"
+          },
+          {
+            "fn": "ossl_ecdsa_simple_sign_sig",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C954B3",
+            "off": 4469939,
+            "is_dso": true,
+            "dwarf_fn": "ossl_ecdsa_simple_sign_sig",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:913"
+          }
+        ]
+      },
+      {
+        "count": 1,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "sign_full_k1_d32",
+            1
+          ]
+        ],
+        "harness_top": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "top": {
+          "fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+          "obj": "libcrypto.so.3.stripped",
+          "ip": "0x4C7172A",
+          "off": 4323114,
+          "is_dso": true,
+          "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+          "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:617"
+        },
+        "stack": [
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C7172A",
+            "off": 4323114,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:617"
+          },
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C70E33",
+            "off": 4320819,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:1089"
+          },
+          {
+            "fn": "ossl_ecdsa_simple_sign_sig",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C954B3",
+            "off": 4469939,
+            "is_dso": true,
+            "dwarf_fn": "ossl_ecdsa_simple_sign_sig",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:913"
+          }
+        ]
+      },
+      {
+        "count": 1,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "sign_full_k1_d32",
+            1
+          ]
+        ],
+        "harness_top": "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+        "top": {
+          "fn": "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+          "obj": "libcrypto.so.3.stripped",
+          "ip": "0x4C4DF05",
+          "off": 4177669,
+          "is_dso": true,
+          "dwarf_fn": "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+          "dwarf_loc": "/build/src/src/ec/p256/fixed_base.rs:1297"
+        },
+        "stack": [
+          {
+            "fn": "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C4DF05",
+            "off": 4177669,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+            "dwarf_loc": "/build/src/src/ec/p256/fixed_base.rs:1297"
+          },
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C71740",
+            "off": 4323136,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:621"
+          },
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C70E33",
+            "off": 4320819,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:1089"
+          },
+          {
+            "fn": "ossl_ecdsa_simple_sign_sig",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C954B3",
+            "off": 4469939,
+            "is_dso": true,
+            "dwarf_fn": "ossl_ecdsa_simple_sign_sig",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:913"
+          }
+        ]
+      },
+      {
+        "count": 1,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "sign_full_k1_d32",
+            1
+          ]
+        ],
+        "harness_top": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "top": {
+          "fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+          "obj": "libcrypto.so.3.stripped",
+          "ip": "0x4C71791",
+          "off": 4323217,
+          "is_dso": true,
+          "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+          "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:633"
+        },
+        "stack": [
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C71791",
+            "off": 4323217,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:633"
+          },
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C70E33",
+            "off": 4320819,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:1089"
+          },
+          {
+            "fn": "ossl_ecdsa_simple_sign_sig",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C954B3",
+            "off": 4469939,
+            "is_dso": true,
+            "dwarf_fn": "ossl_ecdsa_simple_sign_sig",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:913"
+          }
+        ]
+      },
+      {
+        "count": 1,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "sign_full_k1_d32",
+            1
+          ]
+        ],
+        "harness_top": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+        "top": {
+          "fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+          "obj": "libcrypto.so.3.stripped",
+          "ip": "0x4C7110D",
+          "off": 4321549,
+          "is_dso": true,
+          "dwarf_fn": "<core::slice::iter::Iter<u64> as core::iter::traits::iterator::Iterator>::all::<openssl_rs::bn::limbs::is_zero::{closure#0}>",
+          "dwarf_loc": "/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/iter/macros.rs:315"
+        },
+        "stack": [
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C7110D",
+            "off": 4321549,
+            "is_dso": true,
+            "dwarf_fn": "<core::slice::iter::Iter<u64> as core::iter::traits::iterator::Iterator>::all::<openssl_rs::bn::limbs::is_zero::{closure#0}>",
+            "dwarf_loc": "/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/iter/macros.rs:315"
+          },
+          {
+            "fn": "ossl_ecdsa_simple_sign_sig",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C954B3",
+            "off": 4469939,
+            "is_dso": true,
+            "dwarf_fn": "ossl_ecdsa_simple_sign_sig",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:913"
+          }
+        ]
+      }
+    ],
+    "P1-sign-tainted-d": [
+      {
+        "count": 6,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "sign_k0_d32",
+            1
+          ],
+          [
+            "sign_k0_d48",
+            1
+          ],
+          [
+            "sign_k1_d32",
+            1
+          ],
+          [
+            "sign_k1_d48",
+            1
+          ],
+          [
+            "sign_k2_d32",
+            1
+          ],
+          [
+            "sign_k2_d48",
+            1
+          ]
+        ],
+        "harness_top": "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32",
+        "top": {
+          "fn": "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32",
+          "obj": "libcrypto.so.3.stripped",
+          "ip": "0x4B9EBC0",
+          "off": 3460032,
+          "is_dso": true,
+          "dwarf_fn": "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32::{closure#0}",
+          "dwarf_loc": "/build/src/src/bn/rand.rs:1346"
+        },
+        "stack": [
+          {
+            "fn": "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4B9EBC0",
+            "off": 3460032,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32::{closure#0}",
+            "dwarf_loc": "/build/src/src/bn/rand.rs:1346"
+          },
+          {
+            "fn": "openssl_rs::ec::p256::fixed_base::draw_typed_nonce",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C4D9CF",
+            "off": 4176335,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::p256::fixed_base::draw_typed_nonce",
+            "dwarf_loc": "/build/src/src/ec/p256/fixed_base.rs:1493"
+          },
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C716D9",
+            "off": 4323033,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:605"
+          },
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C70E33",
+            "off": 4320819,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:1089"
+          },
+          {
+            "fn": "ossl_ecdsa_simple_sign_sig",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C954B3",
+            "off": 4469939,
+            "is_dso": true,
+            "dwarf_fn": "ossl_ecdsa_simple_sign_sig",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:913"
+          }
+        ]
+      },
+      {
+        "count": 6,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "sign_k0_d32",
+            1
+          ],
+          [
+            "sign_k0_d48",
+            1
+          ],
+          [
+            "sign_k1_d32",
+            1
+          ],
+          [
+            "sign_k1_d48",
+            1
+          ],
+          [
+            "sign_k2_d32",
+            1
+          ],
+          [
+            "sign_k2_d48",
+            1
+          ]
+        ],
+        "harness_top": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "top": {
+          "fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+          "obj": "libcrypto.so.3.stripped",
+          "ip": "0x4C7172A",
+          "off": 4323114,
+          "is_dso": true,
+          "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+          "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:617"
+        },
+        "stack": [
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C7172A",
+            "off": 4323114,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:617"
+          },
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C70E33",
+            "off": 4320819,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:1089"
+          },
+          {
+            "fn": "ossl_ecdsa_simple_sign_sig",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C954B3",
+            "off": 4469939,
+            "is_dso": true,
+            "dwarf_fn": "ossl_ecdsa_simple_sign_sig",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:913"
+          }
+        ]
+      },
+      {
+        "count": 6,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "sign_k0_d32",
+            1
+          ],
+          [
+            "sign_k0_d48",
+            1
+          ],
+          [
+            "sign_k1_d32",
+            1
+          ],
+          [
+            "sign_k1_d48",
+            1
+          ],
+          [
+            "sign_k2_d32",
+            1
+          ],
+          [
+            "sign_k2_d48",
+            1
+          ]
+        ],
+        "harness_top": "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+        "top": {
+          "fn": "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+          "obj": "libcrypto.so.3.stripped",
+          "ip": "0x4C4DF05",
+          "off": 4177669,
+          "is_dso": true,
+          "dwarf_fn": "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+          "dwarf_loc": "/build/src/src/ec/p256/fixed_base.rs:1297"
+        },
+        "stack": [
+          {
+            "fn": "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C4DF05",
+            "off": 4177669,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+            "dwarf_loc": "/build/src/src/ec/p256/fixed_base.rs:1297"
+          },
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C71740",
+            "off": 4323136,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:621"
+          },
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C70E33",
+            "off": 4320819,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:1089"
+          },
+          {
+            "fn": "ossl_ecdsa_simple_sign_sig",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C954B3",
+            "off": 4469939,
+            "is_dso": true,
+            "dwarf_fn": "ossl_ecdsa_simple_sign_sig",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:913"
+          }
+        ]
+      },
+      {
+        "count": 6,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "sign_k0_d32",
+            1
+          ],
+          [
+            "sign_k0_d48",
+            1
+          ],
+          [
+            "sign_k1_d32",
+            1
+          ],
+          [
+            "sign_k1_d48",
+            1
+          ],
+          [
+            "sign_k2_d32",
+            1
+          ],
+          [
+            "sign_k2_d48",
+            1
+          ]
+        ],
+        "harness_top": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "top": {
+          "fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+          "obj": "libcrypto.so.3.stripped",
+          "ip": "0x4C71791",
+          "off": 4323217,
+          "is_dso": true,
+          "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+          "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:633"
+        },
+        "stack": [
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C71791",
+            "off": 4323217,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:633"
+          },
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C70E33",
+            "off": 4320819,
+            "is_dso": true,
+            "dwarf_fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:1089"
+          },
+          {
+            "fn": "ossl_ecdsa_simple_sign_sig",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C954B3",
+            "off": 4469939,
+            "is_dso": true,
+            "dwarf_fn": "ossl_ecdsa_simple_sign_sig",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:913"
+          }
+        ]
+      },
+      {
+        "count": 6,
+        "kind": "UninitCondition",
+        "cases": [
+          [
+            "sign_k0_d32",
+            1
+          ],
+          [
+            "sign_k0_d48",
+            1
+          ],
+          [
+            "sign_k1_d32",
+            1
+          ],
+          [
+            "sign_k1_d48",
+            1
+          ],
+          [
+            "sign_k2_d32",
+            1
+          ],
+          [
+            "sign_k2_d48",
+            1
+          ]
+        ],
+        "harness_top": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+        "top": {
+          "fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+          "obj": "libcrypto.so.3.stripped",
+          "ip": "0x4C7110D",
+          "off": 4321549,
+          "is_dso": true,
+          "dwarf_fn": "<core::slice::iter::Iter<u64> as core::iter::traits::iterator::Iterator>::all::<openssl_rs::bn::limbs::is_zero::{closure#0}>",
+          "dwarf_loc": "/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/iter/macros.rs:315"
+        },
+        "stack": [
+          {
+            "fn": "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C7110D",
+            "off": 4321549,
+            "is_dso": true,
+            "dwarf_fn": "<core::slice::iter::Iter<u64> as core::iter::traits::iterator::Iterator>::all::<openssl_rs::bn::limbs::is_zero::{closure#0}>",
+            "dwarf_loc": "/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/iter/macros.rs:315"
+          },
+          {
+            "fn": "ossl_ecdsa_simple_sign_sig",
+            "obj": "libcrypto.so.3.stripped",
+            "ip": "0x4C954B3",
+            "off": 4469939,
+            "is_dso": true,
+            "dwarf_fn": "ossl_ecdsa_simple_sign_sig",
+            "dwarf_loc": "/build/src/src/ec/ecdsa_ossl.rs:913"
+          }
+        ]
+      }
+    ]
+  }
+}

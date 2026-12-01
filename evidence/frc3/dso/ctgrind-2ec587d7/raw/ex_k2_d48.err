@@ -1,0 +1,3 @@
+ctgrind_dso.base=0x4852000 ecdsa_do_sign=0x49c0380 off=0x16e380 fname=/work/court/frc4/ctgrind-2ec587d7/lib/libcrypto.so.3
+ctgrind_dso.mode=ex key=2 dlen=48 rc=1
+rc=0

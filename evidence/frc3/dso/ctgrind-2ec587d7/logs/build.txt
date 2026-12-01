@@ -1,0 +1,11 @@
+== binary
+-rwxr-xr-x 1 root root 46296 Dec  1 03:46 /work/court/frc4/ctgrind-2ec587d7/build/ctgrind_dso
+4c63c283e9c1f28487b3862fab53be75ebc1e02f48c2688401e076d8bb34c547  /work/court/frc4/ctgrind-2ec587d7/build/ctgrind_dso
+== NEEDED
+ 0x0000000000000001 (NEEDED)             Shared library: [libcrypto.so.3]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+== dladdr smoke
+ctgrind_dso.base=0x7fae0be00000 ecdsa_do_sign=0x7fae0bf6e380 off=0x16e380 fname=/work/court/frc4/ctgrind-2ec587d7/lib/libcrypto.so.3
+ctgrind_dso.mode=probe key=0 dlen=32 rc=3
+probe.bn_bin2bn_bytes_undefined=0
+probe.stored_private_key_undefined=0

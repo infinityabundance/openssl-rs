@@ -1,0 +1,891 @@
+{
+  "raw_dir": "evidence/frc3/dso/ctgrind-2ec587d7/raw",
+  "dwarf": "/work/court/frc4/u1d6b0/candidate/libcrypto.so.3.debug",
+  "dso_basename": "libcrypto.so.3.stripped",
+  "populations": {
+    "control-positive-cmpnaive": [
+      {
+        "site": null,
+        "fn": "<harness>",
+        "kind": "UninitCondition",
+        "count": 4096,
+        "contexts": 0,
+        "cases": [],
+        "offsets": []
+      }
+    ],
+    "P3-tainted-digest": [
+      {
+        "site": "bn/limbs.rs:324",
+        "fn": "openssl_rs::bn::limbs::is_zero",
+        "kind": "UninitCondition",
+        "count": 6,
+        "contexts": 6,
+        "cases": [
+          [
+            "digest_k0_d32",
+            1
+          ],
+          [
+            "digest_k0_d48",
+            1
+          ],
+          [
+            "digest_k1_d32",
+            1
+          ],
+          [
+            "digest_k1_d48",
+            1
+          ],
+          [
+            "digest_k2_d32",
+            1
+          ],
+          [
+            "digest_k2_d48",
+            1
+          ]
+        ],
+        "offsets": [
+          "0x41f10d",
+          "0x41f10d",
+          "0x41f10d",
+          "0x41f10d",
+          "0x41f10d",
+          "0x41f10d"
+        ]
+      },
+      {
+        "site": "bn/limbs.rs:372",
+        "fn": "openssl_rs::bn::limbs::cmp",
+        "kind": "UninitCondition",
+        "count": 6,
+        "contexts": 6,
+        "cases": [
+          [
+            "digest_k0_d32",
+            1
+          ],
+          [
+            "digest_k0_d48",
+            1
+          ],
+          [
+            "digest_k1_d32",
+            1
+          ],
+          [
+            "digest_k1_d48",
+            1
+          ],
+          [
+            "digest_k2_d32",
+            1
+          ],
+          [
+            "digest_k2_d48",
+            1
+          ]
+        ],
+        "offsets": [
+          "0x312a4e",
+          "0x312a4e",
+          "0x312a4e",
+          "0x312a4e",
+          "0x312a4e",
+          "0x312a4e"
+        ]
+      },
+      {
+        "site": "bn/limbs.rs:382",
+        "fn": "openssl_rs::bn::limbs::cmp",
+        "kind": "UninitCondition",
+        "count": 6,
+        "contexts": 6,
+        "cases": [
+          [
+            "digest_k0_d32",
+            1
+          ],
+          [
+            "digest_k0_d48",
+            1
+          ],
+          [
+            "digest_k1_d32",
+            1
+          ],
+          [
+            "digest_k1_d48",
+            1
+          ],
+          [
+            "digest_k2_d32",
+            1
+          ],
+          [
+            "digest_k2_d48",
+            1
+          ]
+        ],
+        "offsets": [
+          "0x312a8e",
+          "0x312a8e",
+          "0x312a8e",
+          "0x312a8e",
+          "0x312a8e",
+          "0x312a8e"
+        ]
+      },
+      {
+        "site": "bn/limbs.rs:42",
+        "fn": "openssl_rs::bn::limbs::normalise",
+        "kind": "UninitCondition",
+        "count": 12,
+        "contexts": 12,
+        "cases": [
+          [
+            "digest_k0_d32",
+            1
+          ],
+          [
+            "digest_k0_d32",
+            1
+          ],
+          [
+            "digest_k0_d48",
+            1
+          ],
+          [
+            "digest_k0_d48",
+            1
+          ],
+          [
+            "digest_k1_d32",
+            1
+          ],
+          [
+            "digest_k1_d32",
+            1
+          ],
+          [
+            "digest_k1_d48",
+            1
+          ],
+          [
+            "digest_k1_d48",
+            1
+          ],
+          [
+            "digest_k2_d32",
+            1
+          ],
+          [
+            "digest_k2_d32",
+            1
+          ],
+          [
+            "digest_k2_d48",
+            1
+          ],
+          [
+            "digest_k2_d48",
+            1
+          ]
+        ],
+        "offsets": [
+          "0x163e76",
+          "0x33ae35",
+          "0x163e76",
+          "0x33ae35",
+          "0x163e76",
+          "0x33ae35",
+          "0x163e76",
+          "0x33ae35",
+          "0x163e76",
+          "0x33ae35",
+          "0x163e76",
+          "0x33ae35"
+        ]
+      },
+      {
+        "site": "bn/limbs.rs:884",
+        "fn": "openssl_rs::bn::limbs::divide_fallible",
+        "kind": "UninitCondition",
+        "count": 6,
+        "contexts": 6,
+        "cases": [
+          [
+            "digest_k0_d32",
+            1
+          ],
+          [
+            "digest_k0_d48",
+            1
+          ],
+          [
+            "digest_k1_d32",
+            1
+          ],
+          [
+            "digest_k1_d48",
+            1
+          ],
+          [
+            "digest_k2_d32",
+            1
+          ],
+          [
+            "digest_k2_d48",
+            1
+          ]
+        ],
+        "offsets": [
+          "0x312a90",
+          "0x312a90",
+          "0x312a90",
+          "0x312a90",
+          "0x312a90",
+          "0x312a90"
+        ]
+      },
+      {
+        "site": "bn/rand.rs:1346",
+        "fn": "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32::{closure#0}",
+        "kind": "UninitCondition",
+        "count": 6,
+        "contexts": 6,
+        "cases": [
+          [
+            "digest_k0_d32",
+            1
+          ],
+          [
+            "digest_k0_d48",
+            1
+          ],
+          [
+            "digest_k1_d32",
+            1
+          ],
+          [
+            "digest_k1_d48",
+            1
+          ],
+          [
+            "digest_k2_d32",
+            1
+          ],
+          [
+            "digest_k2_d48",
+            1
+          ]
+        ],
+        "offsets": [
+          "0x34cbc0",
+          "0x34cbc0",
+          "0x34cbc0",
+          "0x34cbc0",
+          "0x34cbc0",
+          "0x34cbc0"
+        ]
+      },
+      {
+        "site": "ec/ecdsa_ossl.rs:617",
+        "fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "kind": "UninitCondition",
+        "count": 6,
+        "contexts": 6,
+        "cases": [
+          [
+            "digest_k0_d32",
+            1
+          ],
+          [
+            "digest_k0_d48",
+            1
+          ],
+          [
+            "digest_k1_d32",
+            1
+          ],
+          [
+            "digest_k1_d48",
+            1
+          ],
+          [
+            "digest_k2_d32",
+            1
+          ],
+          [
+            "digest_k2_d48",
+            1
+          ]
+        ],
+        "offsets": [
+          "0x41f72a",
+          "0x41f72a",
+          "0x41f72a",
+          "0x41f72a",
+          "0x41f72a",
+          "0x41f72a"
+        ]
+      },
+      {
+        "site": "ec/ecdsa_ossl.rs:633",
+        "fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "kind": "UninitCondition",
+        "count": 6,
+        "contexts": 6,
+        "cases": [
+          [
+            "digest_k0_d32",
+            1
+          ],
+          [
+            "digest_k0_d48",
+            1
+          ],
+          [
+            "digest_k1_d32",
+            1
+          ],
+          [
+            "digest_k1_d48",
+            1
+          ],
+          [
+            "digest_k2_d32",
+            1
+          ],
+          [
+            "digest_k2_d48",
+            1
+          ]
+        ],
+        "offsets": [
+          "0x41f791",
+          "0x41f791",
+          "0x41f791",
+          "0x41f791",
+          "0x41f791",
+          "0x41f791"
+        ]
+      },
+      {
+        "site": "ec/p256/fixed_base.rs:1297",
+        "fn": "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+        "kind": "UninitCondition",
+        "count": 6,
+        "contexts": 6,
+        "cases": [
+          [
+            "digest_k0_d32",
+            1
+          ],
+          [
+            "digest_k0_d48",
+            1
+          ],
+          [
+            "digest_k1_d32",
+            1
+          ],
+          [
+            "digest_k1_d48",
+            1
+          ],
+          [
+            "digest_k2_d32",
+            1
+          ],
+          [
+            "digest_k2_d48",
+            1
+          ]
+        ],
+        "offsets": [
+          "0x3fbf05",
+          "0x3fbf05",
+          "0x3fbf05",
+          "0x3fbf05",
+          "0x3fbf05",
+          "0x3fbf05"
+        ]
+      }
+    ],
+    "P2-ex-tainted-kinv": [
+      {
+        "site": "bn/limbs.rs:324",
+        "fn": "openssl_rs::bn::limbs::is_zero",
+        "kind": "UninitCondition",
+        "count": 6,
+        "contexts": 6,
+        "cases": [
+          [
+            "ex_k0_d32",
+            1
+          ],
+          [
+            "ex_k0_d48",
+            1
+          ],
+          [
+            "ex_k1_d32",
+            1
+          ],
+          [
+            "ex_k1_d48",
+            1
+          ],
+          [
+            "ex_k2_d32",
+            1
+          ],
+          [
+            "ex_k2_d48",
+            1
+          ]
+        ],
+        "offsets": [
+          "0x41f10d",
+          "0x41f10d",
+          "0x41f10d",
+          "0x41f10d",
+          "0x41f10d",
+          "0x41f10d"
+        ]
+      }
+    ],
+    "P2b-ex-tainted-kinv-and-d": [
+      {
+        "site": "bn/limbs.rs:324",
+        "fn": "openssl_rs::bn::limbs::is_zero",
+        "kind": "UninitCondition",
+        "count": 6,
+        "contexts": 6,
+        "cases": [
+          [
+            "exd_k0_d32",
+            1
+          ],
+          [
+            "exd_k0_d48",
+            1
+          ],
+          [
+            "exd_k1_d32",
+            1
+          ],
+          [
+            "exd_k1_d48",
+            1
+          ],
+          [
+            "exd_k2_d32",
+            1
+          ],
+          [
+            "exd_k2_d48",
+            1
+          ]
+        ],
+        "offsets": [
+          "0x41f10d",
+          "0x41f10d",
+          "0x41f10d",
+          "0x41f10d",
+          "0x41f10d",
+          "0x41f10d"
+        ]
+      }
+    ],
+    "qualification-probe": [
+      {
+        "site": "bn/bignum.rs:1641",
+        "fn": "openssl_rs::bn::bignum::padded_bytes",
+        "kind": "UninitCondition",
+        "count": 2,
+        "contexts": 2,
+        "cases": [
+          [
+            "probe",
+            1
+          ],
+          [
+            "probe",
+            1
+          ]
+        ],
+        "offsets": [
+          "0x5513e4",
+          "0x5513e4"
+        ]
+      },
+      {
+        "site": "bn/limbs.rs:407",
+        "fn": "openssl_rs::bn::limbs::bit_len",
+        "kind": "UninitCondition",
+        "count": 2,
+        "contexts": 2,
+        "cases": [
+          [
+            "probe",
+            1
+          ],
+          [
+            "probe",
+            1
+          ]
+        ],
+        "offsets": [
+          "0x551399",
+          "0x551399"
+        ]
+      },
+      {
+        "site": "bn/limbs.rs:409",
+        "fn": "openssl_rs::bn::limbs::bit_len",
+        "kind": "UninitCondition",
+        "count": 2,
+        "contexts": 2,
+        "cases": [
+          [
+            "probe",
+            1
+          ],
+          [
+            "probe",
+            1
+          ]
+        ],
+        "offsets": [
+          "0x5513c6",
+          "0x5513c6"
+        ]
+      },
+      {
+        "site": "bn/limbs.rs:42",
+        "fn": "openssl_rs::bn::limbs::normalise",
+        "kind": "UninitCondition",
+        "count": 1,
+        "contexts": 1,
+        "cases": [
+          [
+            "probe",
+            1
+          ]
+        ],
+        "offsets": [
+          "0x163e76"
+        ]
+      }
+    ],
+    "P1b-sign-with-setup": [
+      {
+        "site": "bn/limbs.rs:324",
+        "fn": "openssl_rs::bn::limbs::is_zero",
+        "kind": "UninitCondition",
+        "count": 1,
+        "contexts": 1,
+        "cases": [
+          [
+            "sign_full_k1_d32",
+            1
+          ]
+        ],
+        "offsets": [
+          "0x41f10d"
+        ]
+      },
+      {
+        "site": "bn/limbs.rs:42",
+        "fn": "openssl_rs::bn::limbs::normalise",
+        "kind": "UninitCondition",
+        "count": 1,
+        "contexts": 1,
+        "cases": [
+          [
+            "sign_full_k1_d32",
+            1
+          ]
+        ],
+        "offsets": [
+          "0x163e76"
+        ]
+      },
+      {
+        "site": "bn/rand.rs:1346",
+        "fn": "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32::{closure#0}",
+        "kind": "UninitCondition",
+        "count": 1,
+        "contexts": 1,
+        "cases": [
+          [
+            "sign_full_k1_d32",
+            1
+          ]
+        ],
+        "offsets": [
+          "0x34cbc0"
+        ]
+      },
+      {
+        "site": "ec/ecdsa_ossl.rs:617",
+        "fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "kind": "UninitCondition",
+        "count": 1,
+        "contexts": 1,
+        "cases": [
+          [
+            "sign_full_k1_d32",
+            1
+          ]
+        ],
+        "offsets": [
+          "0x41f72a"
+        ]
+      },
+      {
+        "site": "ec/ecdsa_ossl.rs:633",
+        "fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "kind": "UninitCondition",
+        "count": 1,
+        "contexts": 1,
+        "cases": [
+          [
+            "sign_full_k1_d32",
+            1
+          ]
+        ],
+        "offsets": [
+          "0x41f791"
+        ]
+      },
+      {
+        "site": "ec/p256/fixed_base.rs:1297",
+        "fn": "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+        "kind": "UninitCondition",
+        "count": 1,
+        "contexts": 1,
+        "cases": [
+          [
+            "sign_full_k1_d32",
+            1
+          ]
+        ],
+        "offsets": [
+          "0x3fbf05"
+        ]
+      }
+    ],
+    "P1-sign-tainted-d": [
+      {
+        "site": "bn/limbs.rs:324",
+        "fn": "openssl_rs::bn::limbs::is_zero",
+        "kind": "UninitCondition",
+        "count": 6,
+        "contexts": 6,
+        "cases": [
+          [
+            "sign_k0_d32",
+            1
+          ],
+          [
+            "sign_k0_d48",
+            1
+          ],
+          [
+            "sign_k1_d32",
+            1
+          ],
+          [
+            "sign_k1_d48",
+            1
+          ],
+          [
+            "sign_k2_d32",
+            1
+          ],
+          [
+            "sign_k2_d48",
+            1
+          ]
+        ],
+        "offsets": [
+          "0x41f10d",
+          "0x41f10d",
+          "0x41f10d",
+          "0x41f10d",
+          "0x41f10d",
+          "0x41f10d"
+        ]
+      },
+      {
+        "site": "bn/rand.rs:1346",
+        "fn": "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32::{closure#0}",
+        "kind": "UninitCondition",
+        "count": 6,
+        "contexts": 6,
+        "cases": [
+          [
+            "sign_k0_d32",
+            1
+          ],
+          [
+            "sign_k0_d48",
+            1
+          ],
+          [
+            "sign_k1_d32",
+            1
+          ],
+          [
+            "sign_k1_d48",
+            1
+          ],
+          [
+            "sign_k2_d32",
+            1
+          ],
+          [
+            "sign_k2_d48",
+            1
+          ]
+        ],
+        "offsets": [
+          "0x34cbc0",
+          "0x34cbc0",
+          "0x34cbc0",
+          "0x34cbc0",
+          "0x34cbc0",
+          "0x34cbc0"
+        ]
+      },
+      {
+        "site": "ec/ecdsa_ossl.rs:617",
+        "fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "kind": "UninitCondition",
+        "count": 6,
+        "contexts": 6,
+        "cases": [
+          [
+            "sign_k0_d32",
+            1
+          ],
+          [
+            "sign_k0_d48",
+            1
+          ],
+          [
+            "sign_k1_d32",
+            1
+          ],
+          [
+            "sign_k1_d48",
+            1
+          ],
+          [
+            "sign_k2_d32",
+            1
+          ],
+          [
+            "sign_k2_d48",
+            1
+          ]
+        ],
+        "offsets": [
+          "0x41f72a",
+          "0x41f72a",
+          "0x41f72a",
+          "0x41f72a",
+          "0x41f72a",
+          "0x41f72a"
+        ]
+      },
+      {
+        "site": "ec/ecdsa_ossl.rs:633",
+        "fn": "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+        "kind": "UninitCondition",
+        "count": 6,
+        "contexts": 6,
+        "cases": [
+          [
+            "sign_k0_d32",
+            1
+          ],
+          [
+            "sign_k0_d48",
+            1
+          ],
+          [
+            "sign_k1_d32",
+            1
+          ],
+          [
+            "sign_k1_d48",
+            1
+          ],
+          [
+            "sign_k2_d32",
+            1
+          ],
+          [
+            "sign_k2_d48",
+            1
+          ]
+        ],
+        "offsets": [
+          "0x41f791",
+          "0x41f791",
+          "0x41f791",
+          "0x41f791",
+          "0x41f791",
+          "0x41f791"
+        ]
+      },
+      {
+        "site": "ec/p256/fixed_base.rs:1297",
+        "fn": "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+        "kind": "UninitCondition",
+        "count": 6,
+        "contexts": 6,
+        "cases": [
+          [
+            "sign_k0_d32",
+            1
+          ],
+          [
+            "sign_k0_d48",
+            1
+          ],
+          [
+            "sign_k1_d32",
+            1
+          ],
+          [
+            "sign_k1_d48",
+            1
+          ],
+          [
+            "sign_k2_d32",
+            1
+          ],
+          [
+            "sign_k2_d48",
+            1
+          ]
+        ],
+        "offsets": [
+          "0x3fbf05",
+          "0x3fbf05",
+          "0x3fbf05",
+          "0x3fbf05",
+          "0x3fbf05",
+          "0x3fbf05"
+        ]
+      }
+    ]
+  }
+}

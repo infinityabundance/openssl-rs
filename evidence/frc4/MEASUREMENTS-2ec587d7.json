@@ -31,16 +31,19 @@
    "subject": "2ec587d7 (unstripped, stripped, archive, .text, DWARF names)",
    "controls": "positive (ossl_ecdsa_deterministic_sign 1, ECDSA_do_sign 2, crypto/bn/bn_lib.c 1) and negative (openssl_rs-ee91ddf4ed8eb229 sym 533 / strings 1572 / raw 1995) both fire",
    "record": "evidence/frc4/SEAM-SCAN-2ec587d7.json"
+  },
+  {
+   "measurement": "deployment ctgrind populations",
+   "status": "RUN",
+   "result": "P1-sign-tainted-d 5 contexts/sign (5 sites), P1b-sign-with-setup 6 (6), P2-ex-tainted-kinv 1 (1), P2b-ex-tainted-kinv-and-d 1 (1), P3-tainted-digest 10 (9), qualification-probe 7 contexts / 4 sites; 28 runs, all rc=0",
+   "subject": "stripped DSO 2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb (build-id 9ec9249d7f40ba2a7e6491cc8489e16964759aa0); DWARF b3e3a28ec0071b9d4423b165858d70b1cf245f56601e81732f12855ca6b5f77a used for the line table only; digest verified before and after, run-time object resolved to the subject",
+   "controls": "must-not-fire cmpcmp 0 contexts / 0 errors; must-fire cmpnaive 1 context / 4096 errors; qualification probe reports bn_bin2bn_bytes_undefined=1 and stored_private_key_undefined=1",
+   "site_list_change": "CHANGED vs the last measured subject e44afcdb (source eea6f810): the typed-vs-generic selection on d (ecdsa_ossl.rs:439 and :1027) is eliminated by f09ee499; the digest-division interior sites are replaced by 15c4551e (5 division sites -> 3); the BN_is_zero(s) context multiplicity fell 2 -> 1 for the same predicate and call site and is reported UNEXPLAINED at source level (codegen/inlining); remaining differences are line-coordinate shifts from source growth. No new predicate class appeared.",
+   "record": "evidence/frc3/dso/CTGRIND-2ec587d7.md; evidence/frc3/dso/CTGRIND-2ec587d7.json; raw XML under evidence/frc3/dso/ctgrind-2ec587d7/raw"
   }
  ],
  "not_run_for_this_candidate": [
-  {
-   "measurement": "deployment ctgrind populations",
-   "bound_to": ["6054e5a7 (stripped DSO 2ec587d7 predecessor; DWARF 70780691)", "606b63c3 (shipped deployment DSO)", "1d3aac93", "8e48150a"],
-   "population_record": "evidence/frc3/dso/REPORT.md §4; evidence/frc4/CANDIDATE-1d3aac93.md §7",
-   "status_for_this_candidate": "NOT_RUN",
-   "gate": "BOUNDARY — re-run P1-sign-tainted-d, P1b-sign-with-setup, P2-ex-tainted-kinv, P2b-ex-tainted-kinv-and-d, P3-tainted-digest, qualification-probe and both calibration controls against the stripped DSO 2ec587d7 and its DWARF b3e3a28e. Green for 6054e5a7 or 606b63c3 says nothing about these bytes."
-  },
+
   {
    "measurement": "KEYCLASS timing populations (dudect)",
    "bound_to": ["6054e5a7", "606b63c3", "1d3aac93"],
@@ -129,5 +132,5 @@
    "gate": "SEAL — OpenSSH and curl remain not SAFE_COMPATIBLE; no family graduates from this batch."
   }
  ],
- "note": "This is a build-and-freeze batch: it establishes artifact identity, split/strip integrity, reproduction and test-seam absence for d6b0c395. The safety and cryptographic axes for this exact artifact remain NOT_RUN and must be re-earned, not inherited."
+ "note": "The build-and-freeze batch establishes artifact identity, split/strip integrity, reproduction and test-seam absence for d6b0c395. The deployment ctgrind populations have since been re-run against these exact bytes and are RUN. Every other safety and cryptographic row remains NOT_RUN for this artifact and must be re-earned, not inherited."
 }

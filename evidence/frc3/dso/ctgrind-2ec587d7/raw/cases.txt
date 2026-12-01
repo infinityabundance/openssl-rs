@@ -1,0 +1,28 @@
+== sign_k0_d32 : sign 0 32
+== sign_k0_d48 : sign 0 48
+== sign_k1_d32 : sign 1 32
+== sign_k1_d48 : sign 1 48
+== sign_k2_d32 : sign 2 32
+== sign_k2_d48 : sign 2 48
+== sign_full_k1_d32 : sign_full 1 32
+== ex_k0_d32 : ex 0 32
+== ex_k0_d48 : ex 0 48
+== ex_k1_d32 : ex 1 32
+== ex_k1_d48 : ex 1 48
+== ex_k2_d32 : ex 2 32
+== ex_k2_d48 : ex 2 48
+== exd_k0_d32 : exd 0 32
+== exd_k0_d48 : exd 0 48
+== exd_k1_d32 : exd 1 32
+== exd_k1_d48 : exd 1 48
+== exd_k2_d32 : exd 2 32
+== exd_k2_d48 : exd 2 48
+== digest_k0_d32 : digest 0 32
+== digest_k0_d48 : digest 0 48
+== digest_k1_d32 : digest 1 32
+== digest_k1_d48 : digest 1 48
+== digest_k2_d32 : digest 2 32
+== digest_k2_d48 : digest 2 48
+== probe : probe
+== cmpcmp : cmpcmp
+== cmpnaive : cmpnaive

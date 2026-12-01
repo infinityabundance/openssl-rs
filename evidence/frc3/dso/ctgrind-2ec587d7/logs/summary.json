@@ -1,0 +1,4548 @@
+{
+  "raw_dir": "evidence/frc3/dso/ctgrind-2ec587d7/raw",
+  "cases": {
+    "cmpcmp": {
+      "file": "cmpcmp.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 0,
+      "uninit_errors": 0,
+      "leak_contexts": 0,
+      "kinds": {},
+      "signatures": 0,
+      "uninit": []
+    },
+    "cmpnaive": {
+      "file": "cmpnaive.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 1,
+      "uninit_errors": 4096,
+      "leak_contexts": 0,
+      "kinds": {
+        "UninitCondition": 1
+      },
+      "signatures": 1,
+      "uninit": [
+        {
+          "unique": "0x0",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 4096,
+          "frames": [
+            [
+              "do_cmpnaive",
+              "0x1094AF",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1094AF",
+              "ctgrind_dso"
+            ]
+          ]
+        }
+      ]
+    },
+    "digest_k0_d32": {
+      "file": "digest_k0_d32.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 10,
+      "uninit_errors": 10,
+      "leak_contexts": 0,
+      "kinds": {
+        "UninitCondition": 10
+      },
+      "signatures": 7,
+      "uninit": [
+        {
+          "unique": "0x0",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::bignum::from_bytes",
+              "0x49B5E76",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "BN_bin2bn",
+              "0x4DA2E7B",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D32",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x1",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::limbs::divide_fallible",
+              "0x4B64A4E",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::bn::limbs::rem_fallible",
+              "0x4B64125",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "BN_nnmod",
+              "0x4B8CD43",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D8A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x2",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::limbs::divide_fallible",
+              "0x4B64A8E",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::bn::limbs::rem_fallible",
+              "0x4B64125",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "BN_nnmod",
+              "0x4B8CD43",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D8A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x3",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::limbs::divide_fallible",
+              "0x4B64A90",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::bn::limbs::rem_fallible",
+              "0x4B64125",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "BN_nnmod",
+              "0x4B8CD43",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D8A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x4",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "BN_nnmod",
+              "0x4B8CE35",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D8A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x5",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32",
+              "0x4B9EBC0",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::p256::fixed_base::draw_typed_nonce",
+              "0x4C4D9CF",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C716D9",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x6",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C7172A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x7",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+              "0x4C4DF05",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C71740",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x8",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C71791",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x9",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C7110D",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        }
+      ]
+    },
+    "digest_k0_d48": {
+      "file": "digest_k0_d48.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 10,
+      "uninit_errors": 10,
+      "leak_contexts": 0,
+      "kinds": {
+        "UninitCondition": 10
+      },
+      "signatures": 7,
+      "uninit": [
+        {
+          "unique": "0x0",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::bignum::from_bytes",
+              "0x49B5E76",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "BN_bin2bn",
+              "0x4DA2E7B",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D32",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x1",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::limbs::divide_fallible",
+              "0x4B64A4E",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::bn::limbs::rem_fallible",
+              "0x4B64125",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "BN_nnmod",
+              "0x4B8CD43",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D8A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x2",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::limbs::divide_fallible",
+              "0x4B64A8E",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::bn::limbs::rem_fallible",
+              "0x4B64125",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "BN_nnmod",
+              "0x4B8CD43",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D8A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x3",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::limbs::divide_fallible",
+              "0x4B64A90",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::bn::limbs::rem_fallible",
+              "0x4B64125",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "BN_nnmod",
+              "0x4B8CD43",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D8A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x4",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "BN_nnmod",
+              "0x4B8CE35",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D8A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x5",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32",
+              "0x4B9EBC0",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::p256::fixed_base::draw_typed_nonce",
+              "0x4C4D9CF",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C716D9",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x6",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C7172A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x7",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+              "0x4C4DF05",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C71740",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x8",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C71791",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x9",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C7110D",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        }
+      ]
+    },
+    "digest_k1_d32": {
+      "file": "digest_k1_d32.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 10,
+      "uninit_errors": 10,
+      "leak_contexts": 0,
+      "kinds": {
+        "UninitCondition": 10
+      },
+      "signatures": 7,
+      "uninit": [
+        {
+          "unique": "0x0",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::bignum::from_bytes",
+              "0x49B5E76",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "BN_bin2bn",
+              "0x4DA2E7B",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D32",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x1",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::limbs::divide_fallible",
+              "0x4B64A4E",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::bn::limbs::rem_fallible",
+              "0x4B64125",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "BN_nnmod",
+              "0x4B8CD43",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D8A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x2",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::limbs::divide_fallible",
+              "0x4B64A8E",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::bn::limbs::rem_fallible",
+              "0x4B64125",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "BN_nnmod",
+              "0x4B8CD43",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D8A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x3",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::limbs::divide_fallible",
+              "0x4B64A90",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::bn::limbs::rem_fallible",
+              "0x4B64125",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "BN_nnmod",
+              "0x4B8CD43",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D8A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x4",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "BN_nnmod",
+              "0x4B8CE35",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D8A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x5",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32",
+              "0x4B9EBC0",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::p256::fixed_base::draw_typed_nonce",
+              "0x4C4D9CF",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C716D9",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x6",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C7172A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x7",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+              "0x4C4DF05",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C71740",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x8",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C71791",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x9",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C7110D",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        }
+      ]
+    },
+    "digest_k1_d48": {
+      "file": "digest_k1_d48.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 10,
+      "uninit_errors": 10,
+      "leak_contexts": 0,
+      "kinds": {
+        "UninitCondition": 10
+      },
+      "signatures": 7,
+      "uninit": [
+        {
+          "unique": "0x0",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::bignum::from_bytes",
+              "0x49B5E76",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "BN_bin2bn",
+              "0x4DA2E7B",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D32",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x1",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::limbs::divide_fallible",
+              "0x4B64A4E",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::bn::limbs::rem_fallible",
+              "0x4B64125",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "BN_nnmod",
+              "0x4B8CD43",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D8A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x2",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::limbs::divide_fallible",
+              "0x4B64A8E",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::bn::limbs::rem_fallible",
+              "0x4B64125",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "BN_nnmod",
+              "0x4B8CD43",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D8A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x3",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::limbs::divide_fallible",
+              "0x4B64A90",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::bn::limbs::rem_fallible",
+              "0x4B64125",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "BN_nnmod",
+              "0x4B8CD43",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D8A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x4",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "BN_nnmod",
+              "0x4B8CE35",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D8A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x5",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32",
+              "0x4B9EBC0",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::p256::fixed_base::draw_typed_nonce",
+              "0x4C4D9CF",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C716D9",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x6",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C7172A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x7",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+              "0x4C4DF05",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C71740",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x8",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C71791",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x9",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C7110D",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        }
+      ]
+    },
+    "digest_k2_d32": {
+      "file": "digest_k2_d32.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 10,
+      "uninit_errors": 10,
+      "leak_contexts": 0,
+      "kinds": {
+        "UninitCondition": 10
+      },
+      "signatures": 7,
+      "uninit": [
+        {
+          "unique": "0x0",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::bignum::from_bytes",
+              "0x49B5E76",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "BN_bin2bn",
+              "0x4DA2E7B",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D32",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x1",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::limbs::divide_fallible",
+              "0x4B64A4E",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::bn::limbs::rem_fallible",
+              "0x4B64125",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "BN_nnmod",
+              "0x4B8CD43",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D8A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x2",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::limbs::divide_fallible",
+              "0x4B64A8E",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::bn::limbs::rem_fallible",
+              "0x4B64125",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "BN_nnmod",
+              "0x4B8CD43",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D8A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x3",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::limbs::divide_fallible",
+              "0x4B64A90",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::bn::limbs::rem_fallible",
+              "0x4B64125",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "BN_nnmod",
+              "0x4B8CD43",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D8A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x4",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "BN_nnmod",
+              "0x4B8CE35",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D8A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x5",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32",
+              "0x4B9EBC0",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::p256::fixed_base::draw_typed_nonce",
+              "0x4C4D9CF",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C716D9",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x6",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C7172A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x7",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+              "0x4C4DF05",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C71740",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x8",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C71791",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x9",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C7110D",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        }
+      ]
+    },
+    "digest_k2_d48": {
+      "file": "digest_k2_d48.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 10,
+      "uninit_errors": 10,
+      "leak_contexts": 0,
+      "kinds": {
+        "UninitCondition": 10
+      },
+      "signatures": 7,
+      "uninit": [
+        {
+          "unique": "0x0",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::bignum::from_bytes",
+              "0x49B5E76",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "BN_bin2bn",
+              "0x4DA2E7B",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D32",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x1",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::limbs::divide_fallible",
+              "0x4B64A4E",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::bn::limbs::rem_fallible",
+              "0x4B64125",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "BN_nnmod",
+              "0x4B8CD43",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D8A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x2",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::limbs::divide_fallible",
+              "0x4B64A8E",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::bn::limbs::rem_fallible",
+              "0x4B64125",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "BN_nnmod",
+              "0x4B8CD43",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D8A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x3",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::limbs::divide_fallible",
+              "0x4B64A90",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::bn::limbs::rem_fallible",
+              "0x4B64125",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "BN_nnmod",
+              "0x4B8CD43",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D8A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x4",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "BN_nnmod",
+              "0x4B8CE35",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70D8A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x5",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32",
+              "0x4B9EBC0",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::p256::fixed_base::draw_typed_nonce",
+              "0x4C4D9CF",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C716D9",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x6",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C7172A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x7",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+              "0x4C4DF05",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C71740",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x8",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C71791",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x9",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C7110D",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_digest",
+              "0x109715",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109715",
+              "ctgrind_dso"
+            ]
+          ]
+        }
+      ]
+    },
+    "ex_k0_d32": {
+      "file": "ex_k0_d32.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 1,
+      "uninit_errors": 1,
+      "leak_contexts": 0,
+      "kinds": {
+        "UninitCondition": 1
+      },
+      "signatures": 1,
+      "uninit": [
+        {
+          "unique": "0x0",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C7110D",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_ex",
+              "0x10A9BB",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109868",
+              "ctgrind_dso"
+            ]
+          ]
+        }
+      ]
+    },
+    "ex_k0_d48": {
+      "file": "ex_k0_d48.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 1,
+      "uninit_errors": 1,
+      "leak_contexts": 0,
+      "kinds": {
+        "UninitCondition": 1
+      },
+      "signatures": 1,
+      "uninit": [
+        {
+          "unique": "0x0",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C7110D",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_ex",
+              "0x10A9BB",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109868",
+              "ctgrind_dso"
+            ]
+          ]
+        }
+      ]
+    },
+    "ex_k1_d32": {
+      "file": "ex_k1_d32.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 1,
+      "uninit_errors": 1,
+      "leak_contexts": 0,
+      "kinds": {
+        "UninitCondition": 1
+      },
+      "signatures": 1,
+      "uninit": [
+        {
+          "unique": "0x0",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C7110D",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_ex",
+              "0x10A9BB",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109868",
+              "ctgrind_dso"
+            ]
+          ]
+        }
+      ]
+    },
+    "ex_k1_d48": {
+      "file": "ex_k1_d48.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 1,
+      "uninit_errors": 1,
+      "leak_contexts": 0,
+      "kinds": {
+        "UninitCondition": 1
+      },
+      "signatures": 1,
+      "uninit": [
+        {
+          "unique": "0x0",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C7110D",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_ex",
+              "0x10A9BB",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109868",
+              "ctgrind_dso"
+            ]
+          ]
+        }
+      ]
+    },
+    "ex_k2_d32": {
+      "file": "ex_k2_d32.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 1,
+      "uninit_errors": 1,
+      "leak_contexts": 0,
+      "kinds": {
+        "UninitCondition": 1
+      },
+      "signatures": 1,
+      "uninit": [
+        {
+          "unique": "0x0",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C7110D",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_ex",
+              "0x10A9BB",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109868",
+              "ctgrind_dso"
+            ]
+          ]
+        }
+      ]
+    },
+    "ex_k2_d48": {
+      "file": "ex_k2_d48.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 1,
+      "uninit_errors": 1,
+      "leak_contexts": 0,
+      "kinds": {
+        "UninitCondition": 1
+      },
+      "signatures": 1,
+      "uninit": [
+        {
+          "unique": "0x0",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C7110D",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_ex",
+              "0x10A9BB",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109868",
+              "ctgrind_dso"
+            ]
+          ]
+        }
+      ]
+    },
+    "exd_k0_d32": {
+      "file": "exd_k0_d32.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 1,
+      "uninit_errors": 1,
+      "leak_contexts": 0,
+      "kinds": {
+        "UninitCondition": 1
+      },
+      "signatures": 1,
+      "uninit": [
+        {
+          "unique": "0x0",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C7110D",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_ex",
+              "0x10A9BB",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x10987E",
+              "ctgrind_dso"
+            ]
+          ]
+        }
+      ]
+    },
+    "exd_k0_d48": {
+      "file": "exd_k0_d48.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 1,
+      "uninit_errors": 1,
+      "leak_contexts": 0,
+      "kinds": {
+        "UninitCondition": 1
+      },
+      "signatures": 1,
+      "uninit": [
+        {
+          "unique": "0x0",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C7110D",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_ex",
+              "0x10A9BB",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x10987E",
+              "ctgrind_dso"
+            ]
+          ]
+        }
+      ]
+    },
+    "exd_k1_d32": {
+      "file": "exd_k1_d32.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 1,
+      "uninit_errors": 1,
+      "leak_contexts": 0,
+      "kinds": {
+        "UninitCondition": 1
+      },
+      "signatures": 1,
+      "uninit": [
+        {
+          "unique": "0x0",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C7110D",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_ex",
+              "0x10A9BB",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x10987E",
+              "ctgrind_dso"
+            ]
+          ]
+        }
+      ]
+    },
+    "exd_k1_d48": {
+      "file": "exd_k1_d48.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 1,
+      "uninit_errors": 1,
+      "leak_contexts": 0,
+      "kinds": {
+        "UninitCondition": 1
+      },
+      "signatures": 1,
+      "uninit": [
+        {
+          "unique": "0x0",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C7110D",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_ex",
+              "0x10A9BB",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x10987E",
+              "ctgrind_dso"
+            ]
+          ]
+        }
+      ]
+    },
+    "exd_k2_d32": {
+      "file": "exd_k2_d32.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 1,
+      "uninit_errors": 1,
+      "leak_contexts": 0,
+      "kinds": {
+        "UninitCondition": 1
+      },
+      "signatures": 1,
+      "uninit": [
+        {
+          "unique": "0x0",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C7110D",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_ex",
+              "0x10A9BB",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x10987E",
+              "ctgrind_dso"
+            ]
+          ]
+        }
+      ]
+    },
+    "exd_k2_d48": {
+      "file": "exd_k2_d48.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 1,
+      "uninit_errors": 1,
+      "leak_contexts": 0,
+      "kinds": {
+        "UninitCondition": 1
+      },
+      "signatures": 1,
+      "uninit": [
+        {
+          "unique": "0x0",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C7110D",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_ex",
+              "0x10A9BB",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x10987E",
+              "ctgrind_dso"
+            ]
+          ]
+        }
+      ]
+    },
+    "probe": {
+      "file": "probe.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 7,
+      "uninit_errors": 7,
+      "leak_contexts": 0,
+      "kinds": {
+        "UninitCondition": 7,
+        "ClientCheck": 2
+      },
+      "signatures": 2,
+      "uninit": [
+        {
+          "unique": "0x0",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::bignum::from_bytes",
+              "0x49B5E76",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "BN_bin2bn",
+              "0x4DA2EEF",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_probe",
+              "0x109F1E",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1098F1",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x1",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "BN_bn2binpad",
+              "0x4DA3399",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_probe",
+              "0x109F3B",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1098F1",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x2",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "BN_bn2binpad",
+              "0x4DA33C6",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_probe",
+              "0x109F3B",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1098F1",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x3",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "BN_bn2binpad",
+              "0x4DA33E4",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_probe",
+              "0x109F3B",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1098F1",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x5",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "BN_bn2binpad",
+              "0x4DA3399",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_probe",
+              "0x10A00A",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1098F1",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x6",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "BN_bn2binpad",
+              "0x4DA33C6",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_probe",
+              "0x10A00A",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1098F1",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x7",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "BN_bn2binpad",
+              "0x4DA33E4",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_probe",
+              "0x10A00A",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1098F1",
+              "ctgrind_dso"
+            ]
+          ]
+        }
+      ]
+    },
+    "sign_full_k1_d32": {
+      "file": "sign_full_k1_d32.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 6,
+      "uninit_errors": 6,
+      "leak_contexts": 0,
+      "kinds": {
+        "UninitCondition": 6
+      },
+      "signatures": 5,
+      "uninit": [
+        {
+          "unique": "0x0",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::bignum::from_bytes",
+              "0x49B5E76",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "BN_bin2bn",
+              "0x4DA2EEF",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A2FD",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109623",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x1",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32",
+              "0x4B9EBC0",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::p256::fixed_base::draw_typed_nonce",
+              "0x4C4D9CF",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C716D9",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109623",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x2",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C7172A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109623",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x3",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+              "0x4C4DF05",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C71740",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109623",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x4",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C71791",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109623",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x5",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C7110D",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x109623",
+              "ctgrind_dso"
+            ]
+          ]
+        }
+      ]
+    },
+    "sign_k0_d32": {
+      "file": "sign_k0_d32.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 5,
+      "uninit_errors": 5,
+      "leak_contexts": 0,
+      "kinds": {
+        "UninitCondition": 5
+      },
+      "signatures": 4,
+      "uninit": [
+        {
+          "unique": "0x0",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32",
+              "0x4B9EBC0",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::p256::fixed_base::draw_typed_nonce",
+              "0x4C4D9CF",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C716D9",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x1",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C7172A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x2",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+              "0x4C4DF05",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C71740",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x3",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C71791",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x4",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C7110D",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        }
+      ]
+    },
+    "sign_k0_d48": {
+      "file": "sign_k0_d48.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 5,
+      "uninit_errors": 5,
+      "leak_contexts": 0,
+      "kinds": {
+        "UninitCondition": 5
+      },
+      "signatures": 4,
+      "uninit": [
+        {
+          "unique": "0x0",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32",
+              "0x4B9EBC0",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::p256::fixed_base::draw_typed_nonce",
+              "0x4C4D9CF",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C716D9",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x1",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C7172A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x2",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+              "0x4C4DF05",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C71740",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x3",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C71791",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x4",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C7110D",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        }
+      ]
+    },
+    "sign_k1_d32": {
+      "file": "sign_k1_d32.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 5,
+      "uninit_errors": 5,
+      "leak_contexts": 0,
+      "kinds": {
+        "UninitCondition": 5
+      },
+      "signatures": 4,
+      "uninit": [
+        {
+          "unique": "0x0",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32",
+              "0x4B9EBC0",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::p256::fixed_base::draw_typed_nonce",
+              "0x4C4D9CF",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C716D9",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x1",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C7172A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x2",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+              "0x4C4DF05",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C71740",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x3",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C71791",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x4",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C7110D",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        }
+      ]
+    },
+    "sign_k1_d48": {
+      "file": "sign_k1_d48.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 5,
+      "uninit_errors": 5,
+      "leak_contexts": 0,
+      "kinds": {
+        "UninitCondition": 5
+      },
+      "signatures": 4,
+      "uninit": [
+        {
+          "unique": "0x0",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32",
+              "0x4B9EBC0",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::p256::fixed_base::draw_typed_nonce",
+              "0x4C4D9CF",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C716D9",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x1",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C7172A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x2",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+              "0x4C4DF05",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C71740",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x3",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C71791",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x4",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C7110D",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        }
+      ]
+    },
+    "sign_k2_d32": {
+      "file": "sign_k2_d32.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 5,
+      "uninit_errors": 5,
+      "leak_contexts": 0,
+      "kinds": {
+        "UninitCondition": 5
+      },
+      "signatures": 4,
+      "uninit": [
+        {
+          "unique": "0x0",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32",
+              "0x4B9EBC0",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::p256::fixed_base::draw_typed_nonce",
+              "0x4C4D9CF",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C716D9",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x1",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C7172A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x2",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+              "0x4C4DF05",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C71740",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x3",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C71791",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x4",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C7110D",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        }
+      ]
+    },
+    "sign_k2_d48": {
+      "file": "sign_k2_d48.xml",
+      "annotation": "uninit_contexts",
+      "uninit_contexts": 5,
+      "uninit_errors": 5,
+      "leak_contexts": 0,
+      "kinds": {
+        "UninitCondition": 5
+      },
+      "signatures": 4,
+      "uninit": [
+        {
+          "unique": "0x0",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32",
+              "0x4B9EBC0",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::p256::fixed_base::draw_typed_nonce",
+              "0x4C4D9CF",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C716D9",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x1",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C7172A",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x2",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+              "0x4C4DF05",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C71740",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x3",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup",
+              "0x4C71791",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C70E33",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        },
+        {
+          "unique": "0x4",
+          "kind": "UninitCondition",
+          "what": "Conditional jump or move depends on uninitialised value(s)",
+          "count": 1,
+          "frames": [
+            [
+              "openssl_rs::ec::ecdsa_ossl::sign_sig_impl",
+              "0x4C7110D",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "ossl_ecdsa_simple_sign_sig",
+              "0x4C954B3",
+              "libcrypto.so.3.stripped"
+            ],
+            [
+              "run_sign",
+              "0x10A4F8",
+              "ctgrind_dso"
+            ],
+            [
+              "main",
+              "0x1095CB",
+              "ctgrind_dso"
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "populations": {
+    "control-negative-cmpcmp": {
+      "cases": [
+        "cmpcmp"
+      ],
+      "uninit_contexts": 0,
+      "uninit_errors": 0,
+      "signatures": [],
+      "top_frames": {},
+      "unique_signatures": 0
+    },
+    "control-positive-cmpnaive": {
+      "cases": [
+        "cmpnaive"
+      ],
+      "uninit_contexts": 1,
+      "uninit_errors": 4096,
+      "signatures": [
+        "do_cmpnaive <- main"
+      ],
+      "top_frames": {
+        "do_cmpnaive": 4096
+      },
+      "unique_signatures": 1
+    },
+    "P3-tainted-digest": {
+      "cases": [
+        "digest_k0_d32",
+        "digest_k0_d48",
+        "digest_k1_d32",
+        "digest_k1_d48",
+        "digest_k2_d32",
+        "digest_k2_d48"
+      ],
+      "uninit_contexts": 60,
+      "uninit_errors": 60,
+      "signatures": [
+        "BN_nnmod <- openssl_rs::ec::ecdsa_ossl::sign_sig_impl <- ossl_ecdsa_simple_sign_sig <- run_digest <- main",
+        "openssl_rs::bn::bignum::from_bytes <- BN_bin2bn <- openssl_rs::ec::ecdsa_ossl::sign_sig_impl <- ossl_ecdsa_simple_sign_sig <- run_digest <- main",
+        "openssl_rs::bn::limbs::divide_fallible <- openssl_rs::bn::limbs::rem_fallible <- BN_nnmod <- openssl_rs::ec::ecdsa_ossl::sign_sig_impl <- ossl_ecdsa_simple_sign_sig <- run_digest",
+        "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32 <- openssl_rs::ec::p256::fixed_base::draw_typed_nonce <- openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup <- openssl_rs::ec::ecdsa_ossl::sign_sig_impl <- ossl_ecdsa_simple_sign_sig <- run_digest",
+        "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup <- openssl_rs::ec::ecdsa_ossl::sign_sig_impl <- ossl_ecdsa_simple_sign_sig <- run_digest <- main",
+        "openssl_rs::ec::ecdsa_ossl::sign_sig_impl <- ossl_ecdsa_simple_sign_sig <- run_digest <- main",
+        "openssl_rs::ec::p256::fixed_base::typed_base_mul_x <- openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup <- openssl_rs::ec::ecdsa_ossl::sign_sig_impl <- ossl_ecdsa_simple_sign_sig <- run_digest <- main"
+      ],
+      "top_frames": {
+        "openssl_rs::bn::bignum::from_bytes": 6,
+        "openssl_rs::bn::limbs::divide_fallible": 18,
+        "BN_nnmod": 6,
+        "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32": 6,
+        "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup": 12,
+        "openssl_rs::ec::p256::fixed_base::typed_base_mul_x": 6,
+        "openssl_rs::ec::ecdsa_ossl::sign_sig_impl": 6
+      },
+      "unique_signatures": 7
+    },
+    "P2-ex-tainted-kinv": {
+      "cases": [
+        "ex_k0_d32",
+        "ex_k0_d48",
+        "ex_k1_d32",
+        "ex_k1_d48",
+        "ex_k2_d32",
+        "ex_k2_d48"
+      ],
+      "uninit_contexts": 6,
+      "uninit_errors": 6,
+      "signatures": [
+        "openssl_rs::ec::ecdsa_ossl::sign_sig_impl <- ossl_ecdsa_simple_sign_sig <- run_ex <- main"
+      ],
+      "top_frames": {
+        "openssl_rs::ec::ecdsa_ossl::sign_sig_impl": 6
+      },
+      "unique_signatures": 1
+    },
+    "P2b-ex-tainted-kinv-and-d": {
+      "cases": [
+        "exd_k0_d32",
+        "exd_k0_d48",
+        "exd_k1_d32",
+        "exd_k1_d48",
+        "exd_k2_d32",
+        "exd_k2_d48"
+      ],
+      "uninit_contexts": 6,
+      "uninit_errors": 6,
+      "signatures": [
+        "openssl_rs::ec::ecdsa_ossl::sign_sig_impl <- ossl_ecdsa_simple_sign_sig <- run_ex <- main"
+      ],
+      "top_frames": {
+        "openssl_rs::ec::ecdsa_ossl::sign_sig_impl": 6
+      },
+      "unique_signatures": 1
+    },
+    "qualification-probe": {
+      "cases": [
+        "probe"
+      ],
+      "uninit_contexts": 7,
+      "uninit_errors": 7,
+      "signatures": [
+        "BN_bn2binpad <- run_probe <- main",
+        "openssl_rs::bn::bignum::from_bytes <- BN_bin2bn <- run_probe <- main"
+      ],
+      "top_frames": {
+        "openssl_rs::bn::bignum::from_bytes": 1,
+        "BN_bn2binpad": 6
+      },
+      "unique_signatures": 2
+    },
+    "P1b-sign-with-setup": {
+      "cases": [
+        "sign_full_k1_d32"
+      ],
+      "uninit_contexts": 6,
+      "uninit_errors": 6,
+      "signatures": [
+        "openssl_rs::bn::bignum::from_bytes <- BN_bin2bn <- run_sign <- main",
+        "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32 <- openssl_rs::ec::p256::fixed_base::draw_typed_nonce <- openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup <- openssl_rs::ec::ecdsa_ossl::sign_sig_impl <- ossl_ecdsa_simple_sign_sig <- run_sign",
+        "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup <- openssl_rs::ec::ecdsa_ossl::sign_sig_impl <- ossl_ecdsa_simple_sign_sig <- run_sign <- main",
+        "openssl_rs::ec::ecdsa_ossl::sign_sig_impl <- ossl_ecdsa_simple_sign_sig <- run_sign <- main",
+        "openssl_rs::ec::p256::fixed_base::typed_base_mul_x <- openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup <- openssl_rs::ec::ecdsa_ossl::sign_sig_impl <- ossl_ecdsa_simple_sign_sig <- run_sign <- main"
+      ],
+      "top_frames": {
+        "openssl_rs::bn::bignum::from_bytes": 1,
+        "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32": 1,
+        "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup": 2,
+        "openssl_rs::ec::p256::fixed_base::typed_base_mul_x": 1,
+        "openssl_rs::ec::ecdsa_ossl::sign_sig_impl": 1
+      },
+      "unique_signatures": 5
+    },
+    "P1-sign-tainted-d": {
+      "cases": [
+        "sign_k0_d32",
+        "sign_k0_d48",
+        "sign_k1_d32",
+        "sign_k1_d48",
+        "sign_k2_d32",
+        "sign_k2_d48"
+      ],
+      "uninit_contexts": 30,
+      "uninit_errors": 30,
+      "signatures": [
+        "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32 <- openssl_rs::ec::p256::fixed_base::draw_typed_nonce <- openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup <- openssl_rs::ec::ecdsa_ossl::sign_sig_impl <- ossl_ecdsa_simple_sign_sig <- run_sign",
+        "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup <- openssl_rs::ec::ecdsa_ossl::sign_sig_impl <- ossl_ecdsa_simple_sign_sig <- run_sign <- main",
+        "openssl_rs::ec::ecdsa_ossl::sign_sig_impl <- ossl_ecdsa_simple_sign_sig <- run_sign <- main",
+        "openssl_rs::ec::p256::fixed_base::typed_base_mul_x <- openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup <- openssl_rs::ec::ecdsa_ossl::sign_sig_impl <- ossl_ecdsa_simple_sign_sig <- run_sign <- main"
+      ],
+      "top_frames": {
+        "openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32": 6,
+        "openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup": 12,
+        "openssl_rs::ec::p256::fixed_base::typed_base_mul_x": 6,
+        "openssl_rs::ec::ecdsa_ossl::sign_sig_impl": 6
+      },
+      "unique_signatures": 4
+    }
+  }
+}
