@@ -309,6 +309,95 @@ class Derivation(unittest.TestCase):
         self.assertEqual(by_loc["src/bn/arith.rs:12"]["disposition"], "EXCLUDED")
 
 
+class ModuleInventory(unittest.TestCase):
+    """Controls for the parameterised, module-scoped indirect-call inventory."""
+
+    OBJDUMP = """\
+0000000000300000 <_RNvNtCs1u_10openssl_rs5modes3gcm10crypt_core>:
+  300000:\tlea    0x1000(%rip),%rcx        # 301000 <_RNvNtCs1u_10openssl_rs3aes3aes_encrypt_block>
+  300007:\tcall   *%rcx
+  300009:\tcall   *0x2000(%rip)        # 302000 <memcpy@GLIBC_2.14>
+  300010:\tmov    0x8(%rdi),%rax
+  300014:\tcall   *%rax
+  300016:\tlea    0x2000(%rip),%r8        # 302800 <_switch_table>
+  30001d:\tmovslq (%r8,%rcx,4),%rcx
+  300021:\tadd    %r8,%rcx
+  300024:\tjmp    *%rcx
+  300026:\tcall   *%r15
+  300030:\tmov    0x4000(%rip),%rax        # 304000 <_RNvNtCs1u_10openssl_rs7runtime3mem7FREE_FN>
+  300037:\ttest   %rax,%rax
+  300039:\tlea    0x3000(%rip),%rcx        # 303000 <_RNvNtCs1u_10openssl_rs7runtime3mem12default_free>
+  300040:\tcmovne %rax,%rcx
+  300044:\tcall   *%rcx
+  300046:\tret
+"""
+
+    NM = """\
+0000000000300000 0000000000000100 t openssl_rs::modes::gcm::crypt_core
+0000000000301000 0000000000000010 t openssl_rs::aes::aes_encrypt_block
+"""
+
+    RELOCATIONS = """\
+0000000000302000  0000000100000006 R_X86_64_GLOB_DAT      0000000000000000 memcpy@GLIBC_2.14 + 0
+"""
+
+    def _doc(self) -> dict:
+        return f5.derive_module_inventory(
+            self.OBJDUMP, self.NM,
+            f5.parse_relocations_full(self.RELOCATIONS),
+            {"TLS-RECORD": ("openssl_rs::modes::",)})
+
+    def test_relocation_split_keeps_relative_and_imports(self) -> None:
+        reloc = f5.parse_relocations_full(
+            "  302000  0000000100000006 R_X86_64_GLOB_DAT      0 memcpy@GLIBC_2.14 + 0\n"
+            "  301000  0000000000000008 R_X86_64_RELATIVE      301000\n")
+        self.assertEqual(reloc["imports"], {0x302000: "memcpy"})
+        self.assertEqual(reloc["relative"], {0x301000: 0x301000})
+
+    def test_each_mechanism_is_classified_from_its_witness(self) -> None:
+        sites = self._doc()["sites"]
+        by_site = {site["call_site"]: site for site in sites}
+        self.assertEqual(by_site["0x300007"]["class"], "compiler-materialised")
+        self.assertEqual(by_site["0x300009"]["class"], "loader-relocation")
+        self.assertEqual(by_site["0x300009"]["target_import"], "memcpy")
+        self.assertEqual(by_site["0x300014"]["class"], "interface-dispatch")
+        self.assertEqual(by_site["0x300014"]["dispatch"], "field-dispatch")
+        self.assertEqual(by_site["0x300014"]["field"], {"base": "%rdi", "disp": 8})
+        self.assertEqual(by_site["0x300024"]["class"], "compiler-materialised")
+        self.assertEqual(by_site["0x300024"]["mechanism"], "jump-table")
+        self.assertEqual(by_site["0x300026"]["class"], "unresolved")
+        self.assertEqual(by_site["0x300026"]["mechanism"], "incoming-argument")
+
+    def test_allocator_hook_select_is_interface_dispatch(self) -> None:
+        site = {s["call_site"]: s for s in self._doc()["sites"]}["0x300044"]
+        self.assertEqual(site["class"], "interface-dispatch")
+        self.assertEqual(site["mechanism"], "mutable-global")
+        self.assertIn("FREE_FN", site["global_symbol"])
+
+    def test_group_summary_counts_sum_to_sites(self) -> None:
+        doc = self._doc()
+        self.assertEqual(doc["summary"]["TLS-RECORD"]["total"], len(doc["sites"]))
+        self.assertEqual(doc["summary"]["TLS-RECORD"]["total"], 6)
+        self.assertEqual(doc["summary"]["TLS-RECORD"]["by_class"], {
+            "compiler-materialised": 2,
+            "interface-dispatch": 2,
+            "loader-relocation": 1,
+            "unresolved": 1,
+        })
+
+    def test_two_runs_are_byte_identical(self) -> None:
+        first = json.dumps(self._doc(), indent=1, sort_keys=True)
+        second = json.dumps(self._doc(), indent=1, sort_keys=True)
+        self.assertEqual(first, second)
+
+    def test_a_function_outside_the_module_filter_is_not_inventoried(self) -> None:
+        doc = f5.derive_module_inventory(
+            self.OBJDUMP, self.NM, f5.parse_relocations_full(self.RELOCATIONS),
+            {"OTHER": ("openssl_rs::provider::kdf",)})
+        self.assertEqual(doc["sites"], [])
+        self.assertEqual(doc["summary"]["OTHER"]["total"], 0)
+
+
 class CommandLine(unittest.TestCase):
     def test_self_test_exits_zero(self) -> None:
         self.assertEqual(f5._self_test(), 0)

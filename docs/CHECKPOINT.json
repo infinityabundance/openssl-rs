@@ -55,7 +55,8 @@
       "frc6": "evidence/frc6/WITNESSES-libssl-adc238f3.json (33 NO_PATH retained; EXECUTED PRESENT for the named kernels: evidence/frc6/executed-2ec587d7.json)",
       "reconciliation": "26/26 object sites are the same code as libcrypto 2ec587d7 (same crate disambiguator Cs1uDuBDmqPpp, same size, identical normalised instruction stream); 0 sites only-in-either; addresses shifted by layout",
       "adjudication_per_site": "evidence/frc5/candidate-libssl-adc238f3.per-site.json",
-      "per_site_status_record": "evidence/frc/FRC-ITEM-STATUS.json"
+      "per_site_status_record": "evidence/frc/FRC-ITEM-STATUS.json",
+      "non_kernel_inventory": "evidence/frc5/NON-KERNEL-INVENTORY-libssl-adc238f3.json (11,956 sites; 4 groups BLOCKED_TECHNICAL, narrowed from BLOCKED_NO_FRC_COVERAGE; 0 DISCHARGED)"
     },
     "candidate_bound": true,
     "hidden_obligations": 0,
@@ -403,6 +404,19 @@
       "flips_deployed_sites": 0,
       "receipt": "evidence/frc5/cios4-full-width/RECEIPT.md",
       "record": "evidence/frc5/cios4-full-width/RESULT.json"
+    },
+    "non_kernel_inventory": {
+      "inventory": "evidence/frc5/NON-KERNEL-CALL-SITES-libssl-adc238f3.json",
+      "adjudication": "evidence/frc5/NON-KERNEL-INVENTORY-libssl-adc238f3.json",
+      "prose": "evidence/frc5/NON-KERNEL-INVENTORY-libssl-adc238f3.md",
+      "runner": "evidence/frc5/run_nonkernel_libssl_adc238f3.py",
+      "adjudicator": "evidence/frc5/adjudicate_nonkernel_libssl_adc238f3.py",
+      "subject": "libssl adc238f3 (sha256 adc238f399dae2c191f40f87c1fb6e88b564166ca2220a0c4233cacf873028ac; source d6b0c395)",
+      "counts": "11,956 indirect sites: 8,811 loader-relocation, 685 compiler-materialised, 1,200 application-callback, 105 library interface dispatch, 1,155 unresolved; 0 DISCHARGED",
+      "groups": "TLS-HANDSHAKE, TLS-RECORD, CERT-CHAIN-VERIFY, X509-PARSE: all BLOCKED_TECHNICAL, narrowed from BLOCKED_NO_FRC_COVERAGE",
+      "interfaces": "CRYPTO_set_mem_functions hooks 1,176; ASN1_ITEM.funcs 11; X509_STORE_CTX.verify_cb 9; EVP_PKEY_METHOD 3; BIO_METHOD 1; PROV_CIPHER_HW 99; EC_METHOD 1; EvpAesKey.block 1; FnMut closure 4",
+      "per_site_digest": "sha256 6ccc41cd0ca60cc1225025241e8166e5719d75acfc6b9575c8f72fdafc0f63e8",
+      "note": "indirect-transfer mechanisms only; FRC-1/FRC-2/FRC-4 remain PARTIAL and no site is discharged."
     },
     "note": "v2 schema is explicit; v1 records are not overwritten. Category moves: 2 inventory source sites and 4 libssl mechanism groups; 0 object sites; 0 discharged."
   }
