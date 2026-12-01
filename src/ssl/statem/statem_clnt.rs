@@ -4174,8 +4174,33 @@ pub(crate) unsafe fn tls13_client_drive(s: *mut Ssl) -> c_int {
                 }
                 TLS_ST_CW_CLNT_HELLO | TLS_ST_CR_SRVR_HELLO => {
                     let Some((buf, n)) = client_read(s) else {
+                        // The read transition rejects a message whose type is not the awaited
+                        // ServerHello as soon as its four-byte header is available
+                        // (`ssl/statem/statem_clnt.c:238-241`: `goto err` → `SSLfatal(s,
+                        // SSL3_AD_UNEXPECTED_MESSAGE, SSL_R_UNEXPECTED_MESSAGE)`), before the body
+                        // is assembled. The whole-message reader above cannot deliver an
+                        // incomplete message, so the early header view is consulted here: a peer
+                        // that opens with a Certificate (or any other type) must fail the
+                        // handshake, not block for more input.
+                        // SAFETY: `s` is live (the enclosing block's safety contract).
+                        let partial_type =
+                            crate::ssl::record::rec_layer_s3::tls13_buffered_handshake_type(s);
+                        if partial_type >= 0 && partial_type != SSL3_MT_SERVER_HELLO {
+                            ossl_statem_fatal(
+                                s,
+                                SSL_AD_UNEXPECTED_MESSAGE,
+                                SSL_R_UNEXPECTED_MESSAGE,
+                            );
+                            return -1;
+                        }
                         return client_wait(s);
                     };
+                    // A complete message of any other type is likewise an unexpected message;
+                    // `tls_process_server_hello` would otherwise report a decode failure.
+                    if buf.first() != Some(&(SSL3_MT_SERVER_HELLO as u8)) {
+                        ossl_statem_fatal(s, SSL_AD_UNEXPECTED_MESSAGE, SSL_R_UNEXPECTED_MESSAGE);
+                        return -1;
+                    }
                     // The ServerHello header has now been read, so the read transition advances the
                     // hand state before the body is processed (the authority's `read_state_machine`).
                     (*s).hand_state = TLS_ST_CR_SRVR_HELLO;
@@ -6043,13 +6068,13 @@ mod dhe_tests {
         EVP_PKEY_CTX_set_rsa_mgf1_md, EVP_PKEY_CTX_set_rsa_padding,
         EVP_PKEY_CTX_set_rsa_pss_saltlen,
     };
-    use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_new, BIO_read};
+    use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_new, BIO_read, BIO_write};
     use crate::runtime::err::{ERR_clear_error, ERR_get_error};
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_ciph::ssl3_get_cipher_by_id;
     use crate::ssl::ssl_lib::{
-        SSL_CTX_ctrl, SSL_CTX_free, SSL_CTX_new, SSL_CTX_set_cipher_list, SSL_free, SSL_get_wbio,
-        SSL_new, SSL_set_bio, SSL_set_connect_state, Ssl, SslCtx,
+        SSL_CTX_ctrl, SSL_CTX_free, SSL_CTX_new, SSL_CTX_set_cipher_list, SSL_connect, SSL_free,
+        SSL_get_error, SSL_get_wbio, SSL_new, SSL_set_bio, SSL_set_connect_state, Ssl, SslCtx,
     };
     use crate::ssl::ssl_sess::SSL_SESSION_new;
     use crate::x509::x509_set::{
@@ -6328,6 +6353,59 @@ mod dhe_tests {
                 p += 5 + len;
             }
             alert
+        }
+    }
+
+    /// A message that is not the awaited ServerHello fails the handshake as an unexpected
+    /// message, even when only its four-byte handshake header reached the connection.
+    ///
+    /// The authority's read state machine hands the parsed type to
+    /// `ossl_statem_client_read_transition` as soon as the header is buffered
+    /// (`ssl/statem/statem_clnt.c:238-241`: `goto err` → `SSLfatal(s,
+    /// SSL3_AD_UNEXPECTED_MESSAGE, SSL_R_UNEXPECTED_MESSAGE)`), so it sends fatal alert 10 and
+    /// raises `0x0a0000f4`. The record below is the exact one the error-queue probe sends: a
+    /// Certificate (type 11) whose declared body is longer than the record carries. Before the
+    /// fix the candidate drained the record and answered `SSL_ERROR_WANT_READ` with an empty
+    /// queue.
+    #[test]
+    fn early_certificate_is_an_unexpected_message() {
+        let _g = lock();
+        // `SSL_ERROR_SSL` — `ssl.h:1661`.
+        const SSL_ERROR_SSL: c_int = 1;
+        // SAFETY: every object is created and released in this frame.
+        unsafe {
+            ERR_clear_error();
+            let ctx = SSL_CTX_new(TLS_method());
+            assert!(!ctx.is_null());
+            let s = SSL_new(ctx);
+            assert!(!s.is_null());
+            let r = BIO_new(BIO_s_mem());
+            let w = BIO_new(BIO_s_mem());
+            assert!(!r.is_null() && !w.is_null());
+            // record type=handshake(22) ver=0x0303 len=5; HS type 11 (certificate), len 3.
+            const REC: [u8; 10] = [22, 0x03, 0x03, 0x00, 0x05, 0x0b, 0x00, 0x00, 0x03, 0x00];
+            assert_eq!(
+                BIO_write(r, REC.as_ptr().cast(), REC.len() as c_int),
+                REC.len() as c_int
+            );
+            SSL_set_bio(s, r, w);
+            SSL_set_connect_state(s);
+            let ret = SSL_connect(s);
+            let err = SSL_get_error(s, ret);
+            assert_eq!(ret, -1, "the handshake must fail, not retry");
+            assert_eq!(err, SSL_ERROR_SSL, "a protocol violation is SSL_ERROR_SSL");
+            assert_eq!(
+                error_reasons(),
+                vec![SSL_R_UNEXPECTED_MESSAGE],
+                "the early Certificate must raise UNEXPECTED_MESSAGE, not an empty queue"
+            );
+            assert_eq!(
+                last_alert(s),
+                Some((2, 10)),
+                "the authority sends fatal alert 10 (SSL3_AD_UNEXPECTED_MESSAGE)"
+            );
+            SSL_free(s);
+            SSL_CTX_free(ctx);
         }
     }
 

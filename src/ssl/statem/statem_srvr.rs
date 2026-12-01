@@ -8690,18 +8690,37 @@ mod tls12_group_tests {
     #[test]
     fn cipher_list_selecting_no_tls12_suite_returns_zero() {
         let _g = crate::test_support::lock_global_state();
+        // `SSL_R_NO_CIPHER_MATCH` — `sslerr.h:197`.
+        const NO_CIPHER_MATCH: c_int = 185;
         // SAFETY: every object is created and released in this frame.
         unsafe {
             let ctx = SSL_CTX_new(TLS_method());
             assert!(!ctx.is_null());
             // `!aNULL` kills every anonymous suite and activates nothing; an unknown name matches
-            // nothing. The authority raises `SSL_R_NO_CIPHER_MATCH` and returns 0 in both cases.
-            assert_eq!(SSL_CTX_set_cipher_list(ctx, c"!aNULL".as_ptr()), 0);
-            assert_eq!(SSL_CTX_set_cipher_list(ctx, c"NOT-A-CIPHER".as_ptr()), 0);
+            // nothing. The authority raises `SSL_R_NO_CIPHER_MATCH` and returns 0 in both cases
+            // (`ssl/ssl_lib.c:3384`): an empty TLS1.2 list is not a `ssl_create_cipher_list`
+            // error, so the setter raises it *and* returns 0.
+            for list in [c"!aNULL", c"NOT-A-CIPHER"] {
+                ERR_clear_error();
+                assert_eq!(SSL_CTX_set_cipher_list(ctx, list.as_ptr()), 0);
+                assert_eq!(
+                    error_reasons(),
+                    vec![NO_CIPHER_MATCH],
+                    "SSL_CTX_set_cipher_list must raise NO_CIPHER_MATCH for {list:?}"
+                );
+            }
             let s = SSL_new(ctx);
             assert!(!s.is_null());
-            assert_eq!(SSL_set_cipher_list(s, c"!aNULL".as_ptr()), 0);
-            assert_eq!(SSL_set_cipher_list(s, c"NOT-A-CIPHER".as_ptr()), 0);
+            // The connection setter raises the same reason at `ssl/ssl_lib.c:3408`.
+            for list in [c"!aNULL", c"NOT-A-CIPHER"] {
+                ERR_clear_error();
+                assert_eq!(SSL_set_cipher_list(s, list.as_ptr()), 0);
+                assert_eq!(
+                    error_reasons(),
+                    vec![NO_CIPHER_MATCH],
+                    "SSL_set_cipher_list must raise NO_CIPHER_MATCH for {list:?}"
+                );
+            }
             SSL_free(s);
             SSL_CTX_free(ctx);
         }

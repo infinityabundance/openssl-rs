@@ -966,5 +966,65 @@
     ],
     "verdict": "Bridging six families is measured. The remaining consumer-visible splits (per-thread secondary DRBGs, RAND_METHOD, thread-default libctx, foreign non-default libctx, ex_data, and the per-DSO thread-key namespace that underlies them) cannot be completed piecewise with the pointer-alias dso_shared pattern; each would be a new ownership/lifetime protocol, so the split archive is the only terminus.",
     "hidden_obligations": 0
+  },
+  "libssl_errq_classification_fix": {
+    "written": "2026-12-01T19:50:00Z",
+    "subject": "two measured libssl divergences from evidence/safe-compatible/LIBSSL-EMBEDDED-COPY.md §9 and tools/libssl-errq-probe-output.txt",
+    "source_commit": "6bb345baf",
+    "source_commit_note": "staging HEAD 6bb345baf; uncommitted working tree (four src files). No exported signature, #[repr(C)] layout or SONAME change.",
+    "divergences": [
+      {
+        "id": "SSL_CTX_set_cipher_list / SSL_set_cipher_list no-match raise",
+        "authority": "ssl/ssl_lib.c:3384 (SSL_CTX) and :3408 (SSL): ERR_raise(ERR_LIB_SSL, SSL_R_NO_CIPHER_MATCH) then return 0; sk==NULL returns 0 without raising",
+        "before": "returned 0 with an empty error queue (src/ssl/ssl_lib.rs:11287-11289 marker only)",
+        "after": "raise_ssl(SSL_R_NO_CIPHER_MATCH, 3384/3408) then 0; reason 185 already in src/runtime/err_strings.rs:828",
+        "test": "ssl::statem::statem_srvr::tls12_group_tests::cipher_list_selecting_no_tls12_suite_returns_zero (extended) — failed pre-fix with queue [] vs [185]",
+        "status": "fixed"
+      },
+      {
+        "id": "early Certificate decoded as WANT_READ instead of unexpected message",
+        "authority": "ssl/statem/statem_clnt.c:238-241: TLS1.3 read-transition failure goes to err -> SSLfatal(s, SSL3_AD_UNEXPECTED_MESSAGE=10, SSL_R_UNEXPECTED_MESSAGE=244); the type is checked at READ_STATE_HEADER before the body",
+        "before": "tls13_client_drive returned client_wait for a Certificate whose body had not arrived; SSL_connect=-1 with SSL_ERROR_WANT_READ and an empty queue",
+        "after": "the ClientHello->ServerHello read arm consults the new rec_layer_s3::tls13_buffered_handshake_type for a complete header and raises ossl_statem_fatal(SSL_AD_UNEXPECTED_MESSAGE, SSL_R_UNEXPECTED_MESSAGE) for any non-ServerHello first message, complete or partial; alert 10",
+        "test": "ssl::statem::statem_clnt::dhe_tests::early_certificate_is_an_unexpected_message (new) — failed pre-fix with SSL_get_error 2 vs 1",
+        "status": "fixed",
+        "scope_note": "bounded to the first read transition; the reduced driver still dispatches later read states per arm. No general state-table rewrite was required."
+      }
+    ],
+    "gate": {
+      "fmt": "cargo fmt --all -- --check pass",
+      "clippy": "cargo clippy --all-targets -- -D warnings pass",
+      "tests": "cargo test --lib -- --test-threads=4: 2678 passed, 0 failed, 56 ignored (floor 2677/0/56; net +1 test)"
+    },
+    "probe": {
+      "new_install": "artifacts/install-b240aa41-b3968391",
+      "libcrypto_sha256": "b240aa41430be975fdc3925b6026c1e8c053ce22912d81717d87491dee04f6f4",
+      "libssl_sha256": "b39683917b6f5fcfe5259ed91258ca866204e9781509eb29d9bd7ea0a06fea11",
+      "libssl_soname": "libssl.so.3",
+      "early_cert_candidate": "SSL_connect=-1 ssl_err=1; peek 0xa0000f4 lib=20 reason=unexpected message",
+      "early_cert_authority": "SSL_connect=-1 ssl_err=1; peek 0xa0000f4 lib=20 reason=unexpected message",
+      "cipher_candidate": "ERRTEST set_cipher_list=0 peek=0xa0000b9 lib=20 reason=no cipher match",
+      "cipher_authority": "ERRTEST set_cipher_list=0 peek=0xa0000b9 lib=20 reason=no cipher match",
+      "outputs": [
+        "evidence/safe-compatible/tools/libssl-errq-fix-probe-output.txt",
+        "evidence/safe-compatible/tools/libssl-copy-probe-fix-output.txt"
+      ]
+    },
+    "obligations": {
+      "discharged": [
+        "both recorded divergences now match the authority"
+      ],
+      "retained": [
+        "later TLS1.3 read states still use the reduced per-arm driver (documented scope, not a regression)"
+      ],
+      "newly_introduced": [
+        "tls13_buffered_handshake_type: one new unsafe fn with a # Safety contract; reads immutable connection fields with bounds checks, called inside the driver's unsafe block"
+      ],
+      "hidden": 0
+    },
+    "memory_gate": {
+      "available_gib_before": 12,
+      "cap": "4g (min(4g, available-8g)), floor met; the court was already capped at exactly 4g with oom_kill=0"
+    }
   }
 }

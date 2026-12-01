@@ -520,6 +520,8 @@ const SSL_CTRL_SET_MAX_PROTO_VERSION: c_int = 124;
 const SSL_CTRL_GET_MAX_PROTO_VERSION: c_int = 131;
 /// `SSL_R_SSL_LIBRARY_HAS_NO_CIPHERS` — `sslerr.h:288`.
 const SSL_R_SSL_LIBRARY_HAS_NO_CIPHERS: c_int = 230;
+/// `SSL_R_NO_CIPHER_MATCH` — `sslerr.h:197`.
+const SSL_R_NO_CIPHER_MATCH: c_int = 185;
 /// `SSL_R_DH_KEY_TOO_SMALL` — `sslerr.h:106`.
 const SSL_R_DH_KEY_TOO_SMALL: c_int = 394;
 /// `SSL_SECOP_TMP_DH` — `ssl.h:2775` (`7 | SSL_SECOP_OTHER_PKEY`).
@@ -11285,7 +11287,10 @@ pub unsafe extern "C" fn SSL_CTX_set_cipher_list(ctx: *mut SslCtx, str_: *const 
         // `ctx->method->num_ciphers()` is `ssl3_num_ciphers()` (167) for every method here.
         // SAFETY: `sk` is a live stack.
         if unsafe { crate::ssl::ssl_ciph::cipher_list_tls12_num(sk) } == 0 {
-            // SSL_R_NO_CIPHER_MATCH
+            // `ssl_lib.c:3384`: the empty TLS1.2 list is not a `ssl_create_cipher_list` error,
+            // so the caller raises it (the context list/stack were already updated).
+            // SAFETY: a constant site.
+            unsafe { raise_ssl(SSL_R_NO_CIPHER_MATCH, 3384) };
             return 0;
         }
         1
@@ -11330,6 +11335,10 @@ pub unsafe extern "C" fn SSL_set_cipher_list(s: *mut Ssl, str_: *const c_char) -
         }
         // SAFETY: `sk` is a live stack.
         if unsafe { crate::ssl::ssl_ciph::cipher_list_tls12_num(sk) } == 0 {
+            // `ssl_lib.c:3408`: see `SSL_CTX_set_cipher_list`; the empty list is not a
+            // `ssl_create_cipher_list` error, so the connection setter raises here.
+            // SAFETY: a constant site.
+            unsafe { raise_ssl(SSL_R_NO_CIPHER_MATCH, 3408) };
             return 0;
         }
         1

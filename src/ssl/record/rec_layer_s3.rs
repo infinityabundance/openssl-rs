@@ -1273,6 +1273,32 @@ pub(crate) unsafe fn tls13_next_handshake_message(s: *mut Ssl, buf: *mut u8, cap
     }
 }
 
+/// The type byte of the next handshake message once its four-byte header is buffered, or `-1`.
+///
+/// [`tls13_next_handshake_message`] assembles a *whole* message before returning it, but the
+/// authority's read state machine (`READ_STATE_HEADER`, `ssl/statem/statem.c`) hands the parsed
+/// type to `ossl_statem_client_read_transition` as soon as the header is available, so an
+/// unexpected message is rejected before its body is read. This exposes the same early view for a
+/// driver that otherwise assembles whole messages: the message type if `rd_msg_buf[rd_msg_off..]`
+/// holds a complete header, or `-1` when nothing (or less than a header) is buffered.
+///
+/// A complete header is required, not merely the leading type byte, so the answer describes a
+/// framed message the authority would already have accepted or refused.
+///
+/// # Safety
+/// `s` must point to a live connection.
+pub(crate) unsafe fn tls13_buffered_handshake_type(s: *const Ssl) -> c_int {
+    // SAFETY: `s` is live per the caller's contract.
+    let s = unsafe { &*s };
+    let off = s.rd_msg_off;
+    // The assembly loop keeps `rd_msg_off <= rd_msg_len <= len`, but the bounds are re-checked so
+    // a stale accumulator is a `-1`, never an out-of-range index.
+    if s.rd_msg_len <= s.rd_msg_buf.len() && off <= s.rd_msg_len && s.rd_msg_len - off >= 4 {
+        return c_int::from(s.rd_msg_buf[off]);
+    }
+    -1
+}
+
 /// `RECORD_LAYER_write_pending(const RECORD_LAYER *rl)` — `ssl/record/rec_layer_s3.c:114-117`.
 ///
 /// The authority's macro reads `rl->wpend_tot`, the pending write's byte count; a fresh connection
