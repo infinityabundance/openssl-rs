@@ -377,7 +377,7 @@ pub unsafe extern "C" fn EC_KEY_copy(dest: *mut EcKey, src: *const EcKey) -> *mu
                 // well (a normalised source is widened here).
                 if crate::ec::p256::fixed_base::admits((*dest).group) {
                     let _ = crate::ec::p256::fixed_base::establish_private_scalar_storage(
-                        (*dest).priv_key,
+                        &mut *(*dest).priv_key,
                     );
                 }
             }
@@ -679,7 +679,7 @@ unsafe fn ec_generate_key(eckey: *mut EcKey, pairwise_test: c_int) -> c_int {
         // the signing ingress reads it at fixed offsets. The value is unchanged;
         // a failed reservation leaves the normalised object and the generic path.
         if crate::ec::p256::fixed_base::admits(group) {
-            let _ = crate::ec::p256::fixed_base::establish_private_scalar_storage(priv_key);
+            let _ = crate::ec::p256::fixed_base::establish_private_scalar_storage(&mut *priv_key);
         }
 
         (*eckey).priv_key = priv_key;
@@ -785,8 +785,9 @@ pub unsafe extern "C" fn ossl_ec_generate_key_dhkem(
             return ec_generate_key_dhkem_end(eckey, ok);
         }
         if crate::ec::p256::fixed_base::admits((*eckey).group) {
-            let _ =
-                crate::ec::p256::fixed_base::establish_private_scalar_storage((*eckey).priv_key);
+            let _ = crate::ec::p256::fixed_base::establish_private_scalar_storage(
+                &mut *(*eckey).priv_key,
+            );
         }
         if (*eckey).pub_key.is_null() {
             (*eckey).pub_key = EC_POINT_new((*eckey).group);
@@ -1452,7 +1453,7 @@ pub unsafe extern "C" fn EC_KEY_set_private_key(key: *mut EcKey, priv_key: *cons
             // (`evidence/frc3/negd/`). Only a wider-than-four-limb magnitude is
             // public-invalid for a P-256 order element and keeps the authority's
             // `BN_dup` shape.
-            match crate::ec::p256::fixed_base::new_fixed_width_private(priv_key) {
+            match crate::ec::p256::fixed_base::new_fixed_width_private(&*priv_key) {
                 Some(fixed) => fixed,
                 None => {
                     let copy = BN_dup(priv_key);
@@ -1880,8 +1881,9 @@ pub unsafe extern "C" fn ossl_ec_key_simple_oct2priv(
             return 0;
         }
         if crate::ec::p256::fixed_base::admits((*eckey).group) {
-            let _ =
-                crate::ec::p256::fixed_base::establish_private_scalar_storage((*eckey).priv_key);
+            let _ = crate::ec::p256::fixed_base::establish_private_scalar_storage(
+                &mut *(*eckey).priv_key,
+            );
         }
         (*eckey).dirty_cnt += 1;
         1

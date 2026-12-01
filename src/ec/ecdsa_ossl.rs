@@ -529,10 +529,10 @@ unsafe fn ecdsa_sign_setup(
         // not re-imported there. The shape is constant for a standard key; there
         // is no canonical-range predicate (the typed reduction matches the
         // authority's Montgomery product — see `LEAKAGE-MODEL.md` §3.7).
-        let want_typed = wants_typed && crate::ec::p256::fixed_base::adopts_scalar(priv_key);
+        let want_typed = wants_typed && crate::ec::p256::fixed_base::adopts_scalar(&*priv_key);
         let mut typed_private =
-            if want_typed && crate::ec::p256::fixed_base::typed_nonce_admits(group) {
-                crate::ec::p256::fixed_base::admit_private_scalar(priv_key)
+            if want_typed && crate::ec::p256::fixed_base::typed_nonce_admits(&*group) {
+                crate::ec::p256::fixed_base::admit_private_scalar(&*priv_key)
             } else {
                 None
             };
@@ -597,7 +597,7 @@ unsafe fn ecdsa_sign_setup(
                 // signing arm uses. `admit_private_scalar` already established
                 // the shape, so this cannot be `None`; report the authority's
                 // generation failure rather than invent a value if it ever is.
-                let Some(d_kdf) = crate::ec::p256::fixed_base::private_scalar_kdf_input(priv_key)
+                let Some(d_kdf) = crate::ec::p256::fixed_base::private_scalar_kdf_input(&*priv_key)
                 else {
                     raise_site(&err_sites::ECDSA_OSSL_214);
                     return setup_err(ctx, ctx_in, k, r, x, tmp_point, ret);
@@ -1146,21 +1146,21 @@ unsafe fn sign_sig_impl(
             let outcome = match typed_setup.as_ref() {
                 Some(setup) => match setup.r() {
                     Some(r_typed) => crate::ec::p256::fixed_base::try_sign_scalar_typed(
-                        group,
-                        s,
+                        &*group,
+                        &mut *s,
                         r_typed,
-                        priv_key,
+                        &*priv_key,
                         setup.kinv(),
-                        m,
+                        &*m,
                         setup.typed_d(),
                     ),
                     None => crate::ec::p256::fixed_base::try_sign_scalar_with_typed_inverse(
-                        group,
-                        s,
-                        (*ret).r,
-                        priv_key,
+                        &*group,
+                        &mut *s,
+                        &*(*ret).r,
+                        &*priv_key,
                         setup.kinv(),
-                        m,
+                        &*m,
                     ),
                 },
                 // The private scalar is admitted on its fixed-width shape alone.
@@ -1175,14 +1175,14 @@ unsafe fn sign_sig_impl(
                 // refused by `adopts_scalar` and stays on the generic sequence
                 // below, whose word-count check reproduces the authority's refusal
                 // of the five-limb class (LEAKAGE-MODEL.md §3.11).
-                None if crate::ec::p256::fixed_base::adopts_scalar(priv_key) => {
+                None if crate::ec::p256::fixed_base::adopts_scalar(&*priv_key) => {
                     crate::ec::p256::fixed_base::try_sign_scalar(
-                        group,
-                        s,
-                        (*ret).r,
-                        priv_key,
-                        ckinv,
-                        m,
+                        &*group,
+                        &mut *s,
+                        &*(*ret).r,
+                        &*priv_key,
+                        &*ckinv,
+                        &*m,
                     )
                 }
                 None => None,
@@ -2146,7 +2146,7 @@ mod tests {
                 // it at fixed offsets. `r`, `kinv` and `m` keep the ordinary
                 // variable-length operands.
                 assert!(
-                    crate::ec::p256::fixed_base::establish_private_scalar_storage(d),
+                    crate::ec::p256::fixed_base::establish_private_scalar_storage(&mut *d),
                     "case {case}: the private scalar must be established at fixed width"
                 );
                 assert_eq!(BN_nnmod(m, m, order, ctx), 1, "case {case}: reduce m");
@@ -2171,7 +2171,9 @@ mod tests {
                 assert!(!new.is_null());
                 let before = crate::ec::p256::fixed_base::probe::sign_count();
                 assert_eq!(
-                    crate::ec::p256::fixed_base::try_sign_scalar(group, new, r, d, kinv, m),
+                    crate::ec::p256::fixed_base::try_sign_scalar(
+                        &*group, &mut *new, &*r, &*d, &*kinv, &*m,
+                    ),
                     Some(1),
                     "case {case}: the typed arm must be admitted"
                 );
@@ -2221,7 +2223,14 @@ mod tests {
 
             let typed = BN_new();
             assert_eq!(
-                crate::ec::p256::fixed_base::try_sign_scalar(group, typed, r, d, kinv, m),
+                crate::ec::p256::fixed_base::try_sign_scalar(
+                    &*group,
+                    &mut *typed,
+                    &*r,
+                    &*d,
+                    &*kinv,
+                    &*m,
+                ),
                 Some(1)
             );
 
@@ -2339,7 +2348,9 @@ mod tests {
                 assert!(!new.is_null());
                 let before = crate::ec::p256::fixed_base::probe::sign_count();
                 assert_eq!(
-                    crate::ec::p256::fixed_base::try_sign_scalar(group, new, r, d, kinv, m),
+                    crate::ec::p256::fixed_base::try_sign_scalar(
+                        &*group, &mut *new, &*r, &*d, &*kinv, &*m,
+                    ),
                     Some(1),
                     "case {case}: an admitted operand at or above n must still take the typed arm"
                 );
@@ -2669,7 +2680,7 @@ mod tests {
                 );
 
                 // The typed hand-off: adopt `k` once and invert in the typed kernel.
-                let typed = crate::ec::p256::fixed_base::typed_order_inverse(group, k);
+                let typed = crate::ec::p256::fixed_base::typed_order_inverse(&*group, &*k);
                 assert!(
                     typed.is_some(),
                     "case {case}: the typed inverse must be admitted"
@@ -2691,24 +2702,24 @@ mod tests {
                 assert!(!s_typed.is_null() && !s_staged.is_null());
                 assert_eq!(
                     crate::ec::p256::fixed_base::try_sign_scalar_with_typed_inverse(
-                        group,
-                        s_typed,
-                        r,
-                        d,
+                        &*group,
+                        &mut *s_typed,
+                        &*r,
+                        &*d,
                         typed_inverse,
-                        m,
+                        &*m,
                     ),
                     Some(1),
                     "case {case}: the typed hand-off must be admitted"
                 );
                 assert_eq!(
                     crate::ec::p256::fixed_base::try_sign_scalar(
-                        group,
-                        s_staged,
-                        r,
-                        d,
-                        generic_inv,
-                        m,
+                        &*group,
+                        &mut *s_staged,
+                        &*r,
+                        &*d,
+                        &*generic_inv,
+                        &*m,
                     ),
                     Some(1),
                     "case {case}: the pre-change entry must be admitted"
@@ -2829,12 +2840,12 @@ mod tests {
                 let before = crate::ec::p256::fixed_base::probe::sign_count();
                 assert_eq!(
                     crate::ec::p256::fixed_base::try_sign_scalar_with_typed_inverse(
-                        group,
-                        s_typed,
-                        rp,
-                        d,
+                        &*group,
+                        &mut *s_typed,
+                        &*rp,
+                        &*d,
                         typed_inverse,
-                        m,
+                        &*m,
                     ),
                     Some(1),
                     "case {case}: the typed hand-off must be admitted"
@@ -2853,12 +2864,12 @@ mod tests {
                 assert!(!kinv_bn_ref.is_null() && !s_staged.is_null());
                 assert_eq!(
                     crate::ec::p256::fixed_base::try_sign_scalar(
-                        group,
-                        s_staged,
-                        rp,
-                        d,
-                        kinv_bn_ref,
-                        m,
+                        &*group,
+                        &mut *s_staged,
+                        &*rp,
+                        &*d,
+                        &*kinv_bn_ref,
+                        &*m,
                     ),
                     Some(1)
                 );
@@ -4052,7 +4063,7 @@ mod tests {
             EC_POINT_free(public);
 
             assert!(crate::ec::p256::fixed_base::admits(group));
-            assert!(crate::ec::p256::fixed_base::typed_nonce_admits(group));
+            assert!(crate::ec::p256::fixed_base::typed_nonce_admits(&*group));
 
             // A local copy of the method table with only `mul` set. `EcMethod`
             // has no destructor and all its members are plain pointers, so a
@@ -4067,7 +4078,7 @@ mod tests {
                 "the ladder admission must be unchanged"
             );
             assert!(
-                !crate::ec::p256::fixed_base::typed_nonce_admits(group),
+                !crate::ec::p256::fixed_base::typed_nonce_admits(&*group),
                 "a method-provided mul must refuse the typed nonce path"
             );
 
@@ -4866,7 +4877,7 @@ mod tests {
             // Its first candidate is the forced run's second candidate.
             let priv_key = EC_KEY_get0_private_key(ec);
             assert!(!priv_key.is_null());
-            let d_kdf = crate::ec::p256::fixed_base::private_scalar_kdf_input(priv_key);
+            let d_kdf = crate::ec::p256::fixed_base::private_scalar_kdf_input(&*priv_key);
             assert!(d_kdf.is_some(), "the fixed key is an admitted scalar");
             let Some(d_kdf) = d_kdf else {
                 return;

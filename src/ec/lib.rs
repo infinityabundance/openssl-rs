@@ -2413,10 +2413,16 @@ unsafe fn ec_field_inverse_mod_ord(
 
         // PFP-4: the standard P-256 group only. The specialised Fermat inverse is
         // branch-free in the secret (the exponent is the public constant `n-2`);
-        // every other group keeps the generic ladder. `store_coordinate` reports a
-        // write-back failure as 0, which is this function's own failure answer.
-        if let Some(ret) = crate::ec::p256::fixed_base::try_inverse_order(group, r, x) {
-            return ret;
+        // every other group keeps the generic ladder. The typed entry returns the
+        // inverse and this ABI boundary performs the write-back, so a call whose
+        // `r` aliases `x` never forms two conflicting borrows; `store_coordinate`
+        // reports a write-back failure as 0, this function's own failure answer.
+        if let Some(inverse) = crate::ec::p256::fixed_base::try_inverse_order(&*group, &*x) {
+            return if crate::ec::smpl::store_coordinate(r, inverse.as_limbs()) {
+                1
+            } else {
+                0
+            };
         }
 
         if ctx.is_null() {

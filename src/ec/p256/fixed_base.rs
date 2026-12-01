@@ -58,8 +58,8 @@ use std::sync::OnceLock;
 use crate::bn::bignum::BigNum;
 use crate::bn::ctx::BnCtx;
 use crate::ec::smpl::{
-    declassify_coordinate_fixed, ec_method_field_is_plain, ossl_ec_GFp_simple_ladder_step,
-    store_coordinate,
+    declassify_coordinate_fixed_owned, ec_method_field_is_plain, ossl_ec_GFp_simple_ladder_step,
+    store_coordinate_owned,
 };
 use crate::ec::{EcGroup, EcLadderFn, EcPoint};
 use crate::runtime::constant_time::{constant_time_lt_s, value_barrier};
@@ -504,17 +504,15 @@ fn to_affine<K: FieldKernel<FieldDomain>>(k: &K, p: &P256Projective<K>) -> Affin
 /// [`ec_method_field_is_plain`] or the ladder-step identity. Each then keeps its
 /// own semantics on the caller's ladder.
 ///
-/// # Safety
+/// A safe, null-free view of the same predicate over an already-live group.
 ///
-/// `group` is NULL or a live `EC_GROUP`.
-pub(crate) unsafe fn admits(group: *const EcGroup) -> bool {
-    // SAFETY: the caller guarantees `group` is NULL or live; every field and
-    // member read below belongs to that group.
+/// Internal callers that hold a `&EcGroup` use this; the raw-pointer [`admits`]
+/// remains the null-tolerant ABI entry that adopts the reference.
+fn admits_group(group: &EcGroup) -> bool {
+    // SAFETY: an `EcGroup`'s member pointers are NULL or live objects owned by
+    // the group. Every dereference below is guarded by a null check, and an
+    // admitted group's `meth` is a live, static method table (checked first).
     unsafe {
-        if group.is_null() {
-            return false;
-        }
-        let group = &*group;
         if group.field.is_null()
             || group.a.is_null()
             || group.b.is_null()
@@ -557,6 +555,31 @@ pub(crate) unsafe fn admits(group: *const EcGroup) -> bool {
             return false;
         }
         true
+    }
+}
+
+/// # Safety
+///
+/// `group` is NULL or a live `EC_GROUP`.
+pub(crate) unsafe fn admits(group: *const EcGroup) -> bool {
+    // SAFETY: the caller guarantees `group` is NULL or live; a non-NULL value is
+    // adopted once here and handed to the safe predicate.
+    match unsafe { group.as_ref() } {
+        Some(group) => admits_group(group),
+        None => false,
+    }
+}
+
+/// True when the admitted group's method supplies an override that must keep
+/// precedence: its own `field_inverse_mod_ord`, and — when `check_mul` — its own
+/// point multiplication. `admits_group` has already established that `meth` is a
+/// live, static table, so the read is confined to this one boundary.
+fn method_takes_precedence(group: &EcGroup, check_mul: bool) -> bool {
+    // SAFETY: `group` was admitted, so `group.meth` is a live method table (the
+    // same object `ec_method_field_is_plain` just dereferenced).
+    unsafe {
+        let meth = &*group.meth;
+        meth.field_inverse_mod_ord.is_some() || (check_mul && meth.mul.is_some())
     }
 }
 
@@ -733,126 +756,113 @@ pub(crate) mod probe {
 ///
 /// # Safety
 ///
-/// `group` is a live group; `r` is a live point compatible with it; `scalar` is a
-/// live non-negative `BIGNUM` with at most four limbs. The caller (the
-/// fixed-base arm of `ossl_ec_wNAF_mul`) establishes all three.
+/// `r` is a live, uniquely-owned point compatible with `group`. `group` and
+/// `scalar` are live by reference; the caller (the fixed-base arm of
+/// `ossl_ec_wNAF_mul`) establishes that the point's coordinates are its own.
 pub(crate) unsafe fn try_fixed_base_mul(
-    group: *const EcGroup,
+    group: &EcGroup,
     r: *mut EcPoint,
-    scalar: *const BigNum,
+    scalar: &BigNum,
 ) -> Option<c_int> {
-    // SAFETY: the caller guarantees the live objects above; `admits` re-checks
-    // the group's identity, and every following read is of a live member.
+    if r.is_null() {
+        return None;
+    }
+    if !admits_group(group) {
+        return None;
+    }
+
+    // `neg` and the limb count are public scalar metadata; a negative or
+    // wider-than-four-limb scalar keeps the generic path's semantics.
+    if scalar.neg != 0 || scalar.d.len() > LIMBS {
+        return None;
+    }
+    let mut k = [0u64; LIMBS];
+    k[..scalar.d.len()].copy_from_slice(&scalar.d);
+
+    // Branch-free admission of the scalar value. `ct_ge` returns an all-ones
+    // mask when `k >= n`, and a non-negative four-limb scalar is below `2n`, so
+    // the value the ladder multiplies for an out-of-range scalar is exactly
+    // `k - n` (`k mod n`). Folding that mask into the scalar the comb consumes
+    // reproduces the ladder's point for every input without a conditional
+    // transfer, and the out-of-range value itself is never multiplied: it is
+    // replaced by its reduced representative first.
+    let out_of_range = ct_ge(&k, &ORDER_MODULUS);
+    let mut k_minus_n = [0u64; LIMBS];
+    let mut borrow = 0u64;
+    for i in 0..LIMBS {
+        let (limb, next) = sub_borrow(k[i], ORDER_MODULUS[i], borrow);
+        k_minus_n[i] = limb;
+        borrow = next;
+    }
+    let mut reduced = [0u64; LIMBS];
+    select_limbs(&mut reduced, out_of_range, &k_minus_n, &k);
+
+    let SelectedFieldKernel::Mont(kernel) = select_field_kernel() else {
+        return None;
+    };
+    let ca = P256Field::from_canonical(&kernel, &p_minus_3());
+    let cb = P256Field::from_canonical(&kernel, &tracked_b());
+    let table = mont_table();
+
+    let proj = table_mul(&kernel, &ca, &cb, table, &reduced);
+    let affine = to_affine(&kernel, &proj);
+
+    // Affine write-back. `z` is 1 for a finite result and 0 for infinity; the
+    // masks are already all-ones/all-zero, so the choice is branch-free. The
+    // point's three coordinate owners are distinct, so each exclusive borrow
+    // below is of a different `BIGNUM`.
+    let z_value: Limb = 1 & !affine.infinity;
+    // SAFETY: `r` is live and uniquely owned per this function's contract; its
+    // `x`, `y` and `z` are the point's own distinct coordinate owners.
     unsafe {
-        if r.is_null() || scalar.is_null() {
-            return None;
+        let point = &mut *r;
+        if point.x.is_null() || point.y.is_null() || point.z.is_null() {
+            return Some(0);
         }
-        if !admits(group) {
-            return None;
-        }
-
-        let scalar = &*scalar;
-        // `neg` and the limb count are public scalar metadata; a negative or
-        // wider-than-four-limb scalar keeps the generic path's semantics.
-        if scalar.neg != 0 || scalar.d.len() > LIMBS {
-            return None;
-        }
-        let mut k = [0u64; LIMBS];
-        k[..scalar.d.len()].copy_from_slice(&scalar.d);
-
-        // Branch-free admission of the scalar value. `ct_ge` returns an
-        // all-ones mask when `k >= n`, and a non-negative four-limb scalar is
-        // below `2n`, so the value the ladder multiplies for an out-of-range
-        // scalar is exactly `k - n` (`k mod n`). Folding that mask into the
-        // scalar the comb consumes reproduces the ladder's point for every
-        // input without a conditional transfer, and the out-of-range value
-        // itself is never multiplied: it is replaced by its reduced
-        // representative first.
-        let out_of_range = ct_ge(&k, &ORDER_MODULUS);
-        let mut k_minus_n = [0u64; LIMBS];
-        let mut borrow = 0u64;
-        for i in 0..LIMBS {
-            let (limb, next) = sub_borrow(k[i], ORDER_MODULUS[i], borrow);
-            k_minus_n[i] = limb;
-            borrow = next;
-        }
-        let mut reduced = [0u64; LIMBS];
-        select_limbs(&mut reduced, out_of_range, &k_minus_n, &k);
-
-        let SelectedFieldKernel::Mont(kernel) = select_field_kernel() else {
-            return None;
-        };
-        let ca = P256Field::from_canonical(&kernel, &p_minus_3());
-        let cb = P256Field::from_canonical(&kernel, &tracked_b());
-        let table = mont_table();
-
-        let proj = table_mul(&kernel, &ca, &cb, table, &reduced);
-        let affine = to_affine(&kernel, &proj);
-
-        // Affine write-back. `z` is 1 for a finite result and 0 for infinity; the
-        // masks are already all-ones/all-zero, so the choice is branch-free.
-        let z_value: Limb = 1 & !affine.infinity;
-        if !store_coordinate((*r).x, affine.x.as_limbs())
-            || !store_coordinate((*r).y, affine.y.as_limbs())
-            || !store_coordinate((*r).z, core::slice::from_ref(&z_value))
+        if !store_coordinate_owned(&mut *point.x, affine.x.as_limbs())
+            || !store_coordinate_owned(&mut *point.y, affine.y.as_limbs())
+            || !store_coordinate_owned(&mut *point.z, core::slice::from_ref(&z_value))
         {
             return Some(0);
         }
-        (*r).z_is_one = (!affine.infinity & 1) as c_int;
-
-        #[cfg(test)]
-        probe::record();
-
-        Some(1)
+        point.z_is_one = (!affine.infinity & 1) as c_int;
     }
+
+    #[cfg(test)]
+    probe::record();
+
+    Some(1)
 }
 
 /// Attempt `k⁻¹ mod n` on the fixed-width order engine.
 ///
 /// `None` means the call is not admitted — a group, generator, curve or method
 /// that [`admits`] refuses, or a negative or wider-than-four-limb operand — and
-/// the caller must keep the generic Fermat inverse. `Some(1)` is a written
-/// result; `Some(0)` is a write-back failure.
+/// the caller must keep the generic Fermat inverse. `Some(canonical)` is the
+/// inverse the caller writes back.
 ///
 /// The operand is reduced modulo the order branch-free, exactly as
 /// [`try_fixed_base_mul`] reduces a scalar, so a non-canonical value yields the
 /// same residue the generic path's Montgomery base reduction yields. The value
 /// `0` maps to `0`, which is what `0^(n-2) mod n` is.
 ///
-/// # Safety
-///
-/// `group` is a live group; `r` and `x` are live `BIGNUM`s and `r` may alias
-/// `x`. The caller (`ec_field_inverse_mod_ord`) establishes all three.
-pub(crate) unsafe fn try_inverse_order(
-    group: *const EcGroup,
-    r: *mut BigNum,
-    x: *const BigNum,
-) -> Option<c_int> {
-    // SAFETY: the caller guarantees the live objects above. The operand is
-    // staged out before `r` is written, so `r` aliasing `x` is safe.
-    unsafe {
-        if r.is_null() || x.is_null() {
-            return None;
-        }
-        if !admits(group) {
-            return None;
-        }
-
-        // `neg` and the limb count are the operand representation class; a
-        // negative or wider-than-four-limb value keeps the generic path's
-        // semantics. The staging is `stage_limbs`, so all four limb loads are
-        // performed at a fixed iteration count for every 1–4 limb magnitude: a
-        // secret `k`'s normalised length no longer selects the size of a
-        // `copy_from_slice`. (`stage_limbs`' own load-address residual is the
-        // separately recorded MECH-01 obligation, not a new one.)
-        let scalar = import_scalar(x)?;
-        let inverse = scalar.invert();
-        let canonical = inverse.to_canonical();
-        if !store_coordinate(r, canonical.as_limbs()) {
-            return Some(0);
-        }
-        Some(1)
+/// The inverse is returned in the fixed-width [`Canonical4`] and the caller does
+/// the write-back, so a caller whose `(r, x)` operands alias never forms two
+/// conflicting borrows: the operand is fully staged before any output write.
+pub(crate) fn try_inverse_order(group: &EcGroup, x: &BigNum) -> Option<Canonical4> {
+    if !admits_group(group) {
+        return None;
     }
+
+    // `neg` and the limb count are the operand representation class; a negative
+    // or wider-than-four-limb value keeps the generic path's semantics. The
+    // staging is `stage_limbs`, so all four limb loads are performed at a fixed
+    // iteration count for every 1–4 limb magnitude: a secret `k`'s normalised
+    // length no longer selects the size of a `copy_from_slice`. (`stage_limbs`'
+    // own load-address residual is the separately recorded MECH-01 obligation,
+    // not a new one.)
+    let scalar = import_scalar(x)?;
+    Some(scalar.invert().to_canonical())
 }
 
 /// True when the typed signing entry may consume this `BIGNUM` as the private
@@ -888,14 +898,11 @@ pub(crate) unsafe fn try_inverse_order(
 /// public-invalid-representation class and not a function of the scalar's
 /// magnitude.
 ///
-/// # Safety
-///
-/// `bn` is null or a live `BIGNUM` that is not mutated for the call. A non-null
-/// `BIGNUM` that is the private scalar of an `EC_KEY` has the fixed-width storage
-/// invariant established by the import path.
-pub(crate) unsafe fn adopts_scalar(bn: *const BigNum) -> bool {
-    // SAFETY: the caller guarantees `bn` is null or live and unmutated.
-    unsafe { stage_private_scalar(bn).is_some() }
+/// A `BIGNUM` that is the private scalar of an `EC_KEY` has the fixed-width
+/// storage invariant established by the import path; the caller passes it by
+/// reference, so no raw adoption happens here.
+pub(crate) fn adopts_scalar(bn: &BigNum) -> bool {
+    stage_private_scalar(bn).is_some()
 }
 
 /// Stage a live `BIGNUM`'s magnitude at the fixed four-limb width **without
@@ -939,17 +946,11 @@ pub(crate) unsafe fn adopts_scalar(bn: *const BigNum) -> bool {
 /// public-invalid for a P-256 order element and keep the caller on the generic
 /// path.
 ///
-/// # Safety
-///
-/// `bn` is null or a live `BIGNUM` that is not mutably aliased for the call.
-unsafe fn stage_limbs(bn: *const BigNum) -> Option<SecretLimbs4> {
-    // SAFETY: the caller guarantees `bn` is null or live and unmutated.
-    let value = unsafe { crate::bn::bignum::as_ref(bn) }?;
-    if value.neg != 0 {
+fn stage_limbs(bn: &BigNum) -> Option<SecretLimbs4> {
+    if bn.neg != 0 {
         return None;
     }
-    // SAFETY: as above.
-    unsafe { stage_magnitude(bn) }
+    stage_magnitude(bn)
 }
 
 /// Stage a live `BIGNUM`'s magnitude at the fixed four-limb width, ignoring its
@@ -960,13 +961,8 @@ unsafe fn stage_limbs(bn: *const BigNum) -> Option<SecretLimbs4> {
 /// fixed width as its positive magnitude (the authority preserves the sign and
 /// signs the magnitude; `evidence/frc3/negd/`).
 ///
-/// # Safety
-///
-/// `bn` is null or a live `BIGNUM` that is not mutably aliased for the call.
-unsafe fn stage_magnitude(bn: *const BigNum) -> Option<SecretLimbs4> {
-    // SAFETY: the caller guarantees `bn` is null or live and unmutated.
-    let value = unsafe { crate::bn::bignum::as_ref(bn) }?;
-    let src = value.d.as_slice();
+fn stage_magnitude(bn: &BigNum) -> Option<SecretLimbs4> {
+    let src = bn.d.as_slice();
     if src.len() > LIMBS {
         return None;
     }
@@ -1022,24 +1018,16 @@ unsafe fn stage_magnitude(bn: *const BigNum) -> Option<SecretLimbs4> {
 /// width ingress preserves the sign on the stored object without letting it select a
 /// path (`evidence/frc3/negd/`).
 ///
-/// # Safety
-///
-/// `bn` is null or a live `BIGNUM` that is not mutated for the call.
-unsafe fn stage_private_scalar(bn: *const BigNum) -> Option<SecretLimbs4> {
-    // SAFETY: the caller guarantees null-or-live and unmutated.
-    let value = unsafe { crate::bn::bignum::as_ref(bn) }?;
-    if value.d.len() != LIMBS {
+fn stage_private_scalar(bn: &BigNum) -> Option<SecretLimbs4> {
+    if bn.d.len() != LIMBS {
         return None;
     }
     // `d.len() == LIMBS` establishes that limbs `0..LIMBS` are initialised and lie
-    // within the allocation, so a raw read at each fixed offset is in bounds and
-    // reads only initialised storage. The loop bound is the public curve width.
-    let base = value.d.as_ptr();
+    // within the allocation, so each indexed read is in bounds and reads only
+    // initialised storage. The loop bound is the public curve width.
     let mut ordinary = SecretLimbs4::zero();
     for (i, dst) in ordinary.limbs_mut().iter_mut().enumerate() {
-        // SAFETY: `i < LIMBS == d.len()`, so `base.add(i)` is a live, initialised
-        // limb of this operand's allocation.
-        *dst = unsafe { core::ptr::read(base.add(i)) };
+        *dst = bn.d[i];
     }
     Some(ordinary)
 }
@@ -1048,13 +1036,8 @@ unsafe fn stage_private_scalar(bn: *const BigNum) -> Option<SecretLimbs4> {
 ///
 /// Same storage contract as [`stage_private_scalar`].
 ///
-/// # Safety
-///
-/// `bn` is null or a live private-scalar `BIGNUM` with the fixed-width storage
-/// invariant established, not mutated for the call.
-unsafe fn import_private_scalar(bn: *const BigNum) -> Option<P256Scalar> {
-    // SAFETY: the caller's contract.
-    let ordinary = unsafe { stage_private_scalar(bn) }?;
+fn import_private_scalar(bn: &BigNum) -> Option<P256Scalar> {
+    let ordinary = stage_private_scalar(bn)?;
     Some(P256Scalar::from_canonical_reduced(ordinary.limbs()))
 }
 
@@ -1087,15 +1070,9 @@ unsafe fn import_private_scalar(bn: *const BigNum) -> Option<P256Scalar> {
 /// order element) or the allocation was refused; the caller keeps the authority's
 /// `BN_dup` shape in that case.
 ///
-/// # Safety
-///
-/// `bn` is null or a live `BIGNUM` that is not mutated for the call.
-pub(crate) unsafe fn new_fixed_width_private(bn: *const BigNum) -> Option<*mut BigNum> {
-    // SAFETY: the caller's contract.
-    let value = unsafe { crate::bn::bignum::as_ref(bn) }?;
-    let neg = value.neg;
-    // SAFETY: as above.
-    let staged = unsafe { stage_magnitude(bn) }?;
+pub(crate) fn new_fixed_width_private(bn: &BigNum) -> Option<*mut BigNum> {
+    let neg = bn.neg;
+    let staged = stage_magnitude(bn)?;
     let mut d = Vec::new();
     d.try_reserve_exact(LIMBS).ok()?;
     d.extend_from_slice(staged.limbs());
@@ -1123,36 +1100,27 @@ pub(crate) unsafe fn new_fixed_width_private(bn: *const BigNum) -> Option<*mut B
 /// reserved; the object is then left exactly as it was (the caller keeps the
 /// generic `BIGNUM` path), so a `false` answer never leaves a half-written value.
 ///
-/// # Safety
-///
-/// `bn` is null or a live, uniquely-owned `BIGNUM` that is not aliased for the
-/// call.
-pub(crate) unsafe fn establish_private_scalar_storage(bn: *mut BigNum) -> bool {
-    // SAFETY: the caller's contract.
-    let Some(staged) = (unsafe { stage_magnitude(bn) }) else {
+pub(crate) fn establish_private_scalar_storage(bn: &mut BigNum) -> bool {
+    let Some(staged) = stage_magnitude(bn) else {
         return false;
     };
-    // Reserve first, so the limb rewrite below cannot fail after a partial write.
-    // SAFETY: `bn` is live and uniquely owned per this function's contract, so the
-    // reservation cannot alias another owner; it moves no value state.
-    if unsafe { crate::bn::bignum::bn_wexpand(bn, LIMBS as c_int) }.is_null() {
+    if bn.d.len() == LIMBS {
+        // Already at the fixed width: exactly `LIMBS` in-place stores.
+        bn.d.copy_from_slice(staged.limbs());
+        return true;
+    }
+    // Build the fixed-width magnitude in its own allocation first, so an
+    // allocation failure leaves `bn` untouched. Exactly `LIMBS` stores initialise
+    // the new block whatever the operand's normalised length, preserving the
+    // import-time constant-instruction property; the old (secret) block is
+    // cleansed before it is released.
+    let mut fresh = Vec::new();
+    if fresh.try_reserve_exact(LIMBS).is_err() {
         return false;
     }
-    // SAFETY: `bn` is live and uniquely owned per this function's contract, and no
-    // other borrow is live here.
-    let Some(value) = (unsafe { crate::bn::bignum::as_mut(bn) }) else {
-        return false;
-    };
-    let base = value.d.as_mut_ptr();
-    for (i, &limb) in staged.limbs().iter().enumerate() {
-        // SAFETY: capacity is at least `LIMBS` after the `bn_wexpand`, so each
-        // fixed offset `0..LIMBS` is writable; `Limb` has no destructor. Writing
-        // the staged value over the live prefix and zeros into the former spare
-        // capacity initialises exactly the four limbs `set_len` will expose.
-        unsafe { core::ptr::write(base.add(i), limb) };
-    }
-    // SAFETY: all `LIMBS` limbs just written are initialised and within capacity.
-    unsafe { value.d.set_len(LIMBS) };
+    fresh.extend_from_slice(staged.limbs());
+    crate::bn::limbs::cleanse_storage(&mut bn.d);
+    bn.d = fresh;
     true
 }
 ///
@@ -1171,28 +1139,17 @@ pub(crate) unsafe fn establish_private_scalar_storage(bn: *mut BigNum) -> bool {
 /// (the generic inverse refuses without it), or an operand that is negative or
 /// wider than four limbs.
 ///
-/// # Safety
-///
-/// `group` is a live group; `x` is null or a live `BIGNUM` that is not mutably
-/// aliased for the call.
-pub(crate) unsafe fn typed_order_inverse(
-    group: *const EcGroup,
-    x: *const BigNum,
-) -> Option<P256Scalar> {
-    // SAFETY: the caller guarantees the live objects above; `admits` re-checks
-    // the group identity, and `import_scalar` re-checks the operand shape.
-    unsafe {
-        if x.is_null() || !admits(group) {
-            return None;
-        }
-        // `ossl_ec_group_do_inverse_ord` dispatches a method-provided inverse
-        // first and `ec_field_inverse_mod_ord` refuses without `mont_data`;
-        // both must keep that behaviour rather than be bypassed here.
-        if (*(*group).meth).field_inverse_mod_ord.is_some() || (*group).mont_data.is_null() {
-            return None;
-        }
-        Some(import_scalar(x)?.invert())
+pub(crate) fn typed_order_inverse(group: &EcGroup, x: &BigNum) -> Option<P256Scalar> {
+    if !admits_group(group) {
+        return None;
     }
+    // `ossl_ec_group_do_inverse_ord` dispatches a method-provided inverse first
+    // and `ec_field_inverse_mod_ord` refuses without `mont_data`; both must keep
+    // that behaviour rather than be bypassed here.
+    if method_takes_precedence(group, false) || group.mont_data.is_null() {
+        return None;
+    }
+    Some(import_scalar(x)?.invert())
 }
 
 /// A nonce drawn directly into the typed signing pipeline (Design B step 3).
@@ -1321,12 +1278,8 @@ pub(crate) fn typed_r_from_x(x: &[Limb; LIMBS]) -> P256Scalar {
 /// [`P256Scalar::from_canonical_reduced`], which is where the generic path's own
 /// Montgomery base reduction would leave it.
 ///
-/// # Safety
-///
-/// `bn` is null or a live `BIGNUM` that is not mutably aliased for the call.
-unsafe fn import_scalar(bn: *const BigNum) -> Option<P256Scalar> {
-    // SAFETY: the caller guarantees `bn` is null or live and unmutated.
-    let ordinary = unsafe { stage_limbs(bn) }?;
+fn import_scalar(bn: &BigNum) -> Option<P256Scalar> {
+    let ordinary = stage_limbs(bn)?;
     Some(P256Scalar::from_canonical_reduced(ordinary.limbs()))
 }
 
@@ -1370,25 +1323,14 @@ unsafe fn import_scalar(bn: *const BigNum) -> Option<P256Scalar> {
 /// and the Montgomery field kernel. If any condition fails, the caller keeps the
 /// pre-change `BIGNUM` nonce draw and its generic sequence unchanged.
 ///
-/// # Safety
-///
-/// `group` is NULL or a live `EC_GROUP`.
-pub(crate) unsafe fn typed_nonce_admits(group: *const EcGroup) -> bool {
-    // SAFETY: the caller guarantees `group` is NULL or live; `admits` re-checks
-    // every member read below.
-    unsafe {
-        if !admits(group) {
-            return false;
-        }
-        let group = &*group;
-        if (*group.meth).mul.is_some()
-            || (*group.meth).field_inverse_mod_ord.is_some()
-            || group.mont_data.is_null()
-        {
-            return false;
-        }
-        matches!(select_field_kernel(), SelectedFieldKernel::Mont(_))
+pub(crate) fn typed_nonce_admits(group: &EcGroup) -> bool {
+    if !admits_group(group) {
+        return false;
     }
+    if method_takes_precedence(group, true) || group.mont_data.is_null() {
+        return false;
+    }
+    matches!(select_field_kernel(), SelectedFieldKernel::Mont(_))
 }
 
 /// Adopt the private scalar as a typed order element for the signing arm.
@@ -1409,14 +1351,8 @@ pub(crate) unsafe fn typed_nonce_admits(group: *const EcGroup) -> bool {
 /// The value is read at the four fixed offsets of [`stage_private_scalar`]; the
 /// returned [`P256Scalar`] has a volatile wipe and no length field.
 ///
-/// # Safety
-///
-/// `bn` is NULL or a live fixed-width private-scalar `BIGNUM` that is not mutated
-/// for the call, and the caller has established [`adopts_scalar`] for it.
-pub(crate) unsafe fn admit_private_scalar(bn: *const BigNum) -> Option<P256Scalar> {
-    // SAFETY: the caller guarantees `bn` is NULL or live and has established the
-    // admitted fixed-width shape.
-    unsafe { import_private_scalar(bn) }
+pub(crate) fn admit_private_scalar(bn: &BigNum) -> Option<P256Scalar> {
+    import_private_scalar(bn)
 }
 
 /// The nonce KDF's fixed-width private-key input: the **raw** four-limb magnitude,
@@ -1429,13 +1365,8 @@ pub(crate) unsafe fn admit_private_scalar(bn: *const BigNum) -> Option<P256Scala
 ///
 /// The returned [`Canonical32`] wipes its bytes on drop (AGENTS.md §5).
 ///
-/// # Safety
-///
-/// `bn` is NULL or a live fixed-width private-scalar `BIGNUM` that is not mutated
-/// for the call.
-pub(crate) unsafe fn private_scalar_kdf_input(bn: *const BigNum) -> Option<Canonical32> {
-    // SAFETY: the caller's contract.
-    let ordinary = unsafe { stage_private_scalar(bn) }?;
+pub(crate) fn private_scalar_kdf_input(bn: &BigNum) -> Option<Canonical32> {
+    let ordinary = stage_private_scalar(bn)?;
     Some(Canonical32::new(limbs_to_be(ordinary.limbs())))
 }
 
@@ -1523,41 +1454,34 @@ pub(crate) unsafe fn draw_typed_nonce(
     result
 }
 
-pub(crate) unsafe fn try_sign_scalar(
-    group: *const EcGroup,
-    s_out: *mut BigNum,
-    r: *const BigNum,
-    d: *const BigNum,
-    kinv: *const BigNum,
-    m: *const BigNum,
+pub(crate) fn try_sign_scalar(
+    group: &EcGroup,
+    s_out: &mut BigNum,
+    r: &BigNum,
+    d: &BigNum,
+    kinv: &BigNum,
+    m: &BigNum,
 ) -> Option<c_int> {
-    // SAFETY: the caller's contract covers every pointer; `admits` re-checks the
-    // group identity and each read below is of a live member.
-    unsafe {
-        if s_out.is_null() || r.is_null() || d.is_null() || kinv.is_null() || m.is_null() {
-            return None;
-        }
-        if !admits(group) {
-            return None;
-        }
-        // The generic sequence needs `mont_data`; refusing admission when it is
-        // absent preserves that failure answer instead of silently succeeding.
-        if (*group).mont_data.is_null() {
-            return None;
-        }
-
-        // Every fixed-width intermediate below is a `P256Scalar`, whose
-        // `SecretLimbs4` wipes on `Drop` — success, early return or unwind.
-        // `d` is the key's private scalar, established at fixed width by the
-        // import path, so it is read at fixed offsets; `r`, `kinv` and `m` are
-        // caller/published operands and keep the external-operand staging.
-        let r_s = import_scalar(r)?;
-        let d_s = import_private_scalar(d)?;
-        let kinv_s = import_scalar(kinv)?;
-        let m_s = import_scalar(m)?;
-
-        sign_adopted(s_out, &r_s, &d_s, &kinv_s, &m_s)
+    if !admits_group(group) {
+        return None;
     }
+    // The generic sequence needs `mont_data`; refusing admission when it is
+    // absent preserves that failure answer instead of silently succeeding.
+    if group.mont_data.is_null() {
+        return None;
+    }
+
+    // Every fixed-width intermediate below is a `P256Scalar`, whose
+    // `SecretLimbs4` wipes on `Drop` — success, early return or unwind. `d` is
+    // the key's private scalar, established at fixed width by the import path, so
+    // it is read at fixed offsets; `r`, `kinv` and `m` are caller/published
+    // operands and keep the external-operand staging.
+    let r_s = import_scalar(r)?;
+    let d_s = import_private_scalar(d)?;
+    let kinv_s = import_scalar(kinv)?;
+    let m_s = import_scalar(m)?;
+
+    sign_adopted(s_out, &r_s, &d_s, &kinv_s, &m_s)
 }
 
 /// As [`try_sign_scalar`], but the nonce inverse is already the fixed-width typed
@@ -1576,43 +1500,31 @@ pub(crate) unsafe fn try_sign_scalar(
 /// the caller must keep the generic sequence unchanged. `Some(1)` is a written
 /// result; `Some(0)` is a write-back failure with `s_out` left unchanged.
 ///
-/// # Safety
-///
-/// `group` is a live group; `s_out` is a live, uniquely-owned `BIGNUM`; `r`, `d`
-/// and `m` are live `BIGNUM`s; `kinv` is the typed inverse of the nonce for this
-/// signature. `s_out` may alias none of the operands.
-pub(crate) unsafe fn try_sign_scalar_with_typed_inverse(
-    group: *const EcGroup,
-    s_out: *mut BigNum,
-    r: *const BigNum,
-    d: *const BigNum,
+pub(crate) fn try_sign_scalar_with_typed_inverse(
+    group: &EcGroup,
+    s_out: &mut BigNum,
+    r: &BigNum,
+    d: &BigNum,
     kinv: &P256Scalar,
-    m: *const BigNum,
+    m: &BigNum,
 ) -> Option<c_int> {
-    // SAFETY: the caller's contract covers every pointer; `admits` re-checks the
-    // group identity and each read below is of a live member.
-    unsafe {
-        if s_out.is_null() || r.is_null() || d.is_null() || m.is_null() {
-            return None;
-        }
-        if !admits(group) {
-            return None;
-        }
-        // The generic sequence needs `mont_data`; refusing admission when it is
-        // absent preserves that failure answer instead of silently succeeding.
-        if (*group).mont_data.is_null() {
-            return None;
-        }
-
-        // `SecretLimbs4` wipes on `Drop`; `kinv` is owned by the caller, whose
-        // own `Drop` wipes it on every exit. `d` is the fixed-width private
-        // scalar; `r` and `m` keep the external-operand staging.
-        let r_s = import_scalar(r)?;
-        let d_s = import_private_scalar(d)?;
-        let m_s = import_scalar(m)?;
-
-        sign_adopted(s_out, &r_s, &d_s, kinv, &m_s)
+    if !admits_group(group) {
+        return None;
     }
+    // The generic sequence needs `mont_data`; refusing admission when it is
+    // absent preserves that failure answer instead of silently succeeding.
+    if group.mont_data.is_null() {
+        return None;
+    }
+
+    // `SecretLimbs4` wipes on `Drop`; `kinv` is owned by the caller, whose own
+    // `Drop` wipes it on every exit. `d` is the fixed-width private scalar; `r`
+    // and `m` keep the external-operand staging.
+    let r_s = import_scalar(r)?;
+    let d_s = import_private_scalar(d)?;
+    let m_s = import_scalar(m)?;
+
+    sign_adopted(s_out, &r_s, &d_s, kinv, &m_s)
 }
 
 /// The fully typed signing entry: `r` and `k⁻¹` are already [`P256Scalar`]s.
@@ -1630,44 +1542,31 @@ pub(crate) unsafe fn try_sign_scalar_with_typed_inverse(
 /// and the caller must keep the generic sequence unchanged. `Some(1)` is a
 /// written result; `Some(0)` is a write-back failure with `s_out` unchanged.
 ///
-/// # Safety
-///
-/// `group` is a live group; `s_out` is a live, uniquely-owned `BIGNUM`; `d` and
-/// `m` are live `BIGNUM`s; `r` is the typed `x(k·G) mod n` for this signature and
-/// `kinv` its typed inverse. `typed_d`, when present, is the typed private scalar
-/// adopted for this same signature. `s_out` may alias none of the operands.
-pub(crate) unsafe fn try_sign_scalar_typed(
-    group: *const EcGroup,
-    s_out: *mut BigNum,
+pub(crate) fn try_sign_scalar_typed(
+    group: &EcGroup,
+    s_out: &mut BigNum,
     r: &P256Scalar,
-    d: *const BigNum,
+    d: &BigNum,
     kinv: &P256Scalar,
-    m: *const BigNum,
+    m: &BigNum,
     typed_d: Option<&P256Scalar>,
 ) -> Option<c_int> {
-    // SAFETY: the caller's contract covers every pointer; `admits` re-checks the
-    // group identity and each read below is of a live member.
-    unsafe {
-        if s_out.is_null() || d.is_null() || m.is_null() {
-            return None;
-        }
-        if !admits(group) {
-            return None;
-        }
-        if (*group).mont_data.is_null() {
-            return None;
-        }
+    if !admits_group(group) {
+        return None;
+    }
+    if group.mont_data.is_null() {
+        return None;
+    }
 
-        match typed_d {
-            Some(d_s) => {
-                let m_s = import_scalar(m)?;
-                sign_adopted(s_out, r, d_s, kinv, &m_s)
-            }
-            None => {
-                let d_s = import_private_scalar(d)?;
-                let m_s = import_scalar(m)?;
-                sign_adopted(s_out, r, &d_s, kinv, &m_s)
-            }
+    match typed_d {
+        Some(d_s) => {
+            let m_s = import_scalar(m)?;
+            sign_adopted(s_out, r, d_s, kinv, &m_s)
+        }
+        None => {
+            let d_s = import_private_scalar(d)?;
+            let m_s = import_scalar(m)?;
+            sign_adopted(s_out, r, &d_s, kinv, &m_s)
         }
     }
 }
@@ -1680,34 +1579,27 @@ pub(crate) unsafe fn try_sign_scalar_typed(
 /// published at the engine's public four-limb width: no value-derived length is
 /// installed while `s` is still a pending output (MECH-01, `s` context).
 ///
-/// # Safety
-///
-/// `s_out` is a live, uniquely-owned `BIGNUM` that aliases none of the operands.
-unsafe fn sign_adopted(
-    s_out: *mut BigNum,
+fn sign_adopted(
+    s_out: &mut BigNum,
     r_s: &P256Scalar,
     d_s: &P256Scalar,
     kinv_s: &P256Scalar,
     m_s: &P256Scalar,
 ) -> Option<c_int> {
-    // SAFETY: `s_out` is live and uniquely owned per the caller's contract; every
-    // operand is a live typed scalar.
-    unsafe {
-        let mut t = P256Scalar::zero();
-        r_s.mul(d_s, &mut t);
-        let mut u = P256Scalar::zero();
-        t.add(m_s, &mut u);
-        let mut out = P256Scalar::zero();
-        u.mul(kinv_s, &mut out);
-        let canonical = out.to_canonical();
+    let mut t = P256Scalar::zero();
+    r_s.mul(d_s, &mut t);
+    let mut u = P256Scalar::zero();
+    t.add(m_s, &mut u);
+    let mut out = P256Scalar::zero();
+    u.mul(kinv_s, &mut out);
+    let canonical = out.to_canonical();
 
-        if !declassify_coordinate_fixed(s_out, &canonical) {
-            return Some(0);
-        }
-        #[cfg(test)]
-        probe::record_sign();
-        Some(1)
+    if !declassify_coordinate_fixed_owned(s_out, &canonical) {
+        return Some(0);
     }
+    #[cfg(test)]
+    probe::record_sign();
+    Some(1)
 }
 
 // ---------------------------------------------------------------------------
@@ -1969,15 +1861,13 @@ mod tests {
             // The order inverse uses the same predicate: a refused group keeps the
             // generic Fermat path.
             let operand = bn(vec![0x1234_5678_9abc_def0]);
-            let mut inverse = bn(Vec::new());
-            assert_eq!(
-                try_inverse_order(group, &mut inverse, &operand),
-                None,
+            assert!(
+                try_inverse_order(&*group, &operand).is_none(),
                 "the inverse arm must be refused on the same predicate"
             );
             let mut signed = bn(Vec::new());
             assert_eq!(
-                try_sign_scalar(group, &mut signed, &operand, &operand, &operand, &operand),
+                try_sign_scalar(&*group, &mut signed, &operand, &operand, &operand, &operand),
                 None,
                 "the scalar-sign arm must be refused on the same predicate"
             );
@@ -2147,7 +2037,7 @@ mod tests {
                     let before = probe::sign_count();
                     assert_eq!(
                         try_sign_scalar(
-                            c.group,
+                            &*c.group,
                             &mut out,
                             operands[0],
                             operands[1],
@@ -2479,11 +2369,12 @@ mod tests {
                 );
 
                 let mut fast = bn(Vec::new());
-                assert_eq!(
-                    try_inverse_order(c.group, &mut fast, &x),
-                    Some(1),
-                    "case {case}: the admitted arm must answer"
-                );
+                let inverse =
+                    try_inverse_order(&*c.group, &x).expect("the admitted arm must answer");
+                assert!(crate::ec::smpl::store_coordinate(
+                    &raw mut fast,
+                    inverse.as_limbs()
+                ));
                 assert_eq!(
                     fast.d, generic.d,
                     "case {case}: specialised inverse differs from the generic Fermat path"
@@ -2530,7 +2421,7 @@ mod tests {
         for value in values {
             let b = bn(value.clone());
             // SAFETY: `b` is a live, unmutated `BIGNUM` for this call.
-            let staged = unsafe { stage_limbs(&raw const b) }.expect("shape admitted");
+            let staged = stage_limbs(&b).expect("shape admitted");
             let mut expected = [0u64; LIMBS];
             expected[..value.len()].copy_from_slice(&value);
             assert_eq!(staged.limbs(), &expected, "value {value:?}");
@@ -2545,7 +2436,7 @@ mod tests {
         let mut negative = bn(vec![1, 2, 3, 4]);
         negative.neg = 1;
         // SAFETY: live, unmutated operand.
-        let staged = unsafe { stage_magnitude(&raw const negative) }.expect("width admitted");
+        let staged = stage_magnitude(&negative).expect("width admitted");
         assert_eq!(staged.limbs(), &[1, 2, 3, 4]);
     }
 
@@ -2557,13 +2448,11 @@ mod tests {
         let mut negative = bn(vec![1]);
         negative.neg = 1;
         // SAFETY: live, unmutated operand.
-        assert!(unsafe { stage_limbs(&raw const negative) }.is_none());
+        assert!(stage_limbs(&negative).is_none());
         let mut wide = bn(vec![1, 2, 3, 4, 5]);
-        // SAFETY: live, unmutated operand.
-        assert!(unsafe { stage_limbs(&raw const wide) }.is_none());
+        assert!(stage_limbs(&wide).is_none());
         wide.neg = 0;
-        // SAFETY: live, unmutated operand.
-        assert!(unsafe { stage_limbs(&raw const wide) }.is_none());
+        assert!(stage_limbs(&wide).is_none());
     }
 
     /// The fixed-width private-scalar storage keeps `d.len() == LIMBS` and the
@@ -2589,14 +2478,14 @@ mod tests {
             // SAFETY: live objects, created and released here.
             unsafe {
                 let bits_before = crate::bn::bignum::BN_num_bits(&raw const b);
-                let p = new_fixed_width_private(&raw const b).expect("shape admitted");
+                let p = new_fixed_width_private(&b).expect("shape admitted");
                 assert_eq!((*p).d.len(), LIMBS, "the stored width is fixed");
                 assert_eq!(
                     (*p).neg,
                     b.neg,
                     "the sign must be preserved for value {value:?}"
                 );
-                let staged = stage_private_scalar(p).expect("fixed reader admits it");
+                let staged = stage_private_scalar(&*p).expect("fixed reader admits it");
                 let mut expected = [0u64; LIMBS];
                 expected[..value.len()].copy_from_slice(&value);
                 assert_eq!(staged.limbs(), &expected, "value {value:?}");
@@ -2637,14 +2526,14 @@ mod tests {
             // SAFETY: live, uniquely-owned object for this call.
             unsafe {
                 let bits_before = crate::bn::bignum::BN_num_bits(&raw const b);
-                assert!(establish_private_scalar_storage(&raw mut b));
+                assert!(establish_private_scalar_storage(&mut b));
                 assert_eq!(b.d.len(), LIMBS, "the stored width is fixed");
                 assert_eq!(
                     b.neg,
                     if negative { 1 } else { 0 },
                     "the sign must be preserved for value {value:?}"
                 );
-                let staged = stage_private_scalar(&raw const b).expect("fixed reader admits it");
+                let staged = stage_private_scalar(&b).expect("fixed reader admits it");
                 let mut expected = [0u64; LIMBS];
                 expected[..value.len()].copy_from_slice(&value);
                 assert_eq!(staged.limbs(), &expected, "value {value:?}");

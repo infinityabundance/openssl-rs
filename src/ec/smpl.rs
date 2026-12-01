@@ -2666,6 +2666,16 @@ pub(crate) unsafe fn store_coordinate(dst: *mut BigNum, src: &[limbs::Limb]) -> 
     let Some(bn) = (unsafe { as_mut(dst) }) else {
         return false;
     };
+    store_coordinate_owned(bn, src)
+}
+
+/// The body of [`store_coordinate`] over an exclusive borrow.
+///
+/// `store_coordinate` is the C-ABI façade that adopts a raw `BIGNUM`; this is the
+/// same write expressed as a safe operation on a `&mut BigNum`, so an internal
+/// caller that already owns the destination does not need an `unsafe` block. The
+/// value-derived length and the branchless trim are identical.
+pub(crate) fn store_coordinate_owned(bn: &mut BigNum, src: &[limbs::Limb]) -> bool {
     if bn.d.capacity() < src.len() && !limbs::reserve_cleansed(&mut bn.d, src.len()) {
         return false;
     }
@@ -2722,6 +2732,15 @@ pub(crate) unsafe fn store_coordinate_fixed(dst: *mut BigNum, src: &[limbs::Limb
     let Some(bn) = (unsafe { as_mut(dst) }) else {
         return false;
     };
+    store_coordinate_fixed_owned(bn, src)
+}
+
+/// The body of [`store_coordinate_fixed`] over an exclusive borrow.
+///
+/// The installed length is the public `src.len()` and no limb is inspected, so
+/// this keeps the fixed-width publication while letting an internal owner write
+/// without re-adopting a raw pointer.
+pub(crate) fn store_coordinate_fixed_owned(bn: &mut BigNum, src: &[limbs::Limb]) -> bool {
     if bn.d.capacity() < src.len() && !limbs::reserve_cleansed(&mut bn.d, src.len()) {
         return false;
     }
@@ -2743,6 +2762,14 @@ pub(crate) unsafe fn declassify_coordinate_fixed(dst: *mut BigNum, src: &Canonic
     // SAFETY: the caller's contract is exactly `store_coordinate_fixed`'s; `src`
     // is a live engine value and is only read.
     unsafe { store_coordinate_fixed(dst, src.as_limbs()) }
+}
+
+/// The fixed-width declassification over an exclusive borrow.
+///
+/// Same boundary as [`declassify_coordinate_fixed`], but the destination is an
+/// owner the caller already holds, so no raw pointer is adopted here.
+pub(crate) fn declassify_coordinate_fixed_owned(dst: &mut BigNum, src: &Canonical4) -> bool {
+    store_coordinate_fixed_owned(dst, src.as_limbs())
 }
 
 /// `int ossl_ec_GFp_simple_ladder_post(const EC_GROUP *group, EC_POINT *r, EC_POINT *s,

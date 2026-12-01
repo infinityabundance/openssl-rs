@@ -784,7 +784,7 @@ pub(crate) unsafe extern "C" fn ossl_ec_wNAF_mul(
                  * fixed-base comb runs instead. Every other generator, curve and
                  * method is refused by `admits` and keeps the ladder below.
                  */
-                if let Some(ret) = p256::fixed_base::try_fixed_base_mul(group, r, scalar) {
+                if let Some(ret) = p256::fixed_base::try_fixed_base_mul(&*group, r, &*scalar) {
                     return ret;
                 }
                 return ossl_ec_scalar_mul_ladder(group, r, scalar, ptr::null(), ctx);
