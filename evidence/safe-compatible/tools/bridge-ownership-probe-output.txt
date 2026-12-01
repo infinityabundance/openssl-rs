@@ -1,0 +1,73 @@
+# bridge-ownership-probe — measured output
+
+Tooling in this directory:
+
+- `bridge_partial_resolution_probe.c` — installs a private-`mmap`-arena allocator
+  via `CRYPTO_set_mem_functions` (every block tracked in a registry) and drives
+  libssl's own allocation funnel (`SSL_CTX_new`/`SSL_new`/free). A block freed by a
+  table that did not allocate it is a hard abort: either the arena registry rejects
+  it (`INVALID FREE`) or libc `free()` rejects the `mmap` address
+  (`free(): invalid pointer`). `--canary` deliberately frees an arena block with
+  libc `free` as the negative control.
+- `bridge_free_only_shim.c` — an `LD_PRELOAD` interposer that defines **only**
+  `CRYPTO_free` (forwarding via `RTLD_NEXT`). This is the partial-resolution
+  condition: `CRYPTO_malloc`/`CRYPTO_realloc` still resolve to the sibling while
+  `CRYPTO_free` does not.
+- `run_bridge_ownership_probe.sh` — links the crate archive into the
+  `libcrypto.so.3`/`libssl.so.3` pair (same whole-archive + version-script
+  procedure as the release build), builds the probe, and runs the three cases.
+
+All runs inside `docker/openssl-rs-court.sh`, `CARGO_BUILD_JOBS=4`, one heavy
+command at a time. Peak cgroup `memory.peak` stayed at the court's 4 GiB ceiling
+with `memory.events oom=0 oom_kill=0`.
+
+## Pre-fix source (`HEAD` `28170f76d`, per-symbol `LazySymbol` routing)
+
+DSOs: `libcrypto.so.3` `b240aa41430be975fdc3925b6026c1e8c053ce22912d81717d87491dee04f6f4`,
+`libssl.so.3` `b39683917b6f5fcfe5259ed91258ca866204e9781509eb29d9bd7ea0a06fea11`
+(identical to `artifacts/install-b240aa41-b3968391`).
+
+```
+=== probe: no interposer (full triple) ===
+PROBE: hook_allocs=2333 hook_frees=309 hook_foreign_frees=0
+exit=0
+
+=== probe: free-only interposer (partial triple -> must resolve to none) ===
+free(): invalid pointer
+exit=134        <-- Aborted. malloc resolved to the sibling (arena), free fell
+                    back to the local libc table: a cross-table release.
+
+=== negative control: arena block freed by libc (must abort) ===
+PROBE(canary): freeing an arena block with libc free ...
+free(): invalid pointer
+canary_exit=134 (non-zero = instrument fired)
+```
+
+## Fixed source (all-or-nothing, monotone, layout-independent triple)
+
+DSOs: `libcrypto.so.3` `222712652e50b7c85217fbc7a8c305ab29cd5649422887c43b9dc42ba5372c64`,
+`libssl.so.3` `95c11de6c3becd94edc5fd7671c1a636d59272dbd64460dc1c5f0ba104486c83`.
+
+```
+=== probe: no interposer (full triple) ===
+PROBE: hook_allocs=2333 hook_frees=309 hook_foreign_frees=0
+exit=0
+
+=== probe: free-only interposer (partial triple -> must resolve to none) ===
+PROBE: hook_allocs=48 hook_frees=1 hook_foreign_frees=0
+exit=0          <-- the whole triple resolved to none; libssl allocates and frees
+                    with one table (the arena is bypassed: 2333 -> 48 allocs).
+
+=== negative control: arena block freed by libc (must abort) ===
+PROBE(canary): freeing an arena block with libc free ...
+free(): invalid pointer
+canary_exit=134 (non-zero = instrument fired)
+```
+
+Reading: under the fixed triple, the free-only interposer removes the sibling
+definition from the *whole* triple, so routing collapses to the local table for
+both allocation and release. The arena allocation count falling from 2333 to 48
+is the direct witness that the decision is all-or-nothing (it did **not** keep
+routing `malloc` to the sibling while `free` went local). The negative control
+firing at 134 proves the instrument detects a cross-table release, which is
+exactly what the pre-fix build produced.

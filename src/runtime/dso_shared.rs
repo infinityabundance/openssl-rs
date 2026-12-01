@@ -375,15 +375,24 @@ static OSSL_LIB_CTX_GET0_GLOBAL_DEFAULT: LazySymbol = LazySymbol::new();
 static OSSL_LIB_CTX_GET_DATA: LazySymbol = LazySymbol::new();
 static OSSL_LIB_CTX_GET_CONF_DIAG: LazySymbol = LazySymbol::new();
 static OSSL_LIB_CTX_SET_CONF_DIAG: LazySymbol = LazySymbol::new();
-static CRYPTO_MALLOC_SYM: LazySymbol = LazySymbol::new();
-static CRYPTO_REALLOC_SYM: LazySymbol = LazySymbol::new();
-static CRYPTO_FREE_SYM: LazySymbol = LazySymbol::new();
 
 /// The process's shared `ERR_STATE` for this thread.
 ///
 /// Resolves libcrypto's exported `ERR_get_state` so both DSOs reach **one** per-thread queue;
 /// when there is no such symbol (a static link) it calls the local accessor instead.
+///
+/// The ring is shared only when the allocator triple resolved to the sibling table. A slot
+/// buffer in the ring can be allocated by one DSO and released by the other (`ERR_clear_error`
+/// in the other copy), so sharing the ring across DSOs is sound only if a *single* allocator
+/// table governs both. When [`allocator`] resolved to the local table — no trusted sibling, or
+/// an interposed/differing `CRYPTO_*` triple — keeping the ring local is what prevents one DSO
+/// from releasing a block the other allocated with a different table. This is a deliberate,
+/// recorded deviation from the authority's unconditional sharing (§17), taken only when sharing
+/// would itself be unsound.
 pub(crate) fn err_state_ptr() -> *mut ErrState {
+    if !allocator().is_shared() {
+        return crate::runtime::err::ERR_get_state();
+    }
     let p = ERR_GET_STATE.resolve(c"ERR_get_state");
     if p.is_null() {
         crate::runtime::err::ERR_get_state()
@@ -613,91 +622,6 @@ pub(crate) unsafe fn conf_ssl_get_cmd(
     }
 }
 
-// ---------------------------------------------------------------------------
-// The process-global allocator seam
-// ---------------------------------------------------------------------------
-
-//
-// The error ring outlives a single DSO's code path: a slot buffer can be written by libssl
-// and released by libcrypto's `ERR_clear_error` (or the reverse). Allocating through *this*
-// DSO's private `CRYPTO_malloc` and releasing through the other copy is only sound while both
-// copies are the default libc pair; an application that installs `CRYPTO_set_mem_functions`
-// gives libcrypto a different allocator, and the cross-copy release becomes an invalid free.
-// These three wrappers make both halves name libcrypto's exported entry points, which is
-// exactly the table `CRYPTO_set_mem_functions` writes. In libcrypto the lookup finds the local
-// definition, so the wrapper is a pass-through there; a static link has no such symbol and
-// falls back to the local implementation, where there is one copy and no boundary.
-
-/// `CRYPTO_malloc`, routed through the process-global copy when the symbol exists.
-///
-/// # Safety
-/// `file` is NULL or a NUL-terminated C string valid for the call.
-pub(crate) unsafe fn crypto_malloc(num: usize, file: *const c_char, line: c_int) -> *mut c_void {
-    note_malloc();
-    #[cfg(test)]
-    {
-        seam_probe::note_in_borrow();
-        if seam_probe::take_failure() {
-            return ptr::null_mut();
-        }
-    }
-    let p = CRYPTO_MALLOC_SYM.resolve(c"CRYPTO_malloc");
-    if p.is_null() {
-        // SAFETY: forwarded per the caller's contract.
-        unsafe { crate::runtime::mem::CRYPTO_malloc(num, file, line) }
-    } else {
-        // SAFETY: the symbol is the authority's `CRYPTO_malloc`, whose prototype produced this
-        // `*mut c_void` through `dlsym`; the reinterpretation is the only reading of that answer.
-        let f: MallocFn = unsafe { core::mem::transmute(p) };
-        // SAFETY: forwarded per the caller's contract.
-        unsafe { f(num, file, line) }
-    }
-}
-
-/// `CRYPTO_realloc`, routed through the process-global copy when the symbol exists.
-///
-/// # Safety
-/// `addr` is NULL or a live block from the same seam, and `file` is NULL or NUL-terminated.
-pub(crate) unsafe fn crypto_realloc(
-    addr: *mut c_void,
-    num: usize,
-    file: *const c_char,
-    line: c_int,
-) -> *mut c_void {
-    #[cfg(test)]
-    seam_probe::note_in_borrow();
-    let p = CRYPTO_REALLOC_SYM.resolve(c"CRYPTO_realloc");
-    if p.is_null() {
-        // SAFETY: forwarded per the caller's contract.
-        unsafe { crate::runtime::mem::CRYPTO_realloc(addr, num, file, line) }
-    } else {
-        // SAFETY: the symbol is the authority's `CRYPTO_realloc`; as `crypto_malloc`.
-        let f: ReallocFn = unsafe { core::mem::transmute(p) };
-        // SAFETY: forwarded per the caller's contract.
-        unsafe { f(addr, num, file, line) }
-    }
-}
-
-/// `CRYPTO_free`, routed through the process-global copy when the symbol exists.
-///
-/// # Safety
-/// `ptr` is NULL or a live block from the same seam; `file` is NULL or NUL-terminated.
-pub(crate) unsafe fn crypto_free(ptr: *mut c_void, file: *const c_char, line: c_int) {
-    note_free(ptr);
-    #[cfg(test)]
-    seam_probe::note_in_borrow();
-    let p = CRYPTO_FREE_SYM.resolve(c"CRYPTO_free");
-    if p.is_null() {
-        // SAFETY: forwarded per the caller's contract.
-        unsafe { crate::runtime::mem::CRYPTO_free(ptr, file, line) }
-    } else {
-        // SAFETY: the symbol is the authority's `CRYPTO_free`; as `crypto_malloc`.
-        let f: FreeFn = unsafe { core::mem::transmute(p) };
-        // SAFETY: forwarded per the caller's contract.
-        unsafe { f(ptr, file, line) }
-    }
-}
-
 /// The process-global definition of `name`, or NULL when it is absent **or is this DSO's own
 /// definition**.
 ///
@@ -711,6 +635,11 @@ pub(crate) unsafe fn crypto_free(ptr: *mut c_void, file: *const c_char, line: c_
 /// per symbol by [`LazySymbol::resolve`]) and the bridge has not been poisoned by a layout
 /// mismatch ([`verify_foreign_layout`]). Otherwise this returns null, which every caller reads as
 /// "no shared owner" and serves locally.
+///
+/// This gate applies to the bridges that **read a foreign object through this DSO's layout**
+/// (the library context and its slots, `conf_ssl_*`). The allocator triple below deliberately
+/// does **not** consult it: `CRYPTO_malloc`/`CRYPTO_realloc`/`CRYPTO_free` read no foreign
+/// object, so layout skew must not change allocator routing.
 fn foreign_symbol(sym: &LazySymbol, name: &core::ffi::CStr, local: *mut c_void) -> *mut c_void {
     if bridge_poisoned() {
         return ptr::null_mut();
@@ -723,28 +652,360 @@ fn foreign_symbol(sym: &LazySymbol, name: &core::ffi::CStr, local: *mut c_void) 
     }
 }
 
-/// The process-global `CRYPTO_malloc`, or NULL when this DSO's copy is the global one.
+// [allocator-seam-begin]
+// ---------------------------------------------------------------------------
+// The process-global allocator seam
+// ---------------------------------------------------------------------------
+//
+// The error ring outlives a single DSO's code path: a slot buffer can be written by libssl
+// and released by libcrypto's `ERR_clear_error` (or the reverse). Allocating through *this*
+// DSO's private `CRYPTO_malloc` and releasing through the other copy is only sound while both
+// copies are the default libc pair; an application that installs `CRYPTO_set_mem_functions`
+// gives libcrypto a different allocator, and the cross-copy release becomes an invalid free.
+// These wrappers make both halves name libcrypto's exported entry points, which is exactly the
+// table `CRYPTO_set_mem_functions` writes. In libcrypto the resolution finds this DSO's own
+// definition, so the wrapper is a pass-through there; a static link has no sibling and falls
+// back to the local implementation, where there is one copy and no boundary.
+//
+// The decision is taken **once, as a unit, and never revisited** ([`AllocatorRouting`]). It is
+// not keyed on the layout witness: the allocator functions have a fixed C signature and read no
+// foreign object, so a *layout* witness failure has no business changing which table allocates
+// and frees. Were it otherwise, a block allocated while the bridge was trusted could be released
+// by a local table after a late layout rejection, recreating the very allocator mismatch these
+// wrappers exist to remove. The triple is also **all-or-nothing**: a partially resolvable triple
+// (one member interposed or absent) resolves to *none*, because a block allocated by one table
+// and freed by another is an invalid free.
+
+/// One allocator routing decision for the whole `malloc`/`realloc`/`free` triple.
+///
+/// In [`Allocator::LOCAL`] `malloc` is null and the local `mem::CRYPTO_*` bodies run. In the
+/// shared decision all three point at the sibling artifact's own definitions.
+#[derive(Clone, Copy)]
+struct Allocator {
+    malloc: *mut c_void,
+    realloc: *mut c_void,
+    free: *mut c_void,
+}
+
+impl Allocator {
+    const LOCAL: Allocator = Allocator {
+        malloc: ptr::null_mut(),
+        realloc: ptr::null_mut(),
+        free: ptr::null_mut(),
+    };
+
+    fn is_shared(&self) -> bool {
+        !self.malloc.is_null()
+    }
+
+    /// Decide the triple as a unit: **all or nothing**. One missing member means the table is
+    /// not knowable for the whole operation set, so it resolves to none rather than to some.
+    fn from_parts(malloc: *mut c_void, realloc: *mut c_void, free: *mut c_void) -> Allocator {
+        if malloc.is_null() || realloc.is_null() || free.is_null() {
+            Allocator::LOCAL
+        } else {
+            Allocator {
+                malloc,
+                realloc,
+                free,
+            }
+        }
+    }
+}
+
+/// Allocator routing states. Monotone: `UNRESOLVED -> RESOLVING -> {SHARED, LOCAL}`, and the
+/// final state never changes for the process lifetime.
+const ALLOC_UNRESOLVED: u8 = 0;
+const ALLOC_RESOLVING: u8 = 1;
+const ALLOC_SHARED: u8 = 2;
+const ALLOC_LOCAL: u8 = 3;
+
+/// A one-time, all-or-nothing, monotone decision for an allocator triple.
+struct AllocatorRouting {
+    state: AtomicU8,
+    malloc: AtomicPtr<c_void>,
+    realloc: AtomicPtr<c_void>,
+    free: AtomicPtr<c_void>,
+}
+
+impl AllocatorRouting {
+    const fn new() -> Self {
+        AllocatorRouting {
+            state: AtomicU8::new(ALLOC_UNRESOLVED),
+            malloc: AtomicPtr::new(ptr::null_mut()),
+            realloc: AtomicPtr::new(ptr::null_mut()),
+            free: AtomicPtr::new(ptr::null_mut()),
+        }
+    }
+
+    fn read_final(&self) -> Allocator {
+        match self.state.load(Ordering::Acquire) {
+            ALLOC_SHARED => Allocator {
+                malloc: self.malloc.load(Ordering::Acquire),
+                realloc: self.realloc.load(Ordering::Acquire),
+                free: self.free.load(Ordering::Acquire),
+            },
+            _ => Allocator::LOCAL,
+        }
+    }
+
+    /// Publish the one decision. Only the thread that won `UNRESOLVED -> RESOLVING` reaches
+    /// here, so it is the sole writer of the final state.
+    fn publish(&self, decided: Allocator) -> Allocator {
+        if decided.is_shared() {
+            self.malloc.store(decided.malloc, Ordering::Release);
+            self.realloc.store(decided.realloc, Ordering::Release);
+            self.free.store(decided.free, Ordering::Release);
+        }
+        let target = if decided.is_shared() {
+            ALLOC_SHARED
+        } else {
+            ALLOC_LOCAL
+        };
+        if self
+            .state
+            .compare_exchange(ALLOC_RESOLVING, target, Ordering::AcqRel, Ordering::Acquire)
+            .is_ok()
+        {
+            decided
+        } else {
+            // A reentrant allocation on this thread already forced LOCAL; honour the published
+            // decision rather than overwrite it.
+            self.read_final()
+        }
+    }
+
+    /// The routing decision, resolving it on first use.
+    ///
+    /// `resolve` runs **at most once per instance**, guarded by the `UNRESOLVED -> RESOLVING`
+    /// CAS. A concurrent caller that arrives mid-resolution waits for the outcome instead of
+    /// falling back to a different table for one call: a block allocated locally and freed
+    /// through the shared table (or the reverse) is an invalid free. The resolving thread never
+    /// waits on any other, so the wait terminates. A *reentrant* allocation on the resolving
+    /// thread cannot wait on itself; it forces the monotone LOCAL decision so the nested block
+    /// and every later one agree.
+    fn get(&self, resolve: impl FnOnce() -> Allocator) -> Allocator {
+        loop {
+            match self.state.load(Ordering::Acquire) {
+                ALLOC_SHARED | ALLOC_LOCAL => return self.read_final(),
+                ALLOC_UNRESOLVED => {
+                    if self
+                        .state
+                        .compare_exchange(
+                            ALLOC_UNRESOLVED,
+                            ALLOC_RESOLVING,
+                            Ordering::AcqRel,
+                            Ordering::Acquire,
+                        )
+                        .is_ok()
+                    {
+                        // If `resolve` unwinds, force the monotone LOCAL decision so no caller
+                        // waits forever on a resolution that will never finish. After a
+                        // successful publish the state is already final, so this is a no-op.
+                        let guard = ResolveGuard { state: &self.state };
+                        let decided = {
+                            let _ = ALLOC_RESOLVING_TLS.try_with(|c| c.set(true));
+                            let d = resolve();
+                            let _ = ALLOC_RESOLVING_TLS.try_with(|c| c.set(false));
+                            d
+                        };
+                        let decision = self.publish(decided);
+                        drop(guard);
+                        return decision;
+                    }
+                    // Lost the race: fall through and re-read the state.
+                }
+                _ => {
+                    if ALLOC_RESOLVING_TLS.try_with(|c| c.get()).unwrap_or(false) {
+                        // Reentrant on the resolving thread: cannot wait on self.
+                        self.state.store(ALLOC_LOCAL, Ordering::Release);
+                        return Allocator::LOCAL;
+                    }
+                    core::hint::spin_loop();
+                }
+            }
+        }
+    }
+}
+
+/// Forces the monotone LOCAL decision if allocator resolution unwinds.
+struct ResolveGuard<'a> {
+    state: &'a AtomicU8,
+}
+
+impl Drop for ResolveGuard<'_> {
+    fn drop(&mut self) {
+        let _ = self.state.compare_exchange(
+            ALLOC_RESOLVING,
+            ALLOC_LOCAL,
+            Ordering::AcqRel,
+            Ordering::Acquire,
+        );
+    }
+}
+
+std::thread_local! {
+    /// True while *this* thread is inside allocator resolution.
+    static ALLOC_RESOLVING_TLS: core::cell::Cell<bool> = const { core::cell::Cell::new(false) };
+}
+
+/// The process-wide allocator routing decision.
+static ALLOC_ROUTING: AllocatorRouting = AllocatorRouting::new();
+
+/// The sibling artifact's own definition of `name`, or null when it is absent, is this DSO's own
+/// definition, or is not the sibling's definition.
+fn sibling_allocator(name: &core::ffi::CStr, local: *mut c_void) -> *mut c_void {
+    // SAFETY: `name` is a NUL-terminated static string.
+    let p = unsafe { dlsym(RTLD_DEFAULT, name.as_ptr()) };
+    if p.is_null() || p == local {
+        return ptr::null_mut();
+    }
+    if is_sibling_definition(name, p) {
+        p
+    } else {
+        ptr::null_mut()
+    }
+}
+
+/// Resolve the allocator triple from the sibling artifact, all-or-nothing.
+fn resolve_allocator() -> Allocator {
+    Allocator::from_parts(
+        sibling_allocator(
+            c"CRYPTO_malloc",
+            crate::runtime::mem::CRYPTO_malloc as *const () as *mut c_void,
+        ),
+        sibling_allocator(
+            c"CRYPTO_realloc",
+            crate::runtime::mem::CRYPTO_realloc as *const () as *mut c_void,
+        ),
+        sibling_allocator(
+            c"CRYPTO_free",
+            crate::runtime::mem::CRYPTO_free as *const () as *mut c_void,
+        ),
+    )
+}
+
+/// The one allocator routing decision for this process.
+fn allocator() -> Allocator {
+    ALLOC_ROUTING.get(resolve_allocator)
+}
+
+/// `CRYPTO_malloc`, routed through the sibling's table when the shared allocator triple was
+/// chosen and this DSO's own `CRYPTO_malloc` otherwise.
+///
+/// # Safety
+/// `file` is NULL or a NUL-terminated C string valid for the call.
+pub(crate) unsafe fn crypto_malloc(num: usize, file: *const c_char, line: c_int) -> *mut c_void {
+    note_malloc();
+    #[cfg(test)]
+    {
+        seam_probe::note_in_borrow();
+        if seam_probe::take_failure() {
+            return ptr::null_mut();
+        }
+    }
+    let a = allocator();
+    if a.is_shared() {
+        // SAFETY: `a.malloc` is the sibling's own `CRYPTO_malloc`, recovered from the `dlsym`
+        // answer of the same prototype; `num`/`file`/`line` are forwarded per the caller's
+        // contract.
+        let f: MallocFn = unsafe { core::mem::transmute(a.malloc) };
+        // SAFETY: forwarded per the caller's contract.
+        unsafe { f(num, file, line) }
+    } else {
+        // SAFETY: forwarded per the caller's contract.
+        unsafe { crate::runtime::mem::CRYPTO_malloc(num, file, line) }
+    }
+}
+
+/// `CRYPTO_realloc`, routed through the sibling's table when the shared allocator triple was
+/// chosen and this DSO's own `CRYPTO_realloc` otherwise.
+///
+/// # Safety
+/// `addr` is NULL or a live block from the same seam, and `file` is NULL or NUL-terminated.
+pub(crate) unsafe fn crypto_realloc(
+    addr: *mut c_void,
+    num: usize,
+    file: *const c_char,
+    line: c_int,
+) -> *mut c_void {
+    #[cfg(test)]
+    seam_probe::note_in_borrow();
+    let a = allocator();
+    if a.is_shared() {
+        // SAFETY: `a.realloc` is the sibling's own `CRYPTO_realloc`, recovered from the `dlsym`
+        // answer of the same prototype; `addr`/`num`/`file`/`line` are forwarded per the
+        // caller's contract.
+        let f: ReallocFn = unsafe { core::mem::transmute(a.realloc) };
+        // SAFETY: forwarded per the caller's contract.
+        unsafe { f(addr, num, file, line) }
+    } else {
+        // SAFETY: forwarded per the caller's contract.
+        unsafe { crate::runtime::mem::CRYPTO_realloc(addr, num, file, line) }
+    }
+}
+
+/// `CRYPTO_free`, routed through the sibling's table when the shared allocator triple was chosen
+/// and this DSO's own `CRYPTO_free` otherwise.
+///
+/// # Safety
+/// `ptr` is NULL or a live block from the same seam; `file` is NULL or NUL-terminated.
+pub(crate) unsafe fn crypto_free(ptr: *mut c_void, file: *const c_char, line: c_int) {
+    note_free(ptr);
+    #[cfg(test)]
+    seam_probe::note_in_borrow();
+    let a = allocator();
+    if a.is_shared() {
+        // SAFETY: `a.free` is the sibling's own `CRYPTO_free`, recovered from the `dlsym` answer
+        // of the same prototype; `ptr`/`file`/`line` are forwarded per the caller's contract.
+        let f: FreeFn = unsafe { core::mem::transmute(a.free) };
+        // SAFETY: forwarded per the caller's contract.
+        unsafe { f(ptr, file, line) }
+    } else {
+        // SAFETY: forwarded per the caller's contract.
+        unsafe { crate::runtime::mem::CRYPTO_free(ptr, file, line) }
+    }
+}
+
+/// The shared `CRYPTO_malloc` decision, or NULL when this DSO's copy is the local one.
 ///
 /// `local` is `crate::runtime::mem::CRYPTO_malloc`'s address. `runtime::mem` routes its
 /// fundamental allocation funnel through this so one `CRYPTO_set_mem_functions` table governs
-/// both DSOs; see `malloc_request` in that module.
+/// both DSOs; see `malloc_request` in that module. The answer is the *same* triple decision as
+/// [`crypto_malloc`], so an allocation and its release can never name different tables.
 pub(crate) fn shared_crypto_malloc(local: *mut c_void) -> *mut c_void {
-    foreign_symbol(&CRYPTO_MALLOC_SYM, c"CRYPTO_malloc", local)
+    let a = allocator();
+    if a.is_shared() && a.malloc != local {
+        a.malloc
+    } else {
+        ptr::null_mut()
+    }
 }
 
-/// The process-global `CRYPTO_realloc`, or NULL when this DSO's copy is the global one.
+/// The shared `CRYPTO_realloc` decision, or NULL when this DSO's copy is the local one.
 ///
 /// As [`shared_crypto_malloc`]; `local` is `crate::runtime::mem::CRYPTO_realloc`'s address.
 pub(crate) fn shared_crypto_realloc(local: *mut c_void) -> *mut c_void {
-    foreign_symbol(&CRYPTO_REALLOC_SYM, c"CRYPTO_realloc", local)
+    let a = allocator();
+    if a.is_shared() && a.realloc != local {
+        a.realloc
+    } else {
+        ptr::null_mut()
+    }
 }
 
-/// The process-global `CRYPTO_free`, or NULL when this DSO's copy is the global one.
+/// The shared `CRYPTO_free` decision, or NULL when this DSO's copy is the local one.
 ///
 /// As [`shared_crypto_malloc`]; `local` is `crate::runtime::mem::CRYPTO_free`'s address.
 pub(crate) fn shared_crypto_free(local: *mut c_void) -> *mut c_void {
-    foreign_symbol(&CRYPTO_FREE_SYM, c"CRYPTO_free", local)
+    let a = allocator();
+    if a.is_shared() && a.free != local {
+        a.free
+    } else {
+        ptr::null_mut()
+    }
 }
+// [allocator-seam-end]
 
 // Test-only observation of the seam the error ring uses, for the regression test that the
 // slot buffers are allocated **and** released through these wrappers (the property that made
@@ -893,6 +1154,7 @@ mod seam_probe {
 #[cfg(test)]
 mod provenance_tests {
     use super::*;
+    use core::sync::atomic::AtomicUsize;
 
     /// The library-test binary links this crate statically: no `libcrypto.so.3` is mapped, so the
     /// provenance gate must fail closed and every routing helper must answer "no shared owner"
@@ -907,8 +1169,134 @@ mod provenance_tests {
         let local = crate::runtime::mem::CRYPTO_malloc as *const () as *mut c_void;
         assert!(shared_crypto_malloc(local).is_null());
         assert!(
+            !allocator().is_shared(),
+            "a static test binary must route allocations locally"
+        );
+        assert!(
             !bridge_poisoned(),
             "an absent sibling is local-body, not a poison"
+        );
+    }
+
+    /// A triple is usable only as a whole. If any one of `malloc`/`realloc`/`free` fails to
+    /// resolve to the sibling (an interposer, a differing revision, an absent symbol), the
+    /// decision must be *none*, never the resolvable subset — a block allocated by one table and
+    /// released by another is an invalid free.
+    #[test]
+    fn a_partially_resolvable_triple_resolves_to_none() {
+        let m = 0x10_usize as *mut c_void;
+        let r = 0x20_usize as *mut c_void;
+        let f = 0x30_usize as *mut c_void;
+        assert!(
+            Allocator::from_parts(m, r, f).is_shared(),
+            "a complete triple is shared"
+        );
+        assert!(
+            !Allocator::from_parts(m, r, ptr::null_mut()).is_shared(),
+            "missing free resolves to none"
+        );
+        assert!(
+            !Allocator::from_parts(m, ptr::null_mut(), f).is_shared(),
+            "missing realloc resolves to none"
+        );
+        assert!(
+            !Allocator::from_parts(ptr::null_mut(), r, f).is_shared(),
+            "missing malloc resolves to none"
+        );
+        assert!(
+            !Allocator::from_parts(ptr::null_mut(), ptr::null_mut(), ptr::null_mut()).is_shared()
+        );
+    }
+
+    /// The decision is taken at most once and never changes afterwards, even if a later
+    /// resolution attempt would answer differently.
+    #[test]
+    fn the_decision_is_taken_once_and_is_monotone() {
+        let routing = AllocatorRouting::new();
+        let resolutions = AtomicUsize::new(0);
+        let decide = |to: Allocator| {
+            let resolutions = &resolutions;
+            move || {
+                resolutions.fetch_add(1, Ordering::SeqCst);
+                to
+            }
+        };
+        let shared = Allocator {
+            malloc: 0x10_usize as *mut c_void,
+            realloc: 0x20_usize as *mut c_void,
+            free: 0x30_usize as *mut c_void,
+        };
+        let first = routing.get(decide(shared));
+        assert!(first.is_shared());
+        // These latter attempts must never run: the decision is already final.
+        assert!(routing.get(decide(Allocator::LOCAL)).is_shared());
+        assert!(routing.get(decide(Allocator::LOCAL)).is_shared());
+        assert_eq!(
+            resolutions.load(Ordering::SeqCst),
+            1,
+            "resolution must run at most once"
+        );
+    }
+
+    /// Under concurrent first use, exactly one thread resolves the triple and every thread sees
+    /// the same decision — there is no window in which one caller allocates locally while
+    /// another allocates through the shared table.
+    #[test]
+    fn concurrent_first_use_resolves_once() {
+        let routing = AllocatorRouting::new();
+        let resolutions = AtomicUsize::new(0);
+        std::thread::scope(|s| {
+            let mut handles = Vec::new();
+            for _ in 0..8 {
+                handles.push(s.spawn(|| {
+                    let got = routing.get(|| {
+                        resolutions.fetch_add(1, Ordering::SeqCst);
+                        Allocator {
+                            malloc: 0x10_usize as *mut c_void,
+                            realloc: 0x20_usize as *mut c_void,
+                            free: 0x30_usize as *mut c_void,
+                        }
+                    });
+                    assert!(got.is_shared());
+                }));
+            }
+            for handle in handles {
+                assert!(handle.join().is_ok(), "a resolver thread must not panic");
+            }
+        });
+        assert_eq!(
+            resolutions.load(Ordering::SeqCst),
+            1,
+            "contended first use must resolve exactly once"
+        );
+    }
+
+    /// Structural guard: the allocator seam must not read the layout witness. If it ever did, a
+    /// late layout rejection could move a live block onto a table that never allocated it — the
+    /// defect this seam exists to prevent. This inspects the production source at compile time,
+    /// so it fails if any of the gate names reappear between the seam markers.
+    #[test]
+    fn allocator_seam_does_not_read_layout_state() {
+        const SRC: &str = include_str!("dso_shared.rs");
+        let begin = SRC.find("[allocator-seam-begin]");
+        assert!(begin.is_some(), "seam begin marker");
+        let begin = begin.unwrap_or(0);
+        let end = SRC.find("[allocator-seam-end]");
+        assert!(end.is_some(), "seam end marker");
+        let end = end.unwrap_or(0);
+        assert!(begin < end, "the seam markers are ordered");
+        let seam = &SRC[begin..end];
+        assert!(
+            !seam.contains("BRIDGE_LAYOUT"),
+            "the allocator seam must not read the layout witness"
+        );
+        assert!(
+            !seam.contains("bridge_poisoned"),
+            "the allocator seam must not consult poisoning"
+        );
+        assert!(
+            !seam.contains("verify_foreign_layout"),
+            "the allocator seam must not re-check layout"
         );
     }
 }

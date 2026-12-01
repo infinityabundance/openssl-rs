@@ -28,3 +28,17 @@ the frozen DSO. Build sha256 of the version used:
 
 Do not preload it into `sshd`: doing so changes server behaviour (observed
 22 pass / 9 fail in a discarded run). Preload only the client for kex traces.
+
+## Allocator-bridge ownership probe
+
+`bridge_partial_resolution_probe.c`, `bridge_free_only_shim.c` and
+`run_bridge_ownership_probe.sh` witness the cross-DSO allocator-triple hazard
+(and its fix) over a freshly linked `libcrypto.so.3`/`libssl.so.3` pair. The
+probe installs a private-`mmap`-arena allocator through
+`CRYPTO_set_mem_functions`; a block released by a table that did not allocate it
+is a hard abort (libc `free()` rejects the arena address). The free-only
+interposer is the partial-resolution condition. `run_bridge_ownership_probe.sh`
+runs inside the court, one heavy command at a time; measured output is recorded
+in `bridge-ownership-probe-output.txt` and adjudicated in
+`../BRIDGE-OWNERSHIP-TRANSITIONS.md`. `--canary` is the negative control (an
+arena block freed by libc MUST abort).
