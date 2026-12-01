@@ -49,7 +49,7 @@ decisions:
 
 | # | item | state | one-line argument |
 |---|---|---|---|
-| 1 | caller-supplied `kinv` address read on `ECDSA_do_sign_ex` | **BLOCKED** | The per-call masked-index read exists and is a `SECRET_DATA` observation; removal needs fixed-top `BIGNUM` storage (Design A) or an ABI change. |
+| 1 | caller-supplied `kinv` address read on `ECDSA_do_sign_ex` | **BLOCKED** | The per-call masked-index read exists and is a `SECRET_DATA` observation. Under a uniform-inverse premise it carries `≈2^-58` bits/observation and `≈2^66` signatures exhaust 256 bits of key-search space, with no generic gain over `2^128` ECDLP; the premise is unenforceable and the adversarial 1-limb case is a `2^64` search. Removal needs fixed-top storage (Design A) or an ABI change; realisability and an inverse-range solver remain open. See `NONCE-INVERSE-RISK.md`. |
 | 2 | caller-supplied `r` at the same instruction | **ACCEPTED — permitted** | Same instruction, but the operand is the caller's public first component, not crate-secret-derived, and this arm never redraws. |
 | 3a | `stage_limbs` on the caller's `d` at import | **ACCEPTED — residual risk** | One-time adoption-boundary read under §3.8; a test proves no per-signature re-read. |
 | 3b | `stage_limbs` on a crate-owned `d` at key setup | **ACCEPTED — residual risk** | One observation per key operation; the address differs only when `d < 2^192` (≈2⁻⁶⁴); an attacker cannot steer `d`. |
@@ -80,17 +80,47 @@ decisions:
 
 **What exists.** On the caller-supplied `(kinv, r)` arm, `sign_sig_impl` copies
 `in_r` into the signature and leaves `typed_setup` `None`
-(`src/ec/ecdsa_ossl.rs:1085-1091`), then dispatches to
+(`src/ec/ecdsa_ossl.rs:1114-1121`), then dispatches to
 `try_sign_scalar` (`:1147-1156`). That function stages the inverse through
 `import_scalar(kinv)` → `stage_limbs`
 (`src/ec/p256/fixed_base.rs:1516`, `:1287`, `:935`). `stage_limbs` loads limb `i`
 at `base + 8*(i & present)`, where `present` is derived from the operand's
 **normalised limb count**
-(`src/ec/p256/fixed_base.rs:959-963`; disassembly `ADJUDICATION-1d3aac93.md`
-§15.5). The loads for limbs 1–3 therefore land at `base+8`, `base+0x10`,
-`base+0x18` only when the inverse has four significant limbs, and at `base+0`
-otherwise. This is a per-call, `P-256`-only (`admits`) memory-**address**
-observation of `kinv`'s normalised length. It exists; it is not fixed.
+(`src/ec/p256/fixed_base.rs:961-971`; disassembly `ADJUDICATION-1d3aac93.md`
+§15.5). The four loads are issued in every class; the addresses are `{0}`,
+`{0,8}`, `{0,8,16}` and `{0,8,16,24}` for normalised limb counts 1–4. This is a
+per-call, `P-256`-only (`admits`) memory-**address** observation of `kinv`'s
+normalised length. It exists; it is not fixed. *The bound below was produced at
+`staging = bb21ec29`; the rest of this document's subject remains `44990410`.*
+
+**The bounded statement (replaces the alphabet description).**
+The observation's alphabet is the normalised limb count `c ∈ {1,2,3,4}` — four
+symbols, `log2 4 = 2` bits. That is an alphabet size, not a risk bound. Let
+`u = kinv mod n`, and let **U** be the premise that the caller supplies a
+uniform, fresh, canonical inverse on `[1,n)` (equivalently, draws a uniform
+nonce and inverts it correctly). Then:
+
+| quantity | under U | with an adversarial population |
+|---|---|---|
+| expected information about the inverse per call | `≈ 65.4·2^-64 ≈ 2^-58` bits | `≤ 2` bits (and 0 if the class is constant and known) |
+| key-search space loses 256 bits | `≈2^66` signatures | `≈4/(4−c)` for a supplied constant class `c` (the population, not the observation, supplies the constraint) |
+| key-search space after one short observation | class 1/2/3: `2^64`/`2^128`/`2^192` candidates | the caller chooses the class |
+| best generic route | `≈2^128` signatures + work (2-limb inverse); no gain over the `2^128` generic ECDLP | `2^64` / `2^128` / `2^192` work for a 1-/2-/3-limb inverse |
+| lattice threshold | `t≈4–10` only for an interval on `k` with 64 known bits — a counterfactual, not this observation | same caveat; the inverse-range threshold is unestablished |
+
+The `2^-64` figure is `P(c<4)` under U only. It is a frequency, not an
+advantage: for `P0 = U` and `P1` = always-1-limb, one observation distinguishes
+them with advantage `≈1`. It is not an entropy: the short event carries 64 bits
+when it occurs, and `64·2^-64 ≈ 2^-58` bits on average. It is not an
+exploitability threshold: the best generic route under U is the `2^128` 2-limb
+route, and the `2^66` figure is information-theoretic exhaustion, not an
+algorithm. Under U the observation gives no generic advantage over the curve's
+`2^128` discrete logarithm; without U, a 1-limb inverse gives one signature and
+`2^64` work, a 2-limb inverse `2^128`, a 3-limb inverse `2^192`, and four
+3-limb observations pin the key information-theoretically with no efficient
+inverse-range algorithm established. The derivation, the cache-line
+realisability inference (at most one bit, often zero) and the gap register
+G1–G7 are in `NONCE-INVERSE-RISK.md`; nothing there is measured.
 
 **Class.** `kinv` is `SECRET_DATA` (model §1.1: the nonce inverse). The channel
 is the §2 `address` channel under `SECRET_DEPENDENT_CONTROL`.
@@ -105,6 +135,11 @@ of the address channel is a co-resident party, not necessarily the caller:
 same-process caller knowledge is not same-domain *observer* knowledge. The
 model therefore forbids it, and §6 forbids clearing it because the authority
 makes the same read. **Compatibility is not permission.**
+
+The bound above is conditional on U, a caller obligation the public ABI cannot
+enforce (`NONCE-INVERSE-RISK.md` §2.3, §8). It therefore does not make item 1
+`ACCEPTED`: the adversarial-population advantage of model §2.4 is `≈1`, and the
+model's `2^-128` threshold is not met even under U.
 
 **The blocker (specific external constraint).**
 
@@ -132,7 +167,9 @@ None is in this campaign's P-256 scope, so the item stays blocked, not accepted.
 
 **Where the evidence lives.** `LEAKAGE-MODEL.md` §3.8, §3.9, §3.10;
 `ADJUDICATION-1d3aac93.md` §15.5 (staging disassembly) and §16.9 (the
-adjudication that the §3.8 analogy fails); source at the lines above.
+adjudication that the §3.8 analogy fails); `NONCE-INVERSE-RISK.md` (premise U,
+the per-observation and aggregate bounds, entropy versus exploitability, and
+gaps G1–G7); source at the lines above.
 
 ---
 
@@ -583,25 +620,35 @@ then the *existence* of the channel is decided and its *magnitude* is not.
 ## 9. Residual-risk statement — the P-256 signing path
 
 An attacker who can observe the address channel of a caller-supplied nonce
-inverse learns, per `ECDSA_do_sign_ex`/`ECDSA_sign_ex` call, the **length class**
-of the caller's `kinv`: which of its top 64-bit limbs are zero, i.e. roughly
-whether the inverse is a full 256-bit value or a shorter one. It learns no value
-— not `kinv`, not the nonce, not `d`, not `r` or `s` beyond their public
-appearance — and the information is at most a couple of bits per call, because
-the load address takes only the patterns "four limbs" versus "fewer than four".
-For an honest caller whose inverse is a uniformly random 256-bit value (the
-shape `ECDSA_sign_setup` produces), the observable is the constant "four limbs"
-except when the top limb is zero, probability ≈2⁻⁶⁴, so the attacker learns
-nothing in any realistic deployment. The observation becomes materially more
+inverse learns, per `ECDSA_do_sign_ex`/`ECDSA_sign_ex` call, the **normalised
+limb-count class** of the caller's `kinv` — four symbols, about two bits of
+alphabet. That is an alphabet size, not a risk bound. Under the premise that the
+caller's inverse is uniform on `[1,n)` (a uniform nonce inverted correctly, the
+shape `ECDSA_sign_setup` produces), the per-call information about the inverse
+is `≈65.4·2^-64 ≈ 2^-58` bits in expectation (64 bits conditional on the `2^-64`
+short event), the aggregate is `≤ t·2^-58` bits and the key-search space loses
+256 bits at `≈2^66` signatures, and the best generic route is `≈2^128`
+signatures and work via a 2-limb inverse — no gain over the `2^128` generic
+discrete logarithm. The premise is not enforceable by the ABI: a caller that
+supplies a 1-limb inverse makes the observation a definite bit and one signature
+a `2^64` search, a 2-limb inverse a `2^128` search, a 3-limb inverse a `2^192`
+search; four 3-limb observations reduce the expected candidate set to `≈1`, with
+no efficient inverse-range algorithm established. The full bound and its gaps
+are in `NONCE-INVERSE-RISK.md`; nothing there is measured. The observation
+becomes materially more
 interesting only when the caller supplies a **low-entropy or deliberately small**
 inverse: then the attacker learns that the inverse is small, which — combined
-with the public `(r, s)` — tells it the nonce is weak and narrows a nonce search,
-so a caller that repeatedly supplies short inverses could be exposed to an
-HNP-style partial-nonce attack over many signatures. The channel itself is
+with the public `(r, s)` — narrows the key search to the class window
+(`2^64`/`2^128`/`2^192` for a 1-/2-/3-limb inverse); four 3-limb observations
+reduce the expected candidate set to `≈1`, though the standard HNP lattice does
+not apply to a range on `k⁻¹` and no efficient inverse-range algorithm is
+established (`NONCE-INVERSE-RISK.md` §3.5, §4.5). The channel itself is
 established at source level; whether it is measurable in cache timing at
 64-byte-line granularity, and therefore how many bits a passive co-resident
 attacker can actually recover, was **not measured** (§7.9), and no exploitability
-claim is made. The operational guidance follows directly: **prefer the API that
+claim is made; a structural inference in `NONCE-INVERSE-RISK.md` §5 puts the
+cache-line alphabet at no more than one bit and often zero, but that is not a
+measurement. The operational guidance follows directly: **prefer the API that
 does not take caller-supplied nonce material** — `ECDSA_do_sign`/`ECDSA_sign`,
 or the provider/EVP deterministic signing entry, draw the nonce and its inverse
 inside the typed fixed-width interior and never stage a caller `BIGNUM`; if
@@ -716,6 +763,15 @@ court.
   is source-level. If the channel turns out not to be measurable at cache-line
   granularity, several acceptances become stronger; if it is measurable through a
   finer channel (address trace, speculation), they become weaker.
+- **Item 1's premise U.** The `≈2^-58`-bit average and the "no generic gain over
+  `2^128` ECDLP" conclusion are both conditional on the caller supplying a
+  uniform, canonical, fresh inverse. The ABI cannot enforce that. Confirm the row
+  stays `BLOCKED` on the premise and on G1–G3, not cleared by the average.
+- **The inverse-range solver gap (G2).** The document states an
+  information-theoretic uniqueness count (four 3-limb observations) but no
+  lattice/small-inverse algorithm. Challenge any later claim that the
+  `t≈4–10` HNP figure applies to this observation; it applies to an interval on
+  `k`, not to a range on `k⁻¹`.
 
 ---
 
@@ -728,6 +784,7 @@ court.
 | history | `evidence/frc3/ADJUDICATION-1d3aac93.md` §§1–20 (unedited) |
 | machine record | `evidence/frc3/ADJUDICATION-1d3aac93.json` |
 | classification | `evidence/frc3/CLASSIFICATION.md` (T12 debug-test binary) |
+| item-1 bound | `evidence/frc3/NONCE-INVERSE-RISK.md` (produced at `bb21ec29`; premise U, `≈2^-58` bits/observation, `≈2^66` exhaustion, `≈2^128` generic route; gaps G1–G7) |
 | source citations | `src/ec/p256/fixed_base.rs` (`stage_limbs` 935, `import_scalar` 1287, `try_inverse_order` 826/848, `try_sign_scalar` 1486/1514-1517); `src/ec/ecdsa_ossl.rs` (setup inverse 768-775, typed `k==0` 588, `r==0` 604, generic `is_word` 647, `nonce_fixed` 932, `r` copy 1087, `s==0` 1285, dispatch 1118-1157, verify inverse 1496); `src/bn/bignum.rs` (`store` 504, `ossl_bn_mask_bits_fixed_top` 2319, `ossl_bn_is_word_fixed_top` 2370); `src/ec/lib.rs` (`try_inverse_order` call 2418) |
 | `FIXED` rows' evidence | §13 (selection), §17.4/§17.5 (MECH-01 typed), §18.3/§18.5 (copy length) |
 | **NOT_RUN** | release-DSO ctgrind/timing on `44990410`; cache/address-trace magnitude; specialised Montgomery kernels; `BN_mod_exp_mont*` ladders; even-degree `BN_GF2m_mod_solve_quad`; Miller–Rabin-only composites; the non-P-256 per-curve courts |

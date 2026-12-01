@@ -45,7 +45,7 @@
     "frozen candidate 6054e5a7 built from post-repair source"
   ],
   "blocked_claims": [
-    "nonce-inverse leakage risk: the ~2-bit alphabet is not a bound. Needs the uniformity premise stated and a sequence-plus-(r,s) HNP-style analysis. Keep blocked.",
+    "nonce-inverse leakage risk: bound produced at bb21ec29 (NONCE-INVERSE-RISK.md): alphabet 2 bits; under the stated uniform-inverse premise ≈2^-58 bits/observation, ≈2^66 signatures exhaust 256 bits of key-search space, and the best generic route (≈2^128 signatures + work via a 2-limb inverse) does not improve on 2^128 ECDLP; the premise is unenforceable by the ABI and the adversarial 1-limb case is a 2^64 search. Still BLOCKED on G1 realisability, G2 inverse-range solver, G3 caller population, G5 attribution.",
     "negative caller-supplied d: not refused; the generic Montgomery path signs with its magnitude, so the neg arm can differ while producing the same signature. Contract-invalid metadata, zero advantage over the magnitude, but not an error path and therefore not covered by the model's public-invalid clause. UNDETERMINED.",
     "effective-address observation magnitude (7.9): instruction counts are identical, the effective address still varies at stage_limbs. Needs address tracing.",
     "FRC-5 closure: 0/86 discharged, 50 blocked; the resolver finds 0 of 71,114 indirect calls and is a lower bound, not a census.",
@@ -81,6 +81,7 @@
       "compact single-entry reproduction path for the P-256 signing claim"
     ],
     "inputs": [
+      "evidence/frc3/NONCE-INVERSE-RISK.md",
       "evidence/frc3/MACHINE-RELATIONAL-TIMING.md",
       "evidence/frc3/RESIDUALS-FINAL.md",
       "evidence/frc/P256-INVARIANTS.md",

@@ -216,6 +216,10 @@
    "sha256": "77d7d94d670883a996456f765cfd5aa9150c7f95870480aea0d52b174bfb5aea"
   },
   {
+   "path": "evidence/frc3/NONCE-INVERSE-RISK.md",
+   "sha256": "77a755190827d606b47d079c1b500a8b471ffdf6408e24b43d9d8e97b4525c7e"
+  },
+  {
    "path": "evidence/frc3/RECEIPT.md",
    "sha256": "541b24cc1c931a40536f729c0be8af4fa8805055dd7536712f81d2b52cff1238"
   },
@@ -225,7 +229,7 @@
   },
   {
    "path": "evidence/frc3/RESIDUALS-FINAL.md",
-   "sha256": "861e9f5b4c8a2c3e7fe6007d5b379d4282f9ef74a72cd6e0124cf536a7adafd9"
+   "sha256": "fd56cb1ff72900fcf573b673da7fbdb6030c42ae043d4fbf7ac1b4863fd7470e"
   },
   {
    "path": "evidence/frc3/REVIEW-declass.md",
@@ -5328,6 +5332,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 1328,
- "root": "d0a0d4a55f1f71be0cbbcbff1ef7dbd6332fa632182927aac1e7ea3e7d5b0518"
+ "file_count": 1329,
+ "root": "7ee249061a3997e1700f582537501561eb8e629dee94e43840e1311c07db88db"
 }
