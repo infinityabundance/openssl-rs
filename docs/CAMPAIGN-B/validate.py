@@ -1,0 +1,268 @@
+#!/usr/bin/env python3
+"""Validate the Campaign-B cryptographic assumption graph.
+
+Standard library only. Exits nonzero on any violation.
+
+Checks:
+  * required top-level sections and required fields per record;
+  * duplicate ids (globally, across assumptions/mechanisms/obligations/consumers/sources);
+  * dangling references in evidence_refs, property assumptions, reduction_ref,
+    obligation mechanism refs, mechanism standard_ref and edge endpoints;
+  * invalid health_state / property status / obligation state / assumption kind;
+  * any numeric field named probability, bits, confidence, security_level or
+    bit_security, at any nesting depth.
+
+Usage:
+    python3 docs/CAMPAIGN-B/validate.py docs/CAMPAIGN-B/assumptions.json
+"""
+
+import json
+import sys
+from pathlib import Path
+
+HEALTH_STATES = {
+    "ESTABLISHED", "ACTIVE_DEVELOPMENT", "ASYMPTOTIC_WEAKENING",
+    "CONCRETE_MARGIN_REDUCTION", "PARAMETER_CONCERN", "PRACTICAL_BREAK",
+    "INVALIDATED", "UNKNOWN",
+}
+
+ASSUMPTION_KINDS = {
+    "FACTORING", "RSA_INVERSION", "FF_DLOG", "EC_DLOG", "LWE", "RING_LWE",
+    "MODULE_LWE", "SIS", "MODULE_SIS", "CODE_DECODING", "HASH_PREIMAGE",
+    "HASH_SECOND_PREIMAGE", "HASH_COLLISION", "PRF", "PRP", "ROM", "QROM",
+    "ENTROPY", "SECURITY_REDUCTION", "IMPLEMENTATION",
+}
+
+PROPERTY_STATUS = {"ESTABLISHED", "UNVERIFIED", "ACTIVE_DEVELOPMENT", "INVALIDATED"}
+OBLIGATION_STATES = {"OPEN", "ESTABLISHED", "UNVERIFIED"}
+FORBIDDEN_NUMERIC_KEYS = {
+    "probability", "bits", "confidence", "security_level", "bit_security",
+}
+
+REQUIRED_SECTIONS = ["sources", "assumptions", "mechanisms", "obligations", "consumers"]
+
+REQUIRED_FIELDS = {
+    "source": ["id", "url"],
+    "assumption": ["id", "kind", "statement", "scope", "health_state", "evidence_refs", "non_claims"],
+    "mechanism": ["id", "family", "parameter_set", "standard_ref", "evidence_refs", "properties"],
+    "property": ["name", "assumptions", "reduction_ref", "status"],
+    "obligation": ["id", "mechanisms", "state", "evidence_refs"],
+    "consumer": ["id", "families_exposed", "evidence_refs", "non_claims"],
+}
+
+
+class Checker:
+    def __init__(self, graph_path):
+        self.graph_path = Path(graph_path).resolve()
+        # docs/CAMPAIGN-B/assumptions.json -> repository root
+        self.repo_root = self.graph_path.parent.parent.parent
+        self.violations = []
+        self.ids = {}
+        self.assumption_ids = set()
+        self.mechanism_ids = set()
+        self.obligation_ids = set()
+        self.consumer_ids = set()
+        self.source_ids = set()
+
+    def fail(self, message):
+        self.violations.append(message)
+
+    def add_id(self, kind, ident, where):
+        if not isinstance(ident, str) or not ident:
+            self.fail("%s: missing or non-string id" % where)
+            return
+        if ident in self.ids:
+            self.fail("duplicate id %r (as %s at %s, already %s)"
+                      % (ident, kind, where, self.ids[ident]))
+        else:
+            self.ids[ident] = kind
+        getattr(self, kind + "_ids", set()).add(ident)
+
+    def is_path(self, ref):
+        try:
+            candidate = Path(ref)
+            if not candidate.is_absolute():
+                candidate = self.repo_root / ref
+            return candidate.exists()
+        except (OSError, ValueError):
+            return False
+
+    def resolvable(self, ref):
+        return isinstance(ref, str) and (ref in self.ids or self.is_path(ref))
+
+    def require_fields(self, record, record_type, where):
+        for field in REQUIRED_FIELDS[record_type]:
+            if field not in record:
+                self.fail("%s: missing required field %r" % (where, field))
+
+    def check_evidence(self, refs, where):
+        if not isinstance(refs, list):
+            self.fail("%s: evidence_refs must be an array" % where)
+            return
+        for ref in refs:
+            if ref == "UNVERIFIED":
+                self.fail("%s: 'UNVERIFIED' is not a valid evidence_ref" % where)
+            elif not self.resolvable(ref):
+                self.fail("%s: dangling evidence_ref %r" % (where, ref))
+
+    def scan_numeric_keys(self, node, path="$"):
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if isinstance(key, str) and key.lower() in FORBIDDEN_NUMERIC_KEYS \
+                        and isinstance(value, (int, float)) and not isinstance(value, bool):
+                    self.fail("forbidden numeric security field %r = %r at %s"
+                              % (key, value, path))
+                self.scan_numeric_keys(value, "%s.%s" % (path, key))
+        elif isinstance(node, list):
+            for index, value in enumerate(node):
+                self.scan_numeric_keys(value, "%s[%d]" % (path, index))
+
+    def run(self):
+        try:
+            with self.graph_path.open("r", encoding="utf-8") as handle:
+                graph = json.load(handle)
+        except (OSError, json.JSONDecodeError) as exc:
+            print("VALIDATION FAILED: cannot load %s: %s" % (self.graph_path, exc))
+            return 1
+
+        if not isinstance(graph, dict):
+            print("VALIDATION FAILED: top-level value is not an object")
+            return 1
+        for section in REQUIRED_SECTIONS:
+            if section not in graph or not isinstance(graph[section], list):
+                self.fail("missing or non-array top-level section %r" % section)
+
+        # Pass 1: register ids and check record shape/enums.
+        for collection, record_type in (
+            ("sources", "source"),
+            ("assumptions", "assumption"),
+            ("mechanisms", "mechanism"),
+            ("obligations", "obligation"),
+            ("consumers", "consumer"),
+        ):
+            for index, record in enumerate(graph.get(collection, [])):
+                where = "%s[%d]" % (collection, index)
+                if not isinstance(record, dict):
+                    self.fail("%s: record is not an object" % where)
+                    continue
+                self.require_fields(record, record_type, where)
+                self.add_id(record_type, record.get("id"), where)
+
+        # Pass 2: enums and record-level content.
+        for index, node in enumerate(graph.get("assumptions", [])):
+            where = "assumptions[%d](%s)" % (index, node.get("id"))
+            if node.get("kind") not in ASSUMPTION_KINDS:
+                self.fail("%s: invalid kind %r" % (where, node.get("kind")))
+            if node.get("health_state") not in HEALTH_STATES:
+                self.fail("%s: invalid health_state %r" % (where, node.get("health_state")))
+            if not isinstance(node.get("statement"), str) or not node.get("statement"):
+                self.fail("%s: statement must be a non-empty string" % where)
+            if not isinstance(node.get("non_claims"), list):
+                self.fail("%s: non_claims must be an array" % where)
+
+        for index, node in enumerate(graph.get("mechanisms", [])):
+            where = "mechanisms[%d](%s)" % (index, node.get("id"))
+            if node.get("standard_ref") not in self.source_ids:
+                self.fail("%s: standard_ref %r is not a declared source id"
+                          % (where, node.get("standard_ref")))
+            properties = node.get("properties")
+            if not isinstance(properties, list) or not properties:
+                self.fail("%s: properties must be a non-empty array" % where)
+                continue
+            for pindex, prop in enumerate(properties):
+                pwhere = "%s.properties[%d](%s)" % (where, pindex, prop.get("name"))
+                if not isinstance(prop, dict):
+                    self.fail("%s: property is not an object" % pwhere)
+                    continue
+                self.require_fields(prop, "property", pwhere)
+                if prop.get("status") not in PROPERTY_STATUS:
+                    self.fail("%s: invalid status %r" % (pwhere, prop.get("status")))
+                if not isinstance(prop.get("assumptions"), list) or not prop.get("assumptions"):
+                    self.fail("%s: assumptions must be a non-empty array" % pwhere)
+                if not isinstance(prop.get("reduction_ref"), str):
+                    self.fail("%s: reduction_ref must be a string" % pwhere)
+
+        for index, node in enumerate(graph.get("obligations", [])):
+            where = "obligations[%d](%s)" % (index, node.get("id"))
+            if node.get("state") not in OBLIGATION_STATES:
+                self.fail("%s: invalid state %r" % (where, node.get("state")))
+            if not isinstance(node.get("mechanisms"), list) or not node.get("mechanisms"):
+                self.fail("%s: mechanisms must be a non-empty array" % where)
+
+        # Pass 3: reference resolution.
+        for index, node in enumerate(graph.get("sources", [])):
+            self.require_fields(node, "source", "sources[%d]" % index)
+
+        for index, node in enumerate(graph.get("assumptions", [])):
+            where = "assumptions[%d](%s).evidence_refs" % (index, node.get("id"))
+            self.check_evidence(node.get("evidence_refs"), where)
+
+        for index, node in enumerate(graph.get("mechanisms", [])):
+            where = "mechanisms[%d](%s).evidence_refs" % (index, node.get("id"))
+            self.check_evidence(node.get("evidence_refs"), where)
+            for pindex, prop in enumerate(node.get("properties", [])):
+                pwhere = "mechanisms[%d](%s).properties[%d](%s)" % (
+                    index, node.get("id"), pindex, prop.get("name"))
+                for ref in prop.get("assumptions", []):
+                    if ref not in self.assumption_ids:
+                        self.fail("%s: dangling assumption ref %r" % (pwhere, ref))
+                reduction_ref = prop.get("reduction_ref")
+                if reduction_ref != "UNVERIFIED" and reduction_ref not in self.source_ids \
+                        and reduction_ref not in self.obligation_ids:
+                    self.fail("%s: dangling reduction_ref %r (must be source id, "
+                              "obligation id, or UNVERIFIED)" % (pwhere, reduction_ref))
+
+        for index, node in enumerate(graph.get("obligations", [])):
+            where = "obligations[%d](%s)" % (index, node.get("id"))
+            self.check_evidence(node.get("evidence_refs"), where + ".evidence_refs")
+            for ref in node.get("mechanisms", []):
+                if ref not in self.mechanism_ids:
+                    self.fail("%s: dangling mechanism ref %r" % (where, ref))
+
+        for index, node in enumerate(graph.get("consumers", [])):
+            where = "consumers[%d](%s)" % (index, node.get("id"))
+            self.check_evidence(node.get("evidence_refs"), where + ".evidence_refs")
+            if not isinstance(node.get("non_claims"), list):
+                self.fail("%s: non_claims must be an array" % where)
+
+        for index, edge in enumerate(graph.get("edges", [])):
+            where = "edges[%d]" % index
+            if not isinstance(edge, dict):
+                self.fail("%s: edge is not an object" % where)
+                continue
+            for side in ("from", "to"):
+                if edge.get(side) not in self.assumption_ids:
+                    self.fail("%s: dangling %s ref %r" % (where, side, edge.get(side)))
+
+        # Pass 4: forbidden numeric security fields, recursively.
+        self.scan_numeric_keys(graph)
+
+        # Summary.
+        properties = sum(len(m.get("properties", [])) for m in graph.get("mechanisms", []))
+        print("GRAPH SUMMARY")
+        print("assumptions: %d" % len(graph.get("assumptions", [])))
+        print("assumption_edges: %d" % len(graph.get("edges", [])))
+        print("mechanisms: %d" % len(graph.get("mechanisms", [])))
+        print("properties: %d" % properties)
+        print("obligations: %d" % len(graph.get("obligations", [])))
+        print("consumers: %d" % len(graph.get("consumers", [])))
+        print("sources: %d" % len(graph.get("sources", [])))
+        print("VIOLATIONS: %d" % len(self.violations))
+        for violation in self.violations:
+            print("- " + violation)
+        if self.violations:
+            print("RESULT: FAIL")
+            return 1
+        print("RESULT: PASS")
+        return 0
+
+
+def main(argv):
+    if len(argv) != 2:
+        print("usage: python3 validate.py <assumptions.json>")
+        return 2
+    return Checker(argv[1]).run()
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

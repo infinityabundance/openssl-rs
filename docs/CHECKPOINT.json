@@ -30,6 +30,24 @@
     "unit_2d_relational_address": "DONE",
     "unit_3_promotion_adjudication": "NOT_STARTED \u2014 blocked by context limit, not by any technical reason"
   },
+  "parallel_campaigns": {
+    "campaign_a_research_admission": {
+      "documents": [
+        "docs/CAMPAIGN-A/01-RESEARCH-ADMISSION.md",
+        "docs/CAMPAIGN-A/sources.json"
+      ],
+      "state": "admission recorded; primary paper PDF text BLOCKED (no-extractable-text); Lean/nanoda replay NOT_RUN; independent review NOT_RUN; standards checks mostly VERIFIED, ISO/IEC 18033-2 Amd 2 BLOCKED (cloudflare-403); no numeric security data"
+    },
+    "campaign_b_assumption_graph": {
+      "documents": [
+        "docs/CAMPAIGN-B/assumptions.json",
+        "docs/CAMPAIGN-B/ASSUMPTION-GRAPH.md",
+        "docs/CAMPAIGN-B/validate.py",
+        "docs/CAMPAIGN-B/impact.py"
+      ],
+      "state": "first increment validated (13 assumptions / 16 edges / 18 mechanisms / 24 properties / 8 obligations, 0 violations); impact MODULE_LWE reports 12 SLH-DSA mechanisms unaffected; negative control fires; all obligations OPEN or UNVERIFIED; no mechanism graduated"
+    }
+  },
   "completed_claims": [
     "FRC-5 inventory re-derived and candidate-bound to libcrypto 2ec587d7: 99 sites, 0 DISCHARGED, 36 EXCLUDED, 63 BLOCKED; object 26 = 13 direct + 2 register-reaching-def + 11 rip-relative-memory-slot. Object sites bound to the frozen DSO; source sites bound to frozen commit d6b0c395. Evidence: evidence/frc5/CALL-SITES-2ec587d7.json, evidence/frc5/CANDIDATE-2ec587d7-INVENTORY.md.",
     "OpenSSH-reachable FRC-5 mechanism groups adjudicated at 2ec587d7: P256-MONT-REDUCE (13), P256-WIDE-MUL (2), GENERIC-MONT-MUL (5), GENERIC-MONT-LADDER (4), GENERIC-MODEXP-STAGED (2) are BLOCKED_TECHNICAL on FRC-1/FRC-2/FRC-4 PARTIAL and FRC-6 ABSENT; BN-CTX (0) and ECDSA-SIG-ASN1 (0) are EXCLUDED as empty sets. Discharged remains 0 of 99. Evidence: evidence/frc5/candidate-2ec587d7.json.",
@@ -44,7 +62,9 @@
     "ASN1_ITEM dispatch family adjudicated (2026-12-01, bounded unit): the 11 sites the non-kernel inventory labelled ASN1_ITEM.funcs are all ASN1_TEMPLATE.item (ASN1_ITEM_EXP) accessor calls (call_item_exp, src/asn1/utl.rs:89), confirmed by disassembly of libssl adc238f3 / libcrypto 2ec587d7. No defect: a caller-built ASN1_ITEM is reachable only through the unsafe extern C ASN1_item_* entry points; the authority calls the same accessor unconditionally (ASN1_ITEM_ptr, e.g. tasn_new.c:208, tasn_enc.c:304); and the crate guards every funcs member and rejects a NULL required asn1_ex_d2i/asn1_ex_i2d (d2i.rs:1713-1749, i2d.rs:310-322) where the authority has UB. Court evidence/frc5/tools/asn1_item_court.c (+ run_asn1_item_court.sh): a caller-built SEQUENCE gives byte-identical DER, roundtrip and print on candidate and authority; the all-NULL EXTERN control returns an error on the candidate and SIGSEGV (139) on the authority. 11/11 EXTERNAL_ABI_CONTRACT_SATISFIED, hidden=0, no source change. Evidence: evidence/frc5/NON-KERNEL-INVENTORY-libssl-adc238f3.md 7.2.",
     "OpenSSH authority differential and cross-implementation crypto (2026-12-01, bounded unit): the same pinned OpenSSH 10.5p1 built against the authority prefix (libcrypto 611e511d / build-id 5b4871ce) in a separate work dir; both arms' executables hashed and ldd-confirmed to their own libcrypto. Court differential: 31 pass / 0 fail per arm, normalized diff is one hunk (the library path; environmental). Cross-implementation: ECDSA P-256/384/521 sign+verify across arms in both directions with a foreign-key negative control; SPKI DER byte-identical from fixed private values; ECDH P-256/384/521 and DH group14 shared secrets identical in all 8 arm combinations; different-peer negative control fires; 28 pass / 0 fail. No divergence, no defect; src/ untouched. This is compatibility + cross-implementation correctness, NOT safety: FRC-5 0/99 and FRC-6 NOT_RUN are unchanged; Wycheproof/ACVP and constant-time remain NOT_RUN. Evidence: evidence/safe-compatible/openssh/DIFFERENTIAL.md, DIFFERENTIAL.json, arms-identity.txt, cross-verify.txt.",
     "EC UNSAFE-FOOTPRINT CLOSED (2026-12-01, bounded unit): ec shipped unsafe_sites 1721 -> 1674 and shipped extern_c_fns 547 -> 545, both exactly at the recorded core-module bound (1674 / 545). The 47-site unsafe excess was re-derived per file and converted by mechanism: the asn1 PACKET read cursor is now a borrowed slice (get_1/get_sub/data/decode_der_length and the DER encode/decode helpers take &BigNum/&mut BigNum and are safe); smpl store_coordinate/store_coordinate_fixed/declassify_coordinate/declassify_coordinate_fixed are exclusive-borrow (&mut BigNum) entry points with the raw adoption removed; mont_field_data and set_group_special_reduction take references; p384/p521/fixed_base admits take a reference or Option<&EcGroup>; ec_method_field_is_plain takes &EcMethod; internal helpers in ecdsa_ossl/lib/mult/asn1/depr take references, and ec_curve_nid2curve and bn_num_bytes are fully safe; EC_ec_pre_comp_dup/_free dropped an unnecessary extern C ABI. No ABI change: everything touched is pub(crate)/private, and exported signatures, repr(C) layouts and SONAMEs are untouched. Library 2676 passed / 0 failed / 56 ignored; clippy -D warnings clean; fmt clean. Phase 18 HOSTILE-BOUNDARY-REGISTER pass and phase 20 RT-CUSTODIAN-RESIDUALS pass; CUSTODIAN-BOUNDARY-REGISTER still fails on RT-RECEIPT-CLOSURE and RT-SUBSTITUTION-WITNESS (FRF-chain / candidate-identity drift, unrelated to ec). hidden obligations: 0.",
-    "Allocator-bridge ownership transitions adjudicated and fixed (2026-12-01, working tree on 28170f76d): the runtime layout witness previously fed the allocator routing, and the three allocator symbols resolved independently, so (a) a late layout rejection, (b) a partially resolvable triple, (c) a concurrent first-use race, and (d) a same-thread reentrant allocation could each release a block through a table that did not allocate it. Reproduced (b) end to end against the pre-fix build (free-only interposer -> invalid free, exit 134) and replaced the per-symbol caches with one all-or-nothing, monotone, layout-independent AllocatorRouting; err_state_ptr is shared only when the triple is SHARED. Evidence/safe-compatible/BRIDGE-OWNERSHIP-TRANSITIONS.md; probes under evidence/safe-compatible/tools/; gate fmt/clippy/2682 tests PASS. Uncommitted; orchestrator to commit."
+    "Allocator-bridge ownership transitions adjudicated and fixed (2026-12-01, working tree on 28170f76d): the runtime layout witness previously fed the allocator routing, and the three allocator symbols resolved independently, so (a) a late layout rejection, (b) a partially resolvable triple, (c) a concurrent first-use race, and (d) a same-thread reentrant allocation could each release a block through a table that did not allocate it. Reproduced (b) end to end against the pre-fix build (free-only interposer -> invalid free, exit 134) and replaced the per-symbol caches with one all-or-nothing, monotone, layout-independent AllocatorRouting; err_state_ptr is shared only when the triple is SHARED. Evidence/safe-compatible/BRIDGE-OWNERSHIP-TRANSITIONS.md; probes under evidence/safe-compatible/tools/; gate fmt/clippy/2682 tests PASS. Uncommitted; orchestrator to commit.",
+    "campaign-a-research-admission: docs/CAMPAIGN-A/01-RESEARCH-ADMISSION.md + sources.json recorded (2026-12-01). Primary paper PDF text BLOCKED (no-extractable-text); Lean/nanoda replay NOT_RUN; independent review NOT_RUN; standards checks mostly VERIFIED, ISO/IEC 18033-2 Amd 2 BLOCKED (cloudflare-403). No numeric security data is asserted.",
+    "campaign-b-assumption-graph-skeleton: docs/CAMPAIGN-B/{assumptions.json, ASSUMPTION-GRAPH.md, validate.py, impact.py} (2026-12-01). Independently re-verified at 13 assumptions / 16 edges / 18 mechanisms / 24 properties / 8 obligations, 0 violations; MODULE_LWE impact leaves 12 SLH-DSA mechanisms unaffected; negative control (dangling evidence_ref + numeric security_level) exits nonzero naming both. Every obligation OPEN or UNVERIFIED; no mechanism graduated."
   ],
   "active_obligation": {
     "id": "CONSUMER-SAFE-COMPATIBLE-OPENSSH-CURL",
@@ -84,7 +104,19 @@
     },
     "candidate_bound": true,
     "hidden_obligations": 0,
-    "new_evidence_identity_obligation": "curl (narrowed 2026-12-01): libssl adc238f3 now has its own FRC-5 (99 sites, 0 discharged) and FRC-6 (33 imports, NO_PATH); the five kernels it embeds are instruction-identical to the 2ec587d7 kernels. The residual identity gap is the NON-kernel crypto the GET executes (AES-256-GCM/GHASH, HKDF-SHA384, ECDHE, RSA-2048 verify, ASN.1/X.509 parse): no FRC-5 inventory, no safety evidence bound to adc238f3"
+    "new_evidence_identity_obligation": "curl (narrowed 2026-12-01): libssl adc238f3 now has its own FRC-5 (99 sites, 0 discharged) and FRC-6 (33 imports, NO_PATH); the five kernels it embeds are instruction-identical to the 2ec587d7 kernels. The residual identity gap is the NON-kernel crypto the GET executes (AES-256-GCM/GHASH, HKDF-SHA384, ECDHE, RSA-2048 verify, ASN.1/X.509 parse): no FRC-5 inventory, no safety evidence bound to adc238f3",
+    "build_window_obligation": {
+      "id": "CAMPAIGN-B-PQ-ASSURANCE-BUILD-WINDOW",
+      "written": "2026-12-01",
+      "statement": "Highest-value obligation that requires a build: close three Campaign-B assurances with independent tests \u2014 MLKEM_IMPLICIT_REJECTION_CT (state OPEN), MLDSA_REJECTION_SAMPLING (state OPEN), SLHDSA_ADDRESS_DOMAIN (state UNVERIFIED). These are the reachability-backed PQ obligations whose spec properties cannot be established without executing code.",
+      "obligations": {
+        "MLKEM_IMPLICIT_REJECTION_CT": "OPEN",
+        "MLDSA_REJECTION_SAMPLING": "OPEN",
+        "SLHDSA_ADDRESS_DOMAIN": "UNVERIFIED"
+      },
+      "graph": "docs/CAMPAIGN-B/assumptions.json",
+      "blocked_by": "A build and test run is required and is NOT admissible now: host available ~9 GiB, swap free 0; AGENTS.md \u00a724.4 cap = min(4g, available-8g) with floor 2g is not met (available-8g = 1g < 2g); measured debug-test peak is 4.0 GiB at a 4 GiB cap (\u00a76.1). Recorded NOT_RUN, never PASS."
+    }
   },
   "frc_decomposition": {
     "document": "evidence/frc/FRC-1-2-4-DECOMPOSITION.md",
@@ -813,7 +845,8 @@
     ],
     "read_only": false,
     "context_budget": "one dispatch; read the prose manifest and the two increment files; do not dump SPLIT-SURFACE.json",
-    "memory_cap": "cap = min(4g, available-8g), floor 2g; all builds/tests in docker/openssl-rs-court.sh with CARGO_BUILD_JOBS=4; abort if available-8g < 2g"
+    "memory_cap": "cap = min(4g, available-8g), floor 2g; all builds/tests in docker/openssl-rs-court.sh with CARGO_BUILD_JOBS=4; abort if available-8g < 2g",
+    "blocked_by": "A build/test run is required to execute the split increments and is NOT admissible now: host available ~9 GiB, swap free 0; \u00a724.4 cap = min(4g, available-8g) with floor 2g is not met (available-8g = 1g < 2g); measured debug-test peak is 4.0 GiB at a 4 GiB cap (\u00a76.1). Status NOT_RUN, not PASS."
   },
   "then": [
     "Split Increment 2: the 27-file core SCC (448 items: 270 ALREADY_EXPORTED, 131 EXPORTABLE, 37 opaque, 10 generic); it is not decomposable by imports",

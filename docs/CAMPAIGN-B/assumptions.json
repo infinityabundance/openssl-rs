@@ -1,0 +1,344 @@
+{
+  "schema_version": "1.0",
+  "generated_utc": "2026-12-01",
+  "description": "Cryptographic assumption dependency graph for the native ML-KEM, ML-DSA and SLH-DSA modules. No numeric security estimates are recorded (see docs/CAMPAIGN-B/ASSUMPTION-GRAPH.md).",
+  "edge_semantics": "An edge from A to B means A depends on B. A weakening of B propagates to A and to every assumption that (transitively) depends on B.",
+  "sources": [
+    {"id": "CA-AARONSON-10405", "campaign_index": 0, "url": "https://scottaaronson.blog/?p=10405", "campaign_status": "FETCHED"},
+    {"id": "CA-README-LATTICES", "campaign_index": 3, "url": "https://github.com/anthropics/formal-math/tree/main/lattices", "campaign_status": "FETCHED"},
+    {"id": "CA-CIRG", "campaign_index": 4, "url": "https://cirg.org/statements/1/", "campaign_status": "FETCHED"},
+    {"id": "CA-PEIKERT-X", "campaign_index": 5, "url": "https://x.com/ChrisPeikert/status/2127543051232907656", "campaign_status": "FETCHED"},
+    {"id": "CA-FIPS203", "campaign_index": 6, "url": "https://csrc.nist.gov/pubs/fips/203/final", "campaign_status": "VERIFIED"},
+    {"id": "CA-FIPS204", "campaign_index": 7, "url": "https://csrc.nist.gov/pubs/fips/204/final", "campaign_status": "VERIFIED"},
+    {"id": "CA-FIPS205", "campaign_index": 8, "url": "https://csrc.nist.gov/pubs/fips/205/final", "campaign_status": "VERIFIED"}
+  ],
+  "assumptions": [
+    {
+      "id": "MODULE_LWE",
+      "kind": "MODULE_LWE",
+      "statement": "Recovering the secret short vector from a Module-LWE sample over the implemented ring is hard for the implemented parameter sets.",
+      "scope": "ML-KEM key generation, encapsulation and decapsulation; ML-DSA key generation, signing and verification.",
+      "health_state": "ASYMPTOTIC_WEAKENING",
+      "evidence_refs": ["CA-CIRG", "CA-README-LATTICES", "CA-PEIKERT-X", "src/ml_kem/arith.rs", "src/ml_kem/mod.rs", "src/ml_dsa/mod.rs"],
+      "non_claims": ["No concrete attack on an implemented parameter set is established by the cited sources.", "The asymptotic result is scoped to growing degree at fixed rank and is not a statement about the implemented fixed-degree sets.", "This node records no bit-security level and no NIST category."]
+    },
+    {
+      "id": "MODULE_SIS",
+      "kind": "MODULE_SIS",
+      "statement": "Finding a short nonzero vector in the Module-SIS lattice associated with ML-DSA is hard for the implemented parameter sets.",
+      "scope": "ML-DSA public-key and commitment binding underlying strong unforgeability.",
+      "health_state": "ASYMPTOTIC_WEAKENING",
+      "evidence_refs": ["CA-CIRG", "CA-README-LATTICES", "src/ml_dsa/ntt.rs", "src/ml_dsa/mod.rs"],
+      "non_claims": ["No concrete attack on an implemented parameter set is established by the cited sources.", "This node records no bit-security level and no NIST category."]
+    },
+    {
+      "id": "HASH_COLLISION",
+      "kind": "HASH_COLLISION",
+      "statement": "The SHA-2 and SHA-3/SHAKE digests used by the three families are collision resistant.",
+      "scope": "Digest binding in ML-KEM, ML-DSA and SLH-DSA.",
+      "health_state": "ESTABLISHED",
+      "evidence_refs": ["CA-FIPS203", "CA-FIPS204", "CA-FIPS205", "src/digest/sha3.rs", "src/ml_dsa/hash.rs", "src/slh_dsa/hash.rs"],
+      "non_claims": ["No collision attack on the implemented digest instantiations is known to this campaign.", "The src/digest implementations were not audited for correctness in this increment."]
+    },
+    {
+      "id": "HASH_PREIMAGE",
+      "kind": "HASH_PREIMAGE",
+      "statement": "The digests used by SLH-DSA are preimage resistant.",
+      "scope": "SLH-DSA WOTS, FORS and hypertree hashing.",
+      "health_state": "ESTABLISHED",
+      "evidence_refs": ["CA-FIPS205", "src/slh_dsa/hash.rs", "src/digest/sha3.rs"],
+      "non_claims": ["Preimage resistance is assumed from the standard construction; it is not proven here.", "No numeric security margin is recorded."]
+    },
+    {
+      "id": "HASH_SECOND_PREIMAGE",
+      "kind": "HASH_SECOND_PREIMAGE",
+      "statement": "The digests used by SLH-DSA are second-preimage resistant.",
+      "scope": "SLH-DSA WOTS, FORS and hypertree hashing.",
+      "health_state": "ESTABLISHED",
+      "evidence_refs": ["CA-FIPS205", "src/slh_dsa/hash.rs"],
+      "non_claims": ["Second-preimage resistance is assumed from the standard construction; it is not proven here.", "No numeric security margin is recorded."]
+    },
+    {
+      "id": "PRF",
+      "kind": "PRF",
+      "statement": "The hash-based pseudorandom functions used for derivation and secret generation behave as PRFs.",
+      "scope": "ML-KEM FO transform, ML-DSA signing, SLH-DSA PRF and PRF_msg.",
+      "health_state": "ESTABLISHED",
+      "evidence_refs": ["CA-FIPS203", "CA-FIPS204", "CA-FIPS205", "src/ml_kem/key.rs", "src/ml_dsa/hash.rs", "src/slh_dsa/hash.rs"],
+      "non_claims": ["PRF behaviour is assumed from the standard construction, not proven here."]
+    },
+    {
+      "id": "ROM",
+      "kind": "ROM",
+      "statement": "The SHA-3/SHAKE and SHA-2 hashes are modelled as random oracles in the ML-DSA and SLH-DSA analyses.",
+      "scope": "ML-DSA and SLH-DSA unforgeability reductions.",
+      "health_state": "ESTABLISHED",
+      "evidence_refs": ["CA-FIPS204", "CA-FIPS205", "src/ml_dsa/hash.rs", "src/slh_dsa/hash.rs"],
+      "non_claims": ["A random-oracle model is a proof technique; it is not a property of the concrete digest."]
+    },
+    {
+      "id": "QROM",
+      "kind": "QROM",
+      "statement": "ML-KEM security is analysed in the quantum random-oracle model for the Fujisaki-Okamoto transform.",
+      "scope": "ML-KEM IND-CCA reduction.",
+      "health_state": "ESTABLISHED",
+      "evidence_refs": ["CA-FIPS203", "src/ml_kem/mod.rs", "src/ml_kem/key.rs"],
+      "non_claims": ["Model choice only; it is not a concrete security statement."]
+    },
+    {
+      "id": "ENTROPY",
+      "kind": "ENTROPY",
+      "statement": "The operating-system randomness used to seed key generation and randomised signing provides sufficient unpredictable entropy.",
+      "scope": "ML-KEM key generation, ML-DSA key generation and signing rnd, SLH-DSA key generation.",
+      "health_state": "UNKNOWN",
+      "evidence_refs": ["src/rand/mod.rs", "src/ml_kem/key.rs", "src/slh_dsa/key.rs", "src/provider/ml_dsa_sig.rs", "src/provider/seed_src.rs"],
+      "non_claims": ["The RNG implementation and its platform entropy sources were not audited in this increment."]
+    },
+    {
+      "id": "IMPL_CONSTANT_TIME",
+      "kind": "IMPLEMENTATION",
+      "statement": "The implementations of secret-dependent comparisons and selections in the three families avoid secret-dependent branching and memory access.",
+      "scope": "ML-KEM decapsulation, ML-DSA signing, SLH-DSA authentication-path handling.",
+      "health_state": "UNKNOWN",
+      "evidence_refs": ["src/runtime/constant_time.rs", "src/ml_kem/key.rs", "src/ml_dsa/sign.rs"],
+      "non_claims": ["Source-level use of constant-time helpers is not a timing proof; no generated-code review or leakage testing was performed.", "No constant-time helper usage was found in the SLH-DSA grep inventory, so this node is UNKNOWN for that family."]
+    },
+    {
+      "id": "MLKEM_INDCCA_REDUCTION",
+      "kind": "SECURITY_REDUCTION",
+      "statement": "ML-KEM is IND-CCA secure if Module-LWE is hard and the FO transform's PRF and quantum-oracle assumptions hold.",
+      "scope": "ML-KEM-512, ML-KEM-768 and ML-KEM-1024.",
+      "health_state": "ESTABLISHED",
+      "evidence_refs": ["CA-FIPS203", "src/ml_kem/mod.rs", "src/ml_kem/key.rs"],
+      "non_claims": ["The reduction is not re-verified in this campaign.", "The reduction_ref of the corresponding properties is UNVERIFIED."]
+    },
+    {
+      "id": "MLDSA_EUFCMA_REDUCTION",
+      "kind": "SECURITY_REDUCTION",
+      "statement": "ML-DSA is EUF-CMA secure if Module-SIS and Module-LWE are hard and the hash and PRF assumptions hold.",
+      "scope": "ML-DSA-44, ML-DSA-65 and ML-DSA-87.",
+      "health_state": "ESTABLISHED",
+      "evidence_refs": ["CA-FIPS204", "src/ml_dsa/sign.rs", "src/ml_dsa/mod.rs", "src/ml_dsa/sample.rs"],
+      "non_claims": ["The reduction is not re-verified in this campaign.", "The reduction_ref of the corresponding properties is UNVERIFIED."]
+    },
+    {
+      "id": "SLHDSA_EUFCMA_REDUCTION",
+      "kind": "SECURITY_REDUCTION",
+      "statement": "SLH-DSA is EUF-CMA secure if the underlying preimage, second-preimage and PRF assumptions hold.",
+      "scope": "All twelve SLH-DSA parameter sets implemented in src/slh_dsa.",
+      "health_state": "ESTABLISHED",
+      "evidence_refs": ["CA-FIPS205", "src/slh_dsa/dsa.rs", "src/slh_dsa/hash.rs", "src/slh_dsa/params.rs"],
+      "non_claims": ["The reduction is not re-verified in this campaign.", "The reduction_ref of the corresponding properties is UNVERIFIED."]
+    }
+  ],
+  "edges": [
+    {"from": "MLKEM_INDCCA_REDUCTION", "to": "MODULE_LWE", "relation": "REDUCES_TO"},
+    {"from": "MLKEM_INDCCA_REDUCTION", "to": "PRF", "relation": "REDUCES_TO"},
+    {"from": "MLKEM_INDCCA_REDUCTION", "to": "QROM", "relation": "ASSUMED_IN_MODEL"},
+    {"from": "MLKEM_INDCCA_REDUCTION", "to": "ENTROPY", "relation": "REQUIRES"},
+    {"from": "MLDSA_EUFCMA_REDUCTION", "to": "MODULE_SIS", "relation": "REDUCES_TO"},
+    {"from": "MLDSA_EUFCMA_REDUCTION", "to": "MODULE_LWE", "relation": "REDUCES_TO"},
+    {"from": "MLDSA_EUFCMA_REDUCTION", "to": "ROM", "relation": "ASSUMED_IN_MODEL"},
+    {"from": "MLDSA_EUFCMA_REDUCTION", "to": "PRF", "relation": "REQUIRES"},
+    {"from": "MLDSA_EUFCMA_REDUCTION", "to": "ENTROPY", "relation": "REQUIRES"},
+    {"from": "SLHDSA_EUFCMA_REDUCTION", "to": "HASH_PREIMAGE", "relation": "REDUCES_TO"},
+    {"from": "SLHDSA_EUFCMA_REDUCTION", "to": "HASH_SECOND_PREIMAGE", "relation": "REDUCES_TO"},
+    {"from": "SLHDSA_EUFCMA_REDUCTION", "to": "PRF", "relation": "REQUIRES"},
+    {"from": "SLHDSA_EUFCMA_REDUCTION", "to": "ROM", "relation": "ASSUMED_IN_MODEL"},
+    {"from": "SLHDSA_EUFCMA_REDUCTION", "to": "ENTROPY", "relation": "REQUIRES"},
+    {"from": "ROM", "to": "HASH_COLLISION", "relation": "REQUIRES"},
+    {"from": "QROM", "to": "HASH_COLLISION", "relation": "REQUIRES"}
+  ],
+  "mechanisms": [
+    {
+      "id": "MLKEM_512", "family": "ML-KEM", "parameter_set": "ML-KEM-512", "standard_ref": "CA-FIPS203",
+      "evidence_refs": ["src/ml_kem/mod.rs", "src/provider/ml_kem_kem.rs", "src/provider/ml_kem_kmgmt.rs"],
+      "properties": [
+        {"name": "IND_CCA_CONFIDENTIALITY", "assumptions": ["MLKEM_INDCCA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
+        {"name": "SIDE_CHANNEL_RESISTANCE", "assumptions": ["IMPL_CONSTANT_TIME"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
+      ]
+    },
+    {
+      "id": "MLKEM_768", "family": "ML-KEM", "parameter_set": "ML-KEM-768", "standard_ref": "CA-FIPS203",
+      "evidence_refs": ["src/ml_kem/mod.rs", "src/provider/ml_kem_kem.rs", "src/provider/ml_kem_kmgmt.rs"],
+      "properties": [
+        {"name": "IND_CCA_CONFIDENTIALITY", "assumptions": ["MLKEM_INDCCA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
+        {"name": "SIDE_CHANNEL_RESISTANCE", "assumptions": ["IMPL_CONSTANT_TIME"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
+      ]
+    },
+    {
+      "id": "MLKEM_1024", "family": "ML-KEM", "parameter_set": "ML-KEM-1024", "standard_ref": "CA-FIPS203",
+      "evidence_refs": ["src/ml_kem/mod.rs", "src/provider/ml_kem_kem.rs", "src/provider/ml_kem_kmgmt.rs"],
+      "properties": [
+        {"name": "IND_CCA_CONFIDENTIALITY", "assumptions": ["MLKEM_INDCCA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
+        {"name": "SIDE_CHANNEL_RESISTANCE", "assumptions": ["IMPL_CONSTANT_TIME"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
+      ]
+    },
+    {
+      "id": "MLDSA_44", "family": "ML-DSA", "parameter_set": "ML-DSA-44", "standard_ref": "CA-FIPS204",
+      "evidence_refs": ["src/ml_dsa/mod.rs", "src/ml_dsa/sign.rs", "src/provider/ml_dsa_sig.rs", "src/provider/ml_dsa_kmgmt.rs"],
+      "properties": [
+        {"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["MLDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
+        {"name": "SIDE_CHANNEL_RESISTANCE", "assumptions": ["IMPL_CONSTANT_TIME"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
+      ]
+    },
+    {
+      "id": "MLDSA_65", "family": "ML-DSA", "parameter_set": "ML-DSA-65", "standard_ref": "CA-FIPS204",
+      "evidence_refs": ["src/ml_dsa/mod.rs", "src/ml_dsa/sign.rs", "src/provider/ml_dsa_sig.rs", "src/provider/ml_dsa_kmgmt.rs"],
+      "properties": [
+        {"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["MLDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
+        {"name": "SIDE_CHANNEL_RESISTANCE", "assumptions": ["IMPL_CONSTANT_TIME"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
+      ]
+    },
+    {
+      "id": "MLDSA_87", "family": "ML-DSA", "parameter_set": "ML-DSA-87", "standard_ref": "CA-FIPS204",
+      "evidence_refs": ["src/ml_dsa/mod.rs", "src/ml_dsa/sign.rs", "src/provider/ml_dsa_sig.rs", "src/provider/ml_dsa_kmgmt.rs"],
+      "properties": [
+        {"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["MLDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
+        {"name": "SIDE_CHANNEL_RESISTANCE", "assumptions": ["IMPL_CONSTANT_TIME"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
+      ]
+    },
+    {
+      "id": "SLHDSA_SHA2_128S", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHA2-128s", "standard_ref": "CA-FIPS205",
+      "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
+      "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
+    },
+    {
+      "id": "SLHDSA_SHA2_128F", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHA2-128f", "standard_ref": "CA-FIPS205",
+      "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
+      "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
+    },
+    {
+      "id": "SLHDSA_SHA2_192S", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHA2-192s", "standard_ref": "CA-FIPS205",
+      "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
+      "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
+    },
+    {
+      "id": "SLHDSA_SHA2_192F", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHA2-192f", "standard_ref": "CA-FIPS205",
+      "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
+      "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
+    },
+    {
+      "id": "SLHDSA_SHA2_256S", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHA2-256s", "standard_ref": "CA-FIPS205",
+      "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
+      "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
+    },
+    {
+      "id": "SLHDSA_SHA2_256F", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHA2-256f", "standard_ref": "CA-FIPS205",
+      "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
+      "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
+    },
+    {
+      "id": "SLHDSA_SHAKE_128S", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHAKE-128s", "standard_ref": "CA-FIPS205",
+      "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
+      "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
+    },
+    {
+      "id": "SLHDSA_SHAKE_128F", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHAKE-128f", "standard_ref": "CA-FIPS205",
+      "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
+      "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
+    },
+    {
+      "id": "SLHDSA_SHAKE_192S", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHAKE-192s", "standard_ref": "CA-FIPS205",
+      "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
+      "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
+    },
+    {
+      "id": "SLHDSA_SHAKE_192F", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHAKE-192f", "standard_ref": "CA-FIPS205",
+      "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
+      "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
+    },
+    {
+      "id": "SLHDSA_SHAKE_256S", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHAKE-256s", "standard_ref": "CA-FIPS205",
+      "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
+      "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
+    },
+    {
+      "id": "SLHDSA_SHAKE_256F", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHAKE-256f", "standard_ref": "CA-FIPS205",
+      "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
+      "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
+    }
+  ],
+  "obligations": [
+    {
+      "id": "NTT_CORRECTNESS",
+      "mechanisms": ["MLKEM_512", "MLKEM_768", "MLKEM_1024", "MLDSA_44", "MLDSA_65", "MLDSA_87"],
+      "state": "UNVERIFIED",
+      "evidence_refs": ["src/ml_kem/arith.rs", "src/ml_kem/tables.rs", "src/ml_dsa/ntt.rs", "src/ml_dsa/tables.rs"]
+    },
+    {
+      "id": "MLKEM_IMPLICIT_REJECTION_CT",
+      "mechanisms": ["MLKEM_512", "MLKEM_768", "MLKEM_1024"],
+      "state": "OPEN",
+      "evidence_refs": ["src/ml_kem/key.rs", "src/ml_kem/tests.rs", "src/runtime/constant_time.rs"]
+    },
+    {
+      "id": "MLDSA_REJECTION_SAMPLING",
+      "mechanisms": ["MLDSA_44", "MLDSA_65", "MLDSA_87"],
+      "state": "OPEN",
+      "evidence_refs": ["src/ml_dsa/sample.rs", "src/ml_dsa/sign.rs", "src/ml_dsa/poly.rs"]
+    },
+    {
+      "id": "MLDSA_RANDOMIZED_SIGNING",
+      "mechanisms": ["MLDSA_44", "MLDSA_65", "MLDSA_87"],
+      "state": "OPEN",
+      "evidence_refs": ["src/ml_dsa/sign.rs", "src/provider/ml_dsa_sig.rs"]
+    },
+    {
+      "id": "SLHDSA_ADDRESS_DOMAIN",
+      "mechanisms": ["SLHDSA_SHA2_128S", "SLHDSA_SHA2_128F", "SLHDSA_SHA2_192S", "SLHDSA_SHA2_192F", "SLHDSA_SHA2_256S", "SLHDSA_SHA2_256F", "SLHDSA_SHAKE_128S", "SLHDSA_SHAKE_128F", "SLHDSA_SHAKE_192S", "SLHDSA_SHAKE_192F", "SLHDSA_SHAKE_256S", "SLHDSA_SHAKE_256F"],
+      "state": "UNVERIFIED",
+      "evidence_refs": ["src/slh_dsa/adrs.rs", "src/slh_dsa/wots.rs", "src/slh_dsa/fors.rs", "src/slh_dsa/hypertree.rs", "src/slh_dsa/xmss.rs"]
+    },
+    {
+      "id": "SLHDSA_HASH_DISPATCH",
+      "mechanisms": ["SLHDSA_SHA2_128S", "SLHDSA_SHA2_128F", "SLHDSA_SHA2_192S", "SLHDSA_SHA2_192F", "SLHDSA_SHA2_256S", "SLHDSA_SHA2_256F", "SLHDSA_SHAKE_128S", "SLHDSA_SHAKE_128F", "SLHDSA_SHAKE_192S", "SLHDSA_SHAKE_192F", "SLHDSA_SHAKE_256S", "SLHDSA_SHAKE_256F"],
+      "state": "UNVERIFIED",
+      "evidence_refs": ["src/slh_dsa/hash.rs", "src/slh_dsa/hash_ctx.rs", "src/slh_dsa/params.rs"]
+    },
+    {
+      "id": "HASH_PRIMITIVE_BINDING",
+      "mechanisms": ["MLKEM_512", "MLKEM_768", "MLKEM_1024", "MLDSA_44", "MLDSA_65", "MLDSA_87", "SLHDSA_SHA2_128S", "SLHDSA_SHA2_128F", "SLHDSA_SHA2_192S", "SLHDSA_SHA2_192F", "SLHDSA_SHA2_256S", "SLHDSA_SHA2_256F", "SLHDSA_SHAKE_128S", "SLHDSA_SHAKE_128F", "SLHDSA_SHAKE_192S", "SLHDSA_SHAKE_192F", "SLHDSA_SHAKE_256S", "SLHDSA_SHAKE_256F"],
+      "state": "UNVERIFIED",
+      "evidence_refs": ["src/digest/sha3.rs", "src/ml_kem/key.rs", "src/ml_dsa/hash.rs", "src/slh_dsa/hash.rs"]
+    },
+    {
+      "id": "ENTROPY_SOURCE_AUDIT",
+      "mechanisms": ["MLKEM_512", "MLKEM_768", "MLKEM_1024", "MLDSA_44", "MLDSA_65", "MLDSA_87", "SLHDSA_SHA2_128S", "SLHDSA_SHA2_128F", "SLHDSA_SHA2_192S", "SLHDSA_SHA2_192F", "SLHDSA_SHA2_256S", "SLHDSA_SHA2_256F", "SLHDSA_SHAKE_128S", "SLHDSA_SHAKE_128F", "SLHDSA_SHAKE_192S", "SLHDSA_SHAKE_192F", "SLHDSA_SHAKE_256S", "SLHDSA_SHAKE_256F"],
+      "state": "UNVERIFIED",
+      "evidence_refs": ["src/rand/mod.rs", "src/ml_kem/key.rs", "src/slh_dsa/key.rs", "src/provider/ml_dsa_sig.rs", "src/provider/seed_src.rs"]
+    }
+  ],
+  "consumers": [
+    {
+      "id": "OPENSSH",
+      "families_exposed": [],
+      "evidence_refs": ["docs/PHASE-17-DOWNSTREAM-SEAL.md"],
+      "non_claims": ["Named as a downstream consumer family in the downstream seal; no ML-KEM/ML-DSA/SLH-DSA negotiation for it was observed in the inspected atlas rows."]
+    },
+    {
+      "id": "CURL",
+      "families_exposed": [],
+      "evidence_refs": ["docs/PHASE-17-DOWNSTREAM-SEAL.md"],
+      "non_claims": ["Named as a downstream consumer family in the downstream seal; no PQC negotiation for it was observed in the inspected atlas rows."]
+    },
+    {
+      "id": "NGINX",
+      "families_exposed": ["ML-KEM"],
+      "evidence_refs": ["docs/PHASE-17-DOWNSTREAM-SEAL.md", "forensics/downstream/runtime-functional-atlas.json"],
+      "non_claims": ["The atlas records a negotiated X25519MLKEM768 group for an nginx TLS workload; that is hybrid ML-KEM exposure, not a standalone ML-KEM key-establishment claim.", "No ML-DSA or SLH-DSA exposure was observed."]
+    },
+    {
+      "id": "HAPROXY",
+      "families_exposed": ["ML-KEM"],
+      "evidence_refs": ["docs/PHASE-17-DOWNSTREAM-SEAL.md", "forensics/downstream/runtime-functional-atlas.json"],
+      "non_claims": ["The atlas records a negotiated X25519MLKEM768 group for a haproxy TLS workload; hybrid exposure only.", "No ML-DSA or SLH-DSA exposure was observed."]
+    },
+    {
+      "id": "REDIS",
+      "families_exposed": ["ML-KEM"],
+      "evidence_refs": ["docs/SEAL-CENSUS.md", "forensics/downstream/runtime-functional-atlas.json"],
+      "non_claims": ["The atlas records a negotiated X25519MLKEM768 group for a redis TLS workload; hybrid exposure only.", "No ML-DSA or SLH-DSA exposure was observed."]
+    }
+  ]
+}
