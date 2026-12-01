@@ -1,0 +1,7 @@
+test_utf8: 
+regress/unittests/utf8/tests.c:63 test #1 "utf8_setlocale"
+ASSERT_PTR_NE(loc, NULL) failed:
+         loc = (nil)
+        NULL = (nil)
+timeout: the monitored command dumped core
+Aborted

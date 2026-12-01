@@ -1,7 +1,7 @@
 {
   "schema": "openssl-rs/checkpoint/v4",
-  "written": "2026-12-01T17:05:00Z",
-  "written_because": "verification subagent ran the OpenSSH authority-linked differential and the cross-implementation ECDSA/ECDH/DH witnesses at libcrypto 2ec587d7. Same pinned OpenSSH 10.5p1 tarball built against the authority prefix (libcrypto 611e511d, 19 s, 1.06 GB sampled peak at a 4 GiB cap, oom_kill 0). Court differential: 31 pass / 0 fail on each arm, one normalized hunk (the library path, environmental). Crypto: ECDSA P-256/384/521 verify across arms in both directions with negative controls; SPKI DER byte-identical from fixed scalars; ECDH P-256/384/521 and DH group14 shared secrets identical in all 8 arm combinations; 28 pass / 0 fail. No divergence, no defect, src/ untouched. This is compatibility + cross-implementation evidence, not safety: FRC-5 0/99 and FRC-6 NOT_RUN remain. Evidence: evidence/safe-compatible/openssh/DIFFERENTIAL.md, DIFFERENTIAL.json, evidence/safe-compatible/GAP-openssh.md.",
+  "written": "2026-12-01T18:40:00Z",
+  "written_because": "verification subagent ran two OpenSSH evidence units at libcrypto 2ec587d7: the OpenSSH 10.5p1 regress unit suite on both arms (13 binaries each; 12 pass / 1 fail each; 868 tests ok each; 0 differing outcomes; utf8 aborts at utf8_setlocale on both arms because the image has no en_US.UTF-8 locale and no en_US locale source — shared environmental, not a candidate defect) and Project Wycheproof testvectors_v1 at commit c0cfeee0 (4,105 distinct vectors, ECDH run through EVP_PKEY_derive and ECDH_compute_key: 6,680 case-runs, 5,288 scored pass, 16 fail-against-expected all shared with the authority, 1,376 acceptable reported not passed, 0 skipped). The only arm divergence is Wycheproof-acceptable compressed-point vectors (authority accepts, candidate rejects), unreachable through OpenSSH's uncompressed-only get_ec. ACVP and finite-field-DH vectors remain NOT_RUN. Evidence only: OpenSSH SAFE_COMPATIBLE stays NOT_MET. src/ untouched.",
   "source_commit": "be468c022",
   "source_commit_note": "staging; FRC decomposition identity 03a7bc3dc; FRC-5 candidate source d6b0c395",
   "campaign": "A \u2014 current-candidate recovery",
@@ -313,7 +313,7 @@
     "FRC-10 semantic links L2/L5/L6/L11.",
     "silicon cache behaviour; native placement; load attribution G5.",
     "non-P-256 variable-length BIGNUM arithmetic; external-host reproduction; consumer graduation.",
-    "SAFE_COMPATIBLE OpenSSH: NOT MET \u2014 FRC-5 0/99 applicable sites, FRC-6 closure NOT_RUN at 2ec587d7. The authority-linked differential and the cross-implementation ECDSA/ECDH/DH witnesses are now RUN (2026-12-01; evidence/safe-compatible/openssh/DIFFERENTIAL.md): no divergence and no defect, but they are compatibility/correctness evidence, not safety. Wycheproof/ACVP vectors, constant-time instrumentation and the regress-unit suite remain NOT_RUN; see evidence/safe-compatible/GAP-openssh.md.",
+    "SAFE_COMPATIBLE OpenSSH: NOT MET — FRC-5 0/99 applicable sites, FRC-6 closure NOT_RUN at 2ec587d7. The authority-linked differential, the cross-implementation ECDSA/ECDH/DH witnesses, the regress-unit suite and Wycheproof ECDSA/ECDH vectors are now RUN (2026-12-01; evidence/safe-compatible/openssh/DIFFERENTIAL.md, REGRESS-UNITTESTS.md, WYCHEPROOF.md): no candidate defect; the 16 Wycheproof fail-against-expected vectors are shared with the authority and the compressed-point arm divergence is outside OpenSSH's reachable path. ACVP, finite-field-DH vectors and constant-time instrumentation remain NOT_RUN; see evidence/safe-compatible/GAP-openssh.md.",
     "SAFE_COMPATIBLE curl: NOT MET (narrowed 2026-12-01) \u2014 libssl adc238f3 is now an evidence subject: FRC-5 bound to it (99 sites, 0 discharged; all 26 object sites instruction-identical to the 2ec587d7 kernels) and FRC-6 with curl's 33 libssl imports (all NO_PATH, EXECUTED ABSENT). The five kernels are the same code in both DSOs, but the non-kernel crypto the GET runs (AES-256-GCM/GHASH, HKDF-SHA384, ECDHE, RSA-2048 verify, ASN.1/X.509 parse) has no FRC-5 inventory and no safety evidence bound to adc238f3, and FRC-1/2/4 remain PARTIAL. See evidence/frc5/CANDIDATE-libssl-adc238f3.md and evidence/safe-compatible/GAP-curl.md.",
     "STOP (memory-safety / instrument): LIBSSL-EMBEDDED-COPY \u2014 the distribution shell whole-archives the crate into both DSOs, so libssl carries a private crypto copy. Measured consumer-visible through the public C API: a CRYPTO_set_mem_functions hook does not see libssl's allocations (ctx_new 48 vs authority 332, ssl_new 0 vs 16) and an X509 parsed inside libssl is freed through libcrypto's hooked table (36/36 foreign frees vs 0) \u2014 benign with a malloc-wrapping hook, UB with jemalloc/pool/CRYPTO_dbg, and blind to the project's allocation-failure shim; also OPENSSL_init_ssl returns 1 and SSL_CTX_new succeeds after OPENSSL_cleanup, where the authority returns 0/NULL. Stock curl does not call the setter or re-init, so curl's functional path is unchanged and error text is identical; the defect is latent for curl, consumer-visible for the public API. Evidence: evidence/safe-compatible/LIBSSL-EMBEDDED-COPY.md, tools/libssl-copy-probe-output.txt.",
     "incidental (separate from the embedded copy, measured): SSL_CTX_set_cipher_list returns 0 without raising on a non-matching list (ssl_lib.rs:11287), where the authority raises 0xa0000b9 'no cipher match'; consumer-visible via curl --ciphers. Track and fix separately; do not fold into the libssl-copy verdict."
@@ -354,6 +354,80 @@
       "release_state.py makes test-baseline.json witness-dependent, so re-measure at S or get RS_TREE_EQUIVALENCE_UNPROVEN",
       "gen_frf_courts.py --check already fails: 143 manifests pin 0.0.47"
     ]
+  },
+  "openssh_regress_and_vectors": {
+    "written": "2026-12-01",
+    "unit": "openssh-regress-unittests-and-wycheproof-vectors",
+    "axes": {
+      "compatibility": "RUN — OpenSSH unit suite, both arms",
+      "cryptography": "PARTIAL — Wycheproof ECDSA/ECDH RUN; ACVP, finite-field-DH vectors and constant-time NOT_RUN",
+      "safety": "NOT_RUN — not attempted by this unit"
+    },
+    "candidate": {
+      "libcrypto_sha256": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
+      "libcrypto_build_id": "9ec9249d7f40ba2a7e6491cc8489e16964759aa0"
+    },
+    "authority": {
+      "libcrypto_sha256": "611e511db4273c4b6b522031fd171efce71b80661bb8310c2a21dfd18ec0efd2",
+      "libcrypto_build_id": "5b4871ce9d78edeafc96f143d7d6697d943ad804"
+    },
+    "regress_unittests": {
+      "receipt": "evidence/safe-compatible/openssh/REGRESS-UNITTESTS.md",
+      "json": "evidence/safe-compatible/openssh/REGRESS-UNITTESTS.json",
+      "driver": "evidence/safe-compatible/openssh/regress/run-unittests.sh",
+      "units_run": 13,
+      "candidate_pass": 12,
+      "candidate_fail": 1,
+      "authority_pass": 12,
+      "authority_fail": 1,
+      "tests_ok_each_arm": 868,
+      "differing_outcomes": 0,
+      "excluded": [],
+      "shared_failure": "utf8 aborts at test #1 utf8_setlocale on both arms; image has only C/C.utf8/POSIX and no en_US locale source — environmental"
+    },
+    "wycheproof": {
+      "receipt": "evidence/safe-compatible/openssh/WYCHEPROOF.md",
+      "json": "evidence/safe-compatible/openssh/WYCHEPROOF.json",
+      "instrument": "evidence/safe-compatible/openssh/wycheproof/",
+      "corpus": "C2SP/wycheproof testvectors_v1",
+      "corpus_commit": "c0cfeee0654850a5f407628a00381e6e685227cd",
+      "distinct_vectors": 4105,
+      "ecdh_operations": 2,
+      "case_runs": 6680,
+      "pass": 5288,
+      "fail_vs_expected": 16,
+      "acceptable_not_scored": 1376,
+      "skipped": 0,
+      "failures_all_shared_with_authority": true,
+      "cross_arm_differences": 6,
+      "cross_arm_difference_class": "compressed-point vectors (result acceptable): authority accepts, candidate rejects; unreachable via OpenSSH get_ec, which handles uncompressed points only",
+      "acvp": "NOT_RUN — no local ECDSA-sig-ver/KAS vector set",
+      "finite_field_dh": "NOT_RUN — Wycheproof has no modular-exponentiation DH corpus"
+    },
+    "memory_gate": {
+      "available_gib": 13,
+      "cap_bytes": 4294967296,
+      "host_reserve_gib": 9,
+      "floor_met": true,
+      "wycheproof_sampled_peak_bytes": 356098048,
+      "unittests_build_sampled_peak_bytes": {
+        "candidate": 166096896,
+        "authority": 321449984
+      }
+    },
+    "obligations": {
+      "discharged": "none — evidence only",
+      "retained": [
+        "ACVP ECDSA/KAS vectors",
+        "finite-field-DH standards corpus",
+        "constant-time instruments (row 13c)",
+        "FRC-5 0/99",
+        "FRC-6 NOT_RUN"
+      ],
+      "newly_introduced": "none in memory safety",
+      "hidden": 0
+    },
+    "verdict": "OpenSSH SAFE_COMPATIBLE remains NOT_MET (rows #9, #10, #13c)"
   },
   "prior_next_task": {
     "title": "Decide the caller-supplied nonce obligation, then finish 0.0.54",

@@ -23,7 +23,7 @@ Identity: libcrypto `2ec587d7…` (build-id `9ec9249d…`) / libssl `adc238f3…
 | 2 | Link resolves to the frozen pair | **MET** | `openssh/linked-identity.txt` (libcrypto → prefix, no libssl) | — |
 | 3 | Runs and reports the candidate | **MET** | `ssh -V` → OpenSSL 3.6.4 | — |
 | 4 | Functional L7 | **MET** | `openssh/run-witness.txt`: 31 pass, 0 fail | — |
-| 5 | OpenSSH regress unit suite | **NOT_RUN** | not re-run this batch; historical 12 pass / 1 fail (`utf8`, locale-environmental, shared with authority) at this identity (`courts/phase17/downstream/openssh/result.json`) | run `regress_unit.sh` bounded and record the locale failure as environmental |
+| 5 | OpenSSH regress unit suite | **MET** | `openssh/REGRESS-UNITTESTS.md`: 13 unit binaries run on each arm; 12 pass / 1 fail each; **868 tests ok** each; **0 differing outcomes**. `utf8` aborts at test #1 on **both** arms (`setlocale("en_US.UTF-8")`; image has only `C`/`C.utf8`/`POSIX`, `en_US` locale source absent) — shared environmental property, not a candidate defect | — |
 | 6 | Imported-symbol inventory | **MET** | `openssh/imported-crypto-symbols.txt` (union 187; per binary 169/136/169/134/133) | — |
 | 7 | Static reachability with source citations | **MET** | `openssh/static-reachability.md` | — |
 | 8 | Dynamic execution witness (imported ≠ executed) | **MET** | `openssh/dynamic-reachability.md`, `openssh/call-witness/` (`BIND_NOW` ⇒ attributed `LD_PRELOAD` shim, not `LD_DEBUG`) | — |
@@ -32,14 +32,14 @@ Identity: libcrypto `2ec587d7…` (build-id `9ec9249d…`) / libssl `adc238f3…
 | 11 | Unresolved dependencies accounted | **MET (accounted), NOT discharged** | enumerated below; unknown ≠ safe | — (covered by #9/#10) |
 | 12 | Compatibility vs authority on exact implementation | **MET (differential)** | `openssh/DIFFERENTIAL.md` / `.json`: same `probe.sh` on authority-linked and candidate-linked OpenSSH, 31 pass / 0 fail each; normalized diff is one hunk (the library path). 28/28 cross-implementation crypto cells pass | — |
 | 13a | Cross-implementation crypto: ECDSA/ECDH/DH (§8) | **MET** | ECDSA P-256/384/521 sign↔verify both directions; SPKI DER byte-identical from fixed scalars; ECDH P-256/384/521 and DH group14 shared secrets identical in 8/8 arm combinations; negative controls fire (`openssh/DIFFERENTIAL.md` §3) | — |
-| 13b | Standards-vector assurance (Wycheproof/ACVP) at this DSO | **NOT_RUN** | no Wycheproof/ACVP vector run for ECDSA/ECDH/DH at `2ec587d7` | run the applicable vectors at this DSO and record coverage/limits |
+| 13b | Standards-vector assurance (Wycheproof/ACVP) at this DSO | **PARTIAL** | `openssh/WYCHEPROOF.md` (Wycheproof `c0cfeee0`, `testvectors_v1`): ECDSA P-256/384/521 **1,530/1,530 pass**; ECDH P-256/384/521 via `EVP_PKEY_derive` **and** `ECDH_compute_key` **5,288/5,304** scored case-runs pass; **16** differ from expected (all shared — the authority accepts identically); **1,376** `acceptable` reported, not passed; 3 compressed-point arm divergences (expected `acceptable`; unreachable via OpenSSH's uncompressed-only `get_ec`). **ACVP NOT_RUN** (no local ECDSA-sig-ver/KAS vector set); Wycheproof has no finite-field-DH corpus | obtain pinned NIST ACVP ECDSA + KAS-ECDH/DH vectors and a schema adapter, then run them at this DSO |
 | 13c | Constant-time assurance for these consumer ops | **NOT_RUN** | no ctgrind/dudect run; cross-implementation agreement is not a timing result (§8/§11) | run the constant-time instrument named for the operation, on the target arch/compiler/profile, and record it |
 | 14 | Three axes kept separate (§8) | **MET** | this directory separates compatibility/safety/cryptography | — |
 | 15 | Nonce-inverse caller-`kinv` residual | **EXCLUDED_WITH_WITNESS** | imports no `ECDSA_do_sign*/ECDSA_sign*`; traces show no such call | — |
 | 16 | Signature-serialization divergence (item 7.7) | **MET (on path, FIXED deliberate)** | ECDSA sign executes `d2i_ECDSA_SIG` (consumer) + `i2d_ECDSA_SIG` (in-process); sign/verify PASS | record the divergence in the compatibility note (§17) |
 
-Counts: **MET 12**, **NOT MET 1** (#9), **EXCLUDED_WITH_WITNESS 1** (#15),
-**NOT_RUN 4** (#5, #10, #13b, #13c).
+Counts: **MET 13**, **PARTIAL 1** (#13b), **NOT MET 1** (#9),
+**EXCLUDED_WITH_WITNESS 1** (#15), **NOT_RUN 2** (#10, #13c).
 
 ## Obligation intersection (deduplicated mechanism → FRC obligation)
 
@@ -72,6 +72,41 @@ release note asks for (`docs/CHECKPOINT.json` `release_gate_0_0_54.unblock_actio
 
 No divergence and no defect was found. The unit did not touch `src/`.
 
+## Regress-unit and standards vectors (2026-12-01)
+
+`openssh/REGRESS-UNITTESTS.md` (+ `.json`, raw logs under
+`openssh/regress/{candidate,authority}/`):
+
+- the unmodified tree's `regress-unit-binaries` built or confirmed per arm
+  (`make -j4`, rc 0; sampled peaks 166 MB candidate / 321 MB authority at the
+  4 GiB cap); `ssh`/`sshd`/`ssh-keygen` hashes unchanged;
+- 13 binaries run one per process per arm: **12 pass / 1 fail** each, **868
+tests ok** each, **0 differing outcomes**; no test excluded;
+- `utf8` aborts at `utf8_setlocale` on both arms — environmental (no
+  `en_US.UTF-8` locale, and `/usr/share/i18n/locales/en_US` is absent), recorded
+  as a shared property, not a pass and not a candidate defect.
+
+`openssh/WYCHEPROOF.md` (+ `.json`, instrument under `openssh/wycheproof/`):
+
+- Project Wycheproof at commit `c0cfeee0654850a5f407628a00381e6e685227cd`,
+  six vector files pinned by URL and sha256 in the JSON; 4,105 distinct vectors,
+  ECDH run twice (6,680 case-runs), 0 skipped;
+- ECDSA via `EVP_DigestVerify` (the `sshkey.c` path) 1,530/1,530 pass;
+- ECDH via `EVP_PKEY_derive` and via `ECDH_compute_key` (the `kexecdh.c` path):
+  5,288/5,304 scored pass; 16 `invalid` vectors are accepted by **both** arms
+  (shared properties, itemised in the receipt), 1,376 `acceptable` results
+  reported and not scored;
+- the only arm divergence is Wycheproof `acceptable` compressed-point vectors
+  (tcId 2, all three curves, both operations): authority accepts, candidate
+  rejects. OpenSSH's `get_ec()` handles only uncompressed points, so the
+  divergence is outside the consumer's reachable path; it is recorded, not
+  passed;
+- **ACVP was not run**: no ECDSA-sig-ver / KAS vector set is present locally;
+  Wycheproof has no finite-field-DH corpus. The DH group14 path therefore has
+  cross-implementation agreement but no standards-vector result.
+
+Neither instrument is safety evidence; rows #9, #10 and #13c are unchanged.
+
 ## Obligations
 
 - **Discharged:** none newly. This batch produces evidence, not discharge.
@@ -80,9 +115,15 @@ No divergence and no defect was found. The unit did not touch `src/`.
   `SAFETY_DISCHARGED`.
 - **Retained:** FRC-5 (0/99); BN_CTX poison (source-level bounded model); the
   nonce-inverse residual (globally `PROHIBITED_OPEN`, excluded here only for the
-  consumer path). Added retained items: Wycheproof/ACVP vectors and
-  constant-time instruments for ECDSA/ECDH/DH (rows 13b/13c), and the
-  regress-unit suite (row 5).
+  consumer path). Still-open vector/instrument items: **ACVP** ECDSA and
+  KAS-ECDH/DH vectors, a **finite-field-DH** standards corpus, and the
+  **constant-time** instruments for ECDSA/ECDH/DH (rows 13b–13c). The
+  regress-unit suite (row 5) is now run and is no longer retained.
+- **Retained observations (not obligations):** the 16 Wycheproof `invalid`
+  ECDH vectors both arms accept (explicit-parameter keys; shared with the
+  authority), and the compressed-point divergence in an `acceptable` case
+  (unreachable through OpenSSH's uncompressed-only parser). Neither is a
+  candidate defect and neither is a pass.
 - **Newly introduced:** none in memory safety. One **evidence-identity**
   obligation is recorded (not hidden-unsafe): the consumer's executed typed
   P-256 kernels are internal to `libcrypto` and have no per-call-site consumer

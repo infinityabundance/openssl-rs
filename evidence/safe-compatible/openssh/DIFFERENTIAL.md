@@ -13,6 +13,12 @@ Machine-readable twin: [`DIFFERENTIAL.json`](DIFFERENTIAL.json).
 | cryptographic correctness (cross-implementation) | **PARTIAL** — ECDSA/ECDH/DH agreement measured; Wycheproof/ACVP vectors and constant-time instruments **NOT_RUN** |
 | safety (ownership/aliasing/FFI) | **NOT_RUN** — not attempted here; see `GAP-openssh.md` rows 9–11 |
 
+> **Later batch (2026-12-01):** the gaps named below as not run were partly
+> closed by a separate unit — the regress-unit suite (`REGRESS-UNITTESTS.md`,
+> row #5) and Wycheproof ECDSA/ECDH vectors (`WYCHEPROOF.md`, row #13b, which
+> remains PARTIAL because ACVP and finite-field-DH vectors were not obtained).
+> This receipt's own verdict is unchanged.
+
 ## 1. Arms
 
 Both arms are the **same** released OpenSSH 10.5p1 tarball
