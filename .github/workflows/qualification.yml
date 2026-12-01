@@ -405,7 +405,9 @@ jobs:
         run: bash docker/openssl-rs-court.sh exec python3 forensics/tools/authority_build.py --all
 
       - name: Every active stratum's courts, derived from the phase registry
-        run: bash docker/openssl-rs-court.sh exec python3 forensics/tools/run_courts.py
+        # Same command line as `ci.yml`; see the interlock note there. `docker exec`
+        # does not inherit `GITHUB_ACTIONS`, so forward it for `build_phase2.sh`.
+        run: bash docker/openssl-rs-court.sh exec env GITHUB_ACTIONS=true python3 forensics/tools/run_courts.py
 
       - name: Re-derive the prerequisite atlases
         run: |

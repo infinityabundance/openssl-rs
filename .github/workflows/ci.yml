@@ -486,7 +486,13 @@ jobs:
       # `COURTS.json` before regenerating it, then fails if the committed file claimed a
       # result this run does not reproduce. See docs/DECISIONS.md D94.
       - name: Every active stratum's courts, derived from the phase registry
-        run: bash docker/openssl-rs-court.sh exec python3 forensics/tools/run_courts.py
+        # `docker exec` does not inherit the host environment, so the CI marker the
+        # orchestrator interlock relies on (`build_phase2.sh` refuses unless
+        # `GITHUB_ACTIONS=true` is visible; docs/AGENT-INTERLOCK.md) was absent inside
+        # the container. The guard then exited 99, Phase 2 built no shell, and every
+        # later court failed to compile `#include <openssl/...>`. Forward the CI
+        # marker explicitly; a developer host still sets neither and is still refused.
+        run: bash docker/openssl-rs-court.sh exec env GITHUB_ACTIONS=true python3 forensics/tools/run_courts.py
 
       # The prerequisite atlases are the one part of the gate that needs the authority,
       # so they are re-derived here -- after the courts, because the crate's static
