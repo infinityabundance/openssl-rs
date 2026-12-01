@@ -14,9 +14,9 @@ It does **not** clear the obligation.
 | source identity | `staging` = `bb21ec29` (`bb21ec2995b586ebc1664691173c71fea1ae3014`); working tree clean when read |
 | model of record | `evidence/frc3/LEAKAGE-MODEL.md` §2.1–§2.4, §3.8–§3.10, §4, §7, §9 |
 | residual | `evidence/frc3/RESIDUALS-FINAL.md` item 1 (`BLOCKED`) |
-| method | read-only source and evidence review. **No build, no test, no instrument, no solver was run.** Every number below is **derived** from the stated model or **inferred** from the source; none is measured. |
+| method | read-only source and evidence review for §§1–4 and §6.3. **No solver was run.** The address-channel measurement added 2026-11-30 (§5.1) ran a Valgrind Lackey address trace on the release DSO `2ec587d7…`; `EFFECTIVE-ADDRESS.md` is its record. Every number in §§2–4 is **derived** from the stated model or **inferred** from the source, not measured; the §5.1 numbers are measured. |
 | AGENTS.md applied | §7 (graduation), §8 (three axes), §11 (instruments), §12 (secret classification), §17 (divergence), §23 (earned trust), §24.3 (bounded work) |
-| status | **BLOCKED** — a bound with named premises and named gaps, not a clearance |
+| status | **BLOCKED** — a bound with named premises and named gaps, not a clearance. G1 is answered at address-trace level; G2, G3, G4, G5 remain. |
 
 Where a statement is an inference from source rather than a measurement it is
 labelled `[inference]`. Where a number is derived from the event probabilities
@@ -59,7 +59,10 @@ key-recovery result.
    is unaffected by a `2^-58` average. The specific gaps are: realisability at
    any observable channel (§7.9 / G1), the absence of a computational threshold
    for the inverse-range problem (G2), and the absence of a caller population
-   (G3).
+   (G3). **Update 2026-11-30:** G1 is answered for the address trace (§5.1,
+   `EFFECTIVE-ADDRESS.md`) — the limb-count class is present in the emitted
+   addresses and survives to 8-byte granularity, while at 64 bytes it is 0 or 1
+   bit depending on alignment. G2 and G3 are unchanged.
 
 ---
 
@@ -527,16 +530,22 @@ one.
   `c = 1/2/3`;
 - the information-theoretic uniqueness count: `Σ(4 − c_i) ≥ 4`.
 
-**Not bounded here:** the realisability of the address observation at any
-physical channel (G1); the existence of a sub-`2^192` algorithm for the
-inverse-range system, or of a sub-`2^128` one for four 3-limb observations (G2);
-the caller population (G3); the allocation-size channel and the caller's own
-`BN_bin2bn` (G4); the attribution of loads to `kinv` (G5); the shipped release
-artefact (G6).
+**Not bounded here:** the realisability of the address observation at a
+**hardware** channel (G1; the address trace is now measured, §5.1, but no
+silicon cache, attribution or native placement is); the existence of a
+sub-`2^192` algorithm for the inverse-range system, or of a sub-`2^128` one for
+four 3-limb observations (G2); the caller population (G3); the allocation-size
+channel and the caller's own `BN_bin2bn` (G4); the attribution of loads to
+`kinv` (G5); the shipped release artefact (G6).
 
 ---
 
-## 5. Cache-line realisability — a structural bound, not a measurement
+## 5. Cache-line realisability — the structural bound, and its measurement
+
+> **Measured 2026-11-30.** The structural argument below is now confirmed at
+> address-trace level on a release DSO built from `628cd343`; see §5.1 and
+> `EFFECTIVE-ADDRESS.md`. The instrument is Valgrind Lackey (client addresses),
+> not silicon cache, and no load-attribution result exists (G5).
 
 The model's address channel is at **emitted effective address** granularity
 (`LEAKAGE-MODEL.md` §2.2). A cache observer sees **lines**, not offsets. The
@@ -575,6 +584,46 @@ allocator size classes). That is an allocation-channel observation made by the
 caller's own construction, not by `stage_limbs`; it is named as G4 and is not
 folded into this bound.
 
+### 5.1 Measurement (2026-11-30)
+
+One release DSO (`2ec587d7…`, build-id `9ec9249d…`, source `628cd343`), the
+unmodified MRT harness, the same 20-class population, `K = 5`, Valgrind 3.19
+Lackey `--trace-mem=yes`, region located positionally by external entries into
+`ECDSA_do_sign_ex`/`ECDSA_SIG_free` (6 + 6 in every run). The staging copy that
+consumes the caller's `kinv` executes four loads in every class; the measured
+offsets from the magnitude base are:
+
+| `kinv` limbs | offsets | `base mod 64` observed | 64-B lines | relative lines |
+|---|---|---:|---:|---|
+| 4 (`limbs`, `weight`, `digest`, `negctl`, `calib_0`) | (0,8,16,24) | 16 | 1 | {0} |
+| 4 (`nonce_0`, `nonce_1`) | (0,8,16,24) | **48** | 2 | **{0,1}** |
+| 4 (`nonce_2`) | (0,8,16,24) | 0 | 1 | {0} |
+| 1 (`nonce_3`) | **(0,0,0,0)** | 0 | 1 | {0} |
+| 3 (`nonce_4`) | **(0,8,16,0)** | 0 | 1 | {0} |
+
+So: the limb-count class is present in the emitted addresses (the source-level
+theory, confirmed), the 8-byte projection preserves it, and the 64-byte
+projection gives **0 bits** at `base ≡ 0` (1, 3 and 4 limbs share one line) and
+**1 bit** at `base ≡ 48` (three- and four-limb operands straddle, one- and
+two-limb operands do not). Both placements occurred in the same matrix; the
+measured short operands were at `base ≡ 0`, so the observed contrast between
+`nonce_0` and `nonce_3`/`nonce_4` combines the alignment difference with the
+shape difference, and the shape difference alone is the offset table above.
+Three and four limbs are **not** separable at 64 bytes in the measured
+placements. The 16-byte-aligned base assumed in §5 is not a guarantee: the
+crate's `Vec<u64>` has alignment 8 and valgrind returned 8-aligned blocks for
+the `r` staging here, so `a = 40` — the one placement that *would* separate three
+from four limbs — is reachable, though it was not observed for `kinv`. Calibration (P-256 vs P-384) differs;
+the negative control and a repeat run are identical. The raw cache-line sets of
+the region differ across many pairs, but those differences are dominated by
+heap-layout shifts from the caller's pre-region allocation sizes (G4); the only
+subject-internal differing offsets are these four loads.
+
+Not measured: silicon cache behaviour, the native allocator's placement
+distribution, and whether an observer can attribute the operand's line among the
+~103 touched per region (G5). The in-model verdict is unchanged — the
+byte-granular effective address is in §2.2 and prohibited.
+
 ---
 
 ## 6. What would settle it empirically
@@ -586,6 +635,15 @@ would change.
 
 **Question.** At which physical channel, if any, do the four classes differ?
 This is item 7.9's missing half.
+
+**Status 2026-11-30: answered for the address trace** (§5.1,
+`EFFECTIVE-ADDRESS.md`): the emitted effective addresses differ as the limb
+count dictates, the 8-byte projection preserves the class, and the 64-byte
+projection gives 0 or 1 bit by alignment. What remains of this design is the
+hardware part — (b) `perf mem`/hardware cache counters and (c) a byte-granular
+trace on silicon — plus the alignment control at each `base mod 64`, which was
+observed opportunistically here (0, 16, 32, 48 all occurred; a short operand at
+48 did not).
 
 **Design.**
 
@@ -610,9 +668,10 @@ well-defined **negative** result for the common case.
 
 **Cost and feasibility.** One small C/Rust harness, an allocator-grooming
 routine, and one instrumented run; without a rebuild of the library this is a
-few hours of engineering and one bounded command. The byte-granular trace is
-the instrument-limited part: if PT is absent, only the cache-line negative
-result is available, and G1 remains open for the finer channel.
+few hours of engineering and one bounded command. The **address-trace** half was
+done this way on 2026-11-30 (Valgrind Lackey, §5.1); what remains is the
+**hardware** half (a cache counter or `perf mem` measurement, and a silicon
+allocation-placement sweep), which this venue has not run.
 
 **What it changes.** The *magnitude* and the residual-risk decision, not the
 model's prohibition. A negative cache-line result makes the practical co-resident
@@ -687,7 +746,7 @@ verdict.
 
 | id | gap | why it blocks a bound | what closes it |
 |---|---|---|---|
-| **G1** | realisability at a physical channel | the model's channel is byte-granular; cache-line inference (section 5) is at most one bit, often zero, but is **not measured**; a byte-granular trace is unverified in this venue | 6.1; `RESIDUALS-FINAL.md` §7.9 |
+| **G1** | realisability at a physical channel | **answered for the address trace (2026-11-30):** `stage_magnitude` reads offsets (0,8,16,24)/(0,8,16,0)/(0,0,0,0) for 4/3/1 limbs at equal instruction counts; 8-byte granularity keeps the alphabet; 64-byte granularity is 0 or 1 bit by `base mod 64`, both observed. Still open: **hardware** cache measurement, native allocator placement, and attribution (G5) | §6.1; `EFFECTIVE-ADDRESS.md`; `RESIDUALS-FINAL.md` §7.9 |
 | **G2** | no computational threshold for the inverse-range system | the standard HNP result needs an affine constraint on `k`; the actual constraint is on `k⁻¹`; the nearest machinery (Coppersmith / small inverse) is for different shapes; only brute force (`2^{64c}`) and information-theoretic uniqueness (`Σ(4−c_i) ≥ 4`) are established | 6.3 |
 | **G3** | no caller population | U is a premise about the caller's distribution, and the ABI cannot enforce it; §2.4's adversarial-population advantage is 1 | 6.2 |
 | **G4** | the caller's allocation-size channel | the `BIGNUM` magnitude allocation may differ by class; it is the caller's `BN_bin2bn`, not `stage_limbs`, and is not in this bound | a separate allocation-channel analysis and measurement |
@@ -729,13 +788,15 @@ It is not `ACCEPTED` because:
 3. the `2^-64`/`2^-58` figures are above the model's `2^-128` threshold even
    under U, so the model does not admit the observation on probability grounds
    (`LEAKAGE-MODEL.md` §2.7);
-4. the remaining gaps (G1–G3) mean the severity itself is not established.
+4. severity itself is not established: G1 now has an address-trace answer but
+   no hardware or load-attribution result, and G2/G3 are open.
 
 **What would remove the obligation:** Design A fixed-top storage, a fixed-width
 API, or a documented and refused caller obligation (the same three options as
 `RESIDUALS-FINAL.md` item 1). **What would change its severity but not its
-verdict:** the realisability measurement (G1), the caller population (G3), and
-the inverse-range solver study (G2).
+verdict:** the realisability measurement (G1 — done for the address trace in
+§5.1; the hardware and attribution parts remain), the caller population (G3),
+and the inverse-range solver study (G2).
 
 ---
 

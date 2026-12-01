@@ -200,6 +200,10 @@
    "sha256": "0029558ad7ef5e92f3a08e403f5129af883a29dd689f5ff88483abf9d5225e03"
   },
   {
+   "path": "evidence/frc3/EFFECTIVE-ADDRESS.md",
+   "sha256": "be6f079ae4940db50ace03a74536f05cf9247eafc5ad555dd3ca1509c3b7bd60"
+  },
+  {
    "path": "evidence/frc3/FIXED-WIDTH-ENUMERATION.txt",
    "sha256": "3c727841b32c17ed042d004f87c25aaa9ada7ac6df266f120c6f5c4456f3bc37"
   },
@@ -217,7 +221,7 @@
   },
   {
    "path": "evidence/frc3/NONCE-INVERSE-RISK.md",
-   "sha256": "77a755190827d606b47d079c1b500a8b471ffdf6408e24b43d9d8e97b4525c7e"
+   "sha256": "67feba8f4bdcccb5f6fe203002f40638e7e0cfe08420763248723d29481899c3"
   },
   {
    "path": "evidence/frc3/RECEIPT.md",
@@ -229,7 +233,7 @@
   },
   {
    "path": "evidence/frc3/RESIDUALS-FINAL.md",
-   "sha256": "fd56cb1ff72900fcf573b673da7fbdb6030c42ae043d4fbf7ac1b4863fd7470e"
+   "sha256": "1611d21b8b620c5e78e2aa8091e76c2370e60daf32c4e53ece9b49908553662a"
   },
   {
    "path": "evidence/frc3/REVIEW-declass.md",
@@ -2282,6 +2286,174 @@
   {
    "path": "evidence/frc3/dso/build/select",
    "sha256": "b1410875b9668f2398a384d5eaf96779e04e16d1ed0052cab25d612b140f987a"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/logs/build-inputs-release.generated.json",
+   "sha256": "ad9adaa273eacb16f267a2f1e53d9067594d04d129977e7266aed43d2bea271d"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/logs/build.identity",
+   "sha256": "d21758cb448c5a2d80a39ec9df1b11fcac55e842f7303ce96fbc8dd1cdece2d1"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/logs/classes.txt",
+   "sha256": "355a4d8c6356c8178a8179d8b7cbbbeaad402e1df3f09d7ec6e980d9e05a0d05"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/logs/differing-lines.json",
+   "sha256": "a5dbce4a34c5393c472afbd5ebaa56e692573b6114be0bae0fa34220ff632284"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/logs/impl-surface.generated.json",
+   "sha256": "fe42460c25c635f6e5576e92a773e1adf9113317290c62548a029cbd1f756380"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/logs/normalized.json",
+   "sha256": "274619d2bd345dd6a0647df868a0b001161250d9379a9ae11d5da5ea06b1821f"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/logs/operand-table.txt",
+   "sha256": "6aefbf309a519dbc5ce8aec52adb5c40472b7138f4327d30d246e9e83005ee09"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/logs/operand.json",
+   "sha256": "abc9c8e8aa5d12f93b55744d314f944fc37c0af3c226fa642cffd7e78a10caa2"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/logs/pairs.txt",
+   "sha256": "eb19ee8bb6e43b55a919cfd9ef889f804c87d9c7e65b0d71ba5cd48eb206b766"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/logs/per-address-counts.txt",
+   "sha256": "92ff6c844751bf6c91ec9c91e8474bc98cb183be0db65988a9917d0daf6ce204"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/logs/run_index.txt",
+   "sha256": "0bc2f5844da863436d97e93b8c55f15ccda726b04a132b95b4b8e6d6e0ab1af5"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/logs/summary.json",
+   "sha256": "93cb92ea4834165aaa3bf86a4a5c13881d8ab587da84ca25b61f0735d03ba1a8"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/logs/symbolize.txt",
+   "sha256": "54e6fdcb9421e8b88f287605968e57bab09105b016ddda1ea6d1f200d2cb5690"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/scripts/analyze_normalized.py",
+   "sha256": "063bf6b3ae5d439588ccf64b831458edc8d081754c870c96b67310b5ae739895"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/scripts/analyze_region.py",
+   "sha256": "14c349ddfd8f1d62cd3384f0c3b4f71b789a55ff32cccd4cee0fdc3dbc62f463"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/scripts/check_counts.py",
+   "sha256": "69246e2c57607f0dbb22de87fe054b94047c911e7b3ab9ff5424dc48066b5d65"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/scripts/identity.sh",
+   "sha256": "c4d4c719d6ffe5796abe6f869e7ad8eb459df32e0acbec45d0fc16dce14ed441"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/scripts/lackey_region.pl",
+   "sha256": "34363b581992c25e76c25be984e88dc7aff412e3382efac5f08aff8cf9b5ecf8"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/scripts/operand_table.py",
+   "sha256": "bae63684eef411fa06a16aea27c7d82e20c578707c5b3d94faf7679b25028495"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/scripts/run_matrix.sh",
+   "sha256": "56b0c77fd2208ecab597bc52a855c1d1548d844e3014385a72c9036744212950"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/scripts/run_trace.sh",
+   "sha256": "84a294ea9ac7abd4fd6ac5b6a1ab2e08b14e9f1442301d8dd059d2b29a76a63f"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/scripts/symbolize.py",
+   "sha256": "15766abf5882119cce4dc8c2e06293d844ae1582e26438f04ebd4d7ec6d8ad77"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/trace/calib_0.region.gz",
+   "sha256": "025479aaaa22f5e9bde96eba930466b737560fe7a967943d3a0ab1646f8c6a2c"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/trace/calib_1.region.gz",
+   "sha256": "afc81a55a117c6cd3af200660df3069e6ce6a0382a53db02e2bf66db82cfebfe"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/trace/digest_0.region.gz",
+   "sha256": "025479aaaa22f5e9bde96eba930466b737560fe7a967943d3a0ab1646f8c6a2c"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/trace/digest_1.region.gz",
+   "sha256": "025479aaaa22f5e9bde96eba930466b737560fe7a967943d3a0ab1646f8c6a2c"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/trace/digest_2.region.gz",
+   "sha256": "025479aaaa22f5e9bde96eba930466b737560fe7a967943d3a0ab1646f8c6a2c"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/trace/digest_3.region.gz",
+   "sha256": "45d246aa35a72221f621762df5fddf2143c6e6fa65a26d36887f9cbee3bfc4f4"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/trace/limbs_0.region.gz",
+   "sha256": "3aac64ef6bc410ccebf70b9d608040f97fab89e1bfc00026f34d2f945e9c67a2"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/trace/limbs_1.region.gz",
+   "sha256": "3aac64ef6bc410ccebf70b9d608040f97fab89e1bfc00026f34d2f945e9c67a2"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/trace/limbs_2.region.gz",
+   "sha256": "3da62c9bf3d13296fdac3036f327e70696a018816126bc7408bb7125ed257c1d"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/trace/limbs_3.region.gz",
+   "sha256": "025479aaaa22f5e9bde96eba930466b737560fe7a967943d3a0ab1646f8c6a2c"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/trace/negctl_0.region.gz",
+   "sha256": "025479aaaa22f5e9bde96eba930466b737560fe7a967943d3a0ab1646f8c6a2c"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/trace/negctl_1.region.gz",
+   "sha256": "025479aaaa22f5e9bde96eba930466b737560fe7a967943d3a0ab1646f8c6a2c"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/trace/nonce_0.region.gz",
+   "sha256": "1d430c4283468378b416a8d2f031dfdc5c007013f75f9f92a636f5d1be1faa83"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/trace/nonce_1.region.gz",
+   "sha256": "b3610b13a2d2a1be64fe4c5de6a088fcd8968a9a5646e94f98e25cf3de02cebf"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/trace/nonce_2.region.gz",
+   "sha256": "53490d31c3f7284e839bfa70ea07df5a651273081c20bb75290db54d68197656"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/trace/nonce_3.region.gz",
+   "sha256": "ae9843b25010e9e5f211483675466f0c4f0328897173dbd51030ebe93fa708fc"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/trace/nonce_4.region.gz",
+   "sha256": "f0daea99788a6e23a480e6f692934bd12825fdd5cbeeb806ed9ace0b51afbf48"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/trace/weight_0.region.gz",
+   "sha256": "025479aaaa22f5e9bde96eba930466b737560fe7a967943d3a0ab1646f8c6a2c"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/trace/weight_1.region.gz",
+   "sha256": "3aac64ef6bc410ccebf70b9d608040f97fab89e1bfc00026f34d2f945e9c67a2"
+  },
+  {
+   "path": "evidence/frc3/dso/effective-address/trace/weight_2.region.gz",
+   "sha256": "025479aaaa22f5e9bde96eba930466b737560fe7a967943d3a0ab1646f8c6a2c"
   },
   {
    "path": "evidence/frc3/dso/harness/ctgrind_dso.c",
@@ -5344,6 +5516,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 1332,
- "root": "78a268d955ccbdc97f6cca61c4f63136942cab08f6a3f5ca8e914334b4df5190"
+ "file_count": 1375,
+ "root": "a2f2aef6e62b96e69fde55ed9a0f031908a97ca196a48eb5b28f5a9309944069"
 }

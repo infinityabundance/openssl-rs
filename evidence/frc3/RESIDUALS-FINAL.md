@@ -70,7 +70,7 @@ decisions:
 | 7.6 | fixed-top padded private scalar at import | **ACCEPTED — compatibility** | The crate normalises; the public `BN_*` surface does not construct the padded shape. |
 | 7.7 | unchecked `i2d_ECDSA_SIG` return in the deterministic and low-level sign entries | **FIXED — deliberate divergence** | Encoder refusal now returns 0 with `*siglen = 0`; the authority returns success with `UINT_MAX` (measured against the pinned prefix). |
 | 7.8 | release-DSO / SEAL evidence on the post-§20 candidate | **BLOCKED — evidence gap** | No release DSO measurement of this candidate; a SEAL rebuild binds it. |
-| 7.9 | the *magnitude* of every address observation | **BLOCKED — instrument** | No cache / address-trace / speculation instrument was run; the channel is established at source level, not measured. |
+| 7.9 | the *magnitude* of every address observation | **MEASURED — address trace; silicon cache NOT_RUN** | Lackey trace of the release DSO `2ec587d7…`: the `kinv` staging loads read `(0,8,16,24)` / `(0,8,16,0)` / `(0,0,0,0)` for 4 / 3 / 1 limbs at equal instruction counts. At 64 B the difference is 0 or 1 bit by `base mod 64` (both observed); at 8 B the limb-count alphabet survives. Native placement, load attribution and silicon cache remain open (`EFFECTIVE-ADDRESS.md`). |
 
 ---
 
@@ -602,18 +602,47 @@ stripped release DSO of the current candidate. The ctgrind populations, the
 them to `S` (§22). This is a verification gap, not a residual observation;
 §23 article 3 forbids reporting it as pass.
 
-### 7.9 The magnitude of every address observation — BLOCKED — instrument
+### 7.9 The magnitude of every address observation — MEASURED — address trace; silicon cache NOT_RUN
 
-Every address decision in this document is **source-level**. §7 of
-`LEAKAGE-MODEL.md` records that no cache, address-trace, branch-predictor,
-speculation, EM or power instrument was run; ctgrind cannot see the
+**Was.** Every address decision in this document was source-level. §7 of
+`LEAKAGE-MODEL.md` recorded that no cache, address-trace, branch-predictor,
+speculation, EM or power instrument was run, and ctgrind cannot see the
 `stage_limbs` address (the `value_barrier`/`black_box` is a plausible memcheck
-taint barrier, and the exact reason the run was quiet is not established). The
-`UNDETERMINED` entries in `ADJUDICATION-1d3aac93.md` §9 (the channel's magnitude,
-the first release consumer) remain `UNDETERMINED`. Constraint: the instrument is
-not available in this campaign. Removal: a cache/address-trace run on the length
-classes with the address held fixed, or a line-resolved release trace. Until
-then the *existence* of the channel is decided and its *magnitude* is not.
+taint barrier, and the exact reason the run was quiet is not established).
+
+**Measured (2026-11-30, `evidence/frc3/EFFECTIVE-ADDRESS.md`).** A Valgrind
+Lackey `--trace-mem` run of the same harness and class population, on a release
+DSO built from `628cd343` (`2ec587d7…`, build-id `9ec9249d…`), with the region
+located positionally (6 sign / 6 free entries in all 20 runs):
+
+* the `stage_magnitude` copy that consumes the caller's `kinv` executes the same
+  four loads in every class and reads offsets `(0,8,16,24)` for four limbs,
+  `(0,8,16,0)` for three and `(0,0,0,0)` for one — the source-documented
+  absent-limb rule, now measured, with equal per-site counts;
+* at **8-byte** granularity the limb-count class survives (1/3/4 distinct units;
+  298 distinct units in the region for four limbs, 295 for one);
+* at **64-byte** granularity the difference is **0 or 1 bit**, decided by
+  `base mod 64`: `≡ 0` gives one line for 1, 3 and 4 limbs (zero bits, measured
+  for `nonce_2`/`nonce_3`/`nonce_4`), `≡ 48` gives two lines for three and four
+  limbs and one for one or two (measured for `nonce_0`/`nonce_1`, four limbs).
+  §5 of `NONCE-INVERSE-RISK.md` predicted
+  exactly this; the straddle is now observed, not inferred; the measured short
+  operands were aligned, so the shape and alignment effects are not separated in
+  that contrast.
+* raw cache-line sets differ across most pairs, but the differences are
+  dominated by heap-layout shifts from the caller's pre-region allocation sizes
+  (G4); the only subject-internal offsets that differ are the four staging
+  loads. Calibration (P-256 vs P-384) differs (3,106 instruction addresses,
+  86 lines); the negative control and a repeated run are identical.
+
+**Still not measured.** This is a Valgrind client-address trace, not a silicon
+cache or Intel-PT measurement; the native allocator's placement distribution
+(valgrind's heap alignment is what is observed); and whether a co-resident
+observer can attribute the operand's line among the ~103 touched per region
+(G5). Removal of those is a hardware court and the G5 trace, not a rebuild.
+The *existence* of the channel remains decided under §2.2 and its in-model
+verdict is unchanged: the byte-granular effective address is in the model and
+prohibited. No exploitability follows from the line-level result.
 
 ---
 
@@ -634,7 +663,10 @@ supplies a 1-limb inverse makes the observation a definite bit and one signature
 a `2^64` search, a 2-limb inverse a `2^128` search, a 3-limb inverse a `2^192`
 search; four 3-limb observations reduce the expected candidate set to `≈1`, with
 no efficient inverse-range algorithm established. The full bound and its gaps
-are in `NONCE-INVERSE-RISK.md`; nothing there is measured. The observation
+are in `NONCE-INVERSE-RISK.md`; the channel's *magnitude* is now measured as an
+address-trace projection (`EFFECTIVE-ADDRESS.md`): byte and 8-byte granularity
+carry the limb-count class, 64-byte granularity carries 0 or 1 bit by alignment,
+and no silicon-cache or load-attribution result exists. The observation
 becomes materially more
 interesting only when the caller supplies a **low-entropy or deliberately small**
 inverse: then the attacker learns that the inverse is small, which — combined
@@ -645,10 +677,11 @@ not apply to a range on `k⁻¹` and no efficient inverse-range algorithm is
 established (`NONCE-INVERSE-RISK.md` §3.5, §4.5). The channel itself is
 established at source level; whether it is measurable in cache timing at
 64-byte-line granularity, and therefore how many bits a passive co-resident
-attacker can actually recover, was **not measured** (§7.9), and no exploitability
-claim is made; a structural inference in `NONCE-INVERSE-RISK.md` §5 puts the
-cache-line alphabet at no more than one bit and often zero, but that is not a
-measurement. The operational guidance follows directly: **prefer the API that
+attacker can actually recover, was **measured** on the release DSO as an
+address-trace projection (§7.9): 0 or 1 bit at 64-byte granularity, depending on
+the operand's alignment, from measured offsets and measured placements. That is
+not a silicon cache measurement, and no exploitability claim is made.
+The operational guidance follows directly: **prefer the API that
 does not take caller-supplied nonce material** — `ECDSA_do_sign`/`ECDSA_sign`,
 or the provider/EVP deterministic signing entry, draw the nonce and its inverse
 inside the typed fixed-width interior and never stage a caller `BIGNUM`; if
@@ -685,7 +718,11 @@ court.
 
 3. **Measure the address-channel magnitude** (item 7.9) on the length classes of
    `kinv`/`r`/`k`, so the `ACCEPTED — residual risk` rows become measured rather
-   than source-level probabilities.
+   than source-level probabilities. **Done for the address trace**
+   (`EFFECTIVE-ADDRESS.md`, 2026-11-30): offsets and their 64-byte/8-byte
+   projections are measured on the release DSO; the `ACCEPTED — residual risk`
+   rows keep their status because the cache channel, native placement and
+   load attribution are still unmeasured.
 
 4. **The unchecked `i2d_ECDSA_SIG` return** (item 7.7) — decided and landed:
    both caller-visible sign entries report the encoder refusal (see §7.7).
@@ -759,10 +796,11 @@ court.
   fixed-width or constant-time guarantee for a non-P-256 curve. The typed path is
   unreachable there by construction, but the compatibility courts may exercise
   it.
-- **The address-channel magnitude (7.9).** Every `ACCEPTED — residual risk` row
-  is source-level. If the channel turns out not to be measurable at cache-line
-  granularity, several acceptances become stronger; if it is measurable through a
-  finer channel (address trace, speculation), they become weaker.
+- **The address-channel magnitude (7.9).** Measured for the address trace
+  (2026-11-30): the in-model byte/8-byte channel carries the limb-count class;
+  the 64-byte projection gives 0 or 1 bit by alignment. The silicon cache and
+  the native allocator's placement remain unmeasured, so the acceptances are
+  stronger only for the aligned case and are not cleared by this result.
 - **Item 1's premise U.** The `≈2^-58`-bit average and the "no generic gain over
   `2^128` ECDLP" conclusion are both conditional on the caller supplying a
   uniform, canonical, fresh inverse. The ABI cannot enforce that. Confirm the row

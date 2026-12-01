@@ -1,0 +1,30 @@
+pair                       instrΔ  dso64  all64  kinv64   dso8   all8
+---------------------------------------------------------------------
+limbs_0 vs limbs_1             0      0      0       0      0      0
+limbs_0 vs limbs_2             0      2      3       0      8     10
+limbs_0 vs limbs_3             0      2      2       0      8     10
+limbs_1 vs limbs_2             0      2      3       0      8     10
+limbs_1 vs limbs_3             0      2      2       0      8     10
+limbs_2 vs limbs_3             0      2      1       0      8     10
+weight_0 vs weight_1           0      2      2       0      8     10
+weight_0 vs weight_2           0      0      0       0      0      0
+weight_1 vs weight_2           0      2      2       0      8     10
+nonce_0 vs nonce_1             0      7      7       0     28     32
+nonce_0 vs nonce_2             0      8      9       3     42     46
+nonce_0 vs nonce_3             0     11     14       3     47     55
+nonce_0 vs nonce_4             0     17     19       3     53     67
+nonce_1 vs nonce_2             0     13     10       3     48     56
+nonce_1 vs nonce_3             0     12     11       3     41     47
+nonce_1 vs nonce_4             0     14     16       3     53     67
+nonce_2 vs nonce_3             0      7      7       2     25     29
+nonce_2 vs nonce_4             0     13     12       2     49     55
+nonce_3 vs nonce_4             0      8      7       0     36     40
+digest_0 vs digest_1           0      0      0       0      0      0
+digest_0 vs digest_2           0      0      0       0      0      0
+digest_0 vs digest_3           8      6      4       0     21     28
+digest_1 vs digest_2           0      0      0       0      0      0
+digest_1 vs digest_3           8      6      4       0     21     28
+digest_2 vs digest_3           8      6      4       0     21     28
+calib_0 vs calib_1          3106     86     95       1    333    382
+negctl_0 vs negctl_1           0      0      0       0      0      0
+nonce_2 vs digest_0            0     12     12       2     52     60

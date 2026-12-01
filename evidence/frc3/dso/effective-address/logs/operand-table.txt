@@ -1,0 +1,83 @@
+== calib_0
+   kinv  calls=5 base(s)=['0x4036dd0'] base%64=[16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052087]
+   m     calls=5 base(s)=['0x4037080', '0x4037160', '0x4038310', '0x4038820', '0x4038850'] base%64=[0, 32, 16, 32, 16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052098, 1052101, 1052172, 1052192, 1052193]
+   r     calls=5 base(s)=['0x4037ed8'] base%64=[24] offsets=[(0, 8, 16)] rel-lines=[(0,)] lines64=[1052155]
+== calib_1
+   kinv  (not executed)
+   m     (not executed)
+   r     (not executed)
+== digest_0
+   kinv  calls=5 base(s)=['0x4036dd0'] base%64=[16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052087]
+   m     calls=5 base(s)=['0x4037080', '0x4037160', '0x4038310', '0x4038820', '0x4038850'] base%64=[0, 32, 16, 32, 16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052098, 1052101, 1052172, 1052192, 1052193]
+   r     calls=5 base(s)=['0x4037ed8'] base%64=[24] offsets=[(0, 8, 16)] rel-lines=[(0,)] lines64=[1052155]
+== digest_1
+   kinv  calls=5 base(s)=['0x4036dd0'] base%64=[16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052087]
+   m     calls=5 base(s)=['0x4037080', '0x4037160', '0x4038310', '0x4038820', '0x4038850'] base%64=[0, 32, 16, 32, 16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052098, 1052101, 1052172, 1052192, 1052193]
+   r     calls=5 base(s)=['0x4037ed8'] base%64=[24] offsets=[(0, 8, 16)] rel-lines=[(0,)] lines64=[1052155]
+== digest_2
+   kinv  calls=5 base(s)=['0x4036dd0'] base%64=[16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052087]
+   m     calls=5 base(s)=['0x4037080', '0x4037160', '0x4038310', '0x4038820', '0x4038850'] base%64=[0, 32, 16, 32, 16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052098, 1052101, 1052172, 1052192, 1052193]
+   r     calls=5 base(s)=['0x4037ed8'] base%64=[24] offsets=[(0, 8, 16)] rel-lines=[(0,)] lines64=[1052155]
+== digest_3
+   kinv  calls=5 base(s)=['0x4036dd0'] base%64=[16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052087]
+   m     calls=5 base(s)=['0x4037750'] base%64=[16] offsets=[(0, 0, 0, 0)] rel-lines=[(0,)] lines64=[1052125]
+   r     calls=5 base(s)=['0x4037ed8'] base%64=[24] offsets=[(0, 8, 16)] rel-lines=[(0,)] lines64=[1052155]
+== limbs_0
+   kinv  calls=5 base(s)=['0x4036dd0'] base%64=[16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052087]
+   m     calls=5 base(s)=['0x4037080', '0x4037160', '0x40385e0', '0x4038820', '0x4038850'] base%64=[0, 32, 32, 32, 16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052098, 1052101, 1052183, 1052192, 1052193]
+   r     calls=5 base(s)=['0x4037ed8'] base%64=[24] offsets=[(0, 8, 16)] rel-lines=[(0,)] lines64=[1052155]
+== limbs_1
+   kinv  calls=5 base(s)=['0x4036dd0'] base%64=[16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052087]
+   m     calls=5 base(s)=['0x4037080', '0x4037160', '0x40385e0', '0x4038820', '0x4038850'] base%64=[0, 32, 32, 32, 16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052098, 1052101, 1052183, 1052192, 1052193]
+   r     calls=5 base(s)=['0x4037ed8'] base%64=[24] offsets=[(0, 8, 16)] rel-lines=[(0,)] lines64=[1052155]
+== limbs_2
+   kinv  calls=5 base(s)=['0x4036dd0'] base%64=[16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052087]
+   m     calls=5 base(s)=['0x4037080', '0x4037160', '0x4038340', '0x4038820', '0x4038850'] base%64=[0, 32, 0, 32, 16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052098, 1052101, 1052173, 1052192, 1052193]
+   r     calls=5 base(s)=['0x4037ed8'] base%64=[24] offsets=[(0, 8, 16)] rel-lines=[(0,)] lines64=[1052155]
+== limbs_3
+   kinv  calls=5 base(s)=['0x4036dd0'] base%64=[16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052087]
+   m     calls=5 base(s)=['0x4037080', '0x4037160', '0x4038310', '0x4038820', '0x4038850'] base%64=[0, 32, 16, 32, 16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052098, 1052101, 1052172, 1052192, 1052193]
+   r     calls=5 base(s)=['0x4037ed8'] base%64=[24] offsets=[(0, 8, 16)] rel-lines=[(0,)] lines64=[1052155]
+== negctl_0
+   kinv  calls=5 base(s)=['0x4036dd0'] base%64=[16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052087]
+   m     calls=5 base(s)=['0x4037080', '0x4037160', '0x4038310', '0x4038820', '0x4038850'] base%64=[0, 32, 16, 32, 16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052098, 1052101, 1052172, 1052192, 1052193]
+   r     calls=5 base(s)=['0x4037ed8'] base%64=[24] offsets=[(0, 8, 16)] rel-lines=[(0,)] lines64=[1052155]
+== negctl_1
+   kinv  calls=5 base(s)=['0x4036dd0'] base%64=[16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052087]
+   m     calls=5 base(s)=['0x4037080', '0x4037160', '0x4038310', '0x4038820', '0x4038850'] base%64=[0, 32, 16, 32, 16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052098, 1052101, 1052172, 1052192, 1052193]
+   r     calls=5 base(s)=['0x4037ed8'] base%64=[24] offsets=[(0, 8, 16)] rel-lines=[(0,)] lines64=[1052155]
+== nonce_0
+   kinv  calls=5 base(s)=['0x4036cb0'] base%64=[48] offsets=[(0, 8, 16, 24)] rel-lines=[(0, 1)] lines64=[1052082, 1052083]
+   m     calls=5 base(s)=['0x4036d40', '0x4036f60', '0x40382e0', '0x4038810', '0x4038840'] base%64=[0, 32, 32, 16, 0] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052085, 1052093, 1052171, 1052192, 1052193]
+   r     calls=5 base(s)=['0x4037e88'] base%64=[8] offsets=[(0, 8, 16)] rel-lines=[(0,)] lines64=[1052154]
+== nonce_1
+   kinv  calls=5 base(s)=['0x4036cb0'] base%64=[48] offsets=[(0, 8, 16, 24)] rel-lines=[(0, 1)] lines64=[1052082, 1052083]
+   m     calls=5 base(s)=['0x4036d40', '0x4036f60', '0x4038300', '0x4038810', '0x4038840'] base%64=[0, 32, 0, 16, 0] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052085, 1052093, 1052172, 1052192, 1052193]
+   r     calls=5 base(s)=['0x4037ec8'] base%64=[8] offsets=[(0, 8, 16)] rel-lines=[(0,)] lines64=[1052155]
+== nonce_2
+   kinv  calls=5 base(s)=['0x4036d40'] base%64=[0] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052085]
+   m     calls=5 base(s)=['0x4036d10', '0x4036e00', '0x40382f0', '0x4038820', '0x4038850'] base%64=[16, 0, 48, 32, 16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,), (0, 1)] lines64=[1052084, 1052088, 1052171, 1052172, 1052192, 1052193]
+   r     calls=5 base(s)=['0x4037e98'] base%64=[24] offsets=[(0, 8, 16)] rel-lines=[(0,)] lines64=[1052154]
+== nonce_3
+   kinv  calls=5 base(s)=['0x4036fc0'] base%64=[0] offsets=[(0, 0, 0, 0)] rel-lines=[(0,)] lines64=[1052095]
+   m     calls=5 base(s)=['0x4036e00', '0x40370b0', '0x40382f0', '0x4038820', '0x4038850'] base%64=[0, 48, 48, 32, 16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,), (0, 1)] lines64=[1052088, 1052098, 1052099, 1052171, 1052172, 1052192, 1052193]
+   r     calls=5 base(s)=['0x4037eb8'] base%64=[56] offsets=[(0, 8, 16)] rel-lines=[(0, 1)] lines64=[1052154, 1052155]
+== nonce_4
+   kinv  calls=5 base(s)=['0x4036fc0'] base%64=[0] offsets=[(0, 8, 16, 0)] rel-lines=[(0,)] lines64=[1052095]
+   m     calls=5 base(s)=['0x4036e00', '0x40370b0', '0x4038330', '0x4038840', '0x4038870'] base%64=[0, 48, 48, 0, 48] offsets=[(0, 8, 16, 24)] rel-lines=[(0,), (0, 1)] lines64=[1052088, 1052098, 1052099, 1052172, 1052173, 1052193, 1052194]
+   r     calls=5 base(s)=['0x4037ef8'] base%64=[56] offsets=[(0, 8, 16)] rel-lines=[(0, 1)] lines64=[1052155, 1052156]
+== weight_0
+   kinv  calls=5 base(s)=['0x4036dd0'] base%64=[16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052087]
+   m     calls=5 base(s)=['0x4037080', '0x4037160', '0x4038310', '0x4038820', '0x4038850'] base%64=[0, 32, 16, 32, 16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052098, 1052101, 1052172, 1052192, 1052193]
+   r     calls=5 base(s)=['0x4037ed8'] base%64=[24] offsets=[(0, 8, 16)] rel-lines=[(0,)] lines64=[1052155]
+== weight_1
+   kinv  calls=5 base(s)=['0x4036dd0'] base%64=[16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052087]
+   m     calls=5 base(s)=['0x4037080', '0x4037160', '0x40385e0', '0x4038820', '0x4038850'] base%64=[0, 32, 32, 32, 16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052098, 1052101, 1052183, 1052192, 1052193]
+   r     calls=5 base(s)=['0x4037ed8'] base%64=[24] offsets=[(0, 8, 16)] rel-lines=[(0,)] lines64=[1052155]
+== weight_2
+   kinv  calls=5 base(s)=['0x4036dd0'] base%64=[16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052087]
+   m     calls=5 base(s)=['0x4037080', '0x4037160', '0x4038310', '0x4038820', '0x4038850'] base%64=[0, 32, 16, 32, 16] offsets=[(0, 8, 16, 24)] rel-lines=[(0,)] lines64=[1052098, 1052101, 1052172, 1052192, 1052193]
+   r     calls=5 base(s)=['0x4037ed8'] base%64=[24] offsets=[(0, 8, 16)] rel-lines=[(0,)] lines64=[1052155]
+
+base mod 64 over all kinv staging calls: [(0, 15), (16, 70), (48, 10)]
+base mod 64 over all m    staging calls: [(0, 23), (16, 32), (32, 34), (48, 6)]
