@@ -2225,7 +2225,7 @@
   },
   {
    "path": "evidence/frc3/alloc-failure/scripts/build.sh",
-   "sha256": "10c4d282caa9d2f41cdb836dd84a6b244563778909c43ad8a56801cd76a3ee13"
+   "sha256": "b2f395e7f64e8bb6fe17e8138ffe021440e30e069431a0c9ee64e07167f5dcbb"
   },
   {
    "path": "evidence/frc3/alloc-failure/scripts/chains.py",
@@ -2245,7 +2245,7 @@
   },
   {
    "path": "evidence/frc3/alloc-failure/scripts/sweep.py",
-   "sha256": "4dc979de05908670696d9c28b9b30b487b9afaa9b7a904b8196645bd81573464"
+   "sha256": "ef2e5bb1961147218b9f7e15c850b84481321e26c96e98fcdb0e6fbd0b0fa45c"
   },
   {
    "path": "evidence/frc3/alloc-failure/scripts/symbolize.py",
@@ -3105,7 +3105,7 @@
   },
   {
    "path": "evidence/frc3/dso/MANIFEST.json",
-   "sha256": "8087f6924c9e374e23a790e20f09a1e0190324b72266b55b7df08c04faa6fa51"
+   "sha256": "28cf9e1fece50fa564349eb2c9cd76fc5c561df8a7984351c3167ff1df530f9c"
   },
   {
    "path": "evidence/frc3/dso/REPORT.md",
@@ -3113,11 +3113,11 @@
   },
   {
    "path": "evidence/frc3/dso/RETENTION.md",
-   "sha256": "5f2fe262a27352037b17db22c03a37a54951c5aed3f7e85464bfdf885ec3f86b"
+   "sha256": "4b8e2d325728e44273b8394db9097817256154700bdf632e053bc81e947c49b5"
   },
   {
    "path": "evidence/frc3/dso/SUBJECTS.sha256",
-   "sha256": "32ec8f4f98071ad12e1125fa555d120e0be5ec5716758a8aec3b74effbc43dcc"
+   "sha256": "4647f12cf09be744a032b9f812fe1a992aca9f84500fc4f46d30fa2b463582d4"
   },
   {
    "path": "evidence/frc3/dso/build/ctgrind_dso",
@@ -5473,11 +5473,11 @@
   },
   {
    "path": "evidence/frc3/dso/keyclass/scripts/build_keyclass.sh",
-   "sha256": "4006012aee6782d3ae8600cc0ef061ecd038912b199163cc94553384978dd670"
+   "sha256": "580b550499b1ac3cec8751072826127ad11198c943235ce3a6276dcecf681855"
   },
   {
    "path": "evidence/frc3/dso/keyclass/scripts/confirm_keyclass.sh",
-   "sha256": "5d0e0f5966f5a90d2b1e50f62fc117f2fc8142c7e6ce4230dc5ddd81c34cedf9"
+   "sha256": "2aae97e8c81cd1c5433ffa1f858a7582ea3a3a819c93a72f024fa420624b0d9c"
   },
   {
    "path": "evidence/frc3/dso/keyclass/scripts/headline_stats.py",
@@ -5489,11 +5489,11 @@
   },
   {
    "path": "evidence/frc3/dso/keyclass/scripts/rand_extend.sh",
-   "sha256": "207209b393be3a6befa452f6ecd8276d102fdc952c90a6981bbf0ab423b4d85d"
+   "sha256": "99c9830d68a186907f9980c60746f5e80783e0dee8a8471240c40065aa23ea4f"
   },
   {
    "path": "evidence/frc3/dso/keyclass/scripts/run_keyclass.sh",
-   "sha256": "3bbb1bac6e3476b7c0331546db3277bc8913d8665370fef58c1bdc04e0fc3c89"
+   "sha256": "45ea11689a336dc935362dbcf9dc71ce0ef74537a3ebcf69db05950e91418f29"
   },
   {
    "path": "evidence/frc3/dso/keyclass/scripts/summarize_keyclass.py",
@@ -5501,6 +5501,14 @@
   },
   {
    "path": "evidence/frc3/dso/lib/libcrypto.so.3",
+   "sha256": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb"
+  },
+  {
+   "path": "evidence/frc3/dso/lib/retained/SHA256",
+   "sha256": "59690678036f940250a0bb2adc5111e64920e333435a66932a1a36fec2a12006"
+  },
+  {
+   "path": "evidence/frc3/dso/lib/retained/libcrypto.so.3",
    "sha256": "606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348"
   },
   {
@@ -6841,15 +6849,15 @@
   },
   {
    "path": "evidence/frc3/dso/scripts/attribute.py",
-   "sha256": "da97f0ebce4d3025735b0150f55f6570e7ea2e92fc8aaff2368868ca0414dbde"
+   "sha256": "2723b823a27abe6d27a786413dded132416f37827bd777d348c950152625aa72"
   },
   {
    "path": "evidence/frc3/dso/scripts/build.sh",
-   "sha256": "c5228caa9e587acf4370585596629468fe5a5cbaccab1733bc432d90ce47e01a"
+   "sha256": "44ec5f47354e5799bc116c38377f10ceb0f9fe99752f2f75106a6c79c7d30611"
   },
   {
    "path": "evidence/frc3/dso/scripts/make_manifest.py",
-   "sha256": "314078857a69d9034e2cc5e5cd04fb4a60eb4fdcd21f98cf4e880e80d97c72e8"
+   "sha256": "e63e98f2bd388260f21738893548e49244e93e57a5ec7cf7edeb5806e10180d4"
   },
   {
    "path": "evidence/frc3/dso/scripts/merge_xml.py",
@@ -7388,6 +7396,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 1843,
- "root": "2448e873f6a8162440ccb862b169784362d3768d286e669ac5b4b6fcf41461db"
+ "file_count": 1845,
+ "root": "c6bc4f827873fdc20ecb44428aa9e917e8a47c5e8b103922b6246fc32ade0328"
 }

@@ -6,8 +6,10 @@ run's ctgrind_dso stderr records `ctgrind_dso.base=<DSO load base>`; the offset
 is ip - base.  The offset is then resolved with the retained detached DWARF
 (`libcrypto.so.3.debug-2c505973...`), which names inlined frames and source
 lines.  This does not turn the release DSO into a debug DSO: the measurement
-subject is still the stripped 606b63c3 file; the DWARF companion is used only to
-read the retained build's line table.
+subject is the stripped DSO (historically 606b63c3, now the canonical 2ec587d7
+file); the DWARF companion is used only to read the retained build's line table.
+The DWARF path below belongs to the historical 606b63c3 raw set; attribution for
+the 2ec587d7 raw set lives in ctgrind-2ec587d7/attribute.py.
 
 Only frames whose <obj> is the retained DSO are kept for the dedup key, so the
 harness frames (which differ per run only by their base-relative offset) do not
@@ -22,7 +24,7 @@ import xml.etree.ElementTree as ET
 from collections import OrderedDict
 
 RAW = "evidence/frc3/dso/raw"
-DSO_BASE = "libcrypto.so.3-606b63c3"
+DSO_BASE = "libcrypto.so.3"
 DWARF = ("court/frc4/canonical-candidate/"
          "libcrypto.so.3.debug-2c505973307fbcaf3c0c34d0419934f68debed73c5ea1b4a5ff732d543ddecc0")
 UNINIT = {"UninitCondition", "UninitValue"}

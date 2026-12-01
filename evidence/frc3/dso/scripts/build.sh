@@ -5,17 +5,19 @@ set -eu
 
 ROOT=$(pwd)
 OUT=$ROOT/evidence/frc3/dso
-CAND=$ROOT/court/frc4/canonical-candidate
-DSO=$CAND/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348
+# The canonical subject is the committed stripped DSO at the link-time name.
+# (The historical 606b63c3 subject is retained at lib/retained/.)
+DSO=$ROOT/evidence/frc3/dso/lib/libcrypto.so.3
 INC=$ROOT/artifacts/phase2/install/include
 DUDECT=$ROOT/courts/phase18/timing/third_party/dudect
 
 mkdir -p "$OUT/build" "$OUT/lib" "$OUT/raw" "$OUT/logs"
 
-# Copy the retained stripped DSO to the link-time name, so the evidence tree
-# carries the subject itself (a symlink into the gitignored court/ tree would
-# not survive a fresh clone).  The retained file is never modified.
-cp "$DSO" "$OUT/lib/libcrypto.so.3"
+# The evidence tree carries the subject itself at the link-time name (a symlink
+# into the gitignored court/ tree would not survive a fresh clone).  When the
+# source already is that committed file, leave it untouched; the subject is
+# never modified.
+[ "$DSO" = "$OUT/lib/libcrypto.so.3" ] || cp "$DSO" "$OUT/lib/libcrypto.so.3"
 
 {
   echo "== subject"

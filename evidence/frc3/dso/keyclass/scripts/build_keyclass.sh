@@ -9,8 +9,8 @@ OUT=$ROOT/evidence/frc3/dso/keyclass
 SUBJ=$ROOT/evidence/frc3/dso/lib/libcrypto.so.3
 INC=$ROOT/artifacts/phase2/install/include
 DUDECT=$ROOT/courts/phase18/timing/third_party/dudect
-EXPECTED=606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348
-BUILD_ID=a01fb20392f806b7bfbf99931d03db9b919bb428
+EXPECTED=2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb
+BUILD_ID=9ec9249d7f40ba2a7e6491cc8489e16964759aa0
 
 mkdir -p "$OUT/build" "$OUT/raw" "$OUT/logs"
 

@@ -36,7 +36,8 @@ SUBJECTS = {
         "label": "upstream OpenSSL 3.6.4 (authority)",
     },
     "B": {
-        "lib": os.path.join(ROOT, "evidence/frc3/dso/lib"),
+        # Retained 606b63c3 bytes: the canonical lib/ path now holds 2ec587d7.
+        "lib": os.path.join(ROOT, "evidence/frc3/dso/lib/retained"),
         "sha256": "606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348",
         "build_id": "a01fb20392f806b7bfbf99931d03db9b919bb428",
         "label": "FRC-3 pre-refinement candidate (stripped DSO 606b63c3)",

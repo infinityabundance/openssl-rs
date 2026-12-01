@@ -8,7 +8,7 @@ cd /work
 OUT=evidence/frc3/dso/keyclass
 SUBJ=evidence/frc3/dso/lib/libcrypto.so.3
 BIN=$OUT/build/keyclass_dudect
-EXPECTED=606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348
+EXPECTED=2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb
 N=${N:-30000}
 
 export LD_LIBRARY_PATH=/work/evidence/frc3/dso/lib

@@ -9,23 +9,31 @@ build-host retention directory.
 
 | role | path | sha256 | size | identity |
 |---|---|---|---|---|
-| stripped deployment DSO | `evidence/frc3/dso/lib/libcrypto.so.3` | `606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348` | 12,435,696 B | ELF64 LSB x86-64 `DYN`, GNU build-id `a01fb20392f806b7bfbf99931d03db9b919bb428` |
+| canonical stripped deployment DSO | `evidence/frc3/dso/lib/libcrypto.so.3` | `2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb` | 12,421,144 B | ELF64 LSB x86-64 `DYN`, GNU build-id `9ec9249d7f40ba2a7e6491cc8489e16964759aa0` |
+| retained historical stripped DSO | `evidence/frc3/dso/lib/retained/libcrypto.so.3` | `606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348` | 12,435,696 B | ELF64 LSB x86-64 `DYN`, GNU build-id `a01fb20392f806b7bfbf99931d03db9b919bb428` |
 
-The file is mode `0755` and is the link-time name the harnesses need
+The canonical file is mode `0755` and is the link-time name the harnesses need
 (`DT_NEEDED` is the soname `libcrypto.so.3`); the harnesses load it through
-`LD_LIBRARY_PATH=evidence/frc3/dso/lib`. Verify with:
+`LD_LIBRARY_PATH=evidence/frc3/dso/lib`. The retained file is the historical
+subject of the earlier ctgrind/KEYCLASS/allocation measurements; it lives in the
+clearly named `retained/` directory (with its own `SHA256`) and **must not be
+deleted**, so every historical record that names `606b63c3` stays re-verifiable.
+Verify with:
 
 ```sh
 sha256sum evidence/frc3/dso/lib/libcrypto.so.3
-# 606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348
+# 2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb
 readelf -n evidence/frc3/dso/lib/libcrypto.so.3 | sed -n 's/.*Build ID: //p'
-# a01fb20392f806b7bfbf99931d03db9b919bb428
+# 9ec9249d7f40ba2a7e6491cc8489e16964759aa0
+sha256sum evidence/frc3/dso/lib/retained/libcrypto.so.3
+# 606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348
 ```
 
-At measurement time this path was a symlink into `court/`; it is now a copy of
-the same file (verified with `cmp` and by sha256). `MANIFEST.json` and
-`REPORT.md` record the measurement-time symlink; that is a historical
-description, not a requirement to resolve the link again.
+At measurement time the canonical path was a symlink into `court/`; it is now
+committed as a regular file (verified by sha256), and the earlier subject is
+committed beside it under `retained/`. `MANIFEST.json` and `REPORT.md` retain
+their own subject descriptions; `REPORT.md` describes the historical
+measurement, not a requirement to resolve an old link.
 
 ## Not committed (digests only)
 
@@ -36,7 +44,8 @@ description, not a requirement to resolve the link again.
 | static archive (`libopenssl_rs.a-…`, listed in `SUBJECTS.sha256`) | `29252eeecc31e152171382951a50076edd20f45cef66dc18c9eac5e2e4065b5f` | 171,157,812 B |
 
 These are too large to commit (63 MB of DWARF and a 171 MB archive would burden
-every clone) and are retained **outside the repository**, on the build host, at:
+every clone) and belong to the **retained `606b63c3` subject**; they are retained
+**outside the repository**, on the build host, at:
 
 ```
 court/frc4/canonical-candidate/
@@ -56,29 +65,45 @@ rebuilt with the recipe below) and checked against these sums.
 `artifacts/phase2/install/lib/libcrypto.so.3` (`6188dbdc…`) is the shipped
 artefact and is a **different** file; it was not modified by this measurement.
 
-`SUBJECTS.sha256` records the four subject digests by their retention paths. Its
-first line hashes the committed copy as well; the remaining three can only be
-checked where the retention directory above exists.
+The canonical subject's non-committed companions are the `2ec587d7` build's
+forms, recorded in `evidence/frc4/CANDIDATE-2ec587d7.json`: unstripped
+`4af90245…` (73,255,816 B), detached DWARF `b3e3a28e…` (63,813,304 B) and static
+archive `eea3c464…` (170,890,794 B). They are retained on the build host under
+`court/frc4/u1d6b0/` and `court/frc4/u1d6b0-target/` and are not committed.
+
+`SUBJECTS.sha256` records the two committed subject digests by their committed
+paths, plus the three non-committed companion digests by their retention paths.
+The committed lines can be checked in a fresh clone; the others only where the
+retention directory exists.
 
 ## Candidate retention policy (updated 2026-11-30)
 
-**Exactly one candidate DSO is committed as bytes.** It is
+**Exactly one canonical candidate DSO is committed at the link path:**
 `evidence/frc3/dso/lib/libcrypto.so.3`, sha256
-`606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348`, 12,435,696 B
-(12 MB). This is the deployment subject to which the committed frc3 measurement
-is bound and the file the frc3 scripts reference. No second DSO is committed.
+`2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb`, 12,421,144 B
+(12 MB). It is the deployment subject to which the newly generated subject
+records are bound and the file the frc3 scripts reference.
+
+**The historical subject `606b63c3` is additionally retained as bytes** at
+`evidence/frc3/dso/lib/retained/libcrypto.so.3` (12,435,696 B) because it is the
+subject of the earlier ctgrind/KEYCLASS/allocation measurements. It must not be
+deleted. This is the one deliberate exception to the former "exactly one
+committed DSO" wording: the canonical path holds the promoted subject and the
+`retained/` path holds the history that the promotion must not strand. No
+superseded candidate beyond these two is committed as bytes.
 
 **Superseded and measurement-only candidates are retained by digest plus their
 reproducible build recipe, not as bytes.** The current records are:
 
 | candidate | build-id | source | stripped DSO | unstripped | DWARF | status |
 |---|---|---|---|---|---|---|
-| `606b63c3` | `a01fb203…` | `19363b7b` | `606b63c3…` 12,435,696 B (committed) | `6a38e84f…` 73,270,360 B | `2c505973…` 63,831,944 B | committed canonical subject |
+| `606b63c3` | `a01fb203…` | `19363b7b` | `606b63c3…` 12,435,696 B (committed at `lib/retained/`) | `6a38e84f…` 73,270,360 B | `2c505973…` 63,831,944 B | retained historical subject (must not be deleted) |
+| `2ec587d7` | `9ec9249d…` | `d6b0c395` | `2ec587d7…` 12,421,144 B (committed canonical subject) | `4af90245…` 73,255,816 B | `b3e3a28e…` 63,813,304 B | **current canonical subject**, reproduced `IDENTICAL` |
 | `8e48150a` | `9102166a…` | `196889d8` | `8e48150a…` 12,442,304 B | `01d1e4ba…` 73,335,152 B | `c124dcd5…` 63,892,640 B | superseded |
 | `1d3aac93` | `93245d13…` | `6834d9e8` | `1d3aac93…` 12,434,040 B | `9100818d…` 73,250,480 B | `a2efb3af…` 63,816,160 B | superseded (3 builds identical) |
 | `2d546e10` | `d5353a71…` | `f8c58f07` + 7-file change (inferred = `6834d9e8`) | `2d546e10…` 12,436,144 B | `fb1817fd…` 36,894,760 B | `266bc498…` 27,456,336 B | superseded, debug=1 measurement build |
 | `44ed26db` / `e44afcdb` | `7678ec50…` | `eea6f810` (build HEAD `9d90f09f` + 5-file change) | `e44afcdb…` 12,429,152 B | `44ed26db…` 73,075,680 B | `c39aeb18…` 63,637,256 B | superseded (single build) |
-| `6179ff38` | `47803999…` | `20468859` | `6179ff38…` 12,442,888 B | `b08afe65…` 73,167,512 B | `6e05b2b9…` 63,720,896 B | **current canonical candidate**, two builds identical |
+| `6179ff38` | `47803999…` | `20468859` | `6179ff38…` 12,442,888 B | `b08afe65…` 73,167,512 B | `6e05b2b9…` 63,720,896 B | predecessor of `2ec587d7`, two builds identical |
 
 `44ed26db` and `e44afcdb` are the unstripped and stripped forms of **one** build,
 not two candidates. Their `.text` is byte-identical
@@ -87,28 +112,17 @@ not two candidates. Their `.text` is byte-identical
 `CANDIDATE-8e48150a.*` and `CANDIDATE-1d3aac93.*` remain valid records of their
 own subjects and are not deleted.
 
-The **current canonical candidate** is `6179ff38` (build-id `47803999…`), built
-from source `20468859` with the tracked entry point
-`forensics/tools/frc_canonical_build.sh`. Its receipt
-`evidence/frc4/CANDIDATE-6179ff38.md` is emitted by the build itself, and
-`REPRODUCTION-6179ff38.json` records two independent builds (fresh output and
-target directories, a fresh 4 GiB court for the second) with every digest
-identical: archive `22ecdb06…`, rlib `f193d84f…`, unstripped `b08afe65…`,
-DWARF `6e05b2b9…`, stripped `6179ff38…`, build-id `47803999…`, source root
-`c3bafbc7…`, manifest root `ecbf5770…`. It supersedes `e44afcdb` as the
-candidate; it does not supersede any earlier receipt's measurements, which stay
-bound to their own artifacts (`CANDIDATE-6179ff38.md` and
-`MEASUREMENTS-6179ff38.json` record the ctgrind/KEYCLASS populations as
-`NOT_RUN` for this artifact).
-
-The new candidate is **not** committed as bytes and the committed DSO is
-unchanged. Following the one-candidate rule above, `606b63c3` remains the only
-committed DSO. If the campaign promotes `6179ff38`, **replace, do not add**:
-commit only its stripped form (12,442,888 B), retain `606b63c3` by digest, and
-update every script named in “Scripts that name the committed DSO”. That
-promotion is a separate deliberate change; this batch builds and reproduces the
-candidate and records its retention paths, and does not alter the committed
-bytes.
+The canonical subject was **promoted to `2ec587d7`** (build-id `9ec9249d…`) on
+2026-11-30, per `evidence/frc4/PROMOTION-ADJUDICATION-2ec587d7.md`: source
+`d6b0c395`, reproduction `IDENTICAL`, split/strip `VERIFIED`, seam scan `ABSENT`.
+The bytes at `evidence/frc3/dso/lib/libcrypto.so.3` were replaced with the
+`2ec587d7` stripped form, and the earlier `606b63c3` bytes were moved to
+`evidence/frc3/dso/lib/retained/libcrypto.so.3` (the historical subject of the
+ctgrind/KEYCLASS/allocation measurements; must not be deleted). The
+subject-pinning scripts, `MANIFEST.json`, `SUBJECTS.sha256` and
+`evidence/frc/PACKAGE.json` were updated in the same change. This supersedes the
+description of `6179ff38` as the deployment subject; `6179ff38` remains a valid
+record of its own subject and is a predecessor of `2ec587d7`.
 
 **Citable-evidence rule.** A candidate's evidence is citable only while its
 digest is reproducible from the named source. Reproducibility status is part of
@@ -132,27 +146,49 @@ stripped `e44afcdb` (12,429,152 B, the same order as the existing file and the
 only form a loader needs), and retain `606b63c3` by digest. Never commit the
 unstripped `44ed26db` (73,075,680 B) or its DWARF (63,637,256 B). That promotion
 is a separate, deliberate change: it must update every script that names the old
-digest (§“Scripts that name the committed DSO”), not change them silently.
+digest (§“Scripts that name the committed DSO”), not change them silently. The
+2026-11-30 promotion of `2ec587d7` is that deliberate change: it replaced the
+canonical bytes, retained `606b63c3` as bytes under `retained/`, and updated the
+scripts and generated records.
 
 ### Scripts that name the committed DSO
 
-`evidence/frc3/dso/lib/libcrypto.so.3` currently hashes to `606b63c3` and build-id
-`a01fb203…`, matching what the scripts expect. The current frc4 candidate's
-harness loads `court/frc4/mech01fix/lib`, not this path, so **no script needs to
-change now**. If the committed bytes are ever replaced with `e44afcdb`, these
-would have to change in the same change: `evidence/frc3/dso/scripts/build.sh`
-(hard-codes the candidate path and `606b63c3`), `scripts/make_manifest.py`
-(digest and symlink target), `scripts/attribute.py` (`DSO_BASE` and digest),
-`evidence/frc3/dso/keyclass/scripts/*.sh` (the `evidence/frc3/dso/lib` path),
-`evidence/frc3/alloc-failure/scripts/build.sh` and `sweep.py` (subject B path),
-and the `MANIFEST.json` / `SUBJECTS.sha256` / `REPORT.md` records. Those are
-historical-subject records; editing them would also require re-running the frc3
-measurement, not just re-pointing a path.
+After the 2026-11-30 promotion, `evidence/frc3/dso/lib/libcrypto.so.3` hashes to
+`2ec587d7` and build-id `9ec9249d…`; the scripts below were updated in the same
+change. The set was re-derived by searching the tree for the old digest
+`606b63c3` and the committed subject path `evidence/frc3/dso/lib` (excluding the
+gitignored `court/` copies). It is **10 scripts**, not the "seven" of the
+adjudication or the "eleven" table rows of the earlier proposal:
+
+- **Re-identified to `2ec587d7` (7):** `evidence/frc3/dso/scripts/build.sh`,
+  `scripts/make_manifest.py`, `scripts/attribute.py` (`DSO_BASE` now matches the
+  soname), and `keyclass/scripts/{build_keyclass,run_keyclass,confirm_keyclass,rand_extend}.sh`.
+- **Re-pointed to the retained `606b63c3` bytes (2):**
+  `evidence/frc3/alloc-failure/scripts/build.sh` (`B_LIB`) and `sweep.py`
+  (subject B `lib`). Their digest, build-id and label are unchanged, so the
+  historical allocation-failure B arm stays runnable and is not re-identified.
+- **Historical comparison label, unchanged (1):**
+  `evidence/frc3/dso/ctgrind-2ec587d7/report.py` mentions `606b63c3` only as a
+  function-identical older subject; it is not a pin.
+
+The adjudication's "seven" is the first group. The proposal's "eleven" was a
+raw table-row count that included two `machine-relational` scripts pinning the
+different candidate `642d3e74` and the two generated records, while omitting
+`alloc-failure/build.sh`. The `machine-relational` scripts are unaffected by this
+replacement. `MANIFEST.json`, `SUBJECTS.sha256` and `evidence/frc/PACKAGE.json`
+are regenerated records, not scripts.
 
 ## Rebuild recipe
 
-The canonical candidate and its split are recorded in full in
-`evidence/frc4/CANONICAL-BUILD.md` §2–§3. Condensed, the recipe is:
+The recipe below rebuilds the **retained historical** `606b63c3` subject (source
+HEAD `19363b7b`). The **canonical** `2ec587d7` subject was built from source
+`d6b0c395`; its emitted receipt `evidence/frc4/CANDIDATE-2ec587d7.json` records
+the full toolchain, input roots and artifact digests, and
+`REPRODUCTION-2ec587d7.json` records the identical second build. The recipe shape
+is the same; only the source identity and remap target directory differ.
+
+`evidence/frc4/CANONICAL-BUILD.md` §2–§3 records the historical candidate and
+its split in full. Condensed, the `606b63c3` recipe is:
 
 ```sh
 # 1. Source identity

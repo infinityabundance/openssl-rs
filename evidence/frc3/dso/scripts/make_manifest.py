@@ -11,16 +11,18 @@ import sys
 import time
 
 ROOT = "evidence/frc3/dso"
-CAND = "court/frc4/canonical-candidate"
+CAND = "court/frc4/u1d6b0/candidate"
 SUBJECTS = [
-    ("stripped-dso", f"{CAND}/libcrypto.so.3-606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348",
+    ("stripped-dso", "evidence/frc3/dso/lib/libcrypto.so.3",
+     "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb"),
+    ("retained-stripped-606b63c3", "evidence/frc3/dso/lib/retained/libcrypto.so.3",
      "606b63c33611811accaf030775808f65ef06b928bcedb3b5386c72348d82d348"),
-    ("unstripped-dso", f"{CAND}/libcrypto.so.3.unstripped-6a38e84f8b254f9c40871a138e191a4bbdc8f859a666ba4a55e4bafa8bf28fba",
-     "6a38e84f8b254f9c40871a138e191a4bbdc8f859a666ba4a55e4bafa8bf28fba"),
-    ("detached-dwarf", f"{CAND}/libcrypto.so.3.debug-2c505973307fbcaf3c0c34d0419934f68debed73c5ea1b4a5ff732d543ddecc0",
-     "2c505973307fbcaf3c0c34d0419934f68debed73c5ea1b4a5ff732d543ddecc0"),
-    ("static-archive", f"{CAND}/libopenssl_rs.a-29252eeecc31e152171382951a50076edd20f45cef66dc18c9eac5e2e4065b5f",
-     "29252eeecc31e152171382951a50076edd20f45cef66dc18c9eac5e2e4065b5f"),
+    ("unstripped-dso", f"{CAND}/libcrypto.so.3.unstripped",
+     "4af90245311f17a3206d80cb8d8baaf017e592ed327117c6e68880502945c0c6"),
+    ("detached-dwarf", f"{CAND}/libcrypto.so.3.debug",
+     "b3e3a28ec0071b9d4423b165858d70b1cf245f56601e81732f12855ca6b5f77a"),
+    ("static-archive", "court/frc4/u1d6b0-target/release/libopenssl_rs.a",
+     "eea3c464ddb1ae543c7433ded81e1241f01d515de7f0a0910afd4843a4143d70"),
 ]
 
 
@@ -75,7 +77,7 @@ def main():
     man = {
         "schema": "openssl-rs.frc4.dso-measurement/v1",
         "generated_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "source_head_staging": "409727b0",
+        "source_head_staging": "a21a1bc0",
         "court": {"name": "openssl-rs-frc3len-tools",
                   "image": "openssl-rs-court-tools:1",
                   "memory_max": "4294967296 (4g)",
@@ -84,13 +86,13 @@ def main():
         "subjects": [
             {"role": r, "path": p, "sha256": s} for r, p, s in SUBJECTS
         ],
-        "gnu_build_id": "a01fb20392f806b7bfbf99931d03db9b919bb428",
+        "gnu_build_id": "9ec9249d7f40ba2a7e6491cc8489e16964759aa0",
         "link": {
             "soname": "libcrypto.so.3",
             "link_flag": "-Levidence/frc3/dso/lib -l:libcrypto.so.3",
-            "symlink": "evidence/frc3/dso/lib/libcrypto.so.3 -> ../../../../court/frc4/canonical-candidate/libcrypto.so.3-606b63c3...",
+            "symlink": "evidence/frc3/dso/lib/libcrypto.so.3 (regular file, canonical subject 2ec587d7; not a symlink)",
             "runtime_env": "LD_LIBRARY_PATH=evidence/frc3/dso/lib",
-            "runtime_maps_target": "court/frc4/canonical-candidate/libcrypto.so.3-606b63c3...",
+            "runtime_maps_target": "evidence/frc3/dso/lib/libcrypto.so.3",
         },
         "populations": {
             "P1-sign-tainted-d": "ECDSA_do_sign; d built by BN_bin2bn + EC_KEY_set_private_key; construction reporting suppressed; keys {1, 0x5a.., n-1} x digest {32,48}",

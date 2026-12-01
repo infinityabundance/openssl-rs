@@ -9,7 +9,7 @@ set -eu
 ROOT=$(pwd)
 OUT=$ROOT/evidence/frc3/alloc-failure
 A_PREFIX=$ROOT/forensics/authorities/prefix/openssl-3.6.4-production
-B_LIB=$ROOT/evidence/frc3/dso/lib
+B_LIB=$ROOT/evidence/frc3/dso/lib/retained
 C_LIB=$ROOT/court/frc4/fix/lib
 RUST_INC=$ROOT/artifacts/phase2/install/include
 
