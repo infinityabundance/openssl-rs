@@ -265,6 +265,25 @@
     "next_measurement": {"population": "ctgrind secret-taint", "reason": "highest-value MUST_RE_RUN: the EC comb rewrote the sign path the taint populations execute", "then": ["KEYCLASS", "relational traces", "valgrind leak-check of the allocation differential"]},
     "authorisation": "new candidate only: no release and no SAFE_COMPATIBLE claim; FRC-5 remains 0/99 discharged and FRC-6 unchanged; predecessor evidence retained for its own identity; 0.0.54 remains a development snapshot"
   },
+  "phase20_evidence_identity": {
+    "written": "2026-12-01",
+    "decision": "option-b-wait-for-refreeze",
+    "statement": "RT-RECEIPT-CLOSURE and RT-SUBSTITUTION-WITNESS were NOT rebound to an existing frozen pair. The latest pair (libcrypto 8f61f271 / libssl 2829b9f4) was built at source f9c722d39, 51 commits before HEAD (9425a140f, the ec conversion). The predecessor pair (2ec587d7/adc238f3) was built at d6b0c395 where Cargo.toml named 0.0.53, while the downstream corpus labels the linked prefix candidate 0.0.54. Naming either pair current would repeat the section 22 identity error. Both items remain fail and their CI quarantine entries are retained, not re-signed. The register now bounds both surfaces (2 claimed + 6 bounded) so it no longer asserts them; CUSTODIAN-BOUNDARY-REGISTER passes and the Phase-20 subset exits 0 with the two pre-existing quarantine entries.",
+    "receipt_chain": {
+      "covering_claim": ".frf/claims/d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b.json",
+      "claim_version_or_commit": "0.0.46",
+      "claim_identity_hash": "e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685",
+      "declaration_version": "0.0.54",
+      "receipt_binds": "artifacts/phase2/libcrypto.so.3 sha256 1c03ec0a8925f43dc891aa8e4121c57420dc4d4c4c65ce399d9a9cece0766ed3, but artifacts/phase2/libcrypto.so.3 is now 64e8a439f4f8799928b96e51f21dfbbc4cd09487a16ca97ad204796fe6c3dfc3",
+      "why_not_joined": "joining requires re-running the FRF store against 0.0.54 in the FRF tooling container; the frf binary is not on PATH and no frf court image is present, and docker/ is out of scope for this unit"
+    },
+    "witness_chain": {
+      "abi_targets": ["artifacts/phase2", "artifacts/phase2/install"],
+      "corpus_target": "artifacts/install-2ec587d7-adc238f3 (source d6b0c395, crate 0.0.53)",
+      "why_not_joined": "the ABI records are Phase-2 court outputs that phase 2's own runner build_phase2.sh regenerates against artifacts/phase2; rebinding them to the corpus pair would change Phase-2 committed evidence, and rebinding the corpus to a frozen pair requires re-running the Phase-17 multi-program harness. Neither fits this bounded unit; a re-freeze at HEAD and a re-run of both chains is required"
+    },
+    "full_gate": "NOT_RUN: run_courts.py without --phase re-runs phase 2 via build_phase2.sh (a candidate rebuild that overwrites tracked artifacts/phase2 evidence) and the phase 25 heavy set; run_courts.py unlinks each committed registry before rewriting, so a bounded timeout would leave a phase registry absent. The phase-20 subset is the observed verdict."
+  },
   "candidate": {
     "source_commit": "d6b0c395cc348a3d1f9cc9a8cc252d04825d78ac",
     "source_tree": "f6cf959b7db1307ed4af89086adff6ff6bcba14a",
