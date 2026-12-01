@@ -50,7 +50,66 @@
   "sha256": "adc238f399dae2c191f40f87c1fb6e88b564166ca2220a0c4233cacf873028ac",
   "subject": "libssl's embedded static crypto copy; the frozen pair's libssl executes this copy, not the libcrypto DSO"
  },
- "executed_witness": "ABSENT: no digest of the loaded DSO that ran curl is recorded with an executed internal call trace. FRC-6 requires EXECUTED and this is not it.",
+ "executed_witness": "PRESENT: kernel execution was observed inside libssl.so.3's embedded static crypto copy under a verified curl TLS 1.3 GET (valgrind callgrind). See execution_witness; the static per-site NO_PATH below is retained unchanged.",
+ "executed_witness_static_record": "ABSENT: no digest of the loaded DSO that ran curl is recorded with an executed internal call trace. FRC-6 requires EXECUTED and this is not it.",
+ "execution_witness": {
+  "additional_observed": [
+   {
+    "nearest_exported": "SSL_do_handshake",
+    "symbol": "bn_mod_exp_mont_impl",
+    "total_calls": 2
+   },
+   {
+    "nearest_exported": "SSL_do_handshake",
+    "symbol": "mod_exp_core",
+    "total_calls": 2
+   }
+  ],
+  "canaries": "Camellia_encrypt / IDEA_encrypt / DES_encrypt1 did not fire in any workload",
+  "instrument": "valgrind callgrind 3.19.0 (dynamic binary instrumentation over the frozen DSO .symtab)",
+  "kernels": {
+   "mod_exp_core_consttime_staged": {
+    "dso": "libssl.so.3",
+    "hit": false,
+    "note": "not executed under these workloads; the prepared variants (mod_exp_core_consttime_prepared / _from_parts_prepared) executed",
+    "total_calls": 0
+   },
+   "mont_mul_fallible": {
+    "dso": "libssl.so.3",
+    "hit": true,
+    "total_calls": 2,
+    "workloads": [
+     {
+      "calls": 2,
+      "ir": 48,
+      "nearest_exported": "SSL_do_handshake",
+      "workload": "curl-https-get"
+     }
+    ]
+   },
+   "mont_mul_ladder_into": {
+    "dso": "libssl.so.3",
+    "hit": false,
+    "note": "not executed in the libssl.so.3 workloads run for this family",
+    "total_calls": 0
+   },
+   "mont_reduce_into": {
+    "dso": "libssl.so.3",
+    "hit": false,
+    "note": "not executed in the libssl.so.3 workloads run for this family",
+    "total_calls": 0
+   },
+   "wide_mul_x86": {
+    "dso": "libssl.so.3",
+    "hit": false,
+    "note": "present in .symtab but no executed frame in any workload; the wide-multiply may be inlined into mont_reduce_into, so symbol-level absence is not a claim the logic never ran",
+    "total_calls": 0
+   }
+  },
+  "observed_dso": "libssl.so.3",
+  "per_site_NO_PATH": "retained unchanged: the static resolver result is not converted to EXECUTED by a higher-level hit",
+  "record": "evidence/frc6/executed-2ec587d7.json"
+ },
  "family": "family:curl",
  "imported_symbol_count": 33,
  "kernels": {

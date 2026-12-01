@@ -24,7 +24,204 @@
   "path": "artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
   "sha256": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb"
  },
- "executed_witness": "ABSENT: no digest of the loaded binary that ran the consumer is recorded with an executed call trace. FRC-6 requires EXECUTED and this is not it.",
+ "executed_witness": "PRESENT: kernel execution was observed under real OpenSSH workloads with the frozen libcrypto.so.3 (valgrind callgrind). See execution_witness; the static per-site NO_PATH below is retained unchanged.",
+ "executed_witness_static_record": "ABSENT: no digest of the loaded binary that ran the consumer is recorded with an executed call trace. FRC-6 requires EXECUTED and this is not it.",
+ "execution_witness": {
+  "additional_observed": [
+   {
+    "nearest_exported": "BN_mod_mul_montgomery",
+    "symbol": "redc_p384_in_place",
+    "total_calls": 28015
+   },
+   {
+    "nearest_exported": "BN_mod_mul_montgomery",
+    "symbol": "solinas384_active",
+    "total_calls": 27978
+   },
+   {
+    "nearest_exported": "BN_mod_mul_montgomery",
+    "symbol": "mont_mul_p384_fallible",
+    "total_calls": 27977
+   },
+   {
+    "nearest_exported": "BN_from_montgomery",
+    "symbol": "mont_reduce_p384_fallible",
+    "total_calls": 38
+   },
+   {
+    "nearest_exported": "BN_mod_exp_mont_consttime",
+    "symbol": "run_mont_ladder",
+    "total_calls": 12
+   },
+   {
+    "nearest_exported": "BN_mod_exp_mont_consttime",
+    "symbol": "mod_exp_core_consttime_from_parts_prepared",
+    "total_calls": 9
+   },
+   {
+    "nearest_exported": "BN_mod_exp_mont",
+    "symbol": "bn_mod_exp_mont_impl",
+    "total_calls": 5
+   },
+   {
+    "nearest_exported": "BN_mod_exp_mont",
+    "symbol": "mod_exp_core_consttime_prepared",
+    "total_calls": 3
+   },
+   {
+    "nearest_exported": "BN_mod_exp_mont",
+    "symbol": "mod_exp_core",
+    "total_calls": 2
+   },
+   {
+    "nearest_exported": "EVP_DigestSignFinal",
+    "symbol": "to_affine",
+    "total_calls": 2
+   }
+  ],
+  "canaries": "Camellia_encrypt / IDEA_encrypt / DES_encrypt1 did not fire in any workload",
+  "instrument": "valgrind callgrind 3.19.0 (dynamic binary instrumentation over the frozen DSO .symtab)",
+  "kernels": {
+   "mod_exp_core_consttime_staged": {
+    "dso": "libcrypto.so.3",
+    "hit": false,
+    "note": "not executed under these workloads; the prepared variants (mod_exp_core_consttime_prepared / _from_parts_prepared) executed",
+    "total_calls": 0
+   },
+   "mont_mul_fallible": {
+    "dso": "libcrypto.so.3",
+    "hit": true,
+    "total_calls": 117,
+    "workloads": [
+     {
+      "calls": 4,
+      "ir": 96,
+      "nearest_exported": "BN_MONT_CTX_set",
+      "workload": "openssh-ecdsa-p256-sign"
+     },
+     {
+      "calls": 3,
+      "ir": 72,
+      "nearest_exported": "BN_MONT_CTX_set",
+      "workload": "openssh-ecdsa-p256-verify"
+     },
+     {
+      "calls": 46,
+      "ir": 1104,
+      "nearest_exported": "BN_to_montgomery",
+      "workload": "openssh-ecdsa-p384-sign"
+     },
+     {
+      "calls": 33,
+      "ir": 792,
+      "nearest_exported": "BN_to_montgomery",
+      "workload": "openssh-ecdsa-p384-verify"
+     },
+     {
+      "calls": 14,
+      "ir": 336,
+      "nearest_exported": "BN_to_montgomery",
+      "workload": "openssh-rsa2048-sign"
+     },
+     {
+      "calls": 1,
+      "ir": 24,
+      "nearest_exported": "BN_MONT_CTX_set",
+      "workload": "openssh-rsa2048-verify"
+     },
+     {
+      "calls": 1,
+      "ir": 24,
+      "nearest_exported": "BN_MONT_CTX_set",
+      "workload": "openssh-ecdh-p256-kex"
+     },
+     {
+      "calls": 12,
+      "ir": 288,
+      "nearest_exported": "BN_to_montgomery",
+      "workload": "openssh-ecdh-p384-kex"
+     },
+     {
+      "calls": 3,
+      "ir": 72,
+      "nearest_exported": "BN_MONT_CTX_set",
+      "workload": "openssh-dh-group14-kex"
+     }
+    ]
+   },
+   "mont_mul_ladder_into": {
+    "dso": "libcrypto.so.3",
+    "hit": true,
+    "total_calls": 8604,
+    "workloads": [
+     {
+      "calls": 990,
+      "ir": 807840,
+      "nearest_exported": "BN_mod_exp_mont_consttime",
+      "workload": "openssh-ecdsa-p384-sign"
+     },
+     {
+      "calls": 1485,
+      "ir": 1211760,
+      "nearest_exported": "BN_mod_exp_mont_consttime",
+      "workload": "openssh-ecdsa-p384-verify"
+     },
+     {
+      "calls": 2617,
+      "ir": 11913444,
+      "nearest_exported": "BN_mod_exp_mont_consttime",
+      "workload": "openssh-rsa2048-sign"
+     },
+     {
+      "calls": 990,
+      "ir": 807840,
+      "nearest_exported": "BN_mod_exp_mont_consttime",
+      "workload": "openssh-ecdh-p384-kex"
+     },
+     {
+      "calls": 2522,
+      "ir": 121056,
+      "nearest_exported": "DH_compute_key",
+      "workload": "openssh-dh-group14-kex"
+     }
+    ]
+   },
+   "mont_reduce_into": {
+    "dso": "libcrypto.so.3",
+    "hit": true,
+    "total_calls": 16170,
+    "workloads": [
+     {
+      "calls": 5523,
+      "ir": 1634808,
+      "nearest_exported": "OPENSSL_init_crypto",
+      "workload": "openssh-ecdsa-p256-sign"
+     },
+     {
+      "calls": 428,
+      "ir": 126688,
+      "nearest_exported": "EVP_DigestVerifyFinal",
+      "workload": "openssh-ecdsa-p256-verify"
+     },
+     {
+      "calls": 10219,
+      "ir": 3024824,
+      "nearest_exported": "EC_POINT_mul",
+      "workload": "openssh-ecdh-p256-kex"
+     }
+    ]
+   },
+   "wide_mul_x86": {
+    "dso": "libcrypto.so.3",
+    "hit": false,
+    "note": "present in .symtab but no executed frame in any workload; the wide-multiply may be inlined into mont_reduce_into, so symbol-level absence is not a claim the logic never ran",
+    "total_calls": 0
+   }
+  },
+  "observed_dso": "libcrypto.so.3",
+  "per_site_NO_PATH": "retained unchanged: the static resolver result is not converted to EXECUTED by a higher-level hit",
+  "record": "evidence/frc6/executed-2ec587d7.json"
+ },
  "family": "family:openssh",
  "imported_symbol_count": 187,
  "kernels": {

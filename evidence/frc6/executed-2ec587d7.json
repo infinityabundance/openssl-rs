@@ -1,0 +1,1251 @@
+{
+ "binary_identity": {
+  "curl": {
+   "build_id": "ad3fd75aff340adf1d3d9f11c7f22d5940e0ae71",
+   "sha256": "946e17accfa77f6ac94de09fac2aa9dc3426dad1c8e488b79db16ae7803aa1e2"
+  },
+  "ssh": {
+   "build_id": "155b789d21787cd4d644fdaaa863b87353507d67",
+   "sha256": "ab8a6b4112371a1d7a02141b696c74280ab81ef5e2eb0ac6d22d93e8c71cb7c1"
+  },
+  "ssh-keygen": {
+   "build_id": "fb98f8a3d199e04734ce8bd01ac40389dda3bcc0",
+   "sha256": "401cbccf1454b4bb65895e3132fbc3644400ddf8baf18d1d72e2c344936a85d1"
+  },
+  "sshd": {
+   "build_id": "f4d6d8e8c976be1ae766587aaa8e6cf1759a2215",
+   "sha256": "15de9603be734af78e842e41753bc5e0890bc26592d9ea8f2f043d2868f97ad6"
+  },
+  "verified_against": [
+   "evidence/safe-compatible/openssh/linked-identity.txt",
+   "evidence/safe-compatible/curl/linked-identity.txt",
+   "evidence/frc6/WITNESSES-libssl-adc238f3.json"
+  ]
+ },
+ "canaries": {
+  "must_not_fire": {
+   "Camellia_encrypt": {
+    "calls": 0,
+    "fired": false
+   },
+   "DES_encrypt1": {
+    "calls": 0,
+    "fired": false
+   },
+   "IDEA_encrypt": {
+    "calls": 0,
+    "fired": false
+   }
+  },
+  "positive_control": "exported functions are detected when executed: AES_encrypt fired in the P-256 sign pilot; EVP_DigestSignFinal / EC_POINT_mul / DH_compute_key / SSL_do_handshake are reported as executed exported entries",
+  "result": "none of Camellia_encrypt / IDEA_encrypt / DES_encrypt1 executed in any workload"
+ },
+ "candidate": "2ec587d7-adc238f3",
+ "dso_identity": {
+  "libcrypto.so.3": {
+   "build_id": "9ec9249d7f40ba2a7e6491cc8489e16964759aa0",
+   "sha256": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb"
+  },
+  "libssl.so.3": {
+   "build_id": "9d99245edb5d200b3e9224b4dc03a04e677bc673",
+   "sha256": "adc238f399dae2c191f40f87c1fb6e88b564166ca2220a0c4233cacf873028ac"
+  }
+ },
+ "frc6_effect": {
+  "executed_witness": "PRESENT: loaded-DSO digests and an executed call trace are recorded together",
+  "per_site_NO_PATH": "RETAINED unchanged; the static resolver result is not converted to EXECUTED by a higher-level hit"
+ },
+ "identity_finding": "OpenSSH consumers execute the kernels inside libcrypto.so.3; the candidate curl executes them inside libssl.so.3's embedded static crypto copy (nearest exported entry SSL_do_handshake), NOT libcrypto.so.3. This is the DSO-identity question answered by the trace, not assumed.",
+ "instrument": {
+  "caller_attribution": "per-arc caller from callgrind call arcs; nearest exported entry derived by reverse walk to an exported dynsym",
+  "name": "valgrind callgrind (dynamic binary instrumentation)",
+  "version": "valgrind-3.19.0",
+  "why_execution_not_static": "callgrind instruments every executed instruction and symbolises the frozen DSO's .symtab, so a reported kernel frame/call-arc is an executed machine-code observation, not a static call-graph edge"
+ },
+ "memory": {
+  "available_before_gib": 14.7,
+  "cap": "4g",
+  "cap_derivation": "min(4g, MemAvailable-8g); floor 2g met"
+ },
+ "schema": "openssl-rs.frc6.executed/v1",
+ "symbols": {
+  "bn_mod_exp_mont_impl": {
+   "dsos": [
+    "libcrypto.so.3",
+    "libssl.so.3"
+   ],
+   "hit": true,
+   "role": "mission-named",
+   "total_calls": 7,
+   "workloads": [
+    {
+     "calls": 2,
+     "dso": "libcrypto.so.3",
+     "ir": 66,
+     "nearest_exported": "BN_mod_exp_mont",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 1,
+       "function": "openssl_rs::bn::blinding::create_param_impl",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 1,
+       "function": "BN_mod_exp_mont",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-rsa2048-sign"
+    },
+    {
+     "calls": 1,
+     "dso": "libcrypto.so.3",
+     "ir": 33,
+     "nearest_exported": "BN_mod_exp_mont",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 1,
+       "function": "BN_mod_exp_mont",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-rsa2048-verify"
+    },
+    {
+     "calls": 2,
+     "dso": "libcrypto.so.3",
+     "ir": 66,
+     "nearest_exported": "DH_compute_key",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 2,
+       "function": "openssl_rs::dh::key::dh_bn_mod_exp",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-dh-group14-kex"
+    },
+    {
+     "calls": 2,
+     "dso": "libssl.so.3",
+     "ir": 66,
+     "nearest_exported": "SSL_do_handshake",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libssl.so.3",
+     "top_callers": [
+      {
+       "count": 2,
+       "function": "BN_mod_exp_mont",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libssl.so.3"
+      }
+     ],
+     "workload": "curl-https-get"
+    }
+   ]
+  },
+  "bn_mod_exp_mont_policy": {
+   "dsos": [],
+   "hit": false,
+   "notes": "not executed under these workloads; the same module's bn_mod_exp_mont_impl executed (RSA sign/verify, DH, curl)",
+   "role": "mission-named",
+   "total_calls": 0,
+   "workloads": []
+  },
+  "mod_exp_core": {
+   "dsos": [
+    "libcrypto.so.3",
+    "libssl.so.3"
+   ],
+   "hit": true,
+   "role": "additional-observed",
+   "total_calls": 4,
+   "workloads": [
+    {
+     "calls": 1,
+     "dso": "libcrypto.so.3",
+     "ir": 52,
+     "nearest_exported": "BN_mod_exp_mont",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 1,
+       "function": "openssl_rs::bn::mont::bn_mod_exp_mont_impl",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-rsa2048-sign"
+    },
+    {
+     "calls": 1,
+     "dso": "libcrypto.so.3",
+     "ir": 52,
+     "nearest_exported": "BN_mod_exp_mont",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 1,
+       "function": "openssl_rs::bn::mont::bn_mod_exp_mont_impl",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-rsa2048-verify"
+    },
+    {
+     "calls": 2,
+     "dso": "libssl.so.3",
+     "ir": 104,
+     "nearest_exported": "SSL_do_handshake",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libssl.so.3",
+     "top_callers": [
+      {
+       "count": 2,
+       "function": "openssl_rs::bn::mont::bn_mod_exp_mont_impl",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libssl.so.3"
+      }
+     ],
+     "workload": "curl-https-get"
+    }
+   ]
+  },
+  "mod_exp_core_consttime_from_parts_prepared": {
+   "dsos": [
+    "libcrypto.so.3"
+   ],
+   "hit": true,
+   "role": "additional-observed",
+   "total_calls": 9,
+   "workloads": [
+    {
+     "calls": 2,
+     "dso": "libcrypto.so.3",
+     "ir": 88,
+     "nearest_exported": "BN_mod_exp_mont_consttime",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 2,
+       "function": "BN_mod_exp_mont_consttime",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdsa-p384-sign"
+    },
+    {
+     "calls": 3,
+     "dso": "libcrypto.so.3",
+     "ir": 132,
+     "nearest_exported": "BN_mod_exp_mont_consttime",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 3,
+       "function": "BN_mod_exp_mont_consttime",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdsa-p384-verify"
+    },
+    {
+     "calls": 2,
+     "dso": "libcrypto.so.3",
+     "ir": 88,
+     "nearest_exported": "BN_mod_exp_mont_consttime",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 2,
+       "function": "BN_mod_exp_mont_consttime",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-rsa2048-sign"
+    },
+    {
+     "calls": 2,
+     "dso": "libcrypto.so.3",
+     "ir": 88,
+     "nearest_exported": "BN_mod_exp_mont_consttime",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 2,
+       "function": "BN_mod_exp_mont_consttime",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdh-p384-kex"
+    }
+   ]
+  },
+  "mod_exp_core_consttime_prepared": {
+   "dsos": [
+    "libcrypto.so.3"
+   ],
+   "hit": true,
+   "role": "additional-observed",
+   "total_calls": 3,
+   "workloads": [
+    {
+     "calls": 1,
+     "dso": "libcrypto.so.3",
+     "ir": 20,
+     "nearest_exported": "BN_mod_exp_mont",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 1,
+       "function": "openssl_rs::bn::mont::bn_mod_exp_mont_impl",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-rsa2048-sign"
+    },
+    {
+     "calls": 2,
+     "dso": "libcrypto.so.3",
+     "ir": 40,
+     "nearest_exported": "DH_compute_key",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 2,
+       "function": "openssl_rs::bn::mont::bn_mod_exp_mont_impl",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-dh-group14-kex"
+    }
+   ]
+  },
+  "mod_exp_core_consttime_staged": {
+   "dsos": [],
+   "hit": false,
+   "notes": "not executed under these workloads; the prepared variants (mod_exp_core_consttime_prepared / _from_parts_prepared) executed",
+   "role": "resolver-kernel",
+   "total_calls": 0,
+   "workloads": []
+  },
+  "mont_mul_cios_dispatch": {
+   "dsos": [],
+   "hit": false,
+   "notes": "not executed (a dispatcher) under these workloads; no CIOS/SOS dispatcher frame observed",
+   "role": "mission-named",
+   "total_calls": 0,
+   "workloads": []
+  },
+  "mont_mul_fallible": {
+   "dsos": [
+    "libcrypto.so.3",
+    "libssl.so.3"
+   ],
+   "hit": true,
+   "role": "resolver-kernel",
+   "total_calls": 119,
+   "workloads": [
+    {
+     "calls": 4,
+     "dso": "libcrypto.so.3",
+     "ir": 96,
+     "nearest_exported": "BN_MONT_CTX_set",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 4,
+       "function": "BN_MONT_CTX_set",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdsa-p256-sign"
+    },
+    {
+     "calls": 3,
+     "dso": "libcrypto.so.3",
+     "ir": 72,
+     "nearest_exported": "BN_MONT_CTX_set",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 3,
+       "function": "BN_MONT_CTX_set",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdsa-p256-verify"
+    },
+    {
+     "calls": 46,
+     "dso": "libcrypto.so.3",
+     "ir": 1104,
+     "nearest_exported": "BN_to_montgomery",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 22,
+       "function": "BN_to_montgomery",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 14,
+       "function": "BN_mod_mul_montgomery",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 8,
+       "function": "BN_MONT_CTX_set",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 2,
+       "function": "openssl_rs::bn::arith::run_mont_ladder",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdsa-p384-sign"
+    },
+    {
+     "calls": 33,
+     "dso": "libcrypto.so.3",
+     "ir": 792,
+     "nearest_exported": "BN_to_montgomery",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 15,
+       "function": "BN_to_montgomery",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 9,
+       "function": "BN_mod_mul_montgomery",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 6,
+       "function": "BN_MONT_CTX_set",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 3,
+       "function": "openssl_rs::bn::arith::run_mont_ladder",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdsa-p384-verify"
+    },
+    {
+     "calls": 14,
+     "dso": "libcrypto.so.3",
+     "ir": 336,
+     "nearest_exported": "BN_to_montgomery",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 5,
+       "function": "BN_to_montgomery",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 3,
+       "function": "BN_mod_mul_montgomery",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 3,
+       "function": "openssl_rs::bn::arith::run_mont_ladder",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 3,
+       "function": "BN_MONT_CTX_set",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-rsa2048-sign"
+    },
+    {
+     "calls": 1,
+     "dso": "libcrypto.so.3",
+     "ir": 24,
+     "nearest_exported": "BN_MONT_CTX_set",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 1,
+       "function": "BN_MONT_CTX_set",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-rsa2048-verify"
+    },
+    {
+     "calls": 1,
+     "dso": "libcrypto.so.3",
+     "ir": 24,
+     "nearest_exported": "BN_MONT_CTX_set",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 1,
+       "function": "BN_MONT_CTX_set",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdh-p256-kex"
+    },
+    {
+     "calls": 12,
+     "dso": "libcrypto.so.3",
+     "ir": 288,
+     "nearest_exported": "BN_to_montgomery",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 5,
+       "function": "BN_to_montgomery",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 3,
+       "function": "BN_mod_mul_montgomery",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 2,
+       "function": "BN_MONT_CTX_set",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 2,
+       "function": "openssl_rs::bn::arith::run_mont_ladder",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdh-p384-kex"
+    },
+    {
+     "calls": 3,
+     "dso": "libcrypto.so.3",
+     "ir": 72,
+     "nearest_exported": "BN_MONT_CTX_set",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 2,
+       "function": "openssl_rs::bn::arith::run_mont_ladder",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 1,
+       "function": "BN_MONT_CTX_set",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-dh-group14-kex"
+    },
+    {
+     "calls": 2,
+     "dso": "libssl.so.3",
+     "ir": 48,
+     "nearest_exported": "SSL_do_handshake",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libssl.so.3",
+     "top_callers": [
+      {
+       "count": 2,
+       "function": "BN_MONT_CTX_set",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libssl.so.3"
+      }
+     ],
+     "workload": "curl-https-get"
+    }
+   ]
+  },
+  "mont_mul_ladder_into": {
+   "dsos": [
+    "libcrypto.so.3"
+   ],
+   "hit": true,
+   "role": "resolver-kernel",
+   "total_calls": 8604,
+   "workloads": [
+    {
+     "calls": 990,
+     "dso": "libcrypto.so.3",
+     "ir": 807840,
+     "nearest_exported": "BN_mod_exp_mont_consttime",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 990,
+       "function": "openssl_rs::bn::arith::run_mont_ladder",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdsa-p384-sign"
+    },
+    {
+     "calls": 1485,
+     "dso": "libcrypto.so.3",
+     "ir": 1211760,
+     "nearest_exported": "BN_mod_exp_mont_consttime",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 1485,
+       "function": "openssl_rs::bn::arith::run_mont_ladder",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdsa-p384-verify"
+    },
+    {
+     "calls": 2617,
+     "dso": "libcrypto.so.3",
+     "ir": 11913444,
+     "nearest_exported": "BN_mod_exp_mont_consttime",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 2617,
+       "function": "openssl_rs::bn::arith::run_mont_ladder",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-rsa2048-sign"
+    },
+    {
+     "calls": 990,
+     "dso": "libcrypto.so.3",
+     "ir": 807840,
+     "nearest_exported": "BN_mod_exp_mont_consttime",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 990,
+       "function": "openssl_rs::bn::arith::run_mont_ladder",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdh-p384-kex"
+    },
+    {
+     "calls": 2522,
+     "dso": "libcrypto.so.3",
+     "ir": 121056,
+     "nearest_exported": "DH_compute_key",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 2522,
+       "function": "openssl_rs::bn::arith::run_mont_ladder",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-dh-group14-kex"
+    }
+   ]
+  },
+  "mont_mul_p384_fallible": {
+   "dsos": [
+    "libcrypto.so.3"
+   ],
+   "hit": true,
+   "role": "additional-observed",
+   "total_calls": 27977,
+   "workloads": [
+    {
+     "calls": 7727,
+     "dso": "libcrypto.so.3",
+     "ir": 231810,
+     "nearest_exported": "BN_mod_mul_montgomery",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 7716,
+       "function": "BN_mod_mul_montgomery",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 11,
+       "function": "BN_to_montgomery",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdsa-p384-sign"
+    },
+    {
+     "calls": 4831,
+     "dso": "libcrypto.so.3",
+     "ir": 144930,
+     "nearest_exported": "BN_mod_mul_montgomery",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 4822,
+       "function": "BN_mod_mul_montgomery",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 9,
+       "function": "BN_to_montgomery",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdsa-p384-verify"
+    },
+    {
+     "calls": 15419,
+     "dso": "libcrypto.so.3",
+     "ir": 462570,
+     "nearest_exported": "BN_mod_mul_montgomery",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 15411,
+       "function": "BN_mod_mul_montgomery",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 8,
+       "function": "BN_to_montgomery",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdh-p384-kex"
+    }
+   ]
+  },
+  "mont_reduce_into": {
+   "dsos": [
+    "libcrypto.so.3"
+   ],
+   "hit": true,
+   "role": "resolver-kernel",
+   "total_calls": 16170,
+   "workloads": [
+    {
+     "calls": 5523,
+     "dso": "libcrypto.so.3",
+     "ir": 1634808,
+     "nearest_exported": "OPENSSL_init_crypto",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 4820,
+       "function": "<openssl_rs::ec::p256::Mont<openssl_rs::ec::p256::FieldDomain> as openssl_rs::ec::p256::FieldKernel<openssl_rs::ec::p256::FieldDomain>>::mul",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 256,
+       "function": "<openssl_rs::ec::p256::P256Scalar>::invert",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 256,
+       "function": "<openssl_rs::ec::p256::Mont<openssl_rs::ec::p256::FieldDomain> as openssl_rs::ec::p256::FieldKernel<openssl_rs::ec::p256::FieldDomain>>::sqr",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 171,
+       "function": "<openssl_rs::ec::p256::P256Scalar>::mul",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdsa-p256-sign"
+    },
+    {
+     "calls": 428,
+     "dso": "libcrypto.so.3",
+     "ir": 126688,
+     "nearest_exported": "EVP_DigestVerifyFinal",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 256,
+       "function": "<openssl_rs::ec::p256::P256Scalar>::invert",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 169,
+       "function": "<openssl_rs::ec::p256::P256Scalar>::mul",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 2,
+       "function": "<openssl_rs::ec::p256::P256Scalar>::from_canonical_reduced",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 1,
+       "function": "openssl_rs::ec::p256::fixed_base::try_inverse_order",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdsa-p256-verify"
+    },
+    {
+     "calls": 10219,
+     "dso": "libcrypto.so.3",
+     "ir": 3024824,
+     "nearest_exported": "EC_POINT_mul",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 8148,
+       "function": "<openssl_rs::ec::p256::Mont<openssl_rs::ec::p256::FieldDomain> as openssl_rs::ec::p256::FieldKernel<openssl_rs::ec::p256::FieldDomain>>::mul",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 2048,
+       "function": "<openssl_rs::ec::p256::Mont<openssl_rs::ec::p256::FieldDomain> as openssl_rs::ec::p256::FieldKernel<openssl_rs::ec::p256::FieldDomain>>::sqr",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 17,
+       "function": "<openssl_rs::ec::p256::P256Field<openssl_rs::ec::p256::Mont<openssl_rs::ec::p256::FieldDomain>>>::from_canonical",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 4,
+       "function": "<openssl_rs::ec::p256::P256Field<openssl_rs::ec::p256::Mont<openssl_rs::ec::p256::FieldDomain>>>::to_canonical",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdh-p256-kex"
+    }
+   ]
+  },
+  "mont_reduce_p384_fallible": {
+   "dsos": [
+    "libcrypto.so.3"
+   ],
+   "hit": true,
+   "role": "additional-observed",
+   "total_calls": 38,
+   "workloads": [
+    {
+     "calls": 17,
+     "dso": "libcrypto.so.3",
+     "ir": 408,
+     "nearest_exported": "BN_from_montgomery",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 17,
+       "function": "BN_from_montgomery",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdsa-p384-sign"
+    },
+    {
+     "calls": 14,
+     "dso": "libcrypto.so.3",
+     "ir": 336,
+     "nearest_exported": "BN_from_montgomery",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 14,
+       "function": "BN_from_montgomery",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdsa-p384-verify"
+    },
+    {
+     "calls": 7,
+     "dso": "libcrypto.so.3",
+     "ir": 168,
+     "nearest_exported": "BN_from_montgomery",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 7,
+       "function": "BN_from_montgomery",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdh-p384-kex"
+    }
+   ]
+  },
+  "redc_p384_in_place": {
+   "dsos": [
+    "libcrypto.so.3"
+   ],
+   "hit": true,
+   "role": "additional-observed",
+   "total_calls": 28015,
+   "workloads": [
+    {
+     "calls": 7744,
+     "dso": "libcrypto.so.3",
+     "ir": 6125504,
+     "nearest_exported": "BN_mod_mul_montgomery",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 7727,
+       "function": "openssl_rs::bn::solinas::mont_mul_p384_fallible",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 17,
+       "function": "openssl_rs::bn::solinas::mont_reduce_p384_fallible",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdsa-p384-sign"
+    },
+    {
+     "calls": 4845,
+     "dso": "libcrypto.so.3",
+     "ir": 3832395,
+     "nearest_exported": "BN_mod_mul_montgomery",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 4831,
+       "function": "openssl_rs::bn::solinas::mont_mul_p384_fallible",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 14,
+       "function": "openssl_rs::bn::solinas::mont_reduce_p384_fallible",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdsa-p384-verify"
+    },
+    {
+     "calls": 15426,
+     "dso": "libcrypto.so.3",
+     "ir": 12201966,
+     "nearest_exported": "BN_mod_mul_montgomery",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 15419,
+       "function": "openssl_rs::bn::solinas::mont_mul_p384_fallible",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 7,
+       "function": "openssl_rs::bn::solinas::mont_reduce_p384_fallible",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdh-p384-kex"
+    }
+   ]
+  },
+  "run_mont_ladder": {
+   "dsos": [
+    "libcrypto.so.3"
+   ],
+   "hit": true,
+   "role": "mission-named",
+   "total_calls": 12,
+   "workloads": [
+    {
+     "calls": 2,
+     "dso": "libcrypto.so.3",
+     "ir": 58,
+     "nearest_exported": "BN_mod_exp_mont_consttime",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 2,
+       "function": "openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdsa-p384-sign"
+    },
+    {
+     "calls": 3,
+     "dso": "libcrypto.so.3",
+     "ir": 87,
+     "nearest_exported": "BN_mod_exp_mont_consttime",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 3,
+       "function": "openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdsa-p384-verify"
+    },
+    {
+     "calls": 3,
+     "dso": "libcrypto.so.3",
+     "ir": 87,
+     "nearest_exported": "BN_mod_exp_mont_consttime",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 2,
+       "function": "openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      },
+      {
+       "count": 1,
+       "function": "openssl_rs::bn::arith::mod_exp_core_consttime_prepared",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-rsa2048-sign"
+    },
+    {
+     "calls": 2,
+     "dso": "libcrypto.so.3",
+     "ir": 58,
+     "nearest_exported": "BN_mod_exp_mont_consttime",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 2,
+       "function": "openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdh-p384-kex"
+    },
+    {
+     "calls": 2,
+     "dso": "libcrypto.so.3",
+     "ir": 58,
+     "nearest_exported": "DH_compute_key",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 2,
+       "function": "openssl_rs::bn::arith::mod_exp_core_consttime_prepared",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-dh-group14-kex"
+    }
+   ]
+  },
+  "solinas384_active": {
+   "dsos": [
+    "libcrypto.so.3"
+   ],
+   "hit": true,
+   "role": "additional-observed",
+   "total_calls": 27978,
+   "workloads": [
+    {
+     "calls": 7730,
+     "dso": "libcrypto.so.3",
+     "ir": 185240,
+     "nearest_exported": "BN_mod_mul_montgomery",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 7730,
+       "function": "BN_mod_mul_montgomery",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdsa-p384-sign"
+    },
+    {
+     "calls": 4831,
+     "dso": "libcrypto.so.3",
+     "ir": 115764,
+     "nearest_exported": "BN_mod_mul_montgomery",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 4831,
+       "function": "BN_mod_mul_montgomery",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdsa-p384-verify"
+    },
+    {
+     "calls": 3,
+     "dso": "libcrypto.so.3",
+     "ir": 12,
+     "nearest_exported": "BN_mod_mul_montgomery",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 3,
+       "function": "BN_mod_mul_montgomery",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-rsa2048-sign"
+    },
+    {
+     "calls": 15414,
+     "dso": "libcrypto.so.3",
+     "ir": 369876,
+     "nearest_exported": "BN_mod_mul_montgomery",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 15414,
+       "function": "BN_mod_mul_montgomery",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdh-p384-kex"
+    }
+   ]
+  },
+  "to_affine": {
+   "dsos": [
+    "libcrypto.so.3"
+   ],
+   "hit": true,
+   "role": "mission-named",
+   "total_calls": 2,
+   "workloads": [
+    {
+     "calls": 1,
+     "dso": "libcrypto.so.3",
+     "ir": 19,
+     "nearest_exported": "EVP_DigestSignFinal",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 1,
+       "function": "openssl_rs::ec::p256::fixed_base::typed_base_mul_x",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdsa-p256-sign"
+    },
+    {
+     "calls": 1,
+     "dso": "libcrypto.so.3",
+     "ir": 19,
+     "nearest_exported": "EC_POINT_mul",
+     "object_path": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+     "top_callers": [
+      {
+       "count": 1,
+       "function": "openssl_rs::ec::mult::ossl_ec_wNAF_mul",
+       "object": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3"
+      }
+     ],
+     "workload": "openssh-ecdh-p256-kex"
+    }
+   ]
+  },
+  "wide_mul_into": {
+   "dsos": [],
+   "hit": false,
+   "notes": "not a symbol in the frozen DSOs (the resolver's name maps to wide_mul_x86); not executed as a symbol",
+   "role": "mission-named",
+   "total_calls": 0,
+   "workloads": []
+  },
+  "wide_mul_x86": {
+   "dsos": [],
+   "hit": false,
+   "notes": "present in .symtab but no executed frame in any workload; the wide-multiply may be inlined into mont_reduce_into, so symbol-level absence is not a claim the logic never ran",
+   "role": "resolver-kernel",
+   "total_calls": 0,
+   "workloads": []
+  }
+ },
+ "workloads": [
+  {
+   "cg": "openssh-id_ecdsa-sign",
+   "command": "ssh-keygen -Y sign -q -f probe/id_ecdsa -n file probe/msg",
+   "completed": true,
+   "consumer": "ssh-keygen",
+   "name": "openssh-ecdsa-p256-sign",
+   "rc_ok": true
+  },
+  {
+   "cg": "openssh-id_ecdsa-verify",
+   "command": "ssh-keygen -Y verify -f probe/allowed_signers.id_ecdsa -n file -I probe@openssl-rs -s probe/msg.sig < probe/msg",
+   "completed": true,
+   "consumer": "ssh-keygen",
+   "name": "openssh-ecdsa-p256-verify",
+   "rc_ok": true
+  },
+  {
+   "cg": "openssh-id_ecdsa384-sign",
+   "command": "ssh-keygen -Y sign -q -f probe/id_ecdsa384 -n file probe/msg",
+   "completed": true,
+   "consumer": "ssh-keygen",
+   "name": "openssh-ecdsa-p384-sign",
+   "rc_ok": true
+  },
+  {
+   "cg": "openssh-id_ecdsa384-verify",
+   "command": "ssh-keygen -Y verify -f probe/allowed_signers.id_ecdsa384 -n file -I probe@openssl-rs -s probe/msg.sig < probe/msg",
+   "completed": true,
+   "consumer": "ssh-keygen",
+   "name": "openssh-ecdsa-p384-verify",
+   "rc_ok": true
+  },
+  {
+   "cg": "openssh-id_rsa-sign",
+   "command": "ssh-keygen -Y sign -q -f probe/id_rsa -n file probe/msg",
+   "completed": true,
+   "consumer": "ssh-keygen",
+   "name": "openssh-rsa2048-sign",
+   "rc_ok": true
+  },
+  {
+   "cg": "openssh-id_rsa-verify",
+   "command": "ssh-keygen -Y verify -f probe/allowed_signers.id_rsa -n file -I probe@openssl-rs -s probe/msg.sig < probe/msg",
+   "completed": true,
+   "consumer": "ssh-keygen",
+   "name": "openssh-rsa2048-verify",
+   "rc_ok": true
+  },
+  {
+   "cg": "openssh-ecdh-p256-kex",
+   "command": "ssh -p 2224 -o KexAlgorithms=ecdh-sha2-nistp256 -o HostKeyAlgorithms=ssh-ed25519 -i probe/id_ed25519 root@127.0.0.1 true",
+   "completed": true,
+   "consumer": "ssh",
+   "name": "openssh-ecdh-p256-kex",
+   "rc_ok": true
+  },
+  {
+   "cg": "openssh-ecdh-p384-kex",
+   "command": "ssh -p 2224 -o KexAlgorithms=ecdh-sha2-nistp384 -o HostKeyAlgorithms=ssh-ed25519 -i probe/id_ed25519 root@127.0.0.1 true",
+   "completed": true,
+   "consumer": "ssh",
+   "name": "openssh-ecdh-p384-kex",
+   "rc_ok": true
+  },
+  {
+   "cg": "openssh-dh-group14-kex",
+   "command": "ssh -p 2224 -o KexAlgorithms=diffie-hellman-group14-sha256 -o HostKeyAlgorithms=ssh-ed25519 -i probe/id_ed25519 root@127.0.0.1 true",
+   "completed": true,
+   "consumer": "ssh",
+   "name": "openssh-dh-group14-kex",
+   "rc_ok": true
+  },
+  {
+   "cg": "curl-https-get",
+   "command": "curl -sS --cacert ca.crt --tlsv1.3 --tls-max 1.3 -w http_code=%{http_code} https://127.0.0.1:8443/  (http_code=200)",
+   "completed": true,
+   "consumer": "curl",
+   "name": "curl-https-get",
+   "rc_ok": true
+  },
+  {
+   "cg": "curl-https-get-p256",
+   "command": "curl -sS --curves prime256v1 --cacert ca.crt --tlsv1.3 --tls-max 1.3 https://127.0.0.1:8443/  (exit 35: TLS connect error; handshake did not complete)",
+   "completed": false,
+   "consumer": "curl",
+   "name": "curl-https-get-p256-attempted",
+   "rc_ok": false
+  }
+ ]
+}
