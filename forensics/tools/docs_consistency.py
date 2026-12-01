@@ -57,6 +57,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 from collections import Counter
 from dataclasses import dataclass
@@ -111,6 +112,15 @@ SRC_STATE = "forensics/phase-state.json"
 SRC_CARGO = "Cargo.toml, through gen_frf_courts.py"
 SRC_STATUS = ("forensics/memory-safety/campaign/safe-c33/CAMPAIGN-STATUS.json"
               "#/scoped_boundary_discharges")
+
+# Campaign-B's assumption graph is checked by its own validator, run as a
+# subprocess. The validator stays the single authority for the graph's
+# invariants (duplicate ids, dangling refs, forbidden numeric security fields);
+# this gate only wires it in, so there are not two definitions of validity to
+# drift apart.
+CAMPAIGN_B_CHECK = "campaign-b-assumption-graph"
+CAMPAIGN_B_VALIDATOR = "docs/CAMPAIGN-B/validate.py"
+CAMPAIGN_B_GRAPH = "docs/CAMPAIGN-B/assumptions.json"
 
 # Spelled numerals, for the prose counts that are written as words.
 NUMBER_WORDS = {
@@ -447,6 +457,40 @@ EXEMPTIONS: dict[tuple[str, str], str] = {
 }
 
 
+def campaign_b_assumption_graph() -> list[str]:
+    """Run the Campaign-B graph validator and fail closed on any refusal.
+
+    Implementation lives in `docs/CAMPAIGN-B/validate.py`; this function does not
+    reproduce its rules. A missing validator, a missing graph, a failure to start
+    the subprocess, or a nonzero exit are each a finding, so the check cannot be
+    disabled by deleting or neutering an input.
+    """
+    validator = REPO_ROOT / CAMPAIGN_B_VALIDATOR
+    graph = REPO_ROOT / CAMPAIGN_B_GRAPH
+    if not validator.is_file():
+        return [f"{CAMPAIGN_B_GRAPH}: the validator {CAMPAIGN_B_VALIDATOR} is missing, "
+                "so the assumption graph's invariants cannot be enforced"]
+    if not graph.is_file():
+        return [f"{CAMPAIGN_B_GRAPH}: the assumption graph is missing"]
+    try:
+        completed = subprocess.run(
+            [sys.executable, str(validator), str(graph)],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as exc:
+        return [f"{CAMPAIGN_B_GRAPH}: the validator could not be started: {exc}"]
+    if completed.returncode != 0:
+        detail = (completed.stdout + completed.stderr).strip()
+        lines = [line for line in detail.splitlines() if line.strip()]
+        summary = "; ".join(lines[-12:]) if lines else "(no output)"
+        return [f"{CAMPAIGN_B_GRAPH}: {CAMPAIGN_B_VALIDATOR} exited "
+                f"{completed.returncode}; the assumption graph is invalid: {summary}"]
+    return []
+
+
 def self_test() -> int:
     """Prove the active-status clause gate binds symbols rather than passing vacuously.
 
@@ -521,6 +565,8 @@ def main(argv: list[str]) -> int:
               "    expect from forensics/tools/kernel_verification.py")
         print("README.md + atlas-refresh/publish-*.json: release_state_consistency\n"
               "    expect from each receipt's own status and the release README prose")
+        print(f"{CAMPAIGN_B_GRAPH}: {CAMPAIGN_B_CHECK}\n"
+              f"    expect from {CAMPAIGN_B_VALIDATOR} (run as a subprocess)")
         return 0
 
     problems: list[str] = []
@@ -625,6 +671,15 @@ def main(argv: list[str]) -> int:
         for line in kernel_problems:
             print(f"  STALE: {line}")
 
+    campaign_b_problems = campaign_b_assumption_graph()
+    if campaign_b_problems:
+        print(f"[docs-consistency] FAIL: {len(campaign_b_problems)} "
+              f"{CAMPAIGN_B_CHECK} problem(s)")
+        for line in campaign_b_problems:
+            print(f"  STALE: {line}")
+        print("  The Campaign-B assumption graph must satisfy its own validator. "
+              "Fix the graph or the validator; do not bypass this check.")
+
     if problems:
         print(f"[docs-consistency] FAIL: {len(problems)} stale hand-written claim(s)")
         for p in problems:
@@ -643,12 +698,13 @@ def main(argv: list[str]) -> int:
               "docs/RELEASE_GATES.md; an article with no enforcement must say so rather "
               "than imply an enforcement that does not exist.")
 
-    if problems or constitution or kernel_problems or release_problems:
+    if problems or constitution or kernel_problems or release_problems or campaign_b_problems:
         return 1
 
     print(f"[docs-consistency] ok: {len(CHECKS)} hand-written claim(s) agree with "
           f"their generated sources; the earned-trust constitution, the kernel "
-          f"register and the release-state checker are wired")
+          f"register, the release-state checker and the {CAMPAIGN_B_CHECK} check "
+          f"are wired")
     return 0
 
 
