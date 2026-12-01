@@ -1,0 +1,845 @@
+{
+ "schema": "openssl-rs/pfp/branch-audit-record/1",
+ "campaign": "candidate 2ec587d7 nonce-inverse re-audit",
+ "candidate": {
+  "commit": "d6b0c395cc348a3d1f9cc9a8cc252d04825d78ac",
+  "tree": "f6cf959b7db1307ed4af89086adff6ff6bcba14a",
+  "candidate_digest": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
+  "build_id": "9ec9249d7f40ba2a7e6491cc8489e16964759aa0",
+  "text_sha256": "6c8276658ec16fd008e48fc92d694a1a138dffba3289130f38873066cb2aebab"
+ },
+ "dso": {
+  "sha256": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
+  "build_id": "9ec9249d7f40ba2a7e6491cc8489e16964759aa0",
+  "bytes": 12421144,
+  "reproducible_builds": 1,
+  "target_triple": "x86_64-unknown-linux-gnu"
+ },
+ "debug_file": {
+  "sha256": "b3e3a28ec0071b9d4423b165858d70b1cf245f56601e81732f12855ca6b5f77a",
+  "build_id": "9ec9249d7f40ba2a7e6491cc8489e16964759aa0",
+  "bytes": 63813304,
+  "retained_at": "court/frc4/u1d6b0/candidate/libcrypto.so.3.debug",
+  "shipped": false
+ },
+ "audit_tool": {
+  "path": "courts/phase18/timing/binary_branch_audit.py",
+  "sha256": "8b07f7e91dac28d8a2e9752efa929a541ed115e81e060d275979d4210dec0edc",
+  "objdump": "GNU objdump (GNU Binutils for Debian) 2.40"
+ },
+ "inventory": {
+  "path": "evidence/frc4/branch-audit-2ec587d7/targets.json",
+  "sha256": "b81c5121800b0ff8e2edc5e1dc0186ed2645703a498ea022b94ee1db2b591061"
+ },
+ "coverage": {
+  "path": "evidence/frc4/branch-audit-2ec587d7/coverage.json",
+  "sha256": "54bea25d9b190e94ae10fbe8dc02e1945c8ae00e45eec957ca6455ef2ae0bc07"
+ },
+ "recorded_from": [
+  {
+   "path": "evidence/frc4/branch-audit-2ec587d7/raw/audit-2ec587d7.md",
+   "sha256": "fa3b0c3d9795af580950bacce8121ad95df1c75a80ac03844f0fe6e9e4da9fe0"
+  },
+  {
+   "path": "evidence/frc4/branch-audit-2ec587d7/raw/audit-2ec587d7.stderr",
+   "sha256": "501959b7aef4095ad74ffd2d2e771c75a89979035a4148f725618a5b9db3a1b9"
+  }
+ ],
+ "region": {
+  "audit_exit": 0,
+  "inventory_expected": 32,
+  "resolved": 32,
+  "inline_resolved": 1,
+  "llvm_suffix_resolved": 2,
+  "dwarf_inline_resolved": 1,
+  "refused": 0
+ },
+ "secret_dependence_aggregate": {
+  "inventory_targets": 32,
+  "statement": "One assessed property: stage_magnitude/memory_address is OBSERVED_NONZERO (the documented nonce-inverse residual). All other properties are NOT_ASSESSED; this instrument counts instructions and branch provenance, it does not taint."
+ },
+ "targets": {
+  "arith::scalar_ntt": {
+   "family": "ML-KEM forward NTT (used by re-encryption on secret-derived data)",
+   "module": "arith",
+   "symbol": "scalar_ntt",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 10,
+    "div": 0,
+    "cmov": 14,
+    "setcc": 0,
+    "jo": 0,
+    "loop": 0,
+    "calls": 3,
+    "cpuid": 0,
+    "bytes": 1030,
+    "insns": 235
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "cbd_2": {
+   "family": "ML-KEM CBD sampling eta=2",
+   "module": "arith",
+   "symbol": "cbd_2",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 3,
+    "div": 0,
+    "cmov": 0,
+    "setcc": 0,
+    "jo": 0,
+    "loop": 0,
+    "calls": 1,
+    "cpuid": 0,
+    "bytes": 413,
+    "insns": 93
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "cbd_3": {
+   "family": "ML-KEM CBD sampling eta=3",
+   "module": "arith",
+   "symbol": "cbd_3",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 3,
+    "div": 0,
+    "cmov": 0,
+    "setcc": 0,
+    "jo": 0,
+    "loop": 0,
+    "calls": 1,
+    "cpuid": 0,
+    "bytes": 1021,
+    "insns": 239
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "decrypt_cpa": {
+   "family": "ML-KEM K-PKE decrypt",
+   "module": "arith",
+   "symbol": "decrypt_cpa",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 37,
+    "div": 0,
+    "cmov": 0,
+    "setcc": 6,
+    "jo": 0,
+    "loop": 0,
+    "calls": 10,
+    "cpuid": 0,
+    "bytes": 2864,
+    "insns": 683
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "encrypt_cpa": {
+   "family": "ML-KEM K-PKE encrypt (re-encryption / implicit reject)",
+   "module": "arith",
+   "symbol": "encrypt_cpa",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 44,
+    "div": 0,
+    "cmov": 6,
+    "setcc": 46,
+    "jo": 2,
+    "loop": 0,
+    "calls": 16,
+    "cpuid": 0,
+    "bytes": 8922,
+    "insns": 1844
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "gencbd_vector_ntt": {
+   "family": "ML-KEM CBD vector sampling then NTT",
+   "module": "arith",
+   "symbol": "gencbd_vector_ntt",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 3,
+    "div": 0,
+    "cmov": 0,
+    "setcc": 1,
+    "jo": 0,
+    "loop": 0,
+    "calls": 2,
+    "cpuid": 0,
+    "bytes": 312,
+    "insns": 83
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "hash_g": {
+   "family": "ML-KEM hash G",
+   "module": "arith",
+   "symbol": "hash_g",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 5,
+    "div": 0,
+    "cmov": 0,
+    "setcc": 2,
+    "jo": 0,
+    "loop": 0,
+    "calls": 5,
+    "cpuid": 0,
+    "bytes": 180,
+    "insns": 59
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "hash_h": {
+   "family": "ML-KEM hash H",
+   "module": "arith",
+   "symbol": "hash_h",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 5,
+    "div": 0,
+    "cmov": 0,
+    "setcc": 2,
+    "jo": 0,
+    "loop": 0,
+    "calls": 5,
+    "cpuid": 0,
+    "bytes": 180,
+    "insns": 59
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "hash_h_pubkey": {
+   "family": "ML-KEM public-key hash",
+   "module": "arith",
+   "symbol": "hash_h_pubkey",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 7,
+    "div": 0,
+    "cmov": 0,
+    "setcc": 2,
+    "jo": 0,
+    "loop": 0,
+    "calls": 6,
+    "cpuid": 0,
+    "bytes": 358,
+    "insns": 104
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "inner_product": {
+   "family": "ML-KEM inner product",
+   "module": "arith",
+   "symbol": "inner_product",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 11,
+    "div": 0,
+    "cmov": 2,
+    "setcc": 12,
+    "jo": 1,
+    "loop": 0,
+    "calls": 1,
+    "cpuid": 0,
+    "bytes": 2209,
+    "insns": 455
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "kdf": {
+   "family": "ML-KEM KDF",
+   "module": "arith",
+   "symbol": "kdf",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 3,
+    "div": 0,
+    "cmov": 0,
+    "setcc": 0,
+    "jo": 0,
+    "loop": 0,
+    "calls": 4,
+    "cpuid": 0,
+    "bytes": 128,
+    "insns": 46
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "key::decap": {
+   "family": "ML-KEM decapsulation carrier (implicit-rejection comparison + select)",
+   "module": "key",
+   "symbol": "decap",
+   "classification": "comparison-contract",
+   "observed": {
+    "jcc": 15,
+    "div": 0,
+    "cmov": 1,
+    "setcc": 1,
+    "jo": 0,
+    "loop": 0,
+    "calls": 9,
+    "cpuid": 0,
+    "bytes": 1570,
+    "insns": 340
+   },
+   "secret_dependence": {
+    "jcc": "OBSERVED_ZERO",
+    "setcc": "OBSERVED_NONZERO",
+    "cmov": "OBSERVED_ZERO",
+    "memory_address": "UNDETERMINED"
+   },
+   "note": "The comparison contract is mechanised: the XOR/OR comparison accumulation is tainted and propagated over the CFG. Memory is not modelled, so the memory-address property is UNDETERMINED, not observed zero.",
+   "secret_dependence_detail": {
+    "setcc": [
+     {
+      "addr": "0x213dd6",
+      "insn": "setne %al",
+      "condition_source": "0x213dd4: test %dl,%dl",
+      "consumer": "arithmetic",
+      "note": "writes a register value consumed by a store, not a transfer condition (verified by disassembly)"
+     }
+    ],
+    "cmov": []
+   }
+  },
+  "matrix_expand": {
+   "family": "ML-KEM matrix expansion (public)",
+   "module": "arith",
+   "symbol": "matrix_expand",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 16,
+    "div": 0,
+    "cmov": 0,
+    "setcc": 0,
+    "jo": 0,
+    "loop": 0,
+    "calls": 6,
+    "cpuid": 0,
+    "bytes": 584,
+    "insns": 134
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "matrix_mult_transpose_add": {
+   "family": "ML-KEM matrix transpose-multiply-add",
+   "module": "arith",
+   "symbol": "matrix_mult_transpose_add",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 10,
+    "div": 0,
+    "cmov": 3,
+    "setcc": 12,
+    "jo": 0,
+    "loop": 0,
+    "calls": 0,
+    "cpuid": 0,
+    "bytes": 2439,
+    "insns": 513
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "mod_exp_core_consttime_from_parts": {
+   "family": "Constant-time ladder core",
+   "module": null,
+   "symbol": "mod_exp_core_consttime_from_parts",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 38,
+    "div": 2,
+    "cmov": 10,
+    "setcc": 15,
+    "jo": 2,
+    "loop": 0,
+    "calls": 10,
+    "cpuid": 0,
+    "bytes": 1726,
+    "insns": 456
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "mod_inverse_consttime": {
+   "family": "Constant-time inversion",
+   "module": "limbs",
+   "symbol": "mod_inverse_consttime",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 223,
+    "div": 0,
+    "cmov": 3,
+    "setcc": 24,
+    "jo": 0,
+    "loop": 0,
+    "calls": 96,
+    "cpuid": 0,
+    "bytes": 11378,
+    "insns": 2450
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "mont_mul_fallible": {
+   "family": "Montgomery multiply (allocating wrapper)",
+   "module": null,
+   "symbol": "mont_mul_fallible",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 37,
+    "div": 0,
+    "cmov": 0,
+    "setcc": 10,
+    "jo": 0,
+    "loop": 0,
+    "calls": 23,
+    "cpuid": 0,
+    "bytes": 2047,
+    "insns": 488
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "mont_mul_sos_into": {
+   "family": "Montgomery multiply (SOS kernel; the schedule LADDER_SCHEDULE selects)",
+   "module": "arith",
+   "symbol": "mont_mul_sos_into",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 18,
+    "div": 0,
+    "cmov": 0,
+    "setcc": 10,
+    "jo": 0,
+    "loop": 0,
+    "calls": 3,
+    "cpuid": 0,
+    "bytes": 887,
+    "insns": 224
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "ossl_dh_compute_key": {
+   "family": "DH key agreement (driver)",
+   "module": "key",
+   "symbol": "ossl_dh_compute_key",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 35,
+    "div": 0,
+    "cmov": 3,
+    "setcc": 0,
+    "jo": 1,
+    "loop": 0,
+    "calls": 28,
+    "cpuid": 0,
+    "bytes": 1187,
+    "insns": 277
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "ossl_ec_GFp_simple_ladder_step": {
+   "family": "EC ladder step (secret core)",
+   "module": null,
+   "symbol": "ossl_ec_GFp_simple_ladder_step",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 61,
+    "div": 0,
+    "cmov": 2,
+    "setcc": 0,
+    "jo": 0,
+    "loop": 0,
+    "calls": 45,
+    "cpuid": 0,
+    "bytes": 1700,
+    "insns": 442
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "ossl_ec_scalar_mul_ladder": {
+   "family": "ECDSA scalar ladder (driver)",
+   "module": null,
+   "symbol": "ossl_ec_scalar_mul_ladder",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 127,
+    "div": 0,
+    "cmov": 7,
+    "setcc": 7,
+    "jo": 1,
+    "loop": 0,
+    "calls": 78,
+    "cpuid": 0,
+    "bytes": 3300,
+    "insns": 818
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "ossl_ec_wNAF_mul": {
+   "family": "EC wNAF multiply (verification / public-scalar core)",
+   "module": "mult",
+   "symbol": "ossl_ec_wNAF_mul",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 159,
+    "div": 4,
+    "cmov": 34,
+    "setcc": 3,
+    "jo": 2,
+    "loop": 0,
+    "calls": 99,
+    "cpuid": 0,
+    "bytes": 7309,
+    "insns": 1518
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "ossl_ml_kem_decap": {
+   "family": "ML-KEM decapsulation (provider driver)",
+   "module": "key",
+   "symbol": "ossl_ml_kem_decap",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 14,
+    "div": 0,
+    "cmov": 1,
+    "setcc": 0,
+    "jo": 0,
+    "loop": 0,
+    "calls": 13,
+    "cpuid": 0,
+    "bytes": 977,
+    "insns": 203
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "p256::mont_reduce_into": {
+   "family": "P-256 Montgomery reduction",
+   "module": "p256",
+   "symbol": "mont_reduce_into",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 2,
+    "div": 0,
+    "cmov": 0,
+    "setcc": 2,
+    "jo": 0,
+    "loop": 0,
+    "calls": 0,
+    "cpuid": 0,
+    "bytes": 1086,
+    "insns": 296
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "p256::wide_mul_x86": {
+   "family": "P-256 x86-64 multiply",
+   "module": "p256",
+   "symbol": "wide_mul_x86",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 0,
+    "div": 0,
+    "cmov": 0,
+    "setcc": 9,
+    "jo": 0,
+    "loop": 0,
+    "calls": 0,
+    "cpuid": 0,
+    "bytes": 396,
+    "insns": 112
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "prf": {
+   "family": "ML-KEM PRF",
+   "module": "arith",
+   "symbol": "prf",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 5,
+    "div": 0,
+    "cmov": 0,
+    "setcc": 2,
+    "jo": 0,
+    "loop": 0,
+    "calls": 5,
+    "cpuid": 0,
+    "bytes": 177,
+    "insns": 60
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "rsa_ossl_mod_exp": {
+   "family": "RSA CRT arms",
+   "module": null,
+   "symbol": "rsa_ossl_mod_exp",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 156,
+    "div": 0,
+    "cmov": 2,
+    "setcc": 8,
+    "jo": 0,
+    "loop": 0,
+    "calls": 123,
+    "cpuid": 0,
+    "bytes": 4600,
+    "insns": 1126
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "run_mont_ladder": {
+   "family": "Montgomery ladder carrier (ladder multiplies inlined here)",
+   "module": "arith",
+   "symbol": "run_mont_ladder",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 95,
+    "div": 2,
+    "cmov": 2,
+    "setcc": 20,
+    "jo": 5,
+    "loop": 0,
+    "calls": 68,
+    "cpuid": 0,
+    "bytes": 5423,
+    "insns": 1145
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "scalar_inverse_ntt": {
+   "family": "ML-KEM inverse NTT",
+   "module": "arith",
+   "symbol": "scalar_inverse_ntt",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 12,
+    "div": 0,
+    "cmov": 13,
+    "setcc": 0,
+    "jo": 0,
+    "loop": 0,
+    "calls": 4,
+    "cpuid": 0,
+    "bytes": 1366,
+    "insns": 295
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "stage_magnitude": {
+   "family": "Caller-supplied nonce-inverse limb staging (P-256)",
+   "module": null,
+   "symbol": "stage_magnitude",
+   "classification": "effective-address-trace",
+   "observed": {
+    "jcc": 6,
+    "div": 0,
+    "cmov": 0,
+    "setcc": 4,
+    "jo": 0,
+    "loop": 0,
+    "calls": 0,
+    "cpuid": 0,
+    "bytes": 236,
+    "insns": 69
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "OBSERVED_NONZERO"
+   },
+   "note": "KNOWN RESIDUAL, not a new finding: the caller-supplied `kinv` arm stages the inverse through `stage_magnitude`; its four masked limb loads read `base + 8*(i if i<n else 0)`, so the effective address is a function of the secret's normalised limb count. Measured on this exact DSO by the Valgrind Lackey address trace in evidence/frc3/EFFECTIVE-ADDRESS.md; the obligation is PROHIBITED_OPEN (evidence/frc3/NONCE-INVERSE-RISK.md item 1, docs/CHECKPOINT.json). The 6 jcc and 4 setcc are not tainted by this instrument, so they are NOT_ASSESSED, not zero."
+  },
+  "vector_decode_12": {
+   "family": "ML-KEM vector decode 12-bit",
+   "module": "arith",
+   "symbol": "vector_decode_12",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 5,
+    "div": 0,
+    "cmov": 0,
+    "setcc": 0,
+    "jo": 0,
+    "loop": 0,
+    "calls": 0,
+    "cpuid": 0,
+    "bytes": 136,
+    "insns": 35
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  },
+  "vector_encode": {
+   "family": "ML-KEM vector encode",
+   "module": "arith",
+   "symbol": "vector_encode",
+   "classification": "inventory-and-source-review",
+   "observed": {
+    "jcc": 10,
+    "div": 0,
+    "cmov": 0,
+    "setcc": 0,
+    "jo": 0,
+    "loop": 0,
+    "calls": 5,
+    "cpuid": 0,
+    "bytes": 237,
+    "insns": 71
+   },
+   "secret_dependence": {
+    "jcc": "NOT_ASSESSED",
+    "setcc": "NOT_ASSESSED",
+    "cmov": "NOT_ASSESSED",
+    "memory_address": "NOT_ASSESSED"
+   }
+  }
+ }
+}

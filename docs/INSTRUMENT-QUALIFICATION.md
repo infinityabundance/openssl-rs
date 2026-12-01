@@ -101,7 +101,7 @@ probe checks the text. This is recorded in the register's `failure_modes` for
 
 | id | instrument | intended use | version identified |
 |---|---|---|---|
-| `valgrind-ctgrind` | Valgrind memcheck + client requests | secret-dependent branch/address use on an executed path | `valgrind-3.19.0` |
+| `valgrind-ctgrind` | Valgrind memcheck + client requests | secret-dependent branch/address use on an executed path | `valgrind-3.25.1` (re-qualified 2026-12-01; the tools-image pin is still 3.19.0 — see the register `venue_note`) |
 | `dudect` | dudect-style t-test harness | timing difference between two input classes at a stated geometry | pinned commit + vendored `dudect.h` digest |
 | `binsec-checkct` | BINSEC `-checkct` + SSE script | control-flow/memory dependence on a declared secret split | `Binsec version 0.11.3`, pinned Z3 4.13.0 |
 | `timecop-supercop` | TIMECOP patch on SUPERCOP | method-level secret-dependent-flow detection on SUPERCOP trees | tarball digest `e4fe70eb…` |

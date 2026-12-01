@@ -49,8 +49,9 @@
    ],
    "version_validation": {
     "command": "valgrind --version",
-    "observed": "valgrind-3.19.0",
+    "observed": "valgrind-3.25.1",
     "identity_method": "the harness is linked into a named binary and memcheck reports that binary's path; the crate's Rust ctgrind cases report the debug test binary SHA-256 in their receipts. The instrument does not itself identify the measured DSO, so each receipt records the DSO digest it linked and the test-binary digest.",
+    "venue_note": "Re-qualified 2026-12-01 against valgrind-3.25.1. The 3.25.1 binary was run inside the court (the host's 3.25.1, GLIBC<=2.34, runs on the Debian-12 court's glibc 2.36); the openssl-rs-court-tools:1 image still ships valgrind-3.19.0, so a rebuilt court must update the apt pin before the version probe passes against the image alone. The known controls are unchanged between the two versions: cmpnaive exits 99 with 4096 errors from 1 context, cmpcmp exits 0 with 0 errors. Historical measurements made under 3.19.0 (the T12 debug-binary taint counts 123/8, 124/8 and 42/0) stay bound to 3.19.0 and are NOT re-labelled 3.25.1; the FRC-3 shipped-DSO message-taint runs were already made under 3.25.1.",
     "components": {
      "cc": "cc (Debian 12.2.0-14+deb12u1) 12.2.0",
      "phase2_dso_sha256": "fd25cc9e6424ea79aaaff05df22b3f6e1d46aa22d5666cfe7589dce95ffd88a9"
