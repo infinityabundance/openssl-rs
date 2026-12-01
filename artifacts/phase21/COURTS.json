@@ -1,7 +1,7 @@
 {
   "authority": "openssl-3.6.4-production",
   "body": {
-    "all_pass": true,
+    "all_pass": false,
     "authority": "openssl-3.6.4-production",
     "claim": "`RT-AUTHORITY-ADMISSION` is 21.1's court: it stages no probe and admits the delta's input pair, recording each authority's identity and build profile as `{id, role, version, profile, manifest, checksum, admitted}` from forensics/authorities/AUTHORITIES.json, the two SOURCE_MANIFEST.{3.6.3,3.6.4}.json source identities, the build records and the differential that names the pair — `openssl-3.6.3-historical` versus `openssl-3.6.4-production`. It fails when an authority named as a delta input is not admitted, or when its identity disagrees between the registry and its manifest, and a synthetic view with an unadmitted authority in the pair and one with a manifest root hash drifted from the registry's are both detected. It records the pair's identity, not the delta between them. `RT-ATLAS-DELTA` is 21.2's: it stages no probe and recomputes the added / removed / changed obligation delta between the two authorities across the atlas planes the procedure names, from the per-authority atlases under forensics/atlas/openssl-3.6.3-historical and forensics/atlas/openssl-3.6.4-production keyed exactly as the differential tool keys them, requiring the committed differential to agree with what it recomputes. The exports plane is measured; the provider registration-row and prerequisite-unit planes are named `not-measured` with their reasons, because the artefacts the procedure names are single-authority and no committed differential compares them — an unmeasured plane is never counted motionless. A synthetic view with an injected added and an injected removed declaration row detects both, with the unchanged symbol plane reporting no motion. `RT-DELTA-DISPOSITION` is 21.3's: it dispositions every delta row against the candidate's own installed surface -- a measured row is `implemented` only when that surface carries it, a `not-measured` plane or axis is `boundary`, and a `removed`/`changed` row the candidate carries re-adopts the historical behaviour the fixed authority moved away from and is a finding -- with zero unexplained, so an un-dispositioned row is a `fail`. `RT-AFFECTED-COURT-SELECTION` is 21.4's: it stages no probe and derives which courts a delta touches, mechanically from the dispositioned delta and the coverage atlas's export -> court edge -- a measured, `implemented` row reaches the courts its declaring header's owning stratum stages, a row that is itself an export is covered directly, an error-reason header that owns no stratum is resolved to its sibling public header, and a `not-measured` boundary reaches no court. Each selected court is re-derived (its committed registry verdict and its coverage of the owning stratum re-read; the probes are not re-executed, so the mode is honestly `re-derived`), and a selection with a reached court omitted and one with a spurious court no row reaches are both detected. `MAINTENANCE-BOUNDARY-REGISTER` is 21.5's: the register of the explicit non-claims. It stages no probe and binds the authored register artifacts/phase21/maintenance-boundary-register.json, which records, per surface, whether it is `claimed` (a passing court covers it) or `bounded` (explicitly outside this stratum). It re-reads the four delta courts' records (the claimed side) and the constitution/limitations artefacts -- docs/RELEASE_GATES.md section 8, docs/NON_CLAIMS.md, docs/PARITY_MODEL.md section 1, docs/SECURITY_DIVERGENCE_POLICY.md and the two planes RT-ATLAS-DELTA recorded `not-measured`, the provider registration rows and prerequisite units -- and fails the stratum if a recorded boundary has drifted from its evidence. The load-bearing non-claims are carried as bounded rows: OpenSSL 4.x is a new compatibility profile and a 3.x receipt is never silently reinterpreted as evidence for 4, only the exercised delta is claimed, unknown stays unknown, the provider registration-row and prerequisite-unit planes are bounded rather than motionless with what would make each measurable, and a 3.6.3 behaviour that corresponds to an upstream security fix is not reintroduced. On the current tree the register records zero findings (specificity), and a synthetic view with a claimed row's court turned non-passing and one with a bounded row's cited evidence drifted are both detected. This is the last of the five units, so no court is `pending`. This stratum owns no exported symbol, so no differential probe over a symbol set is its evidence: the subject is the delta between two admitted authorities, with no version-universality claim. docs/PHASE-21-SUBPHASES.md sections 1, 3 and 4 record the measurement and the courts.",
     "courts": [
@@ -372,7 +372,7 @@
         "counts": {
           "boundary_rows": 3,
           "delta_rows": 5,
-          "findings": 0,
+          "findings": 1,
           "moving_rows": 2,
           "reexecuted_courts": 0,
           "selected_courts": 20,
@@ -481,7 +481,9 @@
             "why": "a `not-measured` plane or axis carries no row, so it reaches no court: counting a boundary as motionless would select more than the delta reaches"
           }
         ],
-        "findings": [],
+        "findings": [
+          "selected court RT-SSL-OBJECT is 'fail' in artifacts/phase14/COURTS.json, so the delta reaches a court that is not passing"
+        ],
         "frf_declarable": false,
         "frf_exclusion": "the affected-court-selection court reads committed atlases and registry rows and stages no artifacts/phase21/probes/ pair, so it takes no transcript to diff and carries no FRF declaration",
         "method": "stages no probe: it reads the dispositioned delta RT-DELTA-DISPOSITION recorded and derives which courts each measured, `implemented` row reaches, mechanically and from committed artefacts -- the row's declaring header is read from the per-authority declaration atlases, the header's owning stratum from the declaring-header ownership forensics/atlas/symbol-ownership.json records, and the courts from the per-stratum registries artifacts/phase<stratum>/COURTS.json, cross-checked against the export -> court edge forensics/atlas/court-coverage.json carries. A row that is itself an export is covered directly by the atlas's symbol -> court edge; an error-reason header that owns no stratum directly is resolved to its sibling public header by the error-header convention; a `not-measured` boundary carries no row and reaches no court. Each selected court is re-derived -- its committed registry verdict and its coverage of the owning stratum's exports are re-read, and the probes are NOT re-executed here, so the mode is recorded `re-derived`, never `re-run`. The instrument sensitivity control injects a selection with a reached court omitted and a selection with a spurious court no row reaches, and requires both caught while the real selection derives with zero problems (docs/RELEASE_GATES.md section 8, docs/PHASE-21-SUBPHASES.md sections 2, 3.2 and 3.7)",
@@ -609,14 +611,14 @@
             "court": "RT-SSL-OBJECT",
             "coverage_basis": "the coverage atlas records RT-SSL-OBJECT as covering stratum 14's exports",
             "mode": "re-derived",
-            "observation": "pass (362 observation(s))",
+            "observation": "fail (362 observation(s))",
             "probes_reexecuted": false,
             "registry": "artifacts/phase14/COURTS.json",
             "selected_by": [
               "declarations.macros:added:SSL_VALUE_QUIC_MAX_PENDING_CONNS"
             ],
             "stratum": 14,
-            "verdict": "pass"
+            "verdict": "fail"
           },
           {
             "court": "RT-STATEM",
@@ -755,22 +757,27 @@
           "docs/PHASE-21-SUBPHASES.md",
           "docs/SECURITY_DIVERGENCE_POLICY.md"
         ],
-        "verdict": "pass"
+        "verdict": "fail"
       },
       {
         "control": {
-          "baseline_findings": 0,
+          "baseline_findings": 4,
           "caught_bounded_drift": true,
           "caught_claimed_court": true,
-          "honest": true,
-          "injected_bounded_findings": 1,
+          "honest": false,
+          "injected_bounded_findings": 5,
           "injected_bounded_row": "nc-openssl-4-new-profile",
           "injected_claimed_court": "RT-AUTHORITY-ADMISSION",
-          "injected_claimed_findings": 3,
-          "specificity_holds": true
+          "injected_claimed_findings": 7,
+          "specificity_holds": false
         },
         "court": "MAINTENANCE-BOUNDARY-REGISTER",
-        "findings": [],
+        "findings": [
+          "affected-court-selection: recorded claimed but its court RT-AFFECTED-COURT-SELECTION is fail",
+          "affected-court-selection: recorded claimed but RT-AFFECTED-COURT-SELECTION does not cover ['delta.affected-court.selection']",
+          "affected-court-selection: evidence findings_count = 0 but RT-AFFECTED-COURT-SELECTION shows 1",
+          "affected-court-selection: evidence verdict = 'pass' but RT-AFFECTED-COURT-SELECTION shows 'fail'"
+        ],
         "frf_declarable": false,
         "frf_exclusion": "the register re-reads the courts registry and the constitution/limitations artefacts and stages no artifacts/phase21/probes/ pair, so it takes no transcript to diff and carries no FRF declaration",
         "method": "stages no probe: it re-reads the live courts registry (the four delta courts above) and the authored register artifacts/phase21/maintenance-boundary-register.json, and fails the stratum if any recorded claimed/bounded verdict, surface key or cited evidence value has drifted from what the courts and the constitution/limitations artefacts show (docs/PHASE-21-SUBPHASES.md section 3.6). A claimed row whose court no longer passes or no longer covers the surface, a bounded row a passing court now covers, and a bounded row whose cited evidence no longer matches docs/RELEASE_GATES.md section 8, docs/NON_CLAIMS.md, docs/PARITY_MODEL.md section 1, docs/SECURITY_DIVERGENCE_POLICY.md or the two `not-measured` planes RT-ATLAS-DELTA recorded are all findings. A bounded row that names nothing that would make its surface measurable is motionless rather than a stated distance, and is a finding. The instrument sensitivity control injects a claimed row whose court is not passing and a bounded row whose cited evidence has drifted, and requires both detected while the real register shows zero findings (docs/PHASE-21-SUBPHASES.md sections 2, 3.3 and 3.6). It is the stratum's own answer to docs/NON_CLAIMS.md: no version universality from a 3.x receipt, only the exercised delta claimed, unknown stays unknown, and a 3.6.3 behaviour that corresponds to an upstream security fix is not reintroduced.",
@@ -868,13 +875,13 @@
             "verdict": "bounded"
           }
         ],
-        "verdict": "pass"
+        "verdict": "fail"
       }
     ],
     "pending_courts": {},
     "summary": {
-      "fail": 0,
-      "pass": 5,
+      "fail": 2,
+      "pass": 3,
       "total": 5
     }
   },
@@ -918,7 +925,7 @@
     {
       "name": "security-divergence-policy",
       "path": "docs/SECURITY_DIVERGENCE_POLICY.md",
-      "sha256": "7fa882ab8df922ad44acaa8305ffdd9e8eddcde6df3a5ab6ef0e8e84ad700c01"
+      "sha256": "a9b34973da3ea69c8f86dc85c1c178403723cf7730bdcee84f1312ae9b5a0d5a"
     },
     {
       "name": "openssl-3.6.3-historical-symbols-libcrypto.json",
@@ -1033,7 +1040,7 @@
     {
       "name": "court-coverage",
       "path": "forensics/atlas/court-coverage.json",
-      "sha256": "e3c7d1b1552545012f33347f0fa01d7595b24baf63f4fd1ae002c2be1e951a6c"
+      "sha256": "dbb1957cd3503cfe4a40115dffd9e93431fa3857791ae74b4eeb79df3240b47d"
     },
     {
       "name": "symbol-ownership",
@@ -1048,7 +1055,7 @@
     {
       "name": "phase14-courts",
       "path": "artifacts/phase14/COURTS.json",
-      "sha256": "be5b6c61bdddb58d3df9220c0b3217b0b5915e463a72b9b57d4c34e9028ad76e"
+      "sha256": "ceb87c8d1f0c17dbb7bedf61f471087b28916967a78c41a9c6054b4de77aadc0"
     },
     {
       "name": "maintenance-boundary-register",
@@ -1058,7 +1065,7 @@
     {
       "name": "release-gates",
       "path": "docs/RELEASE_GATES.md",
-      "sha256": "71d8060fc65fd7dd7d8022e0f1f9f50070d3fd2de1ba26a8bfbb7fca656c6bb0"
+      "sha256": "4aa6dab60a9fa5059de936271c067a7568f36a291b0168406f06f04550e3fd9b"
     },
     {
       "name": "non-claims",

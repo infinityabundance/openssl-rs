@@ -972,8 +972,8 @@
       {
         "candidate_identity": {
           "install_prefix": "artifacts/phase2/install",
-          "libcrypto_so_3_sha256": "be578c866e20f78e4f2241ced9e9c1b0d7283d2e3aa3d3d99e26c0635beb16d3",
-          "libssl_so_3_sha256": "c6eddcfe2ce43007019c5ab208ea7d58092ab893994227b9fcf36b35f49d6e94"
+          "libcrypto_so_3_sha256": "06b5f3384e3480c694ef2735c84b845311e1b86152026c26e50853f89f618f71",
+          "libssl_so_3_sha256": "1901de061d9d9793849b8c2d2b73847c7feb61339708062aea064a95f0e60b2b"
         },
         "control": {
           "baseline_findings": 0,
@@ -1384,8 +1384,8 @@
           ],
           "candidate_identity": {
             "install_prefix": "artifacts/phase2/install",
-            "libcrypto_so_3_sha256": "be578c866e20f78e4f2241ced9e9c1b0d7283d2e3aa3d3d99e26c0635beb16d3",
-            "libssl_so_3_sha256": "c6eddcfe2ce43007019c5ab208ea7d58092ab893994227b9fcf36b35f49d6e94"
+            "libcrypto_so_3_sha256": "06b5f3384e3480c694ef2735c84b845311e1b86152026c26e50853f89f618f71",
+            "libssl_so_3_sha256": "1901de061d9d9793849b8c2d2b73847c7feb61339708062aea064a95f0e60b2b"
           },
           "candidate_linkage_proof": {
             "afflib": {
@@ -3578,7 +3578,7 @@
             },
             "openssh": {
               "default_resolution": {
-                "libcrypto.so.3": "/lib/x86_64-linux-gnu/libcrypto.so.3"
+                "libcrypto.so.3": "/work/artifacts/phase2/install/lib/libcrypto.so.3"
               },
               "resolved": {
                 "libcrypto.so.3": "prefix:libcrypto.so.3"
@@ -3600,7 +3600,7 @@
             },
             "openssh-server": {
               "default_resolution": {
-                "libcrypto.so.3": "/lib/x86_64-linux-gnu/libcrypto.so.3"
+                "libcrypto.so.3": "/work/artifacts/phase2/install/lib/libcrypto.so.3"
               },
               "resolved": {
                 "libcrypto.so.3": "prefix:libcrypto.so.3"
@@ -4419,8 +4419,8 @@
       {
         "candidate_identity": {
           "install_prefix": "artifacts/phase2/install",
-          "libcrypto_so_3_sha256": "1c03ec0a8925f43dc891aa8e4121c57420dc4d4c4c65ce399d9a9cece0766ed3",
-          "libssl_so_3_sha256": "d2165444b16ea37649e415c314cfb304ac9da75a5623383adf69cc0746d040b9"
+          "libcrypto_so_3_sha256": "6188dbdcdcb6d6883a258d53347a9615ca37954d15e808f00cdc5a11269dad52",
+          "libssl_so_3_sha256": "b98a8ef11b072f91d1de0c555fde6d407085569552ddcfbac64e9c13f23ecf1f"
         },
         "control": {
           "baseline_findings": 0,
@@ -4440,16 +4440,16 @@
           "specificity_holds": true
         },
         "counts": {
-          "authority_functional": 209,
-          "authority_loaded": 224,
-          "authority_runtime": 211,
-          "candidate_baseline_not_linked": 62,
-          "candidate_below_baseline": 2,
-          "candidate_functional": 207,
-          "candidate_loaded": 223,
-          "candidate_reaches_baseline": 305,
-          "candidate_reaches_linked_baseline": 243,
-          "candidate_runtime": 209,
+          "authority_functional": 143,
+          "authority_loaded": 156,
+          "authority_runtime": 144,
+          "candidate_baseline_not_linked": 65,
+          "candidate_below_baseline": 1,
+          "candidate_functional": 142,
+          "candidate_loaded": 156,
+          "candidate_reaches_baseline": 306,
+          "candidate_reaches_linked_baseline": 241,
+          "candidate_runtime": 143,
           "candidate_specific_patch_count": 0,
           "no_recipe": 693,
           "p1000": 1000,
@@ -4459,18 +4459,18 @@
         "court": "RT-RUNTIME-FUNCTIONAL-ATLAS",
         "examples": {
           "authority_applicable_level": {
-            "family:afflib": "L7-functional",
-            "family:afftools": "L7-functional",
+            "family:afflib": "L4-linked",
+            "family:afftools": "L4-linked",
             "family:aircrack-ng": "L7-functional",
-            "family:apache2-bin": "L7-functional",
-            "family:apache2-http2": "L7-functional",
-            "family:apache2-ssl": "L7-functional",
-            "family:apache2-utils": "L7-functional",
+            "family:apache2-bin": "L4-linked",
+            "family:apache2-http2": "L4-linked",
+            "family:apache2-ssl": "L4-linked",
+            "family:apache2-utils": "L4-linked",
             "family:apk-tools": "L1-admitted-source",
-            "family:appx-util": "L7-functional",
-            "family:apr-util": "L7-functional",
+            "family:appx-util": "L4-linked",
+            "family:apr-util": "L4-linked",
             "family:arm-trusted-firmware-tools": "L7-functional",
-            "family:asterisk-srtp": "L7-functional",
+            "family:asterisk-srtp": "L4-linked",
             "family:atheme-services": "L3-built",
             "family:axel": "L7-functional",
             "family:bannergrab": "L7-functional",
@@ -4482,9 +4482,9 @@
             "family:canl-c": "L1-admitted-source",
             "family:canl-c-examples": "L1-admitted-source",
             "family:carbon-c-relay": "L7-functional",
-            "family:casync": "L7-functional",
+            "family:casync": "L4-linked",
             "family:charybdis": "L7-functional",
-            "family:cjose": "L7-functional",
+            "family:cjose": "L4-linked",
             "family:ckermit": "L1-admitted-source",
             "family:conserver-client": "L4-linked",
             "family:conserver-server": "L4-linked",
@@ -4498,7 +4498,7 @@
             "family:cyrus-sasl-scram": "L7-functional",
             "family:davix": "L2-configured",
             "family:dcap-tunnel-ssl": "L7-functional",
-            "family:dcmtk": "L7-functional",
+            "family:dcmtk": "L4-linked",
             "family:dma": "L7-functional",
             "family:dmg2img": "L1-admitted-source",
             "family:dnsdist": "L1-admitted-source",
@@ -4509,18 +4509,18 @@
             "family:efitools": "L7-functional",
             "family:eggdrop": "L7-functional",
             "family:elinks": "L7-functional",
-            "family:encfs": "L5-loaded",
+            "family:encfs": "L4-linked",
             "family:epic4": "L2-configured",
             "family:epic5": "L7-functional",
             "family:epic5-lite": "L7-functional",
             "family:eurephia": "L2-configured",
             "family:ewf-tools": "L7-functional",
             "family:ewftools": "L7-functional",
-            "family:exim": "L7-functional",
-            "family:fastd": "L6-runtime",
-            "family:fdm": "L6-runtime",
+            "family:exim": "L0-catalogued",
+            "family:fastd": "L4-linked",
+            "family:fdm": "L4-linked",
             "family:fetchmail": "L7-functional",
-            "family:fido2": "L7-functional",
+            "family:fido2": "L4-linked",
             "family:fossil": "L7-functional",
             "family:fsverity-utils": "L7-functional",
             "family:ftp-ssl": "L2-configured",
@@ -4528,29 +4528,29 @@
             "family:galera-3": "L1-admitted-source",
             "family:galera-4": "L1-admitted-source",
             "family:gensio": "L7-functional",
-            "family:getdns": "L7-functional",
+            "family:getdns": "L4-linked",
             "family:gftp-text": "L7-functional",
             "family:git-crypt": "L7-functional",
             "family:globus-gsi-cert-utils": "L1-admitted-source",
             "family:gmnisrv": "L7-functional",
-            "family:gostsum": "L7-functional",
+            "family:gostsum": "L4-linked",
             "family:gridsite-clients": "L1-admitted-source",
             "family:gsocket": "L5-loaded",
             "family:gss-ntlmssp": "L4-linked",
             "family:gvpe": "L5-loaded",
-            "family:h2o": "L7-functional",
-            "family:h2o-evloop0.13": "L7-functional",
+            "family:h2o": "L4-linked",
+            "family:h2o-evloop0.13": "L4-linked",
             "family:haproxy": "L7-functional",
             "family:hcxkeys": "L7-functional",
             "family:hcxtools": "L7-functional",
             "family:hiredis-ssl": "L7-functional",
             "family:hitch": "L7-functional",
             "family:hopm": "L5-loaded",
-            "family:httest": "L7-functional",
-            "family:httpd": "L7-functional",
+            "family:httest": "L4-linked",
+            "family:httpd": "L4-linked",
             "family:httperf": "L7-functional",
             "family:httping": "L7-functional",
-            "family:httrack": "L7-functional",
+            "family:httrack": "L1-admitted-source",
             "family:hydra": "L7-functional",
             "family:i2pd": "L1-admitted-source",
             "family:icecast": "L7-functional",
@@ -4570,25 +4570,25 @@
             "family:ixwebsocket-libs": "L4-linked",
             "family:jabberd2": "L1-admitted-source",
             "family:jimtcl": "L7-functional",
-            "family:jwt": "L7-functional",
+            "family:jwt": "L4-linked",
             "family:kannel": "L2-configured",
-            "family:kea": "L7-functional",
+            "family:kea": "L4-linked",
             "family:keepalived": "L7-functional",
             "family:kmod": "L7-functional",
             "family:kore": "L1-admitted-source",
             "family:krb5": "L4-linked",
             "family:krb5-k5tls": "L3-built",
             "family:krb5-pkinit": "L4-linked",
-            "family:lastpass-cli": "L5-loaded",
+            "family:lastpass-cli": "L4-linked",
             "family:lcmaps-plugins-verify-proxy": "L1-admitted-source",
             "family:ldns": "L7-functional",
             "family:ldnsutils": "L7-functional",
             "family:lftp": "L7-functional",
-            "family:libafflib0v5": "L7-functional",
-            "family:libaprutil1": "L7-functional",
+            "family:libafflib0v5": "L4-linked",
+            "family:libaprutil1": "L4-linked",
             "family:libarchive": "L7-functional",
-            "family:libcjose0": "L7-functional",
-            "family:libcoap": "L7-functional",
+            "family:libcjose0": "L4-linked",
+            "family:libcoap": "L4-linked",
             "family:libcpp-httplib0.11": "L7-functional",
             "family:libcrypt-openssl-bignum-perl": "L7-functional",
             "family:libcrypt-openssl-dsa-perl": "L7-functional",
@@ -4600,44 +4600,44 @@
             "family:libcrypt-smime-perl": "L7-functional",
             "family:libcrypt-ssleay-perl": "L1-admitted-source",
             "family:libcxxtools10": "L2-configured",
-            "family:libdcmtk17": "L7-functional",
+            "family:libdcmtk17": "L4-linked",
             "family:libddsc0debian": "L4-linked",
             "family:libdigidoc-tools": "L2-configured",
             "family:libdigidoc2": "L2-configured",
             "family:libdkim1d": "L1-admitted-source",
             "family:libeac3": "L4-linked",
-            "family:libengine-gost-openssl": "L7-functional",
+            "family:libengine-gost-openssl": "L4-linked",
             "family:libengine-pkcs11-openssl": "L4-linked",
-            "family:libesmtp": "L7-functional",
+            "family:libesmtp": "L4-linked",
             "family:libevent": "L7-functional",
             "family:libevent-openssl-2.1-7": "L7-functional",
-            "family:libevhtp": "L7-functional",
+            "family:libevhtp": "L4-linked",
             "family:libewf": "L3-built",
             "family:libfreefare0": "L2-configured",
             "family:libfsapfs-utils": "L3-built",
             "family:libfsapfs1": "L4-linked",
             "family:libfsverity": "L7-functional",
-            "family:libgetdns10": "L7-functional",
+            "family:libgetdns10": "L4-linked",
             "family:libgit2": "L4-linked",
-            "family:libjose": "L7-functional",
+            "family:libjose": "L4-linked",
             "family:libmongocrypt": "L4-linked",
-            "family:libnetconf2": "L7-functional",
-            "family:liboauth2": "L7-functional",
-            "family:libpaho-mqtt": "L7-functional",
-            "family:librabbitmq": "L7-functional",
+            "family:libnetconf2": "L4-linked",
+            "family:liboauth2": "L4-linked",
+            "family:libpaho-mqtt": "L4-linked",
+            "family:librabbitmq": "L4-linked",
             "family:librdkafka": "L7-functional",
             "family:libre": "L7-functional",
             "family:librelp": "L7-functional",
             "family:libretls": "L7-functional",
             "family:libshout": "L5-loaded",
-            "family:libssh": "L7-functional",
-            "family:libstrophe": "L7-functional",
-            "family:libtins": "L7-functional",
+            "family:libssh": "L4-linked",
+            "family:libstrophe": "L4-linked",
+            "family:libtins": "L4-linked",
             "family:libtpms": "L7-functional",
             "family:libu2f-server": "L7-functional",
-            "family:libwebsockets": "L7-functional",
+            "family:libwebsockets": "L4-linked",
             "family:libxmlsec1": "L7-functional",
-            "family:libzip": "L7-functional",
+            "family:libzip": "L4-linked",
             "family:lighttpd": "L7-functional",
             "family:links": "L7-functional",
             "family:lua-cqueues": "L4-linked",
@@ -4649,23 +4649,23 @@
             "family:megatools": "L1-admitted-source",
             "family:memcached": "L7-functional",
             "family:mini-httpd": "L7-functional",
-            "family:minizip-ng": "L7-functional",
+            "family:minizip-ng": "L4-linked",
             "family:mktorrent": "L7-functional",
             "family:mokutil": "L4-linked",
             "family:monit": "L7-functional",
-            "family:monitoring-plugins": "L7-functional",
+            "family:monitoring-plugins": "L4-linked",
             "family:mosh": "L5-loaded",
             "family:mosquitto": "L7-functional",
-            "family:mumble-server": "L7-functional",
+            "family:mumble-server": "L4-linked",
             "family:mutt": "L7-functional",
-            "family:nagios-plugins-http": "L7-functional",
-            "family:nagios-plugins-ldap": "L7-functional",
-            "family:nagios-plugins-smtp": "L7-functional",
-            "family:nagios-plugins-tcp": "L7-functional",
+            "family:nagios-plugins-http": "L4-linked",
+            "family:nagios-plugins-ldap": "L4-linked",
+            "family:nagios-plugins-smtp": "L4-linked",
+            "family:nagios-plugins-tcp": "L4-linked",
             "family:ncrack": "L7-functional",
-            "family:neon": "L7-functional",
+            "family:neon": "L4-linked",
             "family:net-snmp": "L7-functional",
-            "family:nghttp2": "L7-functional",
+            "family:nghttp2": "L4-linked",
             "family:nginx": "L7-functional",
             "family:njs": "L7-functional",
             "family:nmap": "L7-functional",
@@ -4682,10 +4682,10 @@
             "family:openldap": "L7-functional",
             "family:openssh": "L7-functional",
             "family:openssh-client": "L7-functional",
-            "family:openssh-server": "L7-functional",
+            "family:openssh-server": "L5-loaded",
             "family:openvpn": "L7-functional",
             "family:ophcrack": "L1-admitted-source",
-            "family:osslsigncode": "L7-functional",
+            "family:osslsigncode": "L4-linked",
             "family:partclone": "L7-functional",
             "family:partimage": "L1-admitted-source",
             "family:pdns": "L1-admitted-source",
@@ -4703,16 +4703,16 @@
             "family:perl-net-ssleay": "L7-functional",
             "family:pev": "L4-linked",
             "family:php": "L7-functional",
-            "family:poco": "L7-functional",
+            "family:poco": "L4-linked",
             "family:postfix": "L7-functional",
-            "family:proftpd": "L7-functional",
+            "family:proftpd": "L6-runtime",
             "family:prosody": "L7-functional",
             "family:proxytunnel": "L7-functional",
             "family:pure-ftpd": "L7-functional",
             "family:python3-m2crypto": "L1-admitted-source",
             "family:python3-scrypt": "L4-linked",
-            "family:qpdf": "L7-functional",
-            "family:rabbitmq-c": "L7-functional",
+            "family:qpdf": "L4-linked",
+            "family:rabbitmq-c": "L4-linked",
             "family:radsecproxy": "L7-functional",
             "family:redis": "L7-functional",
             "family:rhash": "L7-functional",
@@ -4720,11 +4720,11 @@
             "family:rsync": "L7-functional",
             "family:ruby": "L7-functional",
             "family:s-nail": "L7-functional",
-            "family:s2n-tls": "L7-functional",
+            "family:s2n-tls": "L4-linked",
             "family:sbsigntool": "L2-configured",
             "family:shellinabox": "L7-functional",
             "family:siege": "L7-functional",
-            "family:sipp": "L7-functional",
+            "family:sipp": "L4-linked",
             "family:sipsak": "L7-functional",
             "family:slowhttptest": "L7-functional",
             "family:slrn": "L7-functional",
@@ -4732,10 +4732,10 @@
             "family:sofia-sip": "L7-functional",
             "family:sqlcipher": "L2-configured",
             "family:squid": "L7-functional",
-            "family:srt": "L7-functional",
-            "family:srtp": "L7-functional",
-            "family:sscg": "L7-functional",
-            "family:ssldump": "L7-functional",
+            "family:srt": "L4-linked",
+            "family:srtp": "L4-linked",
+            "family:sscg": "L4-linked",
+            "family:ssldump": "L4-linked",
             "family:sslscan": "L7-functional",
             "family:sslsplit": "L7-functional",
             "family:ssmtp": "L7-functional",
@@ -4750,8 +4750,8 @@
             "family:tnftp": "L7-functional",
             "family:tpm2-tools": "L1-admitted-source",
             "family:trousers": "L5-loaded",
-            "family:u-boot-tools": "L7-functional",
-            "family:unbound": "L7-functional",
+            "family:u-boot-tools": "L0-catalogued",
+            "family:unbound": "L4-linked",
             "family:unbound-anchor": "L3-built",
             "family:vboot-utils": "L3-built",
             "family:vsftpd": "L7-functional",
@@ -4765,14 +4765,68 @@
             "family:yafc": "L3-built",
             "family:yapet": "L2-configured",
             "family:yara": "L7-functional",
-            "family:znc": "L7-functional"
+            "family:znc": "L4-linked"
           },
           "candidate_failures": [
+            {
+              "failure_class": "load-failure",
+              "family": "afflib",
+              "level": "L4-linked",
+              "reason": "the program did not start and report its version"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "afftools",
+              "level": "L4-linked",
+              "reason": "the program did not start and report its version"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "apache2-bin",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at httpd"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "apache2-http2",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at httpd"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "apache2-ssl",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at httpd"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "apache2-utils",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at support/ab"
+            },
             {
               "failure_class": "link-failure",
               "family": "apk-tools",
               "level": "L1-admitted-source",
               "reason": "the 24.6 build/link run reached L1-admitted-source, below L4-linked, so there is no loaded program to run"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "appx-util",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at b/appx"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "apr-util",
+              "level": "L4-linked",
+              "reason": "the L7 workload harness did not compile: /work/forensics/tools/l7_aprutil.c:17:10: fatal error: apr.h: No such file or directory"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "asterisk-srtp",
+              "level": "L4-linked",
+              "reason": "the L7 workload harness did not compile: collect2: error: ld returned 1 exit status"
             },
             {
               "failure_class": "link-failure",
@@ -4805,6 +4859,18 @@
               "reason": "the 24.6 build/link run reached L1-admitted-source, below L4-linked, so there is no loaded program to run"
             },
             {
+              "failure_class": "load-failure",
+              "family": "casync",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at b/casync"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "cjose",
+              "level": "L4-linked",
+              "reason": "the L7 workload harness did not compile: /work/court/phase24-build-link/cjose/candidate/src/cjose-0.8.1/include/cjose/cjose.h:29:10: fatal error: version.h: No such file or directory"
+            },
+            {
               "failure_class": "link-failure",
               "family": "ckermit",
               "level": "L1-admitted-source",
@@ -4815,6 +4881,12 @@
               "family": "davix",
               "level": "L2-configured",
               "reason": "the 24.6 build/link run reached L2-configured, below L4-linked, so there is no loaded program to run"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "dcmtk",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at b/bin/dcmsign"
             },
             {
               "failure_class": "link-failure",
@@ -4841,6 +4913,12 @@
               "reason": "the 24.6 build/link run reached L1-admitted-source, below L4-linked, so there is no loaded program to run"
             },
             {
+              "failure_class": "load-failure",
+              "family": "encfs",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at b/encfs"
+            },
+            {
               "failure_class": "link-failure",
               "family": "epic4",
               "level": "L2-configured",
@@ -4853,16 +4931,28 @@
               "reason": "the 24.6 build/link run reached L2-configured, below L4-linked, so there is no loaded program to run"
             },
             {
-              "failure_class": "load-failure",
-              "family": "ewftools",
-              "level": "L4-linked",
-              "reason": "the rebuilt pristine tree holds no program at ewftools/.libs/ewfverify"
+              "failure_class": "acquire-failure",
+              "family": "exim",
+              "level": "L0-catalogued",
+              "reason": "fetching the pristine source from https://ftp.exim.org/pub/exim/exim4/exim-4.100.1.tar.xz failed: curl: (22) The requested URL returned error: 404"
             },
             {
-              "failure_class": "functional-failure",
+              "failure_class": "load-failure",
+              "family": "fastd",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at b/src/fastd"
+            },
+            {
+              "failure_class": "load-failure",
               "family": "fdm",
-              "level": "L6-runtime",
-              "reason": "the unrelated CA did not abort the IMAPS fetch"
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at fdm"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "fido2",
+              "level": "L4-linked",
+              "reason": "the L7 workload harness did not compile: collect2: error: ld returned 1 exit status"
             },
             {
               "failure_class": "link-failure",
@@ -4889,16 +4979,58 @@
               "reason": "the 24.6 build/link run reached L1-admitted-source, below L4-linked, so there is no loaded program to run"
             },
             {
+              "failure_class": "load-failure",
+              "family": "getdns",
+              "level": "L4-linked",
+              "reason": "the L7 workload harness did not compile: /work/forensics/tools/l7_getdns.c:10:10: fatal error: getdns/getdns.h: No such file or directory"
+            },
+            {
               "failure_class": "link-failure",
               "family": "globus-gsi-cert-utils",
               "level": "L1-admitted-source",
               "reason": "the 24.6 build/link run reached L1-admitted-source, below L4-linked, so there is no loaded program to run"
             },
             {
+              "failure_class": "load-failure",
+              "family": "gostsum",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at b/bin/gostsum"
+            },
+            {
               "failure_class": "link-failure",
               "family": "gridsite-clients",
               "level": "L1-admitted-source",
               "reason": "the 24.6 build/link run reached L1-admitted-source, below L4-linked, so there is no loaded program to run"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "h2o",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at b/h2o"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "h2o-evloop0.13",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at b/h2o"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "httest",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at src/httest"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "httpd",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at httpd"
+            },
+            {
+              "failure_class": "acquire-failure",
+              "family": "httrack",
+              "level": "L1-admitted-source",
+              "reason": "the fetched httrack 3.49.2 archive from https://download.httrack.com/httrack-3.49.2.tar.gz has digest 1daa7ec0153ec16e6bea809c2d8829ceddf0e06f74471fa0528ffbf20275f5f1, which does not match the pinned 4a017e8311035ec02ee2947e14022a5f1291c86c7e67e98ee762c9486f0db39d"
             },
             {
               "failure_class": "link-failure",
@@ -4937,10 +5069,22 @@
               "reason": "the 24.6 build/link run reached L1-admitted-source, below L4-linked, so there is no loaded program to run"
             },
             {
+              "failure_class": "load-failure",
+              "family": "jwt",
+              "level": "L4-linked",
+              "reason": "the L7 workload harness did not compile: collect2: error: ld returned 1 exit status"
+            },
+            {
               "failure_class": "link-failure",
               "family": "kannel",
               "level": "L2-configured",
               "reason": "the 24.6 build/link run reached L2-configured, below L4-linked, so there is no loaded program to run"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "kea",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at src/bin/agent/.libs/kea-ctrl-agent"
             },
             {
               "failure_class": "link-failure",
@@ -4955,10 +5099,40 @@
               "reason": "the 24.6 build/link run reached L3-built, below L4-linked, so there is no loaded program to run"
             },
             {
+              "failure_class": "load-failure",
+              "family": "lastpass-cli",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at b/lpass"
+            },
+            {
               "failure_class": "link-failure",
               "family": "lcmaps-plugins-verify-proxy",
               "level": "L1-admitted-source",
               "reason": "the 24.6 build/link run reached L1-admitted-source, below L4-linked, so there is no loaded program to run"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "libafflib0v5",
+              "level": "L4-linked",
+              "reason": "the program did not start and report its version"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "libaprutil1",
+              "level": "L4-linked",
+              "reason": "the L7 workload harness did not compile: /work/forensics/tools/l7_aprutil.c:17:10: fatal error: apr.h: No such file or directory"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "libcjose0",
+              "level": "L4-linked",
+              "reason": "the L7 workload harness did not compile: /work/court/phase24-build-link/libcjose0/candidate/src/cjose-0.8.1/include/cjose/cjose.h:29:10: fatal error: version.h: No such file or directory"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "libcoap",
+              "level": "L4-linked",
+              "reason": "the L7 workload harness did not compile: collect2: error: ld returned 1 exit status"
             },
             {
               "failure_class": "link-failure",
@@ -4971,6 +5145,12 @@
               "family": "libcxxtools10",
               "level": "L2-configured",
               "reason": "the 24.6 build/link run reached L2-configured, below L4-linked, so there is no loaded program to run"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "libdcmtk17",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at b/bin/dcmsign"
             },
             {
               "failure_class": "link-failure",
@@ -4991,6 +5171,24 @@
               "reason": "the 24.6 build/link run reached L1-admitted-source, below L4-linked, so there is no loaded program to run"
             },
             {
+              "failure_class": "load-failure",
+              "family": "libengine-gost-openssl",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at b/bin/gostsum"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "libesmtp",
+              "level": "L4-linked",
+              "reason": "the L7 workload harness did not compile: collect2: error: ld returned 1 exit status"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "libevhtp",
+              "level": "L4-linked",
+              "reason": "the L7 workload harness did not compile: /work/court/phase24-build-link/libevhtp/candidate/src/libevhtp-1.2.18/include/evhtp/evhtp.h:5:10: fatal error: evhtp/config.h: No such file or directory"
+            },
+            {
               "failure_class": "link-failure",
               "family": "libewf",
               "level": "L3-built",
@@ -5009,10 +5207,76 @@
               "reason": "the 24.6 build/link run reached L3-built, below L4-linked, so there is no loaded program to run"
             },
             {
+              "failure_class": "load-failure",
+              "family": "libgetdns10",
+              "level": "L4-linked",
+              "reason": "the L7 workload harness did not compile: /work/forensics/tools/l7_getdns.c:10:10: fatal error: getdns/getdns.h: No such file or directory"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "libjose",
+              "level": "L4-linked",
+              "reason": "the L7 workload harness did not compile: /work/forensics/tools/l7_jose.c:11:10: fatal error: jose/jose.h: No such file or directory"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "libnetconf2",
+              "level": "L4-linked",
+              "reason": "the L7 workload harness did not compile: collect2: error: ld returned 1 exit status"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "liboauth2",
+              "level": "L4-linked",
+              "reason": "the L7 workload harness did not compile: /work/court/phase24-build-link/liboauth2/candidate/src/liboauth2-1.4.5.4/include/oauth2/jose.h:26:10: fatal error: jansson.h: No such file or directory"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "libpaho-mqtt",
+              "level": "L4-linked",
+              "reason": "the L7 workload harness did not compile: collect2: error: ld returned 1 exit status"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "librabbitmq",
+              "level": "L4-linked",
+              "reason": "the L7 workload harness did not compile: /work/court/phase24-build-link/librabbitmq/candidate/src/rabbitmq-c-0.15.0/include/rabbitmq-c/amqp.h:6:10: fatal error: rabbitmq-c/export.h: No such file or directory"
+            },
+            {
               "failure_class": "runtime-failure",
               "family": "libshout",
               "level": "L5-loaded",
               "reason": "libshout did not stream over TLS"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "libssh",
+              "level": "L4-linked",
+              "reason": "the L7 workload harness did not compile: /work/court/phase24-build-link/libssh/candidate/src/libssh-0.10.6/include/libssh/libssh.h:24:10: fatal error: libssh/libssh_version.h: No such file or directory"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "libstrophe",
+              "level": "L4-linked",
+              "reason": "the L7 workload harness did not compile: collect2: error: ld returned 1 exit status"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "libtins",
+              "level": "L4-linked",
+              "reason": "the L7 workload harness did not compile: /work/forensics/tools/l7_libtins.cpp:11:10: fatal error: tins/config.h: No such file or directory"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "libwebsockets",
+              "level": "L4-linked",
+              "reason": "the L7 workload harness did not compile: /work/court/phase24-build-link/libwebsockets/candidate/src/libwebsockets-4.3.3/include/libwebsockets.h:42:10: fatal error: lws_config.h: No such file or directory"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "libzip",
+              "level": "L4-linked",
+              "reason": "the L7 workload harness did not compile: /work/court/phase24-build-link/libzip/candidate/src/libzip-1.11.1/lib/zip.h:45:10: fatal error: zipconf.h: No such file or directory"
             },
             {
               "failure_class": "load-failure",
@@ -5025,6 +5289,60 @@
               "family": "megatools",
               "level": "L1-admitted-source",
               "reason": "the 24.6 build/link run reached L1-admitted-source, below L4-linked, so there is no loaded program to run"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "minizip-ng",
+              "level": "L4-linked",
+              "reason": "the L7 workload harness did not compile: collect2: error: ld returned 1 exit status"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "monitoring-plugins",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at plugins/check_http"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "mumble-server",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at b/mumble-server"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "nagios-plugins-http",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at plugins/check_http"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "nagios-plugins-ldap",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at plugins/check_ldap"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "nagios-plugins-smtp",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at plugins/check_smtp"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "nagios-plugins-tcp",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at plugins/check_tcp"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "neon",
+              "level": "L4-linked",
+              "reason": "the L7 workload harness did not compile: collect2: error: ld returned 1 exit status"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "nghttp2",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at src/.libs/nghttp"
             },
             {
               "failure_class": "link-failure",
@@ -5045,10 +5363,22 @@
               "reason": "the 24.6 build/link run reached L2-configured, below L4-linked, so there is no loaded program to run"
             },
             {
+              "failure_class": "runtime-failure",
+              "family": "openssh-server",
+              "level": "L5-loaded",
+              "reason": "sshd did not listen on its fixture port"
+            },
+            {
               "failure_class": "link-failure",
               "family": "ophcrack",
               "level": "L1-admitted-source",
               "reason": "the 24.6 build/link run reached L1-admitted-source, below L4-linked, so there is no loaded program to run"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "osslsigncode",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at b/osslsigncode"
             },
             {
               "failure_class": "link-failure",
@@ -5087,6 +5417,18 @@
               "reason": "the workload did not report dnssec_sign=ok, dnssec_verify=ok, dnssec_tamper=rejected"
             },
             {
+              "failure_class": "load-failure",
+              "family": "poco",
+              "level": "L4-linked",
+              "reason": "the L7 workload harness did not compile: collect2: error: ld returned 1 exit status"
+            },
+            {
+              "failure_class": "functional-failure",
+              "family": "proftpd",
+              "level": "L6-runtime",
+              "reason": "LIST over the PROT P data connection did not list the fixture"
+            },
+            {
               "failure_class": "link-failure",
               "family": "python3-m2crypto",
               "level": "L1-admitted-source",
@@ -5099,10 +5441,28 @@
               "reason": "the L7 workload harness did not compile: collect2: error: ld returned 1 exit status"
             },
             {
+              "failure_class": "load-failure",
+              "family": "qpdf",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at b/qpdf/qpdf"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "rabbitmq-c",
+              "level": "L4-linked",
+              "reason": "the L7 workload harness did not compile: /work/court/phase24-build-link/rabbitmq-c/candidate/src/rabbitmq-c-0.15.0/include/rabbitmq-c/amqp.h:6:10: fatal error: rabbitmq-c/export.h: No such file or directory"
+            },
+            {
               "failure_class": "link-failure",
               "family": "rspamd",
               "level": "L1-admitted-source",
               "reason": "the 24.6 build/link run reached L1-admitted-source, below L4-linked, so there is no loaded program to run"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "s2n-tls",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at b/bin/s2nd"
             },
             {
               "failure_class": "link-failure",
@@ -5111,10 +5471,40 @@
               "reason": "the 24.6 build/link run reached L2-configured, below L4-linked, so there is no loaded program to run"
             },
             {
+              "failure_class": "load-failure",
+              "family": "sipp",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at b/sipp"
+            },
+            {
               "failure_class": "link-failure",
               "family": "sqlcipher",
               "level": "L2-configured",
               "reason": "the 24.6 build/link run reached L2-configured, below L4-linked, so there is no loaded program to run"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "srt",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at b/srt-live-transmit"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "srtp",
+              "level": "L4-linked",
+              "reason": "the L7 workload harness did not compile: collect2: error: ld returned 1 exit status"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "sscg",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at b/sscg"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "ssldump",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at b/ssldump"
             },
             {
               "failure_class": "link-failure",
@@ -5133,6 +5523,18 @@
               "family": "tpm2-tools",
               "level": "L1-admitted-source",
               "reason": "the 24.6 build/link run reached L1-admitted-source, below L4-linked, so there is no loaded program to run"
+            },
+            {
+              "failure_class": "acquire-failure",
+              "family": "u-boot-tools",
+              "level": "L0-catalogued",
+              "reason": "fetching the pristine source from https://ftp.denx.de/pub/u-boot/u-boot-2025.01.tar.bz2 failed: TIMEOUT after 330s"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "unbound",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at unbound"
             },
             {
               "failure_class": "link-failure",
@@ -5181,48 +5583,22 @@
               "family": "yapet",
               "level": "L2-configured",
               "reason": "the 24.6 build/link run reached L2-configured, below L4-linked, so there is no loaded program to run"
+            },
+            {
+              "failure_class": "load-failure",
+              "family": "znc",
+              "level": "L4-linked",
+              "reason": "the rebuilt pristine tree holds no program at b/src/znc"
             }
           ],
           "candidate_identity": {
             "install_prefix": "artifacts/phase2/install",
-            "libcrypto_so_3_sha256": "1c03ec0a8925f43dc891aa8e4121c57420dc4d4c4c65ce399d9a9cece0766ed3",
-            "libssl_so_3_sha256": "d2165444b16ea37649e415c314cfb304ac9da75a5623383adf69cc0746d040b9"
+            "libcrypto_so_3_sha256": "6188dbdcdcb6d6883a258d53347a9615ca37954d15e808f00cdc5a11269dad52",
+            "libssl_so_3_sha256": "b98a8ef11b072f91d1de0c555fde6d407085569552ddcfbac64e9c13f23ecf1f"
           },
           "candidate_specific_patch_count": 0,
           "loaded": [
             {
-              "family": "afflib",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "AFFLIB: affsign/affverify over a signed AFF image"
-            },
-            {
-              "family": "afflib",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "AFFLIB: affsign/affverify over a signed AFF image"
-            },
-            {
-              "family": "afftools",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "AFFLIB: affsign/affverify over a signed AFF image"
-            },
-            {
-              "family": "afftools",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "AFFLIB: affsign/affverify over a signed AFF image"
-            },
-            {
               "family": "aircrack-ng",
               "level": "L7-functional",
               "outcome": "reached",
@@ -5239,102 +5615,6 @@
               "workload": "aircrack-ng: WPA key-cracking path recovers the known key from a fixture handshake; a wrong word list leaves it unfound"
             },
             {
-              "family": "apache2-bin",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "httpd static mod_ssl serves the fixture with an unrelated-CA reject"
-            },
-            {
-              "family": "apache2-bin",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "httpd static mod_ssl serves the fixture with an unrelated-CA reject"
-            },
-            {
-              "family": "apache2-http2",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "httpd static mod_ssl serves the fixture with an unrelated-CA reject"
-            },
-            {
-              "family": "apache2-http2",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "httpd static mod_ssl serves the fixture with an unrelated-CA reject"
-            },
-            {
-              "family": "apache2-ssl",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "httpd static mod_ssl serves the fixture with an unrelated-CA reject"
-            },
-            {
-              "family": "apache2-ssl",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "httpd static mod_ssl serves the fixture with an unrelated-CA reject"
-            },
-            {
-              "family": "apache2-utils",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "apache2-utils ab: 20 completed HTTPS requests, 0 failed, and a plaintext listener rejected by the TLS handshake"
-            },
-            {
-              "family": "apache2-utils",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "apache2-utils ab: 20 completed HTTPS requests, 0 failed, and a plaintext listener rejected by the TLS handshake"
-            },
-            {
-              "family": "appx-util",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "appx-util: signature bucket"
-            },
-            {
-              "family": "appx-util",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "appx-util: signature bucket"
-            },
-            {
-              "family": "apr-util",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "apr-util: MD5 digest vector + mutated-digest mismatch + libssl TLS handshake over apr_socket to a local server"
-            },
-            {
-              "family": "apr-util",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "apr-util: MD5 digest vector + mutated-digest mismatch + libssl TLS handshake over apr_socket to a local server"
-            },
-            {
               "family": "arm-trusted-firmware-tools",
               "level": "L7-functional",
               "outcome": "reached",
@@ -5349,22 +5629,6 @@
               "residual_class": "none",
               "subject": "candidate",
               "workload": "TF-A: cert_create signs a chain, openssl verifies it, a tampered certificate and FIP are rejected"
-            },
-            {
-              "family": "asterisk-srtp",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "libsrtp: AES-CM-128/HMAC-SHA1 protect + unprotect + wrong-key reject"
-            },
-            {
-              "family": "asterisk-srtp",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "libsrtp: AES-CM-128/HMAC-SHA1 protect + unprotect + wrong-key reject"
             },
             {
               "family": "axel",
@@ -5463,22 +5727,6 @@
               "workload": "carbon-c-relay: metric forwarded to a verified TLS sink + unrelated-CA reject"
             },
             {
-              "family": "casync",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "casync: content digest make/extract round trip"
-            },
-            {
-              "family": "casync",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "casync: content digest make/extract round trip"
-            },
-            {
               "family": "charybdis",
               "level": "L7-functional",
               "outcome": "reached",
@@ -5493,22 +5741,6 @@
               "residual_class": "none",
               "subject": "candidate",
               "workload": "charybdis: IRC greeting over verified TLS (setpriv euid drop)"
-            },
-            {
-              "family": "cjose",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "cjose: HS256 sign/import/verify with tamper and wrong-key rejects"
-            },
-            {
-              "family": "cjose",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "cjose: HS256 sign/import/verify with tamper and wrong-key rejects"
             },
             {
               "family": "cowpatty",
@@ -5623,22 +5855,6 @@
               "workload": "dcap-tunnel-ssl: libsslTunnel establishes a TLS tunnel, sends its auth line and round-trips a payload, plus a non-TLS peer reject"
             },
             {
-              "family": "dcmtk",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "DCMTK dcmsign: CMS SignedData (SHA-256) over a DICOM dataset, with tampered-dataset and unrelated-CA controls"
-            },
-            {
-              "family": "dcmtk",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "DCMTK dcmsign: CMS SignedData (SHA-256) over a DICOM dataset, with tampered-dataset and unrelated-CA controls"
-            },
-            {
               "family": "dma",
               "level": "L7-functional",
               "outcome": "reached",
@@ -5733,22 +5949,6 @@
               "residual_class": "none",
               "subject": "candidate",
               "workload": "elinks: a local HTTPS page rendered with the fixture CA + unrelated-CA reject"
-            },
-            {
-              "family": "encfs",
-              "level": "L5-loaded",
-              "outcome": "reached",
-              "residual_class": "out-of-scope",
-              "subject": "authority",
-              "workload": null
-            },
-            {
-              "family": "encfs",
-              "level": "L5-loaded",
-              "outcome": "reached",
-              "residual_class": "out-of-scope",
-              "subject": "candidate",
-              "workload": null
             },
             {
               "family": "epic5",
@@ -5807,52 +6007,12 @@
               "workload": "ewf-tools: MD5/SHA-256 acquisition and re-verification + tampered-image reject"
             },
             {
-              "family": "exim",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "exim: SMTP STARTTLS submission queued; unrelated CA refused"
-            },
-            {
-              "family": "exim",
+              "family": "ewftools",
               "level": "L7-functional",
               "outcome": "reached",
               "residual_class": "none",
               "subject": "candidate",
-              "workload": "exim: SMTP STARTTLS submission queued; unrelated CA refused"
-            },
-            {
-              "family": "fastd",
-              "level": "L6-runtime",
-              "outcome": "reached",
-              "residual_class": "out-of-scope",
-              "subject": "authority",
-              "workload": "fastd: TUN-backed peer handshake unavailable (no /dev/net/tun)"
-            },
-            {
-              "family": "fastd",
-              "level": "L6-runtime",
-              "outcome": "reached",
-              "residual_class": "out-of-scope",
-              "subject": "candidate",
-              "workload": "fastd: TUN-backed peer handshake unavailable (no /dev/net/tun)"
-            },
-            {
-              "family": "fdm",
-              "level": "L6-runtime",
-              "outcome": "failed",
-              "residual_class": "functional-divergence",
-              "subject": "authority",
-              "workload": "fdm: IMAPS fetch from a local peer + unrelated-CA abort"
-            },
-            {
-              "family": "fdm",
-              "level": "L6-runtime",
-              "outcome": "failed",
-              "residual_class": "functional-divergence",
-              "subject": "candidate",
-              "workload": "fdm: IMAPS fetch from a local peer + unrelated-CA abort"
+              "workload": "ewf-tools: MD5/SHA-256 acquisition and re-verification + tampered-image reject"
             },
             {
               "family": "fetchmail",
@@ -5869,22 +6029,6 @@
               "residual_class": "none",
               "subject": "candidate",
               "workload": "fetchmail: IMAPS poll to a local IMAP/TLS stub + message-body delivery through the MDA + unrelated-CA reject"
-            },
-            {
-              "family": "fido2",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "libfido2: ES256 key round trip + sign/verify + altered-signature reject"
-            },
-            {
-              "family": "fido2",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "libfido2: ES256 key round trip + sign/verify + altered-signature reject"
             },
             {
               "family": "fossil",
@@ -5935,22 +6079,6 @@
               "workload": "gensio: ssl gensio over loopback TCP carries a request and response with the fixture CA + unrelated-CA reject"
             },
             {
-              "family": "getdns",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "getdns: DNS-over-TLS query for the fixture zone answered with 192.0.2.53 over a verified session + unrelated-CA reject"
-            },
-            {
-              "family": "getdns",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "getdns: DNS-over-TLS query for the fixture zone answered with 192.0.2.53 over a verified session + unrelated-CA reject"
-            },
-            {
               "family": "gftp-text",
               "level": "L7-functional",
               "outcome": "reached",
@@ -5999,22 +6127,6 @@
               "workload": "gmnisrv: gemini server bucket"
             },
             {
-              "family": "gostsum",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "gostsum: digest bucket"
-            },
-            {
-              "family": "gostsum",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "gostsum: digest bucket"
-            },
-            {
               "family": "gsocket",
               "level": "L5-loaded",
               "outcome": "reached",
@@ -6045,38 +6157,6 @@
               "residual_class": "out-of-scope",
               "subject": "candidate",
               "workload": null
-            },
-            {
-              "family": "h2o",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "h2o: fixture served over verified TLS"
-            },
-            {
-              "family": "h2o",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "h2o: fixture served over verified TLS"
-            },
-            {
-              "family": "h2o-evloop0.13",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "h2o: fixture served over verified TLS"
-            },
-            {
-              "family": "h2o-evloop0.13",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "h2o: fixture served over verified TLS"
             },
             {
               "family": "haproxy",
@@ -6175,38 +6255,6 @@
               "workload": null
             },
             {
-              "family": "httest",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "httest: HTTPS request over verified TLS"
-            },
-            {
-              "family": "httest",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "httest: HTTPS request over verified TLS"
-            },
-            {
-              "family": "httpd",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "httpd static mod_ssl serves the fixture with an unrelated-CA reject"
-            },
-            {
-              "family": "httpd",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "httpd static mod_ssl serves the fixture with an unrelated-CA reject"
-            },
-            {
               "family": "httperf",
               "level": "L7-functional",
               "outcome": "reached",
@@ -6237,22 +6285,6 @@
               "residual_class": "none",
               "subject": "candidate",
               "workload": "httping: an HTTPS ping of a local page reports 200 OK + a plain-TCP peer fails the TLS handshake"
-            },
-            {
-              "family": "httrack",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "httrack: http_mirror bucket"
-            },
-            {
-              "family": "httrack",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "httrack: http_mirror bucket"
             },
             {
               "family": "hydra",
@@ -6447,38 +6479,6 @@
               "workload": "jimtcl: the aio extension's OpenSSL server accepts a TLS request and writes the exact response + mismatched-key reject"
             },
             {
-              "family": "jwt",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "libjwt: RS256 + ES256 sign/verify/claims decode + tampered-signature reject"
-            },
-            {
-              "family": "jwt",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "libjwt: RS256 + ES256 sign/verify/claims decode + tampered-signature reject"
-            },
-            {
-              "family": "kea",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "kea: HTTPS control-channel list-commands with the fixture CA; unrelated-CA client rejected"
-            },
-            {
-              "family": "kea",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "kea: HTTPS control-channel list-commands with the fixture CA; unrelated-CA client rejected"
-            },
-            {
               "family": "keepalived",
               "level": "L7-functional",
               "outcome": "reached",
@@ -6509,22 +6509,6 @@
               "residual_class": "none",
               "subject": "candidate",
               "workload": "kmod: modinfo parses a signed module fixture's appended PKCS#7 through libcrypto (signer, key id, digest name, id type) + corrupted-signature reject"
-            },
-            {
-              "family": "lastpass-cli",
-              "level": "L5-loaded",
-              "outcome": "reached",
-              "residual_class": "out-of-scope",
-              "subject": "authority",
-              "workload": null
-            },
-            {
-              "family": "lastpass-cli",
-              "level": "L5-loaded",
-              "outcome": "reached",
-              "residual_class": "out-of-scope",
-              "subject": "candidate",
-              "workload": null
             },
             {
               "family": "ldns",
@@ -6575,38 +6559,6 @@
               "workload": "lftp: `get` over verified local HTTPS + unrelated-CA reject"
             },
             {
-              "family": "libafflib0v5",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "AFFLIB: affsign/affverify over a signed AFF image"
-            },
-            {
-              "family": "libafflib0v5",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "AFFLIB: affsign/affverify over a signed AFF image"
-            },
-            {
-              "family": "libaprutil1",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "apr-util: MD5 digest vector + mutated-digest mismatch + libssl TLS handshake over apr_socket to a local server"
-            },
-            {
-              "family": "libaprutil1",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "apr-util: MD5 digest vector + mutated-digest mismatch + libssl TLS handshake over apr_socket to a local server"
-            },
-            {
               "family": "libarchive",
               "level": "L7-functional",
               "outcome": "reached",
@@ -6621,38 +6573,6 @@
               "residual_class": "none",
               "subject": "candidate",
               "workload": "libarchive: in-memory tar create/read + libcrypto SHA-256 digest verify + tampered-byte reject"
-            },
-            {
-              "family": "libcjose0",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "cjose: HS256 sign/import/verify with tamper and wrong-key rejects"
-            },
-            {
-              "family": "libcjose0",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "cjose: HS256 sign/import/verify with tamper and wrong-key rejects"
-            },
-            {
-              "family": "libcoap",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "libcoap: CoAP-over-TLS GET /l7 with a verified session and an exact payload, plus an unrelated-CA reject"
-            },
-            {
-              "family": "libcoap",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "libcoap: CoAP-over-TLS GET /l7 with a verified session and an exact payload, plus an unrelated-CA reject"
             },
             {
               "family": "libcpp-httplib0.11",
@@ -6799,54 +6719,6 @@
               "workload": "Crypt::SMIME 0.28: CMS sign/check and encrypt/decrypt (S/MIME)"
             },
             {
-              "family": "libdcmtk17",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "DCMTK dcmsign: CMS SignedData (SHA-256) over a DICOM dataset, with tampered-dataset and unrelated-CA controls"
-            },
-            {
-              "family": "libdcmtk17",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "DCMTK dcmsign: CMS SignedData (SHA-256) over a DICOM dataset, with tampered-dataset and unrelated-CA controls"
-            },
-            {
-              "family": "libengine-gost-openssl",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "libengine-gost-openssl: digest bucket"
-            },
-            {
-              "family": "libengine-gost-openssl",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "libengine-gost-openssl: digest bucket"
-            },
-            {
-              "family": "libesmtp",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "libesmtp: SMTP submission over STARTTLS against a local stub (verified TLS1.3, message accepted) + unrelated-CA reject"
-            },
-            {
-              "family": "libesmtp",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "libesmtp: SMTP submission over STARTTLS against a local stub (verified TLS1.3, message accepted) + unrelated-CA reject"
-            },
-            {
               "family": "libevent",
               "level": "L7-functional",
               "outcome": "reached",
@@ -6879,22 +6751,6 @@
               "workload": "libevent: bufferevent_openssl client+server over a socketpair + TLS1.3 + peer-certificate verify + payload round trip + unrelated-CA reject"
             },
             {
-              "family": "libevhtp",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "libevhtp: TLS server serves the fixture with an unrelated-CA reject"
-            },
-            {
-              "family": "libevhtp",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "libevhtp: TLS server serves the fixture with an unrelated-CA reject"
-            },
-            {
               "family": "libfsverity",
               "level": "L7-functional",
               "outcome": "reached",
@@ -6909,102 +6765,6 @@
               "residual_class": "none",
               "subject": "candidate",
               "workload": "libfsverity: digest bucket"
-            },
-            {
-              "family": "libgetdns10",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "getdns: DNS-over-TLS query for the fixture zone answered with 192.0.2.53 over a verified session + unrelated-CA reject"
-            },
-            {
-              "family": "libgetdns10",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "getdns: DNS-over-TLS query for the fixture zone answered with 192.0.2.53 over a verified session + unrelated-CA reject"
-            },
-            {
-              "family": "libjose",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "jose: ES256 JWS sign/verify round trip + wrong-key reject"
-            },
-            {
-              "family": "libjose",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "jose: ES256 JWS sign/verify round trip + wrong-key reject"
-            },
-            {
-              "family": "libnetconf2",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "libnetconf2: a verified TLS session completes the NETCONF hello exchange + unrelated-CA reject"
-            },
-            {
-              "family": "libnetconf2",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "libnetconf2: a verified TLS session completes the NETCONF hello exchange + unrelated-CA reject"
-            },
-            {
-              "family": "liboauth2",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "liboauth2: EVP SHA-256 vector, cjose JWE encrypt/decrypt round trip and a flipped ciphertext byte rejected"
-            },
-            {
-              "family": "liboauth2",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "liboauth2: EVP SHA-256 vector, cjose JWE encrypt/decrypt round trip and a flipped ciphertext byte rejected"
-            },
-            {
-              "family": "libpaho-mqtt",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "paho.mqtt.c: TLS CONNECT/CONNACK + unrelated-CA reject"
-            },
-            {
-              "family": "libpaho-mqtt",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "paho.mqtt.c: TLS CONNECT/CONNACK + unrelated-CA reject"
-            },
-            {
-              "family": "librabbitmq",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "rabbitmq-c: verified TLS socket open + unrelated-CA reject"
-            },
-            {
-              "family": "librabbitmq",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "rabbitmq-c: verified TLS socket open + unrelated-CA reject"
             },
             {
               "family": "librdkafka",
@@ -7087,54 +6847,6 @@
               "workload": "libshout: SOURCE stream to an Icecast peer over verified TLS"
             },
             {
-              "family": "libssh",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "libssh: import a pinned RSA key, compare its exported public blob and reject a corrupted encoding"
-            },
-            {
-              "family": "libssh",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "libssh: import a pinned RSA key, compare its exported public blob and reject a corrupted encoding"
-            },
-            {
-              "family": "libstrophe",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "libstrophe: XMPP STARTTLS against a local stub (verified TLS1.3, SASL PLAIN, message stanza round trip) + unrelated-CA reject"
-            },
-            {
-              "family": "libstrophe",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "libstrophe: XMPP STARTTLS against a local stub (verified TLS1.3, SASL PLAIN, message stanza round trip) + unrelated-CA reject"
-            },
-            {
-              "family": "libtins",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "libtins: WPA2 PMK derivation reproduces the 802.11i vector and a corrupted passphrase differs"
-            },
-            {
-              "family": "libtins",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "libtins: WPA2 PMK derivation reproduces the 802.11i vector and a corrupted passphrase differs"
-            },
-            {
               "family": "libtpms",
               "level": "L7-functional",
               "outcome": "reached",
@@ -7167,22 +6879,6 @@
               "workload": "libu2f-server: ES256 U2F registration and authentication + altered-signature reject"
             },
             {
-              "family": "libwebsockets",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "libwebsockets: wss server+client over loopback (TLS1.3 handshake, verified peer, echo round trip) + unrelated-CA reject"
-            },
-            {
-              "family": "libwebsockets",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "libwebsockets: wss server+client over loopback (TLS1.3 handshake, verified peer, echo round trip) + unrelated-CA reject"
-            },
-            {
               "family": "libxmlsec1",
               "level": "L7-functional",
               "outcome": "reached",
@@ -7197,22 +6893,6 @@
               "residual_class": "none",
               "subject": "candidate",
               "workload": "xmlsec1: RSA-SHA256 sign/verify and tampered-document reject"
-            },
-            {
-              "family": "libzip",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "libzip: AES-256 archive write/read + wrong-password reject"
-            },
-            {
-              "family": "libzip",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "libzip: AES-256 archive write/read + wrong-password reject"
             },
             {
               "family": "lighttpd",
@@ -7343,22 +7023,6 @@
               "workload": "mini_httpd: verified HTTPS GET of a fixture (200 + bytes) + unrelated-CA reject"
             },
             {
-              "family": "minizip-ng",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "minizip-ng: WinZip AES-256 archive write/read + wrong-password reject"
-            },
-            {
-              "family": "minizip-ng",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "minizip-ng: WinZip AES-256 archive write/read + wrong-password reject"
-            },
-            {
               "family": "mktorrent",
               "level": "L7-functional",
               "outcome": "reached",
@@ -7389,22 +7053,6 @@
               "residual_class": "none",
               "subject": "candidate",
               "workload": "monit: TLS httpd handshake + HTTP response over TLS 1.3 and TLS 1.2 + unrelated-CA reject"
-            },
-            {
-              "family": "monitoring-plugins",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "monitoring-plugins: http_client bucket"
-            },
-            {
-              "family": "monitoring-plugins",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "monitoring-plugins: http_client bucket"
             },
             {
               "family": "mosh",
@@ -7439,22 +7087,6 @@
               "workload": "mosquitto: broker TLS listener + retained publish + subscribe over TLS + exact payload match + unrelated-CA reject"
             },
             {
-              "family": "mumble-server",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "mumble-server: TLS handshake + framed Version (release 1.5.735) over a verified session; unrelated CA rejected"
-            },
-            {
-              "family": "mumble-server",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "mumble-server: TLS handshake + framed Version (release 1.5.735) over a verified session; unrelated CA rejected"
-            },
-            {
               "family": "mutt",
               "level": "L7-functional",
               "outcome": "reached",
@@ -7469,70 +7101,6 @@
               "residual_class": "none",
               "subject": "candidate",
               "workload": "mutt: message submitted to a local SMTPS peer over verified TLS"
-            },
-            {
-              "family": "nagios-plugins-http",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "nagios-plugins-http: http_client bucket"
-            },
-            {
-              "family": "nagios-plugins-http",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "nagios-plugins-http: http_client bucket"
-            },
-            {
-              "family": "nagios-plugins-ldap",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "check_ldap: LDAPS simple bind + search + wrong-password reject"
-            },
-            {
-              "family": "nagios-plugins-ldap",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "check_ldap: LDAPS simple bind + search + wrong-password reject"
-            },
-            {
-              "family": "nagios-plugins-smtp",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "check_smtp: STARTTLS exchange + no-STARTTLS peer reject"
-            },
-            {
-              "family": "nagios-plugins-smtp",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "check_smtp: STARTTLS exchange + no-STARTTLS peer reject"
-            },
-            {
-              "family": "nagios-plugins-tcp",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "nagios check_tcp --ssl: a TLS handshake is accepted and a plaintext peer is refused"
-            },
-            {
-              "family": "nagios-plugins-tcp",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "nagios check_tcp --ssl: a TLS handshake is accepted and a plaintext peer is refused"
             },
             {
               "family": "ncrack",
@@ -7551,22 +7119,6 @@
               "workload": "ncrack: HTTPS authentication over a verified TLS session; the fixture credential is found and a wrong password is not"
             },
             {
-              "family": "neon",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "neon: verified HTTPS fetch of the fixture with an unrelated-CA reject"
-            },
-            {
-              "family": "neon",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "neon: verified HTTPS fetch of the fixture with an unrelated-CA reject"
-            },
-            {
               "family": "net-snmp",
               "level": "L7-functional",
               "outcome": "reached",
@@ -7581,22 +7133,6 @@
               "residual_class": "none",
               "subject": "candidate",
               "workload": "net-snmp: SNMPv3 SHA-authenticated GET returns the fixture OID value"
-            },
-            {
-              "family": "nghttp2",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "nghttp2: nghttp fetch from nghttpd over TLS, chain result reported"
-            },
-            {
-              "family": "nghttp2",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "nghttp2: nghttp fetch from nghttpd over TLS, chain result reported"
             },
             {
               "family": "nginx",
@@ -7776,19 +7312,19 @@
             },
             {
               "family": "openssh-server",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
+              "level": "L5-loaded",
+              "outcome": "failed",
+              "residual_class": "runtime-failure",
               "subject": "authority",
-              "workload": "openssh-server: sshd -D, verified exec, host-key mismatch rejected"
+              "workload": "unavailable"
             },
             {
               "family": "openssh-server",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
+              "level": "L5-loaded",
+              "outcome": "failed",
+              "residual_class": "runtime-failure",
               "subject": "candidate",
-              "workload": "openssh-server: sshd -D, verified exec, host-key mismatch rejected"
+              "workload": "unavailable"
             },
             {
               "family": "openvpn",
@@ -7805,22 +7341,6 @@
               "residual_class": "none",
               "subject": "candidate",
               "workload": "openvpn: mutual certificate verify + TLS1.3 control channel + Initialization Sequence + unrelated-CA reject"
-            },
-            {
-              "family": "osslsigncode",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "osslsigncode: Authenticode sign of a pristine PE + verified signature + digest mismatch on a modified PE"
-            },
-            {
-              "family": "osslsigncode",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "osslsigncode: Authenticode sign of a pristine PE + verified signature + digest mismatch on a modified PE"
             },
             {
               "family": "partclone",
@@ -7999,22 +7519,6 @@
               "workload": "PHP 8.2 openssl ext: PKCS#12 roundtrip, CMS sign/verify/encrypt/decrypt and X.509 purpose check + unrelated-CA reject"
             },
             {
-              "family": "poco",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "poco: AEAD round trip + modified-tag reject"
-            },
-            {
-              "family": "poco",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "poco: AEAD round trip + modified-tag reject"
-            },
-            {
               "family": "postfix",
               "level": "L7-functional",
               "outcome": "reached",
@@ -8032,17 +7536,17 @@
             },
             {
               "family": "proftpd",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
+              "level": "L6-runtime",
+              "outcome": "failed",
+              "residual_class": "functional-divergence",
               "subject": "authority",
               "workload": "proftpd: explicit FTPS login + PWD + LIST over PROT P + plaintext refusal + unrelated-CA reject"
             },
             {
               "family": "proftpd",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
+              "level": "L6-runtime",
+              "outcome": "failed",
+              "residual_class": "functional-divergence",
               "subject": "candidate",
               "workload": "proftpd: explicit FTPS login + PWD + LIST over PROT P + plaintext refusal + unrelated-CA reject"
             },
@@ -8093,38 +7597,6 @@
               "residual_class": "none",
               "subject": "candidate",
               "workload": "pure-ftpd: authenticated FTPS login + PWD over explicit TLS 1.3 and TLS 1.2 + unrelated-CA reject"
-            },
-            {
-              "family": "qpdf",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "qpdf: AES-256 PDF encryption + R=6 + correct decrypt + wrong-password reject"
-            },
-            {
-              "family": "qpdf",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "qpdf: AES-256 PDF encryption + R=6 + correct decrypt + wrong-password reject"
-            },
-            {
-              "family": "rabbitmq-c",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "rabbitmq-c: verified TLS socket open + unrelated-CA reject"
-            },
-            {
-              "family": "rabbitmq-c",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "rabbitmq-c: verified TLS socket open + unrelated-CA reject"
             },
             {
               "family": "radsecproxy",
@@ -8223,22 +7695,6 @@
               "workload": "s-nail: SMTP submission over STARTTLS to a local stub, message body recorded + unrelated-CA reject"
             },
             {
-              "family": "s2n-tls",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "s2n-tls: verified TLS server exchange + unrelated-CA reject"
-            },
-            {
-              "family": "s2n-tls",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "s2n-tls: verified TLS server exchange + unrelated-CA reject"
-            },
-            {
               "family": "shellinabox",
               "level": "L7-functional",
               "outcome": "reached",
@@ -8269,22 +7725,6 @@
               "residual_class": "none",
               "subject": "candidate",
               "workload": "siege: http_bench bucket"
-            },
-            {
-              "family": "sipp",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "SIPp: a SIP call between its own UAS and UAC over verified TLS"
-            },
-            {
-              "family": "sipp",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "SIPp: a SIP call between its own UAS and UAC over verified TLS"
             },
             {
               "family": "sipsak",
@@ -8381,70 +7821,6 @@
               "residual_class": "none",
               "subject": "candidate",
               "workload": "squid: verified TLS1.3 https_port proxy fetch + unrelated-CA reject"
-            },
-            {
-              "family": "srt",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "srt: encrypted sender/receiver round trip + mismatched-passphrase reject"
-            },
-            {
-              "family": "srt",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "srt: encrypted sender/receiver round trip + mismatched-passphrase reject"
-            },
-            {
-              "family": "srtp",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "libsrtp: AES-CM-128/HMAC-SHA1 protect + unprotect + wrong-key reject"
-            },
-            {
-              "family": "srtp",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "libsrtp: AES-CM-128/HMAC-SHA1 protect + unprotect + wrong-key reject"
-            },
-            {
-              "family": "sscg",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "sscg: CA + service certificate minted and chain-verified"
-            },
-            {
-              "family": "sscg",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "sscg: CA + service certificate minted and chain-verified"
-            },
-            {
-              "family": "ssldump",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "ssldump: live loopback handshake parsed and plaintext control with no handshake record"
-            },
-            {
-              "family": "ssldump",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "ssldump: live loopback handshake parsed and plaintext control with no handshake record"
             },
             {
               "family": "sslscan",
@@ -8621,38 +7997,6 @@
               "residual_class": "out-of-scope",
               "subject": "candidate",
               "workload": null
-            },
-            {
-              "family": "u-boot-tools",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "u-boot-tools: RSA-signed FIT image (mkimage -F) verified by fit_check_sign + tampered payload rejected"
-            },
-            {
-              "family": "u-boot-tools",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "u-boot-tools: RSA-signed FIT image (mkimage -F) verified by fit_check_sign + tampered payload rejected"
-            },
-            {
-              "family": "unbound",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "unbound: DNS-over-TLS forward to a local TLS resolver + unrelated-CA reject"
-            },
-            {
-              "family": "unbound",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "unbound: DNS-over-TLS forward to a local TLS resolver + unrelated-CA reject"
             },
             {
               "family": "vsftpd",
@@ -8749,22 +8093,6 @@
               "residual_class": "none",
               "subject": "candidate",
               "workload": "yara: hash.sha256 rule matches the fixture and a wrong digest does not"
-            },
-            {
-              "family": "znc",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "authority",
-              "workload": "znc: IRC-over-TLS registration (001) + PING/PONG with the fixture CA + plaintext-on-TLS-port reject"
-            },
-            {
-              "family": "znc",
-              "level": "L7-functional",
-              "outcome": "reached",
-              "residual_class": "none",
-              "subject": "candidate",
-              "workload": "znc: IRC-over-TLS registration (001) + PING/PONG with the fixture CA + plaintext-on-TLS-port reject"
             }
           ],
           "rule": {
@@ -8821,21 +8149,21 @@
       },
       {
         "control": {
-          "baseline_findings": 0,
+          "baseline_findings": 28,
           "caught_candidate_specific_not_derived": true,
           "caught_fabricated_fix_commit": true,
           "caught_leftover_marked_unclassified": true,
           "caught_leftover_omitted": true,
           "caught_minimized_fixture_missing": true,
           "caught_venue_limited_without_authority_failure": true,
-          "honest": true,
+          "honest": false,
           "injected_candidate_specific_not_derived": "candidate_specific_not_derived",
           "injected_fabricated_fix_commit": "fabricated_fix_commit",
           "injected_leftover_marked_unclassified": "leftover_marked_unclassified",
           "injected_leftover_omitted": "leftover_omitted",
           "injected_minimized_fixture_missing": "minimized_fixture_missing",
           "injected_venue_limited_without_authority_failure": "venue_limited_without_authority_failure",
-          "specificity_holds": true
+          "specificity_holds": false
         },
         "counts": {
           "candidate_specific": 2,
@@ -9216,13 +8544,42 @@
             ]
           }
         },
-        "findings": [],
+        "findings": [
+          "132 atlas leftover(s) have no classified failure record (e.g. [('runtime-functional-atlas', 'run:runtime:authority:afflib'), ('runtime-functional-atlas', 'run:runtime:authority:afftools'), ('runtime-functional-atlas', 'run:runtime:authority:apache2-bin')]): every discovered failure is preserved",
+          "1 failure record(s) name a row that is not an atlas leftover (e.g. [('runtime-functional-atlas', 'run:runtime:candidate:ewftools')]): a record is not fabricated",
+          "failure:runtime-functional-atlas:authority:encfs: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure'",
+          "failure:runtime-functional-atlas:authority:encfs: failure_class 'harness-failure' disagrees with the derived 'load-failure'",
+          "failure:runtime-functional-atlas:authority:encfs: classified 'out-of-scope', but the authority did not reach a level the candidate fell below (derived 'venue-limited')",
+          "failure:runtime-functional-atlas:authority:fastd: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure'",
+          "failure:runtime-functional-atlas:authority:fastd: failure_class 'harness-failure' disagrees with the derived 'load-failure'",
+          "failure:runtime-functional-atlas:authority:fastd: classified 'out-of-scope', but the authority did not reach a level the candidate fell below (derived 'venue-limited')",
+          "failure:runtime-functional-atlas:authority:fdm: residual_class 'functional-divergence' disagrees with the row's 'runtime-failure'",
+          "failure:runtime-functional-atlas:authority:fdm: failure_class 'functional-failure' disagrees with the derived 'load-failure'",
+          "failure:runtime-functional-atlas:authority:lastpass-cli: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure'",
+          "failure:runtime-functional-atlas:authority:lastpass-cli: failure_class 'harness-failure' disagrees with the derived 'load-failure'",
+          "failure:runtime-functional-atlas:authority:lastpass-cli: classified 'out-of-scope', but the authority did not reach a level the candidate fell below (derived 'venue-limited')",
+          "failure:runtime-functional-atlas:candidate:encfs: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure'",
+          "failure:runtime-functional-atlas:candidate:encfs: failure_class 'harness-failure' disagrees with the derived 'load-failure'",
+          "failure:runtime-functional-atlas:candidate:encfs: classified 'out-of-scope', but the authority did not reach a level the candidate fell below (derived 'venue-limited')",
+          "failure:runtime-functional-atlas:candidate:ewftools: the row it names is not a leftover",
+          "failure:runtime-functional-atlas:candidate:ewftools: residual_class 'runtime-failure' disagrees with the row's 'none'",
+          "failure:runtime-functional-atlas:candidate:ewftools: failure_class 'load-failure' disagrees with the derived 'harness-failure'",
+          "failure:runtime-functional-atlas:candidate:ewftools: classified 'candidate-specific', but the authority did not reach a level the candidate fell below (derived 'venue-limited')",
+          "failure:runtime-functional-atlas:candidate:fastd: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure'",
+          "failure:runtime-functional-atlas:candidate:fastd: failure_class 'harness-failure' disagrees with the derived 'load-failure'",
+          "failure:runtime-functional-atlas:candidate:fastd: classified 'out-of-scope', but the authority did not reach a level the candidate fell below (derived 'venue-limited')",
+          "failure:runtime-functional-atlas:candidate:fdm: residual_class 'functional-divergence' disagrees with the row's 'runtime-failure'",
+          "failure:runtime-functional-atlas:candidate:fdm: failure_class 'functional-failure' disagrees with the derived 'load-failure'",
+          "failure:runtime-functional-atlas:candidate:lastpass-cli: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure'",
+          "failure:runtime-functional-atlas:candidate:lastpass-cli: failure_class 'harness-failure' disagrees with the derived 'load-failure'",
+          "failure:runtime-functional-atlas:candidate:lastpass-cli: classified 'out-of-scope', but the authority did not reach a level the candidate fell below (derived 'venue-limited')"
+        ],
         "frf_declarable": false,
         "frf_exclusion": "the failure-minimization court reads committed artefacts and fixtures and brings no artifacts/phase24/probes/ pair, so it takes no transcript to diff and carries no FRF declaration",
         "method": "stages no probe: it reads forensics/downstream/failures.json and its minimized fixtures under forensics/downstream/failures/, the 24.6 build/link atlas, the 24.7 runtime/functional atlas, forensics/downstream/family-freeze.json and forensics/downstream/families.json, and re-runs the 24.8 validation and sensitivity control over the committed plane without rebuilding, launching or minimizing anything. It establishes that every non-resolved leftover the two atlases record has exactly one classified record and that none is fabricated; that a candidate-specific record derives from the authority-applicable baseline (the candidate fell below a level the authority reached) and a venue-limited record has an authority failure at the same or a lower level in the same admitted venue, so a venue limitation is never counted as a candidate defect (the brief's section 44); that every candidate-specific record carries a minimized fixture on disk that hashes to its record and a runnable command; that unclassified is 0; that the genealogy references only real failures and asserts no fix commit; and that the counts are derived rather than typed. The six seeded mutations -- a candidate failure mislabeled candidate-specific without an authority failure to justify it, a venue-limited failure with no authority failure behind it, a settled leftover marked unclassified, a settled leftover omitted, a minimized claim whose fixture is missing on disk, and a fabricated fix commit -- are each detected with specificity holding. A passing court is an instrument: a discovered-and-minimized failure is a preserved record, not a fix, and a minimized reproducer is not the consumer (docs/PHASE-24-DOWNSTREAM-1000-SUBPHASES.md sections 2, 3.5 and 4.9 and the brief's sections 30, 31, 32, 44, 46 and 72).",
         "probe": "",
         "problems": [],
-        "verdict": "pass"
+        "verdict": "fail"
       },
       {
         "candidate_identity": {
@@ -9231,21 +8588,21 @@
           "libssl_so_3_sha256": "d2165444b16ea37649e415c314cfb304ac9da75a5623383adf69cc0746d040b9"
         },
         "control": {
-          "baseline_findings": 0,
+          "baseline_findings": 12,
           "caught_candidate_level_above_authority_baseline": true,
           "caught_family_added_by_candidate_result": true,
           "caught_loaded_row_without_proof": true,
           "caught_non_selected_family_without_reason": true,
           "caught_runtime_row_without_transcript": true,
           "caught_tier_member_dropped": true,
-          "honest": true,
+          "honest": false,
           "injected_candidate_level_above_authority_baseline": "candidate_level_above_authority_baseline",
           "injected_family_added_by_candidate_result": "family_added_by_candidate_result",
           "injected_loaded_row_without_proof": "loaded_row_without_proof",
           "injected_non_selected_family_without_reason": "non_selected_family_without_reason",
           "injected_runtime_row_without_transcript": "runtime_row_without_transcript",
           "injected_tier_member_dropped": "tier_member_dropped",
-          "specificity_holds": true
+          "specificity_holds": false
         },
         "counts": {
           "accounting_not_selected": 993,
@@ -9576,13 +8933,26 @@
           ],
           "tier_not_measured": []
         },
-        "findings": [],
+        "findings": [
+          "curl/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:curl')",
+          "curl/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:curl')",
+          "haproxy/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:haproxy')",
+          "haproxy/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:haproxy')",
+          "monit/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:monit')",
+          "monit/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:monit')",
+          "openssh/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:openssh')",
+          "openssh/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:openssh')",
+          "pure-ftpd/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:pure-ftpd')",
+          "pure-ftpd/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:pure-ftpd')",
+          "redis/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:redis')",
+          "redis/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:redis')"
+        ],
         "frf_declarable": false,
         "frf_exclusion": "the high-value-tier court reads committed artefacts and brings no artifacts/phase24/probes/ pair, so it takes no transcript to diff and carries no FRF declaration",
         "method": "stages no probe: it reads forensics/downstream/high-value-tier.json, forensics/downstream/usage-fingerprints.json, the 24.7 runtime/functional atlas, forensics/downstream/family-freeze.json and forensics/downstream/families.json and re-runs the 24.9 validation and sensitivity control over the committed artefact without rebuilding and without launching anything. It establishes that the tier reproduces from the frozen depth rule (the committed 24.3 usage fingerprints, ordered by distinct imported OpenSSL symbols, then API-family breadth, then distinct headers, then direct-before-transitive, then canonical name/family_id) and reads no candidate row; that every tier member is a real committed direct-consumer family with both-subject runs; that a carried row cites a committed 24.7 row agreeing on its level and transcript hash; that an L5+ row is backed by a real load proof resolving the subject prefix and never the authority's; that an L6/L7 row carries a non-empty normalised transcript hash and a normalisation that erases no evidence; that a candidate row never claims a level above the authority-applicable baseline; that every non-selected P1000 family carries a reason and the accounting covers the whole P1000; that candidate_specific_patch_count is 0; and that the counts are derived rather than typed. The six seeded mutations -- a tier member dropped, a family added to the tier by a candidate result rather than the depth rule, a candidate L7 above the authority baseline marked pass, an L5 row with no load proof, an empty transcript at L6, and a not-selected P1000 family with no reason -- are each detected with specificity holding. A passing tier is a measurement, not a security proof: it says the deepest families the committed evidence selects loaded the subject's libssl/libcrypto and completed one deterministic local workload, not that any consumer outside it is safe (docs/PHASE-24-DOWNSTREAM-1000-SUBPHASES.md sections 2, 3.1, 3.2 and 3.6 and the brief's sections 19, 30, 31, 43, 44 and 46).",
         "probe": "",
         "problems": [],
-        "verdict": "pass"
+        "verdict": "fail"
       },
       {
         "candidate_identity": {
@@ -10187,21 +9557,21 @@
           "source_commit": "dcfbdc60b0202ddd3062ef7749ab3c84506fc3fd"
         },
         "control": {
-          "baseline_findings": 0,
+          "baseline_findings": 1,
           "caught_candidate_level_above_authority_baseline": true,
           "caught_first_run_rewritten_after_rerun": true,
           "caught_holdout_family_cited_as_fix": true,
           "caught_holdout_member_swapped_for_development": true,
           "caught_mutated_count": true,
           "caught_mutated_partition_root": true,
-          "honest": true,
+          "honest": false,
           "injected_candidate_level_above_authority_baseline": "candidate_level_above_authority_baseline",
           "injected_first_run_rewritten_after_rerun": "first_run_rewritten_after_rerun",
           "injected_holdout_family_cited_as_fix": "holdout_family_cited_as_fix",
           "injected_holdout_member_swapped_for_development": "holdout_member_swapped_for_development",
           "injected_mutated_count": "mutated_count",
           "injected_mutated_partition_root": "mutated_partition_root",
-          "specificity_holds": true
+          "specificity_holds": false
         },
         "counts": {
           "accounting_measured": 1,
@@ -10593,13 +9963,15 @@
             }
           ]
         },
-        "findings": [],
+        "findings": [
+          "the frozen candidate identity does not reproduce from the committed install: recorded identity_hash '72e9b2329d1d711f625990669a6511dc223458302b49a4945787c4952a22fda5' vs derived '4aa7576a5851a552cab1d13f3ec349231558c9765844029149530428929eb07d'"
+        ],
         "frf_declarable": false,
         "frf_exclusion": "the candidate-freeze court reads committed artefacts and brings no artifacts/phase24/probes/ pair, so it takes no transcript to diff and carries no FRF declaration",
         "method": "stages no probe: it reads forensics/downstream/candidate-freeze.json, forensics/downstream/holdout.json, forensics/downstream/family-freeze.json, the 24.6 build/link atlas, the 24.7 runtime/functional atlas, the 24.8 failures plane, the 24.9 high-value tier and the 24.10 hostility corpus, and re-runs the 24.11 validation and sensitivity control over the committed artefact without re-running the holdout and without rebuilding anything. It establishes that the frozen candidate identity reproduces from the committed install (the libssl/libcrypto digests, the exported headers, pkg-config metadata, provider modules and the crate version, with the source commit carried as recorded, existence-checked provenance rather than a live-HEAD binding); that the holdout set equals the precommitted partition, reproduces from the frozen P1000 by the 24.5 rule and carries a matching partition_root_hash; that first_run is present, equals the summary derived from the holdout run, and is attested unchanged by every rerun; that every holdout family has an accounting row; that a candidate row never claims a level above the authority-applicable baseline; that a family's verdict is the derived baseline-normalized one; that candidate_specific_patch_count is 0; that the counts are derived rather than typed; and that no holdout family is a source of a fix in the development-side failure plane. The six seeded mutations -- a precommitted holdout member swapped for a development member, a mutated partition root, a first_run rewritten after a rerun, a candidate level above the authority-applicable baseline, a holdout family cited as a fix source, and a mutated count -- are each detected with specificity holding. A passing freeze is a measurement, not a security proof: a holdout result over a selected population is an out-of-sample measurement of that population, not of all downstream software, and a venue-limited holdout member is neither a pass nor a fail (docs/PHASE-24-DOWNSTREAM-1000-SUBPHASES.md sections 2, 3.4 and 4.9 and the brief's sections 41, 42 and 46).",
         "probe": "",
         "problems": [],
-        "verdict": "pass"
+        "verdict": "fail"
       },
       {
         "candidate_identity": {
@@ -12604,21 +11976,21 @@
       },
       {
         "control": {
-          "baseline_findings": 0,
+          "baseline_findings": 7,
           "caught_counted_family_without_a_verdict": true,
           "caught_failure_dropped_from_summary": true,
           "caught_failure_not_preserved": true,
           "caught_hostility_mixed_into_p1000_rate": true,
           "caught_residual_left_unknown": true,
           "caught_typed_rate_disagrees_with_verdicts": true,
-          "honest": true,
+          "honest": false,
           "injected_counted_family_without_a_verdict": "counted_family_without_a_verdict",
           "injected_failure_dropped_from_summary": "failure_dropped_from_summary",
           "injected_failure_not_preserved": "failure_not_preserved",
           "injected_hostility_mixed_into_p1000_rate": "hostility_mixed_into_p1000_rate",
           "injected_residual_left_unknown": "residual_left_unknown",
           "injected_typed_rate_disagrees_with_verdicts": "typed_rate_disagrees_with_verdicts",
-          "specificity_holds": true
+          "specificity_holds": false
         },
         "counts": {
           "candidate_specific_patch_count": 0,
@@ -14281,7 +13653,15 @@
         ],
         "frf_declarable": false,
         "frf_exclusion": "the atlas-reconciliation court reads committed artefacts and brings no artifacts/phase24/probes/ pair, so it takes no transcript to diff and carries no FRF declaration",
-        "instrument_findings": [],
+        "instrument_findings": [
+          "residuals.histogram[none] 1444 disagrees with the re-derived 1313",
+          "residuals.histogram[unavailable] 8030 disagrees with the re-derived 8036",
+          "residuals.histogram[runtime-failure] 33 disagrees with the re-derived 164",
+          "residuals.histogram[out-of-scope] 151 disagrees with the re-derived 145",
+          "residuals disagrees with the re-derived residuals at by_plane.runtime-functional-atlas.none",
+          "counts disagrees with the re-derived counts at residuals_unresolved",
+          "property_findings disagree with the derived property findings"
+        ],
         "ladder": {
           "families": 1000,
           "levels": {
@@ -14438,7 +13818,7 @@
           },
           "weighted_is_the_headline": false
         },
-        "verdict": "pass"
+        "verdict": "fail"
       },
       {
         "chain": {
@@ -15492,8 +14872,8 @@
       }
     },
     "summary": {
-      "fail": 1,
-      "pass": 18,
+      "fail": 5,
+      "pass": 14,
       "total": 19
     }
   },
@@ -15632,22 +15012,22 @@
     {
       "name": "build-link-atlas",
       "path": "forensics/downstream/build-link-atlas.json",
-      "sha256": "d2f93a4244ac02712cceac8c65efe67af7e28924e01d18fb2d26ce4b14cdb81c"
+      "sha256": "400aaf6a41919f7d4d0014940ec903fe9d30d4e3965b00efd820614ff1ffbbca"
     },
     {
       "name": "downstream-build-link",
       "path": "forensics/tools/downstream_build_link.py",
-      "sha256": "0165c40201d9721d909140ec0d1c01231fccd41ecf8602bb85f9ec018f8e0776"
+      "sha256": "9eac0d78c8ffab291ef8ad4739f83f9e8f885192be8b18335984c7bcee8b2018"
     },
     {
       "name": "runtime-functional-atlas",
       "path": "forensics/downstream/runtime-functional-atlas.json",
-      "sha256": "608f984a6fef1163f51c6ba338db4ede4ad80e4a2305d07b7601a0f07ef19374"
+      "sha256": "0fd121f89d4d32f4e066f7cbeeeb95131cd9a2f6e77c0188575fd5cd5e478811"
     },
     {
       "name": "downstream-runtime",
       "path": "forensics/tools/downstream_runtime.py",
-      "sha256": "ed74e85f5aed79f46b033efc3a59abf08a4b9a7dd68cc4144603871c704a8975"
+      "sha256": "1223e224680c899d5a77ffaaefcab9ea62845107279ddcb10a338135426494c2"
     },
     {
       "name": "failures",
@@ -15722,7 +15102,7 @@
     {
       "name": "phase22-implemented-surface",
       "path": "forensics/atlas/implemented-surface.json",
-      "sha256": "dcdfd203d40d862a0f22b3ae3e7d4a9a6cdd314a3e6285e45eaa6e593d06320c"
+      "sha256": "29211fa18bbf245c11f71736b4ea24918a3095a93a32d76fca2a861d44e094b0"
     },
     {
       "name": "hostility-probe/cms.c",
@@ -15862,7 +15242,7 @@
     {
       "name": "readme",
       "path": "README.md",
-      "sha256": "c49f67f83c3e0c23bb58253f58b419f88a2d2d3db4ae882e7611232579dbca95"
+      "sha256": "ed53aa653907f79b04d58a5b030902bc113cfc6a329ac90645e676cc5e3ffcad"
     },
     {
       "name": "downstream-blockers",
@@ -15877,7 +15257,7 @@
     {
       "name": "recipe-campaign",
       "path": "forensics/downstream/recipe-campaign.json",
-      "sha256": "c12ca83b4cbf90ef65309d6bfc15af0278de15f76b16a8d9607ca4dc9f5fd3ab"
+      "sha256": "02e8478c25ea0fa8fc6d00cbe14773e945617eed2417dd656eb17cf5bfcd36ef"
     },
     {
       "name": "recipe-campaign-baseline",
@@ -15907,7 +15287,7 @@
     {
       "name": "close-batch",
       "path": "forensics/downstream/close-batch.json",
-      "sha256": "54655408ec57eabb9b2b9cff26c6f7d665f81b3e8be30d1475c23c38a3cca728"
+      "sha256": "dbf1fc1d6e24f95c940aec95ac70406123aea75ad88e70447b4d187cb841fb9c"
     },
     {
       "name": "close-batch-baseline",
