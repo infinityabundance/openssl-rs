@@ -1,114 +1,88 @@
 {
-  "schema": "openssl-rs/checkpoint/v3",
-  "written": "2026-12-01T01:10:00Z",
-  "written_because": "routine rotation under AGENTS.md §25.5",
-  "source_commit": "490e2918",
-  "source_commit_note": "verify with git; main is 57b1d008 and deliberately behind",
-  "candidate_digest": "6054e5a7aad4bfbd2fa265758e6ebbb699ac927017396357032b7bd9368d385f",
-  "candidate_note": "built from 6c091db5; four source commits have landed since (negative-d, effective-address tooling, FRC-5 tooling, package hygiene). Rebuild before binding new evidence.",
-  "active_obligation": "FRC-3",
-  "test_floor": "2674 passed / 0 failed / 56 ignored",
-  "completed_claims": [
-    "MECH-03 generic Montgomery arithmetic eliminated",
-    "nonce never a BIGNUM on the admitted P-256 path",
-    "r and s published at fixed width",
-    "private scalar at constant four limbs, fixed offsets confirmed by disassembly",
-    "d < n selection branch eliminated; authority measured to reduce d mod n",
-    "adopt_typed_nonce latent k eliminated with a reachability proof",
-    "caller-supplied BIGNUM import resolved by the adoption-boundary proof",
-    "allocation differential: 4 defects fixed",
-    "representation-invariance court: 8 defects fixed",
-    "five-limb d refused at the authority's own site",
-    "BnCtx poison verified as a transition system and made fail-closed",
-    "negative private scalar: authority measured to sign the magnitude; the neg arm deleted, not relocated",
-    "leakage model defines observer distinguishability, not instruction shape",
-    "nonce-inverse risk bounded: 2^-57.97 bits per observation under the uniformity premise, four distinct numbers separated, verdict PROHIBITED_OPEN with the entailment that no experiment can move it",
-    "effective addresses measured by trace: offsets differ by class, cache-line alphabet is at most one bit and often zero, three-vs-four limbs not separable at 64 B in measured placements",
-    "unchecked i2d_ECDSA_SIG return decided as a recorded divergence after measuring the authority's success-with-UINT_MAX bug",
-    "ctgrind 6c (r==0, permitted) and 6d (limbs::cmp on secret, prohibited, already repaired on the typed path) resolved",
-    "FRC-5 resolver blind spot fixed (adjacency test, plus the GOT class it never looked at); witness-backed sites; count rose 87->94 and 86->99, which is the honest direction",
-    "REDC decomposed into six lemmas with the composition proved at model width; the 600 s wall shown to be the width of the multiply, not the difficulty of the claim",
-    "package no longer binds bytecode caches; peak-memory recording has a rule"
-  ],
-  "blocked_claims": [
-    "L2d/L3 at production width: the exact accounting of one 4-limb product as a single machine theorem. Needs ring tactics over the extracted function or a non-bit-blasting encoding.",
-    "L6c Fermat: x^(n-1)=1 for prime n. Needs a primality PROOF, not a Miller-Rabin pass.",
-    "FRC-5 closure: object-side census is complete for two artifacts, but 63 sites are BLOCKED, 37 source-side sites are unaudited, reachability is FRC-6 and still ABSENT, and nothing is DISCHARGED.",
-    "nonce-inverse residual: PROHIBITED_OPEN and no experiment can move it; only Design A fixed-top storage, a fixed-width API, or a documented-and-refused caller obligation removes the observation. Gaps G2-G7 remain (inverse-range solver, caller population, allocation channel, load attribution, release binding).",
-    "silicon cache behaviour for the address channel: NOT_RUN.",
-    "source-to-machine-code semantic refinement (FRC-10): extents resolved, semantics not established.",
-    "non-P-256 variable-length BIGNUM arithmetic: out of scope, named, no claim.",
-    "external-host reproduction: one machine in this environment.",
-    "consumer graduation: none; OpenSSH and curl remain not SAFE_COMPATIBLE."
-  ],
-  "evidence_applicability": [
-    {
-      "evidence": "ctgrind, KEYCLASS, machine-relational timing, allocation differential, consumer closure, leak probe, effective-address trace",
-      "disposition": "HISTORICALLY_VALID_NOT_APPLICABLE_TO_CURRENT_CANDIDATE",
-      "note": "each is sound for the binary it was measured on. MEASUREMENTS-6054e5a7.json records them NOT_RUN for that candidate with the gate named. Newer source has no measurement at all."
+  "schema": "openssl-rs/checkpoint/v4",
+  "written": "2026-12-01T03:00:00Z",
+  "written_because": "thread reached the model context limit; dispatch from it cannot start",
+  "source_commit": "31d04c42",
+  "source_commit_note": "staging; main is 57b1d008 and 70 commits behind, 0 ahead",
+  "campaign": "A — current-candidate recovery",
+  "campaign_a_progress": {
+    "unit_1_frozen_candidate": "DONE",
+    "unit_2a_ctgrind": "DONE",
+    "unit_2b_keyclass": "DONE",
+    "unit_2c_allocation_serialization": "DONE",
+    "unit_2d_relational_address": "DONE",
+    "unit_3_promotion_adjudication": "NOT_STARTED — blocked by context limit, not by any technical reason"
+  },
+  "candidate_digest": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
+  "candidate": {
+    "source_commit": "d6b0c395cc348a3d1f9cc9a8cc252d04825d78ac",
+    "source_tree": "f6cf959b7db1307ed4af89086adff6ff6bcba14a",
+    "build_id": "9ec9249d7f40ba2a7e6491cc8489e16964759aa0",
+    "text": "6c827665",
+    "archive": "eea3c464",
+    "rlib": "8c4251c8",
+    "unstripped": "4af90245311f",
+    "dwarf": "b3e3a28e",
+    "reproduced": "IDENTICAL, 10 checks, 0 mismatches, from a separate source tree",
+    "receipt": "emitted by the build; a second build's receipt step failed and the script aborted with no completion marker, so the property is demonstrated",
+    "seam_scan": "ABSENT with both controls firing"
+  },
+  "measurements": {
+    "ctgrind": {
+      "status": "RUN",
+      "result": "tainted d 5/5, sign_full 6/6, kinv 1/1, kinv+d 1/1, digest 10/10, probe 7/7; all contexts resolved to lines; cmpcmp 0, cmpnaive 1 with 4096 errors",
+      "changes": "typed-vs-generic selection on d GONE (f09ee499); digest division interior moved (15c4551e); BN_is_zero(s) multiplicity 2->1 UNEXPLAINED at source level"
     },
-    {
-      "evidence": "adjudications made against the pre-revision leakage model",
-      "disposition": "RE_ADJUDICATED",
-      "note": "selection clause rewritten; §3.7, §3.8, §5.3 confirmed or revised, revisions recorded in later adjudication sections."
+    "keyclass": {
+      "status": "RUN",
+      "result": "pre-stated rule does NOT fire; limb2 0/120, len 0/100, same-key 0/100 with a 3.0% rule-of-three bound; paired contrast +0.017 +- 0.036, z +0.47; instruction counts identical",
+      "note": "one wt whole-run transient localised as environmental: instruction-identical classes, focus sets disagree in sign"
     },
-    {
-      "evidence": "FRC-5 census at 87/86 sites",
-      "disposition": "SUPERSEDED_BY_BETTER_TOOL",
-      "note": "the old count was a lower bound from an adjacency test; the new census is 94/99 with witnesses."
+    "allocation_serialization": {
+      "status": "RUN",
+      "result": "seam 5/5/2/5, raw 20/20/26/24; 7/7 shared seam coordinates identical in code and order; 0 aborts at 353 indices; 0 leak delta",
+      "serialization": "authority returns 1 with *siglen 0xFFFFFFFF and partially writes the buffer at two indices; candidate returns 0 with *siglen 0 and an untouched buffer. Raw axis only, because the crate encoder is Rust-owned and has no seam coordinate."
+    },
+    "relational_address": {
+      "status": "RUN",
+      "result": "19 secret pairs, 0 differing instruction addresses and 0 differing branch arcs; effective addresses independently 0 differing; calibration differs at 3,541 addresses and 118 arcs",
+      "attribution": "the 25-instruction delta from the previous subject fully attributed to 628cd343 and the BN_CTX commits",
+      "correction": "the earlier 25-instruction Callgrind-vs-Lackey gap was the subject delta, not a boundary effect"
     }
+  },
+  "blocked_claims": [
+    "promotion adjudication: NOT_STARTED. Five decisions must be separated — FRC evidence artifact, tracked installation libraries, protected-branch integration, release publication, SAFE_COMPATIBLE graduation.",
+    "nonce-inverse residual: PROHIBITED_OPEN, cannot be moved by experiment; needs Design A, a fixed-width API, or a refused caller obligation.",
+    "L2d/L3 at production width; L6c Fermat needs a primality proof.",
+    "FRC-5: 0 of 99 discharged; object-side census complete for two artifacts, 37 source-side sites unaudited, FRC-6 reachability ABSENT.",
+    "FRC-10 semantic links L2/L5/L6/L11.",
+    "silicon cache behaviour; native placement; load attribution G5.",
+    "non-P-256 variable-length BIGNUM arithmetic; external-host reproduction; consumer graduation."
   ],
+  "reproducibility_finding": "A fresh clone is NOT a complete source tree: twelve gitignored forensics/authorities files are declared inputs and do not come with a clone, so the manifest is complete but a clone alone reproduces artifacts with a different input root (911 vs 923). Materialising the declared inputs gives an identical run. Recorded in REPRODUCTION-2ec587d7-NOTE.md.",
   "next_task": {
-    "title": "Re-measure the current candidate, then decide promotion",
-    "reason": "Promotion is declined for now: 6054e5a7 predates four source commits, and the committed DSO 606b63c3 is the subject of the committed ctgrind evidence. Replacing it with an unmeasured binary would leave the promoted subject with no evidence, which is worse than a stale-but-measured one.",
-    "order": [
-      "rebuild a candidate from 490e2918 (or later) with the receipt-emitting build",
-      "re-run ctgrind secret populations, KEYCLASS limb2, the allocation differential and the effective-address trace on it",
-      "only then decide promotion, updating the eleven scripts and three manifests named in PROMOTION-PROPOSAL-6054e5a7.md, or retain both DSOs with an explicit rule"
-    ],
+    "title": "Unit 3 — promotion adjudication for 2ec587d7",
     "inputs": [
-      "evidence/frc4/CANDIDATE-6054e5a7.md",
+      "evidence/frc4/CANDIDATE-2ec587d7.md",
+      "evidence/frc4/MEASUREMENTS-2ec587d7.json",
       "evidence/frc4/PROMOTION-PROPOSAL-6054e5a7.md",
-      "evidence/frc4/MEASUREMENTS-6054e5a7.json",
       "evidence/frc3/RESIDUALS-FINAL.md",
-      "docs/HANDOFF-FRC3-RESIDUALS.md"
+      "docs/CHECKPOINT.json"
     ],
     "acceptance_criteria": [
-      "a candidate exists whose source commit is an ancestor of HEAD with no intervening src/ change",
-      "every population named in MEASUREMENTS is re-run on that candidate or explicitly re-bound with its gate",
-      "promotion either occurs with all named scripts updated, or is declined in writing with the reason"
+      "the five promotion decisions are stated separately with their gates and verdicts",
+      "every evidence reference to the old digest 606b63c3 is enumerated, with what breaks or becomes historical if it is replaced",
+      "replace-versus-retain is recommended with reasoning, not asserted",
+      "any unmet gate names the smallest action that would meet it"
     ],
-    "context_budget": "one task per dispatch; briefs name paths",
-    "memory_cap": "cap = min(4g, available - 8g) floor 2g; reduced test profile on the exec itself"
+    "read_only": true,
+    "context_budget": "one dispatch; expected read under ~8 files",
+    "memory_cap": "no heavy command expected"
   },
-  "hygiene_items": [
-    {
-      "item": "package bound bytecode caches",
-      "status": "RESOLVED_WITH_A_RULE",
-      "rule": "the collector excludes __pycache__ and bytecode suffixes; the exclusion is narrow and mutation-tested"
-    },
-    {
-      "item": "cgroup memory.peak not resettable in the court",
-      "status": "RESOLVED_WITH_A_RULE",
-      "rule": "a peak counts only if the reset is observed to take effect; otherwise the sampled high-water at a stated interval, labelled aggregate cgroup usage rather than per-process RSS. A stale peak is never reported as a working set."
-    },
-    {
-      "item": "promotion of the current candidate",
-      "status": "OPEN",
-      "rule": "declined for now: see next_task.reason"
-    },
-    {
-      "item": "subagent edits left in the working tree",
-      "status": "RESOLVED_WITH_A_RULE",
-      "rule": "every subagent reports its changed files, and the orchestrator diffs the tree before committing. One doc comment sat uncommitted across two batches and only the per-file manifest digest made it visible."
-    }
-  ],
-  "process_rules_that_have_cost_time": [
-    "env CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 must be on the docker exec, not the parent shell",
-    "a receipt is a build artifact and is never reconstructed by hand",
-    "a tool's count is not a census when its resolution is incomplete",
-    "write the handoff before the limit, not after it",
-    "line tables are instrumentation, not a luxury",
-    "the orchestrator must diff the working tree before committing, because a subagent may leave an unreported edit"
+  "then": [
+    "Campaign B: the permanent nonce-inverse representation decision (Design A / B / C adjudication, then implementation if warranted)",
+    "Campaign C: production-width REDC accounting, primality certificate, one vertical refinement result, candidate-bound FRC-5, FRC-6 reachability",
+    "Campaign D: OpenSSH and curl recovery, L7 court, execution witnesses, consumer-relevant closure, protected integration",
+    "Campaign E: compact reproduction entry point, external host, licensed standards, remaining instrument-absent classes"
   ]
 }
