@@ -65,6 +65,13 @@ interface) are in the machine inventory.
 | `PROV_CIPHER_HW` | 99 | no | built-in provider per-cipher implementation table (hw->cipher / hw->cipherupdate / hw->cipherfinal) |
 | `X509_STORE_CTX.verify_cb` | 9 | yes | X509_STORE_CTX_set_verify_cb (application verify callback) |
 
+> **Correction (2026-12-01, §7.2).** The 11 sites grouped here as
+> `ASN1_ITEM.funcs` are in fact calls through `ASN1_TEMPLATE.item` (the
+> `ASN1_ITEM_EXP` accessor, `utl::call_item_exp`). The offset heuristic matched
+> `ASN1_ITEM.funcs` at 0x20, but the base register is the template, whose `item`
+> field is also at 0x20. The `funcs` members named in the row are adjudicated
+> separately in §7.2; none is a defect.
+
 ### Deciding witnesses
 
 - **TLS-HANDSHAKE** — `CRYPTO_set_mem_functions allocation hooks` at `0x1470a5` in `openssl_rs::provider::kdf::hkdf_reset` (`call *%rcx`), filled by CRYPTO_set_mem_functions (runtime::mem::MALLOC_FN / REALLOC_FN / FREE_FN).
@@ -175,28 +182,104 @@ contract; the source also documents the re-entrancy contract on the hooks
   hint::unreachable_unchecked must never be reached`, SIGABRT) and passes
   after the fix. A C differential cannot distinguish this axis (the cached
   `rfc3779_asid` field is internal, and the authority crashes too).
-- **`ASN1_ITEM.funcs` (11 sites) — NOT_RUN.** Not evaluated in this unit. Gate:
-  an independent caller/dependency-closure audit plus an adversarial
-  item-construction court (a caller-supplied `ASN1_ITEM` reaching
-  `ASN1_item_*`). Recording it as `NOT_RUN` is not a pass.
+- **`ASN1_ITEM.funcs` (11 sites) — ADJUDICATED 2026-12-01 (this batch), see §7.2.**
+  The inventory's interface label was wrong: all 11 are `ASN1_TEMPLATE.item`
+  (`ASN1_ITEM_EXP`) accessor calls. Adjudication finds no defect; the gate is
+  discharged as `EXTERNAL_ABI_CONTRACT_SATISFIED` with a caller-built-item court.
+
+### 7.2 `ASN1_ITEM` dispatch family (11 sites) — adjudicated 2026-12-01
+
+**Verdict: no defect. 11/11 `EXTERNAL_ABI_CONTRACT_SATISFIED` (and
+`NO_CALLER_OBLIGATION` for crate-owned statics); `hidden = 0`; no source change.**
+
+**What the pointer actually is.** Disassembly of the frozen candidate (libssl
+`adc238f3`; the same asn1 code is in libcrypto `2ec587d7` from the same prefix)
+shows every one of the 11 sites is `call *0x20(<template>)`: the
+`ASN1_TEMPLATE.item` slot, an `ASN1_ITEM_EXP` accessor invoked by
+`utl::call_item_exp` (`src/asn1/utl.rs:89`), not an `ASN1_ITEM.funcs` member.
+The authority calls the same accessor unconditionally through `ASN1_ITEM_ptr`
+(`tasn_new.c:208,251`, `tasn_fre.c:141,146`, `tasn_dec.c:653,678,683,689,700,709`,
+`tasn_enc.c:304,333,347,360,368`, `tasn_prn.c:270,313,325`) and `ASN1_ADB_ptr`
+(`tasn_utl.c:240`).
+
+| # | address | caller (module) | source call site |
+|---|---|---|---|
+| 1 | `0x2d8836` | `asn1::new::item_embed_new` | `template_new`, `src/asn1/new.rs:458` |
+| 2 | `0x2d89b0` | `asn1::new::item_embed_new` | second inlined `template_new`, `src/asn1/new.rs:458` |
+| 3 | `0x2d8a4a` | `asn1::new::template_clear` | `src/asn1/new.rs:482` |
+| 4 | `0x3f1c2a` | `asn1::d2i::template_noexp_d2i` | `src/asn1/d2i.rs:2347` |
+| 5 | `0x3f302d` | `asn1::fre::template_free` | `SET OF`/`SEQUENCE OF` path, `src/asn1/fre.rs:420` |
+| 6 | `0x3f308e` | `asn1::fre::template_free` | field path, `src/asn1/fre.rs:432` |
+| 7 | `0x3f36f2` | `asn1::utl::do_adb` | `src/asn1/utl.rs:549` |
+| 8 | `0x3f4ae2` | `asn1::tasn_prn::asn1_template_print_ctx` | `sname`, `src/asn1/tasn_prn.rs:443` |
+| 9 | `0x3f4b57` | `asn1::tasn_prn::asn1_template_print_ctx` | final item print, `src/asn1/tasn_prn.rs:563` |
+| 10 | `0x3f4bfe` | `asn1::tasn_prn::asn1_template_print_ctx` | `SET OF`/`SEQUENCE OF` element, `src/asn1/tasn_prn.rs:523` |
+| 11 | `0x4ad964` | `asn1::i2d::template_ex_i2d` | `src/asn1/i2d.rs:800` |
+
+**Owner classification.** For a crate-owned item the template and its accessor
+are a crate-internal static: every crate `Asn1Template` initialiser names a
+getter function (`ASN1_ANY_it`, `INT32_it`, `item_ref(...)`; none is null). For a
+*caller-built* item — reachable only through the exported
+`ASN1_item_new/_d2i/_i2d/_free/_print` C ABI, all `pub unsafe extern "C"`, so
+no safe-Rust caller — the accessor is caller-supplied, but it is exactly the
+`ASN1_ITEM_ref` accessor the documented `ASN1_ITEM_*` macros install, and the
+authority calls it under the same precondition. A caller that leaves
+`tt->item` NULL or dangling is ABI-invalid in both; that is the boundary, not a
+crate assumption the authority does not also make.
+
+**The `funcs` members the inventory named — checked separately.** The authority
+permits NULL in `asn1_cb` (`tasn_new.c:68-71`, `tasn_fre.c:40-43`),
+`asn1_ex_new`/`asn1_ex_new_ex`/`asn1_ex_clear` (`tasn_new.c:78-84,180`),
+`asn1_ex_free` (`tasn_fre.c:82`) and `asn1_ex_print` (`tasn_prn.c:182-184`); it
+requires non-NULL `asn1_ex_d2i`/`asn1_ex_d2i_ex` and `asn1_ex_i2d`, dereferencing
+them with no guard (`tasn_dec.c:284-290`, `tasn_enc.c:141-144`). The crate guards
+**every** member with `Option`/`is_null` and returns an error instead of
+calling a NULL required hook (`new.rs:150-179,215,265,342,371`;
+`fre.rs:216-225,307`; `tasn_prn.rs:274-281`; `d2i.rs:1713-1749`;
+`i2d.rs:310-322`), and it also rejects a NULL accessor *result* where the
+authority would deref it (`d2i.rs:2347-2350`, `i2d.rs:800-803`). That is a
+deliberate safety divergence on ABI-invalid input (§17: do not reproduce UB), not
+a compatibility change for a C-valid caller.
+
+**Demonstration (deciding case).** `evidence/frc5/tools/asn1_item_court.c`,
+runner `run_asn1_item_court.sh`; candidate
+`artifacts/install-2ec587d7-adc238f3` (libssl `adc238f3`, libcrypto `2ec587d7`),
+authority `forensics/authorities/prefix/openssl-3.6.4-production`. A caller-built
+`ASN1_SEQUENCE` (selector-first `ANY DEFINED BY` + SIMPLE + OPTIONAL + `SEQUENCE
+OF`) driven through `ASN1_item_new/_i2d/_d2i/_free/_print` gives byte-identical
+DER (`3015060355...`), `d2i=ok`, `re_i2d_len equal same=1`, and byte-identical
+print output on both: `valid: candidate == authority`. The control — an
+`ASN1_ITYPE_EXTERN` item with all-NULL `ASN1_EXTERN_FUNCS` — answers
+`extern_i2d_ret=0` / `extern_d2i_ret=null` on the candidate but **SIGSEGV
+(exit 139)** on the authority, i.e. the candidate refuses the required-NULL hook
+instead of reproducing the authority's UB. Coverage limit: the court exercises
+the dispatch *classes* (the four interpreter entry points and `do_adb`), not
+necessarily each duplicated inlined address; the address→source mapping above
+is by disassembly.
 
 ## 8. Obligations
 
 - **Discharged:** the `verify_cb` entry-axis precondition (identical guards to
-  the authority; witness §7.1).
+  the authority; witness §7.1); the `ASN1_ITEM` dispatch gate (11 sites, witness
+  §7.2) — reclassified from `ASN1_ITEM.funcs` to `ASN1_TEMPLATE.item` and
+  satisfied by the caller-built-item court, no defect and no retained obligation.
 - **Retained:** FRC-1/2/4 (`PARTIAL`); the 1,200 application-callback
-  sites; the 105 library interface dispatches; the 1,155 unresolved
+  sites (excluding the now-adjudicated `verify_cb` mid-walk and `ASN1_ITEM`
+  families); the 105 library interface dispatches; the 1,155 unresolved
   register targets; FRC-6 `EXECUTED` (`ABSENT`); the STOP-class
-  embedded-copy allocator-state defect; `ASN1_ITEM.funcs` (`NOT_RUN`, §7.1).
+  embedded-copy allocator-state defect.
 - **Newly introduced:** none in memory safety. The mid-walk `verify_cb`
   hidden obligation was *eliminated* by the fix in §7.1 (one unsafe
   `unwrap_unchecked` op removed; the entry guard is unchanged). One
   evidence-identity obligation is *closed for the dispatch axis*: the four
-  groups now have a per-site inventory bound to `adc238f3`.
-- **Hidden: 0 after the fix.** The dispatch classification still counts every
-  indirect transfer under exactly one class (unchanged), but adjudication
-  found one *hidden safety obligation* the inventory had not separated (the
-  mid-walk `verify_cb` precondition). It is now eliminated, not reclassified.
+  groups now have a per-site inventory bound to `adc238f3`; the `ASN1_ITEM`
+  dispatch unit is now adjudicated (§7.2), not merely recorded.
+- **Hidden: 0.** The dispatch classification still counts every indirect
+  transfer under exactly one class (unchanged). Adjudication found one *hidden
+  safety obligation* the inventory had not separated (the mid-walk `verify_cb`
+  precondition); it is eliminated, not reclassified. The `ASN1_ITEM` family was
+  a mislabel, not a hidden obligation, and is now adjudicated to zero retained
+  obligations with a witness.
 
 ## 9. Reproduction
 
@@ -210,4 +293,8 @@ bash docker/openssl-rs-court.sh exec env OPENSSL_RS_SUBAGENT=1 \
 bash docker/openssl-rs-court.sh exec env OPENSSL_RS_SUBAGENT=1 \
   CARGO_BUILD_JOBS=4 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 \
   python3 evidence/frc5/adjudicate_nonkernel_libssl_adc238f3.py
+# ASN1_ITEM dispatch family (\u00a77.2): caller-built item vs the pinned authority
+bash docker/openssl-rs-court.sh exec env OPENSSL_RS_SUBAGENT=1 \
+  CARGO_BUILD_JOBS=4 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 \
+  sh evidence/frc5/tools/run_asn1_item_court.sh
 ```

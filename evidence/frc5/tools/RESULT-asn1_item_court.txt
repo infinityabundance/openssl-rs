@@ -1,0 +1,73 @@
+ASN1_ITEM dispatch court — observed result (FRC-5, 2026-12-01)
+================================================================
+
+Subject (frozen candidate prefix artifacts/install-2ec587d7-adc238f3):
+  libssl.so.3    sha256 adc238f399dae2c191f40f87c1fb6e88b564166ca2220a0c4233cacf873028ac
+  libcrypto.so.3 sha256 2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb
+Authority control:
+  forensics/authorities/prefix/openssl-3.6.4-production
+Program: evidence/frc5/tools/asn1_item_court.c
+Runner:  evidence/frc5/tools/run_asn1_item_court.sh
+Command:
+  bash docker/openssl-rs-court.sh exec env OPENSSL_RS_SUBAGENT=1 \
+    CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 \
+    sh evidence/frc5/tools/run_asn1_item_court.sh
+
+The "valid" item is a caller-built ASN1_SEQUENCE (selector-first ANY DEFINED BY +
+SIMPLE + OPTIONAL + SEQUENCE OF) run through ASN1_item_new/_i2d/_d2i/_free/_print.
+The "extern_*" controls use an ASN1_ITYPE_EXTERN item whose required hooks
+(asn1_ex_i2d / asn1_ex_d2i) are NULL -- an ABI-invalid input in both
+implementations, used only to show the candidate does not reproduce the
+authority's UB.
+
+---- observed output ----
+== valid caller-built ASN1_ITEM ==
+-- candidate (exit=0) --
+i2d_len=23 der=3015060355040302012a02012a0403616263300302012a
+d2i=ok consumed=23
+re_i2d_len=23 same=1
+print_ret=1 print_len=231 print=COURT_SEQ:  {
+  sel (ASN1_OBJECT): commonName (2.5.4.3)
+  val (ASN1_ANY): INTEGER:42
+  n (ASN1_INTEGER): 42
+  s (ASN1_OCTET_STRING):
+    0000 - 61 62 63                                          abc
+  SEQUENCE OF st {
+    42
+  }
+}
+
+-- authority (exit=0) --
+i2d_len=23 der=3015060355040302012a02012a0403616263300302012a
+d2i=ok consumed=23
+re_i2d_len=23 same=1
+print_ret=1 print_len=231 print=COURT_SEQ:  {
+  sel (ASN1_OBJECT): commonName (2.5.4.3)
+  val (ASN1_ANY): INTEGER:42
+  n (ASN1_INTEGER): 42
+  s (ASN1_OCTET_STRING):
+    0000 - 61 62 63                                          abc
+  SEQUENCE OF st {
+    42
+  }
+}
+
+valid: candidate == authority
+== extern_i2d ==
+extern_i2d_ret=0 out=(nil)
+candidate exit=0
+Segmentation fault (core dumped)
+authority exit=139
+== extern_d2i ==
+extern_d2i_ret=null consumed=0
+candidate exit=0
+Segmentation fault (core dumped)
+authority exit=139
+---- end output ----
+
+Interpretation: the valid caller item reaches the template dispatch identically on
+both (byte-identical DER, clean roundtrip, byte-identical print), so the
+ASN1_TEMPLATE.item accessor contract is EXTERNAL_ABI_CONTRACT_SATISFIED. The
+all-NULL required-hook control is ABI-invalid; the candidate returns an error
+where the authority dereferences NULL (SIGSEGV), i.e. the candidate does not
+reproduce the authority's UB. This control does not bear on the 11 valid sites.
