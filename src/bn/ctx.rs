@@ -115,13 +115,25 @@ impl BnCtx {
         let shift = self.poison_shift();
         let real = self.real_used();
         let count = self.used >> shift;
-        // Saturate rather than wrap into the real count. A wrapped count would
-        // drop `used` back into the legitimate range and could make a later
-        // `BN_CTX_get` treat the frame as clean. Saturating needs more than
-        // `2^(usize::BITS - shift)` refused frames in one episode; for any pool
-        // that can exist in memory that is far above the authority's own
-        // `int err_stack` limit, so no reachable accounting is lost.
-        let next = count.saturating_add(1);
+        // Clamp the count to the count field's maximum (`usize::MAX >> shift`)
+        // rather than adding to the word and letting the shift below discard the
+        // carry. Saturating at the *word* maximum is not enough: at `shift > 0` a
+        // count one past the field's maximum would shift out of the word and
+        // `used` would fall back to `real` alone — a clean state, so a later
+        // `BN_CTX_get` would hand out a temporary instead of refusing. Clamping
+        // keeps `is_poisoned` true at the boundary, so an overflow fails *closed*.
+        //
+        // The cost is that the field maximum and any larger depth encode alike: a
+        // frame that is refused more than `field_max` times in one episode loses
+        // that distinction, never the poison. The reachability of `field_max` is
+        // argued separately in `evidence/frc/BNCTX-POISON-MODEL.md` §4; the
+        // failure direction no longer depends on that argument.
+        let field_max = usize::MAX >> shift;
+        let next = if count >= field_max {
+            field_max
+        } else {
+            count + 1
+        };
         self.used = (next << shift) | real;
     }
 
@@ -815,10 +827,11 @@ mod poison_model {
     struct Variant {
         /// Added to the implementation's shift (0 is the implementation).
         shift_delta: i8,
-        /// Clamp the count to the count field's maximum instead of reproducing
-        /// the implementation's word-width saturation (which the left shift
-        /// then truncates).
-        saturate_field: bool,
+        /// Reproduce the pre-repair word saturation: saturate at the word
+        /// maximum and let the left shift discard the carry out of the count
+        /// field, which drops a full count back to the real range (fail-open).
+        /// The implementation clamps the count field instead (fail-closed).
+        word_saturating: bool,
         /// Allow a pool growth while a frame is poisoned (mutant only).
         grow_while_poisoned: bool,
         /// Make `end` pop a mark while poisoned instead of unwinding the count
@@ -831,7 +844,7 @@ mod poison_model {
     impl Variant {
         const IMPLEMENTATION: Variant = Variant {
             shift_delta: 0,
-            saturate_field: false,
+            word_saturating: false,
             grow_while_poisoned: false,
             end_pops_mark: false,
             get_ignores_poison: false,
@@ -947,24 +960,27 @@ mod poison_model {
         }
 
         /// `BnCtx::poison_frame`, reproduced bit for bit. The implementation
-        /// saturates the *word* (`usize::saturating_add`), then the left shift
-        /// discards any carry out of the count field; the two are not the same
-        /// operation, which is why the boundary is checked explicitly below.
+        /// clamps the count to `field_max` and stays poisoned; the
+        /// `word_saturating` mutant instead saturates the word and lets the
+        /// left shift discard the carry, which is the fail-open behaviour the
+        /// clamp removes.
         fn poison(&self, used: u128, pool_len: u128) -> u128 {
             let shift = self.shift(pool_len);
             let real = self.real_used(used, pool_len);
             let count = used >> shift;
-            let next = if self.variant.saturate_field {
+            let next = if self.variant.word_saturating {
+                if count == self.mask() {
+                    count
+                } else {
+                    count + 1
+                }
+            } else {
                 let cap = self.field_max(pool_len);
                 if count >= cap {
                     cap
                 } else {
                     count + 1
                 }
-            } else if count == self.mask() {
-                count
-            } else {
-                count + 1
             };
             (((next << shift) & self.mask()) | real) & self.mask()
         }
@@ -1376,10 +1392,11 @@ mod poison_model {
         }
 
         // 5. Saturation. The count field is `bits - shift` bits wide. The
-        // implementation saturates the word and then the left shift discards
-        // the carry, so at `shift > 0` one refused start beyond the field's
-        // maximum wraps the count to zero (a lost poison); at `shift == 0`
-        // there is no shift and the word maximum is retained.
+        // implementation clamps the count to `field_max` before shifting, so a
+        // full count stays poisoned. A word-saturating count one past the
+        // field's maximum is discarded by the left shift and drops to the real
+        // range — the fail-open state the repair removes, which the
+        // `word_saturating` mutation reproduces.
         if model.bits == REDUCED_BITS || model.bits == IMPL_BITS {
             let boundary_pool: u128 = if model.bits == REDUCED_BITS {
                 1u128 << (REDUCED_BITS - 2)
@@ -1394,10 +1411,36 @@ mod poison_model {
                 ));
             }
             let full = model.encode(0, field, boundary_pool);
-            if model.poison(full, boundary_pool) != 0 {
+            let clamped = model.poison(full, boundary_pool);
+            if !model.is_poisoned(clamped, boundary_pool) {
                 return Err(format!(
-                    "the count field at shift {shift} did not wrap at its boundary"
+                    "the count field at shift {shift} dropped to a clean state at its boundary"
                 ));
+            }
+            if clamped != full {
+                return Err(format!(
+                    "the count field at shift {shift} did not clamp at its maximum"
+                ));
+            }
+            // A multi-bit field at a small shift: drive the count to its maximum
+            // and check the clamp keeps both the poison and the canonical
+            // encoding. The real arithmetic is driven with the same shape by
+            // `a_full_count_field_stays_poisoned_and_refuses_a_temporary`.
+            let small_pool: u128 = 4;
+            let small_shift = model.shift(small_pool);
+            let small_field = model.field_max(small_pool);
+            if small_field >= 2 {
+                let at_max = model.encode(1, small_field, small_pool);
+                let clamped = model.poison(at_max, small_pool);
+                if !model.is_poisoned(clamped, small_pool)
+                    || model.real_used(clamped, small_pool) != 1
+                    || clamped != at_max
+                {
+                    return Err(format!(
+                        "a full count field at shift {small_shift} did not stay poisoned and canonical"
+                    ));
+                }
+                stats.arithmetic += 1;
             }
             let full_zero = model.encode(0, model.mask(), 0);
             if !model.is_poisoned(full_zero, 0) || model.poison(full_zero, 0) != full_zero {
@@ -1425,8 +1468,15 @@ mod poison_model {
             }
             match step {
                 Step::StartFail => {
-                    if model.depth(from) + 1 != model.depth(to) {
-                        return Err("start-fail did not add exactly one level".into());
+                    // A refused start adds one level, until the count field is
+                    // full; beyond that it clamps and the depth is unchanged.
+                    let from_depth = model.depth(from);
+                    let expected = core::cmp::min(from_depth + 1, model.field_max(from.pool_len));
+                    if model.depth(to) != expected {
+                        return Err(format!(
+                            "start-fail at depth {from_depth} gave depth {} instead of {expected}",
+                            model.depth(to)
+                        ));
                     }
                 }
                 Step::End if from_poisoned => {
@@ -1523,6 +1573,89 @@ mod poison_model {
                 assert_eq!(ctx.used, used);
             }
         }
+    }
+
+    /// Drive the real count field to its maximum at a small shift and check the
+    /// clamp keeps the frame poisoned, so `BN_CTX_get` still refuses.
+    ///
+    /// The poisoned state is forged directly into `used`, which the public API
+    /// cannot do: a real episode costs one refused `BN_CTX_start` per level, so
+    /// reaching `usize::MAX >> shift` would need an unrealistic number of failed
+    /// allocations. `dummy_ctx` is test-only and its pool slots are dangling;
+    /// `BN_CTX_get` returns before dereferencing any of them because the frame is
+    /// poisoned. This checks the arithmetic at the boundary, not a reachable API
+    /// state — the reachability bound is §4 of
+    /// `evidence/frc/BNCTX-POISON-MODEL.md`.
+    #[test]
+    fn a_full_count_field_stays_poisoned_and_refuses_a_temporary() {
+        // `pool_len = 4` gives `shift = 3`, so the count occupies every bit above
+        // the low three: a maximum no realistic sequence of refused frames can
+        // reach, and exactly the field a naive word saturation would truncate.
+        let pool_len = 4usize;
+        let shift = Model::base_shift(pool_len as u128);
+        assert_eq!(shift, 3, "the case is meant to have a small shift");
+        let field_max = usize::MAX >> shift;
+        let real = 2usize;
+        let used = (field_max << shift) | real;
+        assert_eq!(
+            used >> shift,
+            field_max,
+            "the forged count is at its maximum"
+        );
+        assert_eq!(
+            used & ((1usize << shift) - 1),
+            real,
+            "the real count is in the low bits"
+        );
+
+        let mut ctx = Box::new(dummy_ctx(pool_len, used));
+        assert!(ctx.is_poisoned(), "a full count field is still poisoned");
+        // SAFETY: `ctx` is live and uniquely owned for the call. It is poisoned,
+        // so `BN_CTX_get` returns null before reading any dangling pool slot.
+        let first = unsafe { BN_CTX_get(&mut *ctx as *mut BnCtx) };
+        assert!(
+            first.is_null(),
+            "a full count field must still refuse a temporary"
+        );
+
+        let before = ctx.used;
+        ctx.poison_frame();
+        assert_eq!(ctx.used, before, "the clamp must not move the encoding");
+        assert_eq!(
+            ctx.used >> shift,
+            field_max,
+            "the count stays at its maximum"
+        );
+        assert!(ctx.is_poisoned(), "the clamp must fail closed, not open");
+        assert_eq!(
+            ctx.real_used(),
+            real,
+            "the frozen borrow count is preserved"
+        );
+        // SAFETY: as above — still live, uniquely owned, and still poisoned.
+        let clamped = unsafe { BN_CTX_get(&mut *ctx as *mut BnCtx) };
+        assert!(
+            clamped.is_null(),
+            "a clamped frame must still refuse a temporary"
+        );
+
+        ctx.unpoison_frame();
+        assert_eq!(
+            ctx.used >> shift,
+            field_max - 1,
+            "one end removes one level"
+        );
+        assert_eq!(ctx.real_used(), real, "unwinding preserves the real count");
+        assert!(
+            ctx.is_poisoned(),
+            "still poisoned until the last level unwinds"
+        );
+        // SAFETY: as above — still live, uniquely owned, and still poisoned.
+        let remaining = unsafe { BN_CTX_get(&mut *ctx as *mut BnCtx) };
+        assert!(
+            remaining.is_null(),
+            "the remaining levels must still refuse a temporary"
+        );
     }
 
     #[test]
@@ -1729,11 +1862,11 @@ mod poison_model {
                 },
             ),
             (
-                "field-saturating-count",
+                "word-saturating-count",
                 REDUCED_BITS,
                 small8.clone(),
                 Variant {
-                    saturate_field: true,
+                    word_saturating: true,
                     ..Variant::IMPLEMENTATION
                 },
             ),

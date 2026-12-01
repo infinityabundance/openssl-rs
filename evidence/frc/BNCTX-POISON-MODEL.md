@@ -9,11 +9,11 @@ widths, targets or build profiles.
 
 | item | value |
 |---|---|
-| source | `src/bn/ctx.rs`, working tree at `staging` `e9a79301548c7cd7c25b79d1ac169818a8616fbc` plus this change (the orchestrator commits it) |
+| source | `src/bn/ctx.rs`, working tree at `staging` `0651ffa63bb905c585f9aa71f6f8ccefa53dbbe2` plus this change (the orchestrator commits it) |
 | mechanism | the poisoned-frame state encoded in `BnCtx::used` rather than in a new field (`BnCtx` keeps its 72-byte `#[repr(C)]` layout) |
 | model | `#[cfg(test)] mod poison_model` in `src/bn/ctx.rs` |
 | command | `env CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=4 cargo test --lib bn::ctx -- --test-threads=4` |
-| result | 11/11 `bn::ctx` tests pass (7 new); the full library suite is 2669 passed / 0 failed / 56 ignored |
+| result | 12/12 `bn::ctx` tests pass (8 new); the full library suite is 2670 passed / 0 failed / 56 ignored |
 
 Kani is **not used**, and no Kani result is claimed. Kani 0.68.0/CBMC 6.11.0 is
 admitted for source-level bounded model checking in `forensics/frc/TOOLS.json`,
@@ -44,7 +44,7 @@ relying on the prose.
 | transition | precondition | effect |
 |---|---|---|
 | `StartOk` | mark stack not full | push `used` (clean) or `real_used` (poisoned); `used` unchanged |
-| `StartFail` | the mark allocation is refused | `used = encode(real, depth+1, pool_len)` |
+| `StartFail` | the mark allocation is refused | `used = encode(real, min(depth+1, field_max), pool_len)` |
 | `GetReuse` | not poisoned, `used < pool_len` | `used += 1` |
 | `GetGrow` | not poisoned, `used == pool_len` | `pool_len += 1; used += 1` |
 | `End` | poisoned | `used = unpoison(used, pool_len)` (depth − 1) |
@@ -62,8 +62,8 @@ relying on the prose.
    poisoned; a poisoned encoding of `(real, depth)` decodes to exactly that
    pair; depth 0 encodes to `used` itself; and every poisoned encoding is
    strictly above the clean range. The whole arithmetic phase — this round trip,
-   the one-step inverse, and the boundary checks — is **57,986 checks at width
-   8** and **137,282 at width 64**.
+   the one-step inverse, and the boundary checks — is **57,987 checks at width
+   8** and **137,283 at width 64**.
 2. **Nested failure.** For every `pool_len <= 4`, every clean `used`, and with
    and without an outer mark: `StartFail` → `GetReuse`/`GetGrow` are refused →
    `StartFail` → one `End` removes exactly one level and preserves the frozen
@@ -83,7 +83,9 @@ relying on the prose.
    confirms `pool.len()` is unchanged across a refused get. The mutation in §5
    shows the invariant is load-bearing: a growth while poisoned changes `shift`
    and corrupts the decode.
-5. **Saturation.** See §4; the boundary is stated, and the exact wrap is pinned.
+5. **Saturation.** See §4; the clamp boundary is pinned at both widths, the
+   multi-bit small-shift case is checked in the model, and the real arithmetic
+   is driven at `shift = 3`.
 6. **Reachable state graph.** Exhaustive BFS from all bounded initial states:
    1,824 states and 4,491 transitions, with `max_pool = 4`, `max_used = 8`,
    `max_marks = 4`, `max_depth = 3`. Every state satisfies: `used`/`pool_len`
@@ -91,8 +93,9 @@ relying on the prose.
    count canonical (`used == encode(real, depth)`), with `real <= pool_len`,
    `depth >= 1`, and `depth <= field_max`; the mark stack non-decreasing and
    never above the live borrow count. Every edge satisfies: `StartFail` adds one
-   level, a poisoned `End` removes one and preserves the real count, a clean
-   `End` never increases the count, and no `get` is taken from a poisoned state.
+   level (or clamps at `field_max`, a depth these bounds never reach), a poisoned
+   `End` removes one and preserves the real count, a clean `End` never increases
+   the count, and no `get` is taken from a poisoned state.
 
 The model refines the real arithmetic: `the_poison_arithmetic_refines_the_model_at_64_bits`
 constructs a `BnCtx` for every `pool_len` in `0..=16`, every clean `used`, and
@@ -100,47 +103,59 @@ depth `1..=16`, applies the real `poison_frame`/`unpoison_frame`, and compares
 `used`, `poison_shift`, `is_poisoned` and `real_used` against the model at every
 step.
 
-## 4. Saturation: the boundary is stated, and the code's comment is not exact
+## 4. Saturation: the clamp fails closed; reachability is a separate bound
 
 The count field is `word_bits − shift` wide, so the largest representable
-poisoned depth is `field_max = (2^word − 1) >> shift`.
+poisoned depth is `field_max = (2^word − 1) >> shift = usize::MAX >> shift`.
 
-* **What the code does.** `poison_frame` uses `usize::saturating_add(1)`, which
-  saturates at the *word* maximum, not at `field_max`. Only at `shift == 0` are
-  those the same, so only there does the add avoid the wrap. At `shift > 0`, one
-  refused start at depth `field_max` produces `count + 1 = 2^(word − shift)`,
-  and `(count + 1) << shift` truncates to zero: `used` becomes `real`, i.e. a
-  **clean** state. The reduced-width model reproduces this exactly at
-  `pool_len = 64` (`shift = 7`, `field_max = 1`) and the 64-bit arithmetic model
-  reproduces it at `pool_len = 2^62` (`shift = 63`, `field_max = 1`).
-* **The comment is therefore too strong.** `poison_frame`'s comment says
-  saturation prevents the count wrapping into the real range. That holds for
-  `shift == 0` and fails for `shift > 0`. The intended field-saturating variant
-  (`min(count, field_max)`) stays poisoned; the mutation
-  `field-saturating-count` is caught precisely because it differs here.
-* **When it closes.** Reaching depth `field_max` requires
-  `field_max` refused starts, and the wrap one more: `2^(word − shift)` refused
-  starts in a single episode. For width 64 and `pool_len <= 2^32 − 1` (32 GiB of
-  pool pointers, already beyond this venue's memory), `shift <= 32`, so the
-  wrap needs at least `2^32` nested refused starts — more than the authority's
-  own `int err_stack` range (`2^31 − 1`). Reaching `shift >= 45` needs
-  `pool_len >= 2^44` entries (128 TiB of pointer storage); with a bounded thread
-  stack, the nesting depth is at most about `2^23` (8 MiB at one byte per frame,
-  and realistic frames are at least an order of magnitude larger), so this needs
-  `shift >= 41`, i.e. `pool_len >= 2^40` entries (8 TiB).
+* **What the code does.** `poison_frame` clamps the count to `field_max` before
+  the shift: `next = if count >= field_max { field_max } else { count + 1 }`,
+  then `used = (next << shift) | real`. A refused start at the field maximum
+  therefore leaves the encoding unchanged: `is_poisoned` stays true and
+  `BN_CTX_get` keeps refusing. The failure direction is **closed**.
+* **Why the previous form was wrong.** It used `usize::saturating_add(1)`, which
+  saturates at the *word* maximum rather than at `field_max`. Only at
+  `shift == 0` do those coincide; at `shift > 0` a count one past `field_max`
+  shifted out of the word and `used` became `real` — a **clean** state, so a
+  later `BN_CTX_get` would hand out a temporary. That is the wrong direction for
+  a safety mechanism: an overflow must degrade to "still poisoned", never to
+  "clean".
+* **The clamp is checked, not assumed.** `check_transition_system` §5 pins the
+  boundary at width 8 (`pool_len = 64`, `shift = 7`, `field_max = 1`) and at
+  width 64 (`pool_len = 2^62`, `shift = 63`, `field_max = 1`), requiring a full
+  field to stay poisoned and canonical; it also drives a multi-bit field at a
+  small shift (`pool_len = 4`, `shift = 3`). The real arithmetic is driven by
+  `a_full_count_field_stays_poisoned_and_refuses_a_temporary`, which forges
+  `used = ((usize::MAX >> shift) << shift) | real` at `shift = 3` and asserts
+  `is_poisoned`, the preserved `real_used`, and `BN_CTX_get`'s refusal before
+  and after a further `poison_frame`. The forged state is **test-only**
+  (`dummy_ctx`) and unreachable through the API: each level costs one refused
+  `BN_CTX_start`, so filling the field would need `field_max` failed
+  allocations.
+* **Reachability is a separate, arithmetic bound — not the safety argument.**
+  Filling the field needs `field_max` refused starts in one episode, i.e.
+  `2^(word − shift) − 1` (the old wrap needed one more). For width 64 and
+  `pool_len <= 2^32 − 1` (32 GiB of pool pointers, already beyond this venue's
+  memory), `shift <= 32`, so the field maximum needs at least `2^32 − 1` nested
+  refused starts — more than the authority's own `int err_stack` range
+  (`2^31 − 1`). Reaching `shift >= 45` needs `pool_len >= 2^44` entries (128 TiB
+  of pointer storage); with a bounded thread stack the nesting depth is at most
+  about `2^23` (8 MiB at one byte per frame, and realistic frames are at least an
+  order of magnitude larger), so this needs `shift >= 41`, i.e.
+  `pool_len >= 2^40` entries (8 TiB).
 * **The assumption, named.** "Representable in memory" here means *allocatable
   on a machine whose RAM is far below the required 8 TiB*, not "representable in
   the `usize` type". If the latter were meant, `pool_len` up to `2^60 − 1` is a
-  valid `Vec` length, `shift` up to 60, and the wrap `16` refused starts; that
-  configuration needs 4 EiB and cannot be allocated. Either reading puts the
-  boundary out of reach, but the argument is arithmetic plus a stack/address
-  space premise; it is **not** a machine-checked 64-bit theorem.
-* **Not repaired here.** The wrap is a fail-open accounting loss on an
-  unreachable path. A repair would clamp to `usize::MAX >> shift` before the
-  shift (fail safe: stay poisoned), but it changes the encoding and therefore
-  the candidate identity, so it is an orchestrator decision. Saturation loses
-  one level's accounting either way; the difference is whether the context
-  fails closed (`is_poisoned` true, gets refused) or fails open.
+  valid `Vec` length, `shift` up to 60, and the field maximum is `15` (the old
+  wrap took 16 refused starts); that configuration needs 4 EiB and cannot be
+  allocated. Either reading puts the boundary out of reach, but the argument is
+  arithmetic plus a stack/address-space premise; it is **not** a machine-checked
+  64-bit theorem.
+* **The repair does not lean on that premise.** At the boundary the context stays
+  poisoned whether or not the boundary is reachable. The clamp loses the
+  distinction between the field maximum and any larger depth in one episode —
+  an accounting loss on the same unreachable path — but it never loses the
+  poison itself.
 
 ## 5. Mutations, and what each one proves the checker sees
 
@@ -151,15 +166,17 @@ the first failure returned.
 |---|---|
 | shift down by one bit (`shift_delta = -1`) | `clean used 1 decodes as poisoned at pool 1` — the clean/poison collision |
 | shift up by one bit (`shift_delta = +1`) | `poisoned (real 0, depth 128) at pool 0 decodes clean` — a legal depth falls outside the narrowed field |
-| field-saturating count instead of word saturation | `the count field at shift 7 did not wrap at its boundary` — the §4 boundary check |
+| word-saturating count instead of the clamp | `the count field at shift 7 dropped to a clean state at its boundary` — the mutant fails open at the §4 boundary |
 | pool grows while poisoned | `clean borrow count 7 exceeds pool 4` — the decode after the shift change is not canonical |
 | `end` pops a mark while poisoned | `one end unwound 2 levels instead of one` — nested-failure scoping |
 | `get` ignores the poison | `a poisoned frame handed out a temporary` — the refusal transition |
 
-The production variant passes the same checker, so the checks are not vacuous.
-The shift-up mutation is caught at the reduced width; at 64 bits within the
-enumerated depth range it only narrows the representable field and is not
-observable, which is stated rather than papered over.
+The production variant passes the same checker — it now clamps — while the
+`word-saturating-count` row reproduces the pre-repair behaviour the clamp
+replaced, so the checks are not vacuous. The shift-up mutation is caught at the
+reduced width; at 64 bits within the enumerated depth range it only narrows the
+representable field and is not observable, which is stated rather than papered
+over.
 
 ## 6. What this does not cover
 
