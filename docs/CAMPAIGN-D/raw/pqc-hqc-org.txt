@@ -1,0 +1,20 @@
+SOURCE:    https://pqc-hqc.org/
+STATUS:    FETCHED
+RETRIEVED: 2026-12-01 (UTC) via the fetch tool
+PROVENANCE: HQC project website. Self-description, NOT a normative standard text.
+
+VERBATIM SHORT EXCERPTS:
+- "HQC (Hamming Quasi-Cyclic) is a code-based Key Encapsulation Mechanism (KEM)
+  whose security is based on the hardness of solving the Quasi-Cyclic Syndrome
+  Decoding (QCSD) problem."
+- "HQC is one of the selected algorithms from the NIST's Post-Quantum
+  Cryptography Standardization Project."
+- Parameter-set identifiers shown on the page: HQC-1, HQC-3, HQC-5.
+  (The page also lists byte sizes and CPU-cycle timings; those are performance
+  figures and are NOT reproduced here as security claims.)
+
+DIGEST NOTE:
+Confirms the algorithm family (code-based KEM over the quasi-cyclic syndrome
+decoding problem) and its NIST-selection status. No normative specification text
+was retrieved from this page; the exact NIST draft identifier/version is NOT
+stated here.

@@ -1,0 +1,79 @@
+[
+  {
+    "algorithm": "FrodoKEM",
+    "spec_status": "UNVERIFIED",
+    "spec_identity": "ISO/IEC 18033-2:2006/Amd 2:2026 as claimed by the project site (frodokem.org); ISO catalogue entry BLOCKED:http-403; normative ISO text NOT retrieved; CFRG Internet-Draft revision not captured. No normative text reconstructed.",
+    "assumption_family": "Learning With Errors over unstructured / generic lattices (plain LWE, no ring or module structure)",
+    "assumption_ids_in_graph": [],
+    "assumption_ids_proposed": ["LWE"],
+    "assumption_ids_note": "No existing assumption-graph id applies. MODULE_LWE is present in docs/CAMPAIGN-B/assumptions.json but is a STRUCTURED module-lattice assumption and MUST NOT be reused for FrodoKEM. LWE / RING_LWE / CODE_DECODING are absent from the graph.",
+    "implementation_status": "NOT_IMPLEMENTED",
+    "admitted_to_production": false,
+    "blockers": [
+      "Normative ISO/IEC 18033-2:2006/Amd 2:2026 text unretrieved (ISO catalogue BLOCKED:http-403); obtain via a non-challenged path and hash it.",
+      "Parameter sets (640/976/1344 x AES/SHAKE, eFrodoKEM) are a project-site claim and UNVERIFIED against normative text.",
+      "Official test vectors not retrieved.",
+      "Reference implementation microsoft/PQCrypto-LWEKE not pinned to a commit hash.",
+      "An unstructured-LWE assumption node is absent from the assumption graph (do not reuse MODULE_LWE)."
+    ],
+    "required_evidence": [
+      "Obtain and hash the pinned normative specification (ISO/IEC 18033-2:2006/Amd 2:2026 and/or the definitive CFRG Internet-Draft); today the ISO catalogue entry is BLOCKED:http-403 and no normative text was retrieved.",
+      "Obtain and hash official test vectors (ACVP/CAVP or reference KATs) from that pinned normative source.",
+      "Pin the reference implementation to a commit hash of microsoft/PQCrypto-LWEKE and review its MIT licence.",
+      "Reconcile the parameter-set and variant list (640/976/1344, AES/SHAKE, eFrodoKEM) against the pinned normative spec.",
+      "Differential output test: candidate KEM byte-identical to the reference across every parameter set and symmetric-primitive variant.",
+      "Side-channel / constant-time evidence for matrix generation, error sampling, arithmetic, encoding/decoding and comparison under the target build profile.",
+      "Secret cleansing (every OPENSSL_clear_free arm) verified on success and all failure paths.",
+      "Allocation-failure and integer-overflow behaviour verified to return OpenSSL error semantics without UB or panic across the C ABI.",
+      "Ciphertext validation and implicit-rejection behaviour tested against malformed and adversarial inputs.",
+      "Resource-bound (memory/time) profile measured in the court under the AGENTS.md section 6.1 cap, plus independent review of the owning unsafe boundary."
+    ],
+    "non_claims": [
+      "No NIST compliance is claimed (FrodoKEM was a Round 3 alternate candidate, not selected for NIST standardization).",
+      "No ISO conformance is claimed; only the project's assertion was seen and the normative text was not retrieved.",
+      "No FrodoKEM implementation exists in this repository.",
+      "No immunity to future cryptanalysis is claimed; FrodoKEM is recorded only as a candidate over unstructured LWE.",
+      "No numeric security level, bit-security figure, timing or constant-time result is asserted.",
+      "No memory-safety or side-channel property is claimed (no code exists to assess)."
+    ]
+  },
+  {
+    "algorithm": "HQC",
+    "spec_status": "UNVERIFIED",
+    "spec_identity": "No draft/standard identifier or version retrievable. NIST announced selection on 2025-03-11 and plans a draft (~2026) with a final standard expected in 2027; no HQC FIPS text obtained.",
+    "assumption_family": "Code-based KEM (Hamming Quasi-Cyclic) over the Quasi-Cyclic Syndrome Decoding (QCSD) problem; syndrome-decoding assumption",
+    "assumption_ids_in_graph": [],
+    "assumption_ids_proposed": ["CODE_DECODING"],
+    "assumption_ids_note": "No existing assumption-graph id applies. LWE / RING_LWE / CODE_DECODING are absent from docs/CAMPAIGN-B/assumptions.json; MODULE_LWE is irrelevant to a code-based KEM.",
+    "implementation_status": "NOT_IMPLEMENTED",
+    "admitted_to_production": false,
+    "blockers": [
+      "Final normative HQC standard not issued/retrievable; no draft identifier or version in hand. NIST-standard compliance MUST NOT be claimed before the final spec is pinned (identifier + version + hash).",
+      "Parameter sets (HQC-1/3/5) are a project-site claim and UNVERIFIED against normative text.",
+      "Reference implementation repository URL UNVERIFIED (guessed hqc-org/hqc returned HTTP 404) and commit not pinned.",
+      "Official test vectors not retrieved.",
+      "A code-decoding (QCSD) assumption node is absent from the assumption graph."
+    ],
+    "required_evidence": [
+      "Obtain and hash the final normative NIST FIPS for HQC; no draft identifier/version is retrievable as of this record, so the spec remains UNVERIFIED.",
+      "Obtain and hash official test vectors from that pinned normative source.",
+      "Identify and pin the HQC reference implementation to a commit hash and review its licence (repository URL currently UNVERIFIED).",
+      "Differential output test: candidate KEM byte-identical to the reference across all HQC parameter sets.",
+      "Reproduce and test the decoder consistency / re-encryption check used for implicit rejection.",
+      "Decoder side-channel analysis: constant-time evidence for the Reed-Muller/Reed-Solomon decoding path (no secret-dependent branches or memory access) under the target build profile.",
+      "Implicit-rejection behaviour tested against malformed ciphertexts for distinguishability and absence of UB.",
+      "Secret cleansing (every OPENSSL_clear_free arm) verified on success and all failure paths.",
+      "Allocation-failure and integer-overflow behaviour verified to return OpenSSL error semantics without UB across the C ABI.",
+      "Resource-bound (memory/time) profile measured in the court under the AGENTS.md section 6.1 cap.",
+      "NIST-standard conformance statement withheld until the final normative spec is pinned; no compliance claim is permitted before that.",
+      "Independent review of the owning unsafe boundary."
+    ],
+    "non_claims": [
+      "No NIST-standard compliance is claimed; only the selection announcement (2025-03-11) was verified, which is not a standard.",
+      "No HQC implementation exists in this repository.",
+      "No immunity to future cryptanalysis is claimed; HQC is recorded only as a code-based candidate.",
+      "No numeric security level, bit-security figure, timing or constant-time result is asserted.",
+      "No memory-safety or side-channel property is claimed (no code exists to assess)."
+    ]
+  }
+]

@@ -1,0 +1,26 @@
+SOURCE:    https://frodokem.org/
+STATUS:    FETCHED
+RETRIEVED: 2026-12-01 (UTC) via the fetch tool
+PROVENANCE: FrodoKEM project website. This is the project's own self-description,
+            NOT a normative standard text. It is recorded as a claim, not as fact.
+
+VERBATIM SHORT EXCERPTS:
+- "FrodoKEM is standardized by ISO as part of ISO/IEC 18033-2:2006/Amd 2:2026,
+  Information technology — Security techniques — Encryption algorithms —
+  Part 2: Asymmetric ciphersAmendment 2."
+- "FrodoKEM was selected as a 'Round 3 alternate candidate' in the NIST
+  Post-Quantum Cryptography Standardization project, but was not selected for
+  standardization."
+- "June, 2026: FrodoKEM is standardized by ISO as part of ISO/IEC 18033-2:2006/Amd 2:2026"
+- Algorithm information (project claim): three variants — FrodoKEM-640,
+  FrodoKEM-976, FrodoKEM-1344; a standard variant and an ephemeral variant
+  (eFrodoKEM); AES and SHAKE symmetric-primitive variants ("twelve schemes").
+- Code (project claim): "a reference implementation written exclusively in
+  portable C", an optimized C implementation, an AVX2 x64 implementation, and a
+  Python 3 reference; "licensed under MIT License".
+
+DIGEST NOTE:
+The site asserts that FrodoKEM is standardized as ISO/IEC 18033-2:2006/Amd 2:2026.
+That assertion is a project self-description. The ISO catalogue entry itself was
+NOT retrieved (a prior attempt returned HTTP 403, see the blocker record), and the
+normative ISO text was NOT retrieved. No normative content was reconstructed.
