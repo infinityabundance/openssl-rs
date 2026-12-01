@@ -244,11 +244,12 @@ pub(crate) fn new_owned_consttime(mut d: Vec<Limb>, neg: c_int, width: usize) ->
 ///
 /// `d.len()` must not exceed `width`. A shorter input is zero-extended without a
 /// value-dependent branch; no trim runs, so no `while v.last() == 0` loop observes
-/// the secret's magnitude. `neg` is stored as supplied: the caller passes `0` for
-/// the non-negative private scalar, so no `is the magnitude zero` test runs on the
-/// secret limbs. (That test would be a branch on the value, which is exactly what
-/// this constructor exists to avoid; a caller that needs the "no negative zero"
-/// invariant for a possibly-zero magnitude must pass `neg == 0`.)
+/// the secret's magnitude. `neg` is stored as supplied: the private-scalar ingress
+/// passes the caller's sign (the authority preserves it, and signing uses the
+/// magnitude), while a caller that requires the "no negative zero" invariant for a
+/// possibly-zero magnitude passes `neg == 0`. No `is the magnitude zero` test runs
+/// on the secret limbs; that test would be a branch on the value, which is exactly
+/// what this constructor exists to avoid.
 pub(crate) fn try_new_owned_fixed_top(
     mut d: Vec<Limb>,
     neg: c_int,

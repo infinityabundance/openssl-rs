@@ -9,6 +9,11 @@ What it binds: every file under the FRC evidence roots, the FRC queue itself,
 and the tool register, plus the identity of the instruments each receipt names
 where that identity is a file on disk.
 
+What it refuses to bind: build detritus.  A content-addressed package must not
+depend on a Python bytecode cache, an OS turd or an editor swap file — those are
+transient by definition, are gitignored (so absent from the committed tree), and
+made the package drift whenever an interpreter happened to run a helper script.
+
 What it does not do: it does not reproduce the tools.  A Kani verdict is bound
 to a harness *text* and a tool *digest*; re-establishing the verdict requires the
 same binary on another machine.  That separation is the point — the package can
@@ -52,6 +57,24 @@ PKG_MISSING = "FRC_PACKAGE_MISSING"
 PKG_DRIFT = "FRC_PACKAGE_DRIFT"
 PKG_ABSENT_FILE = "FRC_PACKAGE_FILE_ABSENT"
 
+# Transient artefacts are never evidence.  The directory names are caches written
+# by Python and the common linters; the suffixes are bytecode, editor swap/backup
+# and temporary files.  None of them collide with a legitimate FRC evidence file
+# (the roots hold man pages .1/.3, split binary volumes .A/.B/.C/.D, logs, JSON,
+# XML, markdown, scripts and compressed transcripts).
+TRANSIENT_DIRS = frozenset({"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"})
+TRANSIENT_SUFFIXES = frozenset({".pyc", ".pyo", ".swp", ".swo", ".tmp"})
+TRANSIENT_NAMES = frozenset({".DS_Store", "Thumbs.db"})
+
+
+def is_transient(relative: Path) -> bool:
+    """True for build/editor detritus that is never content-addressed evidence."""
+    if relative.name in TRANSIENT_NAMES:
+        return True
+    if relative.suffix in TRANSIENT_SUFFIXES:
+        return True
+    return any(part in TRANSIENT_DIRS for part in relative.parts)
+
 
 class Refusal(RuntimeError):
     def __init__(self, code: str, detail: str) -> None:
@@ -84,8 +107,12 @@ def _collect(root: Path) -> list[tuple[str, str]]:
         if not directory.is_dir():
             continue
         for path in sorted(directory.rglob("*")):
-            if path.is_file() and path.name != OUT.name:
-                entries.add((str(path.relative_to(root)), _sha256(path)))
+            if not path.is_file():
+                continue
+            relative = path.relative_to(root)
+            if path.name == OUT.name or is_transient(relative):
+                continue
+            entries.add((str(relative), _sha256(path)))
     return sorted(entries)
 
 

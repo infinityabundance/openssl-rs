@@ -93,12 +93,32 @@ if [ -d "$ROOT/forensics/repro/crates-index/registry/index" ]; then
   fi
 fi
 
-peak_before=$(cat /sys/fs/cgroup/memory.peak)
+# Peak-memory recording rule (AGENTS.md §6.1; docs/CHECKPOINT.json hygiene_items).
+#
+# `memory.peak` is a monotonic cgroup high-water mark.  This court mounts
+# /sys/fs/cgroup read-only, so it cannot be reset and no child cgroup can be
+# created: after the first run the counter is a stale ceiling equal to the cap,
+# not this run's working set.  A reading is therefore attributable only when the
+# reset is observed to take effect (the counter reads back as 0 after the write),
+# which in practice needs a fresh court container or a writable cgroup.
+#
+# When it is not attributable, the run's peak is the sampled high-water of
+# `memory.current` at the interval below.  Both figures are *aggregate cgroup*
+# usage (they include reclaimable page cache) and neither is per-process RSS;
+# sampling can miss a spike that falls between samples, so the sampled figure
+# can under-report.  Never report a stale peak as this run's peak.
+SAMPLING_INTERVAL_S=0.5
+peak_before=$(cat /sys/fs/cgroup/memory.peak 2>/dev/null || echo unknown)
+peak_reset=unknown
+peak_reset_ok=no
 if [ -w /sys/fs/cgroup/memory.peak ]; then
-  printf '0' >/sys/fs/cgroup/memory.peak 2>/dev/null || true
+  if printf '0' >/sys/fs/cgroup/memory.peak 2>/dev/null; then
+    peak_reset=$(cat /sys/fs/cgroup/memory.peak 2>/dev/null || echo unknown)
+    if [ "$peak_reset" = "0" ]; then peak_reset_ok=yes; fi
+  fi
 fi
-peak_reset=$(cat /sys/fs/cgroup/memory.peak)
-( while sleep 0.5; do cat /sys/fs/cgroup/memory.current; done ) >"$LOGS/$TAG.mem" 2>/dev/null &
+( while sleep "$SAMPLING_INTERVAL_S"; do cat /sys/fs/cgroup/memory.current; done ) \
+  >"$LOGS/$TAG.mem" 2>/dev/null &
 sampler=$!
 trap 'kill $sampler 2>/dev/null || true' EXIT
 
@@ -134,9 +154,29 @@ rc=$?
 set -e
 kill $sampler 2>/dev/null || true
 trap - EXIT
-peak_after=$(cat /sys/fs/cgroup/memory.peak)
+peak_after=$(cat /sys/fs/cgroup/memory.peak 2>/dev/null || echo unknown)
 sampled_max=$(sort -n "$LOGS/$TAG.mem" 2>/dev/null | tail -1)
-echo "build_rc=$rc peak_before=$peak_before peak_reset=$peak_reset peak_after=$peak_after sampled_max=${sampled_max:-none}"
+if [ "$peak_reset_ok" = yes ]; then
+  peak_attributable=yes
+  peak_bytes=$peak_after
+  peak_source="cgroup memory.peak (reset observed at ${SAMPLING_INTERVAL_S}s sampler start)"
+else
+  peak_attributable=no
+  peak_bytes=${sampled_max:-none}
+  peak_source="sampled memory.current every ${SAMPLING_INTERVAL_S}s"
+fi
+{
+  echo "peak_attributable=$peak_attributable"
+  echo "peak_bytes=$peak_bytes"
+  echo "peak_source=$peak_source"
+  echo "peak_caveat=aggregate cgroup usage including reclaimable page cache, not per-process RSS; a sampled high-water can miss a spike between samples"
+  echo "peak_before=$peak_before"
+  echo "peak_reset=$peak_reset"
+  echo "peak_after=$peak_after"
+  echo "sampled_max=${sampled_max:-none}"
+  echo "sampling_interval_s=$SAMPLING_INTERVAL_S"
+} | tee "$LOGS/$TAG.peak"
+echo "build_rc=$rc peak_before=$peak_before peak_reset=$peak_reset peak_after=$peak_after peak_attributable=$peak_attributable peak_bytes=$peak_bytes sampled_max=${sampled_max:-none}"
 echo "memory.events:"; cat /sys/fs/cgroup/memory.events
 tail -5 "$LOGS/$TAG.build.log"
 if [ "$rc" -ne 0 ]; then

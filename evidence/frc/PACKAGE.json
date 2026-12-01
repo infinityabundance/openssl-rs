@@ -4548,10 +4548,6 @@
    "sha256": "668e60a8fed89665d3fed17e5af51ae3be482b12d938ab4b86ce844ee2296fe1"
   },
   {
-   "path": "evidence/frc3/dso/machine-relational/scripts/__pycache__/compare_instr.cpython-311.pyc",
-   "sha256": "b31149462912295d875d00ef7f4580f94385336256d227325006ce80ac40798c"
-  },
-  {
    "path": "evidence/frc3/dso/machine-relational/scripts/build.sh",
    "sha256": "b7b52d22a9507dccf56b3b0ea46a91fc5d3a79a745bc5ba3c76f3cb3f9ce1f53"
   },
@@ -5496,10 +5492,6 @@
    "sha256": "379c92243a9045ae03b0dd165f32b918dcbcb1008fd52bf7d742d424642e0f27"
   },
   {
-   "path": "evidence/frc4/__pycache__/split_strip.cpython-311.pyc",
-   "sha256": "eb53a504f072362291b92af055a51ea0240f66a1eaa63def79b4358f5759ed06"
-  },
-  {
    "path": "evidence/frc4/resolve_extent.py",
    "sha256": "37bc63ac8ebdabd9c3f9ba3b18a6f8c348cbd206dc0b1cccc357876c705da6c3"
   },
@@ -5540,6 +5532,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 1381,
- "root": "d3f17983f720de982f14bc2a474a7dc6792df2c03d34ec2c5afeaa1f2c35e4ea"
+ "file_count": 1379,
+ "root": "4eb876957e968758f114f674d3f6d6ee129a3f026dbac2f8145ec53660b40060"
 }
