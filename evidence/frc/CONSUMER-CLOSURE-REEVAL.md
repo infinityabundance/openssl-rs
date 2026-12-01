@@ -175,6 +175,18 @@ status improvement or regression in the obligations — the site is reachable an
 `BLOCKED` either way — but the inventory must not be read as "one fewer reachable
 site".
 
+> **Correction (2026-11-30).** The limitation above was a resolver defect, not a
+> bound. `forensics/tools/frc_callsites.py` now resolves same-basic-block
+> reaching definitions and `R_X86_64_RELATIVE` memory slots with per-site
+> witnesses. At this candidate it reports **99 sites — 0 `DISCHARGED`, 36
+> `EXCLUDED`, 63 `BLOCKED`** (object 26 = 13 direct + 2 register-reaching-def +
+> 11 GOT-slot), and **13 of 71,114** indirect instructions resolve (not 0). The
+> hand count of "at least 14" was itself short: `0x2b275d` and `0x2b2a7c` share the
+> definition at `0x2b273d`, and the `.got` slot `0x8f3e20`
+> (`R_X86_64_RELATIVE 2bca40`) is called at eleven sites. The shipped DSO moves
+> from 87 to 94 sites (7 new GOT edges). Diagnosis, fix, coverage statement and
+> refusal: `evidence/frc/FRC5-RESOLVER.md`. No site is discharged.
+
 ### 2.2 FRC-6 consumer witnesses
 
 `forensics/tools/frc_consumer.py` re-derived against `642d3e74`, using the

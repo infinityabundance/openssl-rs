@@ -17,7 +17,7 @@
  "files": [
   {
    "path": "docs/FRC-TODO.md",
-   "sha256": "4288f9f46e820cdd7735c0b3cbbd962cadef7ccc3dc4f178cb74e38ccd511e86"
+   "sha256": "2fc04230a8d1ce781ac00a0a83665db9a561f7842dc106ad2af59d470f46b174"
   },
   {
    "path": "evidence/frc/BNCTX-POISON-MODEL.md",
@@ -25,7 +25,7 @@
   },
   {
    "path": "evidence/frc/CONSUMER-CLOSURE-REEVAL.md",
-   "sha256": "717392b953c17ee9daddc27b560f0826696b86ed7e468f51ef08a936c7aac044"
+   "sha256": "6d84b6be2a40cfffd565471fa2e476e74178eb766401c7949171bd2e5c62149a"
   },
   {
    "path": "evidence/frc/FRC10-EXTENTS.json",
@@ -34,6 +34,10 @@
   {
    "path": "evidence/frc/FRC10-REFINEMENT.md",
    "sha256": "44af29c0ffea31d851cb11fe711d0b2c9109c8012fcaa506871e3a2cac045c72"
+  },
+  {
+   "path": "evidence/frc/FRC5-RESOLVER.md",
+   "sha256": "78bf9e3a16adaa79c548caf9e89f5cfcc7b9db6b412f0f92f2cca213dc6429df"
   },
   {
    "path": "evidence/frc/FRONTIER-GAPS.json",
@@ -61,7 +65,7 @@
   },
   {
    "path": "evidence/frc/closure-reeval/CALL-SITES-642d3e74.json",
-   "sha256": "dd685b3b44db60e289456441d42ab68e97a699dd076c3fe20d49e195c8a358e1"
+   "sha256": "574d3f047af3a996819551d3de28f3651a6872294fd9456a1851d17b30439fee"
   },
   {
    "path": "evidence/frc/closure-reeval/CONSUMER-CLOSURE-NOTRUN.json",
@@ -5485,11 +5489,11 @@
   },
   {
    "path": "evidence/frc5/CALL-SITES.json",
-   "sha256": "52c449d0f0f8c670acf1a55be0fd93028fd46ea6e94ce1ec79aaeb136640ac0a"
+   "sha256": "37001cc3260fd1b8dc82c9964e6c1c6e118aad257aba7bf0e53cc777f4a04342"
   },
   {
    "path": "evidence/frc5/RECEIPT.md",
-   "sha256": "db23b3fe22aa5a8946d42e1af30a1afdbc26dff13af87cf48968a132a64bf530"
+   "sha256": "3cd28577c4c2485c4cfe7e07c889e1fc3b95d09c7a340957737388f20aabd998"
   },
   {
    "path": "evidence/frc8/DO178C-MATRIX.json",
@@ -5516,6 +5520,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 1375,
- "root": "a2f2aef6e62b96e69fde55ed9a0f031908a97ca196a48eb5b28f5a9309944069"
+ "file_count": 1376,
+ "root": "a229d049bd7e7c420bd4e1226eb9e154005cda5c7d6b420f8feeb607555e48d0"
 }

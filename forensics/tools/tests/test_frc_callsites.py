@@ -91,6 +91,132 @@ class Parser(unittest.TestCase):
         parsed = f5.parse_objdump(OBJDUMP, kernels)
         self.assertEqual([i["resolved_callee"] for i in parsed["indirect"]], [None])
 
+    def test_distance_separated_register_load_resolves(self) -> None:
+        # The hand-disassembled pattern: the load is five instructions before the
+        # call, not immediately before it.
+        text = f"""\
+0000000000161120 <{MUL}>:
+  161120:\tsub    $0x8,%rsp
+  161127:\tret
+
+0000000000200000 <{CALLER}>:
+  200000:\tlea    0xffffffffffff1120(%rip),%r12        # 161120 <{MUL}>
+  200007:\tmov    $0x1,%ecx
+  20000c:\tmov    %r15,%rdx
+  20000f:\tcall   *%r12
+  200011:\tret
+"""
+        kernels = f5.parse_nm(NM, ("mont_mul_fallible", "mont_mul_ladder_into"))
+        parsed = f5.parse_objdump(text, kernels)
+        self.assertEqual(
+            [(e["address"], e["callee"], e["kind"]) for e in parsed["edges"]],
+            [("0x20000f", "mont_mul_fallible", "register-reaching-def")])
+        witness = parsed["edges"][0]["witness"]
+        self.assertEqual(witness["slot"], "%r12")
+        self.assertEqual(witness["slot_written_at"], "0x200000")
+        self.assertEqual(witness["caller"], CALLER)
+
+    def test_register_value_across_a_branch_is_not_resolved(self) -> None:
+        # The same load, but a branch can reach the call without it: the definition
+        # does not dominate, so the resolver must refuse rather than guess.
+        text = f"""\
+0000000000161120 <{MUL}>:
+  161120:\tsub    $0x8,%rsp
+  161127:\tret
+
+0000000000200000 <{CALLER}>:
+  200000:\tlea    0xffffffffffff1120(%rip),%r12        # 161120 <{MUL}>
+  200007:\tje     200020 <{CALLER}+0x20>
+  20000d:\tcall   *%r12
+  20000f:\tret
+  200010:\tnop
+  200011:\tret
+  200020:\tcall   *%r12
+"""
+        kernels = f5.parse_nm(NM, ("mont_mul_fallible", "mont_mul_ladder_into"))
+        parsed = f5.parse_objdump(text, kernels)
+        self.assertEqual(parsed["edges"], [])
+        self.assertEqual([i["resolved_callee"] for i in parsed["indirect"]], [None, None])
+
+    def test_rip_relative_slot_resolves_from_relative_relocation(self) -> None:
+        text = f"""\
+0000000000161120 <{MUL}>:
+  161120:\tsub    $0x8,%rsp
+  161127:\tret
+
+0000000000200000 <{CALLER}>:
+  200000:\tcall   *0x1000(%rip)        # 9000 <slot>
+  200006:\tret
+"""
+        document = f5.derive_inventory(
+            text, NM, {}, f5.EXPECTED_SHA256, None,
+            relocations={0x9000: 0x161120})
+        object_sites = [s for s in document["sites"] if s["provenance"] == "object"]
+        self.assertEqual(len(object_sites), 1)
+        site = object_sites[0]
+        self.assertEqual(site["callee"], "mont_mul_fallible")
+        self.assertEqual(site["kind"], "rip-relative-memory-slot")
+        self.assertEqual(site["witness"]["slot"], "0x9000")
+        self.assertIn("R_X86_64_RELATIVE", site["witness"]["slot_written_by"])
+
+    def test_non_rip_memory_indirect_is_not_resolved(self) -> None:
+        text = f"""\
+0000000000161120 <{MUL}>:
+  161120:\tsub    $0x8,%rsp
+  161127:\tret
+
+0000000000200000 <{CALLER}>:
+  200000:\tcall   *0x18(%rax)
+  200003:\tcall   *(%rax,%rcx,8)
+  200007:\tret
+"""
+        kernels = f5.parse_nm(NM, ("mont_mul_fallible", "mont_mul_ladder_into"))
+        parsed = f5.parse_objdump(text, kernels)
+        self.assertEqual(parsed["edges"], [])
+
+    def test_parse_relocations_extracts_relative_addends(self) -> None:
+        text = (
+            "00000000008f3e20  0000000000000008 R_X86_64_RELATIVE"
+            "                         2bca40\n"
+            "0000000000601020  0000000900000007 R_X86_64_JUMP_SLOT"
+            "     0000000000000000 free@GLIBC_2.2.5 + 0\n")
+        self.assertEqual(f5.parse_relocations(text), {0x8F3E20: 0x2BCA40})
+
+    def test_narrow_register_copy_does_not_carry_an_address(self) -> None:
+        # A 32-bit copy truncates the address, so it must not be treated as a
+        # 64-bit kernel pointer.
+        text = f"""\
+0000000000161120 <{MUL}>:
+  161120:\tsub    $0x8,%rsp
+  161127:\tret
+
+0000000000200000 <{CALLER}>:
+  200000:\tlea    0xffffffffffff1120(%rip),%r12        # 161120 <{MUL}>
+  200007:\tmov    %r12d,%eax
+  20000a:\tcall   *%rax
+  20000c:\tret
+"""
+        kernels = f5.parse_nm(NM, ("mont_mul_fallible", "mont_mul_ladder_into"))
+        parsed = f5.parse_objdump(text, kernels)
+        self.assertEqual(parsed["edges"], [])
+
+    def test_implicit_register_write_clears_state(self) -> None:
+        # One-operand `imul` writes rax/rdx implicitly; the modelled value must go.
+        text = f"""\
+0000000000161120 <{MUL}>:
+  161120:\tsub    $0x8,%rsp
+  161127:\tret
+
+0000000000200000 <{CALLER}>:
+  200000:\tlea    0xffffffffffff1120(%rip),%rax        # 161120 <{MUL}>
+  200007:\timul   %rbx
+  20000a:\tcall   *%rax
+  20000c:\tret
+"""
+        kernels = f5.parse_nm(NM, ("mont_mul_fallible", "mont_mul_ladder_into"))
+        parsed = f5.parse_objdump(text, kernels)
+        self.assertEqual(parsed["edges"], [])
+
     def test_source_call_sites_classify_test_only(self) -> None:
         sites = f5.source_call_sites(SOURCE, f5.KERNELS + f5.INLINED_HELPERS)
         by_line = {(s["line"], s["callee"]): s for s in sites}
@@ -149,6 +275,14 @@ class Validation(unittest.TestCase):
         doc["dso"]["sha256"] = "0" * 64
         self.assertTrue(any(r.code == f5.FRC5_DSO_DIGEST_MISMATCH
                             for r in f5.validate(doc)))
+
+    def test_object_site_without_witness_is_refused(self) -> None:
+        doc = self._base()
+        self.assertTrue(any(r.code == f5.FRC5_OBJECT_SITE_WITHOUT_WITNESS
+                            for r in f5.validate(doc)))
+        doc["sites"][0]["witness"] = {"class": "direct-call", "target": "mont_mul_fallible"}
+        self.assertFalse(any(r.code == f5.FRC5_OBJECT_SITE_WITHOUT_WITNESS
+                             for r in f5.validate(doc)))
 
 
 class Derivation(unittest.TestCase):

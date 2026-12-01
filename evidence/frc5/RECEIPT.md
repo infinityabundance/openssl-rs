@@ -105,3 +105,24 @@ three required: parser correctness, a missing-disposition refusal, and determini
 - only this DSO digest and these five kernels (plus their inlined helpers) are
   covered; `run_mont_ladder`, `mont_mul_into`, `mont_sqr_into` and the rest of the
   BN/EC surface are outside this slice.
+
+## 7. Correction (2026-11-30): the indirect resolver was incomplete
+
+The counts in §3 and the first bullet of §6 are superseded. The resolver required
+an address load to be the *immediately preceding* instruction, so a
+`lea …,%r12` six instructions before `call *%r12` was missed, and it did not
+inspect memory operands at all, so a RIP-relative `.got` slot holding a kernel
+entry was invisible. The instrument now resolves a same-basic-block
+reaching-definition class and a `R_X86_64_RELATIVE` memory-slot class, each with a
+per-call-site witness, and refuses an object site without one.
+
+Re-derived at the same shipped DSO: **94 sites — 0 `DISCHARGED`, 36 `EXCLUDED`,
+58 `BLOCKED`** (object 21 = 13 direct + 1 register-reaching-def + 7
+rip-relative-memory-slot). The earlier 87/51 figures were a lower bound by seven
+object edges. Nothing is discharged; FRC-5 remains `PARTIAL`.
+
+The diagnosis, the fix, the candidate re-derivation (99 sites, object 26 = 13 +
+2 + 11, 13 of 71,114 indirect instructions resolved), the coverage statement and
+the explicit refusal to call this a closure are in
+`evidence/frc/FRC5-RESOLVER.md`. Controls are now 21 in
+`forensics/tools/tests/test_frc_callsites.py`.

@@ -28,8 +28,13 @@ The inventory is derived from two sources, and both identities are recorded:
   * **object code** — ``objdump -d`` of ``artifacts/phase2/install/lib/libcrypto.so.3``
     (its sha256 is verified against the pinned digest first).  Direct ``call``/``jmp``
     edges whose target is the entry address of one of the five surviving kernel
-    symbols, plus indirect calls resolved by an immediately preceding register load
-    of a kernel address, are attributed to the enclosing DSO function.
+    symbols are attributed to the enclosing DSO function.  Indirect transfers are
+    resolved in two witness-backed classes: a register whose only reaching
+    definition in the same basic block is a load of the kernel entry address (the
+    ``lea`` ... ``call *%r12`` pattern, at any instruction distance), and a
+    RIP-relative memory operand reading a data slot whose only writer is an
+    ``R_X86_64_RELATIVE`` relocation to the kernel entry (the GOT dispatch class,
+    read from ``readelf -rW``).  Everything else is recorded but unresolved.
   * **source** — a grep of ``src/`` for calls to the same five kernel names and to
     their inlined helpers (which have no symbol in the DSO).
 
@@ -103,6 +108,7 @@ FRC5_SITE_BAD_DISPOSITION = "FRC5_SITE_BAD_DISPOSITION"
 FRC5_DISCHARGED_UNSUPPORTED = "FRC5_DISCHARGED_UNSUPPORTED"
 FRC5_EXCLUDED_WITHOUT_WITNESS = "FRC5_EXCLUDED_WITHOUT_WITNESS"
 FRC5_BLOCKED_WITHOUT_OBLIGATION = "FRC5_BLOCKED_WITHOUT_OBLIGATION"
+FRC5_OBJECT_SITE_WITHOUT_WITNESS = "FRC5_OBJECT_SITE_WITHOUT_WITNESS"
 FRC5_COUNT_MISMATCH = "FRC5_COUNT_MISMATCH"
 FRC5_DRIFT = "FRC5_DRIFT"
 
@@ -186,22 +192,353 @@ def _is_hex(text: str) -> bool:
 FN_HEADER = re.compile(r"^([0-9a-f]{16}) <([^>]+)>:$")
 INSN = re.compile(r"^\s*([0-9a-f]+):\t(.*)$")
 INDIRECT = re.compile(r"^\*%([a-z0-9]+)$")
+SYMBOL_REF = re.compile(r"#\s*([0-9a-f]+)\s*<([^>]+)>")
+RELOCATION = re.compile(
+    r"^\s*([0-9a-f]+)\s+[0-9a-f]+\s+(R_X86_64_[A-Z0-9_]+)\s+([0-9a-f]+)\s*$")
+
+# A write to any alias invalidates the 64-bit value.  Tracking only the 64-bit
+# name would let `lea sym,%rax` survive a later `mov $0,%eax`.
+_REGISTER_ALIASES: dict[str, str] = {}
+for _wide, _narrow in {
+    "rax": ("eax", "ax", "al", "ah"),
+    "rbx": ("ebx", "bx", "bl", "bh"),
+    "rcx": ("ecx", "cx", "cl", "ch"),
+    "rdx": ("edx", "dx", "dl", "dh"),
+    "rsi": ("esi", "si", "sil"),
+    "rdi": ("edi", "di", "dil"),
+    "rbp": ("ebp", "bp", "bpl"),
+    "rsp": ("esp", "sp", "spl"),
+    "r8": ("r8d", "r8w", "r8b"),
+    "r9": ("r9d", "r9w", "r9b"),
+    "r10": ("r10d", "r10w", "r10b"),
+    "r11": ("r11d", "r11w", "r11b"),
+    "r12": ("r12d", "r12w", "r12b"),
+    "r13": ("r13d", "r13w", "r13b"),
+    "r14": ("r14d", "r14w", "r14b"),
+    "r15": ("r15d", "r15w", "r15b"),
+}.items():
+    _REGISTER_ALIASES[_wide] = _wide
+    for _alias in _narrow:
+        _REGISTER_ALIASES[_alias] = _wide
+
+CALLER_SAVED = ("rax", "rcx", "rdx", "rsi", "rdi",
+                "r8", "r9", "r10", "r11")
+
+# Instructions whose final operand is the destination register (AT&T order).
+_DEST_LAST = (
+    "mov", "lea", "add", "sub", "and", "or", "xor", "adc", "sbb",
+    "shl", "shr", "sar", "sal", "rol", "ror", "rcl", "rcr",
+    "imul", "cmov", "set", "bts", "btr", "btc",
+    "popcnt", "lzcnt", "tzcnt", "bsf", "bsr",
+    "padd", "psub", "pxor", "por", "pand", "punpck", "pack",
+    "pmul", "pmadd", "pshuf", "pmov", "vmov", "vpxor", "vpadd",
+    "vpsub", "vand", "vor", "vperm", "vinsert", "vextract",
+    "vpbroadcast", "vpshuf",
+)
+# Instructions that write no general-purpose register we track.
+_NO_DEST = (
+    "cmp", "test", "nop", "nopw", "nopl", "ret", "retq", "call", "jmp",
+    "push", "hlt", "ud2", "endbr64", "prefetch", "prefetcht0",
+    "prefetcht1", "prefetcht2", "prefetchnta", "int3",
+    "clc", "stc", "cld", "std", "mfence", "lfence", "sfence", "pause",
+)
+# Instructions whose write set is implicit or not modelled: clear everything.
+_OPAQUE = (
+    "xchg", "xadd", "cmpxchg", "mul", "div", "idiv", "cpuid", "rdtsc",
+    "syscall", "rep", "stos", "lods", "scas", "cmps", "movs",
+)
 
 
-def parse_objdump(objdump_text: str, kernel_symbols: dict[str, dict]) -> dict:
-    """Parse ``objdump -d --no-show-raw-insn`` text into kernel call edges.
+def parse_relocations(readelf_text: str) -> dict[int, int]:
+    """Return ``r_offset -> addend`` for every ``R_X86_64_RELATIVE`` row.
 
-    Returns ``{"edges": [...], "indirect": [...], "functions": [...]}``.  A direct
-    ``call``/``jmp`` is a kernel edge exactly when its target address equals a
-    kernel entry address.  An indirect ``call *%reg`` is resolved to a kernel only
-    when the immediately preceding instruction loads that kernel's address into the
-    same register (the Rust dispatch pattern); every other indirect transfer is
-    recorded but not resolved.
+    A relative relocation writes a known absolute value (the addend, i.e. the
+    target virtual address) into a data slot before the object is used.  When the
+    addend is a kernel entry address, a call through that slot targets the kernel,
+    and the relocation is the slot's writer.
     """
+    slots: dict[int, int] = {}
+    for line in readelf_text.splitlines():
+        match = RELOCATION.match(line)
+        if match is None or match.group(2) != "R_X86_64_RELATIVE":
+            continue
+        slots[int(match.group(1), 16)] = int(match.group(3), 16)
+    return slots
+
+
+def _register(text: str) -> str | None:
+    match = re.fullmatch(r"%([a-z0-9]+)", text.strip())
+    if match is None:
+        return None
+    return _REGISTER_ALIASES.get(match.group(1), match.group(1))
+
+
+def _is_wide_register(text: str) -> bool:
+    """True for a 64-bit general-purpose register operand (not ``%eax`` etc.)."""
+    match = re.fullmatch(r"%([a-z0-9]+)", text.strip())
+    if match is None:
+        return False
+    name = match.group(1)
+    return name != "rip" and _REGISTER_ALIASES.get(name) == name
+
+
+def _rip_relative_slot(operand: str) -> int | None:
+    """The memory-slot virtual address of a RIP-relative operand, taken from
+    objdump's resolved comment (``# 8f3e20 <...>``); ``None`` otherwise."""
+    if "(%rip)" not in operand.split("#")[0]:
+        return None
+    ref = SYMBOL_REF.search(operand)
+    return int(ref.group(1), 16) if ref is not None else None
+
+
+def _written_register(mnemonic: str, operand: str) -> str | None:
+    """The canonical destination register, ``"*"`` when the write set is not
+    modelled, or ``None`` when no tracked register is written."""
+    text = operand.split("#")[0].strip()
+    if not text or mnemonic in _NO_DEST:
+        return None
+    if any(mnemonic == name or mnemonic.startswith(name) for name in _OPAQUE):
+        return "*"
+    if mnemonic in ("pop", "inc", "dec", "neg", "not", "bswap"):
+        return _register(text)
+    if mnemonic == "imul" and "," not in text:
+        # One-operand imul writes rax and rdx implicitly.
+        return "*"
+    if any(mnemonic.startswith(name) for name in _DEST_LAST):
+        return _register(text.rsplit(",", 1)[-1])
+    return "*"
+
+
+def _is_conditional_jump(mnemonic: str) -> bool:
+    return mnemonic.startswith("j") and mnemonic != "jmp"
+
+
+def _branch_targets(instructions: list[dict]) -> set[int]:
+    addresses = {insn["address"] for insn in instructions}
+    targets: set[int] = set()
+    for insn in instructions:
+        if insn["mnemonic"] != "jmp" and not _is_conditional_jump(insn["mnemonic"]):
+            continue
+        operand = insn["operand"].split("#")[0].strip()
+        if not operand:
+            continue
+        first = operand.split()[0]
+        if _is_hex(first) and int(first, 16) in addresses:
+            targets.add(int(first, 16))
+    return targets
+
+
+def _apply_instruction(state: dict[str, dict], insn: dict,
+                       by_address: dict[int, str],
+                       got_slots: dict[int, str]) -> None:
+    """Update the register -> kernel-address map for one instruction."""
+    mnemonic = insn["mnemonic"]
+    operand = insn["operand"]
+    semantic = operand.split("#")[0].strip()
+    if mnemonic in ("lea", "mov", "movabs") and semantic:
+        parts = [part.strip() for part in semantic.split(",")]
+        if len(parts) != 2:
+            state.clear()
+            return
+        source, destination = parts
+        destination_register = _register(destination)
+        if destination_register is None:
+            # A store writes memory, not a tracked register.
+            return
+        definition = None
+        if mnemonic == "lea":
+            ref = SYMBOL_REF.search(operand)
+            if (ref is not None and _is_wide_register(destination)
+                    and int(ref.group(1), 16) in by_address):
+                address = int(ref.group(1), 16)
+                definition = {
+                    "callee": by_address[address],
+                    "written_at": insn["address"],
+                    "written_by": f"{mnemonic} {operand.strip()}",
+                    "via": "symbol-address",
+                    "slot": address,
+                    "copies": [],
+                }
+        else:
+            source_register = _register(source)
+            if (source_register is not None and source_register in state
+                    and _is_wide_register(source) and _is_wide_register(destination)):
+                previous = state[source_register]
+                definition = dict(previous)
+                definition["copies"] = previous["copies"] + [insn["address"]]
+            else:
+                slot = _rip_relative_slot(operand)
+                if (slot is not None and slot in got_slots
+                        and _is_wide_register(destination)):
+                    definition = {
+                        "callee": got_slots[slot],
+                        "written_at": insn["address"],
+                        "written_by": f"{mnemonic} {operand.strip()}",
+                        "via": "memory-slot",
+                        "slot": slot,
+                        "copies": [],
+                    }
+        if definition is None:
+            state.pop(destination_register, None)
+        else:
+            state[destination_register] = definition
+        return
+    written = _written_register(mnemonic, operand)
+    if written == "*":
+        state.clear()
+    elif written is not None:
+        state.pop(written, None)
+
+
+def _target_witness(callee: str, kernel_symbols: dict[str, dict], caller: str,
+                    insn: dict, detail: dict) -> dict:
+    kernel = kernel_symbols[callee]
+    witness = {
+        "caller": caller,
+        "call_instruction": f"{insn['mnemonic']} {insn['operand'].strip()}",
+        "target": callee,
+        "target_symbol": kernel["symbol"],
+        "target_address": kernel["address"],
+    }
+    witness.update(detail)
+    return {"callee": callee, "witness": witness}
+
+
+def _resolve_group(indices: list[int], instructions: list[dict],
+                   kernel_symbols: dict[str, dict], got_slots: dict[int, str],
+                   resolutions: dict[int, dict]) -> None:
+    """Resolve indirect transfers inside one function, one basic block at a time.
+
+    State is dropped at every block boundary (function entry, a direct branch
+    target, and the instruction after a transfer), so a resolution never depends
+    on a path that could have skipped or overwritten the definition.
+    """
+    group = [instructions[index] for index in indices]
+    caller = group[0]["function"]
+    if caller is None:
+        return
     by_address = {int(k["address"], 16): k["name"]
                   for k in kernel_symbols.values() if k["address"]}
-    by_symbol = {k["symbol"]: k["name"]
-                 for k in kernel_symbols.values() if k["symbol"]}
+    targets = _branch_targets(group)
+    state: dict[str, dict] = {}
+    previous_transfer = False
+    for position, index in enumerate(indices):
+        insn = instructions[index]
+        if position == 0 or previous_transfer or insn["address"] in targets:
+            state = {}
+        mnemonic = insn["mnemonic"]
+        operand = insn["operand"]
+        if mnemonic in ("call", "jmp"):
+            semantic = operand.split("#")[0].strip()
+            match = INDIRECT.match(semantic)
+            if match is not None:
+                register = _REGISTER_ALIASES.get(match.group(1), match.group(1))
+                definition = state.get(register)
+                if definition is not None:
+                    detail = {
+                        "class": "register-reaching-def",
+                        "slot": f"%{register}",
+                        "slot_written_at": f"0x{definition['written_at']:x}",
+                        "slot_written_by": definition["written_by"],
+                        "slot_written_in": caller,
+                        "materialised_via": definition["via"],
+                        "copied_at": [f"0x{a:x}" for a in definition["copies"]],
+                        "rule": ("the register's only reaching definition in the same "
+                                 "basic block is a load of the kernel's entry address; no "
+                                 "write to the register or branch intervenes"),
+                    }
+                    if definition["via"] == "memory-slot":
+                        detail["slot_value_written_by"] = (
+                            f"R_X86_64_RELATIVE relocation with addend 0x{definition['slot']:x}")
+                    resolutions[index] = _target_witness(
+                        definition["callee"], kernel_symbols, caller, insn, detail)
+            elif semantic.startswith("*"):
+                slot = _rip_relative_slot(operand)
+                if slot is not None and slot in got_slots:
+                    detail = {
+                        "class": "rip-relative-memory-slot",
+                        "slot": f"0x{slot:x}",
+                        "slot_written_by": ("the single R_X86_64_RELATIVE relocation whose "
+                                            "addend is the kernel entry address, applied by "
+                                            "the dynamic loader before RELRO"),
+                        "slot_written_in": "the DSO relocation table",
+                        "rule": ("the RIP-relative memory operand names a data slot with one "
+                                 "writer and no runtime store; the slot is RELRO"),
+                    }
+                    resolutions[index] = _target_witness(
+                        got_slots[slot], kernel_symbols, caller, insn, detail)
+        _apply_instruction(state, insn, by_address, got_slots)
+        if mnemonic == "call":
+            for register in CALLER_SAVED:
+                state.pop(register, None)
+        previous_transfer = (mnemonic == "jmp" or _is_conditional_jump(mnemonic)
+                             or mnemonic in ("ret", "retq", "loop"))
+
+
+def _resolve_indirect_edges(instructions: list[dict], kernel_symbols: dict[str, dict],
+                            got_slots: dict[int, str]) -> dict[int, dict]:
+    resolutions: dict[int, dict] = {}
+    current: list[int] = []
+    current_function: object = object()
+    for index, insn in enumerate(instructions):
+        if insn["function"] != current_function:
+            if current:
+                _resolve_group(current, instructions, kernel_symbols, got_slots,
+                               resolutions)
+            current = []
+            current_function = insn["function"]
+        current.append(index)
+    if current:
+        _resolve_group(current, instructions, kernel_symbols, got_slots, resolutions)
+    return resolutions
+
+
+def _address_references(instructions: list[dict], by_address: dict[int, str]) -> dict:
+    """Count every instruction that names a kernel entry address.
+
+    This is the census-coverage check: an indirect transfer can reach a kernel
+    only from an address that was materialised (``lea``/``mov``) or read from a
+    data slot (a relocation).  If every named reference is either a direct call,
+    a materialisation with a resolved call, or a relocation slot, then no kernel
+    call site is left unclassified in this artifact.
+    """
+    counts = {"direct_call": 0, "address_materialisation": 0, "other": 0}
+    for insn in instructions:
+        ref = SYMBOL_REF.search(insn["operand"])
+        if ref is not None and int(ref.group(1), 16) in by_address:
+            if insn["mnemonic"] in ("lea", "mov", "movabs"):
+                counts["address_materialisation"] += 1
+            else:
+                counts["other"] += 1
+            continue
+        if insn["mnemonic"] in ("call", "jmp"):
+            target = _direct_target(insn["operand"])
+            if target is not None and target in by_address:
+                counts["direct_call"] += 1
+    return counts
+
+
+def parse_objdump(objdump_text: str, kernel_symbols: dict[str, dict],
+                  got_slots: dict[int, str] | None = None) -> dict:
+    """Parse ``objdump -d --no-show-raw-insn`` text into kernel call edges.
+
+    A direct ``call``/``jmp`` is a kernel edge exactly when the instruction encodes
+    a kernel entry address.  An indirect transfer is resolved in two classes, each
+    with a per-call-site witness:
+
+    * ``register-reaching-def`` — the register's only reaching definition in the
+      same basic block is a ``lea``/``mov`` of the kernel entry address (or a copy
+      of a register holding it); state is dropped at every block boundary and on
+      any unmodelled write, so the definition dominates the call.
+    * ``rip-relative-memory-slot`` — the operand reads a data slot at a known
+      virtual address whose only writer is an ``R_X86_64_RELATIVE`` relocation to
+      the kernel entry (``got_slots`` maps slot -> kernel).
+
+    Every other indirect transfer is recorded but not resolved.
+    """
+    got_slots = got_slots or {}
+    by_address = {int(k["address"], 16): k["name"]
+                  for k in kernel_symbols.values() if k["address"]}
 
     instructions: list[dict] = []
     current_function: str | None = None
@@ -225,6 +562,9 @@ def parse_objdump(objdump_text: str, kernel_symbols: dict[str, dict]) -> dict:
             "function": current_function,
         })
 
+    resolutions = _resolve_indirect_edges(instructions, kernel_symbols, got_slots)
+    address_references = _address_references(instructions, by_address)
+
     edges: list[dict] = []
     indirect: list[dict] = []
     for index, insn in enumerate(instructions):
@@ -232,31 +572,44 @@ def parse_objdump(objdump_text: str, kernel_symbols: dict[str, dict]) -> dict:
             continue
         operand = insn["operand"]
         if operand.startswith("*"):
-            resolved = _resolve_indirect(instructions, index, by_symbol)
-            record = {
+            resolution = resolutions.get(index)
+            indirect.append({
                 "address": f"0x{insn['address']:x}",
                 "caller": insn["function"],
                 "operand": operand.split("#")[0].strip(),
-                "resolved_callee": resolved,
-            }
-            indirect.append(record)
-            if resolved is not None and insn["function"] != kernel_symbols[resolved]["symbol"]:
+                "resolved_callee": resolution["callee"] if resolution else None,
+                "witness": resolution["witness"] if resolution else None,
+            })
+            if (resolution is not None
+                    and insn["function"] != kernel_symbols[resolution["callee"]]["symbol"]):
                 edges.append({
                     "address": f"0x{insn['address']:x}",
                     "caller": insn["function"],
-                    "callee": resolved,
-                    "kind": "indirect-resolved",
+                    "callee": resolution["callee"],
+                    "kind": resolution["witness"]["class"],
+                    "witness": resolution["witness"],
                 })
             continue
         target = _direct_target(operand)
         if target is None:
             continue
         if target in by_address and insn["function"] != kernel_symbols[by_address[target]]["symbol"]:
+            callee = by_address[target]
+            kernel = kernel_symbols[callee]
             edges.append({
                 "address": f"0x{insn['address']:x}",
                 "caller": insn["function"],
-                "callee": by_address[target],
+                "callee": callee,
                 "kind": "direct",
+                "witness": {
+                    "class": "direct-call",
+                    "caller": insn["function"],
+                    "call_instruction": f"{insn['mnemonic']} {operand.strip()}",
+                    "target": callee,
+                    "target_symbol": kernel["symbol"],
+                    "target_address": kernel["address"],
+                    "rule": "the call instruction encodes the kernel entry address directly",
+                },
             })
 
     # De-duplicate by (address, caller, callee) to be safe; deterministic order.
@@ -267,7 +620,8 @@ def parse_objdump(objdump_text: str, kernel_symbols: dict[str, dict]) -> dict:
         if key not in seen:
             seen.add(key)
             unique.append(edge)
-    return {"edges": unique, "indirect": indirect}
+    return {"edges": unique, "indirect": indirect,
+            "address_references": address_references}
 
 
 def _direct_target(operand: str) -> int | None:
@@ -279,31 +633,6 @@ def _direct_target(operand: str) -> int | None:
     if not _is_hex(first):
         return None
     return int(first, 16)
-
-
-def _resolve_indirect(instructions: list[dict], index: int,
-                      by_symbol: dict[str, str]) -> str | None:
-    """Resolve ``call *%reg`` to a kernel when the immediately preceding
-    instruction loads that kernel's address into the same register."""
-    insn = instructions[index]
-    operand = insn["operand"].split("#")[0].strip()
-    match = INDIRECT.match(operand)
-    if match is None:
-        return None
-    register = match.group(1)
-    if index == 0:
-        return None
-    prev = instructions[index - 1]
-    if prev["mnemonic"] not in ("lea", "mov", "movabs"):
-        return None
-    prev_operand_full = prev["operand"]
-    for mangled, name in by_symbol.items():
-        if mangled in prev_operand_full:
-            prev_operand = prev_operand_full.split("#")[0]
-            destination = prev_operand.split(",")[-1].strip()
-            if destination == f"%{register}":
-                return name
-    return None
 
 
 # ---------------------------------------------------------------------------
@@ -522,7 +851,7 @@ def _assign(site: dict) -> dict:
     inlined = callee in INLINED_HELPERS
     if site["provenance"] == "object":
         return {"disposition": "BLOCKED", "obligation": _obligation(callee, inlined),
-                "witness": None}
+                "witness": site.get("witness")}
     if site["test_only"]:
         return {"disposition": "EXCLUDED", "obligation": None, "witness": _witness(callee)}
     return {"disposition": "BLOCKED", "obligation": _obligation(callee, inlined),
@@ -535,9 +864,15 @@ def _assign(site: dict) -> dict:
 
 def derive_inventory(objdump_text: str, nm_text: str,
                      source_files: dict[str, list[str]],
-                     dso_sha256: str, dso_build_id: str | None) -> dict:
+                     dso_sha256: str, dso_build_id: str | None,
+                     relocations: dict[int, int] | None = None) -> dict:
     kernels = parse_nm(nm_text, KERNELS)
-    parsed = parse_objdump(objdump_text, kernels)
+    address_to_name = {int(k["address"], 16): k["name"]
+                       for k in kernels.values() if k["address"]}
+    kernel_slots = {slot: address_to_name[addend]
+                    for slot, addend in (relocations or {}).items()
+                    if addend in address_to_name}
+    parsed = parse_objdump(objdump_text, kernels, kernel_slots)
     object_sites = []
     for edge in parsed["edges"]:
         object_sites.append({
@@ -546,6 +881,7 @@ def derive_inventory(objdump_text: str, nm_text: str,
             "caller": edge["caller"],
             "callee": edge["callee"],
             "kind": edge["kind"],
+            "witness": edge.get("witness"),
         })
 
     source_sites = []
@@ -587,6 +923,9 @@ def derive_inventory(objdump_text: str, nm_text: str,
                  "enclosing function but cannot be resolved to a kernel target, so "
                  "they are counted here and not listed as kernel sites"),
     }
+    resolution_classes: dict[str, int] = {}
+    for edge in parsed["edges"]:
+        resolution_classes[edge["kind"]] = resolution_classes.get(edge["kind"], 0) + 1
 
     return {
         "schema": SCHEMA,
@@ -606,16 +945,30 @@ def derive_inventory(objdump_text: str, nm_text: str,
         "sites": sites,
         "indirect_calls": indirect_summary,
         "indirect_resolved_to_kernel": resolved_indirect,
+        "resolution_classes": resolution_classes,
+        "kernel_slots": {f"0x{slot:x}": name for slot, name in sorted(kernel_slots.items())},
+        "address_references": dict(parsed["address_references"],
+                                   data_slots=len(kernel_slots)),
         "counts": counts,
         "limits": [
             "extent resolution is not refinement; this inventory names call sites, "
             "it proves nothing about the bytes",
             "DISCHARGED is never assigned: FRC-1 and FRC-2 are PARTIAL, so a "
             "BLOCKED site is not a discharged precondition",
-            "an indirect call is resolved to a kernel only from the immediately "
-            "preceding instruction's register load of that kernel's address; other "
-            "indirect dispatch (PLT/GOT, trait-object vtables) is enumerated but "
-            "unresolved",
+            "two indirect classes are resolved, each with a per-call-site witness: "
+            "(a) register-reaching-def, where the register's only reaching definition "
+            "in the same basic block is a load of the kernel entry address, and "
+            "(b) rip-relative-memory-slot, where the operand reads a slot whose only "
+            "writer is an R_X86_64_RELATIVE relocation to the kernel entry. State is "
+            "dropped at every block boundary and on any unmodelled write, so a "
+            "resolution is path-safe; it is also conservative, so an unmodelled but "
+            "harmless instruction can cause an edge to be missed, never invented",
+            "still invisible: indirect transfers through non-RIP-relative memory "
+            "(trait-object vtables, jump tables, stack/heap slots), through a "
+            "register whose value crosses a basic block or a call in a caller-saved "
+            "register, through interprocedural function-pointer flow, through "
+            "relocation types other than a single R_X86_64_RELATIVE, and through "
+            "addresses computed rather than loaded",
             "source test-only detection is conservative: a site is EXCLUDED only "
             "when positively inside `mod tests` / a `#[cfg(test)]` / `#[cfg(kani)]` "
             "item, so an unrecognised test site is BLOCKED, never falsely EXCLUDED",
@@ -659,6 +1012,10 @@ def validate(document: dict) -> list[Refusal]:
             findings.append(Refusal(FRC5_SITE_NO_DISPOSITION,
                                     f"site {site.get('location')!r} has no disposition"))
             continue
+        if site.get("provenance") == "object" and not site.get("witness"):
+            findings.append(Refusal(FRC5_OBJECT_SITE_WITHOUT_WITNESS,
+                                    f"object site {site.get('location')!r} has no "
+                                    f"per-call-site witness"))
         if disposition not in DISPOSITIONS:
             findings.append(Refusal(FRC5_SITE_BAD_DISPOSITION,
                                     f"site {site.get('location')!r} has disposition {disposition!r}"))
@@ -691,6 +1048,7 @@ def collect(root: Path) -> dict:
 
     objdump_text = _run(["objdump", "-d", "--no-show-raw-insn", str(dso)])
     nm_text = _run(["nm", "--print-size", "--defined-only", str(dso)])
+    relocations = parse_relocations(_run(["readelf", "-rW", str(dso)]))
 
     source_files: dict[str, list[str]] = {}
     src = root / "src"
@@ -698,7 +1056,8 @@ def collect(root: Path) -> dict:
         relative = str(path.relative_to(root))
         source_files[relative] = path.read_text(encoding="utf-8").splitlines()
 
-    return derive_inventory(objdump_text, nm_text, source_files, digest, build_id(dso))
+    return derive_inventory(objdump_text, nm_text, source_files, digest, build_id(dso),
+                            relocations)
 
 
 def _write(root: Path) -> Path:
@@ -753,7 +1112,10 @@ Disassembly of section .text:
   200000:\tcall   161120 <_RNvNtNtCs9b9li1tRnxb_10openssl_rs2bn5arith17mont_mul_fallible>
   200005:\tcall   192c30 <_RNvNtNtCs9b9li1tRnxb_10openssl_rs2bn5arith20mont_mul_ladder_into>
   20000a:\tcall   *%rax
-  20000b:\tret
+  20000b:\tlea    0xffffffffffff1115(%rip),%r12        # 161120 <_RNvNtNtCs9b9li1tRnxb_10openssl_rs2bn5arith17mont_mul_fallible>
+  200012:\tmov    $0x1,%ecx
+  200017:\tcall   *%r12
+  200019:\tret
 """
     synthetic_nm = """\
 0000000000161120 0000000000000791 t _RNvNtNtCs9b9li1tRnxb_10openssl_rs2bn5arith17mont_mul_fallible
@@ -766,6 +1128,7 @@ Disassembly of section .text:
     expected = [
         ("0x200000", caller, "mont_mul_fallible"),
         ("0x200005", caller, "mont_mul_ladder_into"),
+        ("0x200017", caller, "mont_mul_fallible"),
     ]
     got = sorted((e["address"], e["caller"] or "", e["callee"]) for e in edges)
     if got != expected:
