@@ -2,16 +2,17 @@
   "schema": "openssl-rs/checkpoint/v1",
   "written": "2026-11-30T23:30:00Z",
   "written_because": "thread reached the model context limit; dispatch from it cannot start at any brief size",
-  "source_commit": "7a0bb0fb",
-  "source_tree_note": "staging HEAD; main is 57b1d008 and is deliberately behind",
-  "candidate_digest": "642d3e74",
-  "candidate_note": "stripped deployment DSO, build-id d4d2ffc5, built from df5952ee. STALE for current source: it predates the BnCtx layout repair at cfcc7b35. Do not bind new evidence to it without rebuilding.",
+  "identity_notation": "Every Git object ID below is a complete 40-hex commit or tree ID. Every candidate or artifact value is a complete 64-hex SHA-256 digest. No identifier in this file is abbreviated.",
+  "source_commit": "7a0bb0fbf99d6dd49d8043d49f0b26ab4c6f20f4",
+  "source_tree_note": "staging HEAD at the handoff; main is 57b1d0086dea92eb098b3b7c96cd1329c27cfec6 and is deliberately behind",
+  "candidate_digest": "642d3e74955112149bf0a74eb6968a9f74106cf0242943c12133690e3098bb52",
+  "candidate_note": "stripped deployment DSO, SHA-256 642d3e74955112149bf0a74eb6968a9f74106cf0242943c12133690e3098bb52, GNU build-id d4d2ffc5e70e2ee0fc6e7f4123c5ef84c9eabf35, built from df5952ee512fc09400c4b36dbc6ac386002cbd87. NOT APPLICABLE to current source: it predates the BnCtx layout repair at cfcc7b35ce9c9e6bfb65685fae3bd3af3a522be3 and remains valid only as evidence about the exact binary it identifies. Do not bind new evidence to it without rebuilding.",
   "candidate_artifacts": {
-    "archive": "1429d228",
-    "rlib": "9233c827",
-    "unstripped": "68e753ee",
-    "dwarf": "3f10ce9f",
-    "stripped": "642d3e74",
+    "archive": "1429d2280508b84d2275f0c9177ce502d65e62abc25cfc4b4bca6149af3cb506",
+    "rlib": "9233c82737626cfd0b7fa8f9a0715dda7a04058839010a01ff1dc93aaaebcaae",
+    "unstripped": "68e753eeaf68a9d53e7c31b231fb637f6a429475464ac864ad3815bb2c8aaf14",
+    "dwarf": "3f10ce9f29dd830042602464d2d8cf79201b20392f62027a3c245e20012fa63c",
+    "stripped": "642d3e74955112149bf0a74eb6968a9f74106cf0242943c12133690e3098bb52",
     "build_id": "d4d2ffc5e70e2ee0fc6e7f4123c5ef84c9eabf35"
   },
   "active_obligation": "FRC-3",
@@ -32,7 +33,7 @@
     "machine-code relational timing: 19 secret-class pairs instruction- and branch-identical",
     "canonical builds reproducible; receipt emitted by the build itself",
     "KEYCLASS limb2 outlier adjudicated as artefact by a pre-stated rule",
-    "88d4a765 claim superseded by record, original preserved"
+    "88d4a765c35dfdd69d36a51a36eefcb3e9c0d325 claim superseded by record, original preserved"
   ],
   "blocked_claims": [
     "nonce-inverse leakage risk: BLOCKED. The ~2-bit alphabet description is not a cryptographic bound; sequence + public (r,s) needs HNP-style analysis and the uniformity premise must be stated, not assumed.",
@@ -45,16 +46,20 @@
     "external-host reproduction: environment has one machine.",
     "consumer graduation: none; OpenSSH and curl remain not SAFE_COMPATIBLE."
   ],
-  "invalidated_evidence": [
+  "evidence_applicability": [
     {
-      "evidence": "deployment ctgrind populations and KEYCLASS and allocation sweep bound to 642d3e74",
-      "reason": "642d3e74 predates the BnCtx repair at cfcc7b35",
-      "action": "rebuild the frozen candidate before re-binding"
+      "evidence": "deployment ctgrind populations and KEYCLASS and allocation sweep bound to candidate 642d3e74955112149bf0a74eb6968a9f74106cf0242943c12133690e3098bb52",
+      "applicability": "HISTORICALLY_VALID_NOT_APPLICABLE_TO_CURRENT_CANDIDATE",
+      "valid_for": "the exact stripped DSO 642d3e74955112149bf0a74eb6968a9f74106cf0242943c12133690e3098bb52 (GNU build-id d4d2ffc5e70e2ee0fc6e7f4123c5ef84c9eabf35); it remains valid evidence about that binary",
+      "reason": "642d3e74955112149bf0a74eb6968a9f74106cf0242943c12133690e3098bb52 predates the BnCtx layout repair at cfcc7b35ce9c9e6bfb65685fae3bd3af3a522be3, so it cannot establish any property of the current source or of a later candidate",
+      "action": "keep it as evidence about 642d3e74955112149bf0a74eb6968a9f74106cf0242943c12133690e3098bb52; rebuild the frozen candidate and re-bind to the new identity before making current-source claims"
     },
     {
       "evidence": "any measurement bearing on the leakage model's selection clause",
-      "reason": "the clause is under revision (challenge C); classifications made against it may move",
-      "action": "settle the model first, then re-adjudicate"
+      "applicability": "INVALID_PENDING_RE_ADJUDICATION",
+      "valid_for": null,
+      "reason": "the selection clause is under revision (challenge C); a classification made against a clause that may move is not stable evidence",
+      "action": "settle the model first, then re-adjudicate; the earlier classifications are preserved but are not carried forward"
     }
   ],
   "next_task": {
@@ -81,5 +86,13 @@
     "a receipt is a build artifact and is never reconstructed by hand",
     "a tool's count is not a census when its resolution is incomplete",
     "write the handoff before the limit, not after it"
-  ]
+  ],
+  "repair_note": {
+    "date": "2026-11-30",
+    "at_source_commit": "e9a79301548c7cd7c25b79d1ac169818a8616fbc",
+    "changes": [
+      "every Git object ID and SHA-256 digest was expanded to its complete value; the fields now state which kind each is",
+      "invalidated_evidence was renamed evidence_applicability, and each entry now states whether it is historically valid but not applicable to the current candidate, or invalid pending re-adjudication; no entry was removed"
+    ]
+  }
 }

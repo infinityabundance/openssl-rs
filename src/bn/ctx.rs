@@ -781,3 +781,1000 @@ mod tests {
         }
     }
 }
+
+/// A bounded transition-system model of the poison encoded in `BnCtx::used`.
+///
+/// The implementation's state is `(used, pool.len())` plus the `marks` stack;
+/// the poisoned depth is derived as `used >> poison_shift(pool_len)`. This module
+/// states the same encoding arithmetic at an explicit word width, so it can be
+/// (a) executed at the implementation's 64 bits and refined against the real
+/// `BnCtx`, and (b) enumerated exhaustively at a reduced width where the whole
+/// state space, including the count-field boundary, is small enough to check.
+///
+/// What this establishes is stated in `evidence/frc/BNCTX-POISON-MODEL.md`: it is
+/// bounded, source-level evidence about the encoding, not a proof about the
+/// shipped binary and not a `SAFETY_DISCHARGED` claim.
+#[cfg(test)]
+mod poison_model {
+    use super::*;
+    use crate::bn::bignum::BigNum;
+    use core::ptr::NonNull;
+    use std::collections::HashSet;
+
+    /// The implementation's word width on this target.
+    const IMPL_BITS: u32 = usize::BITS;
+    /// The width used for exhaustive enumeration. Small enough that the whole
+    /// `(used, pool_len, depth)` space, including the count-field boundary, is
+    /// enumerable, and wide enough to contain every structural case.
+    const REDUCED_BITS: u32 = 8;
+
+    /// One mutation hook. `Variant::IMPLEMENTATION` is the code as written;
+    /// every other value is a deliberately broken model used to show that the
+    /// checker is not vacuous.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    struct Variant {
+        /// Added to the implementation's shift (0 is the implementation).
+        shift_delta: i8,
+        /// Clamp the count to the count field's maximum instead of reproducing
+        /// the implementation's word-width saturation (which the left shift
+        /// then truncates).
+        saturate_field: bool,
+        /// Allow a pool growth while a frame is poisoned (mutant only).
+        grow_while_poisoned: bool,
+        /// Make `end` pop a mark while poisoned instead of unwinding the count
+        /// (mutant only).
+        end_pops_mark: bool,
+        /// Make `get` ignore the poisoned state (mutant only).
+        get_ignores_poison: bool,
+    }
+
+    impl Variant {
+        const IMPLEMENTATION: Variant = Variant {
+            shift_delta: 0,
+            saturate_field: false,
+            grow_while_poisoned: false,
+            end_pops_mark: false,
+            get_ignores_poison: false,
+        };
+    }
+
+    /// The encoding arithmetic at one word width.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    struct Model {
+        bits: u32,
+        variant: Variant,
+    }
+
+    /// A state of the transition system. `poisoned_depth` is not stored: it is
+    /// `used >> shift` when `is_poisoned`, and zero otherwise.
+    #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+    struct State {
+        used: u128,
+        pool_len: u128,
+        marks: Vec<u128>,
+    }
+
+    /// The one API call a transition represents. `StartOk`/`StartFail` are the
+    /// two allocation outcomes of `BN_CTX_start`; `GetReuse`/`GetGrow` are the
+    /// two pool outcomes of `BN_CTX_get`; `GrowWhilePoisoned` is a mutant-only
+    /// transition used to show that growth during poisoning breaks the encoding.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    enum Step {
+        StartOk,
+        StartFail,
+        GetReuse,
+        GetGrow,
+        End,
+        GrowWhilePoisoned,
+    }
+
+    /// Finite exploration bounds. A transition that would leave them is not
+    /// explored; the bounds are reported in the evidence document.
+    #[derive(Clone, Copy, Debug)]
+    struct Bounds {
+        max_pool: u128,
+        max_used: u128,
+        max_marks: usize,
+        max_depth: usize,
+    }
+
+    impl Bounds {
+        fn small() -> Bounds {
+            Bounds {
+                max_pool: 4,
+                max_used: 8,
+                max_marks: 4,
+                max_depth: 3,
+            }
+        }
+    }
+
+    #[derive(Default, Debug)]
+    struct Stats {
+        states: usize,
+        edges: usize,
+        arithmetic: usize,
+    }
+
+    impl Model {
+        /// `bit_length(pool_len)`, which is the value of
+        /// `usize::BITS - pool_len.leading_zeros()` at any width for a value
+        /// that fits, and zero for an empty pool.
+        fn base_shift(pool_len: u128) -> u32 {
+            if pool_len == 0 {
+                0
+            } else {
+                u128::BITS - pool_len.leading_zeros()
+            }
+        }
+
+        fn mask(&self) -> u128 {
+            (1u128 << self.bits) - 1
+        }
+
+        fn shift(&self, pool_len: u128) -> u32 {
+            let base = Self::base_shift(pool_len) as i32;
+            let shifted = base + i32::from(self.variant.shift_delta);
+            if shifted <= 0 {
+                0
+            } else if shifted as u32 >= self.bits {
+                self.bits
+            } else {
+                shifted as u32
+            }
+        }
+
+        /// The largest representable poisoned-frame count.
+        fn field_max(&self, pool_len: u128) -> u128 {
+            self.mask() >> self.shift(pool_len)
+        }
+
+        fn is_poisoned(&self, used: u128, pool_len: u128) -> bool {
+            used >> self.shift(pool_len) != 0
+        }
+
+        fn real_used(&self, used: u128, pool_len: u128) -> u128 {
+            match self.shift(pool_len) {
+                0 => 0,
+                shift => used & ((1u128 << shift) - 1),
+            }
+        }
+
+        /// The canonical encoding of `(real, depth)` at this pool length.
+        fn encode(&self, real: u128, depth: u128, pool_len: u128) -> u128 {
+            let shift = self.shift(pool_len);
+            ((depth << shift) | real) & self.mask()
+        }
+
+        /// `BnCtx::poison_frame`, reproduced bit for bit. The implementation
+        /// saturates the *word* (`usize::saturating_add`), then the left shift
+        /// discards any carry out of the count field; the two are not the same
+        /// operation, which is why the boundary is checked explicitly below.
+        fn poison(&self, used: u128, pool_len: u128) -> u128 {
+            let shift = self.shift(pool_len);
+            let real = self.real_used(used, pool_len);
+            let count = used >> shift;
+            let next = if self.variant.saturate_field {
+                let cap = self.field_max(pool_len);
+                if count >= cap {
+                    cap
+                } else {
+                    count + 1
+                }
+            } else if count == self.mask() {
+                count
+            } else {
+                count + 1
+            };
+            (((next << shift) & self.mask()) | real) & self.mask()
+        }
+
+        /// `BnCtx::unpoison_frame`, reproduced bit for bit.
+        fn unpoison(&self, used: u128, pool_len: u128) -> u128 {
+            let shift = self.shift(pool_len);
+            let real = self.real_used(used, pool_len);
+            let count = used >> shift;
+            if count <= 1 {
+                real
+            } else {
+                (((count - 1) << shift) & self.mask()) | real
+            }
+        }
+
+        fn depth(&self, state: &State) -> u128 {
+            if self.is_poisoned(state.used, state.pool_len) {
+                state.used >> self.shift(state.pool_len)
+            } else {
+                0
+            }
+        }
+
+        /// Apply one API call. `None` means the call leaves the state unchanged
+        /// (a refusal or a no-op) or would leave the exploration bounds.
+        fn apply(&self, state: &State, step: Step, bounds: &Bounds) -> Option<State> {
+            let poisoned = self.is_poisoned(state.used, state.pool_len);
+            match step {
+                Step::StartOk => {
+                    if state.marks.len() >= bounds.max_marks {
+                        return None;
+                    }
+                    let mark = if poisoned {
+                        self.real_used(state.used, state.pool_len)
+                    } else {
+                        state.used
+                    };
+                    let mut next = state.clone();
+                    next.marks.push(mark);
+                    Some(next)
+                }
+                Step::StartFail => {
+                    if poisoned && self.depth(state) >= bounds.max_depth as u128 {
+                        return None;
+                    }
+                    Some(State {
+                        used: self.poison(state.used, state.pool_len),
+                        ..state.clone()
+                    })
+                }
+                Step::GetReuse | Step::GetGrow => {
+                    if poisoned && !self.variant.get_ignores_poison {
+                        return None;
+                    }
+                    let ok = match step {
+                        Step::GetReuse => state.used < state.pool_len,
+                        _ => state.used >= state.pool_len,
+                    };
+                    if !ok {
+                        return None;
+                    }
+                    let pool_len = if step == Step::GetGrow {
+                        state.pool_len + 1
+                    } else {
+                        state.pool_len
+                    };
+                    let used = state.used + 1;
+                    if pool_len > bounds.max_pool || used > bounds.max_used {
+                        return None;
+                    }
+                    Some(State {
+                        used,
+                        pool_len,
+                        marks: state.marks.clone(),
+                    })
+                }
+                Step::End => {
+                    if poisoned {
+                        if self.variant.end_pops_mark {
+                            if let Some(mark) = state.marks.last().copied() {
+                                let mut next = state.clone();
+                                next.marks.pop();
+                                next.used = mark;
+                                return Some(next);
+                            }
+                        }
+                        Some(State {
+                            used: self.unpoison(state.used, state.pool_len),
+                            ..state.clone()
+                        })
+                    } else {
+                        let mut next = state.clone();
+                        next.used = next.marks.pop()?;
+                        Some(next)
+                    }
+                }
+                Step::GrowWhilePoisoned => {
+                    if !poisoned || !self.variant.grow_while_poisoned {
+                        return None;
+                    }
+                    if state.pool_len + 1 > bounds.max_pool {
+                        return None;
+                    }
+                    Some(State {
+                        pool_len: state.pool_len + 1,
+                        ..state.clone()
+                    })
+                }
+            }
+        }
+    }
+
+    /// Every invariant a reachable state must satisfy.
+    fn check_state(model: &Model, state: &State) -> Result<(), String> {
+        if state.used > model.mask() {
+            return Err(format!("used {} exceeds the word", state.used));
+        }
+        if state.pool_len > model.mask() {
+            return Err(format!("pool_len {} exceeds the word", state.pool_len));
+        }
+        let shift = model.shift(state.pool_len);
+        if model.is_poisoned(state.used, state.pool_len) {
+            let real = model.real_used(state.used, state.pool_len);
+            let depth = state.used >> shift;
+            if depth == 0 {
+                return Err("a poisoned state carries depth zero".into());
+            }
+            if depth > model.field_max(state.pool_len) {
+                return Err(format!(
+                    "poisoned depth {depth} exceeds the count field {} at pool {}",
+                    model.field_max(state.pool_len),
+                    state.pool_len
+                ));
+            }
+            if real > state.pool_len {
+                return Err(format!(
+                    "frozen borrow count {real} exceeds pool {}",
+                    state.pool_len
+                ));
+            }
+            if state.used != model.encode(real, depth, state.pool_len) {
+                return Err(format!(
+                    "poisoned used {} is not the canonical encoding",
+                    state.used
+                ));
+            }
+        } else {
+            if state.used > state.pool_len {
+                return Err(format!(
+                    "clean borrow count {} exceeds pool {}",
+                    state.used, state.pool_len
+                ));
+            }
+            if shift < model.bits && state.used >= (1u128 << shift) {
+                return Err(format!(
+                    "clean used {} reaches the poison range at pool {}",
+                    state.used, state.pool_len
+                ));
+            }
+        }
+        // The mark stack is the authority's record of where each frame began:
+        // it is non-decreasing, and no mark can exceed the live borrow count
+        // (the frozen count while poisoned, `used` while clean).
+        if let Some(last) = state.marks.last() {
+            if state.marks.windows(2).any(|pair| pair[0] > pair[1]) {
+                return Err("the mark stack is not non-decreasing".into());
+            }
+            let top_allowed = if model.is_poisoned(state.used, state.pool_len) {
+                model.real_used(state.used, state.pool_len)
+            } else {
+                state.used
+            };
+            if *last > top_allowed {
+                return Err(format!(
+                    "mark {last} exceeds the live borrow count {top_allowed}"
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// One explored transition: the state before and after, and the call.
+    type Edge = (State, State, Step);
+
+    /// Breadth-first exploration of the reachable state graph under `bounds`.
+    fn reachable(model: &Model, bounds: &Bounds) -> Result<(Vec<Edge>, usize), String> {
+        let mut initials = Vec::new();
+        for pool_len in 0..=bounds.max_pool {
+            initials.push(State {
+                used: 0,
+                pool_len,
+                marks: Vec::new(),
+            });
+            for used in 1..=pool_len {
+                // An outer frame opened at zero and has taken `used` temporaries.
+                initials.push(State {
+                    used,
+                    pool_len,
+                    marks: vec![0],
+                });
+            }
+        }
+        let steps = [
+            Step::StartOk,
+            Step::StartFail,
+            Step::GetReuse,
+            Step::GetGrow,
+            Step::End,
+            Step::GrowWhilePoisoned,
+        ];
+        let mut seen: HashSet<State> = HashSet::new();
+        let mut frontier = Vec::new();
+        for state in initials {
+            if seen.insert(state.clone()) {
+                frontier.push(state);
+            }
+        }
+        let mut edges = Vec::new();
+        while let Some(state) = frontier.pop() {
+            for step in steps {
+                if let Some(next) = model.apply(&state, step, bounds) {
+                    edges.push((state.clone(), next.clone(), step));
+                    if seen.insert(next.clone()) {
+                        frontier.push(next);
+                    }
+                }
+            }
+            if seen.len() > 200_000 {
+                return Err("the exploration bound was exceeded; the check is truncated".into());
+            }
+        }
+        Ok((edges, seen.len()))
+    }
+
+    /// The encode/decode bijection, the nested-failure transitions, recovery,
+    /// the no-growth-while-poisoned invariant, the saturation boundary, and the
+    /// reachable state graph. Any one failing is returned as an error.
+    fn check_transition_system(
+        model: &Model,
+        pools: &[u128],
+        bounds: &Bounds,
+    ) -> Result<Stats, String> {
+        let mut stats = Stats::default();
+
+        // 1. Encode/decode round trip, and clean/poison disjointness.
+        for &pool in pools {
+            if pool > model.mask() {
+                return Err(format!("pool {pool} exceeds the word"));
+            }
+            let impl_shift = Model::base_shift(pool);
+            let impl_field = model.mask() >> impl_shift;
+            let depth_limit = if model.bits <= REDUCED_BITS {
+                impl_field
+            } else {
+                core::cmp::min(impl_field, 64)
+            };
+
+            for used in 0..=pool {
+                if model.is_poisoned(used, pool) {
+                    return Err(format!(
+                        "clean used {used} decodes as poisoned at pool {pool}"
+                    ));
+                }
+                if model.real_used(used, pool) != used {
+                    return Err(format!("clean used {used} loses its value at pool {pool}"));
+                }
+                if model.encode(used, 0, pool) != used {
+                    return Err(format!("depth-0 encoding of {used} is not itself"));
+                }
+                stats.arithmetic += 1;
+            }
+
+            for depth in 1..=depth_limit {
+                for real in 0..=pool {
+                    let encoded = model.encode(real, depth, pool);
+                    if !model.is_poisoned(encoded, pool) {
+                        return Err(format!(
+                            "poisoned (real {real}, depth {depth}) at pool {pool} decodes clean"
+                        ));
+                    }
+                    if model.real_used(encoded, pool) != real {
+                        return Err(format!(
+                            "poisoned (real {real}, depth {depth}) at pool {pool} decodes real {}",
+                            model.real_used(encoded, pool)
+                        ));
+                    }
+                    if (encoded >> model.shift(pool)) != depth {
+                        return Err(format!(
+                            "poisoned (real {real}, depth {depth}) at pool {pool} loses its depth"
+                        ));
+                    }
+                    if encoded <= pool {
+                        return Err(format!(
+                            "poisoned encoding {encoded} collides with the clean range 0..={pool}"
+                        ));
+                    }
+                    stats.arithmetic += 1;
+                }
+            }
+
+            // 2. One refused start then one end restores the exact borrow count.
+            if impl_field > 0 {
+                for used in 0..=pool {
+                    let poisoned = model.poison(used, pool);
+                    if poisoned != model.encode(used, 1, pool) {
+                        return Err(format!(
+                            "poison({used}) at pool {pool} is not encode({used}, 1)"
+                        ));
+                    }
+                    if model.unpoison(poisoned, pool) != used {
+                        return Err(format!("unpoison does not restore {used} at pool {pool}"));
+                    }
+                    stats.arithmetic += 1;
+                }
+            }
+        }
+
+        // 3. Nested failure: start refused, get refused, start again, one end
+        // unwinds exactly one level, and the outer marks are not consumed.
+        for pool in 0..=bounds.max_pool {
+            for used in 0..=pool {
+                for outer in [Vec::new(), vec![0u128]] {
+                    let outer_marks = outer.clone();
+                    let start = State {
+                        used,
+                        pool_len: pool,
+                        marks: outer,
+                    };
+                    let first = model
+                        .apply(&start, Step::StartFail, bounds)
+                        .ok_or_else(|| format!("start-fail refused at pool {pool}"))?;
+                    if !model.is_poisoned(first.used, pool) {
+                        return Err("a refused start did not poison the frame".into());
+                    }
+                    if model.apply(&first, Step::GetReuse, bounds).is_some()
+                        || model.apply(&first, Step::GetGrow, bounds).is_some()
+                    {
+                        return Err("a poisoned frame handed out a temporary".into());
+                    }
+                    let second = model
+                        .apply(&first, Step::StartFail, bounds)
+                        .ok_or_else(|| format!("second start-fail refused at pool {pool}"))?;
+                    let one_end = model
+                        .apply(&second, Step::End, bounds)
+                        .ok_or_else(|| format!("end refused at pool {pool}"))?;
+                    if model.depth(&one_end) != 1 {
+                        return Err(format!(
+                            "one end unwound {} levels instead of one",
+                            model.depth(&second) - model.depth(&one_end)
+                        ));
+                    }
+                    if model.real_used(one_end.used, pool) != used {
+                        return Err("one end changed the frozen borrow count".into());
+                    }
+                    let two_ends = model
+                        .apply(&one_end, Step::End, bounds)
+                        .ok_or_else(|| format!("second end refused at pool {pool}"))?;
+                    if model.is_poisoned(two_ends.used, pool) || two_ends.used != used {
+                        return Err(format!(
+                            "recovery restored {} instead of {used}",
+                            two_ends.used
+                        ));
+                    }
+                    if two_ends.marks != outer_marks {
+                        return Err("poisoning added or consumed an outer mark".into());
+                    }
+                }
+            }
+        }
+
+        // 4. Arithmetic recovery for every depth, at every clean borrow count.
+        for pool in 0..=bounds.max_pool {
+            for used in 0..=pool {
+                for depth in 1..=bounds.max_depth as u128 {
+                    if depth > model.field_max(pool) {
+                        continue;
+                    }
+                    let mut encoded = used;
+                    for level in 1..=depth {
+                        encoded = model.poison(encoded, pool);
+                        if encoded != model.encode(used, level, pool) {
+                            return Err(format!(
+                                "poison step {level} at pool {pool} diverged from encode"
+                            ));
+                        }
+                        if model.real_used(encoded, pool) != used {
+                            return Err("poisoning moved the frozen borrow count".into());
+                        }
+                    }
+                    for level in (1..=depth).rev() {
+                        encoded = model.unpoison(encoded, pool);
+                        let expected = if level == 1 {
+                            used
+                        } else {
+                            model.encode(used, level - 1, pool)
+                        };
+                        if encoded != expected {
+                            return Err(format!(
+                                "unpoison step {level} at pool {pool} gave {encoded}, expected {expected}"
+                            ));
+                        }
+                    }
+                    if model.is_poisoned(encoded, pool) || encoded != used {
+                        return Err("recovery did not restore the borrow count".into());
+                    }
+                }
+            }
+        }
+
+        // 5. Saturation. The count field is `bits - shift` bits wide. The
+        // implementation saturates the word and then the left shift discards
+        // the carry, so at `shift > 0` one refused start beyond the field's
+        // maximum wraps the count to zero (a lost poison); at `shift == 0`
+        // there is no shift and the word maximum is retained.
+        if model.bits == REDUCED_BITS || model.bits == IMPL_BITS {
+            let boundary_pool: u128 = if model.bits == REDUCED_BITS {
+                1u128 << (REDUCED_BITS - 2)
+            } else {
+                1u128 << 62
+            };
+            let shift = model.shift(boundary_pool);
+            let field = model.field_max(boundary_pool);
+            if field != 1 {
+                return Err(format!(
+                    "expected a one-bit count field at the boundary, got {field}"
+                ));
+            }
+            let full = model.encode(0, field, boundary_pool);
+            if model.poison(full, boundary_pool) != 0 {
+                return Err(format!(
+                    "the count field at shift {shift} did not wrap at its boundary"
+                ));
+            }
+            let full_zero = model.encode(0, model.mask(), 0);
+            if !model.is_poisoned(full_zero, 0) || model.poison(full_zero, 0) != full_zero {
+                return Err("the shift-zero field did not saturate at the word maximum".into());
+            }
+            stats.arithmetic += 2;
+        }
+
+        // 6. The reachable state graph and its edge invariants.
+        let (edges, states) = reachable(model, bounds)?;
+        stats.states = states;
+        stats.edges = edges.len();
+        for (from, to, step) in &edges {
+            check_state(model, from)?;
+            check_state(model, to)?;
+            let from_poisoned = model.is_poisoned(from.used, from.pool_len);
+            if from_poisoned && to.pool_len != from.pool_len {
+                return Err(format!(
+                    "the pool grew from {} to {} while poisoned ({step:?})",
+                    from.pool_len, to.pool_len
+                ));
+            }
+            if matches!(step, Step::GetReuse | Step::GetGrow) && from_poisoned {
+                return Err("a get transition was taken from a poisoned state".into());
+            }
+            match step {
+                Step::StartFail => {
+                    if model.depth(from) + 1 != model.depth(to) {
+                        return Err("start-fail did not add exactly one level".into());
+                    }
+                }
+                Step::End if from_poisoned => {
+                    if model.depth(to) + 1 != model.depth(from) {
+                        return Err("end did not remove exactly one poisoned level".into());
+                    }
+                    if model.real_used(to.used, from.pool_len)
+                        != model.real_used(from.used, from.pool_len)
+                    {
+                        return Err("end moved the frozen borrow count".into());
+                    }
+                }
+                Step::End if to.used > from.used => {
+                    return Err("a clean end increased the borrow count".into());
+                }
+                _ => {}
+            }
+        }
+
+        Ok(stats)
+    }
+
+    /// A context carrying dummy non-null pool pointers. The arithmetic under
+    /// test never dereferences a pool slot; only `BN_CTX_get` would, and it is
+    /// only called on contexts built by `BN_CTX_new` below.
+    fn dummy_ctx(pool_len: usize, used: usize) -> BnCtx {
+        let mut pool = Vec::with_capacity(pool_len);
+        for _ in 0..pool_len {
+            pool.push(NonNull::<BigNum>::dangling().as_ptr());
+        }
+        BnCtx {
+            pool,
+            used,
+            marks: Vec::new(),
+            mont: core::ptr::null_mut(),
+            libctx: core::ptr::null_mut(),
+        }
+    }
+
+    /// The poisoned depth of a live context, for the tests that drive the public
+    /// API.
+    ///
+    /// # Safety
+    ///
+    /// `ctx` must be live for the duration of the call.
+    unsafe fn live_depth(ctx: *mut BnCtx) -> usize {
+        // SAFETY: the caller's contract is that `ctx` is live.
+        let c = unsafe { &*ctx };
+        if c.is_poisoned() {
+            c.used >> c.poison_shift()
+        } else {
+            0
+        }
+    }
+
+    #[test]
+    fn the_poison_arithmetic_refines_the_model_at_64_bits() {
+        let model = Model {
+            bits: IMPL_BITS,
+            variant: Variant::IMPLEMENTATION,
+        };
+        for pool_len in 0..=16usize {
+            for used in 0..=pool_len {
+                let mut ctx = dummy_ctx(pool_len, used);
+                assert_eq!(
+                    ctx.poison_shift(),
+                    Model::base_shift(pool_len as u128),
+                    "the model's shift must be the implementation's"
+                );
+                assert_eq!(
+                    ctx.is_poisoned(),
+                    model.is_poisoned(used as u128, pool_len as u128)
+                );
+                for depth in 1..=16u128 {
+                    ctx.poison_frame();
+                    let expected = model.encode(used as u128, depth, pool_len as u128);
+                    assert_eq!(
+                        ctx.used as u128, expected,
+                        "poison frame {depth} at pool {pool_len}, used {used}"
+                    );
+                    assert!(ctx.is_poisoned());
+                    assert_eq!(ctx.real_used(), used);
+                }
+                for depth in (1..=16u128).rev() {
+                    ctx.unpoison_frame();
+                    let expected = if depth == 1 {
+                        used as u128
+                    } else {
+                        model.encode(used as u128, depth - 1, pool_len as u128)
+                    };
+                    assert_eq!(ctx.used as u128, expected, "unpoison at depth {depth}");
+                }
+                assert!(!ctx.is_poisoned());
+                assert_eq!(ctx.used, used);
+            }
+        }
+    }
+
+    #[test]
+    fn a_poisoned_context_refuses_a_temporary_and_cannot_grow_the_pool() {
+        use crate::runtime::alloc::test_fail;
+
+        // SAFETY: every context is live for the calls made on it, every
+        // start/end pair below is balanced, and the site-discovering context is
+        // freed before the subject is created.
+        unsafe {
+            let discover = BN_CTX_new();
+            assert!(!discover.is_null());
+            let sites = test_fail::sites_reached(|| {
+                BN_CTX_start(discover);
+                true
+            });
+            BN_CTX_free(discover);
+            assert_eq!(
+                sites.len(),
+                1,
+                "the mark growth must be one allocation site"
+            );
+
+            let ctx = BN_CTX_new();
+            assert!(!ctx.is_null());
+            let guard = test_fail::fail_at_site(sites[0]);
+            BN_CTX_start(ctx); // refused: the frame is poisoned
+            let pool_len = (*ctx).pool.len();
+            let used = (*ctx).used;
+            assert!(BN_CTX_get(ctx).is_null(), "a poisoned frame must refuse");
+            assert_eq!(
+                (*ctx).pool.len(),
+                pool_len,
+                "a refusal must not grow the pool"
+            );
+            assert_eq!((*ctx).used, used, "a refusal must not move the encoding");
+            BN_CTX_end(ctx);
+            drop(guard);
+            assert_eq!(live_depth(ctx), 0, "the poison must be scoped to the frame");
+            BN_CTX_free(ctx);
+        }
+    }
+
+    #[test]
+    fn a_refused_start_inside_a_frame_unwinds_exactly_one_level() {
+        use crate::runtime::alloc::test_fail;
+
+        // SAFETY: every context is live for the calls made on it and every
+        // start/end pair is balanced.
+        unsafe {
+            let discover = BN_CTX_new();
+            assert!(!discover.is_null());
+            let sites = test_fail::sites_reached(|| {
+                BN_CTX_start(discover);
+                true
+            });
+            BN_CTX_free(discover);
+
+            let ctx = BN_CTX_new();
+            assert!(!ctx.is_null());
+            let guard = test_fail::fail_at_site(sites[0]);
+            BN_CTX_start(ctx); // refused frame #1
+            assert!(BN_CTX_get(ctx).is_null());
+            BN_CTX_start(ctx); // refused frame #2
+            assert_eq!(live_depth(ctx), 2, "two refused starts are two levels");
+            BN_CTX_end(ctx);
+            assert_eq!(live_depth(ctx), 1, "one end unwinds one level, not two");
+            assert!(BN_CTX_get(ctx).is_null(), "the outer poison still refuses");
+            BN_CTX_end(ctx);
+            assert_eq!(live_depth(ctx), 0);
+            drop(guard);
+
+            BN_CTX_start(ctx);
+            let p = BN_CTX_get(ctx);
+            assert!(!p.is_null(), "a later frame must not inherit the poison");
+            BN_CTX_end(ctx);
+            BN_CTX_free(ctx);
+        }
+    }
+
+    #[test]
+    fn recovery_restores_a_nonzero_borrow_count_and_outer_marks() {
+        use crate::runtime::alloc::test_fail;
+
+        // SAFETY: every context is live for the calls made on it and every
+        // start/end pair is balanced.
+        unsafe {
+            let discover = BN_CTX_new();
+            assert!(!discover.is_null());
+            let sites = test_fail::sites_reached(|| {
+                BN_CTX_start(discover);
+                true
+            });
+            BN_CTX_free(discover);
+
+            let ctx = BN_CTX_new();
+            assert!(!ctx.is_null());
+            // Fill the mark stack to its capacity, taking one temporary per
+            // frame, so the next `BN_CTX_start` must allocate and can be made
+            // to fail. The loop reads the real stack, not an assumed capacity.
+            let mut frames = 0usize;
+            loop {
+                if (*ctx).marks.len() == (*ctx).marks.capacity() && (*ctx).marks.capacity() > 0 {
+                    break;
+                }
+                BN_CTX_start(ctx);
+                assert!(!BN_CTX_get(ctx).is_null());
+                frames += 1;
+                assert!(frames <= 64, "the mark stack did not fill");
+            }
+            let used_before = (*ctx).used;
+            let pool_before = (*ctx).pool.len();
+            assert!(used_before > 0, "the recovery case must have live borrows");
+
+            let guard = test_fail::fail_at_site(sites[0]);
+            BN_CTX_start(ctx); // poisoned on top of the live frames
+            assert!((*ctx).is_poisoned());
+            assert!(BN_CTX_get(ctx).is_null());
+            assert_eq!((*ctx).pool.len(), pool_before, "no growth while poisoned");
+            BN_CTX_end(ctx);
+            assert_eq!(
+                (*ctx).used,
+                used_before,
+                "recovery must restore used exactly"
+            );
+            assert!(!(*ctx).is_poisoned());
+            drop(guard);
+
+            while !(*ctx).marks.is_empty() {
+                BN_CTX_end(ctx);
+            }
+            assert_eq!(
+                (*ctx).used,
+                0,
+                "unwinding every outer frame returns the pool"
+            );
+            BN_CTX_free(ctx);
+        }
+    }
+
+    #[test]
+    fn the_poison_transition_system_is_checked_exhaustively_at_a_reduced_width(
+    ) -> Result<(), String> {
+        let model = Model {
+            bits: REDUCED_BITS,
+            variant: Variant::IMPLEMENTATION,
+        };
+        let pools: Vec<u128> = (0..=(1u128 << REDUCED_BITS) - 1).collect();
+        let stats = check_transition_system(&model, &pools, &Bounds::small())?;
+        eprintln!("poison model, reduced width: {stats:?}");
+        assert!(
+            stats.arithmetic > 50_000,
+            "the reduced-width enumeration is unexpectedly small: {stats:?}"
+        );
+        assert!(
+            stats.states > 100,
+            "the reachable state graph is unexpectedly small: {stats:?}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn the_poison_transition_system_is_checked_over_a_bounded_grid_at_64_bits() -> Result<(), String>
+    {
+        let model = Model {
+            bits: IMPL_BITS,
+            variant: Variant::IMPLEMENTATION,
+        };
+        let pools: Vec<u128> = (0..=63).collect();
+        let stats = check_transition_system(&model, &pools, &Bounds::small())?;
+        eprintln!("poison model, 64-bit grid: {stats:?}");
+        assert!(
+            stats.arithmetic > 100_000,
+            "the 64-bit grid enumeration is unexpectedly small: {stats:?}"
+        );
+        assert!(
+            stats.states > 100,
+            "the reachable state graph is unexpectedly small"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn each_mutation_of_the_transition_system_is_caught() -> Result<(), String> {
+        let small8: Vec<u128> = (0..=255).collect();
+        let small64: Vec<u128> = (0..=63).collect();
+        let cases: Vec<(&str, u32, Vec<u128>, Variant)> = vec![
+            (
+                "shift-down-by-one",
+                IMPL_BITS,
+                small64.clone(),
+                Variant {
+                    shift_delta: -1,
+                    ..Variant::IMPLEMENTATION
+                },
+            ),
+            (
+                "shift-up-by-one",
+                REDUCED_BITS,
+                small8.clone(),
+                Variant {
+                    shift_delta: 1,
+                    ..Variant::IMPLEMENTATION
+                },
+            ),
+            (
+                "field-saturating-count",
+                REDUCED_BITS,
+                small8.clone(),
+                Variant {
+                    saturate_field: true,
+                    ..Variant::IMPLEMENTATION
+                },
+            ),
+            (
+                "growth-while-poisoned",
+                REDUCED_BITS,
+                small8.clone(),
+                Variant {
+                    grow_while_poisoned: true,
+                    ..Variant::IMPLEMENTATION
+                },
+            ),
+            (
+                "end-pops-a-mark-while-poisoned",
+                REDUCED_BITS,
+                small8.clone(),
+                Variant {
+                    end_pops_mark: true,
+                    ..Variant::IMPLEMENTATION
+                },
+            ),
+            (
+                "get-ignores-the-poison",
+                REDUCED_BITS,
+                small8,
+                Variant {
+                    get_ignores_poison: true,
+                    ..Variant::IMPLEMENTATION
+                },
+            ),
+        ];
+        for (name, bits, pools, variant) in cases {
+            let model = Model { bits, variant };
+            let result = check_transition_system(&model, &pools, &Bounds::small());
+            if result.is_ok() {
+                return Err(format!("mutation {name} was not caught"));
+            }
+            if let Err(reason) = result {
+                eprintln!("mutation {name}: caught: {reason}");
+            }
+        }
+        Ok(())
+    }
+}

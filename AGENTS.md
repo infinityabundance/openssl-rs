@@ -922,7 +922,9 @@ dispatch, not after it fails. Two artifacts, both in the repository:
 * `docs/CHECKPOINT.json` — machine-readable state, so a fresh agent resumes
   without interpreting prose. Required fields: `source_commit`,
   `candidate_digest`, `active_obligation`, `completed_claims`,
-  `blocked_claims`, `invalidated_evidence`, and `next_task` with `inputs`,
+  `blocked_claims`, `evidence_applicability` (formerly `invalidated_evidence`;
+  evidence bound to an earlier candidate is historically valid for that
+  candidate, not invalid), and `next_task` with `inputs`,
   `acceptance_criteria`, `context_budget` and `memory_cap`.
 
 The repository is the durable state of the engineering process; agent context
