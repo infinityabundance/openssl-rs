@@ -78,7 +78,8 @@
       "per_site_status_record": "evidence/frc/FRC-ITEM-STATUS.json",
       "non_kernel_inventory": "evidence/frc5/NON-KERNEL-INVENTORY-libssl-adc238f3.json (11,956 sites; 4 groups BLOCKED_TECHNICAL, narrowed from BLOCKED_NO_FRC_COVERAGE; 0 DISCHARGED)",
       "asn1_item_dispatch": "11 sites reclassified from ASN1_ITEM.funcs to ASN1_TEMPLATE.item (ASN1_ITEM_EXP); 11/11 EXTERNAL_ABI_CONTRACT_SATISFIED, no defect, no source change; court evidence/frc5/tools/asn1_item_court.c; see NON-KERNEL-INVENTORY 7.2",
-      "non_kernel_base_type_correction": "the non-kernel interface names were caller-prefix guesses; re-issued from base-type witnesses: allocator seam 1,176 (named global FREE_FN/MALLOC_FN), the other 129 field dispatches UNIDENTIFIED (no symbol-backed base). See evidence/frc5/INTERFACE-BASE-TYPE-CORRECTION.md and NON-KERNEL-CALL-SITES-libssl-adc238f3.basetype.json"
+      "non_kernel_base_type_correction": "the non-kernel interface names were caller-prefix guesses; re-issued from base-type witnesses: allocator seam 1,176 (named global FREE_FN/MALLOC_FN), the other 129 field dispatches UNIDENTIFIED (no symbol-backed base). See evidence/frc5/INTERFACE-BASE-TYPE-CORRECTION.md and NON-KERNEL-CALL-SITES-libssl-adc238f3.basetype.json",
+            "non_kernel_partition": "exclusive per-site partition, both axes total 11,956: original 5-class = loader 8,811 + compiler 685 + application 1,200 + interface-dispatch 105 + unresolved 1,155; basetype 4-class folds interface into application (1,200+105=1,305) = 8,811+685+1,305+1,155. The reviewed 9,811 is a transposition of the measured 8,811; there is no overlap and no missing site. Checker evidence/frc5/check_partition_libssl_adc238f3.py; see NON-KERNEL-INVENTORY-libssl-adc238f3.md section 3.1"
     },
     "candidate_bound": true,
     "hidden_obligations": 0,
@@ -740,6 +741,32 @@
     "read_only": false,
     "context_budget": "one dispatch; read the FRC-5 adjudication plus the FRC-1/2/4 receipts; do not dump call-site JSON",
     "memory_cap": "cap = min(4g, available-8g), floor 2g; heavy commands in the court only"
+  },
+  "bridge_soundness": {
+    "written": "2026-12-01",
+    "subject": "src/runtime/dso_shared.rs foreign_symbol / LazySymbol; src/context/mod.rs ctx_lock and default-libctx routing",
+    "receipt": "evidence/safe-compatible/BRIDGE-SOUNDNESS.md",
+    "probes": "evidence/safe-compatible/tools/bridge_layout_probe.c, bridge_alloc_probe.c, bridge_interpose_shim.c, run_bridge_probes.sh",
+    "measured_output": "evidence/safe-compatible/tools/bridge-probe-output.txt",
+    "memory_gate": "available_gib=11; cap_gib=3; floor_met=true",
+    "verdicts": {
+      "symbol_interposition": "NOT_ESTABLISHED",
+      "different_library_versions": "ESTABLISHED_SCOPED",
+      "dynamic_loading": "NOT_ESTABLISHED",
+      "custom_allocators": "ESTABLISHED_SCOPED",
+      "reentrant_initialisation": "ESTABLISHED_SCOPED",
+      "concurrent_cleanup": "ESTABLISHED_SCOPED"
+    },
+    "deciding_measurement": "default-context comp_methods offset = 144 (candidate) vs 304 (authority), so full layouts differ but lock is offset 0 in both; forwarding CRYPTO_malloc shim gave calls=1 frees=1 recursed=0 in both DSOs (no recursion observed)",
+    "newly_introduced": [
+      "resolved-symbol provenance is not checked; object-returning getters can admit a layout-incompatible owner under interposition",
+      "no runtime build-id/SONAME/layout-skew detection; the offset-0 lock invariant is a build premise",
+      "cached function/object pointers have no lifetime across dlclose (candidate has no DF_1_NODELETE)",
+      "interposition recursion not observed but not guaranteed (depends on how `local` is materialised)",
+      "concurrent OPENSSL_cleanup race NOT_RUN"
+    ],
+    "hidden": 0,
+    "defect_confirmed": false
   },
   "next_task": {
     "title": "FRC-1 SOS (item 1.16) \u2014 decompose the SOS multiply proof, or decompose the cios4 oracle so 1.17 can be re-run",

@@ -38,15 +38,48 @@ classified by the mechanism that writes its target:
 
 ## 3. Sites per group
 
-| group | total | compiler | loader | application | interface | unresolved |
-|---|---:|---:|---:|---:|---:|---:|
-| `TLS-HANDSHAKE` | 3686 | 334 | 2407 | 486 | 1 | 458 |
-| `TLS-RECORD` | 2535 | 65 | 1944 | 238 | 100 | 188 |
-| `CERT-CHAIN-VERIFY` | 4532 | 240 | 3576 | 316 | 0 | 400 |
-| `X509-PARSE` | 1203 | 46 | 884 | 160 | 4 | 109 |
+### 3.1 Exclusive partition (machine-checked, 2026-12-01)
 
-Total: **11956** indirect sites
-(8811 loader-relocation, 685 compiler-materialised, 1200 application-callback, 105 library interface dispatch, 1155 unresolved).
+Each site carries exactly one `class` (the JSON record has a single string
+field), so the five classes are an **exclusive partition**. The rows below are
+the per-group sums of the per-site records; every row sums to its site total.
+
+| group | total | loader | compiler | application | interface | unresolved |
+|---|---:|---:|---:|---:|---:|---:|
+| `TLS-HANDSHAKE` | 3,686 | 2,407 | 334 | 486 | 1 | 458 |
+| `TLS-RECORD` | 2,535 | 1,944 | 65 | 238 | 100 | 188 |
+| `CERT-CHAIN-VERIFY` | 4,532 | 3,576 | 240 | 316 | 0 | 400 |
+| `X509-PARSE` | 1,203 | 884 | 46 | 160 | 4 | 109 |
+| **GRAND** | **11,956** | **8,811** | **685** | **1,200** | **105** | **1,155** |
+
+Total: **11,956** indirect sites
+(8,811 loader-relocation, 685 compiler-materialised, 1,200
+application-callback, 105 library interface dispatch, 1,155 unresolved).
+
+**Reconciliation (2026-12-01).** A review reported that the classification
+counts did not sum to 11,956, using **9,811** loader relocations. That figure is
+a transposition of the measured **8,811**; it does not occur in this inventory or
+in the machine record. The review's 12,851 (four classes) and 12,956 (adding the
+105 `interface-dispatch` sites) are each exactly **1,000** too high, and that
+1,000 is the whole of the error: `9,811 − 8,811 = 1,000`. There is no overlap and
+no missing site. The 105 `interface-dispatch` sites are disjoint from the 1,200
+`application-callback` sites, so counting both is valid (they sum to 1,305); the
+defect is solely the loader figure.
+
+Two exclusive partitions therefore exist, and each totals 11,956:
+
+| record | loader | compiler | application | interface | unresolved | total |
+|---|---:|---:|---:|---:|---:|---:|
+| this record (5 classes) | 8,811 | 685 | 1,200 | 105 | 1,155 | 11,956 |
+| `…basetype.json` (4 classes) | 8,811 | 685 | 1,305 | — | 1,155 | 11,956 |
+
+The corrected record folds the 105 `interface-dispatch` sites into
+`application-callback` (they are not excludable after the base-type correction;
+see `INTERFACE-BASE-TYPE-CORRECTION.md`), so 1,200 + 105 = 1,305. Neither
+partition is a re-count of the other: they are two classifications of the same
+11,956 sites, and the base-type record is the superseding one for the *interface*
+question only. `check_partition_libssl_adc238f3.py` recomputes both from the
+per-site JSON and fails if any row or grand total differs.
 
 Exact per-site records (address, caller, instruction, class, target,
 interface) are in the machine inventory.
