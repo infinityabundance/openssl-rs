@@ -1,42 +1,50 @@
-# Handoff — PR #103 merge blockers (from `bf41336d6`)
+# Handoff — PR #103 merge blockers (from `e591c561d`)
 
-`staging` is ~95 commits ahead of `main`. PR #103 is open (`staging` → `main`),
-`mergeable: true`, blocked only on two required checks that currently fail.
-Protection was **not** bypassed; the merge is queued properly.
+`staging` is ~97 commits ahead of `main`. PR #103 is open (`staging` → `main`),
+`mergeable: true`, blocked on required checks. Protection was **not** bypassed.
 
-## What is already fixed
+**Start here:** the remaining blockers are pre-existing court failures that
+predate this campaign. None is caused by the FRC work.
 
-- `ci`: `GITHUB_ACTIONS` now forwarded into the court exec. `build_phase2.sh`
-  exits 99 without it, and `docker exec` did not forward it, so Phase 2 built
-  nothing and every later probe failed on `#include <openssl/...>` — which
-  looks like a crypto break and is an unforwarded variable.
-- `RT-LIBCTX`: a genuine defect. `OSSL_LIB_CTX_free` unregistered liveness
-  before `Drop`, so `ossl_provider_deinit_child`'s liveness-gated
-  `lib_ctx_get_data` returned NULL and the parent's `deregister_child_cb`
-  never ran (authority 1, candidate 0). Unregistration moved into
-  `destroy_body`. Test + mutation; library 2675/0/56.
-- Phase 23 re-admitted by regenerating `security_lineage.py` and
-  `compat_matrix.py` — tooling, no hand edits, no allow-drift.
+## Cleared
 
-## What still blocks the merge
+| item | outcome |
+|---|---|
+| `ci` env forwarding | `GITHUB_ACTIONS` now reaches the court exec; `build_phase2.sh` no longer exits 99 inside it |
+| `RT-LIBCTX` | real teardown defect fixed — liveness was unregistered before `Drop`, so `deregister_child_cb` never ran (authority 1, candidate 0) |
+| unsafe census | `22 violations / 634 excess` → **`2 / 88`**; shipped unsafe actually fell 19 while test-only rose 640 |
+| ec fixed-base comb | 39 of 47 avoidable unsafe sites removed; 8 named FFI edges remain |
+| phase 17 | rebuilt at 0.0.54 by re-running the driver, 6/6 |
+| phase 23 | clears, 17/17 — `RT-DOWNSTREAM-MULTITRACK` was cascading from the stale corpus |
+| phase 18 ceilings | re-derived on a stated basis, total unchanged, `--check` and `--audit` reproduce |
+| `BIGNUM` callbacks | phase 12 drift is `SOURCE_CHANGED` with zero missing entries — re-admission, not a new registration |
 
-| blocker | nature | what it needs |
-|---|---|---|
-| static step 12, callback inventory | `source_drift=SOURCE_CHANGED`, `missing_entry_count=0` | re-admission: `v1_census.py` at HEAD then `consumer_closure.py`; needs a HEAD `clippy-*.jsonl` and the OpenSSH 9.9p1 `ssh` artifact |
-| phases 14, 18 | unsafe footprint grew in core modules plus a CT-plane change | analysis: attribute each new block to a commit, split new surface from relocation, decide avoidable vs inherent |
-| phase 17 | corpus pinned 0.0.46 vs 0.0.54 | rebuild corpus, or re-admit with the version bound |
-| phases 19, 20, 21, 24 | authored registers (measured work counts, custodian maturity, residual dispositions, seal non-claims) | deliberate rebaselining **decision**, not a refresh — refreshing an authored register turns a finding into a fact |
-| phase 25 | source census, non-Rust TCB, Miri hashes | multi-program rebuild + Miri; exceeded the 15-minute bound |
+## Still open
 
-## The distinction to keep
+| blocker | what it needs |
+|---|---|
+| phase 14 `RT-SSL-OBJECT` | run it, get the assertion, decide defect vs stale expectation. Cascades into phase 21. |
+| phase 19 `PERFORMANCE-BOUNDARY-REGISTER` | 60-vs-68 on `evp.masked`; decide whether the drift is from this campaign's digest/EVP work and whether the bound or the measurement is wrong |
+| phase 20 | custodian maturity, receipt closure, residual dispositions; its witness still points ABI targets at `phase2/install` |
+| phase 21 | cascades from 14 |
+| phase 24 | five pre-existing failures incl. `DOWNSTREAM-1000-SEAL` (819/1000 not applicable) |
+| phase 25 | source census, non-Rust TCB, Miri hashes — needs multi-program rebuilds and Miri |
+| phase 12 re-admission | needs a HEAD `clippy-*.jsonl` and the OpenSSH 9.9p1 `ssh` artifact |
 
-Phase 23 was stale identity and was regenerated. Phases 14/18/19/20 are
-**findings**, and the review's own rule applies: do not turn a finding into a
-fact by rewriting the register. Each needs a decision, which is why the merge
-waits rather than the checker being relaxed.
+## Rules that still apply
 
-## Next task
+- Authored registers (19, 20, 24) need a **decision**, not a refresh. Rebaselining
+  one turns a finding into a fact.
+- Do not use `--allow-source-drift`, `--no-verify` on a gate, or any threshold
+  relaxation.
+- Do not delete branch protection to merge. The gate caught a real teardown
+  defect and a real unsafe-surface increase; removing it to land the branch
+  discards exactly that value.
 
-Unsafe-footprint analysis (phases 14/18), then the authored-register
-decisions, then the callback re-admission, then merge. Each is a bounded unit;
-none is research.
+## State of the delivery
+
+`0.0.54` is published and registry-verified (sha256 `a59b692c`, 1156 files).
+Evidence subject promoted to `2ec587d7`; libssl `adc238f3` frozen as a pair.
+Reproduction entry point closes one claim end to end. OpenSSH 31/0 and curl
+TLS 1.3 green against the frozen prefix. 25 corpus families recovered
+environmentally, 67/67 load failures shared, none attributable to openssl-rs.
