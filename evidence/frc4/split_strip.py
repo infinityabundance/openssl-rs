@@ -35,9 +35,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-UNSTRIPPED_NAME = "libcrypto.so.3.unstripped"
-DEBUG_NAME = "libcrypto.so.3.debug"
-STRIPPED_NAME = "libcrypto.so.3.stripped"
+DEFAULT_REPORT = "split-report.json"
 
 
 def run(*argv: str) -> str:
@@ -101,15 +99,25 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="split and verify a DSO's debug information")
     parser.add_argument("input", type=Path)
     parser.add_argument("--out-dir", type=Path, required=True)
+    parser.add_argument("--report", type=Path, default=None,
+                        help=f"JSON report path (default: OUT_DIR/{DEFAULT_REPORT})")
     args = parser.parse_args(argv)
 
     source = args.input.resolve()
     out = args.out_dir.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    unstripped = out / UNSTRIPPED_NAME
-    debug = out / DEBUG_NAME
-    stripped = out / STRIPPED_NAME
-    if source.name != UNSTRIPPED_NAME:
+    # The file names are derived from the input DSO so one tool can split either
+    # member of the distribution pair (libcrypto.so.3 / libssl.so.3). The
+    # canonical libcrypto invocation keeps the historical names used by the
+    # frc3/frc4 records.
+    base = source.name
+    if base.endswith(".unstripped"):
+        base = base[: -len(".unstripped")]
+    unstripped = out / f"{base}.unstripped"
+    debug = out / f"{base}.debug"
+    stripped = out / f"{base}.stripped"
+    report_path = args.report.resolve() if args.report else out / DEFAULT_REPORT
+    if source != unstripped:
         subprocess.run(["cp", "-p", str(source), str(unstripped)], check=True)
 
     run("objcopy", "--only-keep-debug", str(unstripped), str(debug))
@@ -184,7 +192,8 @@ def main(argv: list[str]) -> int:
         "verdict": "VERIFIED" if not failures else "FAILED",
         "failures": failures,
     }
-    (out / "split-report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
     print(f"unstripped sha256 {whole['unstripped']['sha256']}  {whole['unstripped']['size']} bytes")
     print(f"debug      sha256 {whole['debug']['sha256']}  {whole['debug']['size']} bytes")

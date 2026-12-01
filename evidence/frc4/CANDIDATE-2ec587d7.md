@@ -10,8 +10,8 @@ source commit:    d6b0c395cc348a3d1f9cc9a8cc252d04825d78ac
 source tree:      f6cf959b7db1307ed4af89086adff6ff6bcba14a
 source root:      24857a21b5e47d75a0ad315d6c40466a49a1f143a190dd2f9b1ac1c7a1bb8430 (923 inputs)
 cargo-index root: 9126251117836e0be4b26e48e6c292a16583ade7db85add03136b972608f1977 (31 inputs)
-packaging root:   abd87c970649ecf47122419cd0bcdcc36d8e4ba1e43b192369b177b189946e1a (15 inputs)
-manifest root:    7e9228d29a2755130df6f619ae76a8e42e38372055123bace8e4a35ed161462f
+packaging root:   5c82e8e675db9e2fdc113ae7057f74360cb36fc72b963a8aa7547d0dde4fb958 (17 inputs)
+manifest root:    acd466ca06b9ab7c78f334083feaa22b32fd66ceb73ceaea9aa352a975989d7e
 build-id:         9ec9249d7f40ba2a7e6491cc8489e16964759aa0
 split:            VERIFIED
 reproduction:     IDENTICAL (slot REPRODUCTION-2ec587d7.json)
@@ -21,7 +21,27 @@ reproduction:     IDENTICAL (slot REPRODUCTION-2ec587d7.json)
 
 - commit `d6b0c395cc348a3d1f9cc9a8cc252d04825d78ac`
 - tree `f6cf959b7db1307ed4af89086adff6ff6bcba14a`
-- working tree clean at build: `True`
+- working tree clean at build: `False`
+- `git status --porcelain` at build:
+
+```
+M evidence/frc4/split_strip.py
+ M forensics/repro/PACKAGING-INPUTS.json
+ M forensics/tools/frc_candidate_receipt.py
+ M forensics/tools/frc_canonical_build.sh
+ M forensics/tools/phase2_shell.py
+?? evidence/frc4/CANDIDATE-2ec587d7.json
+?? evidence/frc4/CANDIDATE-2ec587d7.md
+?? evidence/frc4/MEASUREMENTS-2ec587d7.json
+?? evidence/frc4/PROMOTION-ADJUDICATION-2ec587d7.md
+?? evidence/frc4/REPRODUCTION-2ec587d7-NOTE.md
+?? evidence/frc4/REPRODUCTION-2ec587d7-libssl.json
+?? evidence/frc4/REPRODUCTION-2ec587d7.json
+?? evidence/frc4/RESOURCES-2ec587d7.json
+?? evidence/frc4/SEAM-SCAN-2ec587d7.json
+?? evidence/frc4/branch-audit-2ec587d7/
+?? evidence/frc4/l7-2ec587d7/
+```
 
 ## 2. The three input families
 
@@ -31,15 +51,15 @@ Derived by `build_identity.py` (source: cargo dep-info and build-script outputs;
 |---|---|---:|---|
 | `source` | `24857a21b5e47d75a0ad315d6c40466a49a1f143a190dd2f9b1ac1c7a1bb8430` | 923 | `—` |
 | `cargo-index` | `9126251117836e0be4b26e48e6c292a16583ade7db85add03136b972608f1977` | 31 | `ce44d55b313b5fd7ddde862837654d16f1616f4df13eb201f99d11b30f51d4fe` |
-| `packaging` | `abd87c970649ecf47122419cd0bcdcc36d8e4ba1e43b192369b177b189946e1a` | 15 | `—` |
+| `packaging` | `5c82e8e675db9e2fdc113ae7057f74360cb36fc72b963a8aa7547d0dde4fb958` | 17 | `—` |
 
-Manifest root (all three families): `7e9228d29a2755130df6f619ae76a8e42e38372055123bace8e4a35ed161462f`.
+Manifest root (all three families): `acd466ca06b9ab7c78f334083feaa22b32fd66ceb73ceaea9aa352a975989d7e`.
 
 ## 3. Toolchain and configuration
 
 - profile `release`, debug `2`, incremental `false (cargo release default; CARGO_INCREMENTAL unset)`, overflow-checks `True`, panic `unwind (crate default)`
 - features `[]`, dependencies `[]`, offline `True`
-- remap `['/work=/build/src', '/work/court/frc4/u1d6b0-target=/build/target', '/work/court/frc4/u1d6b0/shell=/build/src']`
+- remap `['/work/court/frc4/pair-src=/build/src', '/work/court/frc4/pair-src/court/frc4/pair-a-target=/build/target', '/work/court/frc4/pair-src/court/frc4/pair-a/shell=/build/src']`
 - `SOURCE_DATE_EPOCH=1609459200`, `CARGO_BUILD_JOBS=4`
 
 | tool | version |
@@ -51,31 +71,40 @@ Manifest root (all three families): `7e9228d29a2755130df6f619ae76a8e42e383720551
 
 | wrapper | sha256 | content |
 |---|---|---|
-| `cc` | `8c026076786dd0b3be4f3e515f02226e0cba3178b10ee4f3f5f7c565d0812ee5` | `#!/bin/sh
-exec cc -ffile-prefix-map=/work=/build/src "$@"` |
+| `cc` | `be001b3e001484f3c1e0a8cbaf2f2f0421417c46b514a3a79844daa6a8ccc581` | `#!/bin/sh
+exec cc -ffile-prefix-map=/work/court/frc4/pair-src=/build/src "$@"` |
 | `ar` | `8700355bb8af3732c93659e859f8c70de30d745bbfbcbb3e8fe619fdaca0d14c` | `#!/bin/sh
 op=$1; shift; exec ar "${op}D" "$@"` |
 
 | packaging tool | sha256 |
 |---|---|
-| `phase2_shell` | `151d703f30c9d4437258680a5dfc2bf67a2bd360dc84a61a76e9159c30b80ed7` |
+| `phase2_shell` | `25678eee6cc2ba2e04ccd460511d309df34a2e3ce38710e7534c45ded54830d8` |
 | `implemented_surface` | `f5df950e8f08b14777ef427e5ee5cca07e54880fd0599d17c9adb15e2d87401a` |
-| `split_strip` | `f9a381fa2d48bc6cb08a7118bc3d45a5362a9ae98d16d680c60b3d69f61aed58` |
+| `split_strip` | `e9443c872c0f290b3d5c56205468e1141a196c06709bf578673e64ebfaded6d9` |
 | `build_identity` | `a053375ef076e41f1fb94af2579ec680fec67ef026bed280c4ff3590f41df07b` |
 | version script | `75fb6eff05e5cf7677f46f03fb8ed6e7bbaa24a96f1e20702f74c524e1b51275` |
-| implemented-surface used for the link | `71f6c554c0e0dd400ab288ff4f612c4dcc8fcf70cf306d4b1d82abaef39a44f0` |
+| implemented-surface used for the link | `f6c2592c0eb39b56dbe8f1481f78e2e3638f122c432c2b7779c4ff9a7f7fc96d` |
 
 ## 4. Artifacts (digests read from the bytes on disk)
 
 | role | path | sha256 | size |
 |---|---|---|---:|
-| archive | `court/frc4/u1d6b0-target/release/libopenssl_rs.a` | `eea3c464ddb1ae543c7433ded81e1241f01d515de7f0a0910afd4843a4143d70` | 170,890,794 B |
-| rlib | `court/frc4/u1d6b0-target/release/libopenssl_rs.rlib` | `8c4251c8dd8e5a243bc6727017f96fee8c6b61eaa45b0bb373d6bd13b750a39f` | 183,876,578 B |
-| unstripped_dso | `court/frc4/u1d6b0/candidate/libcrypto.so.3.unstripped` | `4af90245311f17a3206d80cb8d8baaf017e592ed327117c6e68880502945c0c6` | 73,255,816 B |
-| detached_dwarf | `court/frc4/u1d6b0/candidate/libcrypto.so.3.debug` | `b3e3a28ec0071b9d4423b165858d70b1cf245f56601e81732f12855ca6b5f77a` | 63,813,304 B |
-| stripped_dso | `court/frc4/u1d6b0/candidate/libcrypto.so.3.stripped` | `2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb` | 12,421,144 B |
+| archive | `court/frc4/pair-a-target/release/libopenssl_rs.a` | `eea3c464ddb1ae543c7433ded81e1241f01d515de7f0a0910afd4843a4143d70` | 170,890,794 B |
+| rlib | `court/frc4/pair-a-target/release/libopenssl_rs.rlib` | `8c4251c8dd8e5a243bc6727017f96fee8c6b61eaa45b0bb373d6bd13b750a39f` | 183,876,578 B |
+| unstripped_dso | `court/frc4/pair-a/candidate/libcrypto.so.3.unstripped` | `4af90245311f17a3206d80cb8d8baaf017e592ed327117c6e68880502945c0c6` | 73,255,816 B |
+| detached_dwarf | `court/frc4/pair-a/candidate/libcrypto.so.3.debug` | `b3e3a28ec0071b9d4423b165858d70b1cf245f56601e81732f12855ca6b5f77a` | 63,813,304 B |
+| stripped_dso | `court/frc4/pair-a/candidate/libcrypto.so.3.stripped` | `2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb` | 12,421,144 B |
+| libssl_unstripped_dso | `court/frc4/pair-a/candidate/libssl.so.3.unstripped` | `1b0b05c9608ee75b57ea2ba932ef066a88968e1f1fd36f71ab925f46211aebf3` | 72,968,888 B |
+| libssl_detached_dwarf | `court/frc4/pair-a/candidate/libssl.so.3.debug` | `f0ca1e62abe483368130140352990bde5a13dc43dd6f63ecf0a5ce6c3dab44bb` | 63,813,112 B |
+| libssl_stripped_dso | `court/frc4/pair-a/candidate/libssl.so.3.stripped` | `adc238f399dae2c191f40f87c1fb6e88b564166ca2220a0c4233cacf873028ac` | 12,134,216 B |
 
 GNU build-id `9ec9249d7f40ba2a7e6491cc8489e16964759aa0` is identical in the unstripped, detached-DWARF and stripped forms.
+
+### The distribution pair
+
+`libcrypto.so.3` (`2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb`) and `libssl.so.3` (`adc238f399dae2c191f40f87c1fb6e88b564166ca2220a0c4233cacf873028ac`) are produced by this one canonical build, from one source tree and one static archive. A consumer claim that names either digest must name both.
+
+libssl build-id `9d99245edb5d200b3e9224b4dc03a04e677bc673`; split `VERIFIED`; non-debug sections removed `[]`.
 
 ## 5. Executable sections
 
@@ -93,7 +122,7 @@ Removed sections (exactly the debug set): `['.debug_abbrev', '.debug_aranges', '
 
 - slot: `REPRODUCTION-2ec587d7.json`
 - status: `IDENTICAL`
-- second_build_out: `/work/court/frc4/u1d6b0c/candidate`
+- second_build_out: `/work/court/frc4/pair-src/court/frc4/pair-b/candidate`
 - digests_match: `True`
 - checks: `10`
 - mismatches: `[]`
@@ -113,5 +142,5 @@ Predecessor receipts present at emission (retained; this receipt does not replac
 
 ## 8. Retention
 
-Content-addressed copies of this candidate are retained on the build host outside the package, following `evidence/frc3/dso/RETENTION.md`. The tracked shipped DSO `artifacts/phase2/install/lib/libcrypto.so.3` is not overwritten by this batch; replacing it is a deliberate promotion that updates every script naming it.
+Content-addressed copies of this candidate pair are retained on the build host outside the package, following `evidence/frc3/dso/RETENTION.md`. `libcrypto.so.3` and `libssl.so.3` are one pair: retaining or citing one without the other is not a candidate identity. The tracked shipped DSOs `artifacts/phase2/install/lib/{libcrypto,libssl}.so.3` are not overwritten by this batch; replacing them is a deliberate promotion that updates every script naming them.
 

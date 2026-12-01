@@ -1,0 +1,40 @@
+curl_exit=0
+== ldd ==
+	libssl.so.3 => /work/court/frc4/pair-install/lib/libssl.so.3 (0x00007f9d23c00000)
+	libcrypto.so.3 => /work/court/frc4/pair-install/lib/libcrypto.so.3 (0x00007f9d23200000)
+== DT_NEEDED (libssl) ==
+libcrypto.so.3
+libgcc_s.so.1
+libc.so.6
+ld-linux-x86-64.so.2
+== libssl dynamic symbol table ==
+local defined EVP_*: 0
+undefined EVP_*: 0
+local defined SSL_*: 557
+== LD_DEBUG bindings: libssl -> libcrypto ==
+5
+== LD_DEBUG bindings: curl -> libcrypto ==
+62
+== LD_DEBUG bindings: curl -> libssl ==
+33
+== libssl->libcrypto binding symbols ==
+== EVP_/BN_/EC_ bindings from libssl to libcrypto (must be 0) ==
+0
+== libssl local (static) symbol table ==
+defined EVP_* (all bindings): 920
+defined BN_* (all bindings): 203
+defined EC_* (all bindings): 151
+defined EVP_* exported dynamically: 0
+undefined EVP_* dynamically: 0
+== the 5 libssl->libcrypto bindings ==
+    179630:	binding file /work/court/frc4/pair-install/lib/libssl.so.3 [0] to /work/court/frc4/pair-install/lib/libcrypto.so.3 [0]: normal symbol `ERR_get_state'
+    179630:	binding file /work/court/frc4/pair-install/lib/libssl.so.3 [0] to /work/court/frc4/pair-install/lib/libcrypto.so.3 [0]: normal symbol `OPENSSL_init_crypto'
+    179630:	binding file /work/court/frc4/pair-install/lib/libssl.so.3 [0] to /work/court/frc4/pair-install/lib/libcrypto.so.3 [0]: normal symbol `CRYPTO_malloc'
+    179630:	binding file /work/court/frc4/pair-install/lib/libssl.so.3 [0] to /work/court/frc4/pair-install/lib/libcrypto.so.3 [0]: normal symbol `CRYPTO_free'
+    179630:	binding file /work/court/frc4/pair-install/lib/libssl.so.3 [0] to /work/court/frc4/pair-install/lib/libcrypto.so.3 [0]: normal symbol `conf_ssl_name_find'
+== sample curl->libcrypto bindings ==
+    179630:	binding file /court/curl-pair/curl-8.22.0/src/curl [0] to /work/court/frc4/pair-install/lib/libcrypto.so.3 [0]: normal symbol `X509_INFO_free' [OPENSSL_3.0.0]
+    179630:	binding file /court/curl-pair/curl-8.22.0/src/curl [0] to /work/court/frc4/pair-install/lib/libcrypto.so.3 [0]: normal symbol `X509_free' [OPENSSL_3.0.0]
+    179630:	binding file /court/curl-pair/curl-8.22.0/src/curl [0] to /work/court/frc4/pair-install/lib/libcrypto.so.3 [0]: normal symbol `OpenSSL_version' [OPENSSL_3.0.0]
+    179630:	binding file /court/curl-pair/curl-8.22.0/src/curl [0] to /work/court/frc4/pair-install/lib/libcrypto.so.3 [0]: normal symbol `RAND_status' [OPENSSL_3.0.0]
+    179630:	binding file /court/curl-pair/curl-8.22.0/src/curl [0] to /work/court/frc4/pair-install/lib/libcrypto.so.3 [0]: normal symbol `BIO_meth_new' [OPENSSL_3.0.0]

@@ -1,9 +1,47 @@
 # FRC-3 DSO evidence — retention and rebuild
 
-This directory is self-contained for the deployment subject. The measurement
-was taken against a stripped shared object; the same bytes are committed here as
-a **regular file**, so a fresh clone can re-hash the subject without the
-build-host retention directory.
+This directory is self-contained for the libcrypto member of the deployment
+subject. The measurement was taken against a stripped shared object; the same
+bytes are committed here as a **regular file**, so a fresh clone can re-hash the
+subject without the build-host retention directory.
+
+The deployment subject is the **pair**: `evidence/frc3/dso/lib/libcrypto.so.3`
+(committed here) and its canonical `libssl.so.3` partner, whose bytes are
+retained by digest below.
+
+## The distribution pair (2026-12-01)
+
+`libcrypto.so.3` and `libssl.so.3` are **one candidate**. The canonical build
+(`forensics/tools/frc_canonical_build.sh`) links both from the same source tree
+and the same static archive, splits and strips both, and emits both digests into
+`evidence/frc4/CANDIDATE-2ec587d7.json` (`pair.libcrypto` / `pair.libssl`). A
+consumer claim that names either digest must name both.
+
+| role | sha256 | size | build-id |
+|---|---|---|---|
+| libcrypto stripped (committed at the link path) | `2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb` | 12,421,144 B | `9ec9249d7f40ba2a7e6491cc8489e16964759aa0` |
+| libssl stripped (deployment form) | `adc238f399dae2c191f40f87c1fb6e88b564166ca2220a0c4233cacf873028ac` | 12,134,216 B | `9d99245edb5d200b3e9224b4dc03a04e677bc673` |
+| libssl unstripped | `1b0b05c9608ee75b57ea2ba932ef066a88968e1f1fd36f71ab925f46211aebf3` | 72,968,888 B | `9d99245edb5d200b3e9224b4dc03a04e677bc673` |
+| libssl detached DWARF | `f0ca1e62abe483368130140352990bde5a13dc43dd6f63ecf0a5ce6c3dab44bb` | 63,813,112 B | `9d99245edb5d200b3e9224b4dc03a04e677bc673` |
+
+The two builds of the pair were byte-identical: libcrypto reproduction is
+`IDENTICAL` on 10 checks and libssl on 5 (`evidence/frc4/REPRODUCTION-2ec587d7.json`,
+`evidence/frc4/REPRODUCTION-2ec587d7-libssl.json`). The libcrypto artefacts match
+the historical `2ec587d7` / `4af90245…` / `b3e3a28e…` / `eea3c464…` digests
+exactly; the libssl unstripped form matches the earlier derived relink
+`1b0b05c9` exactly.
+
+The stripped libssl deployment bytes are retained outside the package at
+`court/frc4/pair-a/candidate/libssl.so.3.stripped`, with its unstripped and
+DWARF companions in the same directory and the second build under
+`court/frc4/pair-b/`. They are gitignored like the other retained forms and are
+citable by the digests above plus the canonical build recipe.
+
+Why the pair matters: `libssl.so.3` is whole-archive linked, so it carries its
+own copy of the crate's handshake primitives (`EVP_*`, `BN_*`, `EC_*`). A curl
+handshake executes that copy, not the libcrypto DSO. Freezing libcrypto alone
+froze the provider, not the handshake path; both digests are required to identify
+the code a TLS consumer runs.
 
 ## Committed
 
@@ -14,7 +52,10 @@ build-host retention directory.
 
 The canonical file is mode `0755` and is the link-time name the harnesses need
 (`DT_NEEDED` is the soname `libcrypto.so.3`); the harnesses load it through
-`LD_LIBRARY_PATH=evidence/frc3/dso/lib`. The retained file is the historical
+`LD_LIBRARY_PATH=evidence/frc3/dso/lib`. The committed bytes are the libcrypto
+member of the pair; the paired libssl deployment bytes are recorded in “The
+distribution pair” above and retained by digest, not committed. The retained
+file is the historical
 subject of the earlier ctgrind/KEYCLASS/allocation measurements; it lives in the
 clearly named `retained/` directory (with its own `SHA256`) and **must not be
 deleted**, so every historical record that names `606b63c3` stays re-verifiable.
@@ -78,11 +119,16 @@ retention directory exists.
 
 ## Candidate retention policy (updated 2026-11-30)
 
-**Exactly one canonical candidate DSO is committed at the link path:**
+**Exactly one canonical candidate pair is the deployment subject:**
 `evidence/frc3/dso/lib/libcrypto.so.3`, sha256
 `2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb`, 12,421,144 B
-(12 MB). It is the deployment subject to which the newly generated subject
-records are bound and the file the frc3 scripts reference.
+(12 MB), together with its paired `libssl.so.3`,
+`adc238f399dae2c191f40f87c1fb6e88b564166ca2220a0c4233cacf873028ac`, 12,134,216 B.
+The libcrypto bytes are committed at the link path; the libssl deployment bytes
+are retained by digest at `court/frc4/pair-a/candidate/libssl.so.3.stripped` and
+named in the candidate receipt's `pair` object. The libcrypto file is the
+deployment subject to which the newly generated subject records are bound and
+the file the frc3 scripts reference; libssl is its required partner.
 
 **The historical subject `606b63c3` is additionally retained as bytes** at
 `evidence/frc3/dso/lib/retained/libcrypto.so.3` (12,435,696 B) because it is the

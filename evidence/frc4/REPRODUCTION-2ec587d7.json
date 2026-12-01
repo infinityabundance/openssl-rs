@@ -23,8 +23,8 @@
   },
   {
    "key": "manifest_root",
-   "recorded": "7e9228d29a2755130df6f619ae76a8e42e38372055123bace8e4a35ed161462f",
-   "current": "7e9228d29a2755130df6f619ae76a8e42e38372055123bace8e4a35ed161462f",
+   "recorded": "acd466ca06b9ab7c78f334083feaa22b32fd66ceb73ceaea9aa352a975989d7e",
+   "current": "acd466ca06b9ab7c78f334083feaa22b32fd66ceb73ceaea9aa352a975989d7e",
    "match": true
   },
   {
@@ -41,8 +41,8 @@
      "tree_root": "ce44d55b313b5fd7ddde862837654d16f1616f4df13eb201f99d11b30f51d4fe"
     },
     "packaging": {
-     "root": "abd87c970649ecf47122419cd0bcdcc36d8e4ba1e43b192369b177b189946e1a",
-     "input_count": 15,
+     "root": "5c82e8e675db9e2fdc113ae7057f74360cb36fc72b963a8aa7547d0dde4fb958",
+     "input_count": 17,
      "tree_root": null
     }
    },
@@ -58,8 +58,8 @@
      "tree_root": "ce44d55b313b5fd7ddde862837654d16f1616f4df13eb201f99d11b30f51d4fe"
     },
     "packaging": {
-     "root": "abd87c970649ecf47122419cd0bcdcc36d8e4ba1e43b192369b177b189946e1a",
-     "input_count": 15,
+     "root": "5c82e8e675db9e2fdc113ae7057f74360cb36fc72b963a8aa7547d0dde4fb958",
+     "input_count": 17,
      "tree_root": null
     }
    },
@@ -198,32 +198,47 @@
  ],
  "mismatches": [],
  "verdict": "IDENTICAL",
- "recorded_receipt_path": "/work/evidence/frc4/CANDIDATE-2ec587d7.json",
+ "recorded_receipt_path": "/work/court/frc4/pair-src/evidence/frc4/CANDIDATE-2ec587d7.json",
  "current_artifacts": {
   "archive": {
-   "path": "court/frc4/u1d6b0c-target/release/libopenssl_rs.a",
+   "path": "court/frc4/pair-b-target/release/libopenssl_rs.a",
    "sha256": "eea3c464ddb1ae543c7433ded81e1241f01d515de7f0a0910afd4843a4143d70",
    "size": 170890794
   },
   "rlib": {
-   "path": "court/frc4/u1d6b0c-target/release/libopenssl_rs.rlib",
+   "path": "court/frc4/pair-b-target/release/libopenssl_rs.rlib",
    "sha256": "8c4251c8dd8e5a243bc6727017f96fee8c6b61eaa45b0bb373d6bd13b750a39f",
    "size": 183876578
   },
   "unstripped_dso": {
-   "path": "court/frc4/u1d6b0c/candidate/libcrypto.so.3.unstripped",
+   "path": "court/frc4/pair-b/candidate/libcrypto.so.3.unstripped",
    "sha256": "4af90245311f17a3206d80cb8d8baaf017e592ed327117c6e68880502945c0c6",
    "size": 73255816
   },
   "detached_dwarf": {
-   "path": "court/frc4/u1d6b0c/candidate/libcrypto.so.3.debug",
+   "path": "court/frc4/pair-b/candidate/libcrypto.so.3.debug",
    "sha256": "b3e3a28ec0071b9d4423b165858d70b1cf245f56601e81732f12855ca6b5f77a",
    "size": 63813304
   },
   "stripped_dso": {
-   "path": "court/frc4/u1d6b0c/candidate/libcrypto.so.3.stripped",
+   "path": "court/frc4/pair-b/candidate/libcrypto.so.3.stripped",
    "sha256": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
    "size": 12421144
+  },
+  "libssl_unstripped_dso": {
+   "path": "court/frc4/pair-b/candidate/libssl.so.3.unstripped",
+   "sha256": "1b0b05c9608ee75b57ea2ba932ef066a88968e1f1fd36f71ab925f46211aebf3",
+   "size": 72968888
+  },
+  "libssl_detached_dwarf": {
+   "path": "court/frc4/pair-b/candidate/libssl.so.3.debug",
+   "sha256": "f0ca1e62abe483368130140352990bde5a13dc43dd6f63ecf0a5ce6c3dab44bb",
+   "size": 63813112
+  },
+  "libssl_stripped_dso": {
+   "path": "court/frc4/pair-b/candidate/libssl.so.3.stripped",
+   "sha256": "adc238f399dae2c191f40f87c1fb6e88b564166ca2220a0c4233cacf873028ac",
+   "size": 12134216
   }
  },
  "current_build_id": "9ec9249d7f40ba2a7e6491cc8489e16964759aa0",
@@ -232,9 +247,22 @@
   "tree": "f6cf959b7db1307ed4af89086adff6ff6bcba14a",
   "clean": false,
   "status_porcelain": [
+   "M evidence/frc4/split_strip.py",
+   " M forensics/repro/PACKAGING-INPUTS.json",
+   " M forensics/tools/frc_candidate_receipt.py",
+   " M forensics/tools/frc_canonical_build.sh",
+   " M forensics/tools/phase2_shell.py",
    "?? evidence/frc4/CANDIDATE-2ec587d7.json",
    "?? evidence/frc4/CANDIDATE-2ec587d7.md",
-   "?? evidence/frc4/REPRODUCTION-2ec587d7.json"
+   "?? evidence/frc4/MEASUREMENTS-2ec587d7.json",
+   "?? evidence/frc4/PROMOTION-ADJUDICATION-2ec587d7.md",
+   "?? evidence/frc4/REPRODUCTION-2ec587d7-NOTE.md",
+   "?? evidence/frc4/REPRODUCTION-2ec587d7-libssl.json",
+   "?? evidence/frc4/REPRODUCTION-2ec587d7.json",
+   "?? evidence/frc4/RESOURCES-2ec587d7.json",
+   "?? evidence/frc4/SEAM-SCAN-2ec587d7.json",
+   "?? evidence/frc4/branch-audit-2ec587d7/",
+   "?? evidence/frc4/l7-2ec587d7/"
   ]
  },
  "current_input_families": [
@@ -255,10 +283,126 @@
   {
    "name": "packaging",
    "kind": "declared DSO packaging inputs and their imports",
-   "root": "abd87c970649ecf47122419cd0bcdcc36d8e4ba1e43b192369b177b189946e1a",
-   "input_count": 15,
+   "root": "5c82e8e675db9e2fdc113ae7057f74360cb36fc72b963a8aa7547d0dde4fb958",
+   "input_count": 17,
    "tree_root": null
   }
  ],
- "current_manifest_root": "7e9228d29a2755130df6f619ae76a8e42e38372055123bace8e4a35ed161462f"
+ "current_manifest_root": "acd466ca06b9ab7c78f334083feaa22b32fd66ceb73ceaea9aa352a975989d7e",
+ "libssl_comparison": {
+  "schema": "openssl-rs.frc-reproduction/v1",
+  "scope": "libssl-pair",
+  "recorded_receipt": "2ec587d7",
+  "current_receipt": "2ec587d7",
+  "checks": [
+   {
+    "key": "libssl.artifacts",
+    "recorded": {
+     "libssl_unstripped_dso": {
+      "sha256": "1b0b05c9608ee75b57ea2ba932ef066a88968e1f1fd36f71ab925f46211aebf3",
+      "size": 72968888
+     },
+     "libssl_detached_dwarf": {
+      "sha256": "f0ca1e62abe483368130140352990bde5a13dc43dd6f63ecf0a5ce6c3dab44bb",
+      "size": 63813112
+     },
+     "libssl_stripped_dso": {
+      "sha256": "adc238f399dae2c191f40f87c1fb6e88b564166ca2220a0c4233cacf873028ac",
+      "size": 12134216
+     }
+    },
+    "current": {
+     "libssl_unstripped_dso": {
+      "sha256": "1b0b05c9608ee75b57ea2ba932ef066a88968e1f1fd36f71ab925f46211aebf3",
+      "size": 72968888
+     },
+     "libssl_detached_dwarf": {
+      "sha256": "f0ca1e62abe483368130140352990bde5a13dc43dd6f63ecf0a5ce6c3dab44bb",
+      "size": 63813112
+     },
+     "libssl_stripped_dso": {
+      "sha256": "adc238f399dae2c191f40f87c1fb6e88b564166ca2220a0c4233cacf873028ac",
+      "size": 12134216
+     }
+    },
+    "match": true
+   },
+   {
+    "key": "libssl.build_id",
+    "recorded": "9d99245edb5d200b3e9224b4dc03a04e677bc673",
+    "current": "9d99245edb5d200b3e9224b4dc03a04e677bc673",
+    "match": true
+   },
+   {
+    "key": "libssl.executable_sections",
+    "recorded": {
+     ".fini": {
+      "sha256": "66e6f54550612182b4ad78f30b140dd08318b968db3878de2db65fef87dc04d7",
+      "stripped_sha256": "66e6f54550612182b4ad78f30b140dd08318b968db3878de2db65fef87dc04d7"
+     },
+     ".init": {
+      "sha256": "d0e6ca993ce91cc4bfede727b47d52ca2a0505f347ca4e9d38f64863970f7bc7",
+      "stripped_sha256": "d0e6ca993ce91cc4bfede727b47d52ca2a0505f347ca4e9d38f64863970f7bc7"
+     },
+     ".plt": {
+      "sha256": "0064e73ab386ea40211a421b1b1f90b3bb64e63eb1b34b613615d2d2647aa490",
+      "stripped_sha256": "0064e73ab386ea40211a421b1b1f90b3bb64e63eb1b34b613615d2d2647aa490"
+     },
+     ".plt.got": {
+      "sha256": "dc881ec46854b5ebbe719011e6a705b3b7e078102fa0a7fc201e8484f541ec4e",
+      "stripped_sha256": "dc881ec46854b5ebbe719011e6a705b3b7e078102fa0a7fc201e8484f541ec4e"
+     },
+     ".text": {
+      "sha256": "8f773717864ff3ec7161b61d0fef66f0bf92639bcaa2976b07512575355b078e",
+      "stripped_sha256": "8f773717864ff3ec7161b61d0fef66f0bf92639bcaa2976b07512575355b078e"
+     }
+    },
+    "current": {
+     ".fini": {
+      "sha256": "66e6f54550612182b4ad78f30b140dd08318b968db3878de2db65fef87dc04d7",
+      "stripped_sha256": "66e6f54550612182b4ad78f30b140dd08318b968db3878de2db65fef87dc04d7"
+     },
+     ".init": {
+      "sha256": "d0e6ca993ce91cc4bfede727b47d52ca2a0505f347ca4e9d38f64863970f7bc7",
+      "stripped_sha256": "d0e6ca993ce91cc4bfede727b47d52ca2a0505f347ca4e9d38f64863970f7bc7"
+     },
+     ".plt": {
+      "sha256": "0064e73ab386ea40211a421b1b1f90b3bb64e63eb1b34b613615d2d2647aa490",
+      "stripped_sha256": "0064e73ab386ea40211a421b1b1f90b3bb64e63eb1b34b613615d2d2647aa490"
+     },
+     ".plt.got": {
+      "sha256": "dc881ec46854b5ebbe719011e6a705b3b7e078102fa0a7fc201e8484f541ec4e",
+      "stripped_sha256": "dc881ec46854b5ebbe719011e6a705b3b7e078102fa0a7fc201e8484f541ec4e"
+     },
+     ".text": {
+      "sha256": "8f773717864ff3ec7161b61d0fef66f0bf92639bcaa2976b07512575355b078e",
+      "stripped_sha256": "8f773717864ff3ec7161b61d0fef66f0bf92639bcaa2976b07512575355b078e"
+     }
+    },
+    "match": true
+   },
+   {
+    "key": "libssl.split_verdict",
+    "recorded": "VERIFIED",
+    "current": "VERIFIED",
+    "match": true
+   },
+   {
+    "key": "pair",
+    "recorded": {
+     "libcrypto": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
+     "libssl": "adc238f399dae2c191f40f87c1fb6e88b564166ca2220a0c4233cacf873028ac",
+     "rule": "libcrypto.so.3 and libssl.so.3 are produced by one canonical build from one source tree and one static archive; a consumer claim that names either digest must name both. libssl carries its own whole-archive copy of the crate, so the handshake path executes from this libssl artefact, not from the libcrypto DSO."
+    },
+    "current": {
+     "libcrypto": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
+     "libssl": "adc238f399dae2c191f40f87c1fb6e88b564166ca2220a0c4233cacf873028ac",
+     "rule": "libcrypto.so.3 and libssl.so.3 are produced by one canonical build from one source tree and one static archive; a consumer claim that names either digest must name both. libssl carries its own whole-archive copy of the crate, so the handshake path executes from this libssl artefact, not from the libcrypto DSO."
+    },
+    "match": true
+   }
+  ],
+  "mismatches": [],
+  "verdict": "IDENTICAL"
+ }
 }
