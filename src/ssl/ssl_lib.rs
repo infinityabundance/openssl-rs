@@ -3128,9 +3128,10 @@ pub unsafe extern "C" fn SSL_CTX_new_ex(
             return ptr::null_mut();
         }
         // `ssl_lib.c:4005`: `OPENSSL_init_ssl(OPENSSL_INIT_LOAD_SSL_STRINGS, NULL)` loads the SSL
-        // reason strings, which `ERR_reason_error_string` then answers for every lib-20 code. The
-        // string table `ERR_reason_error_string` reads belongs to libcrypto, so the load is routed
-        // through libcrypto's exported `OPENSSL_init_crypto` (`runtime::dso_shared`).
+        // reason strings, which `ERR_reason_error_string` then answers for every lib-20 code.
+        // `OPENSSL_init_ssl` routes its `OPENSSL_init_crypto` call through libcrypto's exported
+        // owner (`runtime::dso_shared`), so that load reaches the shared string table and, after
+        // `OPENSSL_cleanup`, the shared `stopped` flag refuses the reinit here too.
         // SAFETY: the setting pointer is NULL, which the initialisers accept.
         if unsafe {
             crate::ssl::ssl_init::OPENSSL_init_ssl(OPENSSL_INIT_LOAD_SSL_STRINGS, ptr::null())
@@ -3138,7 +3139,6 @@ pub unsafe extern "C" fn SSL_CTX_new_ex(
         {
             return ptr::null_mut();
         }
-        let _ = crate::runtime::dso_shared::openssl_init_crypto(OPENSSL_INIT_LOAD_SSL_STRINGS);
 
         // The context block, allocated through the crate's allocator seam (authority size) as a
         // `RawCtx`, then validated because `SslCtx` is zero-valid. `Drop` is its single release on

@@ -29,6 +29,21 @@
 //! Without that, a hook-installed allocator allocated an `err_file` string in one DSO and
 //! `ERR_clear_error` released it through the other, an invalid free.
 //!
+//! That routing is **not** special to the error ring. `runtime::mem`'s fundamental
+//! allocate/realloc/release funnels (`malloc_request`, `realloc_request`, `dealloc`) call
+//! [`shared_crypto_malloc`]/[`shared_crypto_realloc`]/[`shared_crypto_free`], which answer the
+//! process-global definition only when it is *not* this DSO's own entry point. So every object,
+//! string and aligned allocation in either DSO uses the one table `CRYPTO_set_mem_functions`
+//! installs, and a block allocated in one copy is released by the same functions in the other
+//! — the authority's single-table behaviour, without un-whole-archiving the crate. The identity
+//! check is what keeps libcrypto's own funnel local instead of calling itself.
+//!
+//! The same principle covers the init/`stopped` state. `OPENSSL_init_crypto` below is called by
+//! libssl's `OPENSSL_init_ssl` (`ssl/ssl_init.rs`) and `ERR_load_SSL_strings`
+//! (`ssl/ssl_err_legacy.rs`), so after libcrypto's `OPENSSL_cleanup` both observe the shared
+//! `stopped` flag and refuse, rather than consulting (and resurrecting through) this DSO's
+//! private copy.
+//!
 //! SPDX-License-Identifier: Apache-2.0
 
 use core::ffi::{c_char, c_int, c_void};
@@ -160,18 +175,31 @@ pub(crate) fn err_state_ptr() -> *mut ErrState {
 }
 
 /// `int OPENSSL_init_crypto(uint64_t opts, const OPENSSL_INIT_SETTINGS *settings)`, routed through
-/// libcrypto's exported owner so an SSL string-table load reaches the copy `ERR_reason_error_string`
-/// reads through libcrypto. `SSL_CTX_new_ex` (`ssl_lib.c:4005`) is the caller.
-pub(crate) fn openssl_init_crypto(opts: u64) -> c_int {
+/// libcrypto's exported owner.
+///
+/// This is the one init/`stopped` state both DSOs observe. libssl's `OPENSSL_init_ssl`
+/// (`ssl/ssl_init.rs`) and `ERR_load_SSL_strings` (`ssl/ssl_err_legacy.rs`) call it, so after
+/// libcrypto's `OPENSSL_cleanup` they see the same `stopped` flag the authority's import sees
+/// and refuse, instead of consulting this DSO's private copy. It also reaches the crypto string
+/// table that `ERR_reason_error_string` reads through libcrypto. `SSL_CTX_new_ex`
+/// (`ssl_lib.c:4005`) and `CRYPTO_set_mem_functions`'s async arm were the first callers.
+///
+/// # Safety
+/// `settings` must be NULL or a live `OPENSSL_INIT_SETTINGS` satisfying
+/// [`crate::runtime::init::OPENSSL_init_crypto`]'s settings contract: its `filename` and
+/// `appname` fields each NULL or NUL-terminated C strings that stay live until this call
+/// returns, and the object itself not moved, freed, or concurrently written for the duration.
+/// The pointer is forwarded unchanged.
+pub(crate) unsafe fn openssl_init_crypto(opts: u64, settings: *const OpenSslInitSettings) -> c_int {
     let p = OPENSSL_INIT_CRYPTO.resolve(c"OPENSSL_init_crypto");
     if p.is_null() {
-        // SAFETY: NULL settings, so the initialiser reads no caller memory.
-        unsafe { crate::runtime::init::OPENSSL_init_crypto(opts, ptr::null()) }
+        // SAFETY: forwarded per this function's contract.
+        unsafe { crate::runtime::init::OPENSSL_init_crypto(opts, settings) }
     } else {
-        // SAFETY: the symbol is the authority's `OPENSSL_init_crypto`; the settings pointer is a
-        // NULL this function accepts.
+        // SAFETY: the symbol is the authority's `OPENSSL_init_crypto`; `opts` is a plain value
+        // and `settings` is forwarded per this function's contract.
         let f: InitCryptoFn = unsafe { core::mem::transmute(p) };
-        f(opts, ptr::null())
+        f(opts, settings)
     }
 }
 
@@ -321,6 +349,46 @@ pub(crate) unsafe fn crypto_free(ptr: *mut c_void, file: *const c_char, line: c_
         // SAFETY: forwarded per the caller's contract.
         unsafe { f(ptr, file, line) }
     }
+}
+
+/// The process-global definition of `name`, or NULL when it is absent **or is this DSO's own
+/// definition**.
+///
+/// `local` is the address of this crate's own entry point for that symbol. When `dlsym` answers
+/// that same address — libcrypto's own copy, or a static link that exported it — the caller must
+/// run its local body, because calling the "shared" symbol would be a call to itself. In the
+/// other DSO the answer is the foreign (libcrypto) definition, which is exactly what the
+/// authority's import binds to.
+fn foreign_symbol(sym: &LazySymbol, name: &core::ffi::CStr, local: *mut c_void) -> *mut c_void {
+    let p = sym.resolve(name);
+    if p.is_null() || p == local {
+        ptr::null_mut()
+    } else {
+        p
+    }
+}
+
+/// The process-global `CRYPTO_malloc`, or NULL when this DSO's copy is the global one.
+///
+/// `local` is `crate::runtime::mem::CRYPTO_malloc`'s address. `runtime::mem` routes its
+/// fundamental allocation funnel through this so one `CRYPTO_set_mem_functions` table governs
+/// both DSOs; see `malloc_request` in that module.
+pub(crate) fn shared_crypto_malloc(local: *mut c_void) -> *mut c_void {
+    foreign_symbol(&CRYPTO_MALLOC_SYM, c"CRYPTO_malloc", local)
+}
+
+/// The process-global `CRYPTO_realloc`, or NULL when this DSO's copy is the global one.
+///
+/// As [`shared_crypto_malloc`]; `local` is `crate::runtime::mem::CRYPTO_realloc`'s address.
+pub(crate) fn shared_crypto_realloc(local: *mut c_void) -> *mut c_void {
+    foreign_symbol(&CRYPTO_REALLOC_SYM, c"CRYPTO_realloc", local)
+}
+
+/// The process-global `CRYPTO_free`, or NULL when this DSO's copy is the global one.
+///
+/// As [`shared_crypto_malloc`]; `local` is `crate::runtime::mem::CRYPTO_free`'s address.
+pub(crate) fn shared_crypto_free(local: *mut c_void) -> *mut c_void {
+    foreign_symbol(&CRYPTO_FREE_SYM, c"CRYPTO_free", local)
 }
 
 // Test-only observation of the seam the error ring uses, for the regression test that the

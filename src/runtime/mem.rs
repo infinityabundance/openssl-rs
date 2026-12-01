@@ -273,6 +273,25 @@ unsafe fn raise_integer_overflow(file: *const c_char, line: c_int) {
 /// failure arm forwards `file` to the installed allocator hook and to
 /// `err::raise_with`, both of which may read it as a C string.
 unsafe fn malloc_request(num: usize, file: *const c_char, line: c_int) -> *mut c_void {
+    // One allocator table across both DSOs. When the process-global `CRYPTO_malloc` is a
+    // different definition from this one — libssl, whose copy is hidden by its version script
+    // while libcrypto's exported table governs — forward the whole request to it. In libcrypto
+    // the lookup answers this very function and the identity check keeps the local body below,
+    // so there is no self-recursion. This is the root fix, not an error-ring special case:
+    // every caller of this funnel (objects, strings, the aligned allocator, `realloc`'s
+    // NULL-address arm) now allocates through the single table `CRYPTO_set_mem_functions`
+    // installs, so a block allocated in either copy is released by the same functions.
+    let shared =
+        crate::runtime::dso_shared::shared_crypto_malloc(CRYPTO_malloc as *const () as *mut c_void);
+    if !shared.is_null() {
+        // SAFETY: `shared` is a different definition of the process-global `CRYPTO_malloc`
+        // (established by `shared_crypto_malloc`), so recovering its function pointer is the
+        // authority's own cast of the `dlsym` answer rather than an integer reconstruction;
+        // `num`/`file`/`line` are forwarded per this function's contract.
+        let f: MallocFn = unsafe { transmute(shared) };
+        // SAFETY: forwarded per the caller's contract.
+        return unsafe { f(num, file, line) };
+    }
     if !malloc_is_default() {
         // A caller's allocator decides for itself what a zero-length request
         // means, and the authority returns whatever it returned without raising.
@@ -313,6 +332,19 @@ unsafe fn realloc_request(
     file: *const c_char,
     line: c_int,
 ) -> *mut c_void {
+    // As `malloc_request`: reallocate through the process-global table when this DSO's copy is
+    // not the global one, so the operation and the block's allocator agree.
+    let shared = crate::runtime::dso_shared::shared_crypto_realloc(
+        CRYPTO_realloc as *const () as *mut c_void,
+    );
+    if !shared.is_null() {
+        // SAFETY: `shared` is a different definition of the process-global `CRYPTO_realloc`;
+        // `addr` is NULL or a live block from the same seam and `file` is NULL or
+        // NUL-terminated per the caller's contract.
+        let f: ReallocFn = unsafe { transmute(shared) };
+        // SAFETY: forwarded per the caller's contract.
+        return unsafe { f(addr, num, file, line) };
+    }
     if !realloc_is_default() {
         // SAFETY: the installed allocator's contract is the caller's.
         let ret = unsafe { (realloc_fn())(addr, num, file, line) };
@@ -479,6 +511,20 @@ unsafe fn alloc(n: usize, file: *const c_char, line: c_int) -> *mut c_void {
 /// or a NUL-terminated C string valid for the call.
 unsafe fn dealloc(p: *mut c_void, file: *const c_char, line: c_int) {
     if p.is_null() {
+        return;
+    }
+    // As `malloc_request`: release through the process-global `CRYPTO_free` when this DSO's copy
+    // is not the global one, so a block the shared table allocated in either DSO is freed by the
+    // functions that allocated it. The identity check keeps libcrypto's own body, so there is no
+    // self-recursion.
+    let shared =
+        crate::runtime::dso_shared::shared_crypto_free(CRYPTO_free as *const () as *mut c_void);
+    if !shared.is_null() {
+        // SAFETY: `shared` is a different definition of the process-global `CRYPTO_free`; `p`
+        // is a live block and `file` is NULL or NUL-terminated per the caller's contract.
+        let f: FreeFn = unsafe { transmute(shared) };
+        // SAFETY: forwarded per the caller's contract.
+        unsafe { f(p, file, line) };
         return;
     }
     // Test-only, thread-local observation at the one funnel every seam release

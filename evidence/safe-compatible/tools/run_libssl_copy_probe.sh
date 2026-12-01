@@ -13,7 +13,10 @@
 #
 set -eu
 
-CAND=/work/artifacts/install-2ec587d7-adc238f3
+# `CAND` may be overridden to point at a freshly built pair (a new
+# `artifacts/install-<id>` directory) without editing the frozen default. The
+# authority is fixed by the frozen authority prefix.
+CAND=${CAND:-/work/artifacts/install-2ec587d7-adc238f3}
 AUTH=/work/forensics/authorities/prefix/openssl-3.6.4-production
 OUT=/court/libssl-copy-probe
 SRC=/work/evidence/safe-compatible/tools
