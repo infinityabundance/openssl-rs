@@ -2280,3 +2280,140 @@ residuals.
   compiled artefact's timing.
 - **No release-DSO rebuild and no SEAL evidence.** The subject is the debug test
   binary named in §20.1, not a shipped DSO.
+
+---
+
+## 21. Model amendment — selection is defined by observation, not by instruction (2026-11-30)
+
+Appended after §20. Sections 1–20 are the historical record and are not edited.
+This section records the amendment of `LEAKAGE-MODEL.md` §2 and re-checks the
+model's own consistency; it reopens no per-context verdict and changes no
+production source.
+
+### 21.1 The review
+
+Challenge **C** in `docs/HANDOFF-FRC3-RESIDUALS.md` §3 (P0): "If the model
+prohibits any select whose operand is secret, it is too broad and would prohibit
+legitimate constant-time masking. Amend the model to define the property in
+terms of what an observer can distinguish ... not the presence of a conditional
+move." The same defect is the `blocked_claims` entry in `docs/CHECKPOINT.json`
+and its `invalidated_evidence` item ("settle the model first, then
+re-adjudicate"). The amendment is to the model; no source file changes.
+
+### 21.2 The revised definition (normative text at model §2)
+
+- The observer is **computationally bounded** and sees public inputs, the
+  published output, and the in-model channels. It does not solve the ECDLP, so
+  the published `(r,s)` does not declassify `k`, `d` or an intermediate.
+- **In-model channels and granularity:** control flow (basic-block trace);
+  memory address (emitted effective address); representation length (the length
+  word at install/consume); instruction count/sequence; error/return path;
+  allocation; operand-dependent instruction latency.
+- **Out of model, explicitly:** cache, speculation/branch prediction,
+  EM/power/acoustic/thermal, OS/hypervisor scheduling and remote timing,
+  instruction-fetch/alignment and TLB effects.
+- **Prohibited** iff the observer's distinguishing advantage under those
+  channels is non-negligible (threshold `2^-128`) over the admitted population,
+  with a caller-supplied secret treated as **adversarially chosen**.
+- **Selection is not a channel.** A masked select/`cswap` that changes none of
+  the channels produces no observation, whatever its mask. Two qualifiers: the
+  property is **compositional** (a permitted select feeding a secret index,
+  length or branch is still prohibited at that use), and it is asserted of the
+  **compiled artefact** (a source select lowered to a branch is a control-flow
+  observation).
+
+### 21.3 Selection forms, classified
+
+The full table and the per-form argument are in `LEAKAGE-MODEL.md` §2.6.
+Summary:
+
+- **Permitted selects:** `constant_time_select` and its `bn` users;
+  `select_limbs`/`cswap_limbs`/`fselect` and the `P256Field`/`P256Scalar`
+  wrappers; `select_point`'s full-table masked scan (values, not addresses);
+  `ct_ge` + `select_limbs` nonce reduction; `P256Ladder::cswap`; the mask
+  generators (`sub_borrow`, `add_carry`, `ct_ge`, `ct_is_zero`, `ct_eq_u64`,
+  `constant_time_lt_s`/`is_zero_s`/`eq_s`); `add_canonical`'s masked
+  subtraction; `ossl_bn_is_word_fixed_top`'s accumulator;
+  `P256Scalar::invert`'s public-exponent schedule.
+- **Permitted half:** `stage_limbs`'s `limb & present` combine, and
+  `normalise_consttime`'s `keep` select.
+- **Prohibited by a different channel:** `stage_limbs`'s `index = i & present`
+  masked **index** (address channel); `normalise_*`'s `set_len(keep)` (length
+  channel); any select the artefact lowers to a branch (control-flow channel).
+
+No form is prohibited because it selects. The two negative rows were also
+prohibited under the old clause, but the old clause additionally caught the
+permitted rows — the defect this amendment removes.
+
+### 21.4 Consistency verdicts
+
+| exception | verdict | reason |
+|---|---|---|
+| §3.1–§3.5 predicates | **confirmed** | §3.1–3.3 are `≤2^-254…2^-256`; §3.4 is zero-advantage independence; §3.5 is zero-advantage on the reachable domain. |
+| §3.7 `d` canonicality | **confirmed for the removal; wording revised** | the removed magnitude selection would have leaked a definite bit (`d` vs `d+n` give the same signature under a random nonce); the shape test is constant on the valid domain. `neg` qualification below. |
+| §3.8 adoption boundary | **revised** | the one-time import read is a prohibited **address** observation; the three conditions make it a bounded residual, not a permission. Status `ACCEPTED — residual risk` (matches `RESIDUALS-FINAL.md` 3a). |
+| §3.9 / §3.9.3 `stage_limbs` on `k` | **confirmed** | address channel, per signature, `≈2^-64 > 2^-128`; residual-risk decision stands. |
+| §3.10 caller `kinv` | **confirmed** | address channel, per signature, adversarially chosen distribution; `PROHIBITED_OPEN`. |
+| §3.11 width refusal | **confirmed** | stored word count only; constant-false on the valid domain; co-varies with the public error outcome for the refused class. |
+| §5.2/§5.3 pending-`r` length | **rationale revised** | crypto retry is `≈2^-255`; the unbounded allocation-failure path (§9 assumption 3) is what sustains the rule, now stated as a declassification-authorisation rule. |
+
+### 21.5 Findings recorded, not repaired
+
+1. **§3.8 reclassified.** The import read was described as "not a prohibited
+   observation". It is one; the correct status is `ACCEPTED — residual risk`
+   under an attacker model that excludes a co-resident observer of key import.
+   No source change; the reader enumeration and mutation test are unchanged.
+2. **§5.3 rationale revised.** The crypto-retry probability is negligible; the
+   prohibition is retained as an authorisation rule whose leakage case is the
+   unbounded allocation-failure path. The fixed-width repair of §5.5 remains
+   adopted and still removes the observation on the typed path.
+3. **Negative-`d` qualification (new).** `adopts_scalar`'s `neg != 0` test is
+   constant on the declared non-negative domain, but a negative caller-supplied
+   `d` is not refused and the generic Montgomery sequence signs with its
+   **magnitude** (`src/bn/mont.rs:814,919,924` ignore the sign). The `neg` arm can
+   therefore differ while producing the same signature as the positive magnitude.
+   That is contract-invalid metadata with zero advantage over the magnitude, but
+   it is **not an error path**, so §2.4's public-invalid-error clause does not
+   reach it. Recorded `UNDETERMINED`; repair is either a refusal at the signing
+   site or a measured authority comparison for negative `d` (neither done here).
+4. **`2^-64` is not `2^-128`.** The 3b/3c residual-risk rows are confirmed as
+   decisions, not cleared; the model's threshold is the curve's security level,
+   and a `2^-64` address difference is above it. This is consistent with
+   `RESIDUALS-FINAL.md`'s own statement that the model grants no negligible-length
+   exception.
+
+### 21.6 What the definition does not cover
+
+- It is a **channel model**, not a proof of cycle-level behaviour: it does not
+  show that emitted instructions have constant latency, that the cache or branch
+  predictor is unaffected, or that a remote observer sees nothing.
+- It is **not a constant-time claim**. A "PERMITTED (select)" verdict says the
+  in-model channels do not vary; it is neither a measurement nor a proof.
+- It inherits §7's instrument limits: ctgrind cannot see the `stage_limbs`
+  address (the `value_barrier` is a plausible taint barrier); no
+  cache/address-trace/speculation instrument was run (7.9 `NOT_RUN`); no
+  release-DSO branch audit of the current candidate exists (7.8 `NOT_RUN`).
+- It does not bind a release artefact; machine-level claims remain
+  debug-binary/companion evidence until a SEAL rebuild.
+- It does not cover non-P-256 paths (`RESIDUALS-FINAL.md` item 5, `BLOCKED —
+  scope`), the negative-`d` question above, or compiler instruction selection.
+
+### 21.7 Gate and identity
+
+- No source file changed, so `cargo fmt`/`clippy`/tests are not applicable and
+  are `NOT_RUN` for that reason.
+- `evidence/frc/PACKAGE.json` regenerated with `--write`; `--check` exits 0.
+- `docs/CHECKPOINT.json`: the `blocked_claims` entry "leakage model selection vs
+  observation" is removed because the spec defect is resolved by this amendment;
+  the accompanying `invalidated_evidence` entry is retained as history.
+- Identity: `staging = 377b2174`; model `evidence/frc3/LEAKAGE-MODEL.md` §2;
+  this section appended to §§1–20 without editing them.
+
+### 21.8 Obligations retained
+
+- Address-channel **magnitude**: `NOT_RUN` (7.9).
+- 3b/3c residual-risk decisions: confirmed as decisions, not cleared.
+- Caller-supplied `kinv` address obligation: `PROHIBITED_OPEN`.
+- Negative-`d` `neg` arm: `UNDETERMINED`.
+- No graduation: no `SAFETY_DISCHARGED`, no `SAFE_COMPATIBLE`, no constant-time
+  claim.

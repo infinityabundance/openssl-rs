@@ -37,7 +37,6 @@
   "blocked_claims": [
     "nonce-inverse leakage risk: BLOCKED. The ~2-bit alphabet description is not a cryptographic bound; sequence + public (r,s) needs HNP-style analysis and the uniformity premise must be stated, not assumed.",
     "BN_CTX poison encoding: BLOCKED on its own correctness argument. Boundary tests are not a transition system; needs bounded state-machine verification of encode/decode, nested failure, saturation, pool growth during poisoning, recovery.",
-    "leakage model selection vs observation: BLOCKED and it is a spec defect. If the model forbids secret-indexed selects it forbids masking, which the implementation relies on. Must be defined by observable distinguishability, not by the presence of a conditional move.",
     "unchecked i2d_ECDSA_SIG return (7.7): BLOCKED. Authority-faithful; needs an owner decision either way.",
     "two unattributed ctgrind contexts (6c, 6d): BLOCKED. Line tables were dropped by CARGO_PROFILE_TEST_DEBUG=0; a debug=1 build should resolve them.",
     "effective-address observation magnitude (7.9): BLOCKED. Instruction counts are now identical; the effective address still varies. Needs address tracing.",

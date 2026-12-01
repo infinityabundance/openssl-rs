@@ -5,6 +5,21 @@ deployment DSO. It states the standard the classification was implicitly using,
 so a context can be called *permitted* or *prohibited* against a written rule
 rather than against a measurement result.
 
+**Change note (2026-11-30, selection vs observation).** §2 is rewritten. The
+former clause prohibited "a conditional move or `select` whose condition or
+selected value is a function of a secret". That is too broad: constant-time
+masking and conditional-move selection are how correct constant-time code is
+built, and this crate uses them. A specification that forbids the
+implementation's own technique cannot verify it. The property is now defined by
+**what an observer can distinguish under the declared channels** (§2.1–§2.4),
+not by the presence of an instruction; §2.5 states the revised clause and §2.6
+classifies every selection form this crate uses. The review that prompted it is
+Challenge **C** in `docs/HANDOFF-FRC3-RESIDUALS.md` §3 (P0) and the
+`blocked_claims` / `invalidated_evidence` entries in `docs/CHECKPOINT.json`
+("settle the model first, then re-adjudicate"). The amendment does not clear any
+prohibited observation, does not make anything constant-time, and is not a
+safety or cryptographic graduation.
+
 **Scope:** the P-256 ECDSA signing operation implemented by the candidate
 `1d3aac93` (source `6834d9e8`, GNU build-id `93245d13…`). It applies to any
 other curve or signing entry only where that entry is explicitly named. It is a
@@ -94,44 +109,209 @@ This matters for two reasons:
 
 ## 2. Prohibited observations
 
-A context is **prohibited** when the operation's observable behaviour (the
-taken branch, the memory address, the loop/instruction count, the length, the
-allocation size, the error path, the number or ordering of operations) is a
-function of `SECRET_DATA`, unless §3 names an exception. The prohibition is
-independent of:
+This section defines the property by **what an observer can distinguish under
+the declared leakage model**, not by the presence of a particular machine
+instruction. It replaces the former clause that named "a conditional move or
+`select` whose condition or selected value is a function of a secret" as
+prohibited; that clause conflated correct constant-time masking, which this
+crate uses, with a leak. See the change note at the head of the document.
 
-- the **probability** of the value (except where §3 explicitly uses a
-  negligible-probability argument);
+### 2.1 The observer
+
+The model's observer is **computationally bounded** and sees, for one signing
+execution:
+
+1. the **public inputs** — the message/digest, the curve and public key, and
+   any caller-supplied operand that §1.2 makes public;
+2. the **published output** — the returned signature, or the returned error
+   status and record, at the ABI return of §1.5; and
+3. the **in-model channel view** of §2.2.
+
+The observer does not solve the elliptic-curve discrete logarithm. It therefore
+cannot recover `k`, `d`, or an intermediate of §1.1 from `(r,s)` and the public
+key. It follows that publishing `(r,s)` does **not** authorise an observation of
+`k` or `d`: for this observer those values stay secret after the signature is
+published. Only the published components themselves (`r`, `s`, their returned
+representation) cross the declassification boundary of §1.5.
+
+### 2.2 In-model channels and their granularity
+
+| channel | what is observed | granularity |
+|---|---|---|
+| control flow | the sequence of taken/not-taken branches and indirect-branch targets | the basic-block trace (per branch decision), per execution |
+| memory address | the effective address of every load and store | the emitted effective address (byte granularity); the model does not coarsen to cache lines, because cache is out of the model |
+| representation length | a length/count word: a `BIGNUM`'s stored top/`len`, a `Vec::len`/capacity, a byte, limb or padding count, a serialised length | the value of the length word, at the point it is installed or consumed |
+| instruction count/sequence | the number and order of executed instructions, loads and stores; loop trip counts | the executed instruction stream, per execution |
+| error/return path | the returned status, error code and record, retry count, and function-call sequence | per call and per raised record |
+| allocation | allocation size, count and ordering; allocator call sites | per allocation event |
+| instruction latency | an instruction's **operand-dependent** latency (for example a variable-latency divide) | per instruction |
+
+Wall-clock latency is observed only through the channels above plus
+operand-dependent instruction latency; cache and speculation contributions to
+latency are out (§2.3). The five channels this revision is required to name are
+control flow, memory address, representation length, instruction count and
+error/return path; allocation and instruction latency are retained from the
+earlier model.
+
+### 2.3 Out-of-model channels (stated, not assumed away)
+
+None of the following is in the model, and none was measured (§7):
+
+- **cache** — data/instruction cache, cache-line/set/way effects, prefetch;
+- **speculation** — transient execution, branch-predictor state, return-address
+  stack;
+- **EM / power / acoustic / thermal / photonic**;
+- OS/hypervisor scheduling, interrupts, migration, shared-core contention,
+  remote or network timing;
+- instruction-fetch/alignment and page-table/TLB effects.
+
+The address channel is in-model at emitted-address granularity, but whether an
+address difference is *observable* at cache granularity, or through an address
+trace, is `NOT_RUN` (`RESIDUALS-FINAL.md` §7.9). Nothing here is a claim about
+those channels.
+
+### 2.4 The prohibition
+
+Let `V(s)` be the channel view of §2.2 for an execution on secret `s` (the §1.1
+values) with fixed public inputs, and let `P` be the secret population the
+operation admits: the protocol's distribution for a crate-drawn value, and an
+**adversarially chosen** distribution for a caller-supplied one. The observer's
+distinguishing advantage is
+
+```text
+Adv(A) = | Pr[A(V(s), aux) = 1 | s ~ P0] - Pr[A(V(s), aux) = 1 | s ~ P1] |
+```
+
+for any observer `A`, public auxiliary `aux`, and any two valid sub-populations
+`P0`, `P1`.
+
+A context commits a **prohibited observation** when `Adv(A)` is
+**non-negligible** for some `A` under the channels of §2.2. Negligible is fixed
+at **2^-128** for the P-256 candidate (the curve's security level); a structural
+zero (`Adv = 0` on the whole valid domain) is preferred to any probability
+bound.
+
+Operationally: an in-model channel is prohibited when its value is a function of
+a §1.1 value that is not a published output component — that is, when the
+channel view is not constant across the valid secret population for fixed
+public inputs — except where §3 admits the variation as a genuinely
+negligible-probability or zero-advantage predicate.
+
+The prohibition is independent of:
+
+- the probability of the value, except where the advantage is genuinely
+  ≤2^-128 (§3.1–§3.3) or exactly zero by independence (§3.4);
 - whether the value is constant for correctly generated keys;
-- whether the same observation is made by the OpenSSL authority;
-- whether a particular instrument reported it.
+- whether the same observation is made by the OpenSSL authority (§6);
+- whether a particular instrument reported it;
+- the *cardinality* of the leak: a definite bit about a secret is
+  non-negligible however few bits it is when the secret's distribution is
+  adversarially chosen.
 
-The prohibited channel list is:
+**A same outcome on a domain is not, by itself, an exception.** A channel whose
+value is constant on the contract-valid domain and differs only on a
+**public-invalid error path** has zero advantage over the valid secret
+population and is not a prohibited observation; but the variable path must
+actually be an error path (the observer must receive a different public
+outcome). A contract-invalid input that is *not* refused, and that produces the
+same public output as a valid one, is not covered by this clause.
 
-| channel | prohibited observation |
-|---|---|
-| branch | a conditional branch, conditional move or `select` whose condition or selected value is a function of a secret |
-| address | a memory address (load or store) that is a function of a secret, including an index into a limb array and an address chosen by a secret-derived mask |
-| length | a data length, limb count, `Vec::len`, capacity, byte count, padding length or serialized length that is a function of a secret, **including the representation length of a secret-derived value** |
-| loop/instruction | a loop bound or trip count, or the number of executed instructions/loads/stores, that is a function of a secret |
-| allocation | an allocation size, number of allocations or allocation ordering that is a function of a secret |
-| control flow | an error code, error path, retry count or function-call sequence that is a function of a secret |
-| timing | any of the above observed as latency, including variable-latency arithmetic with no branch |
+### 2.5 Selection is not a channel (the revised clause)
 
-The "representation length" clause is deliberate. A value can be stored in a
-form whose `len` word encodes its highest nonzero limb even when no branch is
-executed; that length is a secret-dependent observation if any consumer
-allocates, copies, compares, serialises or branches on it. `normalise` and
-`normalise_branchless` both *install* such a length; `normalise_branchless`
-removes the **branch**, not the **length**.
+There is **no channel called "selection"**. A conditional move, masked select
+or `cswap` writes one of two register-resident values and changes none of: the
+control-flow trace (it is not a branch), the address of any access (its operands
+are values, not indices), the instruction count (both operands are computed and
+every destination limb written), a length word, an error/return path, or an
+allocation. When it does so **in the compiled artefact**, it produces **no
+in-model observation**, whatever its operand or mask. A masked select executed
+in constant time on the in-model channels is therefore **permitted by
+construction**: the model regulates the channels, and the select does not touch
+them.
 
-A branch that is a function of a secret but has the same outcome for every
-input in a well-defined domain is still prohibited **unless the domain is a
-contract-valid public domain and the variable path is a public-invalid error
-path**. This is why the typed-vs-generic selection on `d` (§4 of the
-adjudication) cannot be cleared merely because correctly generated keys are
-canonical: the public API accepts a `d ≥ n` key and the generic path signs with
-it, so the non-canonical path is reachable with a secret.
+Two qualifiers are part of the clause, not footnotes:
+
+1. **The property is compositional, not local to the select.** A permitted
+   select may still feed a *use* that is a channel — a memory index, a branch
+   condition, a loop bound, a length, an allocation size or an error decision.
+   That *use* is a separate observation and is judged separately. The select is
+   permitted; the consumer must be too.
+2. **The property is asserted of the compiled artefact** (§22 identity, §9
+   assumption 4). A source-level masked select may be lowered to a branch — this
+   happened to `mont_reduce_into` at release (§7) — and then the control-flow
+   channel is touched and the context is prohibited. Source branchlessness is
+   necessary but not sufficient; the per-artefact branch audit and ctgrind are
+   the evidence, and both are `NOT_RUN` for a release DSO of the current
+   candidate (`RESIDUALS-FINAL.md` §7.8).
+
+The distinction the model draws is therefore: a **branch whose condition is
+secret** is a control-flow observation; a **select whose mask is secret** is not,
+provided none of the other channels varies. The model names the channel, never
+the instruction.
+
+### 2.6 The selection forms this crate uses, classified
+
+The table classifies every selection idiom on the P-256 signing path. "Channel
+not touched" names what makes a select permitted; "channel" names what makes a
+non-select use prohibited. No row is prohibited *because it selects*.
+
+| form | where | argument under §2.4–§2.5 | status |
+|---|---|---|---|
+| `constant_time_select(mask,a,b)` = `(mask & a) \| (!mask & b)` through `value_barrier` | `src/runtime/constant_time.rs:128`; `src/bn/arith.rs:1916,2032,2125,2763` (`redc_into`, `mont_mul_cios_into/fixed`, `run_mont_ladder`); `src/bn/bignum.rs:2382`; `src/bn/limbs.rs:266` | No branch, no address (register operands), fixed instruction count, no length/error/allocation. The mask is secret; that is not an observation because none of the §2.2 channels reads it. Compiled branchlessness is the check `the_select_family_is_branchless_in_optimised_machine_code`. | **PERMITTED (select)**; artefact confirmation `NOT_RUN` for a release DSO |
+| `select_limbs` / `cswap_limbs`, `fselect`, `P256Field::select/cswap`, `P256Scalar::select/cswap` | `src/ec/p256.rs:541,550`; the `Mont`, `Solinas`, `Arch` kernels (`:847,905,1033`); `src/ec/p256/fixed_base.rs:141` | Same channels: operands are `[Limb; 4]` values at fixed offsets, the loop is the public width `LIMBS`. `mask_barrier` is best-effort. | **PERMITTED (select)**; same artefact caveat |
+| `select_point` comb-table scan | `src/ec/p256/fixed_base.rs:403-423` | Scans **every** `TABLE_LEN` entry at fixed addresses and folds the match with a mask; the secret `col` selects values, never addresses. The bound is a public constant. This is exactly the form that would be an address-channel observation if written `table.q[col]`; it is not. | **PERMITTED (select)** |
+| `ct_ge` + `select_limbs` for `k mod n` | `src/ec/p256/fixed_base.rs:771-780` | `ct_ge` is a borrow chain (no predicate); the select is branchless; no length or address varies. This is the nonce reduction, not the removed `d < n` validity predicate (§3.7). | **PERMITTED (select)** |
+| `P256Ladder::cswap` on a scalar bit | `src/ec/p256.rs:1616-1620`; `step` uses a fixed public formula (`:1623-1679`) | `mask = bit.wrapping_neg()`; the swapped fields are struct members at fixed offsets. | **PERMITTED (select)** |
+| `sub_borrow`, `add_carry`, `ct_ge`, `ct_is_zero`, `ct_eq_u64`, `constant_time_lt_s`/`is_zero_s`/`eq_s` | `src/ec/p256.rs:488,501,523,534`; `src/ec/p256/fixed_base.rs:378`; `src/runtime/constant_time.rs` | These **generate** an all-ones/all-zero mask and touch no §2.2 channel. `sub_borrow`'s comment records why the borrow is read from a 128-bit high half: a comparison predicate on a secret limb can be lowered to a branch. | **PERMITTED (mask generation)**; a branch on the mask is judged by §3, not here |
+| `value_barrier` + `*dst = limb & present` (absent limbs) | `src/ec/p256/fixed_base.rs:961-972` | The **mask-and-combine** is a select: destination offsets and iteration count are fixed. The barrier stops the optimiser predicating the load on `i < n`. | **select half PERMITTED** |
+| `index = i & present; src.get(index)` (the masked **index**) | `src/ec/p256/fixed_base.rs:970-971` | This makes the **load address** a function of the operand's normalised length: an absent limb loads `d[0]` instead of its own slot. That is the §2.2 **address** channel, and the barrier does **not** remove it: the barrier fixes the instruction *count*, not the *address*. For a secret operand it is prohibited unless §3.8/§3.9 scopes it. | **PROHIBITED (address channel)** for a secret; §3.8 scope / retained residual |
+| `normalise_consttime`/`normalise_branchless`: `keep = constant_time_select(...); set_len(keep)` | `src/bn/limbs.rs:240-270`; §5.4/§5.5 | The select is branchless, but `set_len(keep)` **installs a secret-derived representation length**. That is the §2.2 **length** channel, independent of the select. | **select PERMITTED; installed length PROHIBITED** for a secret unless public (§4/§5) |
+| `P256Scalar::invert` schedule branch on `ORDER_MINUS_2` | `src/ec/p256.rs:1473-1488` | The branch is on a compile-time **public constant** (the exponent `n - 2`); the executed schedule is public. §4 public-data observation. | **PERMITTED (public-data control flow)** |
+| `ossl_bn_is_word_fixed_top` accumulator + final branch | `src/bn/bignum.rs:2370-2383` | The `constant_time_select` accumulation is a permitted select; the branch on the final predicate is the §3.1 `k == 0` exception. | **select PERMITTED; branch §3.1** |
+| `add_canonical` masked conditional subtraction | `src/ec/p256.rs:582-586` | `mask_barrier(borrow - 1)` then a masked combine; no branch, address or length varies. | **PERMITTED (select)** |
+
+**Why the two negative rows are separate from the selects.** `stage_limbs`
+contains a permitted select (`*dst = limb & present`) and a prohibited use
+(`index = i & present; src.get(index)`) in the same loop. The barrier makes the
+*instruction count* secret-independent; it cannot make the *address*
+secret-independent, because an absent limb genuinely reads a different slot.
+That is the §2.2 **address** channel, and §3.8/§3.9 scope it; they do not turn
+it into a select. Likewise `normalise_consttime`'s `set_len(keep)` is a
+**length** observation even though the `keep` computation is a permitted select.
+
+**Artefact status.** Every "PERMITTED (select)" row is permitted *by the model's
+channels*; that is a statement about what would have to be shown, not a
+measurement. The compiled forms are checked by
+`the_select_family_is_branchless_in_optimised_machine_code` and by the branch
+audit on the recorded debug binaries; no release-DSO branch audit of the current
+candidate exists (`RESIDUALS-FINAL.md` §7.8, `NOT_RUN`).
+
+### 2.7 Negligibility and the existing residual-risk rows
+
+The 2^-128 threshold is deliberate. For a uniformly drawn 256-bit nonce the
+"top limb is zero" event has probability ≈2^-64, which is **above** 2^-128 and
+therefore **not** negligible. The 3b/3c rows of `RESIDUALS-FINAL.md` (key-setup
+and nonce staging) therefore remain `ACCEPTED — residual risk` — decisions under
+a stated attacker model, not permissions granted by this model. This confirms
+the residuals document's own statement that "the model has no negligible-length
+exception". By contrast §3.1–§3.3 (2^-254…2^-256) are below the threshold, and
+§3.4 is a zero-advantage independence argument, so both are admitted.
+
+### 2.8 Consistency with the recorded exceptions
+
+| exception | verdict | reason |
+|---|---|---|
+| §3.1 `k == 0` | **confirmed** | `1/n ≈ 2^-256 ≤ 2^-128`; the taken path discards the value and reveals only the predicate. |
+| §3.2 `r == 0` | **confirmed** | `≤ 4/n ≈ 2^-254`. |
+| §3.3 `s == 0` | **confirmed** | `≤ 2/n ≈ 2^-255`; on the other path `s` is the published output. |
+| §3.4 KDF range | **confirmed** | the rejection count is independent of the *accepted* candidate under the KDF's hash assumption (zero advantage); rejected candidates are discarded. |
+| §3.5 infinity predicate | **confirmed** | false on the entire reachable domain; zero advantage. |
+| §3.7 `d` canonicality | **confirmed for the removal; wording revised** | The removed `ct_ge(d, n)` magnitude selection would have been prohibited: under a random nonce `d` and `d + n` produce the same `(r,s)` but took different arms, a definite bit beyond the output. The retained shape test is constant on the admitted domain (`len != LIMBS` only for the ≥5-limb class, which §3.11 refuses; `neg != 0` constant on the declared non-negative domain). Qualification on `neg`: see §3.7. |
+| §3.8 adoption boundary | **revised** | The import read is an **address** observation, not a select. Under §2.4 it is prohibited: a caller-supplied uniform `d` gives a ≈2^-64 advantage and a small `d` a definite bit, and §3.10 already holds that caller knowledge is not observer knowledge. The three conditions bound it to one observation per import; they do not make it permitted. Status is `ACCEPTED — residual risk` under an attacker model that excludes a co-resident observer of key import (as `RESIDUALS-FINAL.md` item 3a already labels it), not "not prohibited". §3.8's wording is amended. |
+| §3.9 / §3.9.3 (`stage_limbs` on `k`) | **confirmed** | Address channel, per signature, ≈2^-64 > 2^-128 → non-negligible; the residual-risk decision stands. The `& present` combine is permitted; the masked index is the prohibition. |
+| §3.10 caller `kinv` | **confirmed** | Address channel, per signature, adversarially chosen distribution → definite bit → `PROHIBITED_OPEN`. |
+| §3.11 width refusal | **confirmed** | Reads only the stored word count; constant-false on the valid domain; the taken arm is the ≥5-limb class that the authority and the crate refuse, so it co-varies with the public error outcome. |
+| §5.2/§5.3 pending-`r` length | **rationale revised** | Under the channel definition the pending length is a function of a value published on the normal path; the `s == 0` retry is ≈2^-255 and negligible. §5.2 is therefore retained as a **declassification-authorisation** rule (only the ABI return declassifies) whose leakage case rests on the *unbounded allocation-failure* path (§9 assumption 3), not on the crypto retry. The fixed-width repair of §5.5 removes it on the typed path regardless. It does not clear `RESIDUALS-FINAL.md` item 7.2 (generic path, scope). |
 
 ---
 
@@ -289,6 +469,27 @@ here. It is recorded as an open compatibility item, not a pass.
 > authority's refusal and the crate's matching refusal are measured and
 > implemented in §3.11; the divergence is no longer open.
 
+**Consistency with §2 (2026-11-30).** The observer definition **confirms the
+removal** and gives it a sharper reason. The deleted predicate selected the
+typed versus generic arm on `d >= n`; under a random nonce, `d` and `d + n`
+produce the **same** signature (both reduce modulo `n`), so that branch would
+have revealed a definite magnitude bit beyond the published output — a prohibited
+control-flow observation under §2.4, not merely a stylistic choice. The retained
+shape test is of two parts. `d.len() != LIMBS` is constant on the admitted
+domain; only the ≥5-limb class takes the false arm, and §3.11 refuses that class
+at the signing site, so the difference co-varies with the public success/error
+outcome. `neg != 0` is constant on the declared non-negative key domain. **One
+qualification is recorded, not cleared:** a negative caller-supplied `d` is
+*not* refused, and the generic Montgomery path signs with its **magnitude**
+(`src/bn/mont.rs:814,919,924` read `parts_fallible(x).0` and ignore the sign),
+so the `neg` arm can differ while producing the same signature as the positive
+magnitude. That is contract-invalid metadata with zero advantage over the
+magnitude, but it is **not an error path**, so the "public-invalid error path"
+clause of §2.4 does not apply to it; the authority's negative-`d` behaviour is
+unmeasured (`NOT_RUN`). Recorded as `UNDETERMINED` for the `neg` arm; the
+repair is either a refusal at the signing site or a measured authority
+comparison.
+
 ### 3.8 Caller-supplied representation metadata at an adoption boundary
 
 `EC_KEY_set_private_key(key, priv_key)` reads the caller's `BIGNUM` exactly once,
@@ -299,9 +500,13 @@ caller's representation length at the import. §2 lists an address that is a
 function of a secret as prohibited. This subsection records a **scope decision**
 about that one read; it does not claim the address is constant.
 
-The import-time read is **not a prohibited observation** only when all three of
-the following hold, and each is an obligation that must be discharged rather than
-assumed:
+The import-time read is **not a select, and not permitted by §2**. Under §2.4 it
+is a **prohibited address observation** of a caller-supplied secret; the caller's
+own knowledge does not discharge it, because §3.10 already holds that
+same-domain caller knowledge is not same-domain observer knowledge. It is
+**admissible only as a bounded residual**, under a declared attacker model that
+excludes a co-resident observer of key import, when all three of the following
+hold; each is an obligation that must be discharged rather than assumed:
 
 1. **The value is the caller's.** The observed object is supplied by the caller,
    remains owned by the caller, and the caller already possesses both its value
@@ -318,8 +523,11 @@ assumed:
 
 This does **not** reclassify `d`: it remains `SECRET_DATA` under §1.1 for its
 whole lifetime, including the crate's copy. The decision scopes one observation
-the caller can already make, and it is conditional on the per-signature interior
-remaining fixed-address; it is not a public-data claim.
+to the import boundary under the stated attacker model, and it is conditional on
+the per-signature interior remaining fixed-address; it is not a public-data claim.
+**Status: `ACCEPTED — residual risk`** (the label `RESIDUALS-FINAL.md` item 3a
+already uses), not `PERMITTED`; if the attacker model does not exclude a
+co-resident observer at import, the status is `PROHIBITED_OPEN`.
 
 **Discharged read-site enumeration.** `EC_KEY_set_private_key`
 (`src/ec/key.rs:1405`) is the only public entry that adopts a caller-owned
@@ -372,7 +580,10 @@ the evidence and the per-signature fixed-offset disassembly are in
 `stage_limbs` also remains the reader for every operand that is **not** the
 fixed-width private scalar. This subsection fixes the class of each such reader
 and whether §3.8 reaches it. It narrows §3.8's restatement of the exclusion; it
-does not widen the exception.
+does not widen the exception. Under §2.4, every `stage_limbs` masked-index read
+of a secret is an **address** observation and is prohibited; the `& present`
+combine is a permitted select (§2.6). The "§3.8 applies?" column therefore
+records whether the read is *scoped*, not whether it is a select.
 
 | reader | operand | operand class | frequency | §3.8 applies? |
 |---|---|---|---|---|
@@ -585,10 +796,14 @@ caller's and is supplied once per call. **It does not**, under this model.
 
 **Status: `PROHIBITED_OPEN`**, retained as the named external-operand address
 obligation. It is not admitted by analogy to §3.8; the analogy fails at
-conditions 2–3 and at the identity of the observer. Removing it needs the same
-structural change §3.9 records (read a fixed-width owner, not a normalised
-`BIGNUM`'s variable-length storage), which cannot be done without mutating the
-caller's `const BIGNUM` or reading uninitialised spare capacity
+conditions 2–3 and at the identity of the observer. Under §2.4 the observation is
+an **address** channel of a secret with an **adversarially chosen** distribution
+(the caller may supply a short inverse), so it is a definite-bit,
+non-negligible advantage; the select/composition rule of §2.5 does not help,
+because the masked **index** is the observation, not the combine. Removing it
+needs the same structural change §3.9 records (read a fixed-width owner, not a
+normalised `BIGNUM`'s variable-length storage), which cannot be done without
+mutating the caller's `const BIGNUM` or reading uninitialised spare capacity
 (`MECH01-DESIGN.md` §6). The deterministic entry's crate-produced `kinv` was a
 different case (it failed §3.8 condition 1 outright) and is now eliminated
 (§3.9.2); this public fast path is unchanged.
@@ -676,6 +891,13 @@ class as `adopts_scalar`'s `d.len() != LIMBS` test (§3.7) and as §3.8's
 one-time representation observation, not the prohibited length/limb-position
 channel of §2. It also cannot reveal a *valid* scalar's word count: the width is
 fixed by the import path for every admitted P-256 key.
+
+**Consistency with §2 (2026-11-30).** The observer definition **confirms** this
+classification. The predicate reads only the stored word count; it is
+constant-false on the valid domain, and the only taken arm is the ≥5-limb class,
+which the authority and the crate both refuse, so the branch co-varies with the
+**public error outcome** the observer already receives. Advantage over the valid
+secret population is zero; it is not a length observation of a secret value.
 
 **Domain preservation.** Every `d < n` takes the typed arm exactly as before and
 its value is unchanged; the four-limb non-canonical cases (`n`, `n + 1`, `n + 2`,
@@ -784,10 +1006,16 @@ This is the rule the earlier bulk claim ("the 136 occurrences are the public
   case is a predicate, but the *r length observation* is not the predicate;
   it happens before the predicate is evaluated). The early observation is
   therefore not justified by the eventual publication and is
-  `PROHIBITED_OPEN` under this model. The probability is small
-  (`P(s == 0) ≤ 2/n ≈ 2^-255`, plus environmental allocation failure), but the model
-  does not admit a negligible-non-publication exception; a future model may
-  propose one with a stated bound, but it is not part of this standard.
+  therefore `PROHIBITED_OPEN` under this model. The `s == 0` probability is
+  `≤ 2/n ≈ 2^-255`, which is negligible under §2.4; the **allocation-failure**
+  path is environmental and the model does not bound its probability (§9
+  assumption 3), so under an adversarial environment the pending-length advantage
+  is not bounded by `2^-128`. The rule of §5.2 is therefore retained as a
+  **declassification-authorisation** rule — only the ABI return declassifies a
+  value (§1.5), and an early observation cannot be justified by an eventual
+  publication — rather than as a consequence of the crypto-retry probability.
+  The fixed-width repair of §5.5 removes the observation on the typed path
+  regardless. See §2.8.
 
 The `declassify_coordinate` name does not change this: it is a representation
 boundary, and the value it writes is not declassified until the ABI return.
@@ -1068,12 +1296,17 @@ correct status for a mechanism that remains a retained obligation.
 
 For a retained ctgrind context:
 
+0. **Ask which channel varies, if any.** A conditional move, masked select or
+   `cswap` whose operands are secret is not itself an observation. Identify the
+   §2.2 channel — control flow, address, length, instruction count/sequence,
+   error path, allocation, instruction latency — that actually varies in the
+   compiled artefact. If none varies, the context is not an observation (§2.5).
 1. **Identify the value** the faulting instruction observes, from the DWARF
    inline chain and the source. If it cannot be identified, `UNDETERMINED`
    with the resolving evidence named.
 2. **Classify the value** by §1. If it is a secret-derived length, address,
    index, loop bound or instruction count, it is §2.
-3. **Check the channel** against the §2 list. A branch on a final §3 predicate
+3. **Check the channel** against §2.2 and §2.4. A branch on a final §3 predicate
    is `PERMITTED_EXCEPTION`; a public value is `PERMITTED`; everything else on
    a secret is `PROHIBITED_OPEN` unless a §4/§5 guarantee applies.
 4. **State the argument**, not a label. A probability argument must name the
