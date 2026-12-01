@@ -1,0 +1,440 @@
+{
+  "schema": "openssl-rs.p256-claim-index/1",
+  "candidate": {
+    "artifact": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
+    "short": "2ec587d7",
+    "source_commit": "d6b0c395cc348a3d1f9cc9a8cc252d04825d78ac",
+    "source_tree": "f6cf959b7db1307ed4af89086adff6ff6bcba14a",
+    "build_id": "9ec9249d7f40ba2a7e6491cc8489e16964759aa0"
+  },
+  "status_vocabulary": {
+    "PASS": "the stage executed now and every check passed",
+    "RECORD_VERIFIED": "the committed record or source artefact was checked; its instrument was not re-run",
+    "PARTIAL": "some subchecks passed and at least one failed; the failure is an outstanding obligation",
+    "FAIL": "a check executed now failed",
+    "NOT_RUN": "the stage was deliberately not executed; the reason is recorded",
+    "UNAVAILABLE": "the instrument is absent in this venue; the stage cannot be executed"
+  },
+  "claims": [
+    {
+      "id": "P256-C01",
+      "stage": "input-identity",
+      "verification": "VERIFIED_EXECUTED",
+      "assertion": "The retained candidate artifacts are byte-identical to the artifacts recorded in the emitted candidate receipt, including the stripped DSO digest 2ec587d7... and size 12,421,144 B.",
+      "subject": "Candidate 2ec587d7 stripped DSO, unstripped DSO, detached DWARF, static archive and rlib.",
+      "evidence": [
+        "evidence/frc4/CANDIDATE-2ec587d7.json",
+        "evidence/frc4/REPRODUCTION-2ec587d7.json"
+      ],
+      "reproduce": "python3 forensics/repro/p256-signing/reproduce.py run input-identity --json",
+      "preconditions": [
+        "The artifact paths recorded under court/frc4/u1d6b0 are present and readable.",
+        "The candidate receipt is the committed evidence/frc4/CANDIDATE-2ec587d7.json."
+      ],
+      "expected_control": "A changed artifact byte or size changes its SHA-256 and fails the comparison; a missing artifact is reported as a failure, not skipped.",
+      "limitations": [
+        "Establishes byte identity to the receipt, not semantic correctness, safety or constant-time behaviour.",
+        "The receipt's release-profile build-input manifest is not present for 0.0.54; that is P256-O01."
+      ]
+    },
+    {
+      "id": "P256-C02",
+      "stage": "candidate-build",
+      "verification": "VERIFIED_EXECUTED",
+      "assertion": "The emitted build receipt records release profile debug=2, build-id 9ec9249d..., split VERIFIED with no non-debug section removed, and executable sections identical between unstripped and stripped forms; the stripped DSO's build-id and .text digest re-derive to the recorded values.",
+      "subject": "Candidate build receipt and stripped DSO executable sections.",
+      "evidence": [
+        "evidence/frc4/CANDIDATE-2ec587d7.json",
+        "evidence/frc4/CANDIDATE-2ec587d7.md"
+      ],
+      "reproduce": "python3 forensics/repro/p256-signing/reproduce.py run candidate-build --json",
+      "preconditions": [
+        "readelf and objcopy are present in the venue.",
+        "The stripped DSO is present at the recorded path."
+      ],
+      "expected_control": "readelf must print the receipt's build-id and objcopy's .text dump must hash to the receipt's .text digest; either mismatch fails.",
+      "limitations": [
+        "The build is verified from its emitted receipt and artifacts; a fresh rebuild is not executed by this audit (P256-O11).",
+        "The receipt says the split removed only debug sections; the check does not prove the absence of every debug artefact."
+      ]
+    },
+    {
+      "id": "P256-C03",
+      "stage": "reproducibility",
+      "verification": "VERIFIED_RECORD",
+      "assertion": "The recorded second independent build produced IDENTICAL digests on all 10 checks, with 0 mismatches, and its recorded artifact digests equal the retained first-build receipt.",
+      "subject": "REPRODUCTION-2ec587d7.json and the candidate receipt.",
+      "evidence": [
+        "evidence/frc4/REPRODUCTION-2ec587d7.json",
+        "evidence/frc4/REPRODUCTION-2ec587d7-NOTE.md"
+      ],
+      "reproduce": "python3 forensics/repro/p256-signing/reproduce.py run reproducibility --json",
+      "preconditions": [
+        "The reproduction record is present.",
+        "The second-build tree may be absent; the record is then checked, not re-executed."
+      ],
+      "expected_control": "Every one of the 10 checks must have match=true and the mismatch list must be empty; a mismatch fails.",
+      "limitations": [
+        "Record checked, not re-executed. The second-build directory court/frc4/u1d6b0c is not retained.",
+        "A fresh clone alone is not a complete source tree; twelve gitignored declared inputs must be materialised (REPRODUCTION-2ec587d7-NOTE.md)."
+      ]
+    },
+    {
+      "id": "P256-C04",
+      "stage": "seam-scan",
+      "verification": "VERIFIED_EXECUTED",
+      "assertion": "The candidate release artifacts, archive, .text and DWARF names contain no test-seam token; the positive controls fire and the preserved test binary fires as the negative control.",
+      "subject": "Candidate 2ec587d7 unstripped, stripped, archive, .text and DWARF names.",
+      "evidence": [
+        "evidence/frc4/SEAM-SCAN-2ec587d7.json",
+        "evidence/frc4/MEASUREMENTS-2ec587d7.json"
+      ],
+      "reproduce": "python3 forensics/repro/p256-signing/reproduce.py run seam-scan --json",
+      "preconditions": [
+        "nm, strings, objcopy and readelf are present.",
+        "The positive-control tokens and the preserved test binary are present."
+      ],
+      "expected_control": "Positive controls must count above zero; the negative control must contain seam symbols and strings; every release subject must count zero.",
+      "limitations": [
+        "A token scan, not a proof that no test hook exists in any form.",
+        "The pattern is fixed by forensics/tools/frc_seam_scan.py."
+      ]
+    },
+    {
+      "id": "P256-C05",
+      "stage": "proofs",
+      "verification": "VERIFIED_EXECUTED",
+      "assertion": "The P-256 specification checks pass 19/19: p and n pass 12-base Miller-Rabin, the curve is non-singular, G is on the curve, nG is the identity, (n-1)G is -G, and the known pseudoprime is rejected.",
+      "subject": "docs/P-256-SPEC.md and the arithmetic in forensics/tools/p256_spec_check.py.",
+      "evidence": [
+        "docs/P-256-SPEC.md",
+        "forensics/tools/p256_spec_check.py"
+      ],
+      "reproduce": "python3 forensics/repro/p256-signing/reproduce.py run proofs --json",
+      "preconditions": [
+        "Python 3 standard library only; no network."
+      ],
+      "expected_control": "The known pseudoprime passes all twelve bases and is still composite, so the test is shown not to certify primality at this size.",
+      "limitations": [
+        "Arithmetic checks of the specification, not a proof that the implementation refines it.",
+        "Miller-Rabin is probabilistic; the check does not certify primality absolutely."
+      ]
+    },
+    {
+      "id": "P256-C06",
+      "stage": "proofs",
+      "verification": "VERIFIED_EXECUTED",
+      "assertion": "The independent P-256/ECDSA reference model passes 9/9 self-tests, including sign/verify round trip, flipped-r and flipped-s rejection, r=0 and s=n rejection, changed-message rejection, and off-curve public-key rejection.",
+      "subject": "forensics/tools/p256_ecdsa_model.py.",
+      "evidence": [
+        "forensics/tools/p256_ecdsa_model.py",
+        "docs/CRYPTOGRAPHIC-REFERENCE.md"
+      ],
+      "reproduce": "python3 forensics/repro/p256-signing/reproduce.py run proofs --json",
+      "preconditions": [
+        "Python 3 standard library only; no network."
+      ],
+      "expected_control": "Each tampered or invalid case must be rejected; a changed message, r, s or public key must not verify.",
+      "limitations": [
+        "Reference-model behaviour, not candidate equivalence.",
+        "Does not establish constant-time behaviour or side-channel resistance."
+      ]
+    },
+    {
+      "id": "P256-C07",
+      "stage": "courts",
+      "verification": "VERIFIED_RECORD",
+      "assertion": "A representation-invariance court exists and names the extended public BN_* surface; the test fixed_width_operands_agree_across_the_extended_public_surface is present in src/bn/invariance.rs.",
+      "subject": "evidence/frc3/REPRESENTATION-INVARIANCE.md and src/bn/invariance.rs.",
+      "evidence": [
+        "evidence/frc3/REPRESENTATION-INVARIANCE.md",
+        "src/bn/invariance.rs"
+      ],
+      "reproduce": "python3 forensics/repro/p256-signing/reproduce.py run courts --json",
+      "preconditions": [
+        "The court document and test source are present."
+      ],
+      "expected_control": "The test name must appear in both the document and the source; the coverage matrix must contain operation rows.",
+      "limitations": [
+        "Coverage and source presence, not execution. The court itself is not re-run here (P256-O02).",
+        "The document is bound to its own candidate/source and is not silently inherited by 2ec587d7."
+      ]
+    },
+    {
+      "id": "P256-C08",
+      "stage": "allocation",
+      "verification": "VERIFIED_RECORD",
+      "assertion": "On the 2ec587d7 stripped DSO, the two-axis allocation-failure differential reports 0 aborts across all indices, 7/7 shared seam coordinates identical to the authority, 0 definitely-lost delta on the seam axis, and a passing no-failure control at every sweep.",
+      "subject": "Candidate 2ec587d7 stripped DSO and the OpenSSL authority.",
+      "evidence": [
+        "evidence/frc3/ALLOC-FAILURE-2ec587d7.json",
+        "evidence/frc3/ALLOC-FAILURE-2ec587d7.md",
+        "evidence/frc3/alloc-failure/2ec587d7/"
+      ],
+      "reproduce": "python3 forensics/repro/p256-signing/reproduce.py run allocation --json",
+      "preconditions": [
+        "The allocation-failure harness and report are present.",
+        "The authority and candidate DSOs are the recorded subjects."
+      ],
+      "expected_control": "The no-failure control must succeed at every sweep; a changed return value or packed-code order would fail the shared-coordinate comparison.",
+      "limitations": [
+        "P-256, one fixed key and digest, single-threaded, legacy EC_KEY API.",
+        "The raw axis has no valgrind verdict; the EVP provider deterministic entry was not swept.",
+        "The sign_setup no-failure control has no signature to verify and records verified=-1; it is counted as a successful call with an empty error queue.",
+        "Record checked, not re-executed; the court has no valgrind (P256-O04)."
+      ]
+    },
+    {
+      "id": "P256-C09",
+      "stage": "ctgrind",
+      "verification": "VERIFIED_RECORD",
+      "assertion": "On the 2ec587d7 stripped DSO, 28 ctgrind runs returned 0 across five taint populations; the must-not-fire cmpmm control has 0 contexts and 0 errors, and the must-fire cmpnaive control has 1 context and 4,096 errors.",
+      "subject": "Candidate 2ec587d7 stripped DSO; DWARF used for the line table only.",
+      "evidence": [
+        "evidence/frc3/dso/CTGRIND-2ec587d7.json",
+        "evidence/frc3/dso/CTGRIND-2ec587d7.md"
+      ],
+      "reproduce": "python3 forensics/repro/p256-signing/reproduce.py run ctgrind --json",
+      "preconditions": [
+        "The ctgrind record and raw XML are present.",
+        "The candidate digest is verified before and after the run in the record."
+      ],
+      "expected_control": "The must-not-fire control must stay at zero and the must-fire control must fire with 4,096 errors; either inversion fails.",
+      "limitations": [
+        "ctgrind observes conditional jumps/moves and memory-address dependence only; it does not observe cache, branch prediction, speculation or variable-latency data flow.",
+        "A context count is not a constant-time proof.",
+        "Record checked, not re-executed; the court has no valgrind (P256-O04)."
+      ]
+    },
+    {
+      "id": "P256-C10",
+      "stage": "relational",
+      "verification": "VERIFIED_RECORD",
+      "assertion": "The machine-code relational run reports 19 secret pairs with 0 differing instruction addresses and 0 differing branch arcs; the effective-address trace reports 19 secret pairs with 0 differing addresses, while the calibration differs at 3,541 addresses and 118 arcs.",
+      "subject": "Candidate 2ec587d7 stripped DSO, fixed-nonce P-256 signing region.",
+      "evidence": [
+        "evidence/frc4/MEASUREMENTS-2ec587d7.json",
+        "evidence/frc3/RELATIONAL-2ec587d7.md",
+        "evidence/frc3/EFFECTIVE-ADDRESS-2ec587d7.md"
+      ],
+      "reproduce": "python3 forensics/repro/p256-signing/reproduce.py run relational --json",
+      "preconditions": [
+        "The measurement record and the two Markdown records are present.",
+        "The harness digest and candidate digest are recorded."
+      ],
+      "expected_control": "The must-differ calibration and the public one-limb digest control must differ; the same-key negative control and three determinism repeats must not.",
+      "limitations": [
+        "Fixed-nonce P-256 signing region only; not cycle-level and not a proof over all inputs.",
+        "Effective-address observation is a valgrind Lackey projection, not silicon cache state or native placement.",
+        "Record checked, not re-executed; the court has no valgrind (P256-O04)."
+      ]
+    },
+    {
+      "id": "P256-C11",
+      "stage": "adjudication",
+      "verification": "VERIFIED_RECORD",
+      "assertion": "Promotion decision 1 (replace the committed evidence DSO with 2ec587d7) is MET for 2ec587d7 in the read-only adjudication; the mechanical replacement is not performed.",
+      "subject": "evidence/frc4/PROMOTION-ADJUDICATION-2ec587d7.md, decision 1.",
+      "evidence": [
+        "evidence/frc4/PROMOTION-ADJUDICATION-2ec587d7.md",
+        "evidence/frc4/CANDIDATE-2ec587d7.json",
+        "evidence/frc4/REPRODUCTION-2ec587d7.json",
+        "evidence/frc4/SEAM-SCAN-2ec587d7.json"
+      ],
+      "reproduce": "python3 forensics/repro/p256-signing/reproduce.py run adjudication --json",
+      "preconditions": [
+        "The adjudication document is present and its decision table is parseable."
+      ],
+      "expected_control": "The decision table must name decision 1 MET for 2ec587d7; a missing or contradicted row fails.",
+      "limitations": [
+        "Read-only adjudication; no bytes, branch, release or graduation state was changed.",
+        "Not a SAFE_COMPATIBLE or safety-discharge decision."
+      ]
+    },
+    {
+      "id": "P256-C12",
+      "stage": "adjudication",
+      "verification": "VERIFIED_RECORD",
+      "assertion": "The adjudication does not establish SAFE_COMPATIBLE for any consumer family; promotion decisions 2-5 (tracked install libraries, protected-branch integration, release publication and SAFE_COMPATIBLE graduation) are NOT MET.",
+      "subject": "evidence/frc4/PROMOTION-ADJUDICATION-2ec587d7.md, decisions 2-5.",
+      "evidence": [
+        "evidence/frc4/PROMOTION-ADJUDICATION-2ec587d7.md",
+        "evidence/frc4/MEASUREMENTS-2ec587d7.json"
+      ],
+      "reproduce": "python3 forensics/repro/p256-signing/reproduce.py run adjudication --json",
+      "preconditions": [
+        "The adjudication document is present and its decision table is parseable."
+      ],
+      "expected_control": "Decisions 2-5 must be NOT MET; a claimed graduation without the \u00a77 closure fails.",
+      "limitations": [
+        "A negative result, not a safety or compatibility result.",
+        "Consumer closure/L7 replay is NOT_RUN for this candidate (P256-O06)."
+      ]
+    }
+  ],
+  "outstanding_obligations": [
+    {
+      "id": "P256-O01",
+      "stage": "input-identity",
+      "state": "NOT_RUN",
+      "obligation": "The release-profile build-input manifest for 0.0.54 is absent, so build_identity.py --check --profile release refuses with BI_MANIFEST_MISSING.",
+      "evidence": [
+        "forensics/memory-safety/campaign/safe-c33/atlas-refresh/build-inputs-0.0.54-release.json (absent)",
+        "forensics/tools/build_identity.py"
+      ],
+      "reproduce": "python3 forensics/repro/p256-signing/reproduce.py run input-identity --json",
+      "why": "The release gate consumes the manifest, and this path must not invent one. The FRC-4 candidate receipt carries its own input-family roots, but the release-profile manifest required by build_identity.py is not committed.",
+      "would_close": "Generate the release-profile manifest from the build that produces the candidate DSO, commit it at the path build_identity.py expects, and re-run the check (PFP-85)."
+    },
+    {
+      "id": "P256-O02",
+      "stage": "courts",
+      "state": "NOT_RUN",
+      "obligation": "The representation-invariance court is documented and its test source is present, but the court itself is not re-executed on this candidate by this bounded audit.",
+      "evidence": [
+        "evidence/frc3/REPRESENTATION-INVARIANCE.md",
+        "src/bn/invariance.rs"
+      ],
+      "reproduce": "python3 forensics/repro/p256-signing/reproduce.py run courts --json",
+      "why": "cargo test --lib is a BATCH gate and requires the court with the \u00a76.1 memory cap; this audit does not compile.",
+      "would_close": "Run the two named tests with CARGO_BUILD_JOBS=4 and --test-threads=4 in the court, then bind the result to the candidate source identity."
+    },
+    {
+      "id": "P256-O03",
+      "stage": "adjudication",
+      "state": "BLOCKED",
+      "obligation": "The caller-supplied nonce-inverse address observation remains BLOCKED: ECDSA_do_sign_ex / ECDSA_sign_setup accept a caller-owned kinv, and the stage_magnitude address read is a SECRET_DATA observation. The release-gate branch audit yields exactly one RG_AUDIT_SECRET_ADDRESS at stage_magnitude.",
+      "evidence": [
+        "evidence/frc3/RESIDUALS-FINAL.md",
+        "evidence/frc3/NONCE-INVERSE-RISK.md",
+        "evidence/frc4/PROMOTION-ADJUDICATION-2ec587d7.md"
+      ],
+      "reproduce": "python3 forensics/repro/p256-signing/reproduce.py run adjudication --json",
+      "why": "Removal needs a fixed-width API or storage (Design A), or a refused caller obligation; no experiment in this environment can clear it, and the 2^-64 argument rests on an unestablished uniformity premise.",
+      "would_close": "State and implement Design A (fixed-width inverse storage), change the ABI to refuse caller-supplied kinv, or record a refused caller obligation with a compatibility note; then re-run the branch audit against the exact candidate."
+    },
+    {
+      "id": "P256-O04",
+      "stage": "ctgrind",
+      "state": "UNAVAILABLE",
+      "obligation": "The ctgrind, allocation/serialization and relational/address measurements are record-verified only. The running court has no valgrind, so none of the three instruments is re-executed here.",
+      "evidence": [
+        "evidence/frc3/dso/CTGRIND-2ec587d7.json",
+        "evidence/frc3/ALLOC-FAILURE-2ec587d7.json",
+        "evidence/frc4/MEASUREMENTS-2ec587d7.json"
+      ],
+      "reproduce": "python3 forensics/repro/p256-signing/reproduce.py run ctgrind allocation relational --json",
+      "why": "The court image is valgrind-absent; host execution is forbidden by AGENTS.md \u00a76.1. The records name the exact candidate digest and controls, but a record is not a re-run.",
+      "would_close": "Pin valgrind 3.25.1 in the court image, re-run the three harnesses against 2ec587d7 under the \u00a76.1 cap, and compare the populations and controls."
+    },
+    {
+      "id": "P256-O05",
+      "stage": "adjudication",
+      "state": "NOT_RUN",
+      "obligation": "External-host reproduction is NOT_RUN. The reproduction is two source trees on one host, not two hosts.",
+      "evidence": [
+        "evidence/frc4/MEASUREMENTS-2ec587d7.json",
+        "evidence/frc4/REPRODUCTION-2ec587d7.json"
+      ],
+      "reproduce": "python3 forensics/repro/p256-signing/reproduce.py run adjudication --json",
+      "why": "No second machine, kernel or toolchain exists in this environment.",
+      "would_close": "Run the same input materialisation, build and artifact comparison on a second host with the pinned toolchain and record both identities."
+    },
+    {
+      "id": "P256-O06",
+      "stage": "adjudication",
+      "state": "NOT_RUN",
+      "obligation": "Consumer closure and L7 replay are NOT_RUN for 2ec587d7; FRC-5 is 0 of 99 discharged; no consumer family is SAFE_COMPATIBLE.",
+      "evidence": [
+        "evidence/frc4/MEASUREMENTS-2ec587d7.json",
+        "evidence/frc4/PROMOTION-ADJUDICATION-2ec587d7.md",
+        "docs/CHECKPOINT.json"
+      ],
+      "reproduce": "python3 forensics/repro/p256-signing/reproduce.py run adjudication --json",
+      "why": "The call-site/witness census and consumer replay were bound to an earlier candidate; the \u00a77 dependency closure is not met.",
+      "would_close": "Regenerate the call-site/witness census against 2ec587d7, re-run the consumer/L7 courts, and discharge every applicable mechanism in the dependency closure."
+    },
+    {
+      "id": "P256-O07",
+      "stage": "adjudication",
+      "state": "NOT_MET",
+      "obligation": "Promotion decisions 2-5 are NOT MET: tracked install libraries, protected-branch integration, release publication and SAFE_COMPATIBLE graduation.",
+      "evidence": [
+        "evidence/frc4/PROMOTION-ADJUDICATION-2ec587d7.md",
+        "docs/CHECKPOINT.json"
+      ],
+      "reproduce": "python3 forensics/repro/p256-signing/reproduce.py run adjudication --json",
+      "why": "Each decision has its own gate (SEAL/BOUNDARY shipped-binary gate, branch protection and Campaign D, release gate items, \u00a77 closure) and none is met at 2ec587d7.",
+      "would_close": "Take the smallest action named for each decision in the adjudication; do not treat this reproduction path as a promotion."
+    },
+    {
+      "id": "P256-O08",
+      "stage": "adjudication",
+      "state": "NOT_RUN",
+      "obligation": "External package and independent review are not established; release-gate item 5 remains not supplied. This single-entry path is a prerequisite for such a package, not the package itself.",
+      "evidence": [
+        "evidence/frc4/PROMOTION-ADJUDICATION-2ec587d7.md",
+        "docs/CHECKPOINT.json",
+        "docs/RELEASE_GATES.md"
+      ],
+      "reproduce": "python3 forensics/repro/p256-signing/reproduce.py run adjudication --json",
+      "why": "No party outside this project has run the path, no signature or trusted timestamp exists, and the venue still has the writable host bind-mount defect recorded as a standing infrastructure task.",
+      "would_close": "Freeze the package from this entry point, ship it with provenance and digests, fix the court bind mount, and have an external party run and report it."
+    },
+    {
+      "id": "P256-O09",
+      "stage": "adjudication",
+      "state": "UNKNOWN",
+      "obligation": "The FRC-10 source-to-machine-code refinement chain does not compose: 11 links are classified as 1 MECHANICALLY_CHECKED, 6 ARGUED and 4 UNKNOWN; mont_n0 has no DIE, symbol or line, and the signing mont_reduce_into copy is inlined without a DIE.",
+      "evidence": [
+        "evidence/frc/FRC10-REFINEMENT.md",
+        "evidence/frc/FRC10-EXTENTS.json"
+      ],
+      "reproduce": "python3 forensics/repro/p256-signing/reproduce.py run adjudication --json",
+      "why": "Extent resolution is not semantic refinement; the proved bytes do not exist as a named object-code extent for the inlined kernels.",
+      "would_close": "Emit LLVM IR from the same source and flags and use the per-instruction !dbg inlined-at chain, or translation validation of the inlined region against the source kernel."
+    },
+    {
+      "id": "P256-O10",
+      "stage": "adjudication",
+      "state": "BLOCKED",
+      "obligation": "Non-P-256 variable-length BIGNUM arithmetic is out of scope and remains BLOCKED; the guarantees here are P-256-typed and the generic path is unchanged for every other curve.",
+      "evidence": [
+        "evidence/frc3/RESIDUALS-FINAL.md"
+      ],
+      "reproduce": "python3 forensics/repro/p256-signing/reproduce.py run adjudication --json",
+      "why": "The typed path is unreachable for non-P-256 by construction, but the generic path has no equivalent proof; a reviewer must confirm that no downstream path relies on a fixed-width or constant-time guarantee there.",
+      "would_close": "Implement the per-curve typed interior for the remaining curves, or record a documented refusal with a compatibility note and a reachability argument."
+    },
+    {
+      "id": "P256-O11",
+      "stage": "candidate-build",
+      "state": "NOT_RUN",
+      "obligation": "A fresh candidate build and a fresh second-build reproduction are not re-executed by this audit. The emitted receipt, retained artifacts and the recorded reproduction are checked instead.",
+      "evidence": [
+        "evidence/frc4/CANDIDATE-2ec587d7.json",
+        "evidence/frc4/REPRODUCTION-2ec587d7.json"
+      ],
+      "reproduce": "python3 forensics/repro/p256-signing/reproduce.py run candidate-build reproducibility --json",
+      "why": "A Rust build requires the court and the \u00a76.1 memory cap; this audit is bounded to verification of existing evidence and files.",
+      "would_close": "Run forensics/tools/frc_canonical_build.sh in the court with the \u00a76.1 cap, emit a fresh receipt, and compare every artifact digest with REPRODUCTION-2ec587d7.json."
+    }
+  ],
+  "counts": {
+    "claims": 12,
+    "verified": 12,
+    "outstanding_obligations": 11
+  },
+  "stage_order": [
+    "input-identity",
+    "candidate-build",
+    "reproducibility",
+    "seam-scan",
+    "proofs",
+    "courts",
+    "allocation",
+    "ctgrind",
+    "relational",
+    "adjudication"
+  ]
+}
