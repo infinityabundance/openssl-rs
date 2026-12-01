@@ -1,7 +1,7 @@
 {
   "schema": "openssl-rs/checkpoint/v4",
-  "written": "2026-12-01T03:00:00Z",
-  "written_because": "thread reached the model context limit; dispatch from it cannot start",
+  "written": "2026-12-01T09:30:00Z",
+  "written_because": "verification subagent measured the libssl embedded-copy finding: consumer-visible allocator-table and post-cleanup divergences; STOP-class",
   "source_commit": "4ac5d6f60",
   "source_commit_note": "staging; main is 57b1d008 and 70 commits behind, 0 ahead",
   "campaign": "A — current-candidate recovery",
@@ -47,7 +47,8 @@
     { "subject": "BN_CTX poison model", "consumer": "openssh", "applicable": true, "note": "BN_CTX executed in-process; poison transition NOT_RUN (no allocation-failure injection)" },
     { "subject": "BN_CTX poison model", "consumer": "curl", "applicable": false, "note": "curl imports no BN_CTX_*" },
     { "subject": "signature-serialization divergence item 7.7", "consumer": "openssh", "applicable": true, "note": "d2i/i2d_ECDSA_SIG executed; FIXED deliberate; valid signatures identical" },
-    { "subject": "signature-serialization divergence item 7.7", "consumer": "curl", "applicable": false, "note": "no ECDSA signature encoder imported or bound" }
+    { "subject": "signature-serialization divergence item 7.7", "consumer": "curl", "applicable": false, "note": "no ECDSA signature encoder imported or bound" },
+    { "subject": "libssl adc238f3 embedded crypto copy", "consumer": "all consumers", "applicable": true, "note": "error queue / err-ring allocator / OPENSSL_init_crypto-at-SSL_CTX_new / ssl_conf are bridged to libcrypto and measured identical; the general allocator table, DRBG, provider/lib-ctx registry and init stopped flag are duplicated. Measured: CRYPTO_set_mem_functions does not reach libssl allocations (ctx_new 48 vs 332, ssl_new 0 vs 16) and 36/36 X509 frees cross allocators (vs 0); init_ssl after OPENSSL_cleanup returns 1 vs 0 and SSL_CTX_new succeeds vs NULL. See evidence/safe-compatible/LIBSSL-EMBEDDED-COPY.md." }
   ],
   "candidate_digest": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
   "candidate": {
@@ -95,7 +96,9 @@
     "silicon cache behaviour; native placement; load attribution G5.",
     "non-P-256 variable-length BIGNUM arithmetic; external-host reproduction; consumer graduation.",
     "SAFE_COMPATIBLE OpenSSH: NOT MET — FRC-5 0/99 applicable sites, FRC-6 closure NOT_RUN at 2ec587d7, differential/crypto assurance NOT_RUN; see evidence/safe-compatible/GAP-openssh.md.",
-    "SAFE_COMPATIBLE curl: NOT MET — libssl adc238f3 embeds the crypto copy, so handshake/verification primitives do not execute the 2ec587d7 DSO; FRC-6/libssl imports NOT_RUN; see evidence/safe-compatible/GAP-curl.md."
+    "SAFE_COMPATIBLE curl: NOT MET — libssl adc238f3 embeds the crypto copy, so handshake/verification primitives do not execute the 2ec587d7 DSO; FRC-6/libssl imports NOT_RUN; see evidence/safe-compatible/GAP-curl.md.",
+    "STOP (memory-safety / instrument): LIBSSL-EMBEDDED-COPY — the distribution shell whole-archives the crate into both DSOs, so libssl carries a private crypto copy. Measured consumer-visible through the public C API: a CRYPTO_set_mem_functions hook does not see libssl's allocations (ctx_new 48 vs authority 332, ssl_new 0 vs 16) and an X509 parsed inside libssl is freed through libcrypto's hooked table (36/36 foreign frees vs 0) — benign with a malloc-wrapping hook, UB with jemalloc/pool/CRYPTO_dbg, and blind to the project's allocation-failure shim; also OPENSSL_init_ssl returns 1 and SSL_CTX_new succeeds after OPENSSL_cleanup, where the authority returns 0/NULL. Stock curl does not call the setter or re-init, so curl's functional path is unchanged and error text is identical; the defect is latent for curl, consumer-visible for the public API. Evidence: evidence/safe-compatible/LIBSSL-EMBEDDED-COPY.md, tools/libssl-copy-probe-output.txt.",
+    "incidental (separate from the embedded copy, measured): SSL_CTX_set_cipher_list returns 0 without raising on a non-matching list (ssl_lib.rs:11287), where the authority raises 0xa0000b9 'no cipher match'; consumer-visible via curl --ciphers. Track and fix separately; do not fold into the libssl-copy verdict."
   ],
   "reproducibility_finding": "A fresh clone is NOT a complete source tree: twelve gitignored forensics/authorities files are declared inputs and do not come with a clone, so the manifest is complete but a clone alone reproduces artifacts with a different input root (911 vs 923). Materialising the declared inputs gives an identical run. Recorded in REPRODUCTION-2ec587d7-NOTE.md.",
   "evidence_subject_promoted": {
@@ -148,7 +151,7 @@
     "context_budget": "one dispatch; expected read under ~8 files",
     "memory_cap": "no heavy command expected"
   },
-  "next_task": {
+  "deferred_next_task": {
     "title": "Discharge the OpenSSH-reachable FRC-5 groups or bind FRC-6 EXECUTED reachability",
     "note": "The 2ec587d7 inventory and its OpenSSH-reachable adjudication exist. The five arithmetic groups are BLOCKED_TECHNICAL solely on FRC-1/FRC-2/FRC-4 PARTIAL plus FRC-6 ABSENT; no further call-site enumeration will move them. FRC-6 (per-kernel EXECUTED) is the narrowest remaining reachability gap.",
     "inputs": [
@@ -168,6 +171,27 @@
     "read_only": false,
     "context_budget": "one dispatch; read the FRC-5 adjudication plus the FRC-1/2/4 receipts; do not dump call-site JSON",
     "memory_cap": "cap = min(4g, available-8g), floor 2g; heavy commands in the court only"
+  },
+  "next_task": {
+    "title": "Fix the libssl embedded crypto copy (two independent crypto states)",
+    "note": "STOP-class, consumer-visible through CRYPTO_set_mem_functions and post-OPENSSL_cleanup re-init; latent for stock curl. The correct fix is to make libssl.so.3 import crypto from libcrypto.so.3 instead of whole-archiving the crate into both DSOs (one allocator table, DRBG, lib ctx/provider registry, and stopped flag; dso_shared becomes unnecessary). This is a distribution-shell/crate-split change, not a source edit; the narrower dso_shared widening (route runtime::mem::CRYPTO_* and the stopped check through libcrypto) is also a src/ change. Neither is to be attempted as a bounded patch without its own freeze and evidence plan.",
+    "inputs": [
+      "evidence/safe-compatible/LIBSSL-EMBEDDED-COPY.md",
+      "evidence/safe-compatible/tools/libssl-copy-probe-output.txt",
+      "evidence/safe-compatible/tools/libssl_copy_probe.c",
+      "evidence/safe-compatible/GAP-curl.md",
+      "artifacts/install-2ec587d7-adc238f3/INSTALL-IDENTITY.json"
+    ],
+    "acceptance_criteria": [
+      "libssl.so.3 imports the crypto implementation from libcrypto.so.3 (no local EVP_/BN_/EC_/RSA/AES_/RAND_/X509_/BIO_/ERR_/CRYPTO_ definitions), matching the authority's DT_NEEDED shape, with the frozen pair re-identified",
+      "CRYPTO_set_mem_functions reaches every libssl allocation: ctx_new/ssl_new hook counts match the authority and X509 cross-allocator frees are 0",
+      "OPENSSL_init_ssl after OPENSSL_cleanup returns 0 and SSL_CTX_new returns NULL, matching the authority",
+      "error-queue, init, and curl L7 evidence are re-run at the new identity; the libssl.dyn-to-libcrypto witness is regenerated from ELF relocations, not dlsym",
+      "if the relink is infeasible, the dso_shared widening is specified and measured with its own freeze; no claim is made from this unit's evidence"
+    ],
+    "read_only": false,
+    "context_budget": "one dispatch; read the finding, the probe output, and the shell build recipe; do not dump the 12 MB DSO symbol table",
+    "memory_cap": "cap = min(4g, available-8g), floor 2g; heavy commands in the court only; one command at a time"
   },
   "then": [
     "Campaign B: the permanent nonce-inverse representation decision (Design A / B / C adjudication, then implementation if warranted)",
