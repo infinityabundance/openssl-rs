@@ -27,19 +27,19 @@
    "region_instr": 40750
   },
   "calib_1": {
-   "accesses": 31645,
-   "all_lines64": 114,
-   "all_lines8": 380,
+   "accesses": 31804,
+   "all_lines64": 117,
+   "all_lines8": 395,
    "dso_instr": 2055,
    "dso_lines64": 87,
-   "dso_lines8": 299,
+   "dso_lines8": 312,
    "kinv_base": [],
    "kinv_base_mod64": [],
    "kinv_calls": 0,
    "kinv_offsets": [],
    "m_calls": 0,
    "r_calls": 0,
-   "region_instr": 87396
+   "region_instr": 87844
   },
   "digest_0": {
    "accesses": 17754,

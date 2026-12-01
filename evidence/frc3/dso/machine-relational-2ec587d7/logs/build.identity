@@ -1,0 +1,23 @@
+== subject (stripped DSO actually loaded)
+2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb  /work/court/frc4/eadrbuild/lib/libcrypto.so.3
+build-id 9ec9249d7f40ba2a7e6491cc8489e16964759aa0
+== subject companions (same build-id)
+4af90245311f17a3206d80cb8d8baaf017e592ed327117c6e68880502945c0c6  /work/court/frc4/eadrbuild/candidate/libcrypto.so.3.unstripped
+b3e3a28ec0071b9d4423b165858d70b1cf245f56601e81732f12855ca6b5f77a  /work/court/frc4/eadrbuild/candidate/libcrypto.so.3.debug
+== source mapping
+DSO built from: 628cd343b268db973525960d7f3482522f0b3ec8 (tree 6381bbd8a0ae846031918a4dbf44f0261e42cc81, one comment-only src/bn/bignum.rs working-tree change)
+staging HEAD at run time: 4f80255c46238f95796bca49d79885a1407118e9
+src working-tree status:
+== harness (unchanged from MACHINE-RELATIONAL-TIMING.md)
+a8ba4e3014679fbf69916cdcbe65c0115663297e6e9be4e7c165b005eedbfd40  /work/court/frc4/mrt/mrt_sign
+ 0x0000000000000001 (NEEDED)             Shared library: [libcrypto.so.3]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+== toolchain
+cc (Debian 12.2.0-14+deb12u1) 12.2.0
+valgrind-3.19.0
+Linux 7.3.5-2-cachyos x86_64
+model name	: 13th Gen Intel(R) Core(TM) i9-13900K
+== court
+cgroup memory.max 4294967296
+cgroup memory.peak 175882240
+cgroup memory.events low 0 high 0 max 0 oom 0 oom_kill 0 oom_group_kill 0 sock_throttled 0 

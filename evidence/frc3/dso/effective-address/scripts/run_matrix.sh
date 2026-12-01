@@ -16,7 +16,7 @@ for spec in "limbs 0" "limbs 1" "limbs 2" "limbs 3" \
     t0=$(date +%s)
     sh "$run" "$1" "$2"
     t1=$(date +%s)
-    z=$(grep '^Z' "$D/../trace/$1_$2.region")
+    z=$(zcat "$D/../trace/$1_$2.region.gz" | grep '^Z')
     echo "$1 $2 secs=$((t1 - t0)) $z" >> "$D/../logs/run_index.txt"
     echo "$1 $2 secs=$((t1 - t0)) $z"
 done

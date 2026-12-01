@@ -1,0 +1,13 @@
+==393== Callgrind, a call-graph generating cache profiler
+==393== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==393== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==393== Command: /work/court/frc4/mrt/mrt_sign bench calib 1 5
+==393== 
+==393== For interactive control, run 'callgrind_control -h'.
+mrt.validate.exp=calib class=1 curve=P-384 ok=1
+mrt.bench.exp=calib class=1 curve=P-384 k=5 failures=0
+==393== 
+==393== Events    : Ir
+==393== Collected : 87809
+==393== 
+==393== I   refs:      87,809

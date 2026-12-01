@@ -1,15 +1,15 @@
 subject .symtab: court/frc4/eadrbuild/candidate/libcrypto.so.3.unstripped
 
 == calib_0__vs__calib_1
-     24 line(s)  openssl_rs::bn::arith::mod_add_reduced_ct
-     22 line(s)  openssl_rs::bn::arith::mont_mul_fallible
-     21 line(s)  <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     25 line(s)  openssl_rs::bn::arith::mod_add_reduced_ct
+     24 line(s)  openssl_rs::bn::arith::mont_mul_fallible
+     20 line(s)  <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
      20 line(s)  openssl_rs::ec::ecdsa_ossl::sign_sig_impl
      20 line(s)  openssl_rs::ec::p256::fixed_base::admits
-     16 line(s)  BN_mod_mul_montgomery
-     12 line(s)  openssl_rs::runtime::alloc::try_zeroed::<u64>
+     19 line(s)  BN_mod_mul_montgomery
+     13 line(s)  BN_to_montgomery
      11 line(s)  BN_nnmod
-     11 line(s)  BN_to_montgomery
+     11 line(s)  openssl_rs::runtime::alloc::try_zeroed::<u64>
       9 line(s)  openssl_rs::bn::bignum::from_bytes
       9 line(s)  openssl_rs::ec::p256::fixed_base::try_sign_scalar
       9 line(s)  openssl_rs::ec::p256::mont_reduce_into
@@ -17,13 +17,13 @@ subject .symtab: court/frc4/eadrbuild/candidate/libcrypto.so.3.unstripped
       8 line(s)  openssl_rs::bn::bignum::try_new_owned
       8 line(s)  openssl_rs::ec::ecdsa_ossl::sign_sig_err
       8 line(s)  openssl_rs::ec::p256::fixed_base::sign_adopted
+      7 line(s)  openssl_rs::bn::limbs::normalise_consttime
       7 line(s)  openssl_rs::bn::limbs::reserve_cleansed
       5 line(s)  <openssl_rs::ec::p256::P256Scalar>::mul
       5 line(s)  openssl_rs::bn::limbs::divide_fallible
       5 line(s)  openssl_rs::ec::p256::fixed_base::import_scalar
       4 line(s)  BN_CTX_free
       4 line(s)  openssl_rs::bn::ctx::new_ctx
-      4 line(s)  openssl_rs::bn::limbs::normalise_consttime
       3 line(s)  <alloc[12e961f32105355]::raw_vec::RawVecInner>::finish_grow
       3 line(s)  BN_num_bits
       3 line(s)  ossl_ecdsa_sign_sig
@@ -1368,6 +1368,170 @@ subject .symtab: court/frc4/eadrbuild/candidate/libcrypto.so.3.unstripped
      B heap  line=0x4036fc0 instr=0x162701 data=0x4036fd8 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x4036fc0 instr=0x162701 data=0x4036fe0 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x4036fc0 instr=0x162701 data=0x4036fe8 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162180 data=0x4037220 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162180 data=0x4037228 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162180 data=0x4037230 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162180 data=0x4037238 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162184 data=0x4037221 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162184 data=0x4037229 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162184 data=0x4037231 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162184 data=0x4037239 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162189 data=0x4037222 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162189 data=0x403722a S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162189 data=0x4037232 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162189 data=0x403723a S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x16218e data=0x4037223 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x16218e data=0x403722b S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x16218e data=0x4037233 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x16218e data=0x403723b S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162193 data=0x4037224 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162193 data=0x403722c S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162193 data=0x4037234 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162193 data=0x403723c S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162198 data=0x4037225 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162198 data=0x403722d S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162198 data=0x4037235 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162198 data=0x403723d S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x16219d data=0x4037226 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x16219d data=0x403722e S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x16219d data=0x4037236 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x16219d data=0x403723e S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x1621a2 data=0x4037227 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x1621a2 data=0x403722f S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x1621a2 data=0x4037237 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x1621a2 data=0x403723f S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162440 data=0x4037220 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162440 data=0x4037228 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162440 data=0x4037230 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162440 data=0x4037238 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162463 data=0x4037220 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162463 data=0x4037230 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162482 data=0x4037228 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162482 data=0x4037238 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162660 data=0x4037220 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162660 data=0x4037230 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162672 data=0x4037228 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162672 data=0x4037238 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162705 data=0x4037220 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162705 data=0x4037228 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162705 data=0x4037230 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x162705 data=0x4037238 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037200 instr=0x31491d data=0x4037220 L openssl_rs::bn::limbs::normalise_consttime
+     B heap  line=0x4037200 instr=0x31491d data=0x4037228 L openssl_rs::bn::limbs::normalise_consttime
+     B heap  line=0x4037200 instr=0x31491d data=0x4037230 L openssl_rs::bn::limbs::normalise_consttime
+     B heap  line=0x4037200 instr=0x31491d data=0x4037238 L openssl_rs::bn::limbs::normalise_consttime
+     B heap  line=0x4037200 instr=0x350f15 data=0x4037220 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x350f15 data=0x4037228 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x350f15 data=0x4037230 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x350f15 data=0x4037238 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x35100f data=0x4037220 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x35100f data=0x4037228 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x35100f data=0x4037230 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x35100f data=0x4037238 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x351028 data=0x4037220 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x351028 data=0x4037228 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x351028 data=0x4037230 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x351028 data=0x4037238 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510ba data=0x4037220 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510ba data=0x4037228 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510ba data=0x4037230 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510ba data=0x4037238 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510c0 data=0x4037221 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510c0 data=0x4037229 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510c0 data=0x4037231 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510c0 data=0x4037239 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510c6 data=0x4037222 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510c6 data=0x403722a S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510c6 data=0x4037232 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510c6 data=0x403723a S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510cc data=0x4037223 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510cc data=0x403722b S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510cc data=0x4037233 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510cc data=0x403723b S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510d2 data=0x4037224 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510d2 data=0x403722c S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510d2 data=0x4037234 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510d2 data=0x403723c S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510d8 data=0x4037225 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510d8 data=0x403722d S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510d8 data=0x4037235 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510d8 data=0x403723d S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510de data=0x4037226 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510de data=0x403722e S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510de data=0x4037236 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510de data=0x403723e S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510e4 data=0x4037227 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510e4 data=0x403722f S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510e4 data=0x4037237 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x3510e4 data=0x403723f S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037200 instr=0x4515a0 data=0x4037220 S openssl_rs::runtime::alloc::try_zeroed::<u64>
+     B heap  line=0x4037200 instr=0x4515a6 data=0x4037230 S openssl_rs::runtime::alloc::try_zeroed::<u64>
+     B heap  line=0x4037240 instr=0x162180 data=0x4037240 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037240 instr=0x162180 data=0x4037248 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037240 instr=0x162184 data=0x4037241 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037240 instr=0x162184 data=0x4037249 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037240 instr=0x162189 data=0x4037242 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037240 instr=0x162189 data=0x403724a S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037240 instr=0x16218e data=0x4037243 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037240 instr=0x16218e data=0x403724b S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037240 instr=0x162193 data=0x4037244 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037240 instr=0x162193 data=0x403724c S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037240 instr=0x162198 data=0x4037245 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037240 instr=0x162198 data=0x403724d S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037240 instr=0x16219d data=0x4037246 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037240 instr=0x16219d data=0x403724e S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037240 instr=0x1621a2 data=0x4037247 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037240 instr=0x1621a2 data=0x403724f S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037240 instr=0x1623b1 data=0x4037248 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037240 instr=0x162440 data=0x4037240 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037240 instr=0x162440 data=0x4037248 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037240 instr=0x162463 data=0x4037240 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037240 instr=0x162482 data=0x4037248 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037240 instr=0x162660 data=0x4037240 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037240 instr=0x162672 data=0x4037248 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037240 instr=0x162705 data=0x4037240 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037240 instr=0x162705 data=0x4037248 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037240 instr=0x31491d data=0x4037240 L openssl_rs::bn::limbs::normalise_consttime
+     B heap  line=0x4037240 instr=0x31491d data=0x4037248 L openssl_rs::bn::limbs::normalise_consttime
+     B heap  line=0x4037240 instr=0x337c0c data=0x4037248 S BN_mod_mul_montgomery
+     B heap  line=0x4037240 instr=0x33c8e3 data=0x4037248 S BN_to_montgomery
+     B heap  line=0x4037240 instr=0x350ee2 data=0x4037250 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x350f15 data=0x4037240 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x350f15 data=0x4037248 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x350f5f data=0x4037250 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x350feb data=0x4037250 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x35100f data=0x4037240 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x35100f data=0x4037248 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x351028 data=0x4037240 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x351028 data=0x4037248 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x35103d data=0x4037250 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x351049 data=0x4037250 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x3510ba data=0x4037240 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x3510ba data=0x4037248 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x3510ba data=0x4037250 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x3510c0 data=0x4037241 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x3510c0 data=0x4037249 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x3510c0 data=0x4037251 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x3510c6 data=0x4037242 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x3510c6 data=0x403724a S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x3510c6 data=0x4037252 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x3510cc data=0x4037243 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x3510cc data=0x403724b S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x3510cc data=0x4037253 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x3510d2 data=0x4037244 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x3510d2 data=0x403724c S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x3510d2 data=0x4037254 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x3510d8 data=0x4037245 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x3510d8 data=0x403724d S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x3510d8 data=0x4037255 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x3510de data=0x4037246 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x3510de data=0x403724e S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x3510de data=0x4037256 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x3510e4 data=0x4037247 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x3510e4 data=0x403724f S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x3510e4 data=0x4037257 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037240 instr=0x4515d0 data=0x4037240 S openssl_rs::runtime::alloc::try_zeroed::<u64>
+     B heap  line=0x4037240 instr=0x4515dc data=0x4037248 S openssl_rs::runtime::alloc::try_zeroed::<u64>
      B heap  line=0x4037580 instr=0x3379df data=0x4037590 L BN_mod_mul_montgomery
      B heap  line=0x4037580 instr=0x337d33 data=0x4037588 L BN_mod_mul_montgomery
      B heap  line=0x4037580 instr=0x3fa9b9 data=0x4037590 L openssl_rs::ec::p256::fixed_base::adopts_scalar
@@ -1426,580 +1590,560 @@ subject .symtab: court/frc4/eadrbuild/candidate/libcrypto.so.3.unstripped
      B heap  line=0x40378c0 instr=0x16266d data=0x40378d8 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x40378c0 instr=0x16266d data=0x40378e8 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x40378c0 instr=0x16266d data=0x40378f8 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162180 data=0x4037910 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162180 data=0x4037918 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162180 data=0x4037920 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162180 data=0x4037928 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162180 data=0x4037930 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162180 data=0x4037938 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162184 data=0x4037911 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162184 data=0x4037919 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162184 data=0x4037921 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162184 data=0x4037929 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162184 data=0x4037931 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162184 data=0x4037939 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162189 data=0x4037912 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162189 data=0x403791a S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162189 data=0x4037922 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162189 data=0x403792a S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162189 data=0x4037932 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162189 data=0x403793a S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x16218e data=0x4037913 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x16218e data=0x403791b S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x16218e data=0x4037923 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x16218e data=0x403792b S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x16218e data=0x4037933 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x16218e data=0x403793b S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162193 data=0x4037914 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162193 data=0x403791c S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162193 data=0x4037924 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162193 data=0x403792c S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162193 data=0x4037934 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162193 data=0x403793c S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162198 data=0x4037915 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162198 data=0x403791d S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162198 data=0x4037925 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162198 data=0x403792d S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162198 data=0x4037935 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162198 data=0x403793d S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x16219d data=0x4037916 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x16219d data=0x403791e S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x16219d data=0x4037926 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x16219d data=0x403792e S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x16219d data=0x4037936 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x16219d data=0x403793e S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x1621a2 data=0x4037917 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x1621a2 data=0x403791f S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x1621a2 data=0x4037927 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x1621a2 data=0x403792f S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x1621a2 data=0x4037937 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x1621a2 data=0x403793f S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x16235d data=0x4037938 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x1623b1 data=0x4037938 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162440 data=0x4037910 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162440 data=0x4037918 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162440 data=0x4037920 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162440 data=0x4037928 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162440 data=0x4037930 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162440 data=0x4037938 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162660 data=0x4037910 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162660 data=0x4037920 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162660 data=0x4037930 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162672 data=0x4037918 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162672 data=0x4037928 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162672 data=0x4037938 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162705 data=0x4037910 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162705 data=0x4037918 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162705 data=0x4037920 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162705 data=0x4037928 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162705 data=0x4037930 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162705 data=0x4037938 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162720 data=0x4037910 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162720 data=0x4037918 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162720 data=0x4037920 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162720 data=0x4037928 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162720 data=0x4037930 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x162720 data=0x4037938 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037900 instr=0x1bb2d0 data=0x4037910 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4037900 instr=0x1bb2d0 data=0x4037918 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4037900 instr=0x1bb2d0 data=0x4037920 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4037900 instr=0x1bb2d0 data=0x4037928 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4037900 instr=0x1bb2d0 data=0x4037930 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4037900 instr=0x1bb2d0 data=0x4037938 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4037900 instr=0x337ab0 data=0x4037938 L BN_mod_mul_montgomery
-     B heap  line=0x4037900 instr=0x337c0c data=0x4037938 S BN_mod_mul_montgomery
-     B heap  line=0x4037900 instr=0x33c7f0 data=0x4037938 L BN_to_montgomery
-     B heap  line=0x4037900 instr=0x33c8e3 data=0x4037938 S BN_to_montgomery
-     B heap  line=0x4037900 instr=0x351028 data=0x4037910 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x351028 data=0x4037918 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x351028 data=0x4037920 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x351028 data=0x4037928 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x351028 data=0x4037930 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x351028 data=0x4037938 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510ba data=0x4037910 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510ba data=0x4037918 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510ba data=0x4037920 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510ba data=0x4037928 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510ba data=0x4037930 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510ba data=0x4037938 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510c0 data=0x4037911 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510c0 data=0x4037919 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510c0 data=0x4037921 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510c0 data=0x4037929 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510c0 data=0x4037931 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510c0 data=0x4037939 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510c6 data=0x4037912 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510c6 data=0x403791a S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510c6 data=0x4037922 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510c6 data=0x403792a S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510c6 data=0x4037932 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510c6 data=0x403793a S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510cc data=0x4037913 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510cc data=0x403791b S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510cc data=0x4037923 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510cc data=0x403792b S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510cc data=0x4037933 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510cc data=0x403793b S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510d2 data=0x4037914 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510d2 data=0x403791c S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510d2 data=0x4037924 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510d2 data=0x403792c S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510d2 data=0x4037934 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510d2 data=0x403793c S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510d8 data=0x4037915 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510d8 data=0x403791d S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510d8 data=0x4037925 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510d8 data=0x403792d S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510d8 data=0x4037935 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510d8 data=0x403793d S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510de data=0x4037916 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510de data=0x403791e S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510de data=0x4037926 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510de data=0x403792e S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510de data=0x4037936 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510de data=0x403793e S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510e4 data=0x4037917 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510e4 data=0x403791f S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510e4 data=0x4037927 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510e4 data=0x403792f S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510e4 data=0x4037937 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x3510e4 data=0x403793f S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037900 instr=0x41f104 data=0x4037910 L openssl_rs::ec::ecdsa_ossl::sign_sig_impl
-     B heap  line=0x4037940 instr=0x350feb data=0x4037940 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037940 instr=0x351049 data=0x4037940 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037940 instr=0x3510ba data=0x4037940 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037940 instr=0x3510c0 data=0x4037941 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037940 instr=0x3510c6 data=0x4037942 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037940 instr=0x3510cc data=0x4037943 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037940 instr=0x3510d2 data=0x4037944 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037940 instr=0x3510d8 data=0x4037945 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037940 instr=0x3510de data=0x4037946 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037940 instr=0x3510e4 data=0x4037947 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037980 instr=0x162180 data=0x4037990 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162180 data=0x4037998 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162180 data=0x40379a0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162180 data=0x40379a8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162180 data=0x40379b0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162180 data=0x40379b8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162184 data=0x4037991 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162184 data=0x4037999 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162184 data=0x40379a1 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162184 data=0x40379a9 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162184 data=0x40379b1 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162184 data=0x40379b9 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162189 data=0x4037992 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162189 data=0x403799a S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162189 data=0x40379a2 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162189 data=0x40379aa S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162189 data=0x40379b2 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162189 data=0x40379ba S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x16218e data=0x4037993 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x16218e data=0x403799b S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x16218e data=0x40379a3 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x16218e data=0x40379ab S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x16218e data=0x40379b3 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x16218e data=0x40379bb S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162193 data=0x4037994 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162193 data=0x403799c S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162193 data=0x40379a4 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162193 data=0x40379ac S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162193 data=0x40379b4 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162193 data=0x40379bc S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162198 data=0x4037995 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162198 data=0x403799d S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162198 data=0x40379a5 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162198 data=0x40379ad S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162198 data=0x40379b5 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162198 data=0x40379bd S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x16219d data=0x4037996 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x16219d data=0x403799e S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x16219d data=0x40379a6 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x16219d data=0x40379ae S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x16219d data=0x40379b6 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x16219d data=0x40379be S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x1621a2 data=0x4037997 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x1621a2 data=0x403799f S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x1621a2 data=0x40379a7 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x1621a2 data=0x40379af S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x1621a2 data=0x40379b7 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x1621a2 data=0x40379bf S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x4037980 instr=0x16235d data=0x40379b8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x1623b1 data=0x40379b8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162660 data=0x4037990 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162660 data=0x40379a0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162660 data=0x40379b0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162672 data=0x4037998 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162672 data=0x40379a8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162672 data=0x40379b8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162705 data=0x4037990 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162705 data=0x4037998 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162705 data=0x40379a0 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162705 data=0x40379a8 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162705 data=0x40379b0 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037980 instr=0x162705 data=0x40379b8 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x4037980 instr=0x162720 data=0x4037990 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x4037980 instr=0x162720 data=0x4037998 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x4037980 instr=0x162720 data=0x40379a0 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x4037980 instr=0x162720 data=0x40379a8 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x4037980 instr=0x162720 data=0x40379b0 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x4037980 instr=0x162720 data=0x40379b8 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4037980 instr=0x1bb1f0 data=0x4037990 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4037980 instr=0x1bb1f0 data=0x4037998 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4037980 instr=0x1bb1f0 data=0x40379a0 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4037980 instr=0x1bb1f0 data=0x40379a8 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4037980 instr=0x1bb1f0 data=0x40379b0 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4037980 instr=0x1bb1f0 data=0x40379b8 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4037980 instr=0x1bb2d0 data=0x4037990 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4037980 instr=0x1bb2d0 data=0x4037998 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4037980 instr=0x1bb2d0 data=0x40379a0 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4037980 instr=0x1bb2d0 data=0x40379a8 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4037980 instr=0x1bb2d0 data=0x40379b0 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4037980 instr=0x1bb2d0 data=0x40379b8 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4037980 instr=0x31491d data=0x4037990 L openssl_rs::bn::limbs::normalise_consttime
+     B heap  line=0x4037980 instr=0x31491d data=0x4037998 L openssl_rs::bn::limbs::normalise_consttime
+     B heap  line=0x4037980 instr=0x31491d data=0x40379a0 L openssl_rs::bn::limbs::normalise_consttime
+     B heap  line=0x4037980 instr=0x31491d data=0x40379a8 L openssl_rs::bn::limbs::normalise_consttime
+     B heap  line=0x4037980 instr=0x31491d data=0x40379b0 L openssl_rs::bn::limbs::normalise_consttime
+     B heap  line=0x4037980 instr=0x31491d data=0x40379b8 L openssl_rs::bn::limbs::normalise_consttime
      B heap  line=0x4037980 instr=0x337ab0 data=0x40379b8 L BN_mod_mul_montgomery
-     B heap  line=0x4037980 instr=0x350f3b data=0x4037990 L openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037980 instr=0x350f3b data=0x4037998 L openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037980 instr=0x350f3b data=0x40379a0 L openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037980 instr=0x350f3b data=0x40379a8 L openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037980 instr=0x350f3b data=0x40379b0 L openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4037980 instr=0x350f3b data=0x40379b8 L openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079400 instr=0x162180 data=0x4079430 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079400 instr=0x162180 data=0x4079438 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079400 instr=0x162184 data=0x4079431 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079400 instr=0x162184 data=0x4079439 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079400 instr=0x162189 data=0x4079432 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079400 instr=0x162189 data=0x407943a S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079400 instr=0x16218e data=0x4079433 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079400 instr=0x16218e data=0x407943b S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079400 instr=0x162193 data=0x4079434 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079400 instr=0x162193 data=0x407943c S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079400 instr=0x162198 data=0x4079435 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079400 instr=0x162198 data=0x407943d S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079400 instr=0x16219d data=0x4079436 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079400 instr=0x16219d data=0x407943e S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079400 instr=0x1621a2 data=0x4079437 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079400 instr=0x1621a2 data=0x407943f S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079400 instr=0x162440 data=0x4079430 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079400 instr=0x162440 data=0x4079438 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079400 instr=0x162463 data=0x4079430 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079400 instr=0x162482 data=0x4079438 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079400 instr=0x162660 data=0x4079430 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079400 instr=0x162672 data=0x4079438 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079400 instr=0x162705 data=0x4079430 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079400 instr=0x162705 data=0x4079438 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079400 instr=0x162720 data=0x4079430 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079400 instr=0x162720 data=0x4079438 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079400 instr=0x1bb2d0 data=0x4079430 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4079400 instr=0x1bb2d0 data=0x4079438 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4079400 instr=0x41f104 data=0x4079430 L openssl_rs::ec::ecdsa_ossl::sign_sig_impl
-     B heap  line=0x4079400 instr=0x4515a0 data=0x4079430 S openssl_rs::runtime::alloc::try_zeroed::<u64>
-     B heap  line=0x4079440 instr=0x162180 data=0x4079440 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162180 data=0x4079448 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162180 data=0x4079450 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162180 data=0x4079458 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162184 data=0x4079441 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162184 data=0x4079449 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162184 data=0x4079451 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162184 data=0x4079459 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162189 data=0x4079442 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162189 data=0x407944a S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162189 data=0x4079452 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162189 data=0x407945a S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x16218e data=0x4079443 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x16218e data=0x407944b S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x16218e data=0x4079453 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x16218e data=0x407945b S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162193 data=0x4079444 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162193 data=0x407944c S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162193 data=0x4079454 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162193 data=0x407945c S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162198 data=0x4079445 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162198 data=0x407944d S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162198 data=0x4079455 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162198 data=0x407945d S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x16219d data=0x4079446 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x16219d data=0x407944e S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x16219d data=0x4079456 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x16219d data=0x407945e S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x1621a2 data=0x4079447 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x1621a2 data=0x407944f S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x1621a2 data=0x4079457 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x1621a2 data=0x407945f S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x16235d data=0x4079458 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x1623b1 data=0x4079458 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162440 data=0x4079440 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162440 data=0x4079448 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162440 data=0x4079450 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162440 data=0x4079458 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162463 data=0x4079440 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162463 data=0x4079450 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162482 data=0x4079448 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162482 data=0x4079458 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162660 data=0x4079440 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162660 data=0x4079450 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162672 data=0x4079448 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162672 data=0x4079458 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162705 data=0x4079440 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162705 data=0x4079448 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162705 data=0x4079450 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162705 data=0x4079458 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162720 data=0x4079440 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162720 data=0x4079448 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162720 data=0x4079450 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x162720 data=0x4079458 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079440 instr=0x1bb2d0 data=0x4079440 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4079440 instr=0x1bb2d0 data=0x4079448 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4079440 instr=0x1bb2d0 data=0x4079450 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4079440 instr=0x1bb2d0 data=0x4079458 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4079440 instr=0x337ab0 data=0x4079458 L BN_mod_mul_montgomery
-     B heap  line=0x4079440 instr=0x337c0c data=0x4079458 S BN_mod_mul_montgomery
-     B heap  line=0x4079440 instr=0x33c7f0 data=0x4079458 L BN_to_montgomery
-     B heap  line=0x4079440 instr=0x33c8e3 data=0x4079458 S BN_to_montgomery
-     B heap  line=0x4079440 instr=0x4515a6 data=0x4079440 S openssl_rs::runtime::alloc::try_zeroed::<u64>
-     B heap  line=0x4079440 instr=0x4515d0 data=0x4079450 S openssl_rs::runtime::alloc::try_zeroed::<u64>
-     B heap  line=0x4079440 instr=0x4515dc data=0x4079458 S openssl_rs::runtime::alloc::try_zeroed::<u64>
+     B heap  line=0x4037980 instr=0x350f15 data=0x4037990 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037980 instr=0x350f15 data=0x4037998 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037980 instr=0x350f15 data=0x40379a0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037980 instr=0x350f15 data=0x40379a8 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037980 instr=0x350f15 data=0x40379b0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037980 instr=0x350f15 data=0x40379b8 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037980 instr=0x35100f data=0x4037990 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037980 instr=0x35100f data=0x4037998 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037980 instr=0x35100f data=0x40379a0 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037980 instr=0x35100f data=0x40379a8 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037980 instr=0x35100f data=0x40379b0 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037980 instr=0x35100f data=0x40379b8 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037980 instr=0x41f104 data=0x4037990 L openssl_rs::ec::ecdsa_ossl::sign_sig_impl
+     B heap  line=0x40379c0 instr=0x350ee2 data=0x40379c0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x40379c0 instr=0x350f5f data=0x40379c0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x40379c0 instr=0x35103d data=0x40379c0 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037ac0 instr=0x162180 data=0x4037ac0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162180 data=0x4037ac8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162180 data=0x4037ad0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162180 data=0x4037ad8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162180 data=0x4037ae0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162180 data=0x4037ae8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162184 data=0x4037ac1 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162184 data=0x4037ac9 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162184 data=0x4037ad1 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162184 data=0x4037ad9 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162184 data=0x4037ae1 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162184 data=0x4037ae9 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162189 data=0x4037ac2 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162189 data=0x4037aca S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162189 data=0x4037ad2 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162189 data=0x4037ada S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162189 data=0x4037ae2 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162189 data=0x4037aea S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x16218e data=0x4037ac3 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x16218e data=0x4037acb S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x16218e data=0x4037ad3 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x16218e data=0x4037adb S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x16218e data=0x4037ae3 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x16218e data=0x4037aeb S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162193 data=0x4037ac4 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162193 data=0x4037acc S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162193 data=0x4037ad4 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162193 data=0x4037adc S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162193 data=0x4037ae4 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162193 data=0x4037aec S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162198 data=0x4037ac5 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162198 data=0x4037acd S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162198 data=0x4037ad5 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162198 data=0x4037add S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162198 data=0x4037ae5 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162198 data=0x4037aed S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x16219d data=0x4037ac6 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x16219d data=0x4037ace S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x16219d data=0x4037ad6 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x16219d data=0x4037ade S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x16219d data=0x4037ae6 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x16219d data=0x4037aee S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x1621a2 data=0x4037ac7 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x1621a2 data=0x4037acf S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x1621a2 data=0x4037ad7 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x1621a2 data=0x4037adf S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x1621a2 data=0x4037ae7 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x1621a2 data=0x4037aef S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x16235d data=0x4037ae8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x1623b1 data=0x4037ae8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162440 data=0x4037ac0 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162440 data=0x4037ac8 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162440 data=0x4037ad0 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162440 data=0x4037ad8 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162440 data=0x4037ae0 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162440 data=0x4037ae8 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162660 data=0x4037ac0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162660 data=0x4037ad0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162660 data=0x4037ae0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162672 data=0x4037ac8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162672 data=0x4037ad8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162672 data=0x4037ae8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162705 data=0x4037ac0 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162705 data=0x4037ac8 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162705 data=0x4037ad0 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162705 data=0x4037ad8 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162705 data=0x4037ae0 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162705 data=0x4037ae8 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162720 data=0x4037ac0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162720 data=0x4037ac8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162720 data=0x4037ad0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162720 data=0x4037ad8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162720 data=0x4037ae0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x162720 data=0x4037ae8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037ac0 instr=0x1bb2d0 data=0x4037ac0 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4037ac0 instr=0x1bb2d0 data=0x4037ac8 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4037ac0 instr=0x1bb2d0 data=0x4037ad0 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4037ac0 instr=0x1bb2d0 data=0x4037ad8 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4037ac0 instr=0x1bb2d0 data=0x4037ae0 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4037ac0 instr=0x1bb2d0 data=0x4037ae8 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4037ac0 instr=0x31491d data=0x4037ac0 L openssl_rs::bn::limbs::normalise_consttime
+     B heap  line=0x4037ac0 instr=0x31491d data=0x4037ac8 L openssl_rs::bn::limbs::normalise_consttime
+     B heap  line=0x4037ac0 instr=0x31491d data=0x4037ad0 L openssl_rs::bn::limbs::normalise_consttime
+     B heap  line=0x4037ac0 instr=0x31491d data=0x4037ad8 L openssl_rs::bn::limbs::normalise_consttime
+     B heap  line=0x4037ac0 instr=0x31491d data=0x4037ae0 L openssl_rs::bn::limbs::normalise_consttime
+     B heap  line=0x4037ac0 instr=0x31491d data=0x4037ae8 L openssl_rs::bn::limbs::normalise_consttime
+     B heap  line=0x4037ac0 instr=0x337ab0 data=0x4037ae8 L BN_mod_mul_montgomery
+     B heap  line=0x4037ac0 instr=0x33c8e3 data=0x4037ae8 S BN_to_montgomery
+     B heap  line=0x4037ac0 instr=0x350ee2 data=0x4037af0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037ac0 instr=0x350f15 data=0x4037ac0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037ac0 instr=0x350f15 data=0x4037ac8 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037ac0 instr=0x350f15 data=0x4037ad0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037ac0 instr=0x350f15 data=0x4037ad8 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037ac0 instr=0x350f15 data=0x4037ae0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037ac0 instr=0x350f15 data=0x4037ae8 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037ac0 instr=0x350f5f data=0x4037af0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037ac0 instr=0x35100f data=0x4037ac0 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037ac0 instr=0x35100f data=0x4037ac8 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037ac0 instr=0x35100f data=0x4037ad0 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037ac0 instr=0x35100f data=0x4037ad8 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037ac0 instr=0x35100f data=0x4037ae0 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037ac0 instr=0x35100f data=0x4037ae8 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037ac0 instr=0x35103d data=0x4037af0 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037ac0 instr=0x41f104 data=0x4037ac0 L openssl_rs::ec::ecdsa_ossl::sign_sig_impl
+     B heap  line=0x4037b00 instr=0x16235d data=0x4037b28 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037b00 instr=0x162720 data=0x4037b00 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037b00 instr=0x162720 data=0x4037b08 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037b00 instr=0x162720 data=0x4037b10 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037b00 instr=0x162720 data=0x4037b18 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037b00 instr=0x162720 data=0x4037b20 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037b00 instr=0x162720 data=0x4037b28 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4037b00 instr=0x1bb1f0 data=0x4037b00 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4037b00 instr=0x1bb1f0 data=0x4037b08 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4037b00 instr=0x1bb1f0 data=0x4037b10 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4037b00 instr=0x1bb1f0 data=0x4037b18 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4037b00 instr=0x1bb1f0 data=0x4037b20 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4037b00 instr=0x1bb1f0 data=0x4037b28 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4037b00 instr=0x337ab0 data=0x4037b28 L BN_mod_mul_montgomery
+     B heap  line=0x4037b00 instr=0x350f3b data=0x4037b00 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037b00 instr=0x350f3b data=0x4037b08 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037b00 instr=0x350f3b data=0x4037b10 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037b00 instr=0x350f3b data=0x4037b18 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037b00 instr=0x350f3b data=0x4037b20 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4037b00 instr=0x350f3b data=0x4037b28 L openssl_rs::bn::arith::mod_add_reduced_ct
      B heap  line=0x4079d40 instr=0x3379df data=0x4079d70 L BN_mod_mul_montgomery
      B heap  line=0x4079d40 instr=0x337d33 data=0x4079d68 L BN_mod_mul_montgomery
-     B heap  line=0x4079e40 instr=0x162180 data=0x4079e50 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162180 data=0x4079e58 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162180 data=0x4079e60 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162180 data=0x4079e68 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162180 data=0x4079e70 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162180 data=0x4079e78 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162184 data=0x4079e51 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162184 data=0x4079e59 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162184 data=0x4079e61 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162184 data=0x4079e69 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162184 data=0x4079e71 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162184 data=0x4079e79 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162189 data=0x4079e52 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162189 data=0x4079e5a S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162189 data=0x4079e62 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162189 data=0x4079e6a S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162189 data=0x4079e72 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162189 data=0x4079e7a S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x16218e data=0x4079e53 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x16218e data=0x4079e5b S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x16218e data=0x4079e63 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x16218e data=0x4079e6b S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x16218e data=0x4079e73 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x16218e data=0x4079e7b S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162193 data=0x4079e54 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162193 data=0x4079e5c S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162193 data=0x4079e64 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162193 data=0x4079e6c S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162193 data=0x4079e74 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162193 data=0x4079e7c S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162198 data=0x4079e55 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162198 data=0x4079e5d S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162198 data=0x4079e65 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162198 data=0x4079e6d S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162198 data=0x4079e75 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162198 data=0x4079e7d S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x16219d data=0x4079e56 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x16219d data=0x4079e5e S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x16219d data=0x4079e66 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x16219d data=0x4079e6e S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x16219d data=0x4079e76 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x16219d data=0x4079e7e S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x1621a2 data=0x4079e57 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x1621a2 data=0x4079e5f S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x1621a2 data=0x4079e67 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x1621a2 data=0x4079e6f S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x1621a2 data=0x4079e77 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x1621a2 data=0x4079e7f S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x16235d data=0x4079e78 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x1623b1 data=0x4079e78 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162440 data=0x4079e50 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162440 data=0x4079e58 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162440 data=0x4079e60 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162440 data=0x4079e68 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162440 data=0x4079e70 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162440 data=0x4079e78 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162463 data=0x4079e50 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162463 data=0x4079e60 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162463 data=0x4079e70 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162482 data=0x4079e58 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162482 data=0x4079e68 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162482 data=0x4079e78 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162660 data=0x4079e50 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162660 data=0x4079e60 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162660 data=0x4079e70 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162672 data=0x4079e58 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162672 data=0x4079e68 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162672 data=0x4079e78 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162705 data=0x4079e50 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162705 data=0x4079e58 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162705 data=0x4079e60 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162705 data=0x4079e68 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162705 data=0x4079e70 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162705 data=0x4079e78 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162720 data=0x4079e50 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162720 data=0x4079e58 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162720 data=0x4079e60 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162720 data=0x4079e68 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162720 data=0x4079e70 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x162720 data=0x4079e78 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079e40 instr=0x1bb2d0 data=0x4079e50 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4079e40 instr=0x1bb2d0 data=0x4079e58 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4079e40 instr=0x1bb2d0 data=0x4079e60 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4079e40 instr=0x1bb2d0 data=0x4079e68 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4079e40 instr=0x1bb2d0 data=0x4079e70 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4079e40 instr=0x1bb2d0 data=0x4079e78 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4079e40 instr=0x337ab0 data=0x4079e78 L BN_mod_mul_montgomery
-     B heap  line=0x4079e40 instr=0x337c0c data=0x4079e78 S BN_mod_mul_montgomery
-     B heap  line=0x4079e40 instr=0x33c7f0 data=0x4079e78 L BN_to_montgomery
-     B heap  line=0x4079e40 instr=0x33c8e3 data=0x4079e78 S BN_to_montgomery
-     B heap  line=0x4079e40 instr=0x351028 data=0x4079e50 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x351028 data=0x4079e58 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x351028 data=0x4079e60 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x351028 data=0x4079e68 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x351028 data=0x4079e70 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x351028 data=0x4079e78 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510ba data=0x4079e50 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510ba data=0x4079e58 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510ba data=0x4079e60 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510ba data=0x4079e68 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510ba data=0x4079e70 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510ba data=0x4079e78 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510c0 data=0x4079e51 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510c0 data=0x4079e59 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510c0 data=0x4079e61 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510c0 data=0x4079e69 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510c0 data=0x4079e71 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510c0 data=0x4079e79 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510c6 data=0x4079e52 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510c6 data=0x4079e5a S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510c6 data=0x4079e62 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510c6 data=0x4079e6a S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510c6 data=0x4079e72 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510c6 data=0x4079e7a S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510cc data=0x4079e53 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510cc data=0x4079e5b S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510cc data=0x4079e63 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510cc data=0x4079e6b S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510cc data=0x4079e73 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510cc data=0x4079e7b S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510d2 data=0x4079e54 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510d2 data=0x4079e5c S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510d2 data=0x4079e64 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510d2 data=0x4079e6c S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510d2 data=0x4079e74 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510d2 data=0x4079e7c S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510d8 data=0x4079e55 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510d8 data=0x4079e5d S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510d8 data=0x4079e65 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510d8 data=0x4079e6d S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510d8 data=0x4079e75 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510d8 data=0x4079e7d S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510de data=0x4079e56 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510de data=0x4079e5e S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510de data=0x4079e66 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510de data=0x4079e6e S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510de data=0x4079e76 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510de data=0x4079e7e S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510e4 data=0x4079e57 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510e4 data=0x4079e5f S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510e4 data=0x4079e67 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510e4 data=0x4079e6f S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510e4 data=0x4079e77 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x3510e4 data=0x4079e7f S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e40 instr=0x41f104 data=0x4079e50 L openssl_rs::ec::ecdsa_ossl::sign_sig_impl
-     B heap  line=0x4079e40 instr=0x4515a0 data=0x4079e50 S openssl_rs::runtime::alloc::try_zeroed::<u64>
-     B heap  line=0x4079e40 instr=0x4515a6 data=0x4079e60 S openssl_rs::runtime::alloc::try_zeroed::<u64>
-     B heap  line=0x4079e40 instr=0x4515d0 data=0x4079e70 S openssl_rs::runtime::alloc::try_zeroed::<u64>
-     B heap  line=0x4079e40 instr=0x4515dc data=0x4079e78 S openssl_rs::runtime::alloc::try_zeroed::<u64>
-     B heap  line=0x4079e80 instr=0x350feb data=0x4079e80 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e80 instr=0x351049 data=0x4079e80 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e80 instr=0x3510ba data=0x4079e80 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e80 instr=0x3510c0 data=0x4079e81 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e80 instr=0x3510c6 data=0x4079e82 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e80 instr=0x3510cc data=0x4079e83 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e80 instr=0x3510d2 data=0x4079e84 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e80 instr=0x3510d8 data=0x4079e85 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e80 instr=0x3510de data=0x4079e86 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079e80 instr=0x3510e4 data=0x4079e87 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x162180 data=0x4079ed0 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162180 data=0x4079ed8 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162180 data=0x4079ee0 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162180 data=0x4079ee8 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162180 data=0x4079ef0 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162180 data=0x4079ef8 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162184 data=0x4079ed1 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162184 data=0x4079ed9 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162184 data=0x4079ee1 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162184 data=0x4079ee9 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162184 data=0x4079ef1 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162184 data=0x4079ef9 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162189 data=0x4079ed2 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162189 data=0x4079eda S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162189 data=0x4079ee2 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162189 data=0x4079eea S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162189 data=0x4079ef2 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162189 data=0x4079efa S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x16218e data=0x4079ed3 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x16218e data=0x4079edb S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x16218e data=0x4079ee3 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x16218e data=0x4079eeb S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x16218e data=0x4079ef3 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x16218e data=0x4079efb S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162193 data=0x4079ed4 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162193 data=0x4079edc S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162193 data=0x4079ee4 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162193 data=0x4079eec S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162193 data=0x4079ef4 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162193 data=0x4079efc S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162198 data=0x4079ed5 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162198 data=0x4079edd S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162198 data=0x4079ee5 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162198 data=0x4079eed S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162198 data=0x4079ef5 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162198 data=0x4079efd S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x16219d data=0x4079ed6 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x16219d data=0x4079ede S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x16219d data=0x4079ee6 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x16219d data=0x4079eee S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x16219d data=0x4079ef6 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x16219d data=0x4079efe S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x1621a2 data=0x4079ed7 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x1621a2 data=0x4079edf S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x1621a2 data=0x4079ee7 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x1621a2 data=0x4079eef S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x1621a2 data=0x4079ef7 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x1621a2 data=0x4079eff S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x16235d data=0x4079ef8 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x1623b1 data=0x4079ef8 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162440 data=0x4079ed0 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162440 data=0x4079ed8 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162440 data=0x4079ee0 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162440 data=0x4079ee8 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162440 data=0x4079ef0 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162440 data=0x4079ef8 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162660 data=0x4079ed0 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162660 data=0x4079ee0 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162660 data=0x4079ef0 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162672 data=0x4079ed8 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162672 data=0x4079ee8 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162672 data=0x4079ef8 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162705 data=0x4079ed0 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162705 data=0x4079ed8 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162705 data=0x4079ee0 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162705 data=0x4079ee8 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162705 data=0x4079ef0 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162705 data=0x4079ef8 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162720 data=0x4079ed0 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162720 data=0x4079ed8 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162720 data=0x4079ee0 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162720 data=0x4079ee8 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162720 data=0x4079ef0 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x162720 data=0x4079ef8 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x4079ec0 instr=0x1bb2d0 data=0x4079ed0 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4079ec0 instr=0x1bb2d0 data=0x4079ed8 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4079ec0 instr=0x1bb2d0 data=0x4079ee0 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4079ec0 instr=0x1bb2d0 data=0x4079ee8 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4079ec0 instr=0x1bb2d0 data=0x4079ef0 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4079ec0 instr=0x1bb2d0 data=0x4079ef8 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
-     B heap  line=0x4079ec0 instr=0x337ab0 data=0x4079ef8 L BN_mod_mul_montgomery
-     B heap  line=0x4079ec0 instr=0x337c0c data=0x4079ef8 S BN_mod_mul_montgomery
-     B heap  line=0x4079ec0 instr=0x33c7f0 data=0x4079ef8 L BN_to_montgomery
-     B heap  line=0x4079ec0 instr=0x33c8e3 data=0x4079ef8 S BN_to_montgomery
-     B heap  line=0x4079ec0 instr=0x351028 data=0x4079ed0 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x351028 data=0x4079ed8 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x351028 data=0x4079ee0 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x351028 data=0x4079ee8 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x351028 data=0x4079ef0 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x351028 data=0x4079ef8 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510ba data=0x4079ed0 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510ba data=0x4079ed8 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510ba data=0x4079ee0 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510ba data=0x4079ee8 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510ba data=0x4079ef0 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510ba data=0x4079ef8 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510c0 data=0x4079ed1 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510c0 data=0x4079ed9 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510c0 data=0x4079ee1 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510c0 data=0x4079ee9 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510c0 data=0x4079ef1 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510c0 data=0x4079ef9 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510c6 data=0x4079ed2 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510c6 data=0x4079eda S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510c6 data=0x4079ee2 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510c6 data=0x4079eea S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510c6 data=0x4079ef2 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510c6 data=0x4079efa S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510cc data=0x4079ed3 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510cc data=0x4079edb S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510cc data=0x4079ee3 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510cc data=0x4079eeb S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510cc data=0x4079ef3 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510cc data=0x4079efb S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510d2 data=0x4079ed4 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510d2 data=0x4079edc S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510d2 data=0x4079ee4 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510d2 data=0x4079eec S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510d2 data=0x4079ef4 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510d2 data=0x4079efc S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510d8 data=0x4079ed5 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510d8 data=0x4079edd S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510d8 data=0x4079ee5 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510d8 data=0x4079eed S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510d8 data=0x4079ef5 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510d8 data=0x4079efd S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510de data=0x4079ed6 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510de data=0x4079ede S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510de data=0x4079ee6 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510de data=0x4079eee S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510de data=0x4079ef6 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510de data=0x4079efe S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510e4 data=0x4079ed7 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510e4 data=0x4079edf S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510e4 data=0x4079ee7 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510e4 data=0x4079eef S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510e4 data=0x4079ef7 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x3510e4 data=0x4079eff S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079ec0 instr=0x41f104 data=0x4079ed0 L openssl_rs::ec::ecdsa_ossl::sign_sig_impl
-     B heap  line=0x4079f00 instr=0x350feb data=0x4079f00 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079f00 instr=0x351049 data=0x4079f00 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079f00 instr=0x3510ba data=0x4079f00 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079f00 instr=0x3510c0 data=0x4079f01 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079f00 instr=0x3510c6 data=0x4079f02 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079f00 instr=0x3510cc data=0x4079f03 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079f00 instr=0x3510d2 data=0x4079f04 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079f00 instr=0x3510d8 data=0x4079f05 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079f00 instr=0x3510de data=0x4079f06 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x4079f00 instr=0x3510e4 data=0x4079f07 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f00 instr=0x162180 data=0x4079f10 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162180 data=0x4079f18 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162180 data=0x4079f20 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162180 data=0x4079f28 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162180 data=0x4079f30 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162180 data=0x4079f38 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162184 data=0x4079f11 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162184 data=0x4079f19 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162184 data=0x4079f21 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162184 data=0x4079f29 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162184 data=0x4079f31 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162184 data=0x4079f39 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162189 data=0x4079f12 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162189 data=0x4079f1a S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162189 data=0x4079f22 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162189 data=0x4079f2a S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162189 data=0x4079f32 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162189 data=0x4079f3a S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x16218e data=0x4079f13 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x16218e data=0x4079f1b S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x16218e data=0x4079f23 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x16218e data=0x4079f2b S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x16218e data=0x4079f33 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x16218e data=0x4079f3b S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162193 data=0x4079f14 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162193 data=0x4079f1c S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162193 data=0x4079f24 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162193 data=0x4079f2c S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162193 data=0x4079f34 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162193 data=0x4079f3c S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162198 data=0x4079f15 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162198 data=0x4079f1d S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162198 data=0x4079f25 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162198 data=0x4079f2d S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162198 data=0x4079f35 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162198 data=0x4079f3d S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x16219d data=0x4079f16 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x16219d data=0x4079f1e S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x16219d data=0x4079f26 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x16219d data=0x4079f2e S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x16219d data=0x4079f36 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x16219d data=0x4079f3e S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x1621a2 data=0x4079f17 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x1621a2 data=0x4079f1f S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x1621a2 data=0x4079f27 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x1621a2 data=0x4079f2f S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x1621a2 data=0x4079f37 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x1621a2 data=0x4079f3f S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x16235d data=0x4079f38 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x1623b1 data=0x4079f38 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162440 data=0x4079f10 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162440 data=0x4079f18 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162440 data=0x4079f20 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162440 data=0x4079f28 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162440 data=0x4079f30 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162440 data=0x4079f38 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162463 data=0x4079f10 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162463 data=0x4079f20 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162463 data=0x4079f30 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162482 data=0x4079f18 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162482 data=0x4079f28 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162482 data=0x4079f38 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162660 data=0x4079f10 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162660 data=0x4079f20 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162660 data=0x4079f30 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162672 data=0x4079f18 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162672 data=0x4079f28 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162672 data=0x4079f38 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162705 data=0x4079f10 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162705 data=0x4079f18 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162705 data=0x4079f20 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162705 data=0x4079f28 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162705 data=0x4079f30 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162705 data=0x4079f38 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162720 data=0x4079f10 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162720 data=0x4079f18 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162720 data=0x4079f20 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162720 data=0x4079f28 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162720 data=0x4079f30 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x162720 data=0x4079f38 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f00 instr=0x1bb2d0 data=0x4079f10 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4079f00 instr=0x1bb2d0 data=0x4079f18 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4079f00 instr=0x1bb2d0 data=0x4079f20 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4079f00 instr=0x1bb2d0 data=0x4079f28 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4079f00 instr=0x1bb2d0 data=0x4079f30 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4079f00 instr=0x1bb2d0 data=0x4079f38 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4079f00 instr=0x337ab0 data=0x4079f38 L BN_mod_mul_montgomery
+     B heap  line=0x4079f00 instr=0x337c0c data=0x4079f38 S BN_mod_mul_montgomery
+     B heap  line=0x4079f00 instr=0x33c7f0 data=0x4079f38 L BN_to_montgomery
+     B heap  line=0x4079f00 instr=0x33c8e3 data=0x4079f38 S BN_to_montgomery
+     B heap  line=0x4079f00 instr=0x41f104 data=0x4079f10 L openssl_rs::ec::ecdsa_ossl::sign_sig_impl
+     B heap  line=0x4079f00 instr=0x4515a0 data=0x4079f10 S openssl_rs::runtime::alloc::try_zeroed::<u64>
+     B heap  line=0x4079f00 instr=0x4515a6 data=0x4079f20 S openssl_rs::runtime::alloc::try_zeroed::<u64>
+     B heap  line=0x4079f00 instr=0x4515d0 data=0x4079f30 S openssl_rs::runtime::alloc::try_zeroed::<u64>
+     B heap  line=0x4079f00 instr=0x4515dc data=0x4079f38 S openssl_rs::runtime::alloc::try_zeroed::<u64>
+     B heap  line=0x4079f80 instr=0x162180 data=0x4079f90 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162180 data=0x4079f98 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162180 data=0x4079fa0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162180 data=0x4079fa8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162180 data=0x4079fb0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162180 data=0x4079fb8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162184 data=0x4079f91 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162184 data=0x4079f99 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162184 data=0x4079fa1 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162184 data=0x4079fa9 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162184 data=0x4079fb1 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162184 data=0x4079fb9 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162189 data=0x4079f92 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162189 data=0x4079f9a S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162189 data=0x4079fa2 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162189 data=0x4079faa S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162189 data=0x4079fb2 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162189 data=0x4079fba S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x16218e data=0x4079f93 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x16218e data=0x4079f9b S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x16218e data=0x4079fa3 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x16218e data=0x4079fab S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x16218e data=0x4079fb3 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x16218e data=0x4079fbb S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162193 data=0x4079f94 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162193 data=0x4079f9c S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162193 data=0x4079fa4 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162193 data=0x4079fac S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162193 data=0x4079fb4 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162193 data=0x4079fbc S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162198 data=0x4079f95 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162198 data=0x4079f9d S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162198 data=0x4079fa5 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162198 data=0x4079fad S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162198 data=0x4079fb5 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162198 data=0x4079fbd S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x16219d data=0x4079f96 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x16219d data=0x4079f9e S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x16219d data=0x4079fa6 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x16219d data=0x4079fae S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x16219d data=0x4079fb6 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x16219d data=0x4079fbe S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x1621a2 data=0x4079f97 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x1621a2 data=0x4079f9f S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x1621a2 data=0x4079fa7 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x1621a2 data=0x4079faf S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x1621a2 data=0x4079fb7 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x1621a2 data=0x4079fbf S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x16235d data=0x4079fb8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x1623b1 data=0x4079fb8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162440 data=0x4079f90 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162440 data=0x4079f98 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162440 data=0x4079fa0 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162440 data=0x4079fa8 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162440 data=0x4079fb0 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162440 data=0x4079fb8 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162463 data=0x4079f90 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162463 data=0x4079fa0 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162463 data=0x4079fb0 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162482 data=0x4079f98 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162482 data=0x4079fa8 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162482 data=0x4079fb8 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162660 data=0x4079f90 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162660 data=0x4079fa0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162660 data=0x4079fb0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162672 data=0x4079f98 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162672 data=0x4079fa8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162672 data=0x4079fb8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162705 data=0x4079f90 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162705 data=0x4079f98 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162705 data=0x4079fa0 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162705 data=0x4079fa8 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162705 data=0x4079fb0 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162705 data=0x4079fb8 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162720 data=0x4079f90 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162720 data=0x4079f98 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162720 data=0x4079fa0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162720 data=0x4079fa8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162720 data=0x4079fb0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x162720 data=0x4079fb8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079f80 instr=0x337c0c data=0x4079fb8 S BN_mod_mul_montgomery
+     B heap  line=0x4079f80 instr=0x33c7f0 data=0x4079fb8 L BN_to_montgomery
+     B heap  line=0x4079f80 instr=0x33c8e3 data=0x4079fb8 S BN_to_montgomery
+     B heap  line=0x4079f80 instr=0x351028 data=0x4079f90 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x351028 data=0x4079f98 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x351028 data=0x4079fa0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x351028 data=0x4079fa8 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x351028 data=0x4079fb0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x351028 data=0x4079fb8 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510ba data=0x4079f90 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510ba data=0x4079f98 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510ba data=0x4079fa0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510ba data=0x4079fa8 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510ba data=0x4079fb0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510ba data=0x4079fb8 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510c0 data=0x4079f91 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510c0 data=0x4079f99 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510c0 data=0x4079fa1 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510c0 data=0x4079fa9 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510c0 data=0x4079fb1 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510c0 data=0x4079fb9 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510c6 data=0x4079f92 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510c6 data=0x4079f9a S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510c6 data=0x4079fa2 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510c6 data=0x4079faa S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510c6 data=0x4079fb2 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510c6 data=0x4079fba S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510cc data=0x4079f93 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510cc data=0x4079f9b S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510cc data=0x4079fa3 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510cc data=0x4079fab S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510cc data=0x4079fb3 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510cc data=0x4079fbb S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510d2 data=0x4079f94 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510d2 data=0x4079f9c S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510d2 data=0x4079fa4 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510d2 data=0x4079fac S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510d2 data=0x4079fb4 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510d2 data=0x4079fbc S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510d8 data=0x4079f95 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510d8 data=0x4079f9d S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510d8 data=0x4079fa5 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510d8 data=0x4079fad S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510d8 data=0x4079fb5 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510d8 data=0x4079fbd S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510de data=0x4079f96 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510de data=0x4079f9e S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510de data=0x4079fa6 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510de data=0x4079fae S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510de data=0x4079fb6 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510de data=0x4079fbe S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510e4 data=0x4079f97 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510e4 data=0x4079f9f S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510e4 data=0x4079fa7 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510e4 data=0x4079faf S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510e4 data=0x4079fb7 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x3510e4 data=0x4079fbf S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079f80 instr=0x4515a0 data=0x4079f90 S openssl_rs::runtime::alloc::try_zeroed::<u64>
+     B heap  line=0x4079f80 instr=0x4515a6 data=0x4079fa0 S openssl_rs::runtime::alloc::try_zeroed::<u64>
+     B heap  line=0x4079f80 instr=0x4515d0 data=0x4079fb0 S openssl_rs::runtime::alloc::try_zeroed::<u64>
+     B heap  line=0x4079f80 instr=0x4515dc data=0x4079fb8 S openssl_rs::runtime::alloc::try_zeroed::<u64>
+     B heap  line=0x4079fc0 instr=0x162180 data=0x4079fd0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162180 data=0x4079fd8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162180 data=0x4079fe0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162180 data=0x4079fe8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162180 data=0x4079ff0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162180 data=0x4079ff8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162184 data=0x4079fd1 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162184 data=0x4079fd9 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162184 data=0x4079fe1 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162184 data=0x4079fe9 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162184 data=0x4079ff1 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162184 data=0x4079ff9 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162189 data=0x4079fd2 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162189 data=0x4079fda S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162189 data=0x4079fe2 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162189 data=0x4079fea S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162189 data=0x4079ff2 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162189 data=0x4079ffa S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x16218e data=0x4079fd3 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x16218e data=0x4079fdb S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x16218e data=0x4079fe3 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x16218e data=0x4079feb S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x16218e data=0x4079ff3 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x16218e data=0x4079ffb S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162193 data=0x4079fd4 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162193 data=0x4079fdc S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162193 data=0x4079fe4 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162193 data=0x4079fec S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162193 data=0x4079ff4 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162193 data=0x4079ffc S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162198 data=0x4079fd5 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162198 data=0x4079fdd S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162198 data=0x4079fe5 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162198 data=0x4079fed S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162198 data=0x4079ff5 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162198 data=0x4079ffd S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x16219d data=0x4079fd6 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x16219d data=0x4079fde S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x16219d data=0x4079fe6 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x16219d data=0x4079fee S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x16219d data=0x4079ff6 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x16219d data=0x4079ffe S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x1621a2 data=0x4079fd7 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x1621a2 data=0x4079fdf S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x1621a2 data=0x4079fe7 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x1621a2 data=0x4079fef S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x1621a2 data=0x4079ff7 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x1621a2 data=0x4079fff S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x16235d data=0x4079ff8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x1623b1 data=0x4079ff8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162440 data=0x4079fd0 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162440 data=0x4079fd8 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162440 data=0x4079fe0 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162440 data=0x4079fe8 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162440 data=0x4079ff0 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162440 data=0x4079ff8 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162660 data=0x4079fd0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162660 data=0x4079fe0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162660 data=0x4079ff0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162672 data=0x4079fd8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162672 data=0x4079fe8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162672 data=0x4079ff8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162705 data=0x4079fd0 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162705 data=0x4079fd8 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162705 data=0x4079fe0 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162705 data=0x4079fe8 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162705 data=0x4079ff0 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162705 data=0x4079ff8 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162720 data=0x4079fd0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162720 data=0x4079fd8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162720 data=0x4079fe0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162720 data=0x4079fe8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162720 data=0x4079ff0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x162720 data=0x4079ff8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x4079fc0 instr=0x1bb2d0 data=0x4079fd0 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4079fc0 instr=0x1bb2d0 data=0x4079fd8 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4079fc0 instr=0x1bb2d0 data=0x4079fe0 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4079fc0 instr=0x1bb2d0 data=0x4079fe8 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4079fc0 instr=0x1bb2d0 data=0x4079ff0 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4079fc0 instr=0x1bb2d0 data=0x4079ff8 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x4079fc0 instr=0x337ab0 data=0x4079ff8 L BN_mod_mul_montgomery
+     B heap  line=0x4079fc0 instr=0x337c0c data=0x4079ff8 S BN_mod_mul_montgomery
+     B heap  line=0x4079fc0 instr=0x33c7f0 data=0x4079ff8 L BN_to_montgomery
+     B heap  line=0x4079fc0 instr=0x33c8e3 data=0x4079ff8 S BN_to_montgomery
+     B heap  line=0x4079fc0 instr=0x350feb data=0x4079fc0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079fc0 instr=0x351049 data=0x4079fc0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079fc0 instr=0x3510ba data=0x4079fc0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079fc0 instr=0x3510c0 data=0x4079fc1 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079fc0 instr=0x3510c6 data=0x4079fc2 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079fc0 instr=0x3510cc data=0x4079fc3 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079fc0 instr=0x3510d2 data=0x4079fc4 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079fc0 instr=0x3510d8 data=0x4079fc5 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079fc0 instr=0x3510de data=0x4079fc6 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079fc0 instr=0x3510e4 data=0x4079fc7 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x4079fc0 instr=0x41f104 data=0x4079fd0 L openssl_rs::ec::ecdsa_ossl::sign_sig_impl
      B heap  line=0x407a080 instr=0x162180 data=0x407a0b0 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407a080 instr=0x162180 data=0x407a0b8 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407a080 instr=0x162184 data=0x407a0b1 S openssl_rs::bn::arith::mont_mul_fallible
@@ -2112,8 +2256,6 @@ subject .symtab: court/frc4/eadrbuild/candidate/libcrypto.so.3.unstripped
      B heap  line=0x407a140 instr=0x16235d data=0x407a158 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407a140 instr=0x162440 data=0x407a170 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407a140 instr=0x162440 data=0x407a178 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x407a140 instr=0x162463 data=0x407a170 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x407a140 instr=0x162482 data=0x407a178 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407a140 instr=0x162660 data=0x407a170 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407a140 instr=0x162672 data=0x407a178 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407a140 instr=0x162705 data=0x407a170 L openssl_rs::bn::arith::mont_mul_fallible
@@ -2130,31 +2272,18 @@ subject .symtab: court/frc4/eadrbuild/candidate/libcrypto.so.3.unstripped
      B heap  line=0x407a140 instr=0x1bb1f0 data=0x407a158 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
      B heap  line=0x407a140 instr=0x1bb2d0 data=0x407a170 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
      B heap  line=0x407a140 instr=0x1bb2d0 data=0x407a178 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x407a140 instr=0x31491d data=0x407a170 L openssl_rs::bn::limbs::normalise_consttime
+     B heap  line=0x407a140 instr=0x31491d data=0x407a178 L openssl_rs::bn::limbs::normalise_consttime
      B heap  line=0x407a140 instr=0x337ab0 data=0x407a158 L BN_mod_mul_montgomery
+     B heap  line=0x407a140 instr=0x350f15 data=0x407a170 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a140 instr=0x350f15 data=0x407a178 S openssl_rs::bn::arith::mod_add_reduced_ct
      B heap  line=0x407a140 instr=0x350f3b data=0x407a140 L openssl_rs::bn::arith::mod_add_reduced_ct
      B heap  line=0x407a140 instr=0x350f3b data=0x407a148 L openssl_rs::bn::arith::mod_add_reduced_ct
      B heap  line=0x407a140 instr=0x350f3b data=0x407a150 L openssl_rs::bn::arith::mod_add_reduced_ct
      B heap  line=0x407a140 instr=0x350f3b data=0x407a158 L openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a140 instr=0x351028 data=0x407a170 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a140 instr=0x351028 data=0x407a178 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a140 instr=0x3510ba data=0x407a170 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a140 instr=0x3510ba data=0x407a178 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a140 instr=0x3510c0 data=0x407a171 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a140 instr=0x3510c0 data=0x407a179 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a140 instr=0x3510c6 data=0x407a172 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a140 instr=0x3510c6 data=0x407a17a S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a140 instr=0x3510cc data=0x407a173 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a140 instr=0x3510cc data=0x407a17b S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a140 instr=0x3510d2 data=0x407a174 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a140 instr=0x3510d2 data=0x407a17c S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a140 instr=0x3510d8 data=0x407a175 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a140 instr=0x3510d8 data=0x407a17d S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a140 instr=0x3510de data=0x407a176 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a140 instr=0x3510de data=0x407a17e S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a140 instr=0x3510e4 data=0x407a177 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a140 instr=0x3510e4 data=0x407a17f S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a140 instr=0x35100f data=0x407a170 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a140 instr=0x35100f data=0x407a178 L openssl_rs::bn::arith::mod_add_reduced_ct
      B heap  line=0x407a140 instr=0x41f104 data=0x407a170 L openssl_rs::ec::ecdsa_ossl::sign_sig_impl
-     B heap  line=0x407a140 instr=0x4515a0 data=0x407a170 S openssl_rs::runtime::alloc::try_zeroed::<u64>
      B heap  line=0x407a180 instr=0x162180 data=0x407a180 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407a180 instr=0x162180 data=0x407a188 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407a180 instr=0x162180 data=0x407a190 S openssl_rs::bn::arith::mont_mul_fallible
@@ -2193,10 +2322,6 @@ subject .symtab: court/frc4/eadrbuild/candidate/libcrypto.so.3.unstripped
      B heap  line=0x407a180 instr=0x162440 data=0x407a188 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407a180 instr=0x162440 data=0x407a190 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407a180 instr=0x162440 data=0x407a198 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x407a180 instr=0x162463 data=0x407a180 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x407a180 instr=0x162463 data=0x407a190 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x407a180 instr=0x162482 data=0x407a188 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x407a180 instr=0x162482 data=0x407a198 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407a180 instr=0x162660 data=0x407a180 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407a180 instr=0x162660 data=0x407a190 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407a180 instr=0x162672 data=0x407a188 S openssl_rs::bn::arith::mont_mul_fallible
@@ -2213,59 +2338,24 @@ subject .symtab: court/frc4/eadrbuild/candidate/libcrypto.so.3.unstripped
      B heap  line=0x407a180 instr=0x1bb2d0 data=0x407a188 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
      B heap  line=0x407a180 instr=0x1bb2d0 data=0x407a190 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
      B heap  line=0x407a180 instr=0x1bb2d0 data=0x407a198 S <openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+     B heap  line=0x407a180 instr=0x31491d data=0x407a180 L openssl_rs::bn::limbs::normalise_consttime
+     B heap  line=0x407a180 instr=0x31491d data=0x407a188 L openssl_rs::bn::limbs::normalise_consttime
+     B heap  line=0x407a180 instr=0x31491d data=0x407a190 L openssl_rs::bn::limbs::normalise_consttime
+     B heap  line=0x407a180 instr=0x31491d data=0x407a198 L openssl_rs::bn::limbs::normalise_consttime
      B heap  line=0x407a180 instr=0x337ab0 data=0x407a198 L BN_mod_mul_montgomery
-     B heap  line=0x407a180 instr=0x337c0c data=0x407a198 S BN_mod_mul_montgomery
      B heap  line=0x407a180 instr=0x33c7f0 data=0x407a198 L BN_to_montgomery
      B heap  line=0x407a180 instr=0x33c8e3 data=0x407a198 S BN_to_montgomery
-     B heap  line=0x407a180 instr=0x350feb data=0x407a1a0 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x351028 data=0x407a180 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x351028 data=0x407a188 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x351028 data=0x407a190 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x351028 data=0x407a198 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x351049 data=0x407a1a0 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510ba data=0x407a180 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510ba data=0x407a188 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510ba data=0x407a190 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510ba data=0x407a198 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510ba data=0x407a1a0 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510c0 data=0x407a181 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510c0 data=0x407a189 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510c0 data=0x407a191 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510c0 data=0x407a199 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510c0 data=0x407a1a1 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510c6 data=0x407a182 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510c6 data=0x407a18a S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510c6 data=0x407a192 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510c6 data=0x407a19a S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510c6 data=0x407a1a2 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510cc data=0x407a183 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510cc data=0x407a18b S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510cc data=0x407a193 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510cc data=0x407a19b S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510cc data=0x407a1a3 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510d2 data=0x407a184 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510d2 data=0x407a18c S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510d2 data=0x407a194 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510d2 data=0x407a19c S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510d2 data=0x407a1a4 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510d8 data=0x407a185 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510d8 data=0x407a18d S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510d8 data=0x407a195 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510d8 data=0x407a19d S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510d8 data=0x407a1a5 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510de data=0x407a186 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510de data=0x407a18e S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510de data=0x407a196 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510de data=0x407a19e S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510de data=0x407a1a6 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510e4 data=0x407a187 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510e4 data=0x407a18f S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510e4 data=0x407a197 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510e4 data=0x407a19f S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x3510e4 data=0x407a1a7 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a180 instr=0x4515a6 data=0x407a180 S openssl_rs::runtime::alloc::try_zeroed::<u64>
-     B heap  line=0x407a180 instr=0x4515d0 data=0x407a190 S openssl_rs::runtime::alloc::try_zeroed::<u64>
-     B heap  line=0x407a180 instr=0x4515dc data=0x407a198 S openssl_rs::runtime::alloc::try_zeroed::<u64>
+     B heap  line=0x407a180 instr=0x350ee2 data=0x407a1a0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a180 instr=0x350f15 data=0x407a180 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a180 instr=0x350f15 data=0x407a188 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a180 instr=0x350f15 data=0x407a190 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a180 instr=0x350f15 data=0x407a198 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a180 instr=0x350f5f data=0x407a1a0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a180 instr=0x35100f data=0x407a180 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a180 instr=0x35100f data=0x407a188 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a180 instr=0x35100f data=0x407a190 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a180 instr=0x35100f data=0x407a198 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a180 instr=0x35103d data=0x407a1a0 L openssl_rs::bn::arith::mod_add_reduced_ct
      B heap  line=0x407a5c0 instr=0x162180 data=0x407a5c0 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407a5c0 instr=0x162180 data=0x407a5c8 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407a5c0 instr=0x162180 data=0x407a5d0 S openssl_rs::bn::arith::mont_mul_fallible
@@ -2314,14 +2404,7 @@ subject .symtab: court/frc4/eadrbuild/candidate/libcrypto.so.3.unstripped
      B heap  line=0x407a5c0 instr=0x1621a2 data=0x407a5df S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407a5c0 instr=0x1621a2 data=0x407a5e7 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407a5c0 instr=0x1621a2 data=0x407a5ef S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x407a5c0 instr=0x16235d data=0x407a5e8 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407a5c0 instr=0x1623b1 data=0x407a5e8 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x407a5c0 instr=0x162440 data=0x407a5c0 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x407a5c0 instr=0x162440 data=0x407a5c8 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x407a5c0 instr=0x162440 data=0x407a5d0 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x407a5c0 instr=0x162440 data=0x407a5d8 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x407a5c0 instr=0x162440 data=0x407a5e0 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x407a5c0 instr=0x162440 data=0x407a5e8 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407a5c0 instr=0x162463 data=0x407a5c0 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407a5c0 instr=0x162463 data=0x407a5d0 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407a5c0 instr=0x162463 data=0x407a5e0 L openssl_rs::bn::arith::mont_mul_fallible
@@ -2340,79 +2423,27 @@ subject .symtab: court/frc4/eadrbuild/candidate/libcrypto.so.3.unstripped
      B heap  line=0x407a5c0 instr=0x162705 data=0x407a5d8 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407a5c0 instr=0x162705 data=0x407a5e0 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407a5c0 instr=0x162705 data=0x407a5e8 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x407a5c0 instr=0x162720 data=0x407a5c0 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x407a5c0 instr=0x162720 data=0x407a5c8 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x407a5c0 instr=0x162720 data=0x407a5d0 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x407a5c0 instr=0x162720 data=0x407a5d8 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x407a5c0 instr=0x162720 data=0x407a5e0 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x407a5c0 instr=0x162720 data=0x407a5e8 S openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x407a5c0 instr=0x337c0c data=0x407a5e8 S BN_mod_mul_montgomery
-     B heap  line=0x407a5c0 instr=0x33c7f0 data=0x407a5e8 L BN_to_montgomery
-     B heap  line=0x407a5c0 instr=0x33c8e3 data=0x407a5e8 S BN_to_montgomery
-     B heap  line=0x407a5c0 instr=0x350feb data=0x407a5f0 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x351028 data=0x407a5c0 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x351028 data=0x407a5c8 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x351028 data=0x407a5d0 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x351028 data=0x407a5d8 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x351028 data=0x407a5e0 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x351028 data=0x407a5e8 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x351049 data=0x407a5f0 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510ba data=0x407a5c0 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510ba data=0x407a5c8 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510ba data=0x407a5d0 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510ba data=0x407a5d8 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510ba data=0x407a5e0 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510ba data=0x407a5e8 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510ba data=0x407a5f0 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510c0 data=0x407a5c1 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510c0 data=0x407a5c9 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510c0 data=0x407a5d1 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510c0 data=0x407a5d9 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510c0 data=0x407a5e1 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510c0 data=0x407a5e9 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510c0 data=0x407a5f1 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510c6 data=0x407a5c2 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510c6 data=0x407a5ca S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510c6 data=0x407a5d2 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510c6 data=0x407a5da S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510c6 data=0x407a5e2 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510c6 data=0x407a5ea S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510c6 data=0x407a5f2 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510cc data=0x407a5c3 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510cc data=0x407a5cb S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510cc data=0x407a5d3 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510cc data=0x407a5db S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510cc data=0x407a5e3 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510cc data=0x407a5eb S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510cc data=0x407a5f3 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510d2 data=0x407a5c4 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510d2 data=0x407a5cc S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510d2 data=0x407a5d4 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510d2 data=0x407a5dc S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510d2 data=0x407a5e4 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510d2 data=0x407a5ec S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510d2 data=0x407a5f4 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510d8 data=0x407a5c5 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510d8 data=0x407a5cd S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510d8 data=0x407a5d5 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510d8 data=0x407a5dd S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510d8 data=0x407a5e5 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510d8 data=0x407a5ed S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510d8 data=0x407a5f5 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510de data=0x407a5c6 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510de data=0x407a5ce S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510de data=0x407a5d6 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510de data=0x407a5de S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510de data=0x407a5e6 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510de data=0x407a5ee S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510de data=0x407a5f6 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510e4 data=0x407a5c7 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510e4 data=0x407a5cf S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510e4 data=0x407a5d7 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510e4 data=0x407a5df S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510e4 data=0x407a5e7 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510e4 data=0x407a5ef S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407a5c0 instr=0x3510e4 data=0x407a5f7 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a5c0 instr=0x31491d data=0x407a5c0 L openssl_rs::bn::limbs::normalise_consttime
+     B heap  line=0x407a5c0 instr=0x31491d data=0x407a5c8 L openssl_rs::bn::limbs::normalise_consttime
+     B heap  line=0x407a5c0 instr=0x31491d data=0x407a5d0 L openssl_rs::bn::limbs::normalise_consttime
+     B heap  line=0x407a5c0 instr=0x31491d data=0x407a5d8 L openssl_rs::bn::limbs::normalise_consttime
+     B heap  line=0x407a5c0 instr=0x31491d data=0x407a5e0 L openssl_rs::bn::limbs::normalise_consttime
+     B heap  line=0x407a5c0 instr=0x31491d data=0x407a5e8 L openssl_rs::bn::limbs::normalise_consttime
+     B heap  line=0x407a5c0 instr=0x350ee2 data=0x407a5f0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a5c0 instr=0x350f15 data=0x407a5c0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a5c0 instr=0x350f15 data=0x407a5c8 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a5c0 instr=0x350f15 data=0x407a5d0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a5c0 instr=0x350f15 data=0x407a5d8 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a5c0 instr=0x350f15 data=0x407a5e0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a5c0 instr=0x350f15 data=0x407a5e8 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a5c0 instr=0x350f5f data=0x407a5f0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a5c0 instr=0x35100f data=0x407a5c0 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a5c0 instr=0x35100f data=0x407a5c8 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a5c0 instr=0x35100f data=0x407a5d0 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a5c0 instr=0x35100f data=0x407a5d8 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a5c0 instr=0x35100f data=0x407a5e0 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a5c0 instr=0x35100f data=0x407a5e8 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407a5c0 instr=0x35103d data=0x407a5f0 L openssl_rs::bn::arith::mod_add_reduced_ct
      B heap  line=0x407a5c0 instr=0x4515a0 data=0x407a5c0 S openssl_rs::runtime::alloc::try_zeroed::<u64>
      B heap  line=0x407a5c0 instr=0x4515a6 data=0x407a5d0 S openssl_rs::runtime::alloc::try_zeroed::<u64>
      B heap  line=0x407a5c0 instr=0x4515d0 data=0x407a5e0 S openssl_rs::runtime::alloc::try_zeroed::<u64>
@@ -2456,6 +2487,10 @@ subject .symtab: court/frc4/eadrbuild/candidate/libcrypto.so.3.unstripped
      B heap  line=0x407b9c0 instr=0x1621a2 data=0x407b9ef S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407b9c0 instr=0x1621a2 data=0x407b9f7 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407b9c0 instr=0x1621a2 data=0x407b9ff S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x407b9c0 instr=0x162440 data=0x407b9e0 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x407b9c0 instr=0x162440 data=0x407b9e8 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x407b9c0 instr=0x162440 data=0x407b9f0 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x407b9c0 instr=0x162440 data=0x407b9f8 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407b9c0 instr=0x162463 data=0x407b9e0 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407b9c0 instr=0x162463 data=0x407b9f0 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407b9c0 instr=0x162482 data=0x407b9e8 L openssl_rs::bn::arith::mont_mul_fallible
@@ -2468,18 +2503,46 @@ subject .symtab: court/frc4/eadrbuild/candidate/libcrypto.so.3.unstripped
      B heap  line=0x407b9c0 instr=0x162705 data=0x407b9e8 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407b9c0 instr=0x162705 data=0x407b9f0 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407b9c0 instr=0x162705 data=0x407b9f8 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x407b9c0 instr=0x31491d data=0x407b9e0 L openssl_rs::bn::limbs::normalise_consttime
-     B heap  line=0x407b9c0 instr=0x31491d data=0x407b9e8 L openssl_rs::bn::limbs::normalise_consttime
-     B heap  line=0x407b9c0 instr=0x31491d data=0x407b9f0 L openssl_rs::bn::limbs::normalise_consttime
-     B heap  line=0x407b9c0 instr=0x31491d data=0x407b9f8 L openssl_rs::bn::limbs::normalise_consttime
-     B heap  line=0x407b9c0 instr=0x350f15 data=0x407b9e0 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407b9c0 instr=0x350f15 data=0x407b9e8 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407b9c0 instr=0x350f15 data=0x407b9f0 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407b9c0 instr=0x350f15 data=0x407b9f8 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407b9c0 instr=0x35100f data=0x407b9e0 L openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407b9c0 instr=0x35100f data=0x407b9e8 L openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407b9c0 instr=0x35100f data=0x407b9f0 L openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407b9c0 instr=0x35100f data=0x407b9f8 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x162720 data=0x407b9e0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x407b9c0 instr=0x162720 data=0x407b9e8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x407b9c0 instr=0x162720 data=0x407b9f0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x407b9c0 instr=0x162720 data=0x407b9f8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x407b9c0 instr=0x351028 data=0x407b9e0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x351028 data=0x407b9e8 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x351028 data=0x407b9f0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x351028 data=0x407b9f8 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510ba data=0x407b9e0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510ba data=0x407b9e8 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510ba data=0x407b9f0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510ba data=0x407b9f8 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510c0 data=0x407b9e1 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510c0 data=0x407b9e9 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510c0 data=0x407b9f1 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510c0 data=0x407b9f9 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510c6 data=0x407b9e2 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510c6 data=0x407b9ea S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510c6 data=0x407b9f2 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510c6 data=0x407b9fa S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510cc data=0x407b9e3 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510cc data=0x407b9eb S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510cc data=0x407b9f3 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510cc data=0x407b9fb S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510d2 data=0x407b9e4 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510d2 data=0x407b9ec S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510d2 data=0x407b9f4 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510d2 data=0x407b9fc S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510d8 data=0x407b9e5 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510d8 data=0x407b9ed S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510d8 data=0x407b9f5 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510d8 data=0x407b9fd S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510de data=0x407b9e6 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510de data=0x407b9ee S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510de data=0x407b9f6 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510de data=0x407b9fe S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510e4 data=0x407b9e7 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510e4 data=0x407b9ef S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510e4 data=0x407b9f7 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407b9c0 instr=0x3510e4 data=0x407b9ff S openssl_rs::bn::arith::mod_add_reduced_ct
      B heap  line=0x407b9c0 instr=0x4515a0 data=0x407b9e0 S openssl_rs::runtime::alloc::try_zeroed::<u64>
      B heap  line=0x407b9c0 instr=0x4515a6 data=0x407b9f0 S openssl_rs::runtime::alloc::try_zeroed::<u64>
      B heap  line=0x407ba00 instr=0x162180 data=0x407ba00 S openssl_rs::bn::arith::mont_mul_fallible
@@ -2498,22 +2561,49 @@ subject .symtab: court/frc4/eadrbuild/candidate/libcrypto.so.3.unstripped
      B heap  line=0x407ba00 instr=0x16219d data=0x407ba0e S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407ba00 instr=0x1621a2 data=0x407ba07 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407ba00 instr=0x1621a2 data=0x407ba0f S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x407ba00 instr=0x16235d data=0x407ba08 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407ba00 instr=0x1623b1 data=0x407ba08 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x407ba00 instr=0x162440 data=0x407ba00 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x407ba00 instr=0x162440 data=0x407ba08 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407ba00 instr=0x162463 data=0x407ba00 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407ba00 instr=0x162482 data=0x407ba08 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407ba00 instr=0x162660 data=0x407ba00 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407ba00 instr=0x162672 data=0x407ba08 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407ba00 instr=0x162705 data=0x407ba00 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407ba00 instr=0x162705 data=0x407ba08 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x407ba00 instr=0x31491d data=0x407ba00 L openssl_rs::bn::limbs::normalise_consttime
-     B heap  line=0x407ba00 instr=0x31491d data=0x407ba08 L openssl_rs::bn::limbs::normalise_consttime
-     B heap  line=0x407ba00 instr=0x350ee2 data=0x407ba10 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407ba00 instr=0x350f15 data=0x407ba00 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407ba00 instr=0x350f15 data=0x407ba08 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407ba00 instr=0x350f5f data=0x407ba10 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407ba00 instr=0x35100f data=0x407ba00 L openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407ba00 instr=0x35100f data=0x407ba08 L openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407ba00 instr=0x35103d data=0x407ba10 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x162720 data=0x407ba00 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x407ba00 instr=0x162720 data=0x407ba08 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x407ba00 instr=0x337c0c data=0x407ba08 S BN_mod_mul_montgomery
+     B heap  line=0x407ba00 instr=0x33c7f0 data=0x407ba08 L BN_to_montgomery
+     B heap  line=0x407ba00 instr=0x33c8e3 data=0x407ba08 S BN_to_montgomery
+     B heap  line=0x407ba00 instr=0x350feb data=0x407ba10 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x351028 data=0x407ba00 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x351028 data=0x407ba08 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x351049 data=0x407ba10 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x3510ba data=0x407ba00 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x3510ba data=0x407ba08 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x3510ba data=0x407ba10 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x3510c0 data=0x407ba01 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x3510c0 data=0x407ba09 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x3510c0 data=0x407ba11 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x3510c6 data=0x407ba02 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x3510c6 data=0x407ba0a S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x3510c6 data=0x407ba12 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x3510cc data=0x407ba03 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x3510cc data=0x407ba0b S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x3510cc data=0x407ba13 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x3510d2 data=0x407ba04 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x3510d2 data=0x407ba0c S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x3510d2 data=0x407ba14 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x3510d8 data=0x407ba05 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x3510d8 data=0x407ba0d S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x3510d8 data=0x407ba15 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x3510de data=0x407ba06 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x3510de data=0x407ba0e S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x3510de data=0x407ba16 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x3510e4 data=0x407ba07 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x3510e4 data=0x407ba0f S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407ba00 instr=0x3510e4 data=0x407ba17 S openssl_rs::bn::arith::mod_add_reduced_ct
      B heap  line=0x407ba00 instr=0x4515d0 data=0x407ba00 S openssl_rs::runtime::alloc::try_zeroed::<u64>
      B heap  line=0x407ba00 instr=0x4515dc data=0x407ba08 S openssl_rs::runtime::alloc::try_zeroed::<u64>
      B heap  line=0x407bac0 instr=0x162180 data=0x407bae0 S openssl_rs::bn::arith::mont_mul_fallible
@@ -2548,6 +2638,10 @@ subject .symtab: court/frc4/eadrbuild/candidate/libcrypto.so.3.unstripped
      B heap  line=0x407bac0 instr=0x1621a2 data=0x407baef S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407bac0 instr=0x1621a2 data=0x407baf7 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407bac0 instr=0x1621a2 data=0x407baff S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x407bac0 instr=0x162440 data=0x407bae0 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x407bac0 instr=0x162440 data=0x407bae8 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x407bac0 instr=0x162440 data=0x407baf0 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x407bac0 instr=0x162440 data=0x407baf8 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407bac0 instr=0x162463 data=0x407bae0 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407bac0 instr=0x162463 data=0x407baf0 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407bac0 instr=0x162482 data=0x407bae8 L openssl_rs::bn::arith::mont_mul_fallible
@@ -2560,18 +2654,46 @@ subject .symtab: court/frc4/eadrbuild/candidate/libcrypto.so.3.unstripped
      B heap  line=0x407bac0 instr=0x162705 data=0x407bae8 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407bac0 instr=0x162705 data=0x407baf0 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407bac0 instr=0x162705 data=0x407baf8 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x407bac0 instr=0x31491d data=0x407bae0 L openssl_rs::bn::limbs::normalise_consttime
-     B heap  line=0x407bac0 instr=0x31491d data=0x407bae8 L openssl_rs::bn::limbs::normalise_consttime
-     B heap  line=0x407bac0 instr=0x31491d data=0x407baf0 L openssl_rs::bn::limbs::normalise_consttime
-     B heap  line=0x407bac0 instr=0x31491d data=0x407baf8 L openssl_rs::bn::limbs::normalise_consttime
-     B heap  line=0x407bac0 instr=0x350f15 data=0x407bae0 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407bac0 instr=0x350f15 data=0x407bae8 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407bac0 instr=0x350f15 data=0x407baf0 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407bac0 instr=0x350f15 data=0x407baf8 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407bac0 instr=0x35100f data=0x407bae0 L openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407bac0 instr=0x35100f data=0x407bae8 L openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407bac0 instr=0x35100f data=0x407baf0 L openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407bac0 instr=0x35100f data=0x407baf8 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x162720 data=0x407bae0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x407bac0 instr=0x162720 data=0x407bae8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x407bac0 instr=0x162720 data=0x407baf0 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x407bac0 instr=0x162720 data=0x407baf8 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x407bac0 instr=0x351028 data=0x407bae0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x351028 data=0x407bae8 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x351028 data=0x407baf0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x351028 data=0x407baf8 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510ba data=0x407bae0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510ba data=0x407bae8 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510ba data=0x407baf0 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510ba data=0x407baf8 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510c0 data=0x407bae1 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510c0 data=0x407bae9 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510c0 data=0x407baf1 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510c0 data=0x407baf9 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510c6 data=0x407bae2 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510c6 data=0x407baea S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510c6 data=0x407baf2 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510c6 data=0x407bafa S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510cc data=0x407bae3 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510cc data=0x407baeb S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510cc data=0x407baf3 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510cc data=0x407bafb S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510d2 data=0x407bae4 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510d2 data=0x407baec S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510d2 data=0x407baf4 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510d2 data=0x407bafc S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510d8 data=0x407bae5 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510d8 data=0x407baed S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510d8 data=0x407baf5 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510d8 data=0x407bafd S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510de data=0x407bae6 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510de data=0x407baee S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510de data=0x407baf6 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510de data=0x407bafe S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510e4 data=0x407bae7 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510e4 data=0x407baef S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510e4 data=0x407baf7 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bac0 instr=0x3510e4 data=0x407baff S openssl_rs::bn::arith::mod_add_reduced_ct
      B heap  line=0x407bac0 instr=0x4515a0 data=0x407bae0 S openssl_rs::runtime::alloc::try_zeroed::<u64>
      B heap  line=0x407bac0 instr=0x4515a6 data=0x407baf0 S openssl_rs::runtime::alloc::try_zeroed::<u64>
      B heap  line=0x407bb00 instr=0x162180 data=0x407bb00 S openssl_rs::bn::arith::mont_mul_fallible
@@ -2590,22 +2712,49 @@ subject .symtab: court/frc4/eadrbuild/candidate/libcrypto.so.3.unstripped
      B heap  line=0x407bb00 instr=0x16219d data=0x407bb0e S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407bb00 instr=0x1621a2 data=0x407bb07 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407bb00 instr=0x1621a2 data=0x407bb0f S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x407bb00 instr=0x16235d data=0x407bb08 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407bb00 instr=0x1623b1 data=0x407bb08 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x407bb00 instr=0x162440 data=0x407bb00 L openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x407bb00 instr=0x162440 data=0x407bb08 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407bb00 instr=0x162463 data=0x407bb00 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407bb00 instr=0x162482 data=0x407bb08 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407bb00 instr=0x162660 data=0x407bb00 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407bb00 instr=0x162672 data=0x407bb08 S openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407bb00 instr=0x162705 data=0x407bb00 L openssl_rs::bn::arith::mont_mul_fallible
      B heap  line=0x407bb00 instr=0x162705 data=0x407bb08 L openssl_rs::bn::arith::mont_mul_fallible
-     B heap  line=0x407bb00 instr=0x31491d data=0x407bb00 L openssl_rs::bn::limbs::normalise_consttime
-     B heap  line=0x407bb00 instr=0x31491d data=0x407bb08 L openssl_rs::bn::limbs::normalise_consttime
-     B heap  line=0x407bb00 instr=0x350ee2 data=0x407bb10 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407bb00 instr=0x350f15 data=0x407bb00 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407bb00 instr=0x350f15 data=0x407bb08 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407bb00 instr=0x350f5f data=0x407bb10 S openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407bb00 instr=0x35100f data=0x407bb00 L openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407bb00 instr=0x35100f data=0x407bb08 L openssl_rs::bn::arith::mod_add_reduced_ct
-     B heap  line=0x407bb00 instr=0x35103d data=0x407bb10 L openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x162720 data=0x407bb00 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x407bb00 instr=0x162720 data=0x407bb08 S openssl_rs::bn::arith::mont_mul_fallible
+     B heap  line=0x407bb00 instr=0x337c0c data=0x407bb08 S BN_mod_mul_montgomery
+     B heap  line=0x407bb00 instr=0x33c7f0 data=0x407bb08 L BN_to_montgomery
+     B heap  line=0x407bb00 instr=0x33c8e3 data=0x407bb08 S BN_to_montgomery
+     B heap  line=0x407bb00 instr=0x350feb data=0x407bb10 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x351028 data=0x407bb00 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x351028 data=0x407bb08 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x351049 data=0x407bb10 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x3510ba data=0x407bb00 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x3510ba data=0x407bb08 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x3510ba data=0x407bb10 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x3510c0 data=0x407bb01 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x3510c0 data=0x407bb09 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x3510c0 data=0x407bb11 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x3510c6 data=0x407bb02 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x3510c6 data=0x407bb0a S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x3510c6 data=0x407bb12 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x3510cc data=0x407bb03 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x3510cc data=0x407bb0b S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x3510cc data=0x407bb13 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x3510d2 data=0x407bb04 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x3510d2 data=0x407bb0c S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x3510d2 data=0x407bb14 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x3510d8 data=0x407bb05 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x3510d8 data=0x407bb0d S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x3510d8 data=0x407bb15 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x3510de data=0x407bb06 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x3510de data=0x407bb0e S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x3510de data=0x407bb16 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x3510e4 data=0x407bb07 S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x3510e4 data=0x407bb0f S openssl_rs::bn::arith::mod_add_reduced_ct
+     B heap  line=0x407bb00 instr=0x3510e4 data=0x407bb17 S openssl_rs::bn::arith::mod_add_reduced_ct
      B heap  line=0x407bb00 instr=0x4515d0 data=0x407bb00 S openssl_rs::runtime::alloc::try_zeroed::<u64>
      B heap  line=0x407bb00 instr=0x4515dc data=0x407bb08 S openssl_rs::runtime::alloc::try_zeroed::<u64>
      B heap  line=0x407bbc0 instr=0x162720 data=0x407bbe0 S openssl_rs::bn::arith::mont_mul_fallible

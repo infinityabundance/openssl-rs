@@ -66,23 +66,27 @@
    "subject": "stripped DSO 2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb (build-id 9ec9249d7f40ba2a7e6491cc8489e16964759aa0)",
    "scope": "Seam axis only. The raw axis cannot run under valgrind (the interposer replaces the allocator), so use-after-free/invalid-write evidence for the Rust interior is NOT_RUN; only the live-block delta and the 12-iteration stress screen exist.",
    "record": "evidence/frc3/alloc-failure/2ec587d7/valgrind; evidence/frc3/ALLOC-FAILURE-2ec587d7.json"
-  }
- ],
- "not_run_for_this_candidate": [
+  },
   {
    "measurement": "machine-code relational timing",
-   "bound_to": ["642d3e74 (stripped DSO, build-id d4d2ffc5)"],
-   "population_record": "evidence/frc3/MACHINE-RELATIONAL-TIMING.md",
-   "status_for_this_candidate": "NOT_RUN",
-   "gate": "BOUNDARY — re-run the fixed-nonce instruction-identity population against the stripped DSO 2ec587d7 (.text 6c827665…, 5,330,318 B)."
+   "status": "RUN",
+   "result": "19 secret pairs (6 limbs, 3 weight, 10 nonce) ndiff=0 and jdiff=0; negative control 0/0; determinism 3/3 0/0. Public one-limb digest control differs at 34 addresses / 7 arcs (+40 Ir); calibration differs at 3,541 addresses / 118 arcs (delta -47,059 Ir, max |delta| 720). Region 40,750 Ir / 3,263 addresses / 80 jump arcs per P-256 run. Compared with 642d3e74: -25 Ir, fully attributed to 628cd343 (stage_limbs->stage_magnitude, adopts_scalar) and the BN_CTX commits (new_ctx); no unexplained function-level residual.",
+   "subject": "stripped DSO 2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb (build-id 9ec9249d7f40ba2a7e6491cc8489e16964759aa0); harness a8ba4e3014679fbf69916cdcbe65c0115663297e6e9be4e7c165b005eedbfd40; digest verified before and after identity and before and after the 22-run matrix; K=5",
+   "controls": "same-key negctl 0/0; three determinism repeats 0/0; must-differ calibration 3,541/118; public one-limb digest 34/7; all 22 runs rc=0",
+   "scope": "Fixed-nonce P-256 signing region only. Per-address instruction and branch-arc equality over the declared class population; not cycle-level, not address-level, not a proof over all inputs.",
+   "record": "evidence/frc3/RELATIONAL-2ec587d7.md; raw callgrind under evidence/frc3/dso/machine-relational-2ec587d7/"
   },
   {
    "measurement": "effective-address trace",
-   "bound_to": ["6054e5a7"],
-   "population_record": "docs/CHECKPOINT.json completed_claims; evidence/frc4/MEASUREMENTS-6054e5a7.json",
-   "status_for_this_candidate": "NOT_RUN",
-   "gate": "BOUNDARY — the address-channel classes were measured for the predecessor's bytes; re-measure on stripped 2ec587d7 before any address-channel claim."
-  },
+   "status": "RUN",
+   "result": "DSO per-address instruction counts: 19 secret pairs 0 differing (33,910 each); one-limb digest 14 (33,880); calibration 3,167 (33,910 vs 60,770). kinv staging offsets (0,8,16,24)/(0,8,16,0)/(0,0,0,0) for 4/3/1 limbs; 64-B footprint one line at base%64=0 and two lines at 48 (both observed); a=40 (the one placement separating c=4) not observed; a=48 does not separate 3 from 4 limbs. 19/20 filtered traces reproduce byte-for-byte; the P-384 arm's non-subject instructions vary (87,396/87,844/87,627) while its DSO instruction count is fixed at 60,770.",
+   "subject": "stripped DSO 2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb (build-id 9ec9249d7f40ba2a7e6491cc8489e16964759aa0); unstripped 4af90245311f...; harness a8ba4e30...; digest verified before and after the matrix",
+   "controls": "negctl identical at every granularity (0/0/0/0); calibration differs (3,106 instr / 86 dso64 / 346 dso8); public one-limb digest differs at 8B but not at 64B; per-site staging counts 5 per sign",
+   "scope": "Valgrind Lackey client addresses on 2ec587d7; not silicon cache state, not the native placement distribution, not load attribution (G5). 'One bit at 64 bytes' is the information in one projection, not a bound under every microarchitectural model.",
+   "record": "evidence/frc3/EFFECTIVE-ADDRESS-2ec587d7.md; logs/traces under evidence/frc3/dso/effective-address/"
+  }
+ ],
+ "not_run_for_this_candidate": [
   {
    "measurement": "consumer closure / L7 replay (curl, OpenSSH, nginx, HAProxy, Redis and the 33-family cohort)",
    "bound_to": ["642d3e74", "6054e5a7 (FRC-5 witness census 94/99)"],
@@ -135,5 +139,5 @@
    "gate": "SEAL — OpenSSH and curl remain not SAFE_COMPATIBLE; no family graduates from this batch."
   }
  ],
- "note": "The build-and-freeze batch establishes artifact identity, split/strip integrity, reproduction and test-seam absence for d6b0c395. The deployment ctgrind populations, the KEYCLASS timing populations, the two-axis allocation-failure differential and the seam-axis valgrind leak probe have since been re-run against these exact bytes and are RUN. Every other safety and cryptographic row remains NOT_RUN for this artifact and must be re-earned, not inherited. KEYCLASS reports no key-class difference detected by the pre-stated rule on the fixed-nonce path; that is not a constant-time proof. The allocation-failure differential covers four legacy ECDSA entries on P-256 only; the EVP provider deterministic entry also changed by item 7.7 was not swept, and the raw axis has no valgrind verdict."
+ "note": "The build-and-freeze batch establishes artifact identity, split/strip integrity, reproduction and test-seam absence for d6b0c395. The deployment ctgrind populations, the KEYCLASS timing populations, the two-axis allocation-failure differential, the seam-axis valgrind leak probe, the machine-code relational timing and the effective-address trace have since been re-run against these exact bytes and are RUN. Every other safety and cryptographic row remains NOT_RUN for this artifact and must be re-earned, not inherited. KEYCLASS reports no key-class difference detected by the pre-stated rule on the fixed-nonce path; that is not a constant-time proof. The allocation-failure differential covers four legacy ECDSA entries on P-256 only; the EVP provider deterministic entry also changed by item 7.7 was not swept, and the raw axis has no valgrind verdict."
 }

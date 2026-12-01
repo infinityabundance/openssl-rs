@@ -25,6 +25,6 @@ digest_0 vs digest_3           8      6      4       0     21     28
 digest_1 vs digest_2           0      0      0       0      0      0
 digest_1 vs digest_3           8      6      4       0     21     28
 digest_2 vs digest_3           8      6      4       0     21     28
-calib_0 vs calib_1          3106     86     95       1    333    382
+calib_0 vs calib_1          3106     86     98       1    346    397
 negctl_0 vs negctl_1           0      0      0       0      0      0
 nonce_2 vs digest_0            0     12     12       2     52     60

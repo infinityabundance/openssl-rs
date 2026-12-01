@@ -1,0 +1,93 @@
+# Attribution supplement — machine-relational comparison
+
+unstripped companion: `court/frc4/eadrbuild/candidate/libcrypto.so.3.unstripped` (same build-id; symbols+debug only)
+
+## Addresses that differ (digest public control)
+
+| address | Δ (one pair) | pairs differing | innermost inline frame → outermost |
+|---|---:|---|---|
+| 0x163e70 | -15 | digest_c0/digest_c3, digest_c1/digest_c3, digest_c2/digest_c3 | <u64 as core::cmp::PartialEq>::eq at /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/cmp.rs:1878 …4 inlined frames…  → openssl_rs::bn::bignum::from_bytes at /build/src/src/bn/bignum.rs:1423 |
+| 0x163e76 | -15 | digest_c0/digest_c3, digest_c1/digest_c3, digest_c2/digest_c3 | <u64 as core::cmp::PartialEq>::eq at /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/cmp.rs:1878 …4 inlined frames…  → openssl_rs::bn::bignum::from_bytes at /build/src/src/bn/bignum.rs:1423 |
+| 0x163e78 | -15 | digest_c0/digest_c3, digest_c1/digest_c3, digest_c2/digest_c3 | <[u64]>::last at /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/mod.rs:282 …2 inlined frames…  → openssl_rs::bn::bignum::from_bytes at /build/src/src/bn/bignum.rs:1423 |
+| 0x163e7b | -15 | digest_c0/digest_c3, digest_c1/digest_c3, digest_c2/digest_c3 | <[u64]>::last at /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/mod.rs:282 …2 inlined frames…  → openssl_rs::bn::bignum::from_bytes at /build/src/src/bn/bignum.rs:1423 |
+| 0x312a75 | +5 | digest_c0/digest_c3, digest_c1/digest_c3, digest_c2/digest_c3 | <usize as core::cmp::PartialOrd>::lt at /build/src/src/bn/limbs.rs:? …4 inlined frames…  → openssl_rs::bn::limbs::divide_fallible at /build/src/src/bn/limbs.rs:884 |
+| 0x312a80 | +5 | digest_c0/digest_c3, digest_c1/digest_c3, digest_c2/digest_c3 | <usize as core::cmp::PartialOrd>::lt at /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/cmp.rs:1916 …4 inlined frames…  → openssl_rs::bn::limbs::divide_fallible at /build/src/src/bn/limbs.rs:884 |
+| 0x312a84 | +5 | digest_c0/digest_c3, digest_c1/digest_c3, digest_c2/digest_c3 | <core::ops::range::Range<usize> as core::iter::range::RangeIteratorImpl>::spec_next_back at /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/iter/range.rs:942 …3 inlined frames…  → openssl_rs::bn::limbs::divide_fallible at /build/src/src/bn/limbs.rs:884 |
+| 0x312a86 | +5 | digest_c0/digest_c3, digest_c1/digest_c3, digest_c2/digest_c3 | <u64 as core::cmp::Ord>::cmp at /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/cmp.rs:2011 …1 inlined frames…  → openssl_rs::bn::limbs::divide_fallible at /build/src/src/bn/limbs.rs:884 |
+| 0x312a8a | +5 | digest_c0/digest_c3, digest_c1/digest_c3, digest_c2/digest_c3 | openssl_rs::bn::limbs::cmp at /build/src/src/bn/limbs.rs:382 → openssl_rs::bn::limbs::divide_fallible at /build/src/src/bn/limbs.rs:884 |
+| 0x312a8e | +5 | digest_c0/digest_c3, digest_c1/digest_c3, digest_c2/digest_c3 | openssl_rs::bn::limbs::cmp at /build/src/src/bn/limbs.rs:382 → openssl_rs::bn::limbs::divide_fallible at /build/src/src/bn/limbs.rs:884 |
+| 0x41ea20 | +15 | digest_c0/digest_c3, digest_c1/digest_c3, digest_c2/digest_c3 | core::ptr::write_volatile::<u64> at /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:2234 …8 inlined frames…  → openssl_rs::ec::ecdsa_ossl::sign_sig_err at /build/src/src/ec/ecdsa_ossl.rs:1370 |
+| 0x41ea28 | +15 | digest_c0/digest_c3, digest_c1/digest_c3, digest_c2/digest_c3 | <core::ops::range::Range<usize> as core::iter::range::RangeIteratorImpl>::spec_next at /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/iter/range.rs:900 …9 inlined frames…  → openssl_rs::ec::ecdsa_ossl::sign_sig_err at /build/src/src/ec/ecdsa_ossl.rs:1370 |
+| 0x41ea2b | +15 | digest_c0/digest_c3, digest_c1/digest_c3, digest_c2/digest_c3 | <core::ops::range::Range<usize> as core::iter::range::RangeIteratorImpl>::spec_next at /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/iter/range.rs:900 …9 inlined frames…  → openssl_rs::ec::ecdsa_ossl::sign_sig_err at /build/src/src/ec/ecdsa_ossl.rs:1370 |
+| 0x41ea2e | +15 | digest_c0/digest_c3, digest_c1/digest_c3, digest_c2/digest_c3 | <core::ops::range::Range<usize> as core::iter::range::RangeIteratorImpl>::spec_next at /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/iter/range.rs:900 …9 inlined frames…  → openssl_rs::ec::ecdsa_ossl::sign_sig_err at /build/src/src/ec/ecdsa_ossl.rs:1370 |
+
+
+## Key signing-path symbols (address, size from the next symbol)
+
+| symbol | start | next symbol start | span bytes |
+|---|---:|---:|---:|
+| _RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn6bignum10from_bytes | 0x163c50 | 0x163fd4 | 900 |
+| _RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5limbs15divide_fallible.llvm.15107349043919612576 | 0x312a00 | 0x313710 | 3344 |
+| _RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar22from_canonical_reduced.llvm.4742558309013170001 | 0x3d04f0 | 0x3d08e0 | 1008 |
+| _RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into | 0x3d6b40 | 0x3d6f80 | 1088 |
+| _RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base12sign_adopted | 0x3f9be0 | 0x3fa9b0 | 3536 |
+| _RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base13import_scalar | 0x3faa70 | 0x3fac20 | 432 |
+| _RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base15try_sign_scalar | 0x3fad10 | 0x3fb960 | 3152 |
+| _RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base21try_sign_scalar_typed | 0x3fd6d0 | 0x3fdf40 | 2160 |
+| _RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base34try_sign_scalar_with_typed_inverse | 0x3feaa0 | 0x3ff4a0 | 2560 |
+| _RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec10ecdsa_ossl12sign_sig_err | 0x41e920 | 0x41eb50 | 560 |
+| _RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec10ecdsa_ossl13sign_sig_impl | 0x41eb50 | 0x41f3b0 | 2144 |
+| _RNvMs3_NtNtCsgxBkk5gSRhY_4core3ffi5c_strNtB5_4CStr19from_bytes_with_nul | 0x64a2e0 | 0x64a400 | 288 |
+| _RNvMs3_NtNtCsgxBkk5gSRhY_4core3ffi5c_strNtB5_4CStr20from_bytes_until_nul | 0x64a400 | 0x64a4f0 | 240 |
+
+
+## Identical-code folding / symbol aliases (shared addresses)
+
+941 addresses carry more than one symbol name.
+
+| address | symbols sharing it |
+|---|---|
+| 0x0 | OPENSSL_3.0.0<br>OPENSSL_3.0.3<br>OPENSSL_3.0.8<br>OPENSSL_3.0.9<br>OPENSSL_3.1.0<br>OPENSSL_3.2.0<br>… 5 more |
+| 0x162c00 | BN_CTX_new<br>BN_CTX_secure_new |
+| 0x162cf0 | BN_CTX_new_ex<br>BN_CTX_secure_new_ex |
+| 0x1632c0 | _RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecINtNtB7_3vec3VecjEE8grow_oneCs1uDuBDmqPpp_10openssl_rs<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecNtNtNtCs1uDuBDmqPpp_10openssl_rs7runtime3err7SlotStrE8grow_oneBR_<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecNtNtNtCs1uDuBDmqPpp_10openssl_rs7runtime3obj7NameRecE8grow_oneBR_<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecNtNtNtCs1uDuBDmqPpp_10openssl_rs7runtime3obj9NameFuncsE8grow_oneBR_ |
+| 0x163330 | _RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecINtNtB7_5boxed3BoxNtNtNtCs1uDuBDmqPpp_10openssl_rs3rsa4ossl11ExtKdkEntryEE8grow_oneB19_<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecNtNtNtCs1uDuBDmqPpp_10openssl_rs3ssl8ssl_sess10SessionRefE8grow_oneBR_<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecONtNtCsgxBkk5gSRhY_4core3ffi6c_voidE8grow_oneCs1uDuBDmqPpp_10openssl_rs<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecONtNtNtCs1uDuBDmqPpp_10openssl_rs2bn6bignum6BigNumE8grow_oneBS_<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecONtNtNtCs1uDuBDmqPpp_10openssl_rs6params5build11ParamBldDefE8grow_oneBS_<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecOaE8grow_oneCs1uDuBDmqPpp_10openssl_rs<br>… 5 more |
+| 0x1634f0 | _RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecNtNtNtCs1uDuBDmqPpp_10openssl_rs4apps3crl5PrintE8grow_oneBR_<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecNtNtNtCs1uDuBDmqPpp_10openssl_rs4apps4x5095PrintE8grow_oneBR_ |
+| 0x163560 | _RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecNtNtNtCs1uDuBDmqPpp_10openssl_rs7runtime3obj11AddedObjectE8grow_oneBR_<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecNtNtNtNtCs1uDuBDmqPpp_10openssl_rs3ssl6statem15extensions_cust15CustomExtMethodE8grow_oneBT_ |
+| 0x1635d0 | _RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecNtNtNtCs1uDuBDmqPpp_10openssl_rs7runtime3obj12DeferredFreeE8grow_oneBR_<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecNtNtNtCs1uDuBDmqPpp_10openssl_rs7runtime9owned_buf8OwnedBufE8grow_oneBR_ |
+| 0x163720 | _RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecTONtNtNtCs1uDuBDmqPpp_10openssl_rs4x5096x_x5094X509jEE8grow_oneBT_<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecTjONtNtCsgxBkk5gSRhY_4core3ffi6c_voidEE8grow_oneCs1uDuBDmqPpp_10openssl_rs<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecTyONtNtCsgxBkk5gSRhY_4core3ffi6c_voidEE8grow_oneCs1uDuBDmqPpp_10openssl_rs<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecTyjEE8grow_oneCs1uDuBDmqPpp_10openssl_rs |
+| 0x163790 | _RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVeclE8grow_oneCs1uDuBDmqPpp_10openssl_rs<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecmE8grow_oneCs1uDuBDmqPpp_10openssl_rs |
+| 0x168ed0 | _RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecINtNtB7_3vec3VechEE8grow_oneCs9k3SxhrAWiO_3std<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecINtNtNtCsepY7R6AGWjB_5gimli4read4unit14AttributeValueINtNtBQ_12endian_slice11EndianSliceNtNtBS_9endianity12LittleEndianEjEE8grow_oneCs9k3SxhrAWiO_3std<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecNtNtB7_6string6StringE8grow_oneCs9k3SxhrAWiO_3std<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecNtNtCslgomAybRUiZ_9addr2line4line7LineRowE8grow_oneCs9k3SxhrAWiO_3std<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecNtNtCslgomAybRUiZ_9addr2line8function15FunctionAddressE8grow_oneCs9k3SxhrAWiO_3std<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecNtNtNtCs9k3SxhrAWiO_3std3ffi6os_str8OsStringE8grow_oneBR_ |
+| 0x168f40 | _RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecINtNtB7_5boxed3BoxDINtNtNtCsgxBkk5gSRhY_4core3ops8function5FnMutuEp6OutputINtNtB1b_6result6ResultuNtNtNtB1b_2io5error5ErrorENtNtB1b_6marker4SendNtB2N_4SyncEL_EE8grow_oneCs9k3SxhrAWiO_3std<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecNtNtNtNtNtCs9k3SxhrAWiO_3std12backtrace_rs9symbolize5gimli4mmap4MmapE8grow_oneBV_<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecTNtNtCsepY7R6AGWjB_5gimli6common15DebugInfoOffsetNtBO_18DebugArangesOffsetEE8grow_oneCs9k3SxhrAWiO_3std |
+| 0x169090 | _RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecINtNtCslgomAybRUiZ_9addr2line8function12LazyFunctionINtNtNtCsepY7R6AGWjB_5gimli4read12endian_slice11EndianSliceNtNtB1I_9endianity12LittleEndianEEE8grow_oneCs9k3SxhrAWiO_3std<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecNtNtCs9k3SxhrAWiO_3std9backtrace15BacktraceSymbolE8grow_oneBP_ |
+| 0x169100 | _RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecINtNtCslgomAybRUiZ_9addr2line8function15InlinedFunctionINtNtNtCsepY7R6AGWjB_5gimli4read12endian_slice11EndianSliceNtNtB1L_9endianity12LittleEndianEEE8grow_oneCs9k3SxhrAWiO_3std<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecNtNtNtNtNtCs9k3SxhrAWiO_3std12backtrace_rs9symbolize5gimli19parse_running_mmaps9MapsEntryE8grow_oneBV_<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecTNtNtNtCs9k3SxhrAWiO_3std3ffi6os_str8OsStringBM_EE8grow_oneBS_ |
+| 0x1691e0 | _RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecNtNtCs9k3SxhrAWiO_3std9backtrace14BacktraceFrameE8grow_oneBP_<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecNtNtNtNtCs9k3SxhrAWiO_3std12backtrace_rs9symbolize5gimli7LibraryE8grow_oneBT_ |
+| 0x169250 | _RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecNtNtCslgomAybRUiZ_9addr2line4line12LineSequenceE8grow_oneCs9k3SxhrAWiO_3std<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecNtNtCslgomAybRUiZ_9addr2line4unit9UnitRangeE8grow_oneCs9k3SxhrAWiO_3std<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecNtNtCslgomAybRUiZ_9addr2line8function22InlinedFunctionAddressE8grow_oneCs9k3SxhrAWiO_3std |
+| 0x169330 | _RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecPaE8grow_oneCs9k3SxhrAWiO_3std<br>_RNvMs4_NtCs6i54tJFfzR_5alloc7raw_vecINtB5_6RawVecRINtNtCslgomAybRUiZ_9addr2line8function15InlinedFunctionINtNtNtCsepY7R6AGWjB_5gimli4read12endian_slice11EndianSliceNtNtB1M_9endianity12LittleEndianEEE8grow_oneCs9k3SxhrAWiO_3std |
+| 0x16b320 | _RNvXs0_NtNtNtNtCseo7sFwwH0bC_17compiler_builtins4math9libm_math7support10int_traitsjNtB5_3Int12unsigned_abs<br>_RNvXs0_NtNtNtNtCseo7sFwwH0bC_17compiler_builtins4math9libm_math7support10int_traitsjNtB5_3Int3abs<br>_RNvXsg_NtNtNtNtCseo7sFwwH0bC_17compiler_builtins4math9libm_math7support10int_traitsyNtB5_3Int12unsigned_abs<br>_RNvXsg_NtNtNtNtCseo7sFwwH0bC_17compiler_builtins4math9libm_math7support10int_traitsyNtB5_3Int3abs |
+| 0x16b330 | _RNvXs4_NtNtNtNtCseo7sFwwH0bC_17compiler_builtins4math9libm_math7support10int_traitshNtB5_3Int12unsigned_abs<br>_RNvXs4_NtNtNtNtCseo7sFwwH0bC_17compiler_builtins4math9libm_math7support10int_traitshNtB5_3Int3abs |
+| 0x16b340 | _RNvXs8_NtNtNtNtCseo7sFwwH0bC_17compiler_builtins4math9libm_math7support10int_traitstNtB5_3Int12unsigned_abs<br>_RNvXs8_NtNtNtNtCseo7sFwwH0bC_17compiler_builtins4math9libm_math7support10int_traitstNtB5_3Int3abs |
+| 0x16b350 | _RNvXsc_NtNtNtNtCseo7sFwwH0bC_17compiler_builtins4math9libm_math7support10int_traitsmNtB5_3Int12unsigned_abs<br>_RNvXsc_NtNtNtNtCseo7sFwwH0bC_17compiler_builtins4math9libm_math7support10int_traitsmNtB5_3Int3abs |
+| 0x16b360 | _RNvXsk_NtNtNtNtCseo7sFwwH0bC_17compiler_builtins4math9libm_math7support10int_traitsoNtB5_3Int12unsigned_abs<br>_RNvXsk_NtNtNtNtCseo7sFwwH0bC_17compiler_builtins4math9libm_math7support10int_traitsoNtB5_3Int3abs |
+| 0x16b380 | _RNvXs6_NtNtNtNtCseo7sFwwH0bC_17compiler_builtins4math9libm_math7support3bigNtB5_4u256NtNtCsgxBkk5gSRhY_4core3fmt5Debug3fmt<br>_RNvXs7_NtNtNtNtCseo7sFwwH0bC_17compiler_builtins4math9libm_math7support3bigNtB5_4i256NtNtCsgxBkk5gSRhY_4core3fmt5Debug3fmt<br>_RNvXs8_NtNtNtNtCseo7sFwwH0bC_17compiler_builtins4math9libm_math7support3bigNtB5_4u256NtNtCsgxBkk5gSRhY_4core3fmt8LowerHex3fmt<br>_RNvXs9_NtNtNtNtCseo7sFwwH0bC_17compiler_builtins4math9libm_math7support3bigNtB5_4i256NtNtCsgxBkk5gSRhY_4core3fmt8LowerHex3fmt |
+| 0x16e100 | ECDSA_SIG_get0<br>X509_SIG_get0<br>X509_SIG_getm |
+| 0x16e120 | ECDSA_SIG_get0_r<br>TS_ACCURACY_get_seconds<br>TS_RESP_get_status_info<br>TS_STATUS_INFO_get0_status<br>X509_VERIFY_PARAM_get0_name |
+| 0x16e130 | ECDSA_SIG_get0_s<br>TS_ACCURACY_get_millis<br>TS_RESP_get_token<br>TS_STATUS_INFO_get0_text<br>TS_TST_INFO_get_policy_id<br>X509_VERIFY_PARAM_get_time |
+| 0x16ff00 | EVP_des_ede<br>EVP_des_ede_ecb |
+| 0x16ff10 | EVP_des_ede3<br>EVP_des_ede3_ecb |
+| 0x170e90 | OSSL_ISSUER_SERIAL_get0_issuerUID<br>TS_TST_INFO_get_time |
+| 0x1714a0 | OSSL_trace_set_channel<br>OSSL_trace_set_prefix<br>OSSL_trace_set_suffix |
+| 0x172160 | TS_ACCURACY_get_micros<br>TS_RESP_get_tst_info<br>TS_STATUS_INFO_get0_failure_info<br>TS_TST_INFO_get_msg_imprint<br>X509_TRUST_get0_name |
+| 0x172960 | TS_TST_INFO_get_exts<br>X509_VERIFY_PARAM_get0_peername |
+| 0x172990 | TS_TST_INFO_get_serial<br>X509_VERIFY_PARAM_get_flags |
+| 0x1729b0 | TS_TST_INFO_get_version<br>X509_ACERT_get_version |
+| 0x177090 | _RINvMNtNtNtCs9k3SxhrAWiO_3std4sync6poison7condvarNtB3_7Condvar4waitbECs1uDuBDmqPpp_10openssl_rs<br>_RINvMNtNtNtCs9k3SxhrAWiO_3std4sync6poison7condvarNtB3_7Condvar4waituECs1uDuBDmqPpp_10openssl_rs |
+| 0x1773e0 | _RINvNtCsgxBkk5gSRhY_4core3ptr9drop_glueINtNtNtNtCs9k3SxhrAWiO_3std4sync6poison5mutex10MutexGuardNtNtNtCs1uDuBDmqPpp_10openssl_rs3rsa4ossl11ExtKdkStoreEEB1C_.llvm.1100932384457555024<br>_RINvNtCsgxBkk5gSRhY_4core3ptr9drop_glueINtNtNtNtCs9k3SxhrAWiO_3std4sync6poison5mutex10MutexGuardNtNtNtCs1uDuBDmqPpp_10openssl_rs7runtime6thread9LockStateEEB1C_.llvm.1100932384457555024<br>_RINvNtCsgxBkk5gSRhY_4core3ptr9drop_glueINtNtNtNtCs9k3SxhrAWiO_3std4sync6poison5mutex10MutexGuardbEECs1uDuBDmqPpp_10openssl_rs.llvm.1100932384457555024<br>_RINvNtCsgxBkk5gSRhY_4core3ptr9drop_glueINtNtNtNtCs9k3SxhrAWiO_3std4sync6poison5mutex10MutexGuarduEECs1uDuBDmqPpp_10openssl_rs.llvm.1100932384457555024 |
+| 0x177b70 | _RNvMs5_NtNtNtCs9k3SxhrAWiO_3std4sync6poison5mutexINtB5_5MutexANtNtNtCs1uDuBDmqPpp_10openssl_rs4rand4unix12RandomDevicej4_E4lockB14_<br>_RNvMs5_NtNtNtCs9k3SxhrAWiO_3std4sync6poison5mutexINtB5_5MutexINtNtCs6i54tJFfzR_5alloc3vec3VecNtNtNtCs1uDuBDmqPpp_10openssl_rs7runtime3obj9SigTripleEE4lockB1z_<br>_RNvMs5_NtNtNtCs9k3SxhrAWiO_3std4sync6poison5mutexINtB5_5MutexINtNtCs6i54tJFfzR_5alloc3vec3VecjEE4lockCs1uDuBDmqPpp_10openssl_rs<br>_RNvMs5_NtNtNtCs9k3SxhrAWiO_3std4sync6poison5mutexINtB5_5MutexINtNtCsgxBkk5gSRhY_4core6option6OptionNtNtNtCs1uDuBDmqPpp_10openssl_rs7runtime6secure4HeapEE4lockB1F_<br>_RNvMs5_NtNtNtCs9k3SxhrAWiO_3std4sync6poison5mutexINtB5_5MutexNtNtNtCs1uDuBDmqPpp_10openssl_rs3evp9pkey_asn110AppMethodsE4lockB13_<br>_RNvMs5_NtNtNtCs9k3SxhrAWiO_3std4sync6poison5mutexINtB5_5MutexNtNtNtCs1uDuBDmqPpp_10openssl_rs7runtime3obj5ObjDbE4lockB13_<br>… 3 more |
+| 0x177be0 | _RNvMs5_NtNtNtCs9k3SxhrAWiO_3std4sync6poison5mutexINtB5_5MutexbE4lockCs1uDuBDmqPpp_10openssl_rs<br>_RNvMs5_NtNtNtCs9k3SxhrAWiO_3std4sync6poison5mutexINtB5_5MutexuE4lockCs1uDuBDmqPpp_10openssl_rs |
+| 0x18ec90 | _RNvNtNtCs1uDuBDmqPpp_10openssl_rs8provider3kdf11kbkdf_reset.llvm.1100932384457555024<br>_RNvXs9_NtNtCs1uDuBDmqPpp_10openssl_rs8provider3kdfNtB5_5KbkdfNtB5_10KdfDestroy12destroy_body |
+| 0x18fa20 | _RNvNtNtCs1uDuBDmqPpp_10openssl_rs8provider3kdf11sskdf_reset.llvm.1100932384457555024<br>_RNvXs2_NtNtCs1uDuBDmqPpp_10openssl_rs8provider3kdfNtB5_8KdfSskdfNtB5_10KdfDestroy12destroy_body |
+
+… 901 more shared addresses
+
+

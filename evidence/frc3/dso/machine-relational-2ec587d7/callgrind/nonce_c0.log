@@ -1,0 +1,13 @@
+==261== Callgrind, a call-graph generating cache profiler
+==261== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==261== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==261== Command: /work/court/frc4/mrt/mrt_sign bench nonce 0 5
+==261== 
+==261== For interactive control, run 'callgrind_control -h'.
+mrt.validate.exp=nonce class=0 curve=P-256 ok=1
+mrt.bench.exp=nonce class=0 curve=P-256 k=5 failures=0
+==261== 
+==261== Events    : Ir
+==261== Collected : 40750
+==261== 
+==261== I   refs:      40,750
