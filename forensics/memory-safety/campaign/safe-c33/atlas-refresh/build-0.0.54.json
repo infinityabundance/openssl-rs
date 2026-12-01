@@ -95,5 +95,12 @@
   "The measured candidate is a build/identity result, not a safety or cryptographic result.",
   "The install-tree hashes are the 4d93c937 build and are not the canonical candidate 2ec587d7.",
   "No release commit, tag or upload is claimed for 0.0.54."
- ]
+ ],
+ "build_input_identity": {
+  "manifest": "atlas-refresh/build-inputs-0.0.54-release.json",
+  "root": "dce7036fb39507916e1bbafcc8577db26d5ca6ffcb2030299634ab5075c0ba35",
+  "input_count": 923,
+  "profile": "release",
+  "note": "Derived by forensics/tools/build_identity.py from cargo's dep-info and the build script's rerun-if-changed declarations for this release.  The root is a content identity over every input the build declared; a source change moves it.  It is a pre-filter in front of the reproducible DSO digest, not a substitute.  This is the release manifest committed with the installable candidate: 923 source inputs, 971 across three families, manifest root 2024983a."
+ }
 }

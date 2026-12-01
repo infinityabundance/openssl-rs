@@ -3117,7 +3117,7 @@
   },
   {
    "path": "evidence/frc3/dso/RETENTION.md",
-   "sha256": "4b8e2d325728e44273b8394db9097817256154700bdf632e053bc81e947c49b5"
+   "sha256": "b95c6030fd3ec9c8009a20e5f3ebc2465fd4ac29ba32d8923e60000d17caf651"
   },
   {
    "path": "evidence/frc3/dso/SUBJECTS.sha256",
@@ -7229,11 +7229,11 @@
   },
   {
    "path": "evidence/frc4/CANDIDATE-2ec587d7.json",
-   "sha256": "7898b68157296d792859c53cdeeebcb8a6ed8cd371ee704f87de441c469c3718"
+   "sha256": "a49cb3640fb69d6095ddc9458e64c6406712bb8ae97324a96d702eec29057d68"
   },
   {
    "path": "evidence/frc4/CANDIDATE-2ec587d7.md",
-   "sha256": "d8bdd5f7fe6533a9121ea594fcdaa1c7bd2ba73b1ffc13f0a7195da17a020347"
+   "sha256": "9fb6b4af594d6da949392a8fa20442b28a76d26af0baa5579959b68912ebf6c2"
   },
   {
    "path": "evidence/frc4/CANDIDATE-44ed26db.json",
@@ -7324,8 +7324,12 @@
    "sha256": "4fa054a06e065bba066eb6560fd22da5c3948a0bbb55cc34a0ff2e75d7ed4e39"
   },
   {
+   "path": "evidence/frc4/REPRODUCTION-2ec587d7-libssl.json",
+   "sha256": "63b7af717f11121630ec9113075155b5a5e72c2188d48b3c33b33226b789e192"
+  },
+  {
    "path": "evidence/frc4/REPRODUCTION-2ec587d7.json",
-   "sha256": "d67e78c2a7b448511d30cdd08d24f1e014d92ade06d27c364c74dcf4fa02178e"
+   "sha256": "59a8261b200ebe528133cc080da613afffc5983ee5147a46e4bcac1629efa0ba"
   },
   {
    "path": "evidence/frc4/REPRODUCTION-6054e5a7.json",
@@ -7384,12 +7388,92 @@
    "sha256": "b81c5121800b0ff8e2edc5e1dc0186ed2645703a498ea022b94ee1db2b591061"
   },
   {
+   "path": "evidence/frc4/frc4pair/curl_build.log",
+   "sha256": "a3571d35983e01f521f0e67ab755bcc89cc082589fe4d15b469d2fde1bf9e509"
+  },
+  {
+   "path": "evidence/frc4/frc4pair/curl_live_tls.log",
+   "sha256": "9efd8b5514e9d810f5c5d80dead53e0e1a958b16c0cc65d5a0919500c9373bbc"
+  },
+  {
+   "path": "evidence/frc4/frc4pair/exec_witness.txt",
+   "sha256": "02379bdbe10e97b1968c1b6d5fa6e014b282821031a4c78fd31a0ee4276c82e6"
+  },
+  {
+   "path": "evidence/frc4/l7-2ec587d7/NEWPREFIX-RERUN.json",
+   "sha256": "faca63e926754f3d00fe9a1a71aace3b92833c0c91542f62edeef79ddaf0311e"
+  },
+  {
+   "path": "evidence/frc4/l7-2ec587d7/RECEIPT.json",
+   "sha256": "ad9e1e8863d37bad8f31488c9add7759ceae517797e3cbd1bf429798b038b603"
+  },
+  {
+   "path": "evidence/frc4/l7-2ec587d7/curl_build_2ec587d7.log",
+   "sha256": "42852788585445a5899c7b466522ef5a2b7b66b758729e3d18dcb8ad9a80126a"
+  },
+  {
+   "path": "evidence/frc4/l7-2ec587d7/curl_build_newprefix.log",
+   "sha256": "cbf771fb5f478cedbd58069ebe21dfffc09f180d51ec9b9fccf889c4f600f467"
+  },
+  {
+   "path": "evidence/frc4/l7-2ec587d7/curl_live_newprefix.log",
+   "sha256": "520a9f5b4cc502d2c8850af2a7bac085670fd2947683969aa0df967ed0887c9b"
+  },
+  {
+   "path": "evidence/frc4/l7-2ec587d7/curl_live_tls_2ec587d7.log",
+   "sha256": "04c13948e048ea054d08b72b4ab42b47401108bb0217852c985ca0e72eede5ef"
+  },
+  {
+   "path": "evidence/frc4/l7-2ec587d7/j4/nproc",
+   "sha256": "5bd99010d558fa8bc3f8b5fd355d0130fdfbb9dfdf70ddeb89b53e9d8da1ade2"
+  },
+  {
+   "path": "evidence/frc4/l7-2ec587d7/libssl_relink_2ec587d7.log",
+   "sha256": "da5003586873c6dcc71807d5d289f350ea2df5827c71cca93c8d41c955a5c63a"
+  },
+  {
+   "path": "evidence/frc4/l7-2ec587d7/openssh_build_newprefix.log",
+   "sha256": "2463ab6c103f8bdd424cc91e2a36cd723651b8d195006018e47ea138363193bd"
+  },
+  {
+   "path": "evidence/frc4/l7-2ec587d7/openssh_probe_2ec587d7.log",
+   "sha256": "888115ee7fd8f7ef019ef1a3c37f61dc69b34c7b3d74c261088433a9149dd402"
+  },
+  {
+   "path": "evidence/frc4/l7-2ec587d7/openssh_probe_2ec587d7.rerun.log",
+   "sha256": "090f73760e64187d71fd7e1c997fd12883f7b0062e4e39f9d372f80904bdd7e4"
+  },
+  {
+   "path": "evidence/frc4/l7-2ec587d7/openssh_probe_newprefix.log",
+   "sha256": "1cb088733c619fc7baf9dcfb3e08b3bd992ee113eb061810ea20d070a8a0b2e9"
+  },
+  {
+   "path": "evidence/frc4/l7-2ec587d7/openssh_regress_2ec587d7.log",
+   "sha256": "c362d7192c889e83567b832e2c798bff46517b4bf9a54449d9e20ee6d021b58f"
+  },
+  {
+   "path": "evidence/frc4/l7-2ec587d7/openssh_regress_2ec587d7.rerun.log",
+   "sha256": "c362d7192c889e83567b832e2c798bff46517b4bf9a54449d9e20ee6d021b58f"
+  },
+  {
+   "path": "evidence/frc4/l7-2ec587d7/openssh_regress_newprefix.log",
+   "sha256": "daeaee0bdaeeea36116f78db8dc4abde211edd86b74118118c6a65246589bb67"
+  },
+  {
+   "path": "evidence/frc4/l7-2ec587d7/openssh_unit_build_2ec587d7.log",
+   "sha256": "0ec90ca1db200884e0241212fd58aec2db8a3c778bc52021d83cc0b4625f174e"
+  },
+  {
+   "path": "evidence/frc4/l7-2ec587d7/relink_libssl.sh",
+   "sha256": "d99a6d46182bce0065faaecc54bf9aa6c55c13783b6e0f39f7d5ada4bce60f8a"
+  },
+  {
    "path": "evidence/frc4/resolve_extent.py",
    "sha256": "37bc63ac8ebdabd9c3f9ba3b18a6f8c348cbd206dc0b1cccc357876c705da6c3"
   },
   {
    "path": "evidence/frc4/split_strip.py",
-   "sha256": "f9a381fa2d48bc6cb08a7118bc3d45a5362a9ae98d16d680c60b3d69f61aed58"
+   "sha256": "e9443c872c0f290b3d5c56205468e1141a196c06709bf578673e64ebfaded6d9"
   },
   {
    "path": "evidence/frc5/CALL-SITES.json",
@@ -7424,6 +7508,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 1852,
- "root": "d5dba479f6a5f321b2b6614213a32dc2948641d064231ec1f9d6d4d7e254d23d"
+ "file_count": 1873,
+ "root": "f06678e844f7c3dd153727b6ee7cdeaf0079b3f208c2821999449147f63d78fe"
 }
