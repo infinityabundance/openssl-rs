@@ -1,0 +1,4 @@
+#!/bin/sh
+# Bound make's -j to 4 inside the court (AGENTS.md §6.1). Shadowing nproc keeps
+# the pinned downstream recipe unmodified.
+echo 4

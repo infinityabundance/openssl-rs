@@ -1,0 +1,18 @@
+### sshbuf: PASS
+### sshkey: PASS
+### kex: PASS
+### hostkeys: PASS
+### crypto: PASS
+### sshsig: PASS
+### authopt: PASS
+### bitmap: PASS
+### conversion: PASS
+### match: PASS
+### misc: PASS
+### servconf: PASS
+### utf8: FAIL (rc=134)
+               loc = (nil)
+              NULL = (nil)
+      timeout: the monitored command dumped core
+      Aborted
+=== regress unit summary: 12 pass, 1 fail (timeout 180s each) ===

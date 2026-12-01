@@ -1,0 +1,34 @@
+== verify frozen libcrypto and archive ==
+/work/court/frc4/u1d6b0/install/lib/libcrypto.so.3: OK
+/work/court/frc4/u1d6b0-target/release/libopenssl_rs.a: OK
+== scaffold object ==
+warning: function `openssl_rs_scaffolded` is never used
+  --> libssl.shell.rs:35:4
+   |
+35 | fn openssl_rs_scaffolded(name: &'static [u8]) -> ! {
+   |    ^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `write` is never used
+  --> libssl.shell.rs:23:8
+   |
+23 |     fn write(fd: c_int, buf: *const c_void, n: usize) -> isize;
+   |        ^^^^^
+
+warning: 2 warnings emitted
+
+== link libssl.so.3 (whole-archive, version map local:*) ==
+== identity ==
+1b0b05c9608ee75b57ea2ba932ef066a88968e1f1fd36f71ab925f46211aebf3  /work/court/frc4/u1d6b0/install/lib/libssl.so.3
+9d99245edb5d200b3e9224b4dc03a04e677bc673
+== DT_NEEDED ==
+ 0x0000000000000001 (NEEDED)             Shared library: [libcrypto.so.3]
+ 0x0000000000000001 (NEEDED)             Shared library: [libgcc_s.so.1]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [ld-linux-x86-64.so.2]
+== exported SSL_ count ==
+557
+== undefined EVP_ count ==
+0
+RELINK_OK
