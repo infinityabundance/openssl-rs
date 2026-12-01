@@ -856,11 +856,32 @@ reading governs.
 
 ### 25.1 What counts as a context incident
 
+Measurable, not subjective. An incident is any of:
+
 * a `spawn_agent` call that fails with a context-length error, for any brief
   size, on a new **or** resumed session;
-* a thread whose accumulated history is within one heavy batch of the model's
-  limit, measured before the batch rather than discovered during it;
-* any single tool result large enough to require a second read to interpret.
+* a single tool result above **200 KB of text or 50,000 estimated tokens**;
+  such a result must have been written to the repository and cited instead of
+  returned in full — a second read is a symptom, not a threshold;
+* a thread whose accumulated history is above **75% of the model's stated
+  limit**, estimated from the sizes of the briefs and results in it. The
+  estimate must be labelled an estimate; it is a guard, not a measurement;
+* cumulative tool output in one thread above **2 MB of text**.
+
+### 25.1.1 Rotation thresholds (initial policy, estimates)
+
+Calibrated against nothing yet; treat as estimates until measured, and label
+them so.
+
+| band | utilisation | permitted work |
+|---|---|---|
+| normal | 0–60% | bounded implementation and verification |
+| conservation | 60–75% | restrict tool output, prepare the handoff |
+| closure | 75–85% | finish the current bounded task only, no new dispatch |
+| rotate | 85%+ | persist state, write the checkpoint, start a fresh thread |
+
+The principle is rotation before failure, not recovery after it: the handoff
+written at `7a1cef99` was written at failure, which is one band too late.
 
 ### 25.2 Stop-work
 
@@ -893,10 +914,19 @@ attempted.
 ### 25.5 Handoff is mandatory, not optional
 
 When a thread approaches its limit, the handoff is written **before** the last
-dispatch, not after it fails. The handoff records: what is closed and must not
-be reopened, what is open with the specific blocker, the verbatim next brief,
-and the process rules that have already cost time. `docs/HANDOFF-*.md` is that
-record.
+dispatch, not after it fails. Two artifacts, both in the repository:
+
+* `docs/HANDOFF-*.md` — prose: what is closed and must not be reopened, what is
+  open with its specific blocker, the verbatim next brief, and the process
+  rules that have already cost time;
+* `docs/CHECKPOINT.json` — machine-readable state, so a fresh agent resumes
+  without interpreting prose. Required fields: `source_commit`,
+  `candidate_digest`, `active_obligation`, `completed_claims`,
+  `blocked_claims`, `invalidated_evidence`, and `next_task` with `inputs`,
+  `acceptance_criteria`, `context_budget` and `memory_cap`.
+
+The repository is the durable state of the engineering process; agent context
+is disposable. A checkpoint that cannot be parsed is a defective handoff.
 
 ### 25.6 Claim discipline
 
