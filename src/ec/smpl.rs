@@ -35,7 +35,7 @@ use crate::bn::arith::{
     BN_mul_word, BN_nnmod, BN_rshift1, BN_ucmp, BN_usub,
 };
 use crate::bn::bignum::{
-    as_mut, BN_clear_free, BN_copy, BN_free, BN_is_odd, BN_is_one, BN_is_zero, BN_new, BN_num_bits,
+    BN_clear_free, BN_copy, BN_free, BN_is_odd, BN_is_one, BN_is_zero, BN_new, BN_num_bits,
     BN_set_negative, BN_set_word, BN_value_one, BN_zero_ex, BigNum,
 };
 use crate::bn::ctx::{
@@ -2478,15 +2478,8 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_ladder_step(
 /// compute over the wrong domain. The encoding columns are therefore part of the
 /// predicate, not an afterthought.
 ///
-/// # Safety
-///
-/// `meth` is null or a live method table.
-pub(crate) unsafe fn ec_method_field_is_plain(meth: *const EcMethod) -> bool {
-    if meth.is_null() {
-        return false;
-    }
-    // SAFETY: the caller guarantees `meth` is null or a live method table.
-    let meth = unsafe { &*meth };
+/// `meth` is a live method table, borrowed for the call.
+pub(crate) fn ec_method_field_is_plain(meth: &EcMethod) -> bool {
     let plain_mul = meth
         .field_mul
         .is_some_and(|f| core::ptr::fn_addr_eq(f, ossl_ec_GFp_simple_field_mul as EcFieldMulFn));
@@ -2606,10 +2599,10 @@ pub(crate) unsafe fn ossl_ec_GFp_simple_ladder_step_workspace(
         scratch.double(t1, md);
         scratch.add(rz, t4, t1, md);
 
-        if !store_coordinate((*r).x, rx)
-            || !store_coordinate((*r).z, rz)
-            || !store_coordinate((*s).x, sx)
-            || !store_coordinate((*s).z, sz)
+        if !store_coordinate(&mut *(*r).x, rx)
+            || !store_coordinate(&mut *(*r).z, rz)
+            || !store_coordinate(&mut *(*s).x, sx)
+            || !store_coordinate(&mut *(*s).z, sz)
         {
             return 0;
         }
@@ -2657,22 +2650,14 @@ pub(crate) unsafe fn ossl_ec_GFp_simple_ladder_step_workspace(
 /// separate fallible allocation, which cleanses the old block before releasing
 /// it; a refusal leaves the coordinate unchanged and answers `false`.
 ///
-/// # Safety
-///
-/// `dst` is null or a live, uniquely-owned `BIGNUM` coordinate.
-pub(crate) unsafe fn store_coordinate(dst: *mut BigNum, src: &[limbs::Limb]) -> bool {
-    // SAFETY: the caller guarantees `dst` is null or a live, uniquely-owned
-    // `BIGNUM`; this is the only borrow of it in this call.
-    let Some(bn) = (unsafe { as_mut(dst) }) else {
-        return false;
-    };
-    store_coordinate_owned(bn, src)
+/// The destination is an exclusive borrow, so no raw adoption happens here.
+pub(crate) fn store_coordinate(dst: &mut BigNum, src: &[limbs::Limb]) -> bool {
+    store_coordinate_owned(dst, src)
 }
 
 /// The body of [`store_coordinate`] over an exclusive borrow.
 ///
-/// `store_coordinate` is the C-ABI façade that adopts a raw `BIGNUM`; this is the
-/// same write expressed as a safe operation on a `&mut BigNum`, so an internal
+/// The write expressed as a safe operation on a `&mut BigNum`; an internal
 /// caller that already owns the destination does not need an `unsafe` block. The
 /// value-derived length and the branchless trim are identical.
 pub(crate) fn store_coordinate_owned(bn: &mut BigNum, src: &[limbs::Limb]) -> bool {
@@ -2697,13 +2682,9 @@ pub(crate) fn store_coordinate_owned(bn: &mut BigNum, src: &[limbs::Limb]) -> bo
 /// value acquire the exported `BIGNUM` representation, with its observer-visible
 /// length.
 ///
-/// # Safety
-///
-/// `dst` is null or a live, uniquely-owned `BIGNUM` coordinate.
-pub(crate) unsafe fn declassify_coordinate(dst: *mut BigNum, src: &Canonical4) -> bool {
-    // SAFETY: the caller's contract is exactly `store_coordinate`'s; `src` is a
-    // live engine value and is only read.
-    unsafe { store_coordinate(dst, src.as_limbs()) }
+/// The destination is an exclusive borrow; the source is a live engine value read only.
+pub(crate) fn declassify_coordinate(dst: &mut BigNum, src: &Canonical4) -> bool {
+    store_coordinate_owned(dst, src.as_limbs())
 }
 
 /// Store `src` at its own (public) width **without** trimming leading zero
@@ -2723,16 +2704,9 @@ pub(crate) unsafe fn declassify_coordinate(dst: *mut BigNum, src: &Canonical4) -
 /// `AGENTS.md` §17 and `LEAKAGE-MODEL.md` §5.4), the representation is
 /// observationally invisible through them.
 ///
-/// # Safety
-///
-/// `dst` is null or a live, uniquely-owned `BIGNUM` coordinate.
-pub(crate) unsafe fn store_coordinate_fixed(dst: *mut BigNum, src: &[limbs::Limb]) -> bool {
-    // SAFETY: the caller guarantees `dst` is null or a live, uniquely-owned
-    // `BIGNUM`; this is the only borrow of it in this call.
-    let Some(bn) = (unsafe { as_mut(dst) }) else {
-        return false;
-    };
-    store_coordinate_fixed_owned(bn, src)
+/// The destination is an exclusive borrow, so no raw adoption happens here.
+pub(crate) fn store_coordinate_fixed(dst: &mut BigNum, src: &[limbs::Limb]) -> bool {
+    store_coordinate_fixed_owned(dst, src)
 }
 
 /// The body of [`store_coordinate_fixed`] over an exclusive borrow.
@@ -2755,13 +2729,9 @@ pub(crate) fn store_coordinate_fixed_owned(bn: &mut BigNum, src: &[limbs::Limb])
 /// The fixed-width counterpart of [`declassify_coordinate`]: keep the engine's
 /// four-limb width on the published value instead of trimming it.
 ///
-/// # Safety
-///
-/// `dst` is null or a live, uniquely-owned `BIGNUM` coordinate.
-pub(crate) unsafe fn declassify_coordinate_fixed(dst: *mut BigNum, src: &Canonical4) -> bool {
-    // SAFETY: the caller's contract is exactly `store_coordinate_fixed`'s; `src`
-    // is a live engine value and is only read.
-    unsafe { store_coordinate_fixed(dst, src.as_limbs()) }
+/// The destination is an exclusive borrow; the source is a live engine value read only.
+pub(crate) fn declassify_coordinate_fixed(dst: &mut BigNum, src: &Canonical4) -> bool {
+    store_coordinate_fixed(dst, src.as_limbs())
 }
 
 /// The fixed-width declassification over an exclusive borrow.
@@ -2934,7 +2904,7 @@ mod tests {
         unsafe {
             let dst = BN_new();
             assert!(!dst.is_null());
-            assert!(store_coordinate_fixed(dst, &[1, 0, 0, 0]));
+            assert!(store_coordinate_fixed_owned(&mut *dst, &[1, 0, 0, 0]));
             assert_eq!((*dst).d.len(), 4, "the public four-limb width is stored");
             assert_eq!(BN_is_one(dst), 1, "the value is still one");
             assert_eq!(BN_num_bits(dst), 1, "the bit length is still one");
@@ -2945,7 +2915,7 @@ mod tests {
 
             let zero = BN_new();
             assert!(!zero.is_null());
-            assert!(store_coordinate_fixed(zero, &[0, 0, 0, 0]));
+            assert!(store_coordinate_fixed_owned(&mut *zero, &[0, 0, 0, 0]));
             assert_eq!((*zero).d.len(), 4);
             assert_eq!(BN_is_zero(zero), 1);
             BN_free(zero);
@@ -3081,8 +3051,9 @@ mod tests {
             ] {
                 let group = EC_GROUP_new_by_curve_name(nid);
                 assert!(!group.is_null());
+                assert!(!(*group).meth.is_null());
                 assert_eq!(
-                    ec_method_field_is_plain((*group).meth),
+                    ec_method_field_is_plain(&*(*group).meth),
                     expected,
                     "nid {nid}"
                 );

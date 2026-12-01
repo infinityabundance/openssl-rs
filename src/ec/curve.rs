@@ -316,10 +316,8 @@ pub unsafe extern "C" fn EC_curve_nist2nid(name: *const c_char) -> c_int {
 /// walking, which is the authority's own guard and not an optimisation: `NID_undef` is 0 and
 /// `NID_undef` is what `ec_group_explicit_to_named` tests for.
 ///
-/// # Safety
-///
 /// None: the table is `'static` and the answer points into it.
-unsafe fn ec_curve_nid2curve(nid: c_int) -> *const EcListElement {
+fn ec_curve_nid2curve(nid: c_int) -> *const EcListElement {
     if nid <= 0 {
         return ptr::null();
     }

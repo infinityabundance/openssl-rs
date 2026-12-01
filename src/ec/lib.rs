@@ -686,31 +686,30 @@ pub unsafe extern "C" fn EC_METHOD_get_field_type(meth: *const EcMethod) -> c_in
 /// Builds `group->mont_data` from `group->order`. The field is cleared first, so a failure leaves
 /// it NULL rather than stale. The context is the group's own `libctx`.
 ///
-/// # Safety
-///
 /// `group` is live and its `order` is live.
-unsafe fn ec_precompute_mont_data(group: *mut EcGroup) -> c_int {
-    // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
+fn ec_precompute_mont_data(group: &mut EcGroup) -> c_int {
+    // SAFETY: a live `EcGroup`'s members are NULL or live objects it owns; the
+    // order is live per the caller's contract.
     unsafe {
-        let ctx = BN_CTX_new_ex((*group).libctx);
+        let ctx = BN_CTX_new_ex(group.libctx);
         let mut ret = 0;
 
-        BN_MONT_CTX_free((*group).mont_data);
-        (*group).mont_data = ptr::null_mut();
+        BN_MONT_CTX_free(group.mont_data);
+        group.mont_data = ptr::null_mut();
 
         if ctx.is_null() {
             return ret;
         }
 
-        (*group).mont_data = BN_MONT_CTX_new();
-        if (*group).mont_data.is_null() {
+        group.mont_data = BN_MONT_CTX_new();
+        if group.mont_data.is_null() {
             BN_CTX_free(ctx);
             return ret;
         }
 
-        if BN_MONT_CTX_set((*group).mont_data, (*group).order, ctx) == 0 {
-            BN_MONT_CTX_free((*group).mont_data);
-            (*group).mont_data = ptr::null_mut();
+        if BN_MONT_CTX_set(group.mont_data, group.order, ctx) == 0 {
+            BN_MONT_CTX_free(group.mont_data);
+            group.mont_data = ptr::null_mut();
             BN_CTX_free(ctx);
             return ret;
         }
@@ -728,20 +727,19 @@ unsafe fn ec_precompute_mont_data(group: *mut EcGroup) -> c_int {
 /// the cofactor is zeroed and success is reported. Otherwise `q` is `2^m` for a
 /// characteristic-two field and `p` otherwise, and `h = floor((q + 1 + n/2)/n)`.
 ///
-/// # Safety
-///
 /// `group` is live; its `order`, `field`, `cofactor` and `libctx` are live.
-unsafe fn ec_guess_cofactor(group: *mut EcGroup) -> c_int {
-    // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
+fn ec_guess_cofactor(group: &mut EcGroup) -> c_int {
+    // SAFETY: a live `EcGroup`'s members are NULL or live objects it owns; the
+    // order, field and cofactor are live per the caller's contract.
     unsafe {
         let mut ret = 0;
 
-        if BN_num_bits((*group).order) <= (BN_num_bits((*group).field) + 1) / 2 + 3 {
-            crate::bn::bignum::BN_zero_ex((*group).cofactor);
+        if BN_num_bits(group.order) <= (BN_num_bits(group.field) + 1) / 2 + 3 {
+            crate::bn::bignum::BN_zero_ex(group.cofactor);
             return 1;
         }
 
-        let ctx = BN_CTX_new_ex((*group).libctx);
+        let ctx = BN_CTX_new_ex(group.libctx);
         if ctx.is_null() {
             return 0;
         }
@@ -755,28 +753,28 @@ unsafe fn ec_guess_cofactor(group: *mut EcGroup) -> c_int {
         }
 
         /* set q = 2**m for binary fields; q = p otherwise */
-        if (*(*group).meth).field_type == NID_X9_62_characteristic_two_field {
+        if (*group.meth).field_type == NID_X9_62_characteristic_two_field {
             crate::bn::bignum::BN_zero_ex(q);
-            if BN_set_bit(q, BN_num_bits((*group).field) - 1) == 0 {
+            if BN_set_bit(q, BN_num_bits(group.field) - 1) == 0 {
                 BN_CTX_end(ctx);
                 BN_CTX_free(ctx);
                 return ret;
             }
-        } else if BN_copy(q, (*group).field).is_null() {
+        } else if BN_copy(q, group.field).is_null() {
             BN_CTX_end(ctx);
             BN_CTX_free(ctx);
             return ret;
         }
 
         /* h = floor((q + 1)/n) == floor((q + 1 + n/2)/n) */
-        if BN_rshift1((*group).cofactor, (*group).order) == 0
-            || BN_add((*group).cofactor, (*group).cofactor, q) == 0
-            || BN_add((*group).cofactor, (*group).cofactor, BN_value_one()) == 0
+        if BN_rshift1(group.cofactor, group.order) == 0
+            || BN_add(group.cofactor, group.cofactor, q) == 0
+            || BN_add(group.cofactor, group.cofactor, BN_value_one()) == 0
             || BN_div(
-                (*group).cofactor,
+                group.cofactor,
                 ptr::null_mut(),
-                (*group).cofactor,
-                (*group).order,
+                group.cofactor,
+                group.order,
                 ctx,
             ) == 0
         {
@@ -819,7 +817,7 @@ pub unsafe extern "C" fn EC_GROUP_set_generator(
         // The setter is gated on the group's method identity
         // (`B-EC-MONT-FIELD-DATA1`), so `field_data1` is only interpreted when
         // it is established to be a `MontCtx`.
-        set_group_special_reduction(group, SpecialReduction::None);
+        set_group_special_reduction(&mut *group, SpecialReduction::None);
         if generator.is_null() {
             // SAFETY: a compile-time-constant site (`ec_lib.c:374`, ERR_R_PASSED_NULL_PARAMETER).
             raise_site(&err_sites::EC_LIB_374);
@@ -871,13 +869,13 @@ pub unsafe extern "C" fn EC_GROUP_set_generator(
             if BN_copy((*group).cofactor, cofactor).is_null() {
                 return 0;
             }
-        } else if ec_guess_cofactor(group) == 0 {
+        } else if ec_guess_cofactor(&mut *group) == 0 {
             crate::bn::bignum::BN_zero_ex((*group).cofactor);
             return 0;
         }
 
         let ok = if BN_is_odd((*group).order) != 0 {
-            ec_precompute_mont_data(group)
+            ec_precompute_mont_data(&mut *group)
         } else {
             BN_MONT_CTX_free((*group).mont_data);
             (*group).mont_data = ptr::null_mut();
@@ -887,14 +885,14 @@ pub unsafe extern "C" fn EC_GROUP_set_generator(
             // The group is fully established; admit only an exact curve
             // identity. Each predicate is the audited one at this boundary; the
             // single write below records which specialised arm it selected.
-            let reduction = if crate::ec::p521::admits(group) {
+            let reduction = if crate::ec::p521::admits(&*group) {
                 SpecialReduction::Mersenne521
-            } else if crate::ec::p384::admits(group) {
+            } else if crate::ec::p384::admits(&*group) {
                 SpecialReduction::Solinas384
             } else {
                 SpecialReduction::None
             };
-            set_group_special_reduction(group, reduction);
+            set_group_special_reduction(&mut *group, reduction);
         }
         ok
     }
@@ -2418,7 +2416,7 @@ unsafe fn ec_field_inverse_mod_ord(
         // `r` aliases `x` never forms two conflicting borrows; `store_coordinate`
         // reports a write-back failure as 0, this function's own failure answer.
         if let Some(inverse) = crate::ec::p256::fixed_base::try_inverse_order(&*group, &*x) {
-            return if crate::ec::smpl::store_coordinate(r, inverse.as_limbs()) {
+            return if crate::ec::smpl::store_coordinate(&mut *r, inverse.as_limbs()) {
                 1
             } else {
                 0

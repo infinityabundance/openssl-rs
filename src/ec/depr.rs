@@ -30,7 +30,7 @@
 use core::ffi::{c_int, c_uchar};
 use core::ptr;
 
-use crate::bn::bignum::{BN_bin2bn, BN_bn2binpad, BN_num_bits, BigNum};
+use crate::bn::bignum::{BN_bin2bn, BN_bn2binpad, BigNum};
 use crate::bn::ctx::BnCtx;
 use crate::ec::lib::{EC_POINT_clear_free, EC_POINT_new};
 use crate::ec::oct::{EC_POINT_oct2point, EC_POINT_point2buf};
@@ -52,12 +52,9 @@ const INT_MAX: usize = i32::MAX as usize;
 /// A macro has no symbol to call, so the expression is written out. `BN_num_bits` is the
 /// authority's own and is already in the crate.
 ///
-/// # Safety
-///
-/// `a` is null or live.
-unsafe fn bn_num_bytes(a: *const BigNum) -> c_int {
-    // SAFETY: the caller's contract.
-    unsafe { (BN_num_bits(a) + 7) / 8 }
+/// `a` is a live value, borrowed for the call.
+fn bn_num_bytes(a: &BigNum) -> c_int {
+    (crate::bn::limbs::bit_len(&a.d) + 7) as c_int / 8
 }
 
 /// `BIGNUM *EC_POINT_point2bn(const EC_GROUP *group, const EC_POINT *point,`
@@ -119,7 +116,7 @@ pub unsafe extern "C" fn EC_POINT_bn2point(
 ) -> *mut EcPoint {
     // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
     unsafe {
-        let mut buf_len = bn_num_bytes(bn);
+        let mut buf_len = bn_num_bytes(&*bn);
         if buf_len == 0 {
             buf_len = 1;
         }

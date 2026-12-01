@@ -863,23 +863,21 @@
       },
       {
         "control": {
-          "baseline_closed": false,
-          "baseline_residuals": 63963,
+          "baseline_closed": true,
+          "baseline_residuals": 63962,
           "baseline_unknown": 334,
           "baseline_unknown_intersecting": 0,
           "caught_un_dispositioned": true,
           "caught_unknown_intersecting": true,
-          "honest": false,
+          "honest": true,
           "injected_source": "phase22-reconciliation",
-          "injected_un_dispositioned_findings": 2,
-          "injected_unknown_intersecting_findings": 2,
-          "injected_unknown_not_intersecting_findings": 1,
-          "specificity_holds": false
+          "injected_un_dispositioned_findings": 1,
+          "injected_unknown_intersecting_findings": 1,
+          "injected_unknown_not_intersecting_findings": 0,
+          "specificity_holds": true
         },
         "court": "RT-CUSTODIAN-RESIDUALS",
-        "findings": [
-          "residual 'ec:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)"
-        ],
+        "findings": [],
         "frf_declarable": false,
         "frf_exclusion": "the residual-disposition court reads the registers the earlier strata and the FRF store write and stages no artifacts/phase20/probes/ pair, so it takes no transcript to diff and carries no FRF declaration",
         "method": "stages no probe: it dispositions every residual the earlier strata and the FRF store record. It reads the registers that carry them -- the Phase-22 cross-plane residual census and the closure's `unknown_intersecting_root_keys`, the Phase-22 checkpoint's named `UNKNOWN` sets, the Phase-1 archaeology completeness and the symbol reconciliation, the divergence, ownership-transition and prerequisite planes, the Phase-18 hostile-boundary and Phase-19 performance-boundary registers, the Phase-18 court residual counts, the CT-primitives `separated` findings, the ASan closure and the Miri TCB receipts, the UNSAFE-FOOTPRINT growth ceiling and the FRF store's own residual tokens -- maintaining no list of its own (docs/PHASE-20-SUBPHASES.md section 3.4). For each residual it records `{source, id, disposition, intersects_production_profile, state}`; every residual must carry a disposition and no `UNKNOWN` residual may intersect the claimed production profile (docs/CUSTODIAN_CONTRACT.md sections 6 and 8, docs/PARITY_MODEL.md section 1). The court is pass only when every register was read, the disposition is complete, and a synthetic view with an un-dispositioned residual and one with an `UNKNOWN`-intersecting residual each detects the gap while an `UNKNOWN` that does not intersect does not (section 3.2).",
@@ -3425,14 +3423,6 @@
             "intersects_production_profile": true,
             "source": "prerequisites",
             "state": "reached"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "ec:unsafe_sites+extern_c_fns",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
           }
         ],
         "sources": [
@@ -3680,12 +3670,12 @@
             "checked": 76,
             "dispositioned": 0,
             "dispositions": {},
-            "intersecting": 1,
+            "intersecting": 0,
             "path": "artifacts/phase18/unsafe-bounds.json",
-            "residuals": 1,
+            "residuals": 0,
             "source": "unsafe-footprint",
-            "state": "open",
-            "un_dispositioned": 1,
+            "state": "closed",
+            "un_dispositioned": 0,
             "unknown": 0,
             "unknown_intersecting": 0,
             "what": "the UNSAFE-FOOTPRINT growth check: a core module above its recorded ceiling is a residual"
@@ -3712,16 +3702,16 @@
           "bounded": 35,
           "checked": 63636,
           "dispositioned": 63962,
-          "findings": 1,
-          "intersecting": 12428,
-          "residuals": 63963,
+          "findings": 0,
+          "intersecting": 12427,
+          "residuals": 63962,
           "sources": 16,
           "sources_present": 16,
-          "un_dispositioned": 1,
+          "un_dispositioned": 0,
           "unknown": 334,
           "unknown_intersecting": 0
         },
-        "verdict": "fail"
+        "verdict": "pass"
       },
       {
         "candidate_install": "artifacts/phase2/install",
@@ -3885,14 +3875,14 @@
       },
       {
         "control": {
-          "baseline_findings": 23,
+          "baseline_findings": 18,
           "caught_bounded_drift": true,
           "caught_claimed_court": true,
           "honest": false,
-          "injected_bounded_findings": 24,
+          "injected_bounded_findings": 19,
           "injected_bounded_row": "nc-no-fips-validation",
           "injected_claimed_court": "RT-CUSTODIAN-MATURITY",
-          "injected_claimed_findings": 26,
+          "injected_claimed_findings": 21,
           "specificity_holds": false
         },
         "court": "CUSTODIAN-BOUNDARY-REGISTER",
@@ -3904,21 +3894,16 @@
           "custodian-receipt-closure: evidence obligations_joined = 6517 but RT-RECEIPT-CLOSURE shows 0",
           "custodian-receipt-closure: evidence gaps = 0 but RT-RECEIPT-CLOSURE shows 6516",
           "custodian-receipt-closure: evidence findings_count = 0 but RT-RECEIPT-CLOSURE shows 17",
-          "custodian-residuals: recorded claimed but its court RT-CUSTODIAN-RESIDUALS is fail",
-          "custodian-residuals: recorded claimed but RT-CUSTODIAN-RESIDUALS does not cover ['custodian.residuals.disposition']",
-          "custodian-residuals: evidence verdict = 'pass' but RT-CUSTODIAN-RESIDUALS shows 'fail'",
-          "custodian-residuals: evidence residuals = 63994 but RT-CUSTODIAN-RESIDUALS shows 63963",
-          "custodian-residuals: evidence un_dispositioned = 0 but RT-CUSTODIAN-RESIDUALS shows 1",
-          "custodian-residuals: evidence findings_count = 0 but RT-CUSTODIAN-RESIDUALS shows 1",
+          "custodian-residuals: evidence residuals = 63994 but RT-CUSTODIAN-RESIDUALS shows 63962",
           "custodian-witness: recorded claimed but its court RT-SUBSTITUTION-WITNESS is fail",
           "custodian-witness: recorded claimed but RT-SUBSTITUTION-WITNESS does not cover ['custodian.witness.abi', 'custodian.witness.downstream']",
           "custodian-witness: evidence verdict = 'pass' but RT-SUBSTITUTION-WITNESS shows 'fail'",
           "custodian-witness: evidence current = 9 but RT-SUBSTITUTION-WITNESS shows 7",
           "custodian-witness: evidence findings_count = 0 but RT-SUBSTITUTION-WITNESS shows 2",
-          "nc-memory-safety-measured-not-established: evidence unsafe_footprint_sites = 58845 but the bounded view shows 63401",
-          "nc-memory-safety-measured-not-established: evidence unsafe_footprint_extern_c = 10869 but the bounded view shows 11144",
-          "nc-memory-safety-measured-not-established: evidence unsafe_core_sites = 52943 but the bounded view shows 56719",
-          "nc-memory-safety-measured-not-established: evidence unsafe_boundary_sites = 5902 but the bounded view shows 6682",
+          "nc-memory-safety-measured-not-established: evidence unsafe_footprint_sites = 58845 but the bounded view shows 63382",
+          "nc-memory-safety-measured-not-established: evidence unsafe_footprint_extern_c = 10869 but the bounded view shows 11147",
+          "nc-memory-safety-measured-not-established: evidence unsafe_core_sites = 52943 but the bounded view shows 56675",
+          "nc-memory-safety-measured-not-established: evidence unsafe_boundary_sites = 5902 but the bounded view shows 6707",
           "nc-memory-safety-measured-not-established: evidence unsafe_bounds_core_modules = 69 but the bounded view shows 70"
         ],
         "frf_declarable": false,
@@ -4008,8 +3993,8 @@
     ],
     "pending_courts": {},
     "summary": {
-      "fail": 4,
-      "pass": 1,
+      "fail": 3,
+      "pass": 2,
       "total": 5
     }
   },
@@ -4053,7 +4038,7 @@
     {
       "name": "phase18-courts",
       "path": "artifacts/phase18/COURTS.json",
-      "sha256": "16463651384dbd8e0b108421e53d4050c4cddbeae99db899d7c8f213b9f0ae3a"
+      "sha256": "d77570101723a3dd4858f67f1269a7080f8e3d3b0484301b4ddb6166d3490eb2"
     },
     {
       "name": "downstream-corpus",
@@ -4178,7 +4163,7 @@
     {
       "name": "unsafe-footprint",
       "path": "forensics/atlas/unsafe-footprint.json",
-      "sha256": "4353b56ea8d3918afcec1c83df57987aceecb5efeb38c25eb3120a03ca1b517a"
+      "sha256": "4d1ac632a88226897ca0d3040355e9646a923eade3e34a9f8ef36dfdd01cfcf5"
     },
     {
       "name": "unsafe-bounds",

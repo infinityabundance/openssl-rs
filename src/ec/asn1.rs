@@ -135,54 +135,41 @@ const LINE: c_int = 1231;
 /// data pointer. The parent-advances invariant is what makes the decoder's `consumed` the whole
 /// sequence and not its header.
 #[derive(Clone, Copy)]
-struct Packet {
-    p: *const c_uchar,
-    len: usize,
+struct Packet<'a> {
+    buf: &'a [u8],
 }
 
-impl Packet {
+impl<'a> Packet<'a> {
     /// `PACKET_buf_init`: no copy, the packet is a view of the caller's bytes.
-    fn new(p: *const c_uchar, len: usize) -> Self {
-        Packet { p, len }
+    fn new(buf: &'a [u8]) -> Self {
+        Packet { buf }
     }
 
     /// `PACKET_get_1`.
-    ///
-    /// # Safety
-    ///
-    /// The packet is a view of a readable buffer whose length is `self.len`.
-    unsafe fn get_1(&mut self) -> Option<u8> {
-        if self.len == 0 {
-            return None;
-        }
-        // SAFETY: `self.p` is readable for `self.len >= 1` bytes.
-        let b = unsafe { *self.p };
-        // SAFETY: the pointer advances within the same buffer.
-        self.p = unsafe { self.p.add(1) };
-        self.len -= 1;
+    fn get_1(&mut self) -> Option<u8> {
+        let (&b, rest) = self.buf.split_first()?;
+        self.buf = rest;
         Some(b)
     }
 
     /// `PACKET_get_sub_packet`: take the next `n` bytes and advance past them.
-    fn get_sub(&mut self, n: usize) -> Option<Packet> {
-        if self.len < n {
+    fn get_sub(&mut self, n: usize) -> Option<Packet<'a>> {
+        if self.buf.len() < n {
             return None;
         }
-        let sub = Packet { p: self.p, len: n };
-        // SAFETY: `n <= self.len`, so the advance stays inside the buffer.
-        self.p = unsafe { self.p.add(n) };
-        self.len -= n;
-        Some(sub)
+        let (sub, rest) = self.buf.split_at(n);
+        self.buf = rest;
+        Some(Packet { buf: sub })
     }
 
     /// `PACKET_remaining`.
     fn remaining(&self) -> usize {
-        self.len
+        self.buf.len()
     }
 
     /// `PACKET_data`.
     fn data(&self) -> *const c_uchar {
-        self.p
+        self.buf.as_ptr().cast()
     }
 }
 
@@ -225,45 +212,38 @@ fn encode_der_length(out: &mut Vec<u8>, cont_len: usize) -> bool {
 /// gains a leading zero byte so the value is still positive in two's complement, and zero is a
 /// single zero byte. A negative `n` answers 0.
 ///
-/// # Safety
-///
-/// `n` is live.
-unsafe fn encode_der_integer(out: &mut Vec<u8>, n: *const BigNum) -> bool {
-    // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
-    unsafe {
-        if BN_is_negative(n) != 0 {
-            return false;
-        }
-        let cont_len = (BN_num_bits(n) / 8 + 1) as usize;
-
-        // The tag, the length and the content are reserved together, so every
-        // `push`/`resize` below runs inside the capacity and cannot abort.
-        let Some(needed) = cont_len.checked_add(4) else {
-            return false;
-        };
-        if !crate::runtime::alloc::try_reserve(out, needed) {
-            return false;
-        }
-        out.push(0x02);
-        if !encode_der_length(out, cont_len) {
-            return false;
-        }
-        let start = out.len();
-        let Some(end) = start.checked_add(cont_len) else {
-            return false;
-        };
-        out.resize(end, 0);
-        if BN_bn2binpad(
-            n,
-            // SAFETY: the vector was just resized to hold `cont_len` more bytes.
-            out.as_mut_ptr().add(start),
-            cont_len as c_int,
-        ) != cont_len as c_int
-        {
-            return false;
-        }
-        true
+/// `n` is a live value, borrowed for the call.
+fn encode_der_integer(out: &mut Vec<u8>, n: &BigNum) -> bool {
+    if n.neg != 0 {
+        return false;
     }
+    let cont_len = crate::bn::limbs::bit_len(&n.d) / 8 + 1;
+
+    // The tag, the length and the content are reserved together, so every
+    // `push`/`resize` below runs inside the capacity and cannot abort.
+    let Some(needed) = cont_len.checked_add(4) else {
+        return false;
+    };
+    if !crate::runtime::alloc::try_reserve(out, needed) {
+        return false;
+    }
+    out.push(0x02);
+    if !encode_der_length(out, cont_len) {
+        return false;
+    }
+    let start = out.len();
+    let Some(end) = start.checked_add(cont_len) else {
+        return false;
+    };
+    out.resize(end, 0);
+    // SAFETY: `n` is a live `BIGNUM` and `out[start..]` holds `cont_len` writable
+    // bytes, so `BN_bn2binpad` writes only inside the vector.
+    if unsafe { BN_bn2binpad(n, out.as_mut_ptr().add(start), cont_len as c_int) }
+        != cont_len as c_int
+    {
+        return false;
+    }
+    true
 }
 
 /// `int ossl_encode_der_dsa_sig(WPACKET *pkt, const BIGNUM *r, const BIGNUM *s)` —
@@ -274,17 +254,13 @@ unsafe fn encode_der_integer(out: &mut Vec<u8>, n: *const BigNum) -> bool {
 /// prefixing it produces the same bytes and is the substitution this module's documentation
 /// records.
 ///
-/// # Safety
-///
-/// `r` and `s` are live.
-unsafe fn encode_der_dsa_sig(out: &mut Vec<u8>, r: *const BigNum, s: *const BigNum) -> bool {
+/// `r` and `s` are live values, borrowed for the call.
+fn encode_der_dsa_sig(out: &mut Vec<u8>, r: &BigNum, s: &BigNum) -> bool {
     let mut body = Vec::new();
-    // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
-    if !unsafe { encode_der_integer(&mut body, r) } {
+    if !encode_der_integer(&mut body, r) {
         return false;
     }
-    // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
-    if !unsafe { encode_der_integer(&mut body, s) } {
+    if !encode_der_integer(&mut body, s) {
         return false;
     }
     // Tag and length; `encode_der_length` reserves its own octets, and the body
@@ -309,28 +285,20 @@ unsafe fn encode_der_dsa_sig(out: &mut Vec<u8>, r: *const BigNum, s: *const BigN
 /// forms the authority accepts. Anything else — an indefinite length, a form wider than two
 /// octets, or an exhausted packet — answers `None`.
 ///
-/// # Safety
-///
-/// `pkt` is a view of a readable buffer at least `pkt.remaining()` bytes long, and that
-/// invariant holds for the sub-packets it returns. Established by the callers that construct the
-/// packet from a caller-supplied byte range and by [`Packet::get_sub`], which only hands back a
-/// range inside its parent.
-unsafe fn decode_der_length(pkt: &mut Packet) -> Option<Packet> {
-    // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
-    let byte = unsafe { pkt.get_1()? } as usize;
+/// The packet is a view of a live slice and its sub-packets are ranges inside it, so the reads
+/// and splits need no caller obligation.
+fn decode_der_length<'a>(pkt: &mut Packet<'a>) -> Option<Packet<'a>> {
+    let byte = pkt.get_1()? as usize;
     if byte < 0x80 {
         return pkt.get_sub(byte);
     }
     if byte == 0x81 {
-        // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
-        let n = unsafe { pkt.get_1()? } as usize;
+        let n = pkt.get_1()? as usize;
         return pkt.get_sub(n);
     }
     if byte == 0x82 {
-        // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
-        let hi = unsafe { pkt.get_1()? } as usize;
-        // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
-        let lo = unsafe { pkt.get_1()? } as usize;
+        let hi = pkt.get_1()? as usize;
+        let lo = pkt.get_1()? as usize;
         return pkt.get_sub((hi << 8) | lo);
     }
     None
@@ -343,46 +311,44 @@ unsafe fn decode_der_length(pkt: &mut Packet) -> Option<Packet> {
 /// followed by a byte whose high bit is set (the pad must be necessary). The value is written
 /// into the caller's already-allocated `n`.
 ///
-/// # Safety
-///
-/// `pkt` is a view of readable bytes; `n` is a live, allocated `BIGNUM`.
-unsafe fn decode_der_integer(pkt: &mut Packet, n: *mut BigNum) -> bool {
-    // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
-    unsafe {
-        let Some(tag) = pkt.get_1() else {
-            return false;
-        };
-        if tag != 0x02 {
-            return false;
-        }
-        let Some(contpkt) = decode_der_length(pkt) else {
-            return false;
-        };
-
-        // Peek ahead at the first bytes to check for proper encoding.
-        let mut tmppkt = contpkt;
-        let Some(tmp) = tmppkt.get_1() else {
-            return false;
-        };
-        // The INTEGER must be positive.
-        if (tmp & 0x80) != 0 {
-            return false;
-        }
-        // If there is a zero padding byte the next byte must have the msb set.
-        if tmppkt.remaining() > 0 && tmp == 0 {
-            let Some(next) = tmppkt.get_1() else {
-                return false;
-            };
-            if (next & 0x80) == 0 {
-                return false;
-            }
-        }
-
-        if BN_bin2bn(contpkt.data(), contpkt.remaining() as c_int, n).is_null() {
-            return false;
-        }
-        true
+/// The packet is a view of a live slice; `n` is a live, allocated `BIGNUM`, borrowed for the
+/// call.
+fn decode_der_integer(pkt: &mut Packet, n: &mut BigNum) -> bool {
+    let Some(tag) = pkt.get_1() else {
+        return false;
+    };
+    if tag != 0x02 {
+        return false;
     }
+    let Some(contpkt) = decode_der_length(pkt) else {
+        return false;
+    };
+
+    // Peek ahead at the first bytes to check for proper encoding.
+    let mut tmppkt = contpkt;
+    let Some(tmp) = tmppkt.get_1() else {
+        return false;
+    };
+    // The INTEGER must be positive.
+    if (tmp & 0x80) != 0 {
+        return false;
+    }
+    // If there is a zero padding byte the next byte must have the msb set.
+    if tmppkt.remaining() > 0 && tmp == 0 {
+        let Some(next) = tmppkt.get_1() else {
+            return false;
+        };
+        if (next & 0x80) == 0 {
+            return false;
+        }
+    }
+
+    // SAFETY: `contpkt` is a view of a live slice for `remaining()` bytes and `n` is a live,
+    // uniquely-owned `BIGNUM`.
+    if unsafe { BN_bin2bn(contpkt.data(), contpkt.remaining() as c_int, n) }.is_null() {
+        return false;
+    }
+    true
 }
 
 /// `size_t ossl_decode_der_dsa_sig(BIGNUM *r, BIGNUM *s, const unsigned char **ppin, size_t len)`
@@ -393,40 +359,29 @@ unsafe fn decode_der_integer(pkt: &mut Packet, n: *mut BigNum) -> bool {
 /// sequence" rule; a caller that wants the *outer* buffer to hold nothing else checks that
 /// itself, which is what [`crate::ec::ecdsa_ossl`]'s verify does by re-encoding and comparing.
 ///
-/// # Safety
-///
-/// `r` and `s` are live; `*ppin` is readable for `len` bytes; `ppin` is writable.
-unsafe fn decode_der_dsa_sig(
-    r: *mut BigNum,
-    s: *mut BigNum,
-    ppin: *mut *const c_uchar,
-    len: usize,
-) -> usize {
-    // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
-    unsafe {
-        let start = *ppin;
-        let mut pkt = Packet::new(start, len);
+/// `r` and `s` are live values, borrowed for the call; `input` is the caller's DER bytes. The
+/// answer is the number of bytes consumed, or 0 on refusal; advancing the caller's cursor is the
+/// ABI boundary's job, not this decoder's.
+fn decode_der_dsa_sig(r: &mut BigNum, s: &mut BigNum, input: &[u8]) -> usize {
+    let mut pkt = Packet::new(input);
 
-        let Some(tag) = pkt.get_1() else {
-            return 0;
-        };
-        if tag != 0x30 {
-            return 0;
-        }
-        let Some(mut contpkt) = decode_der_length(&mut pkt) else {
-            return 0;
-        };
-        if !decode_der_integer(&mut contpkt, r) || !decode_der_integer(&mut contpkt, s) {
-            return 0;
-        }
-        if contpkt.remaining() != 0 {
-            return 0;
-        }
-
-        let consumed = (pkt.data() as usize) - (start as usize);
-        *ppin = start.add(consumed);
-        consumed
+    let Some(tag) = pkt.get_1() else {
+        return 0;
+    };
+    if tag != 0x30 {
+        return 0;
     }
+    let Some(mut contpkt) = decode_der_length(&mut pkt) else {
+        return 0;
+    };
+    if !decode_der_integer(&mut contpkt, r) || !decode_der_integer(&mut contpkt, s) {
+        return 0;
+    }
+    if contpkt.remaining() != 0 {
+        return 0;
+    }
+
+    input.len() - pkt.remaining()
 }
 
 /// `ECDSA_SIG *d2i_ECDSA_SIG(ECDSA_SIG **psig, const unsigned char **ppin, long len)` —
@@ -468,15 +423,23 @@ pub unsafe extern "C" fn d2i_ECDSA_SIG(
         if (*sig).s.is_null() {
             (*sig).s = BN_new();
         }
-        if (*sig).r.is_null()
-            || (*sig).s.is_null()
-            || decode_der_dsa_sig((*sig).r, (*sig).s, ppin, len as usize) == 0
-        {
+        let consumed = if len <= 0 || (*sig).r.is_null() || (*sig).s.is_null() {
+            0
+        } else {
+            // SAFETY: `*ppin` is readable for `len` bytes per this function's `# Safety`
+            // contract, and `r`/`s` are the live, distinct `BIGNUM`s owned by `sig`.
+            let input = core::slice::from_raw_parts(*ppin, len as usize);
+            decode_der_dsa_sig(&mut *(*sig).r, &mut *(*sig).s, input)
+        };
+        if consumed == 0 {
             if psig.is_null() || (*psig).is_null() {
                 ECDSA_SIG_free(sig);
             }
             return ptr::null_mut();
         }
+        // SAFETY: `consumed` was a within-`input` prefix length, so the cursor
+        // stays inside the caller's buffer.
+        *ppin = (*ppin).add(consumed);
         if !psig.is_null() && (*psig).is_null() {
             *psig = sig;
         }
@@ -501,7 +464,11 @@ pub unsafe extern "C" fn i2d_ECDSA_SIG(sig: *const EcdsaSig, ppout: *mut *mut c_
     // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
     unsafe {
         let mut out = Vec::new();
-        if !encode_der_dsa_sig(&mut out, (*sig).r, (*sig).s) {
+        if (*sig).r.is_null() || (*sig).s.is_null() {
+            return -1;
+        }
+        // SAFETY: `r` and `s` are the live `BIGNUM`s owned by the live `sig`.
+        if !encode_der_dsa_sig(&mut out, &*(*sig).r, &*(*sig).s) {
             return -1;
         }
         let encoded_len = out.len();
@@ -1176,11 +1143,9 @@ fn ec_privatekey_it() -> *const Asn1Item {
 
 /// `X9_62_PENTANOMIAL *X9_62_PENTANOMIAL_new(void)` — `crypto/ec/ec_asn1.c:108-109`.
 ///
-/// # Safety
-///
-/// None beyond the item layer's: the answer is a fresh object or NULL.
+/// The answer is a fresh object or NULL; returning it needs no caller obligation.
 #[allow(non_snake_case)] // the authority's own symbol name (D347)
-unsafe fn X9_62_PENTANOMIAL_new() -> *mut X9_62Pentanomial {
+fn X9_62_PENTANOMIAL_new() -> *mut X9_62Pentanomial {
     // SAFETY: `x9_62_pentanomial_it()` answers a static item.
     unsafe { ASN1_item_new(x9_62_pentanomial_it()).cast::<X9_62Pentanomial>() }
 }
@@ -1200,11 +1165,9 @@ unsafe fn X9_62_PENTANOMIAL_free(a: *mut X9_62Pentanomial) {
 
 /// `X9_62_CHARACTERISTIC_TWO *X9_62_CHARACTERISTIC_TWO_new(void)` — `crypto/ec/ec_asn1.c:125-126`.
 ///
-/// # Safety
-///
-/// None beyond the item layer's.
+/// The answer is a fresh object or NULL; returning it needs no caller obligation.
 #[allow(non_snake_case)] // the authority's own symbol name (D347)
-unsafe fn X9_62_CHARACTERISTIC_TWO_new() -> *mut X9_62CharacteristicTwo {
+fn X9_62_CHARACTERISTIC_TWO_new() -> *mut X9_62CharacteristicTwo {
     // SAFETY: `x9_62_characteristic_two_it()` answers a static item.
     unsafe { ASN1_item_new(x9_62_characteristic_two_it()).cast::<X9_62CharacteristicTwo>() }
 }
@@ -1224,11 +1187,9 @@ unsafe fn X9_62_CHARACTERISTIC_TWO_free(a: *mut X9_62CharacteristicTwo) {
 
 /// `EC_PRIVATEKEY *EC_PRIVATEKEY_new(void)` — `crypto/ec/ec_asn1.c:166-168`.
 ///
-/// # Safety
-///
-/// None beyond the item layer's.
+/// The answer is a fresh object or NULL; returning it needs no caller obligation.
 #[allow(non_snake_case)] // the authority's own symbol name (D347)
-unsafe fn EC_PRIVATEKEY_new() -> *mut EcPrivateKey {
+fn EC_PRIVATEKEY_new() -> *mut EcPrivateKey {
     // SAFETY: `ec_privatekey_it()` answers a static item.
     unsafe { ASN1_item_new(ec_privatekey_it()).cast::<EcPrivateKey>() }
 }
@@ -1348,13 +1309,12 @@ unsafe fn i2d_EC_PRIVATEKEY(a: *const EcPrivateKey, out: *mut *mut c_uchar) -> c
 /// `int ec_asn1_group2fieldid(const EC_GROUP *group, X9_62_FIELDID *field)` —
 /// `crypto/ec/ec_asn1.c:179-299`.
 ///
-/// # Safety
-///
-/// `group` is a live group; `field` is a live `X9_62_FIELDID`, whose `field_type` and union arm
-/// this writes. `OPENSSL_NO_EC2M` is absent from the admitted profile, so the
-/// characteristic-two arm is the compiled one and the `OPENSSL_NO_EC2M` refusal is not present.
-unsafe fn ec_asn1_group2fieldid(group: *const EcGroup, field: *mut X9_62Fieldid) -> c_int {
-    if group.is_null() || field.is_null() {
+/// `group` is a live group, borrowed for the call; `field` is a live `X9_62_FIELDID`, whose
+/// `field_type` and union arm this writes. `OPENSSL_NO_EC2M` is absent from the admitted
+/// profile, so the characteristic-two arm is the compiled one and the `OPENSSL_NO_EC2M`
+/// refusal is not present.
+fn ec_asn1_group2fieldid(group: &EcGroup, field: *mut X9_62Fieldid) -> c_int {
+    if field.is_null() {
         return 0;
     }
     let mut ok: c_int = 0;
@@ -1467,13 +1427,10 @@ unsafe fn ec_asn1_group2fieldid(group: *const EcGroup, field: *mut X9_62Fieldid)
 /// `int ec_asn1_group2curve(const EC_GROUP *group, X9_62_CURVE *curve)` —
 /// `crypto/ec/ec_asn1.c:301-370`.
 ///
-/// # Safety
-///
-/// `group` is a live group whose method has a `group_get_curve` column; `curve` is a live
-/// `X9_62_CURVE` with non-null `a`/`b`.
-unsafe fn ec_asn1_group2curve(group: *const EcGroup, curve: *mut X9_62Curve) -> c_int {
-    if group.is_null()
-        || curve.is_null()
+/// `group` is a live group, borrowed for the call, whose method has a `group_get_curve`
+/// column; `curve` is a live `X9_62_CURVE` with non-null `a`/`b`.
+fn ec_asn1_group2curve(group: &EcGroup, curve: *mut X9_62Curve) -> c_int {
+    if curve.is_null()
         // SAFETY: the caller's contract makes `curve` a live pointer.
         || unsafe { (*curve).a.is_null() || (*curve).b.is_null() }
     {
@@ -1519,7 +1476,7 @@ unsafe fn ec_asn1_group2curve(group: *const EcGroup, curve: *mut X9_62Curve) -> 
                 break 'err;
             }
 
-            if !(*group).seed.is_null() {
+            if !group.seed.is_null() {
                 if (*curve).seed.is_null() {
                     (*curve).seed = ASN1_BIT_STRING_new();
                     if (*curve).seed.is_null() {
@@ -1528,9 +1485,7 @@ unsafe fn ec_asn1_group2curve(group: *const EcGroup, curve: *mut X9_62Curve) -> 
                     }
                 }
                 set_bits_left((*curve).seed, 0);
-                if ASN1_BIT_STRING_set((*curve).seed, (*group).seed, (*group).seed_len as c_int)
-                    == 0
-                {
+                if ASN1_BIT_STRING_set((*curve).seed, group.seed, group.seed_len as c_int) == 0 {
                     raise_site(&err_sites::EC_ASN1_354);
                     break 'err;
                 }
@@ -1586,11 +1541,11 @@ pub unsafe extern "C" fn EC_GROUP_get_ecparameters(
             }
 
             (*ret).version = 0x1;
-            if ec_asn1_group2fieldid(group, (*ret).field_id) == 0 {
+            if ec_asn1_group2fieldid(&*group, (*ret).field_id) == 0 {
                 raise_site(&err_sites::EC_ASN1_396);
                 break 'err;
             }
-            if ec_asn1_group2curve(group, (*ret).curve) == 0 {
+            if ec_asn1_group2curve(&*group, (*ret).curve) == 0 {
                 raise_site(&err_sites::EC_ASN1_402);
                 break 'err;
             }
@@ -2510,7 +2465,7 @@ mod tests {
 
             let sites = crate::runtime::alloc::test_fail::sweep_sites(|| {
                 let mut out = Vec::new();
-                encode_der_dsa_sig(&mut out, r, s)
+                encode_der_dsa_sig(&mut out, &*r, &*s)
             });
             assert!(sites > 0, "the encoder's growth must be fallible");
 

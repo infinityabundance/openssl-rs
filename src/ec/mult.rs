@@ -141,7 +141,7 @@ unsafe fn ec_pre_comp_new(group: *const EcGroup) -> *mut EcPreCompSt {
 /// `pre` is null or a live precomputation object; the returned pointer is `pre`.
 #[allow(dead_code)] // read by `ec_lib.c`'s `EC_GROUP_copy` and `EC_pre_comp_dup`
 #[allow(non_snake_case)] // the authority's own symbol name; ABI-PROTOTYPE resolves it by this exact spelling
-pub(crate) unsafe extern "C" fn EC_ec_pre_comp_dup(pre: *mut EcPreCompSt) -> *mut EcPreCompSt {
+pub(crate) unsafe fn EC_ec_pre_comp_dup(pre: *mut EcPreCompSt) -> *mut EcPreCompSt {
     // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
     unsafe {
         if !pre.is_null() {
@@ -162,7 +162,7 @@ pub(crate) unsafe extern "C" fn EC_ec_pre_comp_dup(pre: *mut EcPreCompSt) -> *mu
 ///
 /// `pre` is null or live, and must not be used again after this call unless a reference remains.
 #[allow(non_snake_case)] // the authority's own symbol name; ABI-PROTOTYPE resolves it by this exact spelling
-pub(crate) unsafe extern "C" fn EC_ec_pre_comp_free(pre: *mut EcPreCompSt) {
+pub(crate) unsafe fn EC_ec_pre_comp_free(pre: *mut EcPreCompSt) {
     // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
     unsafe {
         if pre.is_null() {
@@ -271,15 +271,14 @@ pub(crate) unsafe fn ec_point_ladder_post(
 
 /// `EC_POINT_BN_set_flags(P, flags)` — `crypto/ec/ec_mult.c:104-109`.
 ///
-/// # Safety
-///
-/// `p` is live and its three coordinates are live.
-unsafe fn ec_point_bn_set_flags(p: *mut EcPoint, flags: c_int) {
-    // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
+/// `p` is a live point; its three coordinates are borrowed through it.
+fn ec_point_bn_set_flags(p: &mut EcPoint, flags: c_int) {
+    // SAFETY: a live `EcPoint`'s coordinate slots are NULL or live `BIGNUM`s it
+    // owns; `BN_set_flags` accepts a null slot unchanged.
     unsafe {
-        BN_set_flags((*p).x, flags);
-        BN_set_flags((*p).y, flags);
-        BN_set_flags((*p).z, flags);
+        BN_set_flags(p.x, flags);
+        BN_set_flags(p.y, flags);
+        BN_set_flags(p.z, flags);
     }
 }
 
@@ -289,18 +288,19 @@ unsafe fn ec_point_bn_set_flags(p: *mut EcPoint, flags: c_int) {
 /// exchanged exactly when the flags differ and the condition is set; the answer is that
 /// difference, which the authority stores in `t` and drops.
 ///
-/// # Safety
-///
-/// `a` and `b` are live points with live coordinates.
-unsafe fn ec_point_cswap(c: c_int, a: *mut EcPoint, b: *mut EcPoint, w: c_int) -> c_int {
-    // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
+/// `a` and `b` are live, distinct points; each is borrowed exclusively through this
+/// call, so no conflicting reference can reach the same point.
+fn ec_point_cswap(c: c_int, a: &mut EcPoint, b: &mut EcPoint, w: c_int) -> c_int {
+    // SAFETY: the two points are distinct, so their coordinate slots do not
+    // overlap; each slot is NULL or a live `BIGNUM` and `BN_consttime_swap`
+    // accepts the unset state.
     unsafe {
-        BN_consttime_swap(c as core::ffi::c_ulong, (*a).x, (*b).x, w);
-        BN_consttime_swap(c as core::ffi::c_ulong, (*a).y, (*b).y, w);
-        BN_consttime_swap(c as core::ffi::c_ulong, (*a).z, (*b).z, w);
-        let t = ((*a).z_is_one ^ (*b).z_is_one) & c;
-        (*a).z_is_one ^= t;
-        (*b).z_is_one ^= t;
+        BN_consttime_swap(c as core::ffi::c_ulong, a.x, b.x, w);
+        BN_consttime_swap(c as core::ffi::c_ulong, a.y, b.y, w);
+        BN_consttime_swap(c as core::ffi::c_ulong, a.z, b.z, w);
+        let t = (a.z_is_one ^ b.z_is_one) & c;
+        a.z_is_one ^= t;
+        b.z_is_one ^= t;
         t
     }
 }
@@ -360,9 +360,9 @@ pub(crate) unsafe extern "C" fn ossl_ec_scalar_mul_ladder(
                 break 'err;
             }
 
-            ec_point_bn_set_flags(p, BN_FLG_CONSTTIME);
-            ec_point_bn_set_flags(r, BN_FLG_CONSTTIME);
-            ec_point_bn_set_flags(s, BN_FLG_CONSTTIME);
+            ec_point_bn_set_flags(&mut *p, BN_FLG_CONSTTIME);
+            ec_point_bn_set_flags(&mut *r, BN_FLG_CONSTTIME);
+            ec_point_bn_set_flags(&mut *s, BN_FLG_CONSTTIME);
 
             let cardinality = BN_CTX_get(ctx);
             let lambda = BN_CTX_get(ctx);
@@ -460,8 +460,10 @@ pub(crate) unsafe extern "C" fn ossl_ec_scalar_mul_ladder(
             // takes the §3.2 engine (PFP-2), every other plain width takes the
             // generic workspace (T29). Both are gated on the same plainness and
             // step-identity predicates as before.
-            let plain_ladder = ec_method_field_is_plain((*group).meth)
-                && (*(*group).meth).ladder_step.is_some_and(|step| {
+            let meth = (*group).meth;
+            let plain_ladder = !meth.is_null()
+                && ec_method_field_is_plain(&*meth)
+                && (*meth).ladder_step.is_some_and(|step| {
                     core::ptr::fn_addr_eq(step, ossl_ec_GFp_simple_ladder_step as EcLadderFn)
                 });
             let is_p256 = (*(*group).field).d.as_slice() == p256::FIELD_MODULUS.as_slice();
@@ -571,7 +573,7 @@ pub(crate) unsafe extern "C" fn ossl_ec_scalar_mul_ladder(
                     let mut ok = 1;
                     while i >= 0 {
                         let kbit = BN_is_bit_set(k, i) ^ pbit;
-                        let _z_is_one = ec_point_cswap(kbit, r, s, group_top);
+                        let _z_is_one = ec_point_cswap(kbit, &mut *r, &mut *s, group_top);
 
                         /* Perform a single step of the Montgomery ladder */
                         let stepped = match ladder_ws.as_mut() {
@@ -591,7 +593,7 @@ pub(crate) unsafe extern "C" fn ossl_ec_scalar_mul_ladder(
                     }
                     if ok != 0 {
                         /* one final cswap to move the right value into r */
-                        let _z_is_one = ec_point_cswap(pbit, r, s, group_top);
+                        let _z_is_one = ec_point_cswap(pbit, &mut *r, &mut *s, group_top);
                     }
                     ok
                 }
@@ -700,10 +702,10 @@ unsafe fn p256_ladder_run<K: FieldKernel<FieldDomain>>(
         let rz = ladder.rz_canonical();
         let sx = ladder.sx_canonical();
         let sz = ladder.sz_canonical();
-        let stored = declassify_coordinate((*r).x, &rx)
-            && declassify_coordinate((*r).z, &rz)
-            && declassify_coordinate((*s).x, &sx)
-            && declassify_coordinate((*s).z, &sz);
+        let stored = declassify_coordinate(&mut *(*r).x, &rx)
+            && declassify_coordinate(&mut *(*r).z, &rz)
+            && declassify_coordinate(&mut *(*s).x, &sx)
+            && declassify_coordinate(&mut *(*s).z, &sz);
         c_int::from(stored)
     }
 }
@@ -1561,14 +1563,14 @@ mod pfp2_tests {
                 let mut i = cardinality_bits - 1;
                 while i >= 0 {
                     let kbit = BN_is_bit_set(k, i) ^ pbit;
-                    let _z_is_one = ec_point_cswap(kbit, r, s, group_top);
+                    let _z_is_one = ec_point_cswap(kbit, &mut *r, &mut *s, group_top);
                     if ossl_ec_GFp_simple_ladder_step(group, r, s, p, ctx) == 0 {
                         break 'err;
                     }
                     pbit ^= kbit;
                     i -= 1;
                 }
-                let _z_is_one = ec_point_cswap(pbit, r, s, group_top);
+                let _z_is_one = ec_point_cswap(pbit, &mut *r, &mut *s, group_top);
                 if ec_point_ladder_post(group, r, s, p, ctx) == 0 {
                     break 'err;
                 }

@@ -158,21 +158,14 @@ pub extern "C" fn EC_GFp_mont_method() -> *const EcMethod {
 ///
 /// # Safety
 ///
-/// `group` is NULL or a live `EC_GROUP`. When `Some` is returned the pointer is
+/// `group` is a live `EC_GROUP`. When `Some` is returned the pointer is
 /// the live `MontCtx` that `group` owns through `field_data1`.
-pub(crate) unsafe fn mont_field_data(group: *const EcGroup) -> Option<*mut MontCtx> {
-    // SAFETY: the caller guarantees `group` is NULL or live; the method pointer
-    // and the slot are read under that contract.
-    unsafe {
-        if group.is_null() {
-            return None;
-        }
-        let meth = (*group).meth;
-        if meth.is_null() || !core::ptr::eq(meth, EC_GFp_mont_method()) {
-            return None;
-        }
-        Some((*group).field_data1.cast::<MontCtx>())
+pub(crate) fn mont_field_data(group: &EcGroup) -> Option<*mut MontCtx> {
+    let meth = group.meth;
+    if meth.is_null() || !core::ptr::eq(meth, EC_GFp_mont_method()) {
+        return None;
     }
+    Some(group.field_data1.cast::<MontCtx>())
 }
 
 /// Set or clear the specialised-reduction admission on the group's Montgomery
@@ -183,17 +176,12 @@ pub(crate) unsafe fn mont_field_data(group: *const EcGroup) -> Option<*mut MontC
 /// `B-EC-MONT-FIELD-DATA1` (`BOUNDARY_COVERED`) has not established that its
 /// `field_data1` is a [`MontCtx`].
 ///
-/// # Safety
-///
-/// `group` is NULL or a live `EC_GROUP`.
-pub(crate) unsafe fn set_group_special_reduction(group: *mut EcGroup, admitted: SpecialReduction) {
-    // SAFETY: the caller guarantees `group` is NULL or live, and
-    // `mont_field_data` establishes the slot's type from the method identity
-    // before the write reaches it.
-    unsafe {
-        if let Some(mont) = mont_field_data(group) {
-            set_special_reduction(mont, admitted);
-        }
+/// `group` is a live `EC_GROUP`.
+pub(crate) fn set_group_special_reduction(group: &mut EcGroup, admitted: SpecialReduction) {
+    if let Some(mont) = mont_field_data(group) {
+        // SAFETY: `mont_field_data` established from the method identity that the
+        // slot is the live `MontCtx` this group owns, so the write reaches it.
+        unsafe { set_special_reduction(mont, admitted) };
     }
 }
 

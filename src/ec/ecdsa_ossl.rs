@@ -261,16 +261,12 @@ pub unsafe extern "C" fn ossl_ecdsa_sign(
 /// `ecdsa_sign_sig` is the simple body. Only then can the deterministic entry hand the typed nonce
 /// to [`sign_sig_impl`] directly and stay byte-for-byte equivalent to the `BIGNUM` re-entry.
 ///
-/// # Safety
-///
-/// `eckey` is NULL or a live key whose group and method pointers, when non-NULL, are live.
-unsafe fn sign_dispatch_is_default(eckey: *const EcKey) -> bool {
-    // SAFETY: the caller guarantees the pointers are NULL or live.
+/// `eckey` is a live key, borrowed for the call.
+fn sign_dispatch_is_default(eckey: &EcKey) -> bool {
+    // SAFETY: a live `EcKey`'s group and method pointers are NULL or live
+    // objects it references; every read below is guarded by a null check.
     unsafe {
-        if eckey.is_null() {
-            return false;
-        }
-        let key = &*eckey;
+        let key = eckey;
         if key.meth.is_null() {
             return false;
         }
@@ -347,7 +343,7 @@ pub unsafe extern "C" fn ossl_ecdsa_deterministic_sign(
         // simple signing body. A caller that installed a custom `EC_KEY_METHOD` or
         // a custom curve method expects the `BIGNUM` `(kinv, r)` contract, so the
         // slot stays NULL and `ecdsa_sign_setup` keeps the generic path.
-        let default_path = sign_dispatch_is_default(eckey);
+        let default_path = sign_dispatch_is_default(&*eckey);
         let mut typed_setup: Option<TypedSetup> = None;
         if ecdsa_sign_setup(
             eckey,
@@ -736,7 +732,7 @@ unsafe fn ecdsa_sign_setup(
          */
         if let Some(nonce) = typed_nonce.as_ref() {
             if let Some(r_typed) = nonce.r() {
-                if !crate::ec::smpl::declassify_coordinate_fixed(r, &r_typed.to_canonical()) {
+                if !crate::ec::smpl::declassify_coordinate_fixed(&mut *r, &r_typed.to_canonical()) {
                     // The published component's write. `r` was pre-grown with
                     // `BN_set_bit(r, order_bits)`, so this cannot allocate; a
                     // refusal is reported at the generic reduction's coordinate.
@@ -2820,7 +2816,10 @@ mod tests {
                 let typed_r_bn = BN_new();
                 assert!(!typed_r_bn.is_null());
                 assert!(
-                    crate::ec::smpl::declassify_coordinate(typed_r_bn, &r_typed.to_canonical()),
+                    crate::ec::smpl::declassify_coordinate(
+                        &mut *typed_r_bn,
+                        &r_typed.to_canonical()
+                    ),
                     "case {case}: the typed r must declassify"
                 );
                 assert_eq!(
@@ -4062,7 +4061,7 @@ mod tests {
             assert_eq!(EC_KEY_set_public_key(ec, public), 1);
             EC_POINT_free(public);
 
-            assert!(crate::ec::p256::fixed_base::admits(group));
+            assert!(crate::ec::p256::fixed_base::admits(group.as_ref()));
             assert!(crate::ec::p256::fixed_base::typed_nonce_admits(&*group));
 
             // A local copy of the method table with only `mul` set. `EcMethod`
@@ -4074,7 +4073,7 @@ mod tests {
             (*group_mut).meth = &patched as *const crate::ec::EcMethod;
 
             assert!(
-                crate::ec::p256::fixed_base::admits(group),
+                crate::ec::p256::fixed_base::admits(group.as_ref()),
                 "the ladder admission must be unchanged"
             );
             assert!(
@@ -4252,7 +4251,7 @@ mod tests {
                 let typed_bn = BN_new();
                 assert!(!typed_bn.is_null());
                 assert!(
-                    crate::ec::smpl::declassify_coordinate(typed_bn, &typed.to_canonical()),
+                    crate::ec::smpl::declassify_coordinate(&mut *typed_bn, &typed.to_canonical()),
                     "{name}: the typed residue must declassify"
                 );
 
@@ -4349,7 +4348,7 @@ mod tests {
                 let typed_bn = BN_new();
                 assert!(!typed_bn.is_null());
                 assert!(crate::ec::smpl::declassify_coordinate(
-                    typed_bn,
+                    &mut *typed_bn,
                     &typed_r.to_canonical()
                 ));
                 assert_eq!(
