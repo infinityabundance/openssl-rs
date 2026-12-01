@@ -43,6 +43,20 @@ count as code.
     marker `docs/UNSAFE.md` §2 requires). Counted over the raw text, because the
     marker *is* a comment.
 
+Shipped vs test-only
+--------------------
+Every construct is also partitioned into **shipped** (code the released crate
+compiles) and **test-only** (`#[cfg(test)]` code). A site is test-only when it
+is in a file reached only through a `#[cfg(test)] mod name;` declaration, or its
+offset is inside a `#[cfg(test)]` module or item span. The range finder is the
+safe-c33 census's (`atlas_refresh.find_cfg_test_ranges`), imported so the two
+measurements cannot disagree. The per-module row carries ``shipped_*`` and
+``test_only_*`` counts for every metric; the top-level ``test_only.by_module``
+lists the test-only set by module. The UNSAFE-FOOTPRINT growth court compares
+the **shipped** count: test-only code is not in the distributed crate, so
+counting it against a production ceiling is a measurement error, not a code
+property. The un-suffixed counts remain the all-source total.
+
 Classification (documented, and the growth court reads it)
 ----------------------------------------------------------
 A module is the first path component under `src/` (a directory, or a top-level
@@ -100,6 +114,15 @@ OUT = ATLAS / "unsafe-footprint.json"
 GENERATOR = "forensics/tools/unsafe_footprint.py"
 SRC = REPO_ROOT / "src"
 
+# The cfg(test) range finder is the safe-c33 census's, imported rather than
+# re-implemented so the shipped/test split cannot drift between
+# `unsafe_footprint.py` and `unsafe_census.py`.  The module is pure stdlib and
+# has no import-time side effects.
+_SAFE_C33 = Path(__file__).resolve().parents[1] / "memory-safety" / "campaign" / "safe-c33"
+if str(_SAFE_C33) not in sys.path:
+    sys.path.insert(0, str(_SAFE_C33))
+import atlas_refresh as _cfg  # noqa: E402
+
 # ---------------------------------------------------------------------------
 # The classification. `boundary` is an explicit, reasoned allowlist; every other
 # module (including a module added later) is `core`. The growth court reads this
@@ -129,6 +152,18 @@ _RE_UNSAFE_IMPL = re.compile(r"\bunsafe\s+impl\b")
 _RE_UNSAFE_TRAIT = re.compile(r"\bunsafe\s+trait\b")
 _RE_EXTERN_C_FN = re.compile(r'extern\s+"C"\s+fn')
 _RE_SAFETY = re.compile(r"\bSAFETY\s*:")
+
+# The constructs the shipped/test partition counts.  `extern_c_fns` is counted
+# over the string-preserving view and is handled separately below.
+PARTITION_METRICS = (
+    "unsafe_sites",
+    "unsafe_blocks",
+    "unsafe_fns",
+    "unsafe_externs",
+    "unsafe_impls",
+    "unsafe_traits",
+    "extern_c_fns",
+)
 
 
 def code_only(text: str, keep_strings: bool = False) -> str:
@@ -258,6 +293,64 @@ def _accumulate(dst: dict, add: dict) -> None:
         dst[key] = dst.get(key, 0) + value
 
 
+def _test_only_files(files: list[Path]) -> set[str]:
+    """Files reached only through a `#[cfg(test)] mod name;` declaration.
+
+    Mirrors the prepass `unsafe_census.py` runs, so a test-only file is
+    excluded from the shipped count in both measurements.
+    """
+    out: set[str] = set()
+    for path in files:
+        text = path.read_text(encoding="utf-8", errors="replace")
+        relpath = path.relative_to(REPO_ROOT).as_posix()
+        out.update(_cfg.find_cfg_test_external_mods(REPO_ROOT, relpath, code_only(text)))
+    return out
+
+
+def _partitioned_metrics(
+    text: str,
+    *,
+    is_test_file: bool,
+    module_ranges: list[dict],
+    item_ranges: list[dict],
+) -> dict[str, dict[str, int]]:
+    """The same constructs `_metrics` counts, split shipped vs `#[cfg(test)]`.
+
+    A site is test-only when it is in a file reached only through a
+    `#[cfg(test)]` module, or its offset falls inside a `#[cfg(test)]` module or
+    item span.  Everything else is shipped: code the released crate compiles.
+    """
+    code = code_only(text)
+    code_kept = code_only(text, keep_strings=True)
+    split = {
+        "shipped": {metric: 0 for metric in PARTITION_METRICS},
+        "test_only": {metric: 0 for metric in PARTITION_METRICS},
+    }
+
+    def _bucket(offset: int) -> dict[str, int]:
+        if is_test_file:
+            return split["test_only"]
+        if any(r["start"] <= offset <= r["end"] for r in module_ranges):
+            return split["test_only"]
+        if any(r["start"] <= offset <= r["end"] for r in item_ranges):
+            return split["test_only"]
+        return split["shipped"]
+
+    for metric, pattern in (
+        ("unsafe_sites", _RE_UNSAFE),
+        ("unsafe_blocks", _RE_UNSAFE_BLOCK),
+        ("unsafe_fns", _RE_UNSAFE_FN),
+        ("unsafe_externs", _RE_UNSAFE_EXTERN),
+        ("unsafe_impls", _RE_UNSAFE_IMPL),
+        ("unsafe_traits", _RE_UNSAFE_TRAIT),
+    ):
+        for match in pattern.finditer(code):
+            _bucket(match.start())[metric] += 1
+    for match in _RE_EXTERN_C_FN.finditer(code_kept):
+        _bucket(match.start())["extern_c_fns"] += 1
+    return split
+
+
 def scan() -> dict:
     """The footprint of every module, by the definitions in this module's docstring.
 
@@ -265,16 +358,27 @@ def scan() -> dict:
     environment or host value enters the result.
     """
     files = sorted(SRC.rglob("*.rs"))
+    test_only_files = _test_only_files(files)
     modules: dict[str, dict] = {}
     sources = hashlib.sha256()
     for path in files:
         text = path.read_text(encoding="utf-8", errors="replace")
         module = module_of(path.relative_to(SRC))
+        relpath = path.relative_to(REPO_ROOT).as_posix()
         entry = modules.setdefault(module, {"module": module, "classification": classify(module),
                                             "files": 0})
         entry["files"] += 1
         _accumulate(entry, _metrics(text))
-        relpath = path.relative_to(REPO_ROOT).as_posix()
+        module_ranges, item_ranges, _external = _cfg.find_cfg_test_ranges(code_only(text))
+        split = _partitioned_metrics(
+            text,
+            is_test_file=relpath in test_only_files,
+            module_ranges=module_ranges,
+            item_ranges=item_ranges,
+        )
+        for bucket in ("shipped", "test_only"):
+            for metric, value in split[bucket].items():
+                entry[f"{bucket}_{metric}"] = entry.get(f"{bucket}_{metric}", 0) + value
         sources.update(relpath.encode("utf-8"))
         sources.update(b"\0")
         sources.update(sha256_file(path).encode("ascii"))
@@ -292,20 +396,46 @@ def scan() -> dict:
         "unsafe_traits": 0,
         "extern_c_fns": 0,
         "safety_comments": 0,
+        "shipped": {metric: 0 for metric in PARTITION_METRICS},
+        "test_only": {metric: 0 for metric in PARTITION_METRICS},
         "by_class": {
-            "boundary": {"modules": 0, "unsafe_sites": 0, "extern_c_fns": 0},
-            "core": {"modules": 0, "unsafe_sites": 0, "extern_c_fns": 0},
+            "boundary": {"modules": 0, "unsafe_sites": 0, "extern_c_fns": 0,
+                         "shipped_unsafe_sites": 0, "test_only_unsafe_sites": 0,
+                         "shipped_extern_c_fns": 0, "test_only_extern_c_fns": 0},
+            "core": {"modules": 0, "unsafe_sites": 0, "extern_c_fns": 0,
+                     "shipped_unsafe_sites": 0, "test_only_unsafe_sites": 0,
+                     "shipped_extern_c_fns": 0, "test_only_extern_c_fns": 0},
         },
     }
     for row in rows:
         for key in ("unsafe_sites", "unsafe_blocks", "unsafe_fns", "unsafe_externs",
                     "unsafe_impls", "unsafe_traits", "extern_c_fns", "safety_comments"):
             totals[key] += row.get(key, 0)
+        for bucket in ("shipped", "test_only"):
+            for metric in PARTITION_METRICS:
+                totals[bucket][metric] += row.get(f"{bucket}_{metric}", 0)
         split = totals["by_class"][row["classification"]]
         split["modules"] += 1
-        split["unsafe_sites"] += row.get("unsafe_sites", 0)
-        split["extern_c_fns"] += row.get("extern_c_fns", 0)
-    return {"modules": rows, "totals": totals, "sources_sha256": sources.hexdigest()}
+        for key in ("unsafe_sites", "extern_c_fns"):
+            split[key] += row.get(key, 0)
+            split[f"shipped_{key}"] += row.get(f"shipped_{key}", 0)
+            split[f"test_only_{key}"] += row.get(f"test_only_{key}", 0)
+
+    test_modules = {
+        row["module"]: {metric: row[f"test_only_{metric}"] for metric in PARTITION_METRICS
+                        if row.get(f"test_only_{metric}", 0)}
+        for row in rows
+        if any(row.get(f"test_only_{metric}", 0) for metric in PARTITION_METRICS)
+    }
+    return {
+        "modules": rows,
+        "totals": totals,
+        "sources_sha256": sources.hexdigest(),
+        "test_only": {
+            "files": sorted(test_only_files),
+            "by_module": test_modules,
+        },
+    }
 
 
 def main(argv: list[str]) -> int:
@@ -352,6 +482,18 @@ def main(argv: list[str]) -> int:
         },
         "totals": result["totals"],
         "modules": result["modules"],
+        "test_only": result["test_only"],
+        "partition": {
+            "shipped": (
+                "constructs in code the released crate compiles: not inside a #[cfg(test)] "
+                "module or item, and not in a file reached only through a #[cfg(test)] mod"
+            ),
+            "test_only": (
+                "constructs under #[cfg(test)]; absent from the release configuration and "
+                "therefore not counted against a production ceiling"
+            ),
+            "bound_basis": "the UNSAFE-FOOTPRINT growth court compares the shipped_* counts",
+        },
     }
     inputs = [
         InputRef(
@@ -373,10 +515,17 @@ def main(argv: list[str]) -> int:
     print(f"[unsafe-footprint] {t['files']} files, {t['lines']} lines; "
           f"{t['unsafe_sites']} unsafe site(s), {t['extern_c_fns']} `extern \"C\" fn`, "
           f"{t['safety_comments']} SAFETY comment(s)")
-    print(f"  core:     {core['modules']} module(s), {core['unsafe_sites']} unsafe site(s), "
-          f"{core['extern_c_fns']} `extern \"C\" fn`")
-    print(f"  boundary: {boundary['modules']} module(s), {boundary['unsafe_sites']} unsafe "
-          f"site(s), {boundary['extern_c_fns']} `extern \"C\" fn`")
+    print(f"  shipped:  {t['shipped']['unsafe_sites']} unsafe site(s) "
+          f"({t['shipped']['unsafe_blocks']} block(s), {t['shipped']['unsafe_fns']} fn), "
+          f"{t['shipped']['extern_c_fns']} `extern \"C\" fn`")
+    print(f"  test:     {t['test_only']['unsafe_sites']} unsafe site(s) "
+          f"({t['test_only']['unsafe_blocks']} block(s)), "
+          f"{len(result['test_only']['files'])} test-only file(s); excluded from the bound")
+    print(f"  core:     {core['modules']} module(s), shipped {core['shipped_unsafe_sites']} "
+          f"unsafe site(s), {core['shipped_extern_c_fns']} `extern \"C\" fn`")
+    print(f"  boundary: {boundary['modules']} module(s), shipped "
+          f"{boundary['shipped_unsafe_sites']} unsafe site(s), "
+          f"{boundary['shipped_extern_c_fns']} `extern \"C\" fn`")
     print(f"  -> {rel(OUT)}")
     return 0
 

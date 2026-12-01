@@ -1,0 +1,87 @@
+{
+  "schema": "openssl-rs/unsafe-counting-changes/v1",
+  "phase": 18,
+  "kind": "unsafe-counting-changes",
+  "subject": "safe interface promoted to `unsafe fn`",
+  "classification": "counting-change",
+  "measured": {
+    "metric": "unsafe_fns",
+    "baseline": {
+      "artifact": "forensics/atlas/unsafe-footprint.json",
+      "commit": "fb1903ed3",
+      "total": 4722,
+      "shipped": 4563,
+      "test_only": 159
+    },
+    "candidate": {
+      "commit": "1fac6afdc99aef59391b6514bddc53131c3549fc",
+      "total": 4783,
+      "shipped": 4580,
+      "test_only": 203
+    },
+    "delta_total": 61,
+    "delta_shipped": 17,
+    "delta_test_only": 44,
+    "bound_relevant": "delta_shipped"
+  },
+  "reason": "Functions that already existed as safe declarations but whose bodies read or store caller-supplied memory (or dereference a caller-supplied pointer) were reclassified as `unsafe fn` with a `# Safety` contract, and their in-crate callers now state the established precondition. The reclassification adds one `unsafe` keyword per declaration and forces each caller's operation into an `unsafe { }` block; it raises the keyword count without adding a new unsafe operation. The all-source net is +61, matching the operator's figure, but only +17 is shipped (the surface the bound measures); the other +44 are test-harness declarations under `#[cfg(test)]` and are excluded from the bound. The net shipped +17 is the promotions in the commits below offset by the concurrent elimination work, so it is not a gross count.",
+  "commits": [
+    {
+      "commit": "ecc5356c8",
+      "alias": "97a1240e7",
+      "subject": "soundness: close the remaining safe interfaces that reach caller memory",
+      "reason": "OPENSSL_init_crypto, CONF_set_default_method, the pkcs7 predicates and detached queries, the two statem_srvr senders, md32::store_word, ErrState::set_data, ossl_namemap_empty and the three lib-ctx lock helpers read or store caller memory."
+    },
+    {
+      "commit": "5f90e829f",
+      "alias": "688c27cb8",
+      "subject": "soundness: nine safe interfaces that dereference caller pointers are now unsafe",
+      "reason": "COMP_get_type/name, SSL_COMP_get_name, OBJ_NAME_add/get/remove and ssl_set_version_bound dereference caller-supplied pointers."
+    },
+    {
+      "commit": "c25522ab4",
+      "subject": "soundness: three X509 helpers no longer hide raw-pointer work behind safe signatures",
+      "reason": "i2v_ainfo_err, v2i_ainfo_err and nc_email_eai consume caller-supplied stacks or Asn1Type values."
+    },
+    {
+      "commit": "73f45a88f",
+      "subject": "soundness: close the four internal holes, and a staging-buffer aliasing UB Miri found",
+      "reason": "sha256_block and sha512_block require extent and disjointness contracts the safe signatures did not carry."
+    },
+    {
+      "commit": "2f4cba30d",
+      "subject": "fix(err): B34 make the allocator file contract unsafe and guard state reentry",
+      "reason": "The allocator file-coordinate seam stores caller-supplied file/line metadata."
+    },
+    {
+      "commit": "18880b751",
+      "subject": "refactor(runtime): make the refcount protocol an unsafe ownership boundary",
+      "reason": "The refcount protocol imposes an ownership precondition a safe caller could violate."
+    },
+    {
+      "commit": "89108db75",
+      "subject": "fix(hpke): remove safe raw-pointer paths and bound export/cleanse extents",
+      "reason": "HPKE export/cleanse paths accepted raw caller buffers behind safe signatures."
+    },
+    {
+      "commit": "66c722cfd",
+      "subject": "soundness: remove a Miri-visible calling-convention UB and three un-cleansed releases",
+      "reason": "The corrected calling convention carries a caller obligation."
+    }
+  ],
+  "growth_context": {
+    "baseline_commit": "fb1903ed3",
+    "candidate_commit": "1fac6afdc99aef59391b6514bddc53131c3549fc",
+    "unsafe_sites": {"total": 621, "shipped": -19, "test_only": 640},
+    "unsafe_blocks": {"total": 754, "shipped": 175, "test_only": 579},
+    "unsafe_fns": {"total": 61, "shipped": 17, "test_only": 44},
+    "extern_c_fns": {"total": 131, "shipped": 13, "test_only": 118},
+    "note": "The +621 site growth is entirely test-only: shipped sites fell by 19. Test-only code is absent from the distributed crate, so it cannot support a production footprint claim in either direction."
+  },
+  "verification": {
+    "basis": "shipped/test-only split from forensics/tools/unsafe_footprint.py, measured on the baseline tree at fb1903ed3 and the current candidate",
+    "bounds_affected": false,
+    "note": "This record changes no numeric ceiling in artifacts/phase18/unsafe-bounds.json. It preserves the promotion's provenance and separates the shipped count the bound reads from the test-only count it must not."
+  },
+  "generator": "authored (forensics/tools/phase18_courts.py binds it as an input)"
+}

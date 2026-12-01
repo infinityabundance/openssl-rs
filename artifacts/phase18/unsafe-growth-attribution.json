@@ -1,0 +1,399 @@
+{
+  "schema": "openssl-rs/unsafe-growth-attribution/v1",
+  "phase": 18,
+  "kind": "unsafe-growth-attribution",
+  "baseline": {
+    "commit": "fb1903ed3",
+    "basis": "shipped unsafe sites measured with forensics/tools/unsafe_footprint.py on the baseline tree"
+  },
+  "candidate": {
+    "commit": "1fac6afdc99aef59391b6514bddc53131c3549fc",
+    "note": "working tree; src/ is unmodified from this commit"
+  },
+  "summary": {
+    "grown_module_count": 6,
+    "modules_grown": [
+      "aes",
+      "cms",
+      "ec",
+      "evp",
+      "pkcs7",
+      "ts"
+    ],
+    "justified": [
+      "aes",
+      "cms",
+      "evp",
+      "pkcs7",
+      "ts"
+    ],
+    "findings": [
+      "ec"
+    ],
+    "not_growth": "ssl's +232 excess over its old ceiling is a PRE-EXISTING overage, not growth: its shipped count is -39 against the baseline (3774 -> 3735), and it was already above the stale 3503 all-source ceiling at fb1903ed3.  The reallocation grandfathered it to its current shipped count and the record says so; it is not counted among the six grown modules."
+  },
+  "modules": [
+    {
+      "module": "aes",
+      "metric": "unsafe_sites",
+      "verdict": "justified",
+      "baseline": 39,
+      "old_ceiling": 43,
+      "candidate": 68,
+      "delta": 29,
+      "mechanism": {
+        "unsafe_blocks": 17,
+        "unsafe_fns": 11,
+        "unsafe_externs": 1,
+        "extern_c_fns": 1
+      },
+      "commits": [
+        "32fb28676",
+        "6864638cc",
+        "c27e93739",
+        "89490a1aa",
+        "c1a100a8d"
+      ],
+      "files": [
+        {
+          "file": "src/aes.rs",
+          "baseline": 39,
+          "candidate": 68,
+          "delta": 29
+        }
+      ],
+      "attribution": "PFP-63/64/67/68/69/70 add the AES-NI/VAES intrinsics and the table-free portable fallback in src/aes.rs (`aes_expand_ni`, `aes_encrypt_ni`, `aes_ctr32_vaes`, and the `_mm_*`/`_mm256_*` calls), plus the crate-private C entry `aes_ctr32_encrypt_blocks`.  The table-based AES leaves production on every CPU.",
+      "justification": "The unsafe is CPU-intrinsic code that cannot be expressed in safe Rust and the C-ABI entry that dispatches it; it is inherent, narrow (crates/aes.rs hardware arm), and the change removes data-dependent table lookups from production.  Ceiling raised to the measured shipped count, no headroom."
+    },
+    {
+      "module": "cms",
+      "metric": "unsafe_sites",
+      "verdict": "justified",
+      "baseline": 2410,
+      "old_ceiling": 2408,
+      "candidate": 2412,
+      "delta": 2,
+      "mechanism": {
+        "unsafe_blocks": 2,
+        "unsafe_fns": 0,
+        "unsafe_externs": 0,
+        "extern_c_fns": 2
+      },
+      "commits": [
+        "66c722cfd",
+        "73f45a88f",
+        "3dd512486",
+        "75b340ae5"
+      ],
+      "files": [
+        {
+          "file": "src/cms/cms_enc.rs",
+          "baseline": 82,
+          "candidate": 84,
+          "delta": 2
+        },
+        {
+          "file": "src/cms/cms_asn1.rs",
+          "baseline": 56,
+          "candidate": 57,
+          "delta": 1
+        },
+        {
+          "file": "src/cms/cms_env.rs",
+          "baseline": 497,
+          "candidate": 496,
+          "delta": -1
+        }
+      ],
+      "attribution": "Soundness work: the ASN.1 template item is reached through `call_item_exp` (two new `extern \"C\"` ADB accessors, `cms_adb` and `cms_ori_adb`) and `cms_enc`/`cms_asn1` gain two raw member reads behind release/lifetime contracts.",
+      "justification": "Reclassification and contract work, not new operations: two blocks, no new `unsafe fn`, and the extern growth is the C-ABI trampoline that removes a calling-convention UB.  Ceiling raised to the measured shipped count."
+    },
+    {
+      "module": "ec",
+      "metric": "unsafe_sites",
+      "verdict": "finding",
+      "baseline": 1690,
+      "old_ceiling": 1674,
+      "candidate": 1760,
+      "delta": 70,
+      "mechanism": {
+        "unsafe_blocks": 46,
+        "unsafe_fns": 34,
+        "unsafe_externs": -10,
+        "extern_c_fns": 2
+      },
+      "commits": [
+        "289f11187",
+        "628cd343b",
+        "449904105",
+        "a6b3282db",
+        "15c4551e0"
+      ],
+      "files": [
+        {
+          "file": "src/ec/p256/fixed_base.rs",
+          "baseline": 0,
+          "candidate": 47,
+          "delta": 47
+        },
+        {
+          "file": "src/ec/smpl.rs",
+          "baseline": 65,
+          "candidate": 77,
+          "delta": 12
+        },
+        {
+          "file": "src/ec/ecx_meth.rs",
+          "baseline": 192,
+          "candidate": 182,
+          "delta": -10
+        },
+        {
+          "file": "src/ec/p256.rs",
+          "baseline": 0,
+          "candidate": 7,
+          "delta": 7
+        },
+        {
+          "file": "src/ec/ecdsa_ossl.rs",
+          "baseline": 24,
+          "candidate": 28,
+          "delta": 4
+        },
+        {
+          "file": "src/ec/mont.rs",
+          "baseline": 22,
+          "candidate": 26,
+          "delta": 4
+        },
+        {
+          "file": "src/ec/mult.rs",
+          "baseline": 29,
+          "candidate": 31,
+          "delta": 2
+        },
+        {
+          "file": "src/ec/p384.rs",
+          "baseline": 0,
+          "candidate": 2,
+          "delta": 2
+        },
+        {
+          "file": "src/ec/p521.rs",
+          "baseline": 0,
+          "candidate": 2,
+          "delta": 2
+        }
+      ],
+      "attribution": "PFP-3 adds src/ec/p256/fixed_base.rs (+47 shipped sites): the fixed-base comb adopts raw `*const EcGroup`/`*const BigNum` and writes limbs through `as_ref`/`as_mut` and `stage_private_scalar`.  The FRC-3 constant-time ECDSA/BN series adds contract-promoted `unsafe fn`s and blocks in smpl (+12), p256 (+7), ecdsa_ossl (+4), mont (+4), mult (+2), p384/p521 (+2 each); ecx_meth falls 10.  Declarations rise 34 and blocks 46 while `unsafe extern` falls 10, so this is not new ABI export.",
+      "justification": "FINDING \u2014 not raised.  The +47 fixed-base sites are new unsafe surface for a performance feature, not a soundness reclassification.  The helpers take raw C-struct pointers from ABI callers; internal callers could take borrowed `&EcGroup`/`&mut BigNum` and confine adoption to the C-ABI fa\u00e7ade.  The growth is avoidable (relocatable), so it stays an excess: ec keeps its old ceiling and the court reports +86."
+    },
+    {
+      "module": "evp",
+      "metric": "unsafe_sites",
+      "verdict": "justified",
+      "baseline": 8193,
+      "old_ceiling": 8029,
+      "candidate": 8199,
+      "delta": 6,
+      "mechanism": {
+        "unsafe_blocks": 11,
+        "unsafe_fns": -2,
+        "unsafe_externs": -3,
+        "extern_c_fns": 0
+      },
+      "commits": [
+        "ecc5356c8",
+        "5f90e829f",
+        "7c03c2681",
+        "f3a3defd9",
+        "d0b36d728"
+      ],
+      "files": [
+        {
+          "file": "src/evp/digest.rs",
+          "baseline": 814,
+          "candidate": 828,
+          "delta": 14
+        },
+        {
+          "file": "src/evp/cipher_ctx.rs",
+          "baseline": 660,
+          "candidate": 656,
+          "delta": -4
+        },
+        {
+          "file": "src/evp/fetch.rs",
+          "baseline": 125,
+          "candidate": 122,
+          "delta": -3
+        },
+        {
+          "file": "src/evp/e_rc2.rs",
+          "baseline": 57,
+          "candidate": 55,
+          "delta": -2
+        },
+        {
+          "file": "src/evp/legacy_evp.rs",
+          "baseline": 37,
+          "candidate": 39,
+          "delta": 2
+        },
+        {
+          "file": "src/evp/cipher.rs",
+          "baseline": 204,
+          "candidate": 205,
+          "delta": 1
+        },
+        {
+          "file": "src/evp/e_aes.rs",
+          "baseline": 161,
+          "candidate": 160,
+          "delta": -1
+        },
+        {
+          "file": "src/evp/e_des3.rs",
+          "baseline": 62,
+          "candidate": 61,
+          "delta": -1
+        }
+      ],
+      "attribution": "Soundness reclassification in src/evp/digest.rs (+14): `evp_md_ctx_algctx_is_missing` becomes `unsafe fn` and every params entry point checks the raw `algctx`, offset by eliminations in cipher_ctx (-4), fetch (-3), e_rc2 (-2), e_aes (-1) and e_des3 (-1).  Net +6 shipped; no new ABI.",
+      "justification": "Net growth is contract promotion on the digest entry points, with more declarations eliminated than added and no new extern surface.  Ceiling raised to the measured shipped count."
+    },
+    {
+      "module": "pkcs7",
+      "metric": "unsafe_sites",
+      "verdict": "justified",
+      "baseline": 942,
+      "old_ceiling": 931,
+      "candidate": 969,
+      "delta": 27,
+      "mechanism": {
+        "unsafe_blocks": 20,
+        "unsafe_fns": 7,
+        "unsafe_externs": 0,
+        "extern_c_fns": 1
+      },
+      "commits": [
+        "ecc5356c8",
+        "66c722cfd"
+      ],
+      "files": [
+        {
+          "file": "src/pkcs7/pk7_lib.rs",
+          "baseline": 225,
+          "candidate": 241,
+          "delta": 16
+        },
+        {
+          "file": "src/pkcs7/pk7_doit.rs",
+          "baseline": 391,
+          "candidate": 398,
+          "delta": 7
+        },
+        {
+          "file": "src/pkcs7/pk7_smime.rs",
+          "baseline": 170,
+          "candidate": 174,
+          "delta": 4
+        }
+      ],
+      "attribution": "Soundness promotion: the PKCS#7 predicates (`pkcs7_type_is_signed`, `_is_signed_and_enveloped`, `_is_enveloped`, `_is_digest`, `_is_data`, `pkcs7_get_detached`) become `unsafe fn` because they dereference a caller pointer; pk7_lib (+16), pk7_doit (+7) and pk7_smime (+4) carry the forced call-site blocks.  One `extern \"C\"` ADB accessor is added.",
+      "justification": "Reclassification, not new operations: seven new `unsafe fn` declarations and the blocks `unsafe_op_in_unsafe_fn = deny` forces at their callers; no new exported ABI.  Ceiling raised to the measured shipped count."
+    },
+    {
+      "module": "ts",
+      "metric": "unsafe_sites",
+      "verdict": "justified",
+      "baseline": 1129,
+      "old_ceiling": 1125,
+      "candidate": 1133,
+      "delta": 4,
+      "mechanism": {
+        "unsafe_blocks": 4,
+        "unsafe_fns": 0,
+        "unsafe_externs": 0,
+        "extern_c_fns": 0
+      },
+      "commits": [
+        "ecc5356c8"
+      ],
+      "files": [
+        {
+          "file": "src/ts/ts_asn1.rs",
+          "baseline": 124,
+          "candidate": 126,
+          "delta": 2
+        },
+        {
+          "file": "src/ts/ts_rsp_verify.rs",
+          "baseline": 157,
+          "candidate": 159,
+          "delta": 2
+        }
+      ],
+      "attribution": "Four call-site blocks in ts_asn1 (+2) and ts_rsp_verify (+2) for the promoted PKCS#7 predicates; no new declaration or ABI.",
+      "justification": "Mechanically forced call-site blocks from a soundness promotion; no new operation.  Ceiling raised to the measured shipped count."
+    }
+  ],
+  "extern_c_fns_growth": [
+    {
+      "module": "aes",
+      "baseline": 17,
+      "old_ceiling": 17,
+      "candidate": 18,
+      "delta": 1,
+      "attribution": "`aes_ctr32_encrypt_blocks` becomes a crate-private `unsafe extern \"C\" fn` as the AES-CTR32 dispatch entry.",
+      "verdict": "justified"
+    },
+    {
+      "module": "cms",
+      "baseline": 248,
+      "old_ceiling": 247,
+      "candidate": 250,
+      "delta": 2,
+      "attribution": "Two `extern \"C\"` ADB accessors (`cms_adb`, `cms_ori_adb`) for the `call_item_exp` template trampoline that removes a calling-convention UB.",
+      "verdict": "justified"
+    },
+    {
+      "module": "ec",
+      "baseline": 545,
+      "old_ceiling": 545,
+      "candidate": 547,
+      "delta": 2,
+      "attribution": "Extern declarations in the FRC-3/PFP-3 EC work.",
+      "verdict": "finding"
+    },
+    {
+      "module": "pkcs7",
+      "baseline": 126,
+      "old_ceiling": 126,
+      "candidate": 127,
+      "delta": 1,
+      "attribution": "One `extern \"C\"` ADB accessor (`pkcs7_adb`) for the same template trampoline.",
+      "verdict": "justified"
+    },
+    {
+      "module": "pkcs12",
+      "baseline": 130,
+      "old_ceiling": 130,
+      "candidate": 132,
+      "delta": 2,
+      "attribution": "Two `extern \"C\"` ADB accessors (`pkcs12_bags_adb`, `pkcs12_safebag_adb`) for the same template trampoline.",
+      "verdict": "justified"
+    },
+    {
+      "module": "ssl",
+      "baseline": 699,
+      "old_ceiling": 698,
+      "candidate": 700,
+      "delta": 1,
+      "attribution": "Net +1 exported C ABI after adding `OSSL_default_cipher_list`, `OSSL_default_ciphersuites`, `SSL_get_domain_flags`, `SSL_alloc_buffers`, `SSL_free_buffers` and `SSL_set_debug` and removing others; the additions are required public API, not a reclassification.",
+      "verdict": "justified"
+    }
+  ],
+  "method": "A module 'grew' when its shipped unsafe_sites at the candidate exceed its shipped count at fb1903ed3.  The six are exactly the violating modules with delta > 0; the other ten violating modules have delta <= 0 (pre-existing overage).  Mechanism deltas are the shipped unsafe_blocks/unsafe_fns/unsafe_externs/extern_c_fns at candidate minus baseline.  File deltas are per-file shipped unsafe_sites.",
+  "generator": "authored (derived from git and forensics/tools/unsafe_footprint.py)"
+}

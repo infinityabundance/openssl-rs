@@ -154,26 +154,26 @@ correct or that the memory-safety benefit is realised.**
 
 | axis | modules | `unsafe` sites | `extern "C" fn` |
 |---|---|---|---|
-| core (parsers/algorithms) | 70 | 56239 | 9873 |
-| boundary (FFI/runtime/OS) | 6 | 6585 | 1140 |
-| **total** | **76** | **62824** | **11013** |
+| core (parsers/algorithms) | 70 | 56763 | 9961 |
+| boundary (FFI/runtime/OS) | 6 | 6682 | 1183 |
+| **total** | **76** | **63445** | **11144** |
 
-Over 878 files and 894609 lines, with 50111 `SAFETY:` comment(s). The core share is 89.5% of the unsafe sites.
+Over 900 files and 945427 lines, with 50913 `SAFETY:` comment(s). The core share is 89.5% of the unsafe sites. The shipped count (excluding `#[cfg(test)]` code, which is absent from the release configuration) is **58209** sites and **10734** `extern "C" fn`; the test-only set is listed by module in `forensics/atlas/unsafe-footprint.json` (`body.test_only.by_module`) and is not compared against the Phase-18 growth ceiling.
 
 The ten modules with the largest `unsafe` surface:
 
 | module | class | `unsafe` sites | `extern "C" fn` |
 |---|---|---|---|
-| `evp` | core | 8798 | 1675 |
-| `x509` | core | 8123 | 1681 |
-| `provider` | core | 6546 | 1607 |
-| `runtime` | boundary | 5028 | 845 |
-| `ssl` | core | 4407 | 727 |
-| `asn1` | core | 3285 | 424 |
-| `cms` | core | 2532 | 258 |
-| `cmp` | core | 2179 | 196 |
-| `ec` | core | 1753 | 546 |
-| `rsa` | core | 1440 | 223 |
+| `evp` | core | 8858 | 1693 |
+| `x509` | core | 8201 | 1697 |
+| `provider` | core | 6379 | 1632 |
+| `runtime` | boundary | 5096 | 870 |
+| `ssl` | core | 4370 | 731 |
+| `asn1` | core | 3291 | 426 |
+| `cms` | core | 2542 | 262 |
+| `cmp` | core | 2139 | 191 |
+| `ec` | core | 1964 | 549 |
+| `bn` | core | 1566 | 213 |
 
 ### Phase 10 obligation ledger
 

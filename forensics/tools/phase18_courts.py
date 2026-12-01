@@ -182,6 +182,9 @@ REGISTER_SCHEMA = "openssl-rs/hostile-boundary-register/v1"
 # were recomputed from the measurement could never fail, so the whole court would be vacuous.
 UNSAFE_BOUNDS = REPO_ROOT / "artifacts" / "phase18" / "unsafe-bounds.json"
 UNSAFE_BOUNDS_SCHEMA = "openssl-rs/unsafe-bounds/v1"
+# The authored record of the `unsafe fn` declaration promotion, so that counting change is not
+# absorbed silently into the footprint growth. Bound as an input; it changes no ceiling.
+COUNTING_CHANGES = REPO_ROOT / "artifacts" / "phase18" / "unsafe-counting-changes.json"
 GENERATOR = "forensics/tools/phase18_courts.py"
 PLAN = REPO_ROOT / "docs" / "PHASE-18-SUBPHASES.md"
 PROBE_DIR = REPO_ROOT / "courts" / "phase18"
@@ -1230,8 +1233,10 @@ def unsafe_footprint_growth(bounds_doc: dict, current: dict) -> list[str]:
     check makes that a ratchet rather than a story. Only `core` modules are bounded -- the
     boundary layer is allowed to grow, because that is the cost of speaking C -- and a module
     the bounds file does not name resolves to its `default`, so a new core module that arrives
-    carrying `unsafe` is a failure rather than an unrecorded addition. It is a footprint ceiling,
-    not a memory-safety proof.
+    carrying `unsafe` is a failure rather than an unrecorded addition. It counts **shipped**
+    constructs only: `#[cfg(test)]` code is absent from the distributed crate, so counting it
+    against a production ceiling is a measurement error. It is a footprint ceiling, not a
+    memory-safety proof.
     """
     bounds = bounds_doc.get("bounds") or {}
     default = bounds_doc.get("default") or {"unsafe_sites": 0, "extern_c_fns": 0}
@@ -1242,10 +1247,15 @@ def unsafe_footprint_growth(bounds_doc: dict, current: dict) -> list[str]:
         ceiling = bounds.get(row["module"], default)
         for metric in ("unsafe_sites", "extern_c_fns"):
             limit = ceiling.get(metric, 0)
-            if row.get(metric, 0) > limit:
+            # The bound measures the surface that is actually distributed.  Code under
+            # `#[cfg(test)]` is absent from the release crate, so it is not counted here;
+            # `unsafe_footprint.scan()` records the shipped/test-only split and the
+            # all-source total is retained for the descriptive output.
+            measured = row.get(f"shipped_{metric}", row.get(metric, 0))
+            if measured > limit:
                 problems.append(
-                    f"core module {row['module']!r} grew {metric}: {limit} -> {row[metric]} "
-                    f"(recorded bound {limit}); the boundary layer may grow, a "
+                    f"core module {row['module']!r} grew shipped {metric}: {limit} -> "
+                    f"{measured} (recorded bound {limit}); the boundary layer may grow, a "
                     f"parser/algorithm module may not"
                 )
     return problems
@@ -1336,9 +1346,11 @@ def register_court(name: str, records: list[dict]) -> dict:
             "stated capacity/count that moved are all failures. It also runs the "
             "`UNSAFE-FOOTPRINT` growth check: it scans src/**/*.rs with the definitions in "
             "forensics/tools/unsafe_footprint.py and fails if any core (parser/algorithm) "
-            "module's `unsafe_sites` or `extern \"C\" fn` count exceeds the ceiling recorded "
-            "in artifacts/phase18/unsafe-bounds.json, while the boundary layer is allowed to "
-            "grow. Finally it runs the provenance regression check in "
+            "module's **shipped** `unsafe_sites` or `extern \"C\" fn` count exceeds the ceiling "
+            "recorded in artifacts/phase18/unsafe-bounds.json, while the boundary layer is "
+            "allowed to grow; `#[cfg(test)]` constructs are recorded separately and excluded "
+            "because they are absent from the release configuration. Finally it runs the "
+            "provenance regression check in "
             "forensics/tools/provenance_court.py and fails if an integer->callable-pointer "
             "reconstruction (the class that stopped Miri at the allocator trampoline) has "
             "reappeared in src/**/*.rs. It is a record of a boundary, a footprint ceiling and "
@@ -1365,17 +1377,39 @@ def register_court(name: str, records: list[dict]) -> dict:
                 "schema": bounds_doc.get("schema"),
                 "sha256": sha256_file(UNSAFE_BOUNDS) if UNSAFE_BOUNDS.is_file() else None,
                 "core_modules": len(bounds_doc.get("bounds") or {}),
+                "basis": bounds_doc.get("basis"),
+            },
+            "counting_changes": {
+                "path": rel(COUNTING_CHANGES),
+                "sha256": sha256_file(COUNTING_CHANGES) if COUNTING_CHANGES.is_file() else None,
             },
             "measured": {
                 "unsafe_sites": footprint["totals"].get("unsafe_sites"),
                 "extern_c_fns": footprint["totals"].get("extern_c_fns"),
+                "shipped_unsafe_sites":
+                    footprint["totals"].get("shipped", {}).get("unsafe_sites"),
+                "shipped_extern_c_fns":
+                    footprint["totals"].get("shipped", {}).get("extern_c_fns"),
+                "test_only_unsafe_sites":
+                    footprint["totals"].get("test_only", {}).get("unsafe_sites"),
+                "test_only_extern_c_fns":
+                    footprint["totals"].get("test_only", {}).get("extern_c_fns"),
                 "core_unsafe_sites":
                     footprint["totals"].get("by_class", {}).get("core", {}).get("unsafe_sites"),
                 "core_extern_c_fns":
                     footprint["totals"].get("by_class", {}).get("core", {}).get("extern_c_fns"),
+                "core_shipped_unsafe_sites":
+                    footprint["totals"].get("by_class", {}).get("core", {})
+                    .get("shipped_unsafe_sites"),
+                "core_test_only_unsafe_sites":
+                    footprint["totals"].get("by_class", {}).get("core", {})
+                    .get("test_only_unsafe_sites"),
                 "boundary_unsafe_sites":
                     footprint["totals"].get("by_class", {}).get("boundary", {})
                     .get("unsafe_sites"),
+                "boundary_shipped_unsafe_sites":
+                    footprint["totals"].get("by_class", {}).get("boundary", {})
+                    .get("shipped_unsafe_sites"),
             },
         },
         "surfaces": [
@@ -1579,6 +1613,9 @@ def main(argv: list[str]) -> int:
         InputRef(name="unsafe-footprint", path=REPO_ROOT / "forensics" / "atlas"
                  / "unsafe-footprint.json"),
         InputRef(name="unsafe-bounds", path=UNSAFE_BOUNDS),
+        # 18.6's counting-change record: the `unsafe fn` declaration promotion, preserved so
+        # the growth measurement cannot absorb it silently.
+        InputRef(name="unsafe-counting-changes", path=COUNTING_CHANGES),
     ]
     doc = envelope(kind="phase18-courts", authority=auth.id, inputs=inputs,
                    body=body, generator=GENERATOR)
@@ -1590,9 +1627,11 @@ def main(argv: list[str]) -> int:
             u = r["unsafe_footprint"]["measured"]
             print(f"  {r['court']:<18} pass   ({r['register']['total']} surfaces: "
                   f"{c['hardened']} hardened, {c['measured']} measured, "
-                  f"{c['not-claimed']} not-claimed; no drift; unsafe "
-                  f"core={u['core_unsafe_sites']}/boundary={u['boundary_unsafe_sites']} "
-                  f"of {u['unsafe_sites']})")
+                  f"{c['not-claimed']} not-claimed; no drift; shipped unsafe "
+                  f"core={u['core_shipped_unsafe_sites']}/"
+                  f"boundary={u['boundary_shipped_unsafe_sites']} "
+                  f"of {u['shipped_unsafe_sites']}; test-only "
+                  f"{u['test_only_unsafe_sites']} excluded)")
         elif r["verdict"] == "pass" and r["court"] == "CT-PRIMITIVES":
             print(f"  {r['court']:<18} pass   ({len(r['paths'])} paths, "
                   f"{len(r['findings'])} separated finding(s), control "

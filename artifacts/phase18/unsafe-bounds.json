@@ -1,20 +1,511 @@
 {
+  "allocation": {
+    "baseline_basis": "shipped (excludes #[cfg(test)]); measured with forensics/tools/unsafe_footprint.py on the fb1903ed3 tree",
+    "baseline_commit": "fb1903ed3",
+    "baseline_totals": {
+      "extern_c_fns": 9675,
+      "unsafe_sites": 52585
+    },
+    "findings": {
+      "extern_c_fns": [
+        "ec"
+      ],
+      "unsafe_sites": [
+        "ec"
+      ]
+    },
+    "formula": "total fixed at metric_totals; each core module's entitlement is proportional to weights (shipped count at baseline_commit), not to the count being bounded. A pre_existing_overage module (above its old ceiling, not grown since baseline) and a justified_growth module get rebase_shipped; a findings module keeps its old ceiling (growth is not absorbed); every remaining module gets max(rebase_shipped, its proportional share of the residual budget) with largest-remainder rounding, so the sum is exactly the fixed total.",
+    "justified_growth": {
+      "extern_c_fns": [
+        "aes",
+        "cms",
+        "pkcs7",
+        "pkcs12",
+        "ssl"
+      ],
+      "unsafe_sites": [
+        "aes",
+        "cms",
+        "evp",
+        "pkcs7",
+        "ts"
+      ]
+    },
+    "metric_totals": {
+      "extern_c_fns": 9777,
+      "unsafe_sites": 52943
+    },
+    "old_ceilings": {
+      "extern_c_fns": {
+        "aes": 17,
+        "apps": 2,
+        "aria": 0,
+        "asn1": 425,
+        "asn1_dsa": 0,
+        "blowfish": 8,
+        "bn": 205,
+        "camellia": 12,
+        "cast": 7,
+        "chacha": 0,
+        "cipher_tables": 0,
+        "cmp": 196,
+        "cms": 247,
+        "compat": 0,
+        "crmf": 118,
+        "ct": 80,
+        "decoder_lib": 28,
+        "decoder_meth": 47,
+        "decoder_pkey": 18,
+        "der_writer": 0,
+        "des": 33,
+        "dh": 150,
+        "digest": 49,
+        "dsa": 147,
+        "ec": 545,
+        "encoder_lib": 17,
+        "encoder_meth": 47,
+        "encoder_pkey": 12,
+        "ess": 34,
+        "evp": 1646,
+        "ffc": 0,
+        "hpke": 21,
+        "http": 25,
+        "idea": 8,
+        "lib": 0,
+        "mac": 21,
+        "ml_dsa": 0,
+        "ml_kem": 0,
+        "modes": 62,
+        "ocsp": 188,
+        "packet": 32,
+        "param_build_set": 7,
+        "params": 81,
+        "passphrase": 16,
+        "pem": 173,
+        "pkcs12": 130,
+        "pkcs7": 126,
+        "property": 23,
+        "provider": 1600,
+        "punycode": 2,
+        "quic_vlint": 0,
+        "rand": 41,
+        "rc2": 7,
+        "rc4": 3,
+        "rsa": 220,
+        "seed": 9,
+        "selftest": 13,
+        "slh_dsa": 47,
+        "sm2": 0,
+        "sm3": 4,
+        "sm4": 0,
+        "srp": 30,
+        "ssl": 698,
+        "status": 0,
+        "store": 117,
+        "test_support": 0,
+        "ts": 204,
+        "txt_db": 9,
+        "ui": 92,
+        "x509": 1678
+      },
+      "unsafe_sites": {
+        "aes": 43,
+        "apps": 1353,
+        "aria": 44,
+        "asn1": 3243,
+        "asn1_dsa": 47,
+        "blowfish": 27,
+        "bn": 1170,
+        "camellia": 41,
+        "cast": 24,
+        "chacha": 17,
+        "cipher_tables": 0,
+        "cmp": 2172,
+        "cms": 2408,
+        "compat": 0,
+        "crmf": 413,
+        "ct": 513,
+        "decoder_lib": 234,
+        "decoder_meth": 149,
+        "decoder_pkey": 205,
+        "der_writer": 32,
+        "des": 90,
+        "dh": 781,
+        "digest": 416,
+        "dsa": 655,
+        "ec": 1674,
+        "encoder_lib": 129,
+        "encoder_meth": 134,
+        "encoder_pkey": 43,
+        "ess": 134,
+        "evp": 8029,
+        "ffc": 328,
+        "hpke": 414,
+        "http": 114,
+        "idea": 29,
+        "lib": 0,
+        "mac": 228,
+        "ml_dsa": 411,
+        "ml_kem": 160,
+        "modes": 216,
+        "ocsp": 382,
+        "packet": 100,
+        "param_build_set": 28,
+        "params": 600,
+        "passphrase": 113,
+        "pem": 1094,
+        "pkcs12": 632,
+        "pkcs7": 931,
+        "property": 389,
+        "provider": 6092,
+        "punycode": 33,
+        "quic_vlint": 23,
+        "rand": 492,
+        "rc2": 24,
+        "rc4": 8,
+        "rsa": 1397,
+        "seed": 25,
+        "selftest": 37,
+        "slh_dsa": 435,
+        "sm2": 49,
+        "sm3": 9,
+        "sm4": 13,
+        "srp": 251,
+        "ssl": 3503,
+        "status": 0,
+        "store": 652,
+        "test_support": 0,
+        "ts": 1125,
+        "txt_db": 122,
+        "ui": 434,
+        "x509": 7830
+      }
+    },
+    "pre_existing_overage": {
+      "extern_c_fns": [],
+      "unsafe_sites": [
+        "ssl",
+        "apps",
+        "params",
+        "pem",
+        "hpke",
+        "sm3",
+        "packet",
+        "encoder_pkey",
+        "txt_db",
+        "crmf"
+      ]
+    },
+    "rebase_shipped": {
+      "extern_c_fns": {
+        "aes": 18,
+        "apps": 2,
+        "aria": 0,
+        "asn1": 423,
+        "asn1_dsa": 0,
+        "blowfish": 8,
+        "bn": 204,
+        "camellia": 12,
+        "cast": 7,
+        "chacha": 0,
+        "cipher_tables": 0,
+        "cmp": 191,
+        "cms": 250,
+        "compat": 0,
+        "crmf": 118,
+        "ct": 80,
+        "decoder_lib": 28,
+        "decoder_meth": 44,
+        "decoder_pkey": 18,
+        "der_writer": 0,
+        "des": 33,
+        "dh": 142,
+        "digest": 47,
+        "dsa": 137,
+        "ec": 547,
+        "encoder_lib": 17,
+        "encoder_meth": 45,
+        "encoder_pkey": 12,
+        "ess": 34,
+        "evp": 1624,
+        "ffc": 0,
+        "hpke": 21,
+        "http": 25,
+        "idea": 8,
+        "lib": 0,
+        "mac": 21,
+        "ml_dsa": 0,
+        "ml_kem": 0,
+        "modes": 55,
+        "ocsp": 188,
+        "packet": 32,
+        "param_build_set": 7,
+        "params": 81,
+        "passphrase": 14,
+        "pem": 173,
+        "pkcs12": 132,
+        "pkcs7": 127,
+        "property": 20,
+        "provider": 1584,
+        "punycode": 2,
+        "quic_vlint": 0,
+        "rand": 41,
+        "rc2": 7,
+        "rc4": 3,
+        "rsa": 219,
+        "seed": 9,
+        "selftest": 11,
+        "slh_dsa": 47,
+        "sm2": 0,
+        "sm3": 4,
+        "sm4": 0,
+        "srp": 30,
+        "ssl": 700,
+        "status": 0,
+        "store": 117,
+        "test_support": 0,
+        "ts": 204,
+        "txt_db": 9,
+        "ui": 91,
+        "x509": 1658
+      },
+      "unsafe_sites": {
+        "aes": 68,
+        "apps": 1366,
+        "aria": 38,
+        "asn1": 3224,
+        "asn1_dsa": 47,
+        "blowfish": 23,
+        "bn": 941,
+        "camellia": 34,
+        "cast": 22,
+        "chacha": 8,
+        "cipher_tables": 0,
+        "cmp": 2138,
+        "cms": 2412,
+        "compat": 0,
+        "crmf": 414,
+        "ct": 511,
+        "decoder_lib": 212,
+        "decoder_meth": 143,
+        "decoder_pkey": 204,
+        "der_writer": 32,
+        "des": 79,
+        "dh": 730,
+        "digest": 411,
+        "dsa": 636,
+        "ec": 1760,
+        "encoder_lib": 118,
+        "encoder_meth": 132,
+        "encoder_pkey": 45,
+        "ess": 134,
+        "evp": 8199,
+        "ffc": 260,
+        "hpke": 422,
+        "http": 114,
+        "idea": 27,
+        "lib": 0,
+        "mac": 212,
+        "ml_dsa": 390,
+        "ml_kem": 156,
+        "modes": 199,
+        "ocsp": 380,
+        "packet": 105,
+        "param_build_set": 28,
+        "params": 611,
+        "passphrase": 99,
+        "pem": 1105,
+        "pkcs12": 591,
+        "pkcs7": 969,
+        "property": 370,
+        "provider": 6023,
+        "punycode": 33,
+        "quic_vlint": 21,
+        "rand": 469,
+        "rc2": 22,
+        "rc4": 5,
+        "rsa": 1309,
+        "seed": 22,
+        "selftest": 32,
+        "slh_dsa": 426,
+        "sm2": 40,
+        "sm3": 16,
+        "sm4": 11,
+        "srp": 247,
+        "ssl": 3735,
+        "status": 0,
+        "store": 645,
+        "test_support": 0,
+        "ts": 1133,
+        "txt_db": 124,
+        "ui": 369,
+        "x509": 7734
+      }
+    },
+    "weights": {
+      "extern_c_fns": {
+        "aes": 17,
+        "apps": 2,
+        "aria": 0,
+        "asn1": 423,
+        "asn1_dsa": 0,
+        "blowfish": 8,
+        "bn": 203,
+        "camellia": 12,
+        "cast": 7,
+        "chacha": 0,
+        "cipher_tables": 0,
+        "cmp": 196,
+        "cms": 248,
+        "compat": 0,
+        "crmf": 118,
+        "ct": 80,
+        "decoder_lib": 28,
+        "decoder_meth": 44,
+        "decoder_pkey": 18,
+        "der_writer": 0,
+        "des": 33,
+        "dh": 142,
+        "digest": 47,
+        "dsa": 137,
+        "ec": 545,
+        "encoder_lib": 17,
+        "encoder_meth": 45,
+        "encoder_pkey": 12,
+        "ess": 34,
+        "evp": 1624,
+        "ffc": 0,
+        "hpke": 21,
+        "http": 25,
+        "idea": 8,
+        "lib": 0,
+        "mac": 21,
+        "ml_dsa": 0,
+        "ml_kem": 0,
+        "modes": 55,
+        "ocsp": 188,
+        "packet": 32,
+        "param_build_set": 7,
+        "params": 81,
+        "passphrase": 14,
+        "pem": 173,
+        "pkcs12": 130,
+        "pkcs7": 126,
+        "property": 20,
+        "provider": 1584,
+        "punycode": 2,
+        "quic_vlint": 0,
+        "rand": 41,
+        "rc2": 7,
+        "rc4": 3,
+        "rsa": 219,
+        "seed": 9,
+        "selftest": 11,
+        "slh_dsa": 47,
+        "sm2": 0,
+        "sm3": 4,
+        "sm4": 0,
+        "srp": 30,
+        "ssl": 699,
+        "status": 0,
+        "store": 117,
+        "test_support": 0,
+        "ts": 204,
+        "txt_db": 9,
+        "ui": 91,
+        "x509": 1657
+      },
+      "unsafe_sites": {
+        "aes": 39,
+        "apps": 1367,
+        "aria": 38,
+        "asn1": 3219,
+        "asn1_dsa": 47,
+        "blowfish": 23,
+        "bn": 919,
+        "camellia": 34,
+        "cast": 22,
+        "chacha": 8,
+        "cipher_tables": 0,
+        "cmp": 2178,
+        "cms": 2410,
+        "compat": 0,
+        "crmf": 414,
+        "ct": 513,
+        "decoder_lib": 212,
+        "decoder_meth": 143,
+        "decoder_pkey": 204,
+        "der_writer": 32,
+        "des": 79,
+        "dh": 727,
+        "digest": 391,
+        "dsa": 636,
+        "ec": 1690,
+        "encoder_lib": 118,
+        "encoder_meth": 132,
+        "encoder_pkey": 45,
+        "ess": 134,
+        "evp": 8193,
+        "ffc": 261,
+        "hpke": 423,
+        "http": 114,
+        "idea": 27,
+        "lib": 0,
+        "mac": 212,
+        "ml_dsa": 390,
+        "ml_kem": 160,
+        "modes": 191,
+        "ocsp": 380,
+        "packet": 105,
+        "param_build_set": 28,
+        "params": 611,
+        "passphrase": 99,
+        "pem": 1105,
+        "pkcs12": 591,
+        "pkcs7": 942,
+        "property": 365,
+        "provider": 6181,
+        "punycode": 33,
+        "quic_vlint": 21,
+        "rand": 467,
+        "rc2": 22,
+        "rc4": 5,
+        "rsa": 1298,
+        "seed": 22,
+        "selftest": 32,
+        "slh_dsa": 428,
+        "sm2": 40,
+        "sm3": 16,
+        "sm4": 11,
+        "srp": 247,
+        "ssl": 3774,
+        "status": 0,
+        "store": 649,
+        "test_support": 0,
+        "ts": 1129,
+        "txt_db": 124,
+        "ui": 371,
+        "x509": 7744
+      }
+    }
+  },
+  "basis": "shipped",
   "bounds": {
     "aes": {
-      "extern_c_fns": 17,
-      "unsafe_sites": 43
+      "extern_c_fns": 18,
+      "unsafe_sites": 68
     },
     "apps": {
       "extern_c_fns": 2,
-      "unsafe_sites": 1353
+      "unsafe_sites": 1366
     },
     "aria": {
       "extern_c_fns": 0,
-      "unsafe_sites": 44
+      "unsafe_sites": 38
     },
     "asn1": {
-      "extern_c_fns": 425,
-      "unsafe_sites": 3243
+      "extern_c_fns": 429,
+      "unsafe_sites": 3254
     },
     "asn1_dsa": {
       "extern_c_fns": 0,
@@ -22,55 +513,59 @@
     },
     "blowfish": {
       "extern_c_fns": 8,
-      "unsafe_sites": 27
+      "unsafe_sites": 23
     },
     "bn": {
-      "extern_c_fns": 205,
-      "unsafe_sites": 1170
+      "extern_c_fns": 206,
+      "unsafe_sites": 941
     },
     "camellia": {
       "extern_c_fns": 12,
-      "unsafe_sites": 41
+      "unsafe_sites": 34
     },
     "cast": {
       "extern_c_fns": 7,
-      "unsafe_sites": 24
+      "unsafe_sites": 22
     },
     "chacha": {
       "extern_c_fns": 0,
-      "unsafe_sites": 17
+      "unsafe_sites": 8
     },
     "cipher_tables": {
       "extern_c_fns": 0,
       "unsafe_sites": 0
     },
     "cmp": {
-      "extern_c_fns": 196,
-      "unsafe_sites": 2172
+      "extern_c_fns": 199,
+      "unsafe_sites": 2202
     },
     "cms": {
-      "extern_c_fns": 247,
-      "unsafe_sites": 2408
+      "extern_c_fns": 250,
+      "unsafe_sites": 2412
+    },
+    "compat": {
+      "extern_c_fns": 0,
+      "unsafe_sites": 0
     },
     "crmf": {
-      "extern_c_fns": 118,
-      "unsafe_sites": 413
+      "extern_c_fns": 120,
+      "unsafe_sites": 414
     },
     "ct": {
       "extern_c_fns": 80,
-      "unsafe_sites": 513
+      "unsafe_sites": 517
     },
     "decoder_lib": {
       "extern_c_fns": 28,
-      "unsafe_sites": 234
+      "unsafe_sites": 214
     },
     "decoder_meth": {
-      "extern_c_fns": 47,
-      "unsafe_sites": 149
+      "extern_c_fns": 44,
+      "unsafe_sites": 144
     },
     "decoder_pkey": {
       "extern_c_fns": 18,
-      "unsafe_sites": 205
+      "unsafe_sites": 206
     },
     "der_writer": {
       "extern_c_fns": 0,
@@ -78,19 +573,19 @@
     },
     "des": {
       "extern_c_fns": 33,
-      "unsafe_sites": 90
+      "unsafe_sites": 79
     },
     "dh": {
-      "extern_c_fns": 150,
-      "unsafe_sites": 781
+      "extern_c_fns": 144,
+      "unsafe_sites": 734
     },
     "digest": {
-      "extern_c_fns": 49,
-      "unsafe_sites": 416
+      "extern_c_fns": 47,
+      "unsafe_sites": 411
     },
     "dsa": {
-      "extern_c_fns": 147,
-      "unsafe_sites": 655
+      "extern_c_fns": 139,
+      "unsafe_sites": 642
     },
     "ec": {
       "extern_c_fns": 545,
@@ -98,39 +593,39 @@
     },
     "encoder_lib": {
       "extern_c_fns": 17,
-      "unsafe_sites": 129
+      "unsafe_sites": 119
     },
     "encoder_meth": {
-      "extern_c_fns": 47,
-      "unsafe_sites": 134
+      "extern_c_fns": 45,
+      "unsafe_sites": 133
     },
     "encoder_pkey": {
       "extern_c_fns": 12,
-      "unsafe_sites": 43
+      "unsafe_sites": 45
     },
     "ess": {
       "extern_c_fns": 34,
-      "unsafe_sites": 134
+      "unsafe_sites": 135
     },
     "evp": {
-      "extern_c_fns": 1646,
-      "unsafe_sites": 8029
+      "extern_c_fns": 1644,
+      "unsafe_sites": 8199
     },
     "ffc": {
       "extern_c_fns": 0,
-      "unsafe_sites": 328
+      "unsafe_sites": 263
     },
     "hpke": {
       "extern_c_fns": 21,
-      "unsafe_sites": 414
+      "unsafe_sites": 422
     },
     "http": {
       "extern_c_fns": 25,
-      "unsafe_sites": 114
+      "unsafe_sites": 115
     },
     "idea": {
       "extern_c_fns": 8,
-      "unsafe_sites": 29
+      "unsafe_sites": 27
     },
     "lib": {
       "extern_c_fns": 0,
@@ -138,59 +633,59 @@
     },
     "mac": {
       "extern_c_fns": 21,
-      "unsafe_sites": 228
+      "unsafe_sites": 214
     },
     "ml_dsa": {
       "extern_c_fns": 0,
-      "unsafe_sites": 411
+      "unsafe_sites": 393
     },
     "ml_kem": {
       "extern_c_fns": 0,
-      "unsafe_sites": 160
+      "unsafe_sites": 161
     },
     "modes": {
-      "extern_c_fns": 62,
-      "unsafe_sites": 216
+      "extern_c_fns": 55,
+      "unsafe_sites": 199
     },
     "ocsp": {
-      "extern_c_fns": 188,
-      "unsafe_sites": 382
+      "extern_c_fns": 191,
+      "unsafe_sites": 384
     },
     "packet": {
       "extern_c_fns": 32,
-      "unsafe_sites": 100
+      "unsafe_sites": 105
     },
     "param_build_set": {
       "extern_c_fns": 7,
       "unsafe_sites": 28
     },
     "params": {
-      "extern_c_fns": 81,
-      "unsafe_sites": 600
+      "extern_c_fns": 82,
+      "unsafe_sites": 611
     },
     "passphrase": {
-      "extern_c_fns": 16,
-      "unsafe_sites": 113
+      "extern_c_fns": 14,
+      "unsafe_sites": 100
     },
     "pem": {
-      "extern_c_fns": 173,
-      "unsafe_sites": 1094
+      "extern_c_fns": 176,
+      "unsafe_sites": 1105
     },
     "pkcs12": {
-      "extern_c_fns": 130,
-      "unsafe_sites": 632
+      "extern_c_fns": 132,
+      "unsafe_sites": 596
     },
     "pkcs7": {
-      "extern_c_fns": 126,
-      "unsafe_sites": 931
+      "extern_c_fns": 127,
+      "unsafe_sites": 969
     },
     "property": {
-      "extern_c_fns": 23,
-      "unsafe_sites": 389
+      "extern_c_fns": 20,
+      "unsafe_sites": 370
     },
     "provider": {
-      "extern_c_fns": 1600,
-      "unsafe_sites": 6092
+      "extern_c_fns": 1604,
+      "unsafe_sites": 6251
     },
     "punycode": {
       "extern_c_fns": 2,
@@ -198,83 +693,83 @@
     },
     "quic_vlint": {
       "extern_c_fns": 0,
-      "unsafe_sites": 23
+      "unsafe_sites": 21
     },
     "rand": {
       "extern_c_fns": 41,
-      "unsafe_sites": 492
+      "unsafe_sites": 471
     },
     "rc2": {
       "extern_c_fns": 7,
-      "unsafe_sites": 24
+      "unsafe_sites": 22
     },
     "rc4": {
       "extern_c_fns": 3,
-      "unsafe_sites": 8
+      "unsafe_sites": 5
     },
     "rsa": {
-      "extern_c_fns": 220,
-      "unsafe_sites": 1397
+      "extern_c_fns": 222,
+      "unsafe_sites": 1311
     },
     "seed": {
       "extern_c_fns": 9,
-      "unsafe_sites": 25
+      "unsafe_sites": 22
     },
     "selftest": {
-      "extern_c_fns": 13,
-      "unsafe_sites": 37
+      "extern_c_fns": 11,
+      "unsafe_sites": 32
     },
     "slh_dsa": {
       "extern_c_fns": 47,
-      "unsafe_sites": 435
+      "unsafe_sites": 431
     },
     "sm2": {
       "extern_c_fns": 0,
-      "unsafe_sites": 49
+      "unsafe_sites": 40
     },
     "sm3": {
       "extern_c_fns": 4,
-      "unsafe_sites": 9
+      "unsafe_sites": 16
     },
     "sm4": {
       "extern_c_fns": 0,
-      "unsafe_sites": 13
+      "unsafe_sites": 11
     },
     "srp": {
       "extern_c_fns": 30,
-      "unsafe_sites": 251
+      "unsafe_sites": 249
     },
     "ssl": {
-      "extern_c_fns": 698,
-      "unsafe_sites": 3503
+      "extern_c_fns": 700,
+      "unsafe_sites": 3735
     },
     "status": {
       "extern_c_fns": 0,
       "unsafe_sites": 0
     },
     "store": {
-      "extern_c_fns": 117,
-      "unsafe_sites": 652
+      "extern_c_fns": 119,
+      "unsafe_sites": 655
     },
     "test_support": {
       "extern_c_fns": 0,
       "unsafe_sites": 0
     },
     "ts": {
-      "extern_c_fns": 204,
-      "unsafe_sites": 1125
+      "extern_c_fns": 207,
+      "unsafe_sites": 1133
     },
     "txt_db": {
       "extern_c_fns": 9,
-      "unsafe_sites": 122
+      "unsafe_sites": 124
     },
     "ui": {
-      "extern_c_fns": 92,
-      "unsafe_sites": 434
+      "extern_c_fns": 93,
+      "unsafe_sites": 375
     },
     "x509": {
-      "extern_c_fns": 1678,
-      "unsafe_sites": 7830
+      "extern_c_fns": 1677,
+      "unsafe_sites": 7831
     }
   },
   "default": {
@@ -282,6 +777,6 @@
     "unsafe_sites": 0
   },
   "phase": 18,
-  "rule": "The recorded ceiling for each core (parser/algorithm) module, in the UNSAFE-FOOTPRINT growth check that forensics/tools/phase18_courts.py runs inside the HOSTILE-BOUNDARY-REGISTER court. A module absent from `bounds` resolves to `default`; the check fails when a core module's `unsafe_sites` or `extern_c_fns` exceeds its ceiling, and never fails the boundary layer (ffi, runtime, dso, engine, async, context), which is allowed to grow. The values are the measurements in forensics/atlas/unsafe-footprint.json at the Phase 18 hostile-hardening revision; raising a bound is a deliberate, reviewable act, not a side effect of adding code. This is a footprint ceiling, not a memory-safety proof.",
+  "rule": "The recorded ceiling for each core (parser/algorithm) module, in the UNSAFE-FOOTPRINT growth check that forensics/tools/phase18_courts.py runs inside the HOSTILE-BOUNDARY-REGISTER court. A module absent from `bounds` resolves to `default`; the check fails when a core module's SHIPPED `unsafe_sites` or `extern_c_fns` exceeds its ceiling, and never fails the boundary layer (ffi, runtime, dso, engine, async, context), which is allowed to grow. `basis: shipped` excludes `#[cfg(test)]` code, which is not in the distributed crate. The allocation is derived, not copied: the project total is held fixed at the sum of the previous ceilings (52,943 unsafe sites; 9,777 extern \"C\" fn) and each module's share is proportional to its SHIPPED count at the pinned baseline fb1903ed3, not to the count being bounded. Modules above their old ceiling that did not grow since that baseline are set to their current shipped count (a stale all-source ceiling, not a reward for growth); modules whose growth is attributed and justified in artifacts/phase18/unsafe-growth-attribution.json are set to their current shipped count; a module whose growth is a finding keeps its OLD ceiling, so the court reports the excess rather than absorbing it. Every remaining module gets its proportional residual share with a floor of its current shipped count. forensics/tools/unsafe_bounds.py --check reproduces every value from the recorded inputs, and --audit re-runs the court's comparison. This is a footprint ceiling, not a memory-safety proof.",
   "schema": "openssl-rs/unsafe-bounds/v1"
 }

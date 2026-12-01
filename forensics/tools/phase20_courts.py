@@ -1949,8 +1949,9 @@ def read_unsafe_residuals() -> tuple[list[dict], int]:
     """The UNSAFE-FOOTPRINT growth check: a core module above its recorded ceiling is a residual.
 
     The boundary layer (ffi, runtime, dso, engine, async, context) is allowed to grow; a core
-    module's `unsafe_sites`/`extern_c_fns` above `artifacts/phase18/unsafe-bounds.json` is a
-    footprint regression and is un-dispositioned, exactly as the Phase-18 register court reads it.
+    module's **shipped** `unsafe_sites`/`extern_c_fns` above `artifacts/phase18/unsafe-bounds.json`
+    is a footprint regression and is un-dispositioned, exactly as the Phase-18 register court reads
+    it. `#[cfg(test)]` constructs are excluded: they are absent from the release configuration.
     """
     fp = read_json("forensics/atlas/unsafe-footprint.json")
     bounds = read_json("artifacts/phase18/unsafe-bounds.json")
@@ -1965,7 +1966,7 @@ def read_unsafe_residuals() -> tuple[list[dict], int]:
             continue
         b = ceiling.get(str(m.get("module")), default)
         over = [metric for metric in ("unsafe_sites", "extern_c_fns")
-                if int(m.get(metric, 0)) > int(b.get(metric, 0))]
+                if int(m.get(f"shipped_{metric}", m.get(metric, 0))) > int(b.get(metric, 0))]
         if over:
             out.append(residual_record(f"{m.get('module')}:{'+'.join(over)}", None, True,
                                        "un_dispositioned", 1, "unsafe-growth"))
