@@ -1,0 +1,45 @@
+{
+ "receipt": "publish-0.0.54",
+ "date": "2026-12-01",
+ "crate": "openssl-rs",
+ "version": "0.0.54",
+ "registry": "crates-io",
+ "status": "PREPARED",
+ "source_identity": {
+  "commit": "d6b0c395cc348a3d1f9cc9a8cc252d04825d78ac",
+  "candidate_commit": "d6b0c395cc348a3d1f9cc9a8cc252d04825d78ac",
+  "candidate_digest": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
+  "preparation_commit": "19c2ebe0152f7118382a02cd4b165adab26bd503",
+  "note": "PREPARED before upload. The commit names the measured candidate source (FRC-4 canonical artifact 2ec587d7); the 0.0.54 version bump, regenerated FRF manifests, documentation and these receipts are uncommitted working-tree changes at staging HEAD 19c2ebe0. The release block in the embedded README names no commit and no checksum, so the upload cannot falsify it; post-upload facts belong to this receipt. The install-tree and candidate identity is atlas-refresh/build-0.0.54.json."
+ },
+ "packaging": {
+  "status": "PREPARED",
+  "note": "The crate has not been uploaded. File count, compressed size and sha256 are recorded after the upload by forensics/tools/verify_release_payloads.py."
+ },
+ "artefacts": {
+  "note": "Install-tree and measured-candidate hashes from atlas-refresh/build-0.0.54.json; the crate ships no binaries."
+ },
+ "evidence_position": {
+  "closure": "Not re-measured at 0.0.54. The downstream corpus and library suite are recorded at their own source commits; this receipt binds packaging identity only.",
+  "safe_compatible": "0 of the 33 admitted cohort families carry a SAFE_COMPATIBLE graduation. `openssh` is the one risk-accepted family (ETP-T15, 2026-11-23); risk acceptance is not a graduation.",
+  "boundary_seal": "BOUNDARY and SEAL gates remain NOT_RUN for the S16-S61 cluster. Preparing a release discharges nothing."
+ },
+ "instruments_not_run_at_this_identity": [
+  "both consumer closures (not re-measured at 0.0.54)",
+  "ASan, TSan, dudect, authority differential, full forensic regeneration",
+  "independent review of the release itself",
+  "crates.io upload and download-checksum verification (not run; no upload performed)"
+ ],
+ "release_process": {
+  "merge": "Not yet performed.",
+  "tag": "Not yet created.",
+  "upload": "Not yet performed.",
+  "disclosure": "Written PREPARED. Every field that describes a post-upload event says so."
+ },
+ "non_claims": [
+  "This is not a verification event, a graduation, or a compatibility claim.",
+  "The crate ships source and documentation only; no shared object is distributed.",
+  "Publishing discharges no obligation and does not advance any mechanism to SAFETY_DISCHARGED.",
+  "The checksum and file count, once recorded, describe what the registry served; they are not evidence that the crate contents were audited."
+ ]
+}

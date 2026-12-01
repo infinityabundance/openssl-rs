@@ -1,0 +1,99 @@
+{
+ "receipt": "build-0.0.54",
+ "kind": "candidate-install-build",
+ "recorded_utc": "2026-12-01",
+ "crate": "openssl-rs",
+ "version": "0.0.54",
+ "status": "PREPARED",
+ "purpose": "Install-tree identity for the 0.0.54 crate, plus the measured candidate it names. The install tree is the 4d93c937 build; its library bytes are unchanged at the measured candidate's source d6b0c395, so the version bump does not rebuild them. The measured candidate is the FRC-4 canonical deployment artifact 2ec587d7, built from d6b0c395 and reproduced IDENTICAL from a second source tree. It is PREPARED, not RELEASED: no upload is performed and no release commit, tag or release-tree equivalence is claimed.",
+ "measured_candidate": {
+  "stripped_dso_sha256": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
+  "stripped_dso_short": "2ec587d7",
+  "stripped_dso_path": "court/frc4/u1d6b0/candidate/libcrypto.so.3.stripped",
+  "stripped_dso_size": 12421144,
+  "unstripped_dso_sha256": "4af90245311f17a3206d80cb8d8baaf017e592ed327117c6e68880502945c0c6",
+  "detached_dwarf_sha256": "b3e3a28ec0071b9d4423b165858d70b1cf245f56601e81732f12855ca6b5f77a",
+  "build_id": "9ec9249d7f40ba2a7e6491cc8489e16964759aa0",
+  "source_commit": "d6b0c395cc348a3d1f9cc9a8cc252d04825d78ac",
+  "source_tree": "f6cf959b7db1307ed4af89086adff6ff6bcba14a",
+  "source_input_root": "24857a21b5e47d75a0ad315d6c40466a49a1f143a190dd2f9b1ac1c7a1bb8430",
+  "source_input_count": 923,
+  "profile": "release, debug = 2",
+  "reproduction": "IDENTICAL, 10 checks, 0 mismatches, from a separate source tree",
+  "seam_scan": "ABSENT with positive and negative controls firing",
+  "receipt": "evidence/frc4/CANDIDATE-2ec587d7.json",
+  "note": "This is the artifact the promoted safety and cryptographic evidence is bound to (docs/CHECKPOINT.json candidate_digest). It is a separate canonical release-debug build of source d6b0c395, not the tracked install tree and not a rebuild at the 0.0.54 version string."
+ },
+ "source_identity": {
+  "candidate_branch": "staging",
+  "measured_source_commit": "4d93c937d5f153a1560e9a7d2a3fec9215143508",
+  "measured_source_commit_subject": "PFP-78 (partial): reconnaissance and a fail-closed feasibility record",
+  "build_ran_at_head": "4d93c937d5f153a1560e9a7d2a3fec9215143508",
+  "measured_source_commit_note": "The tracked install tree was built at HEAD 4d93c937 (git status --porcelain empty) and its library bytes are unchanged at the measured candidate's source d6b0c395: the d6b0c395 reproduction tree (court/frc4/u1d6b0-b/src) produces the same libcrypto 6188dbdc and libssl b98a8ef1. The 0.0.54 version bump and these receipts change Cargo.toml/Cargo.lock metadata and documentation only, so no library is rebuilt at this version string. The measured candidate 2ec587d7 is a distinct canonical build of d6b0c395, recorded in measured_candidate.",
+  "measured_source_tree_digest": "6b1b03255ac69f7b83a15cc89c29ba3dfdfd3a0a772af6077a182a458df0d98f",
+  "build_source_tree_digest": "6b1b03255ac69f7b83a15cc89c29ba3dfdfd3a0a772af6077a182a458df0d98f",
+  "build_source_tree_digest_rule": "sha256 over canonical JSON of sorted [relpath, size, sha256] for src/, Cargo.toml, Cargo.lock, build.rs (forensics/tools/phase7_courts.py::_source_tree_digest)",
+  "working_tree_at_build": "clean (git status --porcelain empty at HEAD 4d93c937)"
+ },
+ "build": {
+  "recipe": "bash forensics/tools/build_phase2.sh",
+  "court_container": "openssl-rs-court",
+  "court_image": "openssl-rs-court:1",
+  "court_memory_cap": "4g",
+  "court_memory_swap": "4g",
+  "cargo_build_jobs": 2,
+  "exit_status": 0,
+  "completed_utc": "2026-11-28T16:27:26Z",
+  "toolchain": {
+   "rustc": "1.98.1 (48a229cea 2026-09-01)",
+   "cargo": "1.98.1 (797e8a9bc 2026-08-05)",
+   "cc": "cc (Debian 12.2.0-14+deb12u1) 12.2.0",
+   "python": "3.11.2",
+   "authority": "openssl-3.6.4-production"
+  },
+  "phase2_courts": {
+   "receipt": "artifacts/phase2/COURTS.json",
+   "all_pass": true,
+   "courts": 11,
+   "passed": 11
+  },
+  "rebuilt_for_this_release": false,
+  "why_not_rebuilt": "the 0.0.54 crate changes the version string, FRF manifests and documentation only; no src/, build.rs or dependency changed, so the install-tree bytes and the measured candidate's source build are not rebuilt by the version bump."
+ },
+ "artefacts": {
+  "libcrypto.so.3": {
+   "path": "artifacts/phase2/install/lib/libcrypto.so.3",
+   "sha256": "6188dbdcdcb6d6883a258d53347a9615ca37954d15e808f00cdc5a11269dad52",
+   "size": 17181008,
+   "soname": "libcrypto.so.3",
+   "note": "tracked install-tree libcrypto at 4d93c937; identical at the d6b0c395 reproduction tree, which is not the canonical candidate 2ec587d7 (see measured_candidate)."
+  },
+  "libssl.so.3": {
+   "path": "artifacts/phase2/install/lib/libssl.so.3",
+   "sha256": "b98a8ef11b072f91d1de0c555fde6d407085569552ddcfbac64e9c13f23ecf1f",
+   "size": 16894080,
+   "soname": "libssl.so.3",
+   "note": "tracked install-tree libssl at 4d93c937; identical at the d6b0c395 reproduction tree."
+  }
+ },
+ "crate_package": {
+  "status": "PREPARED",
+  "note": "The registry payload is recorded in atlas-refresh/publish-0.0.54.json; no upload has been performed, so this receipt claims no served file count or checksum.",
+  "recipe": "cargo package --no-verify"
+ },
+ "evidence_carried_forward": {
+  "closure": "the applied closure is not re-measured at this candidate; this receipt binds build identity only.",
+  "closure_not_re_measured": true,
+  "why": "re-running the safety closure is a deliberate verification activity, not part of packaging.",
+  "safe_compatible": "not adjudicated by this receipt; the campaign counter records 0/33 SAFE_COMPATIBLE with 1 risk-accepted family (openssh), and no family is graduated here.",
+  "mechanism_discharges": "none claimed here; the ledger at the measured candidate is the authority."
+ },
+ "non_claims": [
+  "No obligation is discharged by this receipt, and none is discharged by rebuilding.",
+  "The closure and downstream evidence are not re-measured at 0.0.54.",
+  "The library-test gate is recorded at its own source commit; no full-library run is claimed at d6b0c395 by this receipt.",
+  "The measured candidate is a build/identity result, not a safety or cryptographic result.",
+  "The install-tree hashes are the 4d93c937 build and are not the canonical candidate 2ec587d7.",
+  "No release commit, tag or upload is claimed for 0.0.54."
+ ]
+}
