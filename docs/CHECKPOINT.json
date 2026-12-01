@@ -60,8 +60,39 @@
     "non-P-256 variable-length BIGNUM arithmetic; external-host reproduction; consumer graduation."
   ],
   "reproducibility_finding": "A fresh clone is NOT a complete source tree: twelve gitignored forensics/authorities files are declared inputs and do not come with a clone, so the manifest is complete but a clone alone reproduces artifacts with a different input root (911 vs 923). Materialising the declared inputs gives an identical run. Recorded in REPRODUCTION-2ec587d7-NOTE.md.",
+  "evidence_subject_promoted": {
+    "committed_dso": "2ec587d7",
+    "retained_dso": "606b63c3 under evidence/frc3/dso/lib/retained/",
+    "scripts_repointed": 10,
+    "note": "both prior script counts were wrong; ten is the derived set"
+  },
+  "release_gate_0_0_54": {
+    "status": "BLOCKED on item 11 (branch audit) and three other genuinely-required items; four are external or governance",
+    "met": ["1 candidate identity", "2b triage", "3 interop receipts", "6 docs consistency", "10 transparency"],
+    "genuinely_required_not_met": [
+      "5 external package not supplied",
+      "11 branch audit"
+    ],
+    "external_or_governance": [
+      "2 claim set: 19 uncertifiable + 11 historical refusals; the conjunction is SUPERSEDED and belongs to graduation evidence, not this patch",
+      "7 authorisation: signature unverified, insufficient signers",
+      "8 thresholds: zero distinct trust domains",
+      "9 A20 policy: DENY on A06/A12/A14/A15/A17"
+    ],
+    "audit_result": "against 2ec587d7 the branch audit resolves 32/32 targets and yields exactly one RG_AUDIT_SECRET_ADDRESS at stage_magnitude, the documented caller-supplied nonce-inverse residual; the other 32 entries are the instrument's unmeasured properties, not findings",
+    "instruments": "valgrind 3.25.1 recorded and control-identical to 3.19.0; the court image pin still says 3.19.0, so a stock court would not reproduce the record until the pin moves",
+    "claim": "0.0.54 would ship repaired behaviour over v0.0.53 plus a measured candidate, and claims no PARITY_VERIFIED, SAFE_COMPATIBLE, constant-time or superiority result",
+    "unblock_action": "decide the caller-supplied nonce obligation: refuse it with a documented compatibility note if nothing measured uses ECDSA_do_sign_ex / ECDSA_sign_setup / ECDSA_sign_ex, or keep it and accept the gate refusal. Also confirm authority parity on the same observation.",
+    "bump_coupling": [
+      "Cargo.lock pins 0.0.53",
+      "render_docs.py needs build-/publish-0.0.54 receipts or --check fails",
+      "release_state.py makes test-baseline.json witness-dependent, so re-measure at S or get RS_TREE_EQUIVALENCE_UNPROVEN",
+      "gen_frf_courts.py --check already fails: 143 manifests pin 0.0.47"
+    ]
+  },
   "next_task": {
-    "title": "Unit 3 — promotion adjudication for 2ec587d7",
+    "title": "Decide the caller-supplied nonce obligation, then finish 0.0.54",
+    "note": "the promotion adjudication is now executed; what remains of Campaign A is the release decision",
     "inputs": [
       "evidence/frc4/CANDIDATE-2ec587d7.md",
       "evidence/frc4/MEASUREMENTS-2ec587d7.json",
