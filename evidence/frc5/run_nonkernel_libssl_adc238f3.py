@@ -27,6 +27,13 @@ from the frozen source `d6b0c395` (the DSO's build source), and records whether
 an application can fill that interface.
 
 Writes `evidence/frc5/NON-KERNEL-CALL-SITES-libssl-adc238f3.json`.
+
+SUPERSEDED (2026-12-01): the `interface_of` caller-prefix rule in this runner
+is a classification, not a witness — it conflated structs that share a
+displacement (e.g. `ASN1_TEMPLATE.item` and `ASN1_ITEM.funcs` at `0x20`).  Do
+not reuse it to regenerate interface counts.  The corrected runner is
+`run_nonkernel_basetype_libssl_adc238f3.py`; this script's output is retained
+only as the record of the earlier, weaker classification.
 """
 import hashlib
 import importlib.util

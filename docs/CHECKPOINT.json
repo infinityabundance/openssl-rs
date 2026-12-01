@@ -58,7 +58,8 @@
       "adjudication_per_site": "evidence/frc5/candidate-libssl-adc238f3.per-site.json",
       "per_site_status_record": "evidence/frc/FRC-ITEM-STATUS.json",
       "non_kernel_inventory": "evidence/frc5/NON-KERNEL-INVENTORY-libssl-adc238f3.json (11,956 sites; 4 groups BLOCKED_TECHNICAL, narrowed from BLOCKED_NO_FRC_COVERAGE; 0 DISCHARGED)",
-      "asn1_item_dispatch": "11 sites reclassified from ASN1_ITEM.funcs to ASN1_TEMPLATE.item (ASN1_ITEM_EXP); 11/11 EXTERNAL_ABI_CONTRACT_SATISFIED, no defect, no source change; court evidence/frc5/tools/asn1_item_court.c; see NON-KERNEL-INVENTORY 7.2"
+      "asn1_item_dispatch": "11 sites reclassified from ASN1_ITEM.funcs to ASN1_TEMPLATE.item (ASN1_ITEM_EXP); 11/11 EXTERNAL_ABI_CONTRACT_SATISFIED, no defect, no source change; court evidence/frc5/tools/asn1_item_court.c; see NON-KERNEL-INVENTORY 7.2",
+      "non_kernel_base_type_correction": "the non-kernel interface names were caller-prefix guesses; re-issued from base-type witnesses: allocator seam 1,176 (named global FREE_FN/MALLOC_FN), the other 129 field dispatches UNIDENTIFIED (no symbol-backed base). See evidence/frc5/INTERFACE-BASE-TYPE-CORRECTION.md and NON-KERNEL-CALL-SITES-libssl-adc238f3.basetype.json"
     },
     "candidate_bound": true,
     "hidden_obligations": 0,
@@ -419,6 +420,19 @@
       "interfaces": "CRYPTO_set_mem_functions hooks 1,176; ASN1_ITEM.funcs 11; X509_STORE_CTX.verify_cb 9; EVP_PKEY_METHOD 3; BIO_METHOD 1; PROV_CIPHER_HW 99; EC_METHOD 1; EvpAesKey.block 1; FnMut closure 4",
       "per_site_digest": "sha256 6ccc41cd0ca60cc1225025241e8166e5719d75acfc6b9575c8f72fdafc0f63e8",
       "note": "indirect-transfer mechanisms only; FRC-1/FRC-2/FRC-4 remain PARTIAL and no site is discharged.",
+      "base_type_correction": {
+        "date": "2026-12-01",
+        "reason": "the caller-prefix classifier named a field-dispatch interface from the caller module and the displacement, not the base struct type; ASN1_TEMPLATE.item / ASN1_ITEM.funcs / ASN1_EXTERN_FUNCS.asn1_ex_d2i / ASN1_PRIMITIVE_FUNCS.prim_clear all sit at displacement 0x20",
+        "inventory": "evidence/frc5/NON-KERNEL-CALL-SITES-libssl-adc238f3.basetype.json",
+        "prose": "evidence/frc5/INTERFACE-BASE-TYPE-CORRECTION.md",
+        "runner": "evidence/frc5/run_nonkernel_basetype_libssl_adc238f3.py",
+        "classifier": "forensics/tools/frc_callsites.py interface_name(); base-type witnesses named-global / named-static",
+        "corrected_interfaces": "CRYPTO_set_mem_functions allocation hooks 1,176 (named-global witness); UNIDENTIFIED 129 (no symbol-backed base type)",
+        "collapsed_to_unidentified": "ASN1_ITEM.funcs 11, PROV_CIPHER_HW 99, X509_STORE_CTX.verify_cb 9, EVP_PKEY_METHOD 3, BIO_METHOD 1, EC_METHOD 1, EvpAesKey.block 1, FnMut closure 4",
+        "corrected_class_totals": "8,811 loader-relocation, 685 compiler-materialised, 1,305 application-callback (1,176 allocator + 129 UNIDENTIFIED), 0 named library interface dispatch, 1,155 unresolved",
+        "retained_record": "the earlier inventory (NON-KERNEL-CALL-SITES-libssl-adc238f3.json) is left unchanged as the record of the weaker classification",
+        "hidden": 0
+      },
       "asn1_item_dispatch": "11 sites (addresses 0x2d8836,0x2d89b0,0x2d8a4a,0x3f1c2a,0x3f302d,0x3f308e,0x3f36f2,0x3f4ae2,0x3f4b57,0x3f4bfe,0x4ad964) are ASN1_TEMPLATE.item (ASN1_ITEM_EXP) accessor calls, not ASN1_ITEM.funcs; 11/11 EXTERNAL_ABI_CONTRACT_SATISFIED; witness evidence/frc5/tools/asn1_item_court.c; NON-KERNEL-INVENTORY 7.2"
     },
     "note": "v2 schema is explicit; v1 records are not overwritten. Category moves: 2 inventory source sites and 4 libssl mechanism groups; 0 object sites; 0 discharged."

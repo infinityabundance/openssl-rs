@@ -616,6 +616,43 @@ def _memory_shape(text: str) -> tuple[int, str, str | None, int] | None:
     return disp, base, index, scale
 
 
+def _base_witness(definition: dict | None) -> dict:
+    """What the reaching definition says about the base *struct type*.
+
+    A base register's displacement is not, by itself, a type: two distinct
+    structs can share a field offset (``ASN1_TEMPLATE.item`` and
+    ``ASN1_ITEM.funcs`` are both at ``0x20``).  A type is named only when the
+    reaching definition identifies the storage by a symbol the binary
+    actually carries:
+
+    * ``mutable-global`` — the base register was loaded from a named writable
+      global (its symbol *is* the witness);
+    * ``symbol-address`` — the base register was formed by ``lea`` of a named
+      static object (a method table / accessor table); the symbol is the
+      witness.
+
+    An incoming argument, a call result, or a field of either does not name
+    a type in the instruction stream, so it is ``unestablished``.  A field
+    load carries the witness of *its* base, so a chain that starts at a named
+    static stays established.
+    """
+    if definition is None:
+        return {"kind": "unestablished",
+                "reason": "base register has no reaching definition in the same "
+                          "basic block"}
+    kind = definition.get("class")
+    if kind == "mutable-global":
+        return {"kind": "named-global", "symbol": definition.get("symbol")}
+    if kind == "symbol-address":
+        return {"kind": "named-static", "symbol": definition.get("symbol")}
+    if kind == "field":
+        return definition.get("base_witness") or {
+            "kind": "unestablished",
+            "reason": "base is a field of a struct that is not established"}
+    return {"kind": "unestablished",
+            "reason": f"base witness class {kind} does not name a struct type"}
+
+
 def _apply_general(state: dict[str, dict], stack: dict[int, dict], insn: dict,
                    relative: dict[int, int], imports: dict[int, str]) -> None:
     """Update the general register/stack definition map for one instruction.
@@ -657,6 +694,7 @@ def _apply_general(state: dict[str, dict], stack: dict[int, dict], insn: dict,
                 definition = {
                     "class": "symbol-address",
                     "target": int(ref.group(1), 16),
+                    "symbol": ref.group(2),
                     "written_at": insn["address"],
                     "written_by": f"{mnemonic} {insn['operand'].strip()}",
                     "copies": [],
@@ -735,6 +773,7 @@ def _apply_general(state: dict[str, dict], stack: dict[int, dict], insn: dict,
                 else:
                     definition = {
                         "class": "field", "base": base, "disp": disp,
+                        "base_witness": _base_witness(state.get(_register(base))),
                         "written_at": insn["address"],
                         "written_by": f"{mnemonic} {insn['operand'].strip()}",
                         "copies": [],
@@ -870,7 +909,10 @@ def _classify_general(operand: str, state: dict[str, dict],
             return "indexed", {"base": base, "index": index, "scale": scale}
         if base == "%rsp":
             return "stack-mem", {"disp": disp}
-        return "field-dispatch", {"base": base, "disp": disp}
+        return "field-dispatch", {
+            "base": base, "disp": disp,
+            "base_witness": _base_witness(state.get(_register(base))),
+        }
     return "unresolved", {"reason": "unrecognised indirect operand"}
 
 
@@ -1105,6 +1147,12 @@ def derive_module_inventory(objdump_text: str, nm_defined_demangled: str,
                     "slot": f"0x{slot:x}" if slot is not None else None,
                     "field": ({k: detail[k] for k in ("base", "disp") if k in detail}
                               if kind == "field-dispatch" else None),
+                    "base_witness": (
+                        detail.get("base_witness")
+                        if kind == "field-dispatch"
+                        else {"kind": "named-global", "symbol": global_symbol}
+                        if kind == "interface-dispatch" and global_symbol
+                        else None),
                     "global_symbol": global_symbol,
                     "register": detail.get("register"),
                     "detail": detail.get("reason"),
@@ -1155,6 +1203,67 @@ def derive_module_inventory(objdump_text: str, nm_defined_demangled: str,
             "the module filter is a parameter; a function attributed to no group is not "
             "inventoried, and the group membership uses the first matching prefix",
         ],
+    }
+
+
+# A mutable-global dispatch whose symbol is one of these is the
+# CRYPTO_set_mem_functions allocator seam.  The symbol is the witness: the
+# reaching definition loaded the function pointer from that named global.
+ALLOCATOR_HOOK_SYMBOLS = ("MALLOC_FN", "REALLOC_FN", "FREE_FN")
+
+
+def interface_name(site: dict) -> dict | None:
+    """Name the interface behind an indirect dispatch site from its witness.
+
+    Returns ``None`` for a site that is not an interface dispatch.  A site is
+    named only from evidence the binary carries:
+
+    * ``mutable-global`` — the named global holding the function pointer; this
+      is how the allocator seam is identified (``runtime::mem::FREE_FN`` …).
+    * ``field-dispatch`` with a ``named-static`` base witness — the base
+      register is a ``lea`` of a named static object, so the static's symbol
+      names the storage the dispatch reads.
+
+    A field-dispatch whose base type is *not* established by such a witness
+    is ``UNIDENTIFIED``.  The caller module and the displacement are not type
+    witnesses: two structs may share any displacement, so neither is used to
+    invent a type name.
+    """
+    if site.get("class") != "interface-dispatch":
+        return None
+    if site.get("mechanism") == "mutable-global" or site.get("dispatch") == "interface-dispatch":
+        symbol = site.get("global_symbol") or ""
+        if any(hook in symbol for hook in ALLOCATOR_HOOK_SYMBOLS):
+            return {
+                "interface": "CRYPTO_set_mem_functions allocation hooks",
+                "application_fillable": True,
+                "filled_by": ("CRYPTO_set_mem_functions "
+                              f"(named global {symbol})"),
+                "base_type_witness": "named-global",
+            }
+        return {
+            "interface": f"mutable global function pointer ({symbol or 'unknown'})",
+            "application_fillable": True,
+            "filled_by": "a runtime writer of the writable global (not the loader)",
+            "base_type_witness": "named-global",
+        }
+    witness = site.get("base_witness") or {}
+    if witness.get("kind") == "named-static" and witness.get("symbol"):
+        return {
+            "interface": f"dispatch via named static {witness['symbol']}",
+            "application_fillable": True,
+            "filled_by": ("the named static object the base register is formed "
+                          "from; the symbol is the type witness"),
+            "base_type_witness": "named-static",
+        }
+    reason = witness.get("reason") or (
+        "base is an incoming argument, a call result, or a field of either")
+    return {
+        "interface": "UNIDENTIFIED",
+        "application_fillable": True,
+        "filled_by": ("no binary witness establishes the base struct type ("
+                      + reason + ")"),
+        "base_type_witness": witness.get("kind", "unestablished"),
     }
 
 
