@@ -276,6 +276,23 @@ struct OsslLibCtx {
     conf_diagnostics: c_int,
 }
 
+// The cross-DSO bridge (`runtime::dso_shared`) reads exactly one field of a foreign
+// `ossl_lib_ctx_st` — `lock` — and only because it is the first member. This assertion makes the
+// half of that invariant that this DSO controls mechanical: `lock` must stay at offset 0. The
+// authority's `crypto/context.c` also places it first. The full `#[repr(C)]` layouts are *not*
+// identical (the authority interposes `OSSL_EX_DATA_GLOBAL global` and has more fields); nothing
+// else is read through a foreign layout, and `runtime::dso_shared` refuses the foreign owner at
+// run time when it is not the sibling artifact or when the sibling's slot registry disagrees with
+// this layout.
+const _: () = assert!(core::mem::offset_of!(OsslLibCtx, lock) == 0);
+
+/// Byte offset of the `COMP_METHODS` slot (index 21) in this DSO's layout.
+///
+/// `runtime::dso_shared` uses this once, at the first shared-default lookup, as a layout witness:
+/// the sibling's own `OSSL_LIB_CTX_get_data(ctx, 21)` answers `ctx + its offset`, so a mismatch
+/// means the two DSOs were not built from the same layout and the bridge is poisoned.
+pub(crate) const COMP_METHODS_OFFSET: usize = core::mem::offset_of!(OsslLibCtx, comp_methods);
+
 impl OsslLibCtx {
     /// A zeroed context, as `OPENSSL_zalloc` produces. Written as a struct
     /// literal so that every field is accounted for at compile time: a field
@@ -1639,12 +1656,16 @@ pub(crate) fn lib_ctx_is_global_default(ctx: *mut c_void) -> c_int {
 /// The context's own lock, for a context that may be the process-global default.
 ///
 /// # Safety
-/// `ctx` must be a live `OsslLibCtx`. When it is libcrypto's global default the object is a
-/// `struct ossl_lib_ctx_st` with this exact `#[repr(C)]` layout, because both DSOs link the same
-/// crate archive (the premise of `runtime::dso_shared`), and its `lock` is the `CRYPTO_RWLOCK`
-/// libcrypto's `context_init` created. Reading the field through that layout is the same load
-/// libcrypto's own `ossl_lib_ctx_*_lock` performs, and `CRYPTO_THREAD_*_lock` take the pthread
-/// rwlock, so they do not depend on which DSO allocated it.
+/// `ctx` must be a live `OsslLibCtx`. When it is libcrypto's global default, the object is a
+/// `struct ossl_lib_ctx_st` belonging to the sibling DSO, and **only `lock` is read through this
+/// DSO's layout**. That is sound because `lock` is the first member of both — this type asserts
+/// `offset_of!(lock) == 0` at compile time, and the authority's `crypto/context.c` also places it
+/// first — and because `runtime::dso_shared` admits a foreign context only after its runtime
+/// provenance and layout checks have passed. It does **not** establish that the two `#[repr(C)]`
+/// layouts are identical: they are not, and every other foreign slot is reached through the
+/// sibling's own accessor. Reading the field is the same load libcrypto's `ossl_lib_ctx_*_lock`
+/// performs, and `CRYPTO_THREAD_*_lock` take the pthread rwlock, so they do not depend on which
+/// DSO allocated it.
 unsafe fn ctx_lock(ctx: *mut OsslLibCtx) -> *mut CryptoRwlock {
     // SAFETY: `ctx` is live per this function's contract.
     unsafe { (*ctx).lock }

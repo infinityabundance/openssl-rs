@@ -16,6 +16,20 @@
 //! exactly the authority's own binding. A static link has no such symbol and falls back to the
 //! local implementation, where there is only one copy anyway.
 //!
+//! **The bridge is admitted, not assumed.** `dlsym(RTLD_DEFAULT, …)` answers with whatever the
+//! global scope binds to the name, which under `LD_PRELOAD`, an allocator shim, or an embedding
+//! application is not necessarily the intended artifact. Each answer is therefore accepted only
+//! when the already-loaded sibling `libcrypto.so.3` — found once by `dlopen(RTLD_NOLOAD)`, which
+//! never loads anything — exports the same address under that name; an interposed or local
+//! definition is treated exactly like an absent one, and the verdict is cached with the symbol.
+//! The first time a foreign default context is read, the sibling's own
+//! `OSSL_LIB_CTX_get_data(ctx, 21)` must additionally answer this DSO's `COMP_METHODS` offset,
+//! which witnesses that both artifacts were built from one layout. Either failure **poisons**
+//! the bridge permanently: every helper then answers "no shared owner" and the caller runs its
+//! local body, which is memory-safe in every link shape. The only layout fact read through a
+//! foreign object is `lock` at offset 0, asserted at compile time in `crate::context`; the full
+//! `#[repr(C)]` layouts are deliberately **not** claimed identical (they are not).
+//!
 //! The state itself, its layout and every operation on it are unchanged: this is a
 //! resolution-path repair, not a behavioural one. No symbol is added to either ABI — the
 //! accessors reused here (`ERR_get_state`, `conf_ssl_name_find`, `conf_ssl_get`,
@@ -69,10 +83,188 @@ extern "C" {
     /// `void *dlsym(void *handle, const char *symbol)`, with `RTLD_DEFAULT` (a null handle)
     /// selecting the search of the global scope.
     fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
+    /// `void *dlopen(const char *filename, int flags)`. Used **only** with `RTLD_NOLOAD` below,
+    /// to obtain the already-loaded sibling's handle; it never loads a new object.
+    fn dlopen(filename: *const c_char, flags: c_int) -> *mut c_void;
 }
 
 /// `RTLD_DEFAULT` — the null handle that makes `dlsym` walk the global symbol scope.
 const RTLD_DEFAULT: *mut c_void = ptr::null_mut();
+/// `RTLD_LAZY` — the binding mode `dlopen` requires even when `RTLD_NOLOAD` forbids loading.
+const RTLD_LAZY: c_int = 1;
+/// `RTLD_NOLOAD` (glibc, `_GNU_SOURCE`) — answer the existing handle for the object or null;
+/// never load it. This is what keeps the provenance check free of side effects.
+const RTLD_NOLOAD: c_int = 0x4;
+
+/// The SONAME this DSO declares in its `DT_NEEDED` for the crypto half of the bridge.
+const LIBCRYPTO_SONAME: &core::ffi::CStr = c"libcrypto.so.3";
+
+// ---------------------------------------------------------------------------
+// Provenance: is the resolved name really the sibling artifact's definition?
+// ---------------------------------------------------------------------------
+//
+// `dlsym(RTLD_DEFAULT, name)` answers whatever the global scope binds first, which under
+// `LD_PRELOAD`, a shim, or an embedding application may not be the intended `libcrypto.so.3`.
+// The sibling's *own* handle answers its own definition, so equality identifies the artifact
+// without trusting the caller-controlled global scope. Both answers are obtained once per
+// symbol and the verdict is cached with the symbol; nothing here runs on the allocation path.
+
+/// The sibling handle has not been looked up yet.
+const SIBLING_UNRESOLVED: u8 = 0;
+/// A thread is inside `dlopen` for the sibling; a concurrent lookup must not recurse.
+const SIBLING_RESOLVING: u8 = 1;
+/// The sibling is loaded; [`LIBCRYPTO_HANDLE`] holds its `dlopen` handle.
+const SIBLING_PRESENT: u8 = 2;
+/// No sibling with that SONAME is loaded (a static link, or a single-DSO build).
+const SIBLING_ABSENT: u8 = 3;
+
+static LIBCRYPTO_HANDLE: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
+static LIBCRYPTO_HANDLE_STATE: AtomicU8 = AtomicU8::new(SIBLING_UNRESOLVED);
+
+/// The `dlopen` handle of the already-loaded sibling `libcrypto.so.3`, or null.
+///
+/// Resolved once and never closed: the handle is a reference the cached function pointers
+/// depend on, and closing it would re-open the unload hazard this bridge otherwise has to
+/// assume away.
+fn libcrypto_handle() -> *mut c_void {
+    loop {
+        match LIBCRYPTO_HANDLE_STATE.load(Ordering::Acquire) {
+            SIBLING_PRESENT => return LIBCRYPTO_HANDLE.load(Ordering::Acquire),
+            SIBLING_ABSENT => return ptr::null_mut(),
+            SIBLING_UNRESOLVED => {
+                if LIBCRYPTO_HANDLE_STATE
+                    .compare_exchange(
+                        SIBLING_UNRESOLVED,
+                        SIBLING_RESOLVING,
+                        Ordering::AcqRel,
+                        Ordering::Acquire,
+                    )
+                    .is_ok()
+                {
+                    // SAFETY: `LIBCRYPTO_SONAME` is a NUL-terminated static string and the
+                    // flags only ask for an existing handle, never a load.
+                    let h = unsafe { dlopen(LIBCRYPTO_SONAME.as_ptr(), RTLD_LAZY | RTLD_NOLOAD) };
+                    if h.is_null() {
+                        LIBCRYPTO_HANDLE_STATE.store(SIBLING_ABSENT, Ordering::Release);
+                    } else {
+                        LIBCRYPTO_HANDLE.store(h, Ordering::Release);
+                        LIBCRYPTO_HANDLE_STATE.store(SIBLING_PRESENT, Ordering::Release);
+                    }
+                    return h;
+                }
+            }
+            _ => return ptr::null_mut(),
+        }
+    }
+}
+
+/// True when `p` — the answer `dlsym(RTLD_DEFAULT, name)` gave — is exactly the definition the
+/// sibling `libcrypto.so.3` exports under `name`.
+///
+/// A null sibling, a null answer, an interposed symbol, or this process's own copy all answer
+/// `false`, which makes the caller run its local body (the memory-safe "no shared owner" path).
+fn is_sibling_definition(name: &core::ffi::CStr, p: *mut c_void) -> bool {
+    let handle = libcrypto_handle();
+    if handle.is_null() {
+        return false;
+    }
+    // SAFETY: `handle` is a live `dlopen` handle and `name` is NUL-terminated.
+    let q = unsafe { dlsym(handle, name.as_ptr()) };
+    q == p
+}
+
+// ---------------------------------------------------------------------------
+// Layout skew: does the sibling's slot registry agree with this DSO's layout?
+// ---------------------------------------------------------------------------
+//
+// The only field read through a foreign object is `lock` at offset 0 (asserted at compile time
+// in `crate::context`). That is enough for `ctx_lock`, but it does not witness the *rest* of the
+// layout, so a sibling built from a different crate revision would pass the offset-0 test and
+// still be wrong. `OSSL_LIB_CTX_get_data(ctx, 21)` answers the *address* of the `COMP_METHODS`
+// field in both implementations, so comparing it with `ctx + COMP_METHODS_OFFSET` is a direct,
+// cheap witness. It is evaluated once, at the first shared-default lookup.
+
+/// The layout witness has not been evaluated.
+const LAYOUT_UNCHECKED: u8 = 0;
+/// A thread is evaluating it; another caller must not block on the foreign call.
+const LAYOUT_CHECKING: u8 = 1;
+/// The sibling's layout agrees with this DSO's.
+const LAYOUT_TRUSTED: u8 = 2;
+/// The sibling is not the expected artifact, or its layout disagrees. The bridge is refused.
+const LAYOUT_POISONED: u8 = 3;
+
+static BRIDGE_LAYOUT: AtomicU8 = AtomicU8::new(LAYOUT_UNCHECKED);
+
+/// `OSSL_LIB_CTX_COMP_METHODS` — index 21, whose arm answers the field's address.
+const COMP_METHODS_INDEX: c_int = 21;
+
+/// True once a mismatch has permanently refused the bridge.
+fn bridge_poisoned() -> bool {
+    BRIDGE_LAYOUT.load(Ordering::Acquire) == LAYOUT_POISONED
+}
+
+/// Verify, once, that the foreign default context has its `COMP_METHODS` slot where this DSO's
+/// layout says it does.
+///
+/// `ctx` is the live global default returned by the sibling's
+/// `OSSL_LIB_CTX_get0_global_default`; `f` below is the *sibling's* own `OSSL_LIB_CTX_get_data`,
+/// obtained from its handle (not the global scope) so an interposed accessor cannot answer for
+/// it. A missing accessor, a mismatched answer, or losing the race to evaluate it all fail
+/// closed: the caller gets `false` and runs its local body. A mismatch is stored permanently as
+/// `LAYOUT_POISONED`, which [`foreign_symbol`] then honours for every symbol.
+fn verify_foreign_layout(ctx: *mut c_void) -> bool {
+    match BRIDGE_LAYOUT.load(Ordering::Acquire) {
+        LAYOUT_TRUSTED => return true,
+        LAYOUT_POISONED => return false,
+        _ => {}
+    }
+    if BRIDGE_LAYOUT
+        .compare_exchange(
+            LAYOUT_UNCHECKED,
+            LAYOUT_CHECKING,
+            Ordering::AcqRel,
+            Ordering::Acquire,
+        )
+        .is_err()
+    {
+        // Another thread is inside the check, or it already finished. Treat an in-flight check
+        // as "no shared owner" for this call rather than blocking on a foreign call.
+        return BRIDGE_LAYOUT.load(Ordering::Acquire) == LAYOUT_TRUSTED;
+    }
+    let handle = libcrypto_handle();
+    // SAFETY: when non-null, `handle` is a live `dlopen` handle and the name is NUL-terminated.
+    let get_data = if handle.is_null() {
+        ptr::null_mut()
+    } else {
+        // SAFETY: `handle` is a live `dlopen` handle and the name is NUL-terminated.
+        unsafe { dlsym(handle, c"OSSL_LIB_CTX_get_data".as_ptr()) }
+    };
+    let trusted = !get_data.is_null() && {
+        // SAFETY: `get_data` is the sibling libcrypto's `OSSL_LIB_CTX_get_data`, whose prototype
+        // produced this `*mut c_void` through `dlsym`; `ctx` is the live foreign global default
+        // that the sibling's `OSSL_LIB_CTX_get0_global_default` returned; index 21 is
+        // `COMP_METHODS`, whose arm answers the field's address in both implementations.
+        let f: LibCtxGetDataFn = unsafe { core::mem::transmute(get_data) };
+        // SAFETY: `f` is the sibling's `OSSL_LIB_CTX_get_data`, `ctx` is the live global default
+        // it belongs to, and 21 is a valid slot index in both implementations.
+        let slot = unsafe { f(ctx, COMP_METHODS_INDEX) };
+        // In both implementations the answer is `ctx + offsetof(comp_methods)`. `wrapping_add`
+        // preserves provenance and cannot panic; the comparison is of addresses only.
+        slot == ctx
+            .cast::<u8>()
+            .wrapping_add(crate::context::COMP_METHODS_OFFSET)
+            .cast::<c_void>()
+    };
+    BRIDGE_LAYOUT.store(
+        if trusted {
+            LAYOUT_TRUSTED
+        } else {
+            LAYOUT_POISONED
+        },
+        Ordering::Release,
+    );
+    trusted
+}
 
 /// The resolution state of one cached symbol.
 const UNRESOLVED: u8 = 0;
@@ -106,8 +298,13 @@ impl LazySymbol {
         }
     }
 
-    /// The address of `name` in the global scope, or null when it is absent (or is being
-    /// resolved by a re-entrant caller).
+    /// The address of `name` in the global scope, or null when it is absent, is being resolved
+    /// by a re-entrant caller, or is **not the sibling artifact's own definition**.
+    ///
+    /// The last case is the provenance gate: an interposed symbol, or this DSO's own copy, is
+    /// treated exactly like an absent symbol so the caller runs its local body. The verdict is
+    /// computed once, with the resolution, and cached in `state`/`value`; the hot path is the
+    /// same two atomic loads as before.
     fn resolve(&self, name: &core::ffi::CStr) -> *mut c_void {
         loop {
             match self.state.load(Ordering::Acquire) {
@@ -126,12 +323,14 @@ impl LazySymbol {
                     {
                         // SAFETY: `name` is a NUL-terminated static string.
                         let p = unsafe { dlsym(RTLD_DEFAULT, name.as_ptr()) };
-                        if p.is_null() {
+                        // Provenance: only the sibling artifact's own definition is admitted.
+                        // Anything else (interposed, local, absent) fails closed to ABSENT.
+                        if p.is_null() || !is_sibling_definition(name, p) {
                             self.state.store(ABSENT, Ordering::Release);
-                        } else {
-                            self.value.store(p, Ordering::Release);
-                            self.state.store(PRESENT, Ordering::Release);
+                            return ptr::null_mut();
                         }
+                        self.value.store(p, Ordering::Release);
+                        self.state.store(PRESENT, Ordering::Release);
                         return p;
                     }
                 }
@@ -244,6 +443,11 @@ pub(crate) unsafe fn openssl_init_crypto(opts: u64, settings: *const OpenSslInit
 /// that same address — libcrypto's own copy, or a static link that exported it — this DSO owns the
 /// default and the caller must run its local body. In the other DSO the answer is libcrypto's
 /// global default object, which is the one context both DSOs must observe.
+///
+/// A foreign context is returned only after [`verify_foreign_layout`] has confirmed that the
+/// sibling's slot registry places `COMP_METHODS` at this DSO's offset. A mismatch, or an
+/// unverifiable sibling, poisons the bridge and this answers NULL, so the caller falls back to
+/// this DSO's own default rather than reading a foreign object through a layout it cannot prove.
 pub(crate) fn shared_default_lib_ctx(local: *mut c_void) -> *mut c_void {
     let p = foreign_symbol(
         &OSSL_LIB_CTX_GET0_GLOBAL_DEFAULT,
@@ -257,7 +461,14 @@ pub(crate) fn shared_default_lib_ctx(local: *mut c_void) -> *mut c_void {
     // produced this `*mut c_void` through `dlsym`; reinterpreting it as its own function pointer
     // is the only reading of that answer. The function takes no arguments.
     let f: LibCtxGet0GlobalDefaultFn = unsafe { core::mem::transmute(p) };
-    f()
+    let ctx = f();
+    if ctx.is_null() {
+        return ptr::null_mut();
+    }
+    if !verify_foreign_layout(ctx) {
+        return ptr::null_mut();
+    }
+    ctx
 }
 
 /// libcrypto's `OSSL_LIB_CTX_get_data`, routed for the shared default context.
@@ -495,7 +706,15 @@ pub(crate) unsafe fn crypto_free(ptr: *mut c_void, file: *const c_char, line: c_
 /// run its local body, because calling the "shared" symbol would be a call to itself. In the
 /// other DSO the answer is the foreign (libcrypto) definition, which is exactly what the
 /// authority's import binds to.
+///
+/// The answer is admitted only when it is the sibling artifact's own definition (established once
+/// per symbol by [`LazySymbol::resolve`]) and the bridge has not been poisoned by a layout
+/// mismatch ([`verify_foreign_layout`]). Otherwise this returns null, which every caller reads as
+/// "no shared owner" and serves locally.
 fn foreign_symbol(sym: &LazySymbol, name: &core::ffi::CStr, local: *mut c_void) -> *mut c_void {
+    if bridge_poisoned() {
+        return ptr::null_mut();
+    }
     let p = sym.resolve(name);
     if p.is_null() || p == local {
         ptr::null_mut()
@@ -668,5 +887,28 @@ mod seam_probe {
                     .unwrap_or((0, 0))
             })
             .unwrap_or((0, 0))
+    }
+}
+
+#[cfg(test)]
+mod provenance_tests {
+    use super::*;
+
+    /// The library-test binary links this crate statically: no `libcrypto.so.3` is mapped, so the
+    /// provenance gate must fail closed and every routing helper must answer "no shared owner"
+    /// (NULL), which callers read as "run my local body". This pins the safe failure direction:
+    /// a missing or unexpected artifact can never make the bridge return an unverified pointer.
+    #[test]
+    fn the_bridge_is_inert_without_a_sibling_libcrypto() {
+        assert!(
+            libcrypto_handle().is_null(),
+            "the test binary must not have libcrypto.so.3 mapped"
+        );
+        let local = crate::runtime::mem::CRYPTO_malloc as *const () as *mut c_void;
+        assert!(shared_crypto_malloc(local).is_null());
+        assert!(
+            !bridge_poisoned(),
+            "an absent sibling is local-body, not a poison"
+        );
     }
 }
