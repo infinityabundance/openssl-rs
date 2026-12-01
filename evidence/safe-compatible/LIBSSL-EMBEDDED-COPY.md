@@ -328,3 +328,172 @@ Files: `tools/libssl_copy_probe.c` (in-process tests plus the `randshare`,
 `tools/libssl-copy-probe-output.txt` (captured result for the frozen, prior and
 new pairs). The probe writes only under `/court/libssl-copy-probe`; the
 certificate is a throwaway P-256 self-signed generated there.
+
+## 9. Reviewer checks on the frozen identity (`adc238f3`)
+
+A reviewer asked three checks on the **frozen** `libssl.so.3` (`adc238f3`),
+because in a dynamic link `libcrypto.so.3` appears twice if a whole archive is
+relinked into both DSOs, so every process global would be duplicated — the
+predicted symptom being an SSL failure whose `ERR_get_error()` returns nothing.
+These checks were re-run on the frozen artifact itself (not the later pair); the
+identity was re-confirmed by the probe capture:
+
+| object | sha256 (16) |
+|---|---|
+| candidate `libssl.so.3` | `adc238f399dae2c1` |
+| candidate `libcrypto.so.3` | `2ec587d7bfe34413` |
+| authority `libssl.so.3` | `c25b910e51116973` |
+| authority `libcrypto.so.3` | `611e511db4273c4b` |
+
+### Check 1 — `readelf -d libssl.so.3`
+
+Command (per prefix, rpath to `<prefix>/lib`):
+
+```
+readelf -d libssl.so.3 | grep -E 'NEEDED|SONAME|FLAGS'
+readelf -V  libssl.so.3 | sed -n '/Version needs/,$p'      # versioned refs
+nm -D libssl.so.3 | grep -c ' U EVP_'                       # imports
+nm -D libssl.so.3 | grep -c ' U ERR_'
+```
+
+| | candidate | authority |
+|---|---|---|
+| `NEEDED libcrypto.so.3` | **present** | present |
+| `.gnu.version_r` `File:` entries | `ld-linux-x86-64.so.2`, `libgcc_s.so.1`, `libc.so.6` — **no `libcrypto.so.3`** | `libc.so.6` **and** `libcrypto.so.3` (Cnt 6: `OPENSSL_3.0.0/3.0.3/3.2.0/3.3.0/3.4.0/3.6.0`) |
+| undefined `EVP_` imports (`U EVP_`) | **0** | **142** |
+| undefined `ERR_` imports (`U ERR_`) | **0** | **11** |
+| extra `NEEDED` | `libgcc_s.so.1`, `ld-linux-x86-64.so.2` (Rust std) | — |
+
+**Verdict: passes the letter, fails the intent.** `NEEDED libcrypto.so.3` is
+present, but it is *vestigial*: the candidate binds no crypto symbol to it (zero
+versioned references, zero undefined `EVP_`/`ERR_`). The authority genuinely
+imports 142 `EVP_` and 11 `ERR_` symbols from libcrypto; the candidate defines
+them itself. A `readelf -d` that only greps for `NEEDED` reads a duplicate-globals
+defect as a pass.
+
+### Check 2 — `nm -D --defined-only libssl.so.3 | grep -c ' T EVP_'`
+
+```
+nm -D --defined-only libssl.so.3 | grep -c ' T EVP_'   # the asked check
+nm -D --defined-only libssl.so.3 | grep -c ' t EVP_'   # local, as asked
+nm --defined-only    libssl.so.3 | grep -c ' [tT] EVP_' # full symtab (context)
+```
+
+| | candidate | authority |
+|---|---|---|
+| ` T EVP_` (`-D`, defined) | **0** | **0** |
+| ` t EVP_` (`-D`, defined) | **0** | **0** |
+| ` [tT] EVP_` (full `.symtab`) | **920**, all `t` (local) | **0** (stripped; no `.symtab`) |
+| ` U EVP_` in dynsym | **0** | **142** |
+
+**Verdict: passes for the wrong reason — the symbols are present, localised by
+the version script, not absent.** The candidate's `.symtab` defines 920
+`EVP_` symbols with local (`t`) binding, including `ERR_get_state`, `ERR_new`,
+`RAND_bytes`, `CRYPTO_malloc`, `OPENSSL_cleanup`, `EVP_MD_fetch`,
+`ossl_base_provider_init` and `ossl_legacy_provider_init`. They do not appear in
+`.dynsym` because the export map localises them, so `nm -D` cannot see them.
+
+The `t` sub-check as written is **definitionally vacuous**: `nm -D` reads
+`.dynsym`, which by construction contains no local (`t`) symbols, so a zero is
+produced whether or not the code is embedded. The authority's `0` is also
+confounded by stripping (it has no `.symtab`). The discriminator that is not
+vacuous is the pair **(0 undefined `EVP_` and 920 local `EVP_` in the candidate)
+vs (142 undefined `EVP_` and no embedded `EVP_` in the authority)**, plus the
+size (`12,134,216` vs `1,267,144` bytes, 9.6×).
+
+### Check 3 — force an SSL failure, read it back through libcrypto
+
+Probe `tools/libssl_errq_probe.c`, linked exactly as curl links
+(`-lssl -lcrypto`, rpath to the prefix lib). Raw output (both prefixes), captured
+in `tools/libssl-errq-probe-output.txt`:
+
+```
+cd /work && LD_LIBRARY_PATH=$P/lib ./probe $OUT/does-not-exist-cert.pem $OUT/junk.pem
+```
+
+| case | candidate `adc238f3` | authority | verdict |
+|---|---|---|---|
+| **MISSING_CTX** `SSL_CTX_use_certificate_file(missing)`, reviewer's example | 3 records: `0x80000002` (lib 2), `0x10080002` (lib 32 "system lib"), `0xa080002` (lib 20 "system lib") | **identical** 3 records | **indistinguishable** — symptom does not occur |
+| **MISSING_SSL** `SSL_use_certificate_file(missing)` | identical 3 records | identical 3 records | **indistinguishable** |
+| **REVERSE** libcrypto `BIO_new_file` raise, then two SSL calls, then read | `0x80000002` + `0x10000080` ("no such file") | **identical** | **indistinguishable** — SSL calls neither clear nor divert the queue |
+| **HANDSHAKE_ALERT** fatal TLS alert processed *inside* the handshake | `0xa000410` lib 20 "ssl/tls alert handshake failure" | **identical** `0xa000410` | **indistinguishable** — handshake-internal raise is visible |
+| **HANDSHAKE_PAIR** client TLS1.3 / server TLS1.2 over a BIO pair | `0xa000410` lib 20 (handshake failure) | `0xa00042e` lib 20 (protocol version) | both raise, both readable; **reason differs** (see below) |
+| **RAISE_POS** malformed PEM (positive control) | `0x4800064` (lib 9) + `0xa080009` (lib 20) | **identical** | **indistinguishable** |
+
+Every **terminal** failure tested — including the reviewer's exact missing-path
+example and a raise that occurs inside the handshake — produces a `lib=20`
+(libssl-origin) record that the application's `ERR_get_error()` (libcrypto) reads
+back. The predicted "SSL failure then empty queue" does **not** occur.
+
+**Two observations that are not the queue split, recorded rather than folded
+in:**
+
+1. **HANDSHAKE_EARLY_CERT** — a `Certificate` handshake message sent as the first
+   server message: candidate returns `SSL_connect=-1`, `SSL_ERROR_WANT_READ`
+   with an **empty** queue; authority returns `SSL_ERROR_SSL` and raises
+   `0xa0000f4` "unexpected message". Nothing was raised by the candidate (the
+   record is consumed, `BIO_CTRL_PENDING=0`, and the return is a *retry*, not a
+   terminal failure), so the empty queue is faithful — this is a
+   handshake-error-classification divergence, **not** a queue-visibility
+   failure. It is not adjudicated here and needs targeted follow-up.
+2. **HANDSHAKE_PAIR** — the protocol-mismatch handshake raises on both sides,
+   but the candidate reports `handshake failure` where the authority reports
+   `protocol version`. Both are fatal `lib=20` records; the reason/alert choice
+   differs.
+
+This section supersedes the source-review note in §4 item 2 ("returns 0 without
+raising when the file cannot be opened"): **measured**, the frozen candidate
+raises three records on a missing path, identical to the authority.
+
+### Per-family state of the frozen identity
+
+The frozen pair predates both `df7c6387e` (allocator/`stopped`) and the
+default-libctx unit (§2a), so "all six shared" does **not** describe `adc238f3`:
+
+| family | frozen `adc238f3` | witness |
+|---|---|---|
+| error queue | **shared (one)** | §9 check 3: `0xa080002`/`0xa000410`/`0xa080009` read via libcrypto |
+| RNG / DRBG primary | **duplicated (two)** | `RANDSHARE[ssl]` delta **0** vs authority **6** (control delta 2 both) |
+| provider registry | **untested behaviourally** (no `ossl-modules` in the frozen prefix), **structurally duplicated** | `providershare`/`providerfallback` `NOT_RUN`; `OSSL_PROVIDER_load`/`EVP_MD_fetch` are local `t` |
+| ex_data indexes | **untested** (no probe) | — |
+| init / `stopped` | **duplicated (two)** | `CLEANUP: init_ssl_after_cleanup=1` vs authority **0**; `SSL_CTX_new` after cleanup non-NULL vs NULL |
+| locks | **untested** (no probe) | — |
+| allocator table (extra) | **duplicated (two)** | `X509 foreign_total=36` vs authority **0**; `ALLOC ctx_new=48, ssl_new=0` vs `332,16` |
+
+### Decision
+
+- **The reviewer's predicted defect is refuted for this identity.** The error
+  queue is one shared object; libssl-origin raises (`0xa080002`, `0xa000410`,
+  `0xa080009`) are read back through libcrypto's `ERR_get_error()` in the
+  context-loading direction, the reverse direction, and inside the handshake.
+  The mechanism is `src/runtime/dso_shared.rs`'s bridged ERR state
+  (`err_state_ptr` resolves libcrypto's exported `ERR_get_state`).
+- **It is not "evidence-identity only" either.** The frozen artifact still has
+  real consumer-visible divergences in the allocator table, init/`stopped`, the
+  DRBG primary (and, structurally, the provider registry; ex_data and locks are
+  untested) — see the table above. Those belong to the earlier families, not to
+  the error queue, and the "all six shared" statement in §2a is about the *new*
+  pair `99d2b637`, not `adc238f3`. Reporting the new pair's family results as if
+  they held for the frozen identity would be exactly the §22 identity error.
+- **No STOP on the predicted symptom.** The one divergence that could be a
+  compatibility defect is HANDSHAKE_EARLY_CERT (candidate does not raise on an
+  early `Certificate`), which is a protocol-error-classification issue, not a
+  queue split, and is queued for targeted follow-up.
+
+### Residual (what still differs from a dynamically-linked libssl)
+
+Even with every bridge, the frozen identity differs in: the embedded crypto
+**code** (920 local `EVP_` definitions, both provider initialisers, 9.6× size);
+a vestigial `DT_NEEDED libcrypto.so.3` with zero versioned references; the
+allocator table, init/`stopped` and DRBG primary (two objects each); the
+provider registry, ex_data indexes and locks (structurally two; behaviourally
+untested here); and, per §5, the secondary-DRBG thread-locals, `RAND_METHOD`,
+and the libctx thread-default.
+
+**Measurement consequence:** if the archive is never split, each of those
+families must remain individually re-measured against the *exact* frozen
+identity; no result from `99d2b637` (or from a rebuilt pair) can be inherited by
+`adc238f3`, and no `SAFE_COMPATIBLE` claim bound to `adc238f3` may cite the
+newer pair's family evidence. Splitting the archive (`libssl` importing crypto
+from `libcrypto`) is the only change that removes the family-by-family
+re-measurement burden.
