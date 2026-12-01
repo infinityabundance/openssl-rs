@@ -1,0 +1,408 @@
+{
+ "all_expectations_match": true,
+ "controls": {
+  "negative": {
+   "count": 0,
+   "description": "a comment-only `unsafe` token is not counted",
+   "fired": true,
+   "sample": "// SAFETY: unsafe is a word in this comment\nfn f() {}"
+  },
+  "positive": {
+   "description": "wide_mul_x86 and cleanse_allocation contain `unsafe` and are reported non-zero",
+   "fired": true,
+   "symbols": [
+    "wide_mul_x86",
+    "cleanse_allocation"
+   ]
+  }
+ },
+ "forbidden_constructs_absent": true,
+ "geometry_all_present": true,
+ "kernels": [
+  {
+   "end_line": 770,
+   "expected_unsafe_tokens": 0,
+   "file": "src/ec/p256.rs",
+   "forbidden_constructs": {
+    "MaybeUninit": 0,
+    "from_raw_parts": 0,
+    "get_unchecked": 0,
+    "raw_const_ptr": 0,
+    "raw_mut_ptr": 0,
+    "set_len": 0,
+    "transmute": 0
+   },
+   "found": true,
+   "matches_expectation": true,
+   "sha256_of_span": "fbd8a6776310de8d828964e2217da9e812c8c168e118a439f7ba1093c9cfc41b",
+   "start_line": 724,
+   "symbol": "mont_reduce_into",
+   "unsafe_tokens_in_code": 0
+  },
+  {
+   "end_line": 637,
+   "expected_unsafe_tokens": 0,
+   "file": "src/ec/p256.rs",
+   "forbidden_constructs": {
+    "MaybeUninit": 0,
+    "from_raw_parts": 0,
+    "get_unchecked": 0,
+    "raw_const_ptr": 0,
+    "raw_mut_ptr": 0,
+    "set_len": 0,
+    "transmute": 0
+   },
+   "found": true,
+   "matches_expectation": true,
+   "sha256_of_span": "053abe69bec68cbc3722afdca08048f9b73d5c7acf5bf64c2a35ec375849c82b",
+   "start_line": 623,
+   "symbol": "wide_mul_into",
+   "unsafe_tokens_in_code": 0
+  },
+  {
+   "end_line": 1611,
+   "expected_unsafe_tokens": 0,
+   "file": "src/bn/arith.rs",
+   "forbidden_constructs": {
+    "MaybeUninit": 0,
+    "from_raw_parts": 0,
+    "get_unchecked": 0,
+    "raw_const_ptr": 0,
+    "raw_mut_ptr": 0,
+    "set_len": 0,
+    "transmute": 0
+   },
+   "found": true,
+   "matches_expectation": true,
+   "sha256_of_span": "74eb481e5d6953d4e0e4b78edfe7689d96b523667caefe3a08d88c7f3dca7c18",
+   "start_line": 1603,
+   "symbol": "mont_n0",
+   "unsafe_tokens_in_code": 0
+  },
+  {
+   "end_line": 1830,
+   "expected_unsafe_tokens": 0,
+   "file": "src/bn/arith.rs",
+   "forbidden_constructs": {
+    "MaybeUninit": 0,
+    "from_raw_parts": 0,
+    "get_unchecked": 0,
+    "raw_const_ptr": 0,
+    "raw_mut_ptr": 0,
+    "set_len": 0,
+    "transmute": 0
+   },
+   "found": true,
+   "matches_expectation": true,
+   "sha256_of_span": "5902dbf97aa72df1c87af6686940f8a1903a4aa40ded95f50c18692bc632725e",
+   "start_line": 1825,
+   "symbol": "mul_add_carry",
+   "unsafe_tokens_in_code": 0
+  },
+  {
+   "end_line": 1079,
+   "expected_unsafe_tokens": 1,
+   "file": "src/ec/p256.rs",
+   "forbidden_constructs": {
+    "MaybeUninit": 0,
+    "from_raw_parts": 0,
+    "get_unchecked": 0,
+    "raw_const_ptr": 0,
+    "raw_mut_ptr": 0,
+    "set_len": 0,
+    "transmute": 0
+   },
+   "found": true,
+   "matches_expectation": true,
+   "sha256_of_span": "d2ede1cb6b1e9345c210fd3cf48968fea93fd37146581d38b02af48a341cdb2e",
+   "start_line": 1057,
+   "symbol": "wide_mul_x86",
+   "unsafe_tokens_in_code": 1
+  },
+  {
+   "end_line": 1956,
+   "expected_unsafe_tokens": 0,
+   "file": "src/bn/arith.rs",
+   "forbidden_constructs": {
+    "MaybeUninit": 0,
+    "from_raw_parts": 0,
+    "get_unchecked": 0,
+    "raw_const_ptr": 0,
+    "raw_mut_ptr": 0,
+    "set_len": 0,
+    "transmute": 0
+   },
+   "found": true,
+   "geometry_checks": [
+    {
+     "present": true,
+     "text": "mont_geometry_ok("
+    }
+   ],
+   "matches_expectation": true,
+   "sha256_of_span": "af94385779259d0e22c92c34d661e15d22cc94c6bcd888788f2c5a555fb2225c",
+   "start_line": 1927,
+   "symbol": "mont_mul_sos_into",
+   "unsafe_tokens_in_code": 0
+  },
+  {
+   "end_line": 1919,
+   "expected_unsafe_tokens": 0,
+   "file": "src/bn/arith.rs",
+   "forbidden_constructs": {
+    "MaybeUninit": 0,
+    "from_raw_parts": 0,
+    "get_unchecked": 0,
+    "raw_const_ptr": 0,
+    "raw_mut_ptr": 0,
+    "set_len": 0,
+    "transmute": 0
+   },
+   "found": true,
+   "matches_expectation": true,
+   "sha256_of_span": "0654d9819baf9c4a9995ad11b88bb7699fadef479b39b8b845ece375e389f555",
+   "start_line": 1884,
+   "symbol": "redc_into",
+   "unsafe_tokens_in_code": 0
+  },
+  {
+   "end_line": 2036,
+   "expected_unsafe_tokens": 0,
+   "file": "src/bn/arith.rs",
+   "forbidden_constructs": {
+    "MaybeUninit": 0,
+    "from_raw_parts": 0,
+    "get_unchecked": 0,
+    "raw_const_ptr": 0,
+    "raw_mut_ptr": 0,
+    "set_len": 0,
+    "transmute": 0
+   },
+   "found": true,
+   "geometry_checks": [
+    {
+     "present": true,
+     "text": "mont_geometry_ok("
+    }
+   ],
+   "matches_expectation": true,
+   "sha256_of_span": "8c4b704ba56b8aeac5efa62e147c1224ffe76a6fbcae2a74a5f68711d34cfc8d",
+   "start_line": 1973,
+   "symbol": "mont_mul_cios_into",
+   "unsafe_tokens_in_code": 0
+  },
+  {
+   "end_line": 2129,
+   "expected_unsafe_tokens": 0,
+   "file": "src/bn/arith.rs",
+   "forbidden_constructs": {
+    "MaybeUninit": 0,
+    "from_raw_parts": 0,
+    "get_unchecked": 0,
+    "raw_const_ptr": 0,
+    "raw_mut_ptr": 0,
+    "set_len": 0,
+    "transmute": 0
+   },
+   "found": true,
+   "geometry_checks": [
+    {
+     "present": true,
+     "text": "try_from("
+    },
+    {
+     "present": true,
+     "text": "ACC < N + 2"
+    }
+   ],
+   "matches_expectation": true,
+   "sha256_of_span": "dfc05476c822c2ed47a3cfa0e82ebfdd0ad9d6d296392f386b176661ea47e7bc",
+   "start_line": 2058,
+   "symbol": "mont_mul_cios_fixed",
+   "unsafe_tokens_in_code": 0
+  },
+  {
+   "end_line": 2164,
+   "expected_unsafe_tokens": 0,
+   "file": "src/bn/arith.rs",
+   "forbidden_constructs": {
+    "MaybeUninit": 0,
+    "from_raw_parts": 0,
+    "get_unchecked": 0,
+    "raw_const_ptr": 0,
+    "raw_mut_ptr": 0,
+    "set_len": 0,
+    "transmute": 0
+   },
+   "found": true,
+   "geometry_checks": [
+    {
+     "present": true,
+     "text": "mont_geometry_ok("
+    }
+   ],
+   "matches_expectation": true,
+   "sha256_of_span": "5e9b1c6679be6714c9ed6e4f1a7d573f41381991c334afe93f562bb5fe75f84a",
+   "start_line": 2141,
+   "symbol": "mont_mul_cios_dispatch",
+   "unsafe_tokens_in_code": 0
+  },
+  {
+   "end_line": 2242,
+   "expected_unsafe_tokens": 0,
+   "file": "src/bn/arith.rs",
+   "forbidden_constructs": {
+    "MaybeUninit": 0,
+    "from_raw_parts": 0,
+    "get_unchecked": 0,
+    "raw_const_ptr": 0,
+    "raw_mut_ptr": 0,
+    "set_len": 0,
+    "transmute": 0
+   },
+   "found": true,
+   "matches_expectation": true,
+   "sha256_of_span": "87174485fc9f3186fcb5f4bf076303d02d4b90f33c1a2a7efd726c3a719b5e94",
+   "start_line": 2229,
+   "symbol": "mont_mul_ladder_into",
+   "unsafe_tokens_in_code": 0
+  },
+  {
+   "end_line": 2270,
+   "expected_unsafe_tokens": 0,
+   "file": "src/bn/arith.rs",
+   "forbidden_constructs": {
+    "MaybeUninit": 0,
+    "from_raw_parts": 0,
+    "get_unchecked": 0,
+    "raw_const_ptr": 0,
+    "raw_mut_ptr": 0,
+    "set_len": 0,
+    "transmute": 0
+   },
+   "found": true,
+   "matches_expectation": true,
+   "sha256_of_span": "b86fac2dcf6011584f4d88aeffc0d45d7b1682d0c9e177040e65433df76f9e2d",
+   "start_line": 2268,
+   "symbol": "mont_mul_fallible",
+   "unsafe_tokens_in_code": 0
+  },
+  {
+   "end_line": 2292,
+   "expected_unsafe_tokens": 0,
+   "file": "src/bn/arith.rs",
+   "forbidden_constructs": {
+    "MaybeUninit": 0,
+    "from_raw_parts": 0,
+    "get_unchecked": 0,
+    "raw_const_ptr": 0,
+    "raw_mut_ptr": 0,
+    "set_len": 0,
+    "transmute": 0
+   },
+   "found": true,
+   "geometry_checks": [
+    {
+     "present": true,
+     "text": "checked_mul("
+    },
+    {
+     "present": true,
+     "text": "checked_add("
+    }
+   ],
+   "matches_expectation": true,
+   "sha256_of_span": "886e3cfab6a42d57f5b2f9108274e57af698eef280c30336f182a5b241c00ef3",
+   "start_line": 2274,
+   "symbol": "mont_mul_fallible_with",
+   "unsafe_tokens_in_code": 0
+  },
+  {
+   "end_line": 2554,
+   "expected_unsafe_tokens": 0,
+   "file": "src/bn/arith.rs",
+   "forbidden_constructs": {
+    "MaybeUninit": 0,
+    "from_raw_parts": 0,
+    "get_unchecked": 0,
+    "raw_const_ptr": 0,
+    "raw_mut_ptr": 0,
+    "set_len": 0,
+    "transmute": 0
+   },
+   "found": true,
+   "matches_expectation": true,
+   "sha256_of_span": "e299ae08677ad06e0d3043204ee3fbbebf4d43848d4c77000dad8ba5bbbce340",
+   "start_line": 2533,
+   "symbol": "mod_exp_core_consttime_staged",
+   "unsafe_tokens_in_code": 0
+  },
+  {
+   "end_line": 506,
+   "expected_unsafe_tokens": 0,
+   "file": "src/ec/p256.rs",
+   "forbidden_constructs": {
+    "MaybeUninit": 0,
+    "from_raw_parts": 0,
+    "get_unchecked": 0,
+    "raw_const_ptr": 0,
+    "raw_mut_ptr": 0,
+    "set_len": 0,
+    "transmute": 0
+   },
+   "found": true,
+   "matches_expectation": true,
+   "sha256_of_span": "1b109fed10758c9962f8e71da142a0a49bf28d0fa9037c7b2e1cbda91698b88d",
+   "start_line": 501,
+   "symbol": "add_carry",
+   "unsafe_tokens_in_code": 0
+  },
+  {
+   "end_line": 493,
+   "expected_unsafe_tokens": 0,
+   "file": "src/ec/p256.rs",
+   "forbidden_constructs": {
+    "MaybeUninit": 0,
+    "from_raw_parts": 0,
+    "get_unchecked": 0,
+    "raw_const_ptr": 0,
+    "raw_mut_ptr": 0,
+    "set_len": 0,
+    "transmute": 0
+   },
+   "found": true,
+   "matches_expectation": true,
+   "sha256_of_span": "c4bbc74410e281024fec5b19774e564d17b708de0c7f97547de2842f5c427934",
+   "start_line": 488,
+   "symbol": "sub_borrow",
+   "unsafe_tokens_in_code": 0
+  },
+  {
+   "end_line": 335,
+   "expected_unsafe_tokens": 1,
+   "file": "src/runtime/secret.rs",
+   "forbidden_constructs": {
+    "MaybeUninit": 0,
+    "from_raw_parts": 0,
+    "get_unchecked": 0,
+    "raw_const_ptr": 0,
+    "raw_mut_ptr": 0,
+    "set_len": 0,
+    "transmute": 0
+   },
+   "found": true,
+   "matches_expectation": true,
+   "sha256_of_span": "f187e1da0b2ddabf6393ccfe364aa3d67c8f6acd6d3a1139b254d0af4b5cd171",
+   "start_line": 319,
+   "symbol": "cleanse_allocation",
+   "unsafe_tokens_in_code": 1
+  }
+ ],
+ "purpose": "enumerate the unsafe operations in the five FRC-5 kernel bodies; the claim is that only wide_mul_x86 has one, so the others are memory-safe by the Rust type system",
+ "schema": "openssl-rs.frc2.kernel-scope-scan/v1",
+ "source_sha256": {
+  "src/bn/arith.rs": "d4a575cbc854e2c8debbc0c5a5216c3c9871a360366663d6e93fc4e3eea695e0",
+  "src/ec/p256.rs": "9faed5c87c981d19ef6619293870dcc641c7a53e1e226f14981d41bd4cbeeaba",
+  "src/runtime/secret.rs": "bce97e73314508b4fc79f8b1cdbadeed129f908a70ba7d9203ae59027757a63f"
+ }
+}
