@@ -1,0 +1,264 @@
+{
+ "schema": "openssl-rs.frc-reproduction/v1",
+ "recorded_receipt": "2ec587d7",
+ "current_receipt": "2ec587d7",
+ "checks": [
+  {
+   "key": "candidate",
+   "recorded": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
+   "current": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
+   "match": true
+  },
+  {
+   "key": "source.commit",
+   "recorded": "d6b0c395cc348a3d1f9cc9a8cc252d04825d78ac",
+   "current": "d6b0c395cc348a3d1f9cc9a8cc252d04825d78ac",
+   "match": true
+  },
+  {
+   "key": "source.tree",
+   "recorded": "f6cf959b7db1307ed4af89086adff6ff6bcba14a",
+   "current": "f6cf959b7db1307ed4af89086adff6ff6bcba14a",
+   "match": true
+  },
+  {
+   "key": "manifest_root",
+   "recorded": "7e9228d29a2755130df6f619ae76a8e42e38372055123bace8e4a35ed161462f",
+   "current": "7e9228d29a2755130df6f619ae76a8e42e38372055123bace8e4a35ed161462f",
+   "match": true
+  },
+  {
+   "key": "input_families",
+   "recorded": {
+    "source": {
+     "root": "24857a21b5e47d75a0ad315d6c40466a49a1f143a190dd2f9b1ac1c7a1bb8430",
+     "input_count": 923,
+     "tree_root": null
+    },
+    "cargo-index": {
+     "root": "9126251117836e0be4b26e48e6c292a16583ade7db85add03136b972608f1977",
+     "input_count": 31,
+     "tree_root": "ce44d55b313b5fd7ddde862837654d16f1616f4df13eb201f99d11b30f51d4fe"
+    },
+    "packaging": {
+     "root": "abd87c970649ecf47122419cd0bcdcc36d8e4ba1e43b192369b177b189946e1a",
+     "input_count": 15,
+     "tree_root": null
+    }
+   },
+   "current": {
+    "source": {
+     "root": "24857a21b5e47d75a0ad315d6c40466a49a1f143a190dd2f9b1ac1c7a1bb8430",
+     "input_count": 923,
+     "tree_root": null
+    },
+    "cargo-index": {
+     "root": "9126251117836e0be4b26e48e6c292a16583ade7db85add03136b972608f1977",
+     "input_count": 31,
+     "tree_root": "ce44d55b313b5fd7ddde862837654d16f1616f4df13eb201f99d11b30f51d4fe"
+    },
+    "packaging": {
+     "root": "abd87c970649ecf47122419cd0bcdcc36d8e4ba1e43b192369b177b189946e1a",
+     "input_count": 15,
+     "tree_root": null
+    }
+   },
+   "match": true
+  },
+  {
+   "key": "artifacts",
+   "recorded": {
+    "archive": {
+     "sha256": "eea3c464ddb1ae543c7433ded81e1241f01d515de7f0a0910afd4843a4143d70",
+     "size": 170890794
+    },
+    "rlib": {
+     "sha256": "8c4251c8dd8e5a243bc6727017f96fee8c6b61eaa45b0bb373d6bd13b750a39f",
+     "size": 183876578
+    },
+    "unstripped_dso": {
+     "sha256": "4af90245311f17a3206d80cb8d8baaf017e592ed327117c6e68880502945c0c6",
+     "size": 73255816
+    },
+    "detached_dwarf": {
+     "sha256": "b3e3a28ec0071b9d4423b165858d70b1cf245f56601e81732f12855ca6b5f77a",
+     "size": 63813304
+    },
+    "stripped_dso": {
+     "sha256": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
+     "size": 12421144
+    }
+   },
+   "current": {
+    "archive": {
+     "sha256": "eea3c464ddb1ae543c7433ded81e1241f01d515de7f0a0910afd4843a4143d70",
+     "size": 170890794
+    },
+    "rlib": {
+     "sha256": "8c4251c8dd8e5a243bc6727017f96fee8c6b61eaa45b0bb373d6bd13b750a39f",
+     "size": 183876578
+    },
+    "unstripped_dso": {
+     "sha256": "4af90245311f17a3206d80cb8d8baaf017e592ed327117c6e68880502945c0c6",
+     "size": 73255816
+    },
+    "detached_dwarf": {
+     "sha256": "b3e3a28ec0071b9d4423b165858d70b1cf245f56601e81732f12855ca6b5f77a",
+     "size": 63813304
+    },
+    "stripped_dso": {
+     "sha256": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
+     "size": 12421144
+    }
+   },
+   "match": true
+  },
+  {
+   "key": "build_id",
+   "recorded": "9ec9249d7f40ba2a7e6491cc8489e16964759aa0",
+   "current": "9ec9249d7f40ba2a7e6491cc8489e16964759aa0",
+   "match": true
+  },
+  {
+   "key": "executable_sections",
+   "recorded": {
+    ".fini": {
+     "sha256": "66e6f54550612182b4ad78f30b140dd08318b968db3878de2db65fef87dc04d7",
+     "stripped_sha256": "66e6f54550612182b4ad78f30b140dd08318b968db3878de2db65fef87dc04d7"
+    },
+    ".init": {
+     "sha256": "8ed74c341b152dad59c63b632e97f605ce77f14f67aa8f5128feaa23fa8fc9f3",
+     "stripped_sha256": "8ed74c341b152dad59c63b632e97f605ce77f14f67aa8f5128feaa23fa8fc9f3"
+    },
+    ".plt": {
+     "sha256": "cf35f76c4e1b5a83a9ed83ec6b20e9b62643214486176b71b77489a137ca1347",
+     "stripped_sha256": "cf35f76c4e1b5a83a9ed83ec6b20e9b62643214486176b71b77489a137ca1347"
+    },
+    ".plt.got": {
+     "sha256": "1af0c9311473277b01b4189d7a62451f626d5791e76baf76ff01ee5eca672db9",
+     "stripped_sha256": "1af0c9311473277b01b4189d7a62451f626d5791e76baf76ff01ee5eca672db9"
+    },
+    ".text": {
+     "sha256": "6c8276658ec16fd008e48fc92d694a1a138dffba3289130f38873066cb2aebab",
+     "stripped_sha256": "6c8276658ec16fd008e48fc92d694a1a138dffba3289130f38873066cb2aebab"
+    }
+   },
+   "current": {
+    ".fini": {
+     "sha256": "66e6f54550612182b4ad78f30b140dd08318b968db3878de2db65fef87dc04d7",
+     "stripped_sha256": "66e6f54550612182b4ad78f30b140dd08318b968db3878de2db65fef87dc04d7"
+    },
+    ".init": {
+     "sha256": "8ed74c341b152dad59c63b632e97f605ce77f14f67aa8f5128feaa23fa8fc9f3",
+     "stripped_sha256": "8ed74c341b152dad59c63b632e97f605ce77f14f67aa8f5128feaa23fa8fc9f3"
+    },
+    ".plt": {
+     "sha256": "cf35f76c4e1b5a83a9ed83ec6b20e9b62643214486176b71b77489a137ca1347",
+     "stripped_sha256": "cf35f76c4e1b5a83a9ed83ec6b20e9b62643214486176b71b77489a137ca1347"
+    },
+    ".plt.got": {
+     "sha256": "1af0c9311473277b01b4189d7a62451f626d5791e76baf76ff01ee5eca672db9",
+     "stripped_sha256": "1af0c9311473277b01b4189d7a62451f626d5791e76baf76ff01ee5eca672db9"
+    },
+    ".text": {
+     "sha256": "6c8276658ec16fd008e48fc92d694a1a138dffba3289130f38873066cb2aebab",
+     "stripped_sha256": "6c8276658ec16fd008e48fc92d694a1a138dffba3289130f38873066cb2aebab"
+    }
+   },
+   "match": true
+  },
+  {
+   "key": "configuration",
+   "recorded": {
+    "profile": "release",
+    "debug": "2",
+    "remap_targets": [
+     "/build/src",
+     "/build/src",
+     "/build/target"
+    ]
+   },
+   "current": {
+    "profile": "release",
+    "debug": "2",
+    "remap_targets": [
+     "/build/src",
+     "/build/src",
+     "/build/target"
+    ]
+   },
+   "match": true
+  },
+  {
+   "key": "split_verdict",
+   "recorded": "VERIFIED",
+   "current": "VERIFIED",
+   "match": true
+  }
+ ],
+ "mismatches": [],
+ "verdict": "IDENTICAL",
+ "recorded_receipt_path": "/work/evidence/frc4/CANDIDATE-2ec587d7.json",
+ "current_artifacts": {
+  "archive": {
+   "path": "court/frc4/u1d6b0c-target/release/libopenssl_rs.a",
+   "sha256": "eea3c464ddb1ae543c7433ded81e1241f01d515de7f0a0910afd4843a4143d70",
+   "size": 170890794
+  },
+  "rlib": {
+   "path": "court/frc4/u1d6b0c-target/release/libopenssl_rs.rlib",
+   "sha256": "8c4251c8dd8e5a243bc6727017f96fee8c6b61eaa45b0bb373d6bd13b750a39f",
+   "size": 183876578
+  },
+  "unstripped_dso": {
+   "path": "court/frc4/u1d6b0c/candidate/libcrypto.so.3.unstripped",
+   "sha256": "4af90245311f17a3206d80cb8d8baaf017e592ed327117c6e68880502945c0c6",
+   "size": 73255816
+  },
+  "detached_dwarf": {
+   "path": "court/frc4/u1d6b0c/candidate/libcrypto.so.3.debug",
+   "sha256": "b3e3a28ec0071b9d4423b165858d70b1cf245f56601e81732f12855ca6b5f77a",
+   "size": 63813304
+  },
+  "stripped_dso": {
+   "path": "court/frc4/u1d6b0c/candidate/libcrypto.so.3.stripped",
+   "sha256": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
+   "size": 12421144
+  }
+ },
+ "current_build_id": "9ec9249d7f40ba2a7e6491cc8489e16964759aa0",
+ "current_source": {
+  "commit": "d6b0c395cc348a3d1f9cc9a8cc252d04825d78ac",
+  "tree": "f6cf959b7db1307ed4af89086adff6ff6bcba14a",
+  "clean": false,
+  "status_porcelain": [
+   "?? evidence/frc4/CANDIDATE-2ec587d7.json",
+   "?? evidence/frc4/CANDIDATE-2ec587d7.md",
+   "?? evidence/frc4/REPRODUCTION-2ec587d7.json"
+  ]
+ },
+ "current_input_families": [
+  {
+   "name": "source",
+   "kind": "cargo dep-info, build-script outputs and mandatory manifests",
+   "root": "24857a21b5e47d75a0ad315d6c40466a49a1f143a190dd2f9b1ac1c7a1bb8430",
+   "input_count": 923,
+   "tree_root": null
+  },
+  {
+   "name": "cargo-index",
+   "kind": "vendored crates.io sparse-index metadata (install with `cp -a forensics/repro/crates-index/registry $CARGO_HOME/`)",
+   "root": "9126251117836e0be4b26e48e6c292a16583ade7db85add03136b972608f1977",
+   "input_count": 31,
+   "tree_root": "ce44d55b313b5fd7ddde862837654d16f1616f4df13eb201f99d11b30f51d4fe"
+  },
+  {
+   "name": "packaging",
+   "kind": "declared DSO packaging inputs and their imports",
+   "root": "abd87c970649ecf47122419cd0bcdcc36d8e4ba1e43b192369b177b189946e1a",
+   "input_count": 15,
+   "tree_root": null
+  }
+ ],
+ "current_manifest_root": "7e9228d29a2755130df6f619ae76a8e42e38372055123bace8e4a35ed161462f"
+}

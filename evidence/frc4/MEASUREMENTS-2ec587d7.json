@@ -1,0 +1,133 @@
+{
+ "schema": "openssl-rs.frc-measurement-status/v1",
+ "candidate": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
+ "candidate_short": "2ec587d7",
+ "source_commit": "d6b0c395cc348a3d1f9cc9a8cc252d04825d78ac",
+ "source_tree": "f6cf959b7db1307ed4af89086adff6ff6bcba14a",
+ "build_id": "9ec9249d7f40ba2a7e6491cc8489e16964759aa0",
+ "predecessor_candidate": "6054e5a7aad4bfbd2fa265758e6ebbb699ac927017396357032b7bd9368d385f",
+ "predecessor_source_commit": "6c091db580e28a7cc748a561c4b4f78dedf30697",
+ "rule": "A measurement is evidence only for the exact artifact it was run against. No result from an earlier candidate is carried forward. Every row below names the subject it is actually bound to and marks its status for 2ec587d7 explicitly. NOT_RUN is not a pass.",
+ "source_changes_since_predecessor": {
+  "build_relevant": [
+   "628cd343 ECDSA: a negative private scalar signs its magnitude — measured, then the arm deleted (src/bn/bignum.rs, src/ec/ecdsa_ossl.rs, src/ec/key.rs, src/ec/p256/fixed_base.rs)",
+   "490e2918 Package hygiene, a peak-recording rule, and a stranded doc comment (touches src/)"
+  ],
+  "tooling_or_evidence_only": [
+   "960794f5 FRC-5: the resolver's blind spot was an adjacency test, and fixing it raised the count",
+   "0217b1b7 FRC-3: the address channel measured — the offset differs, the cache line mostly does not",
+   "f9de3640 FRC-3: the nonce-inverse leak now has a bound, and the bound says it is prohibited",
+   "5077cd58 FRC-1: REDC decomposed into six lemmas",
+   "9f860932, bb21ec29, d6b0c395: candidate/checkpoint evidence"
+  ],
+  "consequence": "The source family root changed 76d37f50… -> 24857a21… and the stripped DSO changed 6054e5a7… -> 2ec587d7…. Every binary-bound safety or cryptographic measurement for the predecessor is bound to the predecessor's bytes and is NOT_RUN here."
+ },
+ "build_axis_note": "Build identity, split/strip and reproduction are recorded on the build axis in CANDIDATE-2ec587d7.json and REPRODUCTION-2ec587d7.json. They are not safety or cryptographic evidence and do not move any row below.",
+ "run_for_this_candidate": [
+  {
+   "measurement": "test-seam scan",
+   "status": "RUN",
+   "result": "ABSENT",
+   "subject": "2ec587d7 (unstripped, stripped, archive, .text, DWARF names)",
+   "controls": "positive (ossl_ecdsa_deterministic_sign 1, ECDSA_do_sign 2, crypto/bn/bn_lib.c 1) and negative (openssl_rs-ee91ddf4ed8eb229 sym 533 / strings 1572 / raw 1995) both fire",
+   "record": "evidence/frc4/SEAM-SCAN-2ec587d7.json"
+  }
+ ],
+ "not_run_for_this_candidate": [
+  {
+   "measurement": "deployment ctgrind populations",
+   "bound_to": ["6054e5a7 (stripped DSO 2ec587d7 predecessor; DWARF 70780691)", "606b63c3 (shipped deployment DSO)", "1d3aac93", "8e48150a"],
+   "population_record": "evidence/frc3/dso/REPORT.md §4; evidence/frc4/CANDIDATE-1d3aac93.md §7",
+   "status_for_this_candidate": "NOT_RUN",
+   "gate": "BOUNDARY — re-run P1-sign-tainted-d, P1b-sign-with-setup, P2-ex-tainted-kinv, P2b-ex-tainted-kinv-and-d, P3-tainted-digest, qualification-probe and both calibration controls against the stripped DSO 2ec587d7 and its DWARF b3e3a28e. Green for 6054e5a7 or 606b63c3 says nothing about these bytes."
+  },
+  {
+   "measurement": "KEYCLASS timing populations (dudect)",
+   "bound_to": ["6054e5a7", "606b63c3", "1d3aac93"],
+   "population_record": "evidence/frc3/dso/KEYCLASS.md; evidence/frc4/CANDIDATE-1d3aac93.md §8",
+   "populations": ["limb2", "negctl", "len (reported, not the subject)", "calibration cmpcmp (must not fire)", "calibration cmpnaive (must fire)"],
+   "status_for_this_candidate": "NOT_RUN",
+   "gate": "BOUNDARY — re-run KEYCLASS against the stripped DSO 2ec587d7; the ECDSA and fixed-base source changed after the predecessor, so the limb2 result is bound to the earlier artifact."
+  },
+  {
+   "measurement": "machine-code relational timing",
+   "bound_to": ["642d3e74 (stripped DSO, build-id d4d2ffc5)"],
+   "population_record": "evidence/frc3/MACHINE-RELATIONAL-TIMING.md",
+   "status_for_this_candidate": "NOT_RUN",
+   "gate": "BOUNDARY — re-run the fixed-nonce instruction-identity population against the stripped DSO 2ec587d7 (.text 6c827665…, 5,330,318 B)."
+  },
+  {
+   "measurement": "effective-address trace",
+   "bound_to": ["6054e5a7"],
+   "population_record": "docs/CHECKPOINT.json completed_claims; evidence/frc4/MEASUREMENTS-6054e5a7.json",
+   "status_for_this_candidate": "NOT_RUN",
+   "gate": "BOUNDARY — the address-channel classes were measured for the predecessor's bytes; re-measure on stripped 2ec587d7 before any address-channel claim."
+  },
+  {
+   "measurement": "allocation-failure differential (five-limb sweep)",
+   "bound_to": ["642d3e74 (candidate D, from df5952ee)", "prefix baseline 8e48150a", "2d546e10"],
+   "population_record": "evidence/frc3/ALLOC-FAILURE-642d3e74.json; evidence/frc3/ALLOC-FAILURE-DIFFERENTIAL.md",
+   "status_for_this_candidate": "NOT_RUN",
+   "gate": "BOUNDARY — re-run the two-axis allocation-failure differential against 2ec587d7 if an allocation-failure claim is needed."
+  },
+  {
+   "measurement": "consumer closure / L7 replay (curl, OpenSSH, nginx, HAProxy, Redis and the 33-family cohort)",
+   "bound_to": ["642d3e74", "6054e5a7 (FRC-5 witness census 94/99)"],
+   "population_record": "evidence/frc/closure-reeval/CALL-SITES-642d3e74.json; evidence/frc/closure-reeval/WITNESSES-642d3e74.json; evidence/frc/closure-reeval/ABI-DIFF.json",
+   "status_for_this_candidate": "NOT_RUN",
+   "gate": "BOUNDARY — re-run the call-site/witness enumeration and consumer replay against 2ec587d7; src/ changed after 6054e5a7."
+  },
+  {
+   "measurement": "valgrind leak probe",
+   "bound_to": ["2d546e10", "6054e5a7"],
+   "population_record": "evidence/frc4/CANDIDATE-2d546e10.md §5",
+   "status_for_this_candidate": "NOT_RUN",
+   "gate": "BOUNDARY — re-run the leak probe against 2ec587d7 if a leak claim is needed for this artifact."
+  },
+  {
+   "measurement": "Rust library test gate (fmt, clippy, cargo test --lib)",
+   "bound_to": ["source commits at their own recorded counts; d6b0c395 records 2674 passed / 0 failed / 56 ignored"],
+   "status_for_this_candidate": "NOT_RUN",
+   "gate": "BATCH — not run in this build-only batch. This batch adds no crate source; it rebuilds the artifact from committed d6b0c395. The gate belongs to the source commit and this record does not inherit it."
+  },
+  {
+   "measurement": "BN_CTX poison transition model / clamp",
+   "bound_to": ["6054e5a7", "pre-5ec57e74 poison evidence"],
+   "population_record": "evidence/frc/BNCTX-POISON-MODEL.md",
+   "status_for_this_candidate": "NOT_RUN",
+   "gate": "BOUNDARY — no source change to the mechanism since 6054e5a7 is asserted here, but the artifact identity changed, so the binary-level evidence is not carried. Re-establish if a poison claim is needed for 2ec587d7."
+  },
+  {
+   "measurement": "FRC-5 indirect-call census and witness discharge",
+   "bound_to": ["6054e5a7 (94 object-side sites, 99 source-side sites; nothing DISCHARGED)"],
+   "population_record": "docs/CHECKPOINT.json; FRC-5 witness records",
+   "status_for_this_candidate": "NOT_RUN",
+   "gate": "BOUNDARY — the census is a lower bound produced by a tool that itself changed (960794f5); regenerate against 2ec587d7. No site is DISCHARGED."
+  },
+  {
+   "measurement": "source-to-machine-code semantic refinement (FRC-10)",
+   "bound_to": ["6054e5a7"],
+   "status_for_this_candidate": "NOT_RUN",
+   "gate": "BOUNDARY — extents resolved, semantics not established; not advanced by this build."
+  },
+  {
+   "measurement": "silicon cache behaviour for the address channel",
+   "bound_to": ["none (never measured)"],
+   "status_for_this_candidate": "NOT_RUN",
+   "gate": "BOUNDARY — no experiment in this environment; remains NOT_RUN."
+  },
+  {
+   "measurement": "external-host reproduction",
+   "bound_to": ["one machine in this environment"],
+   "status_for_this_candidate": "NOT_RUN",
+   "gate": "SEAL — not attempted; the reproduction here is two source trees on one host, not two hosts."
+  },
+  {
+   "measurement": "consumer graduation",
+   "bound_to": ["none"],
+   "status_for_this_candidate": "NOT_RUN",
+   "gate": "SEAL — OpenSSH and curl remain not SAFE_COMPATIBLE; no family graduates from this batch."
+  }
+ ],
+ "note": "This is a build-and-freeze batch: it establishes artifact identity, split/strip integrity, reproduction and test-seam absence for d6b0c395. The safety and cryptographic axes for this exact artifact remain NOT_RUN and must be re-earned, not inherited."
+}

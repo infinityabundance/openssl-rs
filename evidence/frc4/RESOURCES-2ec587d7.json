@@ -1,0 +1,111 @@
+{
+ "schema": "openssl-rs.frc-resources/v1",
+ "candidate": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
+ "candidate_short": "2ec587d7",
+ "source_commit": "d6b0c395cc348a3d1f9cc9a8cc252d04825d78ac",
+ "source_tree": "f6cf959b7db1307ed4af89086adff6ff6bcba14a",
+ "rule": "AGENTS.md §6.1/§24.4: cap = min(4g, available - 8g), floor 2g. Four quantities are reported separately and never collapsed into one: observed peak RSS, cgroup memory.peak, the cgroup cap, and host reserve. memory.peak is attributable only when a reset is observed to take effect; otherwise the run's peak is the sampled high-water of memory.current, labelled aggregate cgroup usage (it includes reclaimable page cache and is not per-process RSS). A stale memory.peak is never reported as a working set.",
+ "cap_derivation": {
+  "host_available_before_session_kib": 24486480,
+  "host_available_before_session_human": "23.35 GiB (measured inside the court before build A)",
+  "formula": "min(4g, available - 8g), floor 2g",
+  "cap_bytes": 4294967296,
+  "cap_human": "4 GiB",
+  "memswap_bytes": 4294967296,
+  "floor_met": true,
+  "headroom_rule": "measured release debug=2 profile takes 12 GiB headroom; required available >= cap + 12 GiB = 16 GiB; available 23.35 GiB, met",
+  "host_reserve_after_all_courts_down_kib": 30876216
+ },
+ "builds": {
+  "A_candidate": {
+   "tag": "u1d6b0",
+   "out": "court/frc4/u1d6b0",
+   "target": "court/frc4/u1d6b0-target",
+   "source": "/work (the frozen checkout, d6b0c395)",
+   "four_quantities": {
+    "observed_peak_rss": {
+     "bytes": 2447507456,
+     "kib": 2390144,
+     "human": "2.28 GiB",
+     "source": "resource.getrusage(RUSAGE_CHILDREN).ru_maxrss of the build entry point (largest single waited-for process)",
+     "note": "per-process/tree maximum; not the aggregate cgroup figure below"
+    },
+    "cgroup_memory_peak": {
+     "peak_before_bytes": 229212160,
+     "peak_reset": "unknown",
+     "peak_reset_observed": false,
+     "peak_after_bytes": 2958303232,
+     "attributable": false,
+     "note": "/sys/fs/cgroup/memory.peak is read-only in this court (peak_writable=no), so the counter is a stale high-water mark; peak_after is NOT this run's peak and is not reported as its working set"
+    },
+    "cgroup_cap": {
+     "memory_max_bytes": 4294967296,
+     "memory_max_human": "4 GiB",
+     "memory_swap_bytes": 4294967296,
+     "observed_memory_max_inside": 4294967296
+    },
+    "host_reserve": {
+     "available_before_kib": 24486480,
+     "available_before_human": "23.35 GiB",
+     "derived_minimum_during_run_kib": 21690480,
+     "derived_minimum_during_run_human": "20.68 GiB (available_before - sampled aggregate high-water; conservative, since the aggregate includes reclaimable cache)",
+     "note": "mem_available is what was left for the editor and other host work"
+    }
+   },
+   "peak_rule_fields_from_build": {
+    "peak_attributable": "no",
+    "peak_bytes": 2863104000,
+    "peak_source": "sampled memory.current every 0.5s",
+    "sampled_max": 2863104000,
+    "sampling_interval_s": 0.5,
+    "peak_caveat": "aggregate cgroup usage including reclaimable page cache, not per-process RSS; a sampled high-water can miss a spike between samples"
+   },
+   "memory_events": {"oom": 0, "oom_kill": 0, "max": 0}
+  },
+  "C_reproduction": {
+   "tag": "u1d6b0c",
+   "out": "court/frc4/u1d6b0c",
+   "target": "court/frc4/u1d6b0c-target",
+   "source": "separate `git clone --local` of d6b0c395 plus the 12 declared gitignored authority inputs",
+   "four_quantities": {
+    "observed_peak_rss": {
+     "bytes": 2490470400,
+     "kib": 2432100,
+     "human": "2.32 GiB",
+     "source": "resource.getrusage(RUSAGE_CHILDREN).ru_maxrss"
+    },
+    "cgroup_memory_peak": {
+     "peak_before_bytes": 3094884352,
+     "peak_reset": "unknown",
+     "peak_reset_observed": false,
+     "peak_after_bytes": 3593232384,
+     "attributable": false,
+     "note": "stale counter again; peak_before is the previous build's high-water, not a baseline for this run"
+    },
+    "cgroup_cap": {
+     "memory_max_bytes": 4294967296,
+     "memory_max_human": "4 GiB",
+     "memory_swap_bytes": 4294967296
+    },
+    "host_reserve": {
+     "available_before_kib": null,
+     "status": "NOT_MEASURED_BEFORE_THIS_BUILD",
+     "note": "the session-level measured floor before build A was 23.35 GiB; MemAvailable after all courts were down is 30,876,216 KiB. No separate before-this-build reading was taken, so none is asserted."
+    }
+   },
+   "peak_rule_fields_from_build": {
+    "peak_attributable": "no",
+    "peak_bytes": 3520270336,
+    "peak_source": "sampled memory.current every 0.5s",
+    "sampled_max": 3520270336,
+    "sampling_interval_s": 0.5,
+    "peak_caveat": "aggregate cgroup usage including reclaimable page cache; higher than build A because the separate source tree is read into court page cache"
+   },
+   "memory_events": {"oom": 0, "oom_kill": 0, "max": 0}
+  },
+  "B_fresh_clone_without_authority_inputs": {
+   "tag": "u1d6b0b",
+   "note": "artifact digests identical, but the source-input manifest differed (911 vs 923); this run exited 1 and is not the candidate's reproduction. Its peak is recorded only for completeness: sampled_max 3048235008 B, observed_peak_rss 2431168 KiB, oom/oom_kill 0."
+  }
+ }
+}
