@@ -44,6 +44,17 @@
 //! `stopped` flag and refuse, rather than consulting (and resurrecting through) this DSO's
 //! private copy.
 //!
+//! It covers the default library context too, and with it the two state families the allocator
+//! and `stopped` repairs left behind. The authority has one `static OSSL_LIB_CTX
+//! default_context_int`, and every provider store, method store and DRBG hangs off its slots, so
+//! `lib_ctx_get_data(NULL, ...)` in libssl must reach that object rather than a private static of
+//! its own. [`shared_default_lib_ctx`] and [`shared_lib_ctx_get_data`] resolve libcrypto's
+//! exported `OSSL_LIB_CTX_get0_global_default` and `OSSL_LIB_CTX_get_data`. That one seam is the
+//! owner of **both** remaining families — slot 5 (`OSSL_LIB_CTX_DRBG_INDEX`, the `RAND_GLOBAL`
+//! that owns the primary DRBG and its seed) and slot 1 (`OSSL_LIB_CTX_PROVIDER_STORE_INDEX`, the
+//! provider registry) — so `RAND_*`, `OSSL_PROVIDER_*` and `EVP_*_fetch` all route through it
+//! instead of carrying a check each.
+//!
 //! SPDX-License-Identifier: Apache-2.0
 
 use core::ffi::{c_char, c_int, c_void};
@@ -140,6 +151,14 @@ type GetFn = unsafe extern "C" fn(usize, *mut *const c_char, *mut usize) -> *con
 type GetCmdFn = unsafe extern "C" fn(*const SslConfCmd, usize, *mut *mut c_char, *mut *mut c_char);
 /// `int (*)(uint64_t, const OPENSSL_INIT_SETTINGS *)` — `OPENSSL_init_crypto`.
 type InitCryptoFn = extern "C" fn(u64, *const OpenSslInitSettings) -> c_int;
+/// `OSSL_LIB_CTX *(*)(void)` — the authority's `OSSL_LIB_CTX_get0_global_default`.
+type LibCtxGet0GlobalDefaultFn = extern "C" fn() -> *mut c_void;
+/// `void *(*)(OSSL_LIB_CTX *, int)` — the authority's `OSSL_LIB_CTX_get_data`.
+type LibCtxGetDataFn = unsafe extern "C" fn(*mut c_void, c_int) -> *mut c_void;
+/// `int (*)(OSSL_LIB_CTX *)` — `OSSL_LIB_CTX_get_conf_diagnostics`.
+type LibCtxGetConfDiagnosticsFn = unsafe extern "C" fn(*mut c_void) -> c_int;
+/// `void (*)(OSSL_LIB_CTX *, int)` — `OSSL_LIB_CTX_set_conf_diagnostics`.
+type LibCtxSetConfDiagnosticsFn = unsafe extern "C" fn(*mut c_void, c_int);
 
 /// `void *(*)(size_t, const char *, int)` — the authority's `CRYPTO_malloc`.
 type MallocFn = unsafe extern "C" fn(usize, *const c_char, c_int) -> *mut c_void;
@@ -153,6 +172,10 @@ static CONF_SSL_NAME_FIND: LazySymbol = LazySymbol::new();
 static CONF_SSL_GET: LazySymbol = LazySymbol::new();
 static CONF_SSL_GET_CMD: LazySymbol = LazySymbol::new();
 static OPENSSL_INIT_CRYPTO: LazySymbol = LazySymbol::new();
+static OSSL_LIB_CTX_GET0_GLOBAL_DEFAULT: LazySymbol = LazySymbol::new();
+static OSSL_LIB_CTX_GET_DATA: LazySymbol = LazySymbol::new();
+static OSSL_LIB_CTX_GET_CONF_DIAG: LazySymbol = LazySymbol::new();
+static OSSL_LIB_CTX_SET_CONF_DIAG: LazySymbol = LazySymbol::new();
 static CRYPTO_MALLOC_SYM: LazySymbol = LazySymbol::new();
 static CRYPTO_REALLOC_SYM: LazySymbol = LazySymbol::new();
 static CRYPTO_FREE_SYM: LazySymbol = LazySymbol::new();
@@ -201,6 +224,119 @@ pub(crate) unsafe fn openssl_init_crypto(opts: u64, settings: *const OpenSslInit
         let f: InitCryptoFn = unsafe { core::mem::transmute(p) };
         f(opts, settings)
     }
+}
+
+// ---------------------------------------------------------------------------
+// The process-global default library context and its slot registry
+// ---------------------------------------------------------------------------
+//
+// The DRBG state family and the provider-registry family are not two independent owners: both
+// hang off slots of the default `OSSL_LIB_CTX`. Slot 5 (`OSSL_LIB_CTX_DRBG_INDEX`) is the
+// `RAND_GLOBAL` that owns the primary DRBG and its seed; slot 1 is the provider store that every
+// `OSSL_PROVIDER_load` writes and every `EVP_*_fetch` reads through. Forwarding the default
+// context identity and its slot accessor therefore governs `RAND_bytes`/`RAND_priv_bytes`/
+// `RAND_status`/`RAND_add`/`RAND_seed`/`RAND_poll`/`RAND_get0_primary`/`_public`/`_private` and the
+// provider entry points from one seam, rather than a copy of the same check in each.
+
+/// The process-global default `OSSL_LIB_CTX`, or NULL when this DSO owns it.
+///
+/// `local` is `crate::context::OSSL_LIB_CTX_get0_global_default`'s address. When `dlsym` answers
+/// that same address — libcrypto's own copy, or a static link that exported it — this DSO owns the
+/// default and the caller must run its local body. In the other DSO the answer is libcrypto's
+/// global default object, which is the one context both DSOs must observe.
+pub(crate) fn shared_default_lib_ctx(local: *mut c_void) -> *mut c_void {
+    let p = foreign_symbol(
+        &OSSL_LIB_CTX_GET0_GLOBAL_DEFAULT,
+        c"OSSL_LIB_CTX_get0_global_default",
+        local,
+    );
+    if p.is_null() {
+        return ptr::null_mut();
+    }
+    // SAFETY: the symbol is the authority's `OSSL_LIB_CTX_get0_global_default`, whose prototype
+    // produced this `*mut c_void` through `dlsym`; reinterpreting it as its own function pointer
+    // is the only reading of that answer. The function takes no arguments.
+    let f: LibCtxGet0GlobalDefaultFn = unsafe { core::mem::transmute(p) };
+    f()
+}
+
+/// libcrypto's `OSSL_LIB_CTX_get_data`, routed for the shared default context.
+///
+/// `local` is `crate::context::OSSL_LIB_CTX_get_data`'s address. The caller only reaches this
+/// after [`shared_default_lib_ctx`] answered `ctx`, so the same library exported the slot
+/// accessor; an absent symbol is therefore treated as the absent slot rather than as a reason to
+/// dereference a foreign object.
+///
+/// # Safety
+/// `ctx` must be the live process-global default [`shared_default_lib_ctx`] returned, and `index`
+/// is forwarded unchanged to the resolved function, under that function's own contract.
+pub(crate) unsafe fn shared_lib_ctx_get_data(
+    ctx: *mut c_void,
+    index: c_int,
+    local: *mut c_void,
+) -> *mut c_void {
+    let p = foreign_symbol(&OSSL_LIB_CTX_GET_DATA, c"OSSL_LIB_CTX_get_data", local);
+    if p.is_null() {
+        return ptr::null_mut();
+    }
+    // SAFETY: the symbol is the authority's `OSSL_LIB_CTX_get_data`; as `shared_default_lib_ctx`.
+    let f: LibCtxGetDataFn = unsafe { core::mem::transmute(p) };
+    // SAFETY: `ctx` is the live shared default and `index` is forwarded per this function's
+    // contract.
+    unsafe { f(ctx, index) }
+}
+
+/// libcrypto's `OSSL_LIB_CTX_get_conf_diagnostics` for the shared default context.
+///
+/// `local` is `crate::context::OSSL_LIB_CTX_get_conf_diagnostics`'s address. An absent symbol is
+/// treated as the authority's zero, which is also the absent-field answer.
+///
+/// # Safety
+/// `ctx` must be the live process-global default [`shared_default_lib_ctx`] returned.
+pub(crate) unsafe fn shared_lib_ctx_get_conf_diagnostics(
+    ctx: *mut c_void,
+    local: *mut c_void,
+) -> c_int {
+    let p = foreign_symbol(
+        &OSSL_LIB_CTX_GET_CONF_DIAG,
+        c"OSSL_LIB_CTX_get_conf_diagnostics",
+        local,
+    );
+    if p.is_null() {
+        return 0;
+    }
+    // SAFETY: the symbol is the authority's `OSSL_LIB_CTX_get_conf_diagnostics`; the
+    // reinterpretation is the only reading of that answer.
+    let f: LibCtxGetConfDiagnosticsFn = unsafe { core::mem::transmute(p) };
+    // SAFETY: `ctx` is the live shared default per this function's contract.
+    unsafe { f(ctx) }
+}
+
+/// libcrypto's `OSSL_LIB_CTX_set_conf_diagnostics` for the shared default context.
+///
+/// As [`shared_lib_ctx_get_conf_diagnostics`]; an absent symbol does nothing, because the context
+/// is foreign and writing it through this DSO's layout is not permitted.
+///
+/// # Safety
+/// `ctx` must be the live process-global default [`shared_default_lib_ctx`] returned.
+pub(crate) unsafe fn shared_lib_ctx_set_conf_diagnostics(
+    ctx: *mut c_void,
+    value: c_int,
+    local: *mut c_void,
+) {
+    let p = foreign_symbol(
+        &OSSL_LIB_CTX_SET_CONF_DIAG,
+        c"OSSL_LIB_CTX_set_conf_diagnostics",
+        local,
+    );
+    if p.is_null() {
+        return;
+    }
+    // SAFETY: the symbol is the authority's `OSSL_LIB_CTX_set_conf_diagnostics`; as above.
+    let f: LibCtxSetConfDiagnosticsFn = unsafe { core::mem::transmute(p) };
+    // SAFETY: `ctx` is the live shared default per this function's contract and `value` is a plain
+    // scalar.
+    unsafe { f(ctx, value) }
 }
 
 /// `int conf_ssl_name_find(const char *name, size_t *idx)`, shared across DSOs.

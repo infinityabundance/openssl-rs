@@ -23,6 +23,10 @@
 #include <openssl/rand.h>
 #include <openssl/crypto.h>
 #include <openssl/x509.h>
+#include <openssl/evp.h>
+#include <openssl/params.h>
+#include <openssl/provider.h>
+#include <openssl/bio.h>
 
 /* ------------------------------------------------------------------ */
 /* A pointer set used only to detect a free of a block the hook never  */
@@ -325,12 +329,216 @@ static int mode_reinit(void)
     return 0;
 }
 
+/* ------------------------------------------------------------------ */
+/* RAND / DRBG sharing                                                */
+/*                                                                    */
+/* The primary DRBG owns the entropy state and lives in the default    */
+/* lib ctx's slot 5 (`RAND_GLOBAL`). If libssl's handshake draws from  */
+/* that same object, instantiating libssl's per-thread public child    */
+/* makes the primary generate seed material, which advances the        */
+/* primary's `reseed_counter`. Reading that counter before and after a  */
+/* ClientHello is therefore a direct witness of which primary was     */
+/* used, independent of OS entropy and therefore reproducible.         */
+/* ------------------------------------------------------------------ */
+static int read_reseed_counter(EVP_RAND_CTX *r, unsigned int *out)
+{
+    OSSL_PARAM params[2];
+    unsigned int v = 0;
+
+    *out = 0;
+    if (r == NULL)
+        return 0;
+    params[0] = OSSL_PARAM_construct_uint("reseed_counter", &v);
+    params[1] = OSSL_PARAM_construct_end();
+    if (EVP_RAND_CTX_get_params(r, params) != 1)
+        return 0;
+    *out = v;
+    return 1;
+}
+
+/* Drive a client handshake far enough to write the ClientHello, then read */
+/* the client random libssl chose. No server is present: SSL_do_handshake  */
+/* returns WANT_READ after writing, which is not an error here.            */
+static int client_hello_random(unsigned char out[32])
+{
+    SSL_CTX *ctx = SSL_CTX_new(TLS_client_method());
+    SSL *ssl;
+    BIO *rbio, *wbio;
+    int r;
+    size_t n;
+
+    if (ctx == NULL)
+        return -1;
+    ssl = SSL_new(ctx);
+    if (ssl == NULL) {
+        SSL_CTX_free(ctx);
+        return -1;
+    }
+    rbio = BIO_new(BIO_s_mem());
+    wbio = BIO_new(BIO_s_mem());
+    if (rbio == NULL || wbio == NULL) {
+        BIO_free(rbio);
+        BIO_free(wbio);
+        SSL_free(ssl);
+        SSL_CTX_free(ctx);
+        return -1;
+    }
+    SSL_set_bio(ssl, rbio, wbio); /* SSL takes ownership of both BIOs */
+    SSL_set_connect_state(ssl);
+    r = SSL_do_handshake(ssl);
+    n = SSL_get_client_random(ssl, out, 32);
+    SSL_free(ssl);
+    SSL_CTX_free(ctx);
+    return n == 32 ? r : -2;
+}
+
+/* usage: probe randshare ssl|crypto                                       */
+/*                                                                        */
+/* A fresh process is required: the first consumer of the public child    */
+/* instantiates it from the primary and advances the counter, so a prior  */
+/* draw would make the witness ambiguous. `ssl` exercises libssl's RAND   */
+/* path (the handshake); `crypto` exercises libcrypto's RAND_bytes and is */
+/* the positive control that the counter instrument fires at all.         */
+static int mode_randshare(const char *which)
+{
+    EVP_RAND_CTX *P;
+    unsigned int c0 = 0, c1 = 0;
+    unsigned char cr[32] = {0}, tmp[32];
+    int rc = 0, ok0, ok1, setok = 0;
+
+    ERR_clear_error();
+    P = RAND_get0_primary(NULL);
+    /* `reseed_counter` only moves when the primary reseeds, so ask it to reseed on
+     * every request. A child's instantiation then draws a seed from the primary,
+     * which is a generate, which reseeds, which bumps the counter. The instrument
+     * is thus a direct witness that the primary this libcrypto names generated. */
+    if (P != NULL) {
+        unsigned int rr = 1;
+        OSSL_PARAM sp[2];
+        sp[0] = OSSL_PARAM_construct_uint("reseed_requests", &rr);
+        sp[1] = OSSL_PARAM_construct_end();
+        setok = EVP_RAND_CTX_set_params(P, sp);
+    }
+    ok0 = read_reseed_counter(P, &c0);
+    if (strcmp(which, "ssl") == 0)
+        rc = client_hello_random(cr);
+    else
+        rc = RAND_bytes(tmp, sizeof tmp);
+    ok1 = read_reseed_counter(P, &c1);
+    printf("RANDSHARE[%s]: primary=%p set_reseed=%d counters_ok=%d,%d c0=%u c1=%u delta=%ld rc=%d\n",
+           which, (void *)P, setok, ok0, ok1, c0, c1, (long)c1 - (long)c0, rc);
+    if (strcmp(which, "ssl") == 0) {
+        int i;
+        printf("RANDSHARE[ssl]: client_random=");
+        for (i = 0; i < 32; i++)
+            printf("%02x", cr[i]);
+        printf("\n");
+    }
+    return 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Provider registry sharing                                           */
+/*                                                                    */
+/* `legacy` is loaded through libcrypto, which is the only place an    */
+/* application can load it. A libssl cipher-list match on a legacy-    */
+/* only cipher (3DES or RC4) then succeeds only if libssl's fetch path */
+/* reads the same provider store. `EVP_MD_fetch("MD4")` is libcrypto's */
+/* positive control that the module really loaded.                     */
+/* ------------------------------------------------------------------ */
+static int mode_providershare(void)
+{
+    OSSL_PROVIDER *def, *legacy;
+    EVP_MD *md;
+    EVP_CIPHER *c3des, *crc4;
+    SSL_CTX *ctx;
+    int c3des_ssl = -1, crc4_ssl = -1, aes = -1;
+
+    ERR_clear_error();
+    /* The default provider is loaded explicitly too: a first named load disables
+     * fallback loading, so a process that loads only `legacy` before any TLS use
+     * has no default provider and SSL_CTX_new refuses (measured on the authority). */
+    def = OSSL_PROVIDER_load(NULL, "default");
+    legacy = OSSL_PROVIDER_load(NULL, "legacy");
+    printf("PROVIDERSHARE: default_loaded=%d legacy_loaded=%d\n", def != NULL, legacy != NULL);
+    /* Positive controls: libcrypto, which loaded the provider, must see its legacy
+     * algorithms. If these are NULL the module did not take effect at all. */
+    md = EVP_MD_fetch(NULL, "MD4", NULL);
+    c3des = EVP_CIPHER_fetch(NULL, "DES-EDE3-CBC", NULL);
+    crc4 = EVP_CIPHER_fetch(NULL, "RC4", NULL);
+    printf("PROVIDERSHARE: libcrypto_md4=%d des_ede3=%d rc4=%d\n",
+           md != NULL, c3des != NULL, crc4 != NULL);
+    EVP_MD_free(md);
+    EVP_CIPHER_free(c3des);
+    EVP_CIPHER_free(crc4);
+    /* The libssl side. A non-weak cipher is the control that the API works; the
+     * legacy-only ciphers are the family test. The authority is built with
+     * `no-weak-ssl-ciphers`, so both are expected to be refused there — which
+     * means this path is NOT evidence about the provider registry, only about the
+     * build's cipher policy. */
+    ctx = SSL_CTX_new(TLS_client_method());
+    printf("PROVIDERSHARE: ssl_ctx=%p\n", (void *)ctx);
+    if (ctx != NULL) {
+        aes = SSL_CTX_set_cipher_list(ctx, "AES128-SHA");
+        c3des_ssl = SSL_CTX_set_cipher_list(ctx, "DES-CBC3-SHA");
+        crc4_ssl = SSL_CTX_set_cipher_list(ctx, "RC4-SHA");
+        SSL_CTX_free(ctx);
+    }
+    printf("PROVIDERSHARE: libssl_cipher_aes128=%d 3des=%d rc4=%d\n", aes, c3des_ssl, crc4_ssl);
+    if (legacy != NULL)
+        OSSL_PROVIDER_unload(legacy);
+    if (def != NULL)
+        OSSL_PROVIDER_unload(def);
+    return 0;
+}
+
+/* A provider-configuration test that does not need a legacy-only TLS algorithm.
+ *
+ * Loading any named provider through libcrypto disables automatic fallback
+ * loading in the store it lands in, so a process that loads only `legacy` has no
+ * default provider. If libssl reads that same store, its cipher/digest fetches
+ * find nothing and `SSL_CTX_new` refuses; if it reads a private store, its own
+ * fallback loads `default` and the context is built. The authority refuses the
+ * context, and so must a build that shares the registry.
+ *
+ * This is the direct witness the cipher-name test cannot be: the authority is
+ * built with `no-weak-ssl-ciphers`, so no legacy-only cipher is reachable through
+ * a TLS cipher list on either side. */
+static int mode_providerfallback(void)
+{
+    OSSL_PROVIDER *legacy;
+    SSL_CTX *ctx;
+    int aes = -1, hello = -2;
+
+    ERR_clear_error();
+    legacy = OSSL_PROVIDER_load(NULL, "legacy");
+    printf("PROVIDERFALLBACK: legacy_loaded=%d\n", legacy != NULL);
+    ctx = SSL_CTX_new(TLS_client_method());
+    printf("PROVIDERFALLBACK: ssl_ctx_after_legacy_only=%p\n", (void *)ctx);
+    if (ctx != NULL) {
+        unsigned char cr[32];
+        aes = SSL_CTX_set_cipher_list(ctx, "AES128-SHA");
+        hello = client_hello_random(cr);
+        printf("PROVIDERFALLBACK: cipher_aes128=%d hello=%d\n", aes, hello);
+        SSL_CTX_free(ctx);
+    }
+    if (legacy != NULL)
+        OSSL_PROVIDER_unload(legacy);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1 && strcmp(argv[1], "cleanup") == 0)
         return mode_cleanup();
     if (argc > 1 && strcmp(argv[1], "reinit") == 0)
         return mode_reinit();
+    if (argc > 1 && strcmp(argv[1], "randshare") == 0)
+        return mode_randshare(argc > 2 ? argv[2] : "ssl");
+    if (argc > 1 && strcmp(argv[1], "providershare") == 0)
+        return mode_providershare();
+    if (argc > 1 && strcmp(argv[1], "providerfallback") == 0)
+        return mode_providerfallback();
 
     install_hook();
     printf("BUILD: %s\n", OpenSSL_version(OPENSSL_VERSION));

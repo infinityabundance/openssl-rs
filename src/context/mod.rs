@@ -396,8 +396,38 @@ static DEFAULT_CONTEXT_INITED: AtomicBool = AtomicBool::new(false);
 
 /// The address of the global default object. Never NULL; the object exists from
 /// process start, exactly as a C `static` does.
+///
+/// This is **this DSO's own** static, and it is only the process-global default when this DSO
+/// owns it. [`process_default`] is the object a NULL context actually resolves to.
 fn global_default() -> *mut OsslLibCtx {
     DEFAULT_CONTEXT.0.get()
+}
+
+/// The process-global default owned by the other DSO, or NULL when this DSO owns it.
+///
+/// In the admitted authority there is one `static OSSL_LIB_CTX default_context_int`, so every
+/// provider store, method store and DRBG lives in that one object's slots. The distribution shell
+/// links the crate archive into both DSOs, so each carries a private `DEFAULT_CONTEXT`; when
+/// libcrypto owns the process-global default, this DSO must observe *that* object. The identity
+/// rule is `runtime::dso_shared`'s: `dlsym` finds this DSO's own
+/// `OSSL_LIB_CTX_get0_global_default` in libcrypto (so it keeps its own default) and libcrypto's
+/// export in libssl (so it shares libcrypto's), and a static link finds neither.
+fn shared_default() -> *mut OsslLibCtx {
+    crate::runtime::dso_shared::shared_default_lib_ctx(
+        OSSL_LIB_CTX_get0_global_default as *const () as *mut c_void,
+    )
+    .cast::<OsslLibCtx>()
+}
+
+/// The object a NULL context resolves to in this process: libcrypto's global default when this
+/// DSO is not its owner, and this DSO's own static otherwise.
+fn process_default() -> *mut OsslLibCtx {
+    let shared = shared_default();
+    if shared.is_null() {
+        global_default()
+    } else {
+        shared
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -979,7 +1009,12 @@ extern "C" fn default_context_do_init() {
     if unsafe { CRYPTO_THREAD_init_local(DEFAULT_CONTEXT_THREAD_LOCAL.as_ptr(), None) } == 0 {
         return;
     }
-    if !context_init(global_default()) {
+    // When libcrypto owns the process-global default — the distribution shell links the crate
+    // into both DSOs — this DSO does not build a second one: the object and every slot in it
+    // belong to libcrypto, and [`process_default`] answers that object. Only a static link or the
+    // owner itself runs `context_init` on its own static. The thread key is created either way, so
+    // a thread default can still be installed.
+    if shared_default().is_null() && !context_init(global_default()) {
         // SAFETY: the key was created three lines above and the initialisation
         // that would have used it failed, so this thread is the only one that can
         // observe it.
@@ -1028,7 +1063,7 @@ fn get_thread_default_context() -> *mut OsslLibCtx {
 fn get_default_context() -> *mut OsslLibCtx {
     let current = get_thread_default_context();
     if current.is_null() && DEFAULT_CONTEXT_INITED.load(Ordering::Acquire) {
-        return global_default();
+        return process_default();
     }
     current
 }
@@ -1042,7 +1077,7 @@ fn get_default_context() -> *mut OsslLibCtx {
 /// `OSSL_LIB_CTX_set0_default(NULL)` afterwards reports the global default rather
 /// than the pointer that was passed in. `RT-LIBCTX` observes that difference.
 fn set_default_context(defctx: *mut OsslLibCtx) -> bool {
-    let defctx = if defctx == global_default() {
+    let defctx = if defctx == process_default() {
         ptr::null_mut()
     } else {
         defctx
@@ -1107,7 +1142,7 @@ fn unregister_live_context(ctx: *mut OsslLibCtx) {
 
 /// Whether `ctx` names a context this process may dereference.
 fn is_live_context(ctx: *mut OsslLibCtx) -> bool {
-    if ctx == global_default() {
+    if ctx == global_default() || ctx == process_default() {
         return true;
     }
     let live = match LIVE_CONTEXTS.lock() {
@@ -1266,7 +1301,7 @@ pub extern "C" fn OSSL_LIB_CTX_get0_global_default() -> *mut c_void {
         if !run_once_default_context() {
             return ptr::null_mut();
         }
-        global_default().cast::<c_void>()
+        process_default().cast::<c_void>()
     })
 }
 
@@ -1388,7 +1423,19 @@ pub unsafe extern "C" fn OSSL_LIB_CTX_get_conf_diagnostics(ctx: *mut c_void) -> 
         if ctx.is_null() {
             return 0;
         }
-        // SAFETY: `concrete` answers either the caller's live context or the
+        let shared = shared_default();
+        if !shared.is_null() && ctx == shared {
+            // SAFETY: `ctx` is libcrypto's live global default (the object `shared_default`
+            // resolved). Its `conf_diagnostics` is libcrypto's field, so read it through
+            // libcrypto's own exported accessor rather than this DSO's layout.
+            return unsafe {
+                crate::runtime::dso_shared::shared_lib_ctx_get_conf_diagnostics(
+                    ctx.cast::<c_void>(),
+                    OSSL_LIB_CTX_get_conf_diagnostics as *const () as *mut c_void,
+                )
+            };
+        }
+        // SAFETY: `concrete` answers either the caller's live context or this DSO's own
         // process-global default, and the field is a plain `int` read.
         unsafe { (*ctx).conf_diagnostics }
     })
@@ -1408,8 +1455,21 @@ pub unsafe extern "C" fn OSSL_LIB_CTX_set_conf_diagnostics(ctx: *mut c_void, val
         if ctx.is_null() {
             return;
         }
-        // SAFETY: as `OSSL_LIB_CTX_get_conf_diagnostics`; the write is to a
-        // plain `int` field of a context this process owns.
+        let shared = shared_default();
+        if !shared.is_null() && ctx == shared {
+            // SAFETY: `ctx` is libcrypto's live global default; the write is forwarded to the
+            // accessor that owns its `conf_diagnostics` field.
+            unsafe {
+                crate::runtime::dso_shared::shared_lib_ctx_set_conf_diagnostics(
+                    ctx.cast::<c_void>(),
+                    value,
+                    OSSL_LIB_CTX_set_conf_diagnostics as *const () as *mut c_void,
+                )
+            };
+            return;
+        }
+        // SAFETY: as `OSSL_LIB_CTX_get_conf_diagnostics`; the write is to a plain `int` field of
+        // a context this DSO owns.
         unsafe { (*ctx).conf_diagnostics = value };
     })
 }
@@ -1437,7 +1497,23 @@ pub unsafe extern "C" fn OSSL_LIB_CTX_get_data(ctx: *mut c_void, index: c_int) -
         if ctx.is_null() {
             return ptr::null_mut();
         }
-        // SAFETY: `concrete` answers the caller's live context or the
+        // When libcrypto owns the process-global default, its slots hold libcrypto's objects
+        // (the provider store, the `RAND_GLOBAL` that owns the primary DRBG, every method store).
+        // Read them through libcrypto's own exported accessor: that is the owner of the object,
+        // and it avoids dereferencing a foreign `ossl_lib_ctx_st` through this DSO's layout.
+        let shared = shared_default();
+        if !shared.is_null() && ctx == shared {
+            // SAFETY: `ctx` is libcrypto's live global default and `index` is forwarded
+            // unchanged to the accessor that owns its slot registry.
+            return unsafe {
+                crate::runtime::dso_shared::shared_lib_ctx_get_data(
+                    ctx.cast::<c_void>(),
+                    index,
+                    OSSL_LIB_CTX_get_data as *const () as *mut c_void,
+                )
+            };
+        }
+        // SAFETY: `concrete` answers the caller's live context or this DSO's own
         // process-global default; every read below is of a plain pointer field.
         // `COMP_METHODS` takes the field's *address*, which is the authority's
         // own arm and is why that slot is non-NULL for an empty context.
@@ -1553,11 +1629,25 @@ pub(crate) fn lib_ctx_get_descriptor(libctx: *mut c_void) -> *const c_char {
 }
 
 pub(crate) fn lib_ctx_is_global_default(ctx: *mut c_void) -> c_int {
-    if concrete(ctx.cast::<OsslLibCtx>()) == global_default() {
+    if concrete(ctx.cast::<OsslLibCtx>()) == process_default() {
         1
     } else {
         0
     }
+}
+
+/// The context's own lock, for a context that may be the process-global default.
+///
+/// # Safety
+/// `ctx` must be a live `OsslLibCtx`. When it is libcrypto's global default the object is a
+/// `struct ossl_lib_ctx_st` with this exact `#[repr(C)]` layout, because both DSOs link the same
+/// crate archive (the premise of `runtime::dso_shared`), and its `lock` is the `CRYPTO_RWLOCK`
+/// libcrypto's `context_init` created. Reading the field through that layout is the same load
+/// libcrypto's own `ossl_lib_ctx_*_lock` performs, and `CRYPTO_THREAD_*_lock` take the pthread
+/// rwlock, so they do not depend on which DSO allocated it.
+unsafe fn ctx_lock(ctx: *mut OsslLibCtx) -> *mut CryptoRwlock {
+    // SAFETY: `ctx` is live per this function's contract.
+    unsafe { (*ctx).lock }
 }
 
 /// `int ossl_lib_ctx_write_lock(OSSL_LIB_CTX *ctx)` — internal. The three lock
@@ -1575,7 +1665,7 @@ pub(crate) unsafe fn lib_ctx_write_lock(ctx: *mut c_void) -> c_int {
     }
     // SAFETY: `ctx` is live, so its lock was created by `context_init`;
     // `CRYPTO_THREAD_write_lock` answers 0 for a NULL lock.
-    unsafe { CRYPTO_THREAD_write_lock((*ctx).lock) }
+    unsafe { CRYPTO_THREAD_write_lock(ctx_lock(ctx)) }
 }
 
 /// `int ossl_lib_ctx_read_lock(OSSL_LIB_CTX *ctx)` — internal.
@@ -1589,7 +1679,7 @@ pub(crate) unsafe fn lib_ctx_read_lock(ctx: *mut c_void) -> c_int {
         return 0;
     }
     // SAFETY: as `lib_ctx_write_lock`.
-    unsafe { CRYPTO_THREAD_read_lock((*ctx).lock) }
+    unsafe { CRYPTO_THREAD_read_lock(ctx_lock(ctx)) }
 }
 
 /// `int ossl_lib_ctx_unlock(OSSL_LIB_CTX *ctx)` — internal.
@@ -1604,7 +1694,7 @@ pub(crate) unsafe fn lib_ctx_unlock(ctx: *mut c_void) -> c_int {
         return 0;
     }
     // SAFETY: as `lib_ctx_write_lock`.
-    unsafe { CRYPTO_THREAD_unlock((*ctx).lock) }
+    unsafe { CRYPTO_THREAD_unlock(ctx_lock(ctx)) }
 }
 
 /// `void ossl_lib_ctx_default_deinit(void)` — internal, called by

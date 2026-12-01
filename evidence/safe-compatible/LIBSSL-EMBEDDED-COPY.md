@@ -2,24 +2,36 @@
 
 **Verdict: (a) defect, consumer-visible through the public C API and latent for
 stock curl.** The candidate `libssl.so.3` carries a second, private copy of the
-crypto implementation. The project's `runtime::dso_shared` layer deliberately
-re-joins **four** state families to `libcrypto`'s exported owners (error queue,
-the error-ring allocator pair, `OPENSSL_init_crypto`, `ssl_conf`); it does **not**
-re-join the general allocator table, the DRBG, the library context / provider
-registry, or the init `stopped` flag. Two of those omissible-but-omitted states
-were measured as consumer-observable divergences:
+crypto implementation. The project's `runtime::dso_shared` layer re-joins state
+families to `libcrypto`'s exported owners rather than un-whole-archiving the
+crate. When this document was first written it bridged **four** families (error
+queue, the error-ring allocator pair, `OPENSSL_init_crypto`, `ssl_conf`) and did
+**not** bridge the general allocator table, the init `stopped` flag, the DRBG, or
+the library context / provider registry. The first two were fixed at the root in
+commit `df7c6387e`; **this unit** adds the last two through the same mechanism.
 
-- a `CRYPTO_set_mem_functions` hook is **not applied** to libssl's own
-  allocations, and an `X509` allocated inside libssl is **freed through
-  libcrypto's hooked table** (36/36 cross-allocator frees, vs 0 on the authority);
-- after `OPENSSL_cleanup`, the candidate's `OPENSSL_init_ssl` returns 1 and
-  `SSL_CTX_new` succeeds, where the authority returns 0 / NULL.
+All six families are now shared. The measured divergences, and the two this unit
+closed, are:
 
-Neither is exercised by stock curl, so the curl `SAFE_COMPATIBLE` blocker is
-unchanged — but the campaign's allocation-failure instrument **is** a
-`CRYPTO_set_mem_functions` shim, so it cannot observe or inject on libssl's
-embedded-copy allocations. That is a STOP-class finding for the instrument, not
-a new curl functional failure.
+- commit `df7c6387e`: a `CRYPTO_set_mem_functions` hook is now applied to
+  libssl's own allocations and a block allocated in libssl is freed through the
+  same table (foreign frees 36/36 → 0/0), and after `OPENSSL_cleanup` the
+  candidate's `OPENSSL_init_ssl` returns 0 and `SSL_CTX_new` fails as the
+  authority does (`init_ssl` 1 → 0);
+- **this unit**: libssl's handshake now draws from the *same* primary DRBG that
+  `RAND_get0_primary(NULL)` through libcrypto names (`RAND_seed`/`RAND_add` through
+  libcrypto seed the primary the TLS path descends from), and a provider or
+  fallback configuration applied through libcrypto now reaches libssl's fetch path
+  (`ssl_ctx_after_legacy_only` non-NULL → NULL, matching the authority).
+
+What is **not** fixed, and is stated plainly rather than implied: `libssl.so.3`
+still contains the crypto **code** (`RAND_*`, `EVP_*`, the providers). This unit
+shares *state*; it does not split the archive. Two state pieces remain per-DSO
+because they are separate mechanisms from the default context: the public/private
+**secondary** DRBGs (stored in each DSO's own per-context thread-local registry,
+so the secondaries are children of the one shared primary but are not the same
+object in both DSOs) and the `RAND_METHOD` table (`RAND_set_rand_method`). Neither
+is measured here; both are named in §5 and §7.
 
 Identity (re-measured here):
 
@@ -70,18 +82,30 @@ Per-symbol classification (`dyn` = defined in `.dynsym`, `local` = defined in
 | `CRYPTO_set_mem_functions` | local | neither | app's call reaches libcrypto only |
 | `CRYPTO_malloc/free/zalloc/realloc` | local | imported | **duplicated table** (error ring bridged; objects not) |
 | `OPENSSL_ia32cap_P` | neither | neither | n/a (Rust CPU dispatch) |
-| `OSSL_PROVIDER_load` | local | neither | **duplicated registry** |
-| `EVP_MD_fetch` | local | imported | **duplicated registry** |
+| `OSSL_PROVIDER_load` | local | neither | **duplicated registry** (see §2a) |
+| `EVP_MD_fetch` | local | imported | **duplicated registry** (see §2a) |
 
-`src/runtime/dso_shared.rs:1-31` states the design: the distribution shell links
+This table classifies the **frozen** artifact `adc238f3`. In the pair built by
+this unit the symbols are still `local` definitions in `libssl` (the archive is
+still whole-archived), but the DRBG primary and provider store they reach are now
+libcrypto's through the default-context bridge; §2a measures the change and §5
+lists what is still duplicated.
+
+`src/runtime/dso_shared.rs` states the design: the distribution shell links
 the crate archive `--whole-archive` into both DSOs, so each carries its own
 globals; the bridge resolves libcrypto's exported owners at first use
-(`dlsym(RTLD_DEFAULT, …)`, cached in `LazySymbol`). The four bridged families are
-`err_state_ptr` (`err.rs:1143`), `crypto_malloc/realloc/free` (error-ring slots,
-`err.rs:663/711/745/1476`), `openssl_init_crypto` (`ssl_lib.rs:3141`), and
-`conf_ssl_*` (`ssl_mcnf.rs:30-32`). General object allocation instead uses the
-**local** seam `runtime::mem::CRYPTO_malloc` (`mem.rs:275`, `616`, `633`), which
-`x509/*.rs` and `ssl/*.rs` call directly; `SSL_CTX_new` uses it too.
+(`dlsym(RTLD_DEFAULT, …)`, cached in `LazySymbol`). The bridged families are
+`err_state_ptr`, `crypto_malloc/realloc/free` (the error ring and the general
+`runtime::mem` funnels), `openssl_init_crypto`, `conf_ssl_*`, and — from this unit
+— the default `OSSL_LIB_CTX` identity and slot registry (`shared_default_lib_ctx`,
+`shared_lib_ctx_get_data`, `shared_lib_ctx_{get,set}_conf_diagnostics`). The
+allocator and `stopped` rows above were closed by commit `df7c6387e`; the DRBG and
+provider rows by this unit's `src/context/mod.rs` change, which routes the default
+context's slot reads through libcrypto's exported `OSSL_LIB_CTX_get_data`. A
+single forwarding point therefore governs RAND (slot 5) and the provider registry
+(slot 1), rather than a check copied into each entry point. The embedded crypto
+**code** is still whole-archived into `libssl.so.3`; sharing state does not split
+the archive.
 
 ## 2. Behavioural differential
 
@@ -90,7 +114,7 @@ Built by `tools/run_libssl_copy_probe.sh` inside the court, exactly as curl link
 `tools/libssl-copy-probe-output.txt`. Identity is confirmed by `ldd` in that
 output; each run resolves to its own prefix's pair.
 
-| test | candidate | authority | verdict |
+| test | candidate (frozen `adc238f3`) | authority | verdict |
 |---|---|---|---|
 | **error queue**, real raise (`SSL_CTX_use_certificate_file` on a malformed PEM) read via libcrypto `ERR_peek_error`/`ERR_get_error` | `0x4800064` (lib 9) then `0xa080009` (lib 20, "PEM lib") | identical two records, same order and strings | **indistinguishable** — queue is shared |
 | **mixed queue** (libcrypto `BIO_new_file` raise + libssl `SSL_CTX_set_cipher_list` raise) | 2 records (both libcrypto) | 3 records (both libcrypto **+** `0xa0000b9` SSL) | **distinguished, but not a queue split** — see §4: the candidate path raises nothing (incidental gap) |
@@ -113,18 +137,52 @@ Notes that keep the table honest:
   stale-file-pointer hazard for a *genuinely unloaded* libssl was **not
   reached**; it is a hypothetical, not a measurement.
 
+### 2a. RAND / DRBG and provider registry — this unit's pair vs authority
+
+The frozen pair predates both the allocator/`stopped` fix and this unit. To
+separate "this unit changed it" from "an earlier fix did", the probe was run on
+three candidate pairs plus the authority. New pair (this unit):
+`install-64e8a439-99d2b637` — libcrypto `64e8a439` (sha256 `64e8a439f4f87999…`,
+build-id `691d1c60…`), libssl `99d2b637` (sha256 `99d2b637ed3fb776…`, build-id
+`27c15933…`), built from HEAD `df7c6387e` plus the `src/context/mod.rs` and
+`src/runtime/dso_shared.rs` edits, phase-2 courts `all_pass=True`. Prior pair:
+`install-3ddeb977cdf80d62-64f3447a0a303a41` (the `df7c6387e` build: allocator and
+`stopped` shared, RAND and provider not). Frozen pair: `install-2ec587d7-adc238f3`.
+Raw output: `tools/libssl-copy-probe-output.txt`.
+
+| test | frozen `adc238f3` | prior `64f3447a` | new `99d2b637` | authority | verdict |
+|---|---|---|---|---|---|
+| **RAND primary shared** — `reseed_requests=1` on `RAND_get0_primary(NULL)`, then read its `reseed_counter` before/after a ClientHello (fresh process) | delta 0 | delta 0 | **delta 4** | delta 6 | **distinguished**: before the fix libssl's handshake does not advance libcrypto's primary; after it, it does. Both fixed values are `> 0`; the exact count differs with the TLS1.3 draws and is not the claim. |
+| **RAND positive control** — same counter around libcrypto `RAND_bytes` | delta 2 | delta 2 | delta 2 | delta 2 | instrument fires in every build (this row is not a family claim) |
+| **RAND add/seed status** (`RAND_status`, two `RAND_bytes`, status after) | 1→1, buffers differ | same | same | same | **indistinguishable in this API** — not evidence; the primary-state witness above is what distinguishes |
+| **provider registry** — load **only** `legacy` through libcrypto (a named load disables fallback), then `SSL_CTX_new` | NOT_RUN (no module) | `SSL_CTX_new` **non-NULL** | `SSL_CTX_new` **NULL** | `SSL_CTX_new` **NULL** | **distinguished**: the caller's provider configuration now reaches libssl's fetch path. The prior pair built a context because its private store auto-loaded `default`. |
+| **provider positive control** — load `default`+`legacy`, then libcrypto `EVP_MD_fetch("MD4")`, `EVP_CIPHER_fetch("DES-EDE3-CBC"/"RC4")` | NOT_RUN (no module) | all present | all present | all present | the module loaded and libcrypto sees its algorithms in every prefix that ships it |
+| **legacy TLS cipher** — `SSL_CTX_set_cipher_list("DES-CBC3-SHA"/"RC4-SHA")` after loading `legacy` | NOT_RUN | 0 / 0 | 0 / 0 | 0 / 0 | **indistinguishable, and not evidence**: the authority is built with `no-weak-ssl-ciphers`, so no legacy-only cipher is reachable through a TLS cipher list on either side. Reported so the 0s are not mistaken for a registry miss. |
+
+The RAND witness is deterministic (it reads a counter, not random bytes): walking
+one ClientHello instantiates libssl's per-thread public child from the primary it
+resolved, and a child instantiated from a DRBG makes that DRBG generate seed
+material. If libssl used a private `RAND_GLOBAL`, the libcrypto primary's counter
+cannot move, which is exactly the delta 0 the two pre-fix pairs show.
+
 ## 3. Consumer consequence (curl 8.22.0)
 
-Stock curl does **not** call `CRYPTO_set_mem_functions` and does not re-init after
-`OPENSSL_cleanup`, so the two distinguished cases are **not on its path**:
+Stock curl does **not** call `CRYPTO_set_mem_functions`, does not re-init after
+`OPENSSL_cleanup`, and does not set a custom `RAND` method or a thread-default
+libctx, so the divergences this document measured are **not on its path**:
 
 - Failed chain verification surfaces through `ERR_*` normally, and the reason
   strings are byte-identical because both builds format from the same libcrypto
   tables (`UNLOAD: error_string_before` matches; the `RAISE` records match
   exactly). Curl's error text is therefore not changed by the embedded copy.
-- The embedded copy **is** observable to any consumer that installs an allocator
-  via the documented `CRYPTO_set_mem_functions`, and to any consumer that treats
-  post-`OPENSSL_cleanup` re-initialisation as refused.
+- The allocator-hook and post-`OPENSSL_cleanup` divergences that were observable
+to a consumer installing `CRYPTO_set_mem_functions` or re-initialising after
+`OPENSSL_cleanup` **are fixed** (commit `df7c6387e`): the hook now sees libssl's
+allocations and the re-init is refused as on the authority. The DRBG-primary and
+provider-registry divergences are fixed for the state they cover (this unit).
+- What remains is the embedded crypto **code** in `libssl.so.3` and the per-DSO
+pieces in §5 (secondary DRBG thread-locals, `RAND_METHOD`, libctx thread default).
+None of those is exercised by stock curl.
 
 An authority-linked curl differential was **NOT RUN** (consistent with
 `GAP-curl.md` item 12); building a second curl is out of this bounded unit.
@@ -155,25 +213,49 @@ Established by measurement:
 - The error queue, the error-ring allocator pair, `OPENSSL_init_crypto` (at
   `SSL_CTX_new`) and `ssl_conf` **are** shared with libcrypto; a libssl-raised
   error is read through libcrypto exactly as on the authority.
-- The **general allocator table** and the **init `stopped` flag** are **not**
-  shared, with the consequences in §2.
-- The provider registry, the default `OSSL_LIB_CTX`, and the DRBG are
-  **structurally** duplicated (local copies, no bridge). No public-API test in
-  this unit distinguished them (`RAND_status`/`RAND_bytes` are
-  indistinguishable); the duplicate DRBG is therefore **latent and
-  unmeasured**, not proven harmless.
+- The **general allocator table** and the **init `stopped` flag** **are** shared
+  since commit `df7c6387e`: foreign frees 0/0, libssl allocations reach the hook,
+  and post-`OPENSSL_cleanup` init refuses as the authority does (§2).
+- The **default `OSSL_LIB_CTX`**, and with it the **primary DRBG** (slot 5) and the
+  **provider store** (slot 1), **are** shared since this unit (§2a). The RAND
+  witness is a counter, not random bytes: a ClientHello makes libssl instantiate
+  its public child from whatever primary it resolved, and a child instantiated from
+  a DRBG makes that DRBG generate. The libcrypto primary's counter moves after a
+  libssl handshake (delta 4; authority 6) and does not move before the fix
+  (delta 0). The provider witness is the fallback configuration: a `legacy`-only
+  load through libcrypto leaves libssl with no default provider and `SSL_CTX_new`
+  fails, matching the authority; the pre-fix pair built a context from its private
+  store.
+
+Still duplicated (functional, named rather than hidden):
+
+- the embedded crypto **code** in `libssl.so.3`; this unit shares state, it does
+  not split the archive;
+- the public/private **secondary** DRBGs. Each DSO stores them under its own
+  per-context thread-local master key, so they are instantiated from the one shared
+  primary but are not the same object in both DSOs: a `RAND_bytes` through
+  libcrypto and a libssl handshake draw from different child streams. The entropy
+  *state* (primary and seed) is shared; the per-thread secondary streams are not.
+  Bridging them would mean bridging the whole `threads_common` per-context
+  thread-local family, which is a different mechanism and outside this unit;
+- the `RAND_METHOD` table (`RAND_set_rand_method`): a per-DSO static, so a method
+  installed through libcrypto does not reach libssl's `RAND_bytes`;
+- the libctx **thread-default** registry (`OSSL_LIB_CTX_set0_default`): a per-DSO
+  thread-local key, so a thread default set through libcrypto is not observed by
+  libssl. The common NULL / global-default case is shared;
+- a **foreign heap libctx** created by libcrypto and passed to libssl is still
+  rejected by libssl's liveness registry. Only the shared global default is
+  forwarded; explicit non-default libctx sharing is not attempted here.
 
 Not tested (state the gate, do not read as pass):
 
-- whether the handshake's client random draws from libssl's DRBG independently of
-  libcrypto's `RAND_bytes` (needs client-random capture across a handshake);
-- `OSSL_PROVIDER_load`/`EVP_MD_fetch` divergence (the candidate install ships no
-  loadable `ossl-modules/`, so a behavioural provider test is not available at
-  this prefix);
-- a non-libc allocator actually crashing on the cross-allocator free (the
-  tracking hook records the foreign free without manufacturing UB);
-- authority-linked curl differential; ASan/Miri/sanitizer runs; a genuine
-  unload of libssl.
+- provider visibility through a **legacy-only TLS algorithm**: the authority is
+  built with `no-weak-ssl-ciphers`, so no such cipher is reachable through a TLS
+  cipher list on either side; the libcrypto-side fetch controls prove the module
+  loaded, but this path is not evidence about the registry (§2a);
+- a non-libc allocator actually crashing on the cross-allocator free, ASan/Miri/
+  sanitizer runs, a genuine unload of libssl, and an authority-linked curl
+  differential (`GAP-curl.md` item 12).
 
 ## 6. Smallest correct fix
 
@@ -191,31 +273,41 @@ build-system change plus a crate split (SSL surface vs crypto archive), a
 re-freeze of the pair, and a re-run of the L7/curl and safety evidence. It is
 **not** a self-contained build-config edit; **not implemented here**.
 
-**Narrower mitigation** (if the relink is infeasible): extend `dso_shared` to
-route the whole allocator seam (`runtime::mem::CRYPTO_malloc/realloc/free/zalloc`)
-and the `stopped`/init check through libcrypto, as the error ring is already
-routed. Cost: a `src/` change in `runtime/mem.rs` and `ssl/ssl_init.rs`, a
-per-allocation resolved-indirection, and bootstrap/recursion care (the seam's
-fallback is the same function). Also **not** a build-config-only change; **not
+**Narrower mitigation** (if the relink is infeasible) — now **implemented in two
+steps**: commit `df7c6387e` routed the whole allocator seam
+(`runtime::mem::CRYPTO_malloc/realloc/free/zalloc`) and the `stopped`/init check
+through libcrypto; this unit adds the default `OSSL_LIB_CTX` identity and slot
+registry (`src/context/mod.rs`) and the four `dso_shared` bridges, so the DRBG
+primary and provider store are libcrypto's. Cost paid: a per-call resolved
+indirection and bootstrap/recursion care in `context_init`, and a documented
+layout-identity contract for the one foreign field read that cannot be routed
+(the context's `lock`, in `ctx_lock`). The residual duplication is the
+secondary-DRBG thread-local family, the `RAND_METHOD` table, the libctx
+thread-default registry, and the embedded code itself (§5). The **correct fix**
+above (import the crypto implementation, un-whole-archive libssl) is still **not
 implemented**.
-
-No FAST gate was run because no `src/`, build, or configuration file was changed;
-this unit added only evidence (a Markdown finding, two C probes, one shell
-script, one captured output) and a `docs/CHECKPOINT.json` update.
 
 ## 7. Obligations
 
-- **Discharged:** none newly. (The error-queue family's bridge is *confirmed*,
-  which upgrades a design claim to a measured one, but it discharges no
-  memory-safety obligation.)
+- **Relocated (this unit):** the cross-DSO default-context state access. The four
+  new `dso_shared` bridges (`shared_default_lib_ctx`, `shared_lib_ctx_get_data`,
+  `shared_lib_ctx_{get,set}_conf_diagnostics`) are each an identity-checked
+  `foreign_symbol` route with a `# Safety` contract; the one unsafe operation that
+  cannot be routed — reading the shared context's `lock` — is confined to
+  `ctx_lock` with a layout-identity contract. The mechanism is *relocated* into
+  these named boundaries, not eliminated; no exported signature, SONAME or
+  `#[repr(C)]` layout changed.
+- **Discharged (state-sharing, not memory safety):** the DRBG-primary and
+  provider-store duplication now has a measured, deterministic witness in each
+  direction (§2a), where before it was structural and unmeasured.
 - **Retained:** the `GAP-curl.md` `SAFE_COMPATIBLE` blocker (#8 executed-library
-  identity, #9 closure, #10 FRC-6); FRC-5 0/99.
-- **Newly introduced:** (i) the **allocator-table duplication** with a
-  witness-level cross-allocator free (36 blocks); (ii) the **post-cleanup
-  re-init divergence**; (iii) the **provider/DRBG duplication** (structural, no
-  behavioural witness yet).
-- **Hidden:** **0**. Every state family above is classified as bridged,
-  duplicated-and-observed, or duplicated-and-untested (§5 names the untested).
+  identity, #9 closure, #10 FRC-6); FRC-5 0/99; and the §5 residuals — the
+  secondary-DRBG thread-local family, the `RAND_METHOD` table, the libctx
+  thread-default registry, and the foreign heap libctx path.
+- **Newly introduced:** no hidden obligation. Every new unsafe operation (the
+  four bridges, `ctx_lock`) has an explicit precondition contract; the residual
+  divergences above are functional and enumerated.
+- **Hidden:** **0**.
 
 ## 8. Reproduction
 
@@ -223,10 +315,16 @@ script, one captured output) and a `docs/CHECKPOINT.json` update.
 # inside the court (OOM-capped, one command at a time)
 docker/openssl-rs-court.sh exec sh \
   /work/evidence/safe-compatible/tools/run_libssl_copy_probe.sh both
+
+# this unit's pair (untracked, artifacts/install-64e8a439-99d2b637):
+docker/openssl-rs-court.sh exec sh -c 'cd /work && \
+  CAND=/work/artifacts/install-64e8a439-99d2b637 \
+  sh evidence/safe-compatible/tools/run_libssl_copy_probe.sh both'
 ```
 
-Files: `tools/libssl_copy_probe.c` (in-process tests), `tools/unload_probe.c`
-(dlopen/dlclose), `tools/run_libssl_copy_probe.sh` (build both prefixes + run),
-`tools/libssl-copy-probe-output.txt` (captured result). The probe writes only
-under `/court/libssl-copy-probe`; the certificate is a throwaway P-256
-self-signed generated in that directory.
+Files: `tools/libssl_copy_probe.c` (in-process tests plus the `randshare`,
+`providershare` and `providerfallback` modes), `tools/unload_probe.c`
+(dlopen/dlclose), `tools/run_libssl_copy_probe.sh` (build the prefixes and run),
+`tools/libssl-copy-probe-output.txt` (captured result for the frozen, prior and
+new pairs). The probe writes only under `/court/libssl-copy-probe`; the
+certificate is a throwaway P-256 self-signed generated there.

@@ -81,6 +81,31 @@ run_case() {
     echo "-- unload (dlopen/dlclose libssl) --"
     LD_LIBRARY_PATH="$prefix/lib" "$OUT/unload-$tag" "$prefix/lib/libssl.so.3" "$OUT/junk.pem" || \
         echo "PROBE EXIT=$?"
+    # RAND: a fresh process per invocation. `ssl` drives libssl's RAND path (a
+    # ClientHello); `crypto` is the positive control that the observed
+    # `reseed_counter` moves when the public child is instantiated from the
+    # primary. A non-zero `ssl` delta means libssl drew from the primary this
+    # libcrypto's `RAND_get0_primary(NULL)` names.
+    echo "-- randshare ssl (does libssl's handshake advance libcrypto's primary?) --"
+    LD_LIBRARY_PATH="$prefix/lib" "$OUT/probe-$tag" randshare ssl || \
+        echo "PROBE EXIT=$?"
+    echo "-- randshare crypto (positive control: libcrypto RAND_bytes) --"
+    LD_LIBRARY_PATH="$prefix/lib" "$OUT/probe-$tag" randshare crypto || \
+        echo "PROBE EXIT=$?"
+    # PROVIDER: the module directory is the only place a loadable provider can
+    # live. A prefix without it cannot run this case at all; that is NOT_RUN, not
+    # a pass.
+    if [ -d "$prefix/lib/ossl-modules" ]; then
+        echo "-- providershare (legacy loaded through libcrypto) --"
+        OPENSSL_MODULES="$prefix/lib/ossl-modules" LD_LIBRARY_PATH="$prefix/lib" \
+            "$OUT/probe-$tag" providershare || echo "PROBE EXIT=$?"
+        echo "-- providerfallback (legacy-only disables fallback; does libssl share the store?) --"
+        OPENSSL_MODULES="$prefix/lib/ossl-modules" LD_LIBRARY_PATH="$prefix/lib" \
+            "$OUT/probe-$tag" providerfallback || echo "PROBE EXIT=$?"
+    else
+        echo "-- providershare: NOT_RUN (no $prefix/lib/ossl-modules) --"
+        echo "-- providerfallback: NOT_RUN (no $prefix/lib/ossl-modules) --"
+    fi
 }
 
 case "$WHICH" in
