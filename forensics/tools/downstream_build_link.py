@@ -144,8 +144,16 @@ FAMILY_FREEZE = REPO_ROOT / "forensics" / "downstream" / "family-freeze.json"
 OUT = REPO_ROOT / "forensics" / "downstream" / "build-link-atlas.json"
 
 # The candidate drop-in install prefix. Its `lib/libssl.so.3` and `lib/libcrypto.so.3` are the
-# subject of every candidate row; if it is absent the measurement cannot be taken.
-CANDIDATE_PREFIX = REPO_ROOT / "artifacts" / "phase2" / "install"
+# subject of every candidate row; if it is absent the measurement cannot be taken.  The default is
+# the historical drop-in install; `OPENSSL_RS_CANDIDATE_PREFIX` names a different install (for
+# example the frozen FRC-4 pair prefix) explicitly, so an audit can measure another candidate
+# without silently relabelling the historical rows.
+CANDIDATE_PREFIX = Path(
+    os.environ.get(
+        "OPENSSL_RS_CANDIDATE_PREFIX",
+        str(REPO_ROOT / "artifacts" / "phase2" / "install"),
+    )
+).resolve()
 
 # Scratch is kept under `/work/court` (never `/tmp` or the container's `/`), and deleted after the
 # measurement; only the small committed artefact persists in the tree.

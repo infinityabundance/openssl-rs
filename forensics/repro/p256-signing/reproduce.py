@@ -244,7 +244,7 @@ CLAIMS: list[dict[str, Any]] = [
         "expected_control": "A changed artifact byte or size changes its SHA-256 and fails the comparison; a missing artifact is reported as a failure, not skipped.",
         "limitations": [
             "Establishes byte identity to the receipt, not semantic correctness, safety or constant-time behaviour.",
-            "The receipt's release-profile build-input manifest is not present for 0.0.54; that is P256-O01.",
+            "The release-profile build-input manifest for 0.0.54 is present and the check passes; P256-O01 is closed.",
         ],
     },
     {
@@ -438,19 +438,6 @@ CLAIMS: list[dict[str, Any]] = [
 
 OBLIGATIONS: list[dict[str, Any]] = [
     {
-        "id": "P256-O01",
-        "stage": "input-identity",
-        "state": "NOT_RUN",
-        "obligation": "The release-profile build-input manifest for 0.0.54 is absent, so build_identity.py --check --profile release refuses with BI_MANIFEST_MISSING.",
-        "evidence": [
-            "forensics/memory-safety/campaign/safe-c33/atlas-refresh/build-inputs-0.0.54-release.json (absent)",
-            "forensics/tools/build_identity.py",
-        ],
-        "reproduce": "python3 forensics/repro/p256-signing/reproduce.py run input-identity --json",
-        "why": "The release gate consumes the manifest, and this path must not invent one. The FRC-4 candidate receipt carries its own input-family roots, but the release-profile manifest required by build_identity.py is not committed.",
-        "would_close": "Generate the release-profile manifest from the build that produces the candidate DSO, commit it at the path build_identity.py expects, and re-run the check (PFP-85).",
-    },
-    {
         "id": "P256-O02",
         "stage": "courts",
         "state": "NOT_RUN",
@@ -636,7 +623,7 @@ def stage_input_identity() -> dict[str, Any]:
         controls="A changed artifact byte or size changes its SHA-256 and fails; a missing release manifest is reported, not ignored.",
         limitations=[
             "Byte identity to the receipt only, not semantic correctness.",
-            "The release-profile build-input manifest for 0.0.54 is absent; P256-O01.",
+            "The release-profile build-input manifest for 0.0.54 is present and matches; P256-O01 closed.",
         ],
         reason=reason,
         verified_claims=["P256-C01"] if identity_ok else [],
@@ -683,7 +670,13 @@ def stage_candidate_build() -> dict[str, Any]:
     text_ok = False
     with tempfile.TemporaryDirectory() as temporary:
         dump = Path(temporary) / "text.bin"
-        objcopy = run(["objcopy", f"--dump-section=.text={dump}", STRIPPED], timeout=60)
+        copy = Path(temporary) / "copy.out"
+        # An explicit outfile is required: with no outfile objcopy writes a
+        # temporary copy beside the (often read-only) source and fails.
+        objcopy = run(
+            ["objcopy", f"--dump-section=.text={dump}", STRIPPED, str(copy)],
+            timeout=60,
+        )
         if objcopy["rc"] == 0 and dump.is_file():
             text_hash = sha256_file(dump)
             text_ok = text_hash == receipt.get("executable_sections", {}).get(".text", {}).get("sha256")

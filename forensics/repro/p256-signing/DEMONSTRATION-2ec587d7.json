@@ -9,27 +9,13 @@
   },
   "claims_index": {
     "claims": 12,
-    "obligations": 11,
+    "obligations": 10,
     "path": "forensics/repro/p256-signing/CLAIMS.json",
     "schema": "openssl-rs.p256-claim-index/1"
   },
   "mode": "audit",
   "not_assessed_claims": [],
   "outstanding_obligations": [
-    {
-      "assessed_by_this_run": true,
-      "evidence": [
-        "forensics/memory-safety/campaign/safe-c33/atlas-refresh/build-inputs-0.0.54-release.json (absent)",
-        "forensics/tools/build_identity.py"
-      ],
-      "id": "P256-O01",
-      "obligation": "The release-profile build-input manifest for 0.0.54 is absent, so build_identity.py --check --profile release refuses with BI_MANIFEST_MISSING.",
-      "reproduce": "python3 forensics/repro/p256-signing/reproduce.py run input-identity --json",
-      "stage": "input-identity",
-      "state": "NOT_RUN",
-      "why": "The release gate consumes the manifest, and this path must not invent one. The FRC-4 candidate receipt carries its own input-family roots, but the release-profile manifest required by build_identity.py is not committed.",
-      "would_close": "Generate the release-profile manifest from the build that produces the candidate DSO, commit it at the path build_identity.py expects, and re-run the check (PFP-85)."
-    },
     {
       "assessed_by_this_run": true,
       "evidence": [
@@ -174,7 +160,7 @@
       "would_close": "Run forensics/tools/frc_canonical_build.sh in the court with the \u00a76.1 cap, emit a fresh receipt, and compare every artifact digest with REPRODUCTION-2ec587d7.json."
     }
   ],
-  "repository_head": "e73b9de0",
+  "repository_head": "e6abe821",
   "schema": "openssl-rs.p256-signing-repro/1",
   "stages": [
     {
@@ -188,12 +174,10 @@
       "id": "input-identity",
       "limitations": [
         "Byte identity to the receipt only, not semantic correctness.",
-        "The release-profile build-input manifest for 0.0.54 is absent; P256-O01."
+        "The release-profile build-input manifest for 0.0.54 is present and matches; P256-O01 closed."
       ],
-      "outstanding_obligations": [
-        "P256-O01"
-      ],
-      "reason": "[BI_MANIFEST_MISSING] /work/forensics/memory-safety/campaign/safe-c33/atlas-refresh/build-inputs-0.0.54-release.json is absent; the candidate has no build-input identity",
+      "outstanding_obligations": [],
+      "reason": null,
       "result": {
         "artifact_checks": [
           {
@@ -258,25 +242,25 @@
             "tree_root": "ce44d55b313b5fd7ddde862837654d16f1616f4df13eb201f99d11b30f51d4fe"
           },
           {
-            "input_count": 15,
+            "input_count": 17,
             "kind": "declared DSO packaging inputs and their imports",
             "name": "packaging",
-            "root": "abd87c970649ecf47122419cd0bcdcc36d8e4ba1e43b192369b177b189946e1a",
+            "root": "5c82e8e675db9e2fdc113ae7057f74360cb36fc72b963a8aa7547d0dde4fb958",
             "tree_root": null
           }
         ],
         "release_manifest_check": {
-          "first_line": "[BI_MANIFEST_MISSING] /work/forensics/memory-safety/campaign/safe-c33/atlas-refresh/build-inputs-0.0.54-release.json is absent; the candidate has no build-input identity",
-          "rc": 1
+          "first_line": "build-inputs: ok: the candidate's build-input root matches its manifest",
+          "rc": 0
         },
         "source_commit": "d6b0c395cc348a3d1f9cc9a8cc252d04825d78ac",
         "source_tree": "f6cf959b7db1307ed4af89086adff6ff6bcba14a"
       },
-      "status": "PARTIAL",
+      "status": "PASS",
       "subchecks": {
         "artifacts": true,
         "input_families": true,
-        "release_manifest": false,
+        "release_manifest": true,
         "source_identity": true
       },
       "title": "Input and candidate identity",
@@ -378,16 +362,34 @@
             "name": "stripped_dso",
             "receipt_sha256": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
             "recorded_sha256": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb"
+          },
+          {
+            "match": true,
+            "name": "libssl_unstripped_dso",
+            "receipt_sha256": "1b0b05c9608ee75b57ea2ba932ef066a88968e1f1fd36f71ab925f46211aebf3",
+            "recorded_sha256": "1b0b05c9608ee75b57ea2ba932ef066a88968e1f1fd36f71ab925f46211aebf3"
+          },
+          {
+            "match": true,
+            "name": "libssl_detached_dwarf",
+            "receipt_sha256": "f0ca1e62abe483368130140352990bde5a13dc43dd6f63ecf0a5ce6c3dab44bb",
+            "recorded_sha256": "f0ca1e62abe483368130140352990bde5a13dc43dd6f63ecf0a5ce6c3dab44bb"
+          },
+          {
+            "match": true,
+            "name": "libssl_stripped_dso",
+            "receipt_sha256": "adc238f399dae2c191f40f87c1fb6e88b564166ca2220a0c4233cacf873028ac",
+            "recorded_sha256": "adc238f399dae2c191f40f87c1fb6e88b564166ca2220a0c4233cacf873028ac"
           }
         ],
-        "second_build_tree_present": false,
+        "second_build_tree_present": true,
         "verdict": "IDENTICAL"
       },
       "status": "RECORD_VERIFIED",
       "subchecks": {
         "record": true,
         "recorded_vs_receipt": true,
-        "second_tree_present": false
+        "second_tree_present": true
       },
       "title": "Reproducibility comparison record",
       "tool": "evidence/frc4/REPRODUCTION-2ec587d7.json",
@@ -432,8 +434,8 @@
           ".text (stripped)": {
             "path": ".text",
             "raw_bytes": 0,
-            "sha256": "6c8276658ec16fd008e48fc92d694a1a138dffba3289130f38873066cb2aebab",
-            "size": 5330318
+            "sha256": null,
+            "size": 0
           },
           "archive": {
             "dynsym": 0,
@@ -583,8 +585,8 @@
         "abort_count": 0,
         "candidate": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
         "controls_no_failure": 16,
-        "instrument": "valgrind-absent",
-        "instrument_available": false,
+        "instrument": "valgrind",
+        "instrument_available": true,
         "leak": {
           "definitely_lost_delta_nonzero": 0,
           "error_kind_hits": 0,
@@ -603,7 +605,7 @@
             "returncode": 0
           }
         },
-        "re_execution": "UNAVAILABLE",
+        "re_execution": "NOT_RUN",
         "seam_coordinates": 7,
         "seam_seven_all_same": true
       },
@@ -659,8 +661,8 @@
             "mechanism": "CRYPTO_memcmp on a tainted 4096-byte buffer"
           }
         },
-        "instrument": "valgrind-absent",
-        "instrument_available": false,
+        "instrument": "valgrind",
+        "instrument_available": true,
         "populations": [
           "P1-sign-tainted-d",
           "P1b-sign-with-setup",
@@ -671,7 +673,7 @@
           "control-negative-cmpcmp",
           "control-positive-cmpnaive"
         ],
-        "re_execution": "UNAVAILABLE",
+        "re_execution": "NOT_RUN",
         "runs": 28,
         "subject": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
         "subject_verified_after": true,
@@ -715,9 +717,9 @@
         "address_status": "RUN",
         "address_subject": "stripped DSO 2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb (build-id 9ec9249d7f40ba2a7e6491cc8489e16964759aa0); unstripped 4af90245311f...; harness a8ba4e30...; digest verified before and after the matrix",
         "documents_present": true,
-        "instrument": "valgrind-absent",
-        "instrument_available": false,
-        "re_execution": "UNAVAILABLE",
+        "instrument": "valgrind",
+        "instrument_available": true,
+        "re_execution": "NOT_RUN",
         "timing_result": "19 secret pairs (6 limbs, 3 weight, 10 nonce) ndiff=0 and jdiff=0; negative control 0/0; determinism 3/3 0/0. Public one-limb digest control differs at 34 addresses / 7 arcs (+40 Ir); calibration differs at 3,541 addresses / 118 arcs (delta -47,059 Ir, max |delta| 720). Region 40,750 Ir / 3,263 addresses / 80 jump arcs per P-256 run. Compared with 642d3e74: -25 Ir, fully attributed to 628cd343 (stage_limbs->stage_magnitude, adopts_scalar) and the BN_CTX commits (new_ctx); no unexplained function-level residual.",
         "timing_status": "RUN",
         "timing_subject": "stripped DSO 2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb (build-id 9ec9249d7f40ba2a7e6491cc8489e16964759aa0); harness a8ba4e3014679fbf69916cdcbe65c0115663297e6e9be4e7c165b005eedbfd40; digest verified before and after identity and before and after the 22-run matrix; K=5"
@@ -823,11 +825,11 @@
   ],
   "summary": {
     "candidate_safe_compatible": false,
-    "outstanding_obligations": 11,
+    "outstanding_obligations": 10,
     "stages_fail": 0,
     "stages_not_run": 0,
-    "stages_partial": 1,
-    "stages_pass": 4,
+    "stages_partial": 0,
+    "stages_pass": 5,
     "stages_record_verified": 5,
     "stages_selected": 10,
     "stages_unavailable": 0,
@@ -845,7 +847,7 @@
       "id": "P256-C01",
       "limitations": [
         "Establishes byte identity to the receipt, not semantic correctness, safety or constant-time behaviour.",
-        "The receipt's release-profile build-input manifest is not present for 0.0.54; that is P256-O01."
+        "The release-profile build-input manifest for 0.0.54 is present and the check passes; P256-O01 is closed."
       ],
       "preconditions": [
         "The artifact paths recorded under court/frc4/u1d6b0 are present and readable.",

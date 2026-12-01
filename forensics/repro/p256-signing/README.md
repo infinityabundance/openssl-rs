@@ -76,7 +76,7 @@ The `courts` stage checks the court document and test source; it does not run
 ## Claim index
 
 `CLAIMS.json` is the committed claim index (schema
-`openssl-rs.p256-claim-index/1`). It has **12 claims** and **11 outstanding
+`openssl-rs.p256-claim-index/1`). It has **12 claims** and **10 outstanding
 obligations**, mapping each assertion to:
 
 - subject;
@@ -110,10 +110,11 @@ representation-invariance coverage; `P256-C08` allocation/serialization record;
 promotion decision 1 MET for `2ec587d7`; `P256-C12` decisions 2–5 NOT MET and
 no `SAFE_COMPATIBLE`.
 
-## Outstanding obligations (11)
+## Outstanding obligations (10)
 
-`P256-O01` release-profile build-input manifest for 0.0.54 is absent, so
-`build_identity.py --check` refuses with `BI_MANIFEST_MISSING`; `P256-O02` the
+`P256-O01` (release-profile build-input manifest for 0.0.54) is **closed**: the
+manifest is committed and `build_identity.py --check --profile release` now
+reports `build-inputs: ok`. The remaining obligations are: `P256-O02` the
 representation-invariance court is not re-executed (`cargo test --lib` is a
 BATCH gate); `P256-O03` the caller-supplied nonce-inverse residual is BLOCKED
 (`RG_AUDIT_SECRET_ADDRESS` at `stage_magnitude`); `P256-O04` ctgrind,
@@ -153,24 +154,24 @@ Any future execution of a heavy stage must use `docker/openssl-rs-court.sh` unde
 
 ## Demonstration
 
-Observed on 2026-12-01 at `staging` = `e73b9de0`:
+Observed on 2026-12-01 at `staging` = `e6abe821`:
 
 ```sh
 python3 forensics/repro/p256-signing/reproduce.py run --all \
   --out /tmp/p256-all.json
 ```
 
-Result: ten stages selected, **4 `PASS`**, **5 `RECORD_VERIFIED`**, **1
-`PARTIAL`**, **0 `FAIL`**, **0 `UNAVAILABLE`**; **12 verified claims**, **11
-outstanding obligations**, **0 not assessed**. Exit status **3**, because
-`input-identity` reports the absent release manifest as `PARTIAL` rather than
-treating it as a pass.
+Result: ten stages selected, **5 `PASS`**, **5 `RECORD_VERIFIED`**, **0
+`PARTIAL`**, **0 `FAIL`**, **0 `UNAVAILABLE`**; **12 verified claims**, **10
+outstanding obligations**, **0 not assessed**. Exit status **0**: the
+release-profile manifest is now present, so `input-identity` and
+`candidate-build` both pass and no stage is deferred.
 
 The four stages executed now and their results:
 
 | stage | result |
 |---|---|
-| `input-identity` | five artifact hashes/sizes match the emitted receipt; source and three input-family roots match; `build_identity.py --check --profile release` refuses `BI_MANIFEST_MISSING` for the absent 0.0.54 manifest |
+| `input-identity` | five artifact hashes/sizes match the emitted receipt; source and three input-family roots match; `build_identity.py --check --profile release` passes `build-inputs: ok` against the committed 0.0.54 manifest |
 | `candidate-build` | build-id `9ec9249d…`, profile `release`/`debug=2`, split `VERIFIED`, `.text` digest `6c827665…` re-derived |
 | `seam-scan` | verdict `ABSENT`, every release subject zero, positive controls fire, negative control `533` symbols / `1572` strings / `1995` raw bytes |
 | `proofs` | `p256-spec: 19/19 checks passed`; `p256-model: 9/9 checks passed` |

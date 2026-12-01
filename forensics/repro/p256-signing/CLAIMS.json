@@ -34,7 +34,7 @@
       "expected_control": "A changed artifact byte or size changes its SHA-256 and fails the comparison; a missing artifact is reported as a failure, not skipped.",
       "limitations": [
         "Establishes byte identity to the receipt, not semantic correctness, safety or constant-time behaviour.",
-        "The receipt's release-profile build-input manifest is not present for 0.0.54; that is P256-O01."
+        "The release-profile build-input manifest for 0.0.54 is present and the check passes; P256-O01 is closed."
       ]
     },
     {
@@ -274,19 +274,6 @@
   ],
   "outstanding_obligations": [
     {
-      "id": "P256-O01",
-      "stage": "input-identity",
-      "state": "NOT_RUN",
-      "obligation": "The release-profile build-input manifest for 0.0.54 is absent, so build_identity.py --check --profile release refuses with BI_MANIFEST_MISSING.",
-      "evidence": [
-        "forensics/memory-safety/campaign/safe-c33/atlas-refresh/build-inputs-0.0.54-release.json (absent)",
-        "forensics/tools/build_identity.py"
-      ],
-      "reproduce": "python3 forensics/repro/p256-signing/reproduce.py run input-identity --json",
-      "why": "The release gate consumes the manifest, and this path must not invent one. The FRC-4 candidate receipt carries its own input-family roots, but the release-profile manifest required by build_identity.py is not committed.",
-      "would_close": "Generate the release-profile manifest from the build that produces the candidate DSO, commit it at the path build_identity.py expects, and re-run the check (PFP-85)."
-    },
-    {
       "id": "P256-O02",
       "stage": "courts",
       "state": "NOT_RUN",
@@ -423,7 +410,7 @@
   "counts": {
     "claims": 12,
     "verified": 12,
-    "outstanding_obligations": 11
+    "outstanding_obligations": 10
   },
   "stage_order": [
     "input-identity",
