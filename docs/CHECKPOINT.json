@@ -922,5 +922,49 @@
         "gate": "regenerate the FRF store at 0.0.54 in the FRF tooling container (frf compiler absent here)"
       }
     ]
+  },
+  "state_census": {
+    "unit": "crypto-half global state census (read-only analysis; no src/ change)",
+    "source_commit": "9ec3e0415",
+    "written": "2026-12-01",
+    "prose": "evidence/safe-compatible/STATE-CENSUS.md",
+    "machine": "evidence/safe-compatible/state-census.json",
+    "tools": [
+      "evidence/safe-compatible/tools/state_census_extract.py",
+      "evidence/safe-compatible/tools/state_census.py"
+    ],
+    "enumeration": {
+      "raw_entries": 2030,
+      "included_state_and_dispatch": 854,
+      "production": 552,
+      "test_only": 302,
+      "excluded_immutable_or_schema": 1178
+    },
+    "production_classes": {
+      "BRIDGED": 46,
+      "UNREACHABLE_FROM_LIBSSL": 10,
+      "DUPLICATED": 488,
+      "UNKNOWN": 8
+    },
+    "bridged_families": [
+      "allocator table",
+      "init / stopped",
+      "error queue + error-ring allocator",
+      "default OSSL_LIB_CTX",
+      "DRBG primary",
+      "provider store"
+    ],
+    "unknown_rows": [
+      "src/runtime/conf/def.rs DEFAULT_METHOD",
+      "src/runtime/conf/def.rs WIN32_METHOD",
+      "src/runtime/conf/lib.rs DEFAULT_CONF_METHOD",
+      "src/runtime/confmod/mod.rs INIT_MODULE_LIST_LOCK",
+      "src/runtime/confmod/mod.rs MODULE_LIST_LOCK",
+      "src/runtime/confmod/mod.rs SUPPORTED_MODULES",
+      "src/runtime/confmod/mod.rs INITIALIZED_MODULES",
+      "src/runtime/confmod/mod.rs LOAD_BUILTIN_MODULES"
+    ],
+    "verdict": "Bridging six families is measured. The remaining consumer-visible splits (per-thread secondary DRBGs, RAND_METHOD, thread-default libctx, foreign non-default libctx, ex_data, and the per-DSO thread-key namespace that underlies them) cannot be completed piecewise with the pointer-alias dso_shared pattern; each would be a new ownership/lifetime protocol, so the split archive is the only terminus.",
+    "hidden_obligations": 0
   }
 }
