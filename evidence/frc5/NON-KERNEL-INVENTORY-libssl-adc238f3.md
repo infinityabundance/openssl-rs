@@ -133,27 +133,70 @@ contract; the source also documents the re-entrancy contract on the hooks
   `CRYPTO_set_mem_functions` does not see libssl's allocations). The
   inventory locates every dispatch site; it does not prove a
   mismatched-allocation free at any of them.
-- **`verify_cb` is called through `unwrap_unchecked`.** In
+- **`verify_cb` — ADJUDICATED 2026-12-01 (this batch), see §7.1.** In
   `x509::v3_asid::asid_validate_path_internal` the application verify
-  callback is invoked as `((*ctx).verify_cb.unwrap_unchecked())`. The
-  non-NULL precondition is a caller/external-ABI obligation; the inventory
-  names the site, and whether every construction establishes it is a
-  retained obligation (not proven here).
+  callback was invoked as `((*ctx).verify_cb.unwrap_unchecked())`. The
+  inventory recorded the non-NULL precondition as a retained external-ABI
+  obligation. Adjudication split it into two axes; the entry axis is not a
+  defect (obligation discharged), the mid-walk axis is a real defect that
+  has been fixed. §7.1 carries the verdict and witnesses.
 - **No new unsafe site was introduced by this inventory**; `src/` was not
   modified.
 
+### 7.1 `verify_cb` adjudication (FRC-5, bounded unit, 2026-12-01)
+
+- **Entry axis — NOT a defect; obligation discharged, not retained.** A
+  C-valid caller can clear the callback and still reach the ASID entry:
+  `X509_STORE_CTX_set_verify_cb(ctx, NULL)` is a plain assignment in the
+  authority (`crypto/x509/x509_vfy.c:2958-2962`); the non-NULL default comes
+  only from `X509_STORE_CTX_init` (`:2788-2790`, `null_callback`). Both the
+  public `X509v3_asid_validate_path` (`src/x509/v3_asid.rs:2097`) and
+  `asid_validate_path_internal` (`:1894`) reject `verify_cb == NULL` exactly
+  as the authority does (`crypto/x509/v3_asid.c:848` and `:729`) and return
+  0 before `validation_err`. Witness:
+  `evidence/frc5/tools/verify_cb_asid_probe.c` (runner
+  `run_verify_cb_asid_probe.sh`) drives a populated chain with the callback
+  cleared; both the candidate and the pinned authority answer
+  `asid_with_null_cb=0`, no crash.
+- **Mid-walk axis — REAL defect (fixed).** The `unsafe fn`'s contract
+  "`verify_cb` non-NULL whenever `ctx` is non-NULL" cannot be established at
+  the `validation_err` call sites: `validation_err` itself invokes the
+  application callback (`src/x509/v3_asid.rs:1863`), which may call
+  `X509_STORE_CTX_set_verify_cb(ctx, NULL)`; a later `validation_err` in the
+  same walk then ran `unwrap_unchecked()` on `None` — a hidden,
+  undischargeable obligation and UB. The authority has the same UB (it calls
+  through the NULL slot, `v3_asid.c:708`); §17 says do not reproduce it. The
+  sibling `v3_addr` already treated this as a defect
+  (`validation_err_after_the_callback_clears_itself_uses_the_default`). Fixed
+  to match: `None => 0` (the default callback returns its `ok` argument, 0).
+  Witness: the new test
+  `x509::v3_asid::tests::validation_err_after_the_callback_clears_itself_uses_the_default`
+  aborts on the pre-fix code (`unsafe precondition(s) violated:
+  hint::unreachable_unchecked must never be reached`, SIGABRT) and passes
+  after the fix. A C differential cannot distinguish this axis (the cached
+  `rfc3779_asid` field is internal, and the authority crashes too).
+- **`ASN1_ITEM.funcs` (11 sites) — NOT_RUN.** Not evaluated in this unit. Gate:
+  an independent caller/dependency-closure audit plus an adversarial
+  item-construction court (a caller-supplied `ASN1_ITEM` reaching
+  `ASN1_item_*`). Recording it as `NOT_RUN` is not a pass.
+
 ## 8. Obligations
 
-- **Discharged:** 0.
+- **Discharged:** the `verify_cb` entry-axis precondition (identical guards to
+  the authority; witness §7.1).
 - **Retained:** FRC-1/2/4 (`PARTIAL`); the 1,200 application-callback
   sites; the 105 library interface dispatches; the 1,155 unresolved
   register targets; FRC-6 `EXECUTED` (`ABSENT`); the STOP-class
-  embedded-copy allocator-state defect.
-- **Newly introduced:** none in memory safety. One evidence-identity
-  obligation is *closed for the dispatch axis*: the four groups now have a
-  per-site inventory bound to `adc238f3`.
-- **Hidden: 0.** Every indirect transfer in the inventoried modules is
-  counted under exactly one class; nothing is silently omitted.
+  embedded-copy allocator-state defect; `ASN1_ITEM.funcs` (`NOT_RUN`, §7.1).
+- **Newly introduced:** none in memory safety. The mid-walk `verify_cb`
+  hidden obligation was *eliminated* by the fix in §7.1 (one unsafe
+  `unwrap_unchecked` op removed; the entry guard is unchanged). One
+  evidence-identity obligation is *closed for the dispatch axis*: the four
+  groups now have a per-site inventory bound to `adc238f3`.
+- **Hidden: 0 after the fix.** The dispatch classification still counts every
+  indirect transfer under exactly one class (unchanged), but adjudication
+  found one *hidden safety obligation* the inventory had not separated (the
+  mid-walk `verify_cb` precondition). It is now eliminated, not reclassified.
 
 ## 9. Reproduction
 

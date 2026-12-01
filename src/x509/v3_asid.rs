@@ -1850,17 +1850,25 @@ const X509_V_ERR_UNNESTED_RESOURCE: c_int = 46;
 ///
 /// # Safety
 ///
-/// `ctx` is NULL or a live `X509StoreCtx` whose `verify_cb` is non-NULL whenever `ctx` is non-NULL;
-/// `x` is NULL or a live `X509`.
+/// `ctx` is NULL or a live `X509StoreCtx`; `x` is NULL or a live `X509`. `ctx->verify_cb` may be
+/// NULL: `X509_STORE_CTX_set_verify_cb(ctx, NULL)` is an application operation, and an earlier
+/// callback in the same walk may perform it.
 unsafe fn validation_err(ctx: *mut X509StoreCtx, x: *mut X509, i: c_int, err: c_int) -> c_int {
     if !ctx.is_null() {
-        // SAFETY: `ctx` is live and `verify_cb` is non-NULL per the caller's contract, and `x` is
-        // NULL or live; the callback's own contract is the `X509_STORE_CTX_verify_cb` ABI.
+        // SAFETY: `ctx` is live and `x` is NULL or live; the callback's own contract is the
+        // `X509_STORE_CTX_verify_cb` ABI.
         unsafe {
             (*ctx).error = err;
             (*ctx).error_depth = i;
             (*ctx).current_cert = x;
-            ((*ctx).verify_cb.unwrap_unchecked())(0, ctx.cast::<c_void>())
+            match (*ctx).verify_cb {
+                Some(cb) => cb(0, ctx.cast::<c_void>()),
+                // The default callback (`verify_cb` in `x509_vfy.c`) returns its `ok` argument;
+                // `validation_err` passes 0, so a cleared callback reports the same failure
+                // rather than calling through a NULL function pointer. The authority would call
+                // through the NULL slot here (UB); the walk does not reproduce that.
+                None => 0,
+            }
         }
     } else {
         0
@@ -1921,7 +1929,7 @@ unsafe fn asid_validate_path_internal(
     // SAFETY: `ext` is live.
     if unsafe { X509v3_asid_is_canonical(ext) } == 0 {
         // SAFETY: `validation_err`'s contract holds here: `ctx` is NULL or live, `x` is NULL or
-        // live, and `verify_cb` is non-NULL whenever `ctx` is.
+        // live, and a `verify_cb` an earlier callback cleared is handled as the default.
         ret = unsafe { validation_err(ctx, x, i, X509_V_ERR_INVALID_EXTENSION) };
         if ret == 0 {
             return ret;
@@ -2137,6 +2145,8 @@ mod tests {
     use crate::runtime::mem::free_probe;
     use crate::runtime::stack::test_hooks;
     use crate::x509::v3_utl::s2i_ASN1_INTEGER;
+    use crate::x509::x509_vfy::{X509_STORE_CTX_free, X509_STORE_CTX_new};
+    use core::sync::atomic::{AtomicUsize, Ordering};
 
     /// B51-R4 — the failed-push arm returns the caller's integers instead of releasing them.
     ///
@@ -2194,5 +2204,46 @@ mod tests {
             1,
             "max is released exactly once"
         );
+    }
+
+    // ---- a callback that clears itself between two errors --------------------------------
+
+    static CLEAR_CB_CALLS: AtomicUsize = AtomicUsize::new(0);
+
+    unsafe extern "C" fn clear_self_cb(_ok: c_int, ctx: *mut c_void) -> c_int {
+        // SAFETY: `ctx` is the live context `validation_err` was called with.
+        unsafe { (*ctx.cast::<X509StoreCtx>()).verify_cb = None };
+        CLEAR_CB_CALLS.fetch_add(1, Ordering::SeqCst);
+        1
+    }
+
+    /// `validation_err`'s `unwrap_unchecked` assumed `verify_cb` stays non-NULL across the walk,
+    /// but the callback is application code and may clear it
+    /// (`X509_STORE_CTX_set_verify_cb(ctx, NULL)`). Treated like `v3_addr`: the default callback
+    /// returns its `ok` argument (0), so the second error reports failure rather than calling
+    /// through a NULL function pointer.
+    #[test]
+    fn validation_err_after_the_callback_clears_itself_uses_the_default() {
+        // SAFETY: the context is live for the whole test.
+        unsafe {
+            CLEAR_CB_CALLS.store(0, Ordering::SeqCst);
+            let ctx = X509_STORE_CTX_new();
+            assert!(!ctx.is_null());
+            (*ctx).verify_cb = Some(clear_self_cb);
+            assert_eq!(
+                validation_err(ctx, ptr::null_mut(), 0, X509_V_ERR_INVALID_EXTENSION),
+                1
+            );
+            assert_eq!(CLEAR_CB_CALLS.load(Ordering::SeqCst), 1);
+            assert!((*ctx).verify_cb.is_none());
+            // The application cleared the callback between the two errors. The default callback
+            // returns the `ok` argument (0), so the second error reports failure, not UB.
+            assert_eq!(
+                validation_err(ctx, ptr::null_mut(), 1, X509_V_ERR_UNNESTED_RESOURCE),
+                0
+            );
+            assert_eq!(CLEAR_CB_CALLS.load(Ordering::SeqCst), 1);
+            X509_STORE_CTX_free(ctx);
+        }
     }
 }
