@@ -176,6 +176,16 @@ are **references for technique only**.
   not an endorsement of the current launcher: the known isolation defect (host
   checkout bind-mounted read-write at `/work`) is a **standing infrastructure
   task** that must be tracked and fixed deliberately, never silently forgotten.
+- **Opaque types may change layout, with a check.** A type whose layout is not
+  part of the public contract — opaque in the installed headers, with no
+  exported symbol exposing its size, alignment, member offsets or arity
+  — may change its `#[repr(C)]` layout, provided the change carries a check
+  proving that opacity. The check is mechanical: no exported symbol takes or
+  returns it by value, no exported macro or inline function sizes it, and no
+  documented ABI statement names its layout. Record the check with the change.
+  This does **not** license layout changes to types reached through exported
+  signatures, and it does not license a size change in a type a consumer
+  allocates.
 - Report per batch: mechanism eliminated / relocated / hidden (must be 0),
   unsafe ops removed vs relocated, boundary size, obligations discharged /
   retained / **newly introduced**, compatibility tested, and whether every
