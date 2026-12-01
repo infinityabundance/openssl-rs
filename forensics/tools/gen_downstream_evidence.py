@@ -115,7 +115,7 @@ def readme(records: list[dict]) -> str:
     out.append("")
     out.append(
         "Six real, unmodified downstream programs are built against the candidate distribution "
-        "shell (`artifacts/phase2/install/{include,lib}`) and exercised by a harness. The result "
+        "shell (`artifacts/install-2ec587d7-adc238f3/{include,lib}`) and exercised by a harness. The result "
         f"of each is one machine-readable record, `courts/phase17/downstream/<program>/result.json`, "
         "aggregated into `forensics/atlas/downstream-corpus.json`. This README and every "
         "`EVIDENCE.md` are generated FROM those records by "

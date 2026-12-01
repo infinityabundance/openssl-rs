@@ -6,7 +6,7 @@
         "detail": "curl 8.22.0 (x86_64-pc-linux-gnu) libcurl/8.22.0 OpenSSL/3.6.4 zlib/1.2.13\nRelease-Date: 2026-09-02\nProtocols: file ftp ftps http https ipfs ipns ws wss\nFeatures: alt-svc HSTS HTTPS-proxy IPv6 Largefile libz SSL threadsafe UnixSockets",
         "ok": true
       },
-      "candidate": "0.0.46",
+      "candidate": "0.0.54",
       "concurrency": {
         "ok": 16,
         "total": 16
@@ -34,7 +34,7 @@
       ],
       "known_residuals": [],
       "link": {
-        "detail": "libssl.so.3 -> /work/artifacts/phase2/install/lib/libssl.so.3",
+        "detail": "libssl.so.3 -> /work/artifacts/install-2ec587d7-adc238f3/lib/libssl.so.3",
         "libs": [
           "libssl.so.3",
           "libcrypto.so.3"
@@ -56,7 +56,7 @@
         "detail": "Git 2.56.0, SHA-1/SHA-256 via the candidate libcrypto",
         "ok": true
       },
-      "candidate": "0.0.46",
+      "candidate": "0.0.54",
       "concurrency": {
         "ok": 16,
         "total": 16
@@ -86,7 +86,7 @@
         "t5540-http-push-webdav is skipped: Git is built without expat (the court image ships no libexpat headers); it is a plain-HTTP path with no OpenSSL use"
       ],
       "link": {
-        "detail": "libcrypto.so.3 -> /work/artifacts/phase2/install/lib/libcrypto.so.3",
+        "detail": "libcrypto.so.3 -> /work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
         "libs": [
           "libcrypto.so.3"
         ],
@@ -107,7 +107,7 @@
         "detail": "HAProxy 3.0.29, built with the candidate OpenSSL 3.6.4",
         "ok": true
       },
-      "candidate": "0.0.46",
+      "candidate": "0.0.54",
       "concurrency": {
         "ok": 16,
         "total": 16
@@ -132,7 +132,7 @@
       ],
       "known_residuals": [],
       "link": {
-        "detail": "libssl.so.3 -> /work/artifacts/phase2/install/lib/libssl.so.3",
+        "detail": "libssl.so.3 -> /work/artifacts/install-2ec587d7-adc238f3/lib/libssl.so.3",
         "libs": [
           "libssl.so.3",
           "libcrypto.so.3"
@@ -154,7 +154,7 @@
         "detail": "nginx/1.26.3, built with OpenSSL 3.6.4",
         "ok": true
       },
-      "candidate": "0.0.46",
+      "candidate": "0.0.54",
       "concurrency": {
         "ok": 16,
         "total": 16
@@ -178,7 +178,7 @@
       ],
       "known_residuals": [],
       "link": {
-        "detail": "libssl.so.3 -> /work/artifacts/phase2/install/lib/libssl.so.3",
+        "detail": "libssl.so.3 -> /work/artifacts/install-2ec587d7-adc238f3/lib/libssl.so.3",
         "libs": [
           "libssl.so.3",
           "libcrypto.so.3"
@@ -200,7 +200,7 @@
         "detail": "OpenSSH 10.5p1 (portable), libcrypto-only consumer",
         "ok": true
       },
-      "candidate": "0.0.46",
+      "candidate": "0.0.54",
       "concurrency": {
         "ok": 16,
         "total": 16
@@ -225,7 +225,7 @@
         "`regress/unittests/utf8` aborts on both the candidate and the authority: the court image ships only C/C.utf8/POSIX locales and the test setlocale()s en_US.UTF-8"
       ],
       "link": {
-        "detail": "libcrypto.so.3 -> /work/artifacts/phase2/install/lib/libcrypto.so.3 (no libssl)",
+        "detail": "libcrypto.so.3 -> /work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3 (no libssl)",
         "libs": [
           "libcrypto.so.3"
         ],
@@ -246,7 +246,7 @@
         "detail": "CPython 3.12.15, _ssl/hashlib built with OpenSSL 3.6.4",
         "ok": true
       },
-      "candidate": "0.0.46",
+      "candidate": "0.0.54",
       "concurrency": {
         "ok": 16,
         "total": 16
@@ -273,7 +273,7 @@
       ],
       "known_residuals": [],
       "link": {
-        "detail": "_ssl*.so libssl -> /work/artifacts/phase2/install/lib/libssl.so.3",
+        "detail": "_ssl*.so libssl -> /work/artifacts/install-2ec587d7-adc238f3/lib/libssl.so.3",
         "libs": [
           "libssl.so.3",
           "libcrypto.so.3"

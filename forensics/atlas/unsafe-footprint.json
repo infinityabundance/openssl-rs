@@ -794,28 +794,28 @@
         "classification": "core",
         "extern_c_fns": 549,
         "files": 41,
-        "lines": 51933,
+        "lines": 51868,
         "module": "ec",
-        "safety_comments": 1600,
+        "safety_comments": 1576,
         "shipped_extern_c_fns": 547,
-        "shipped_unsafe_blocks": 1116,
+        "shipped_unsafe_blocks": 1094,
         "shipped_unsafe_externs": 516,
-        "shipped_unsafe_fns": 118,
+        "shipped_unsafe_fns": 101,
         "shipped_unsafe_impls": 9,
-        "shipped_unsafe_sites": 1760,
+        "shipped_unsafe_sites": 1721,
         "shipped_unsafe_traits": 1,
         "test_only_extern_c_fns": 2,
-        "test_only_unsafe_blocks": 183,
+        "test_only_unsafe_blocks": 178,
         "test_only_unsafe_externs": 1,
         "test_only_unsafe_fns": 20,
         "test_only_unsafe_impls": 0,
-        "test_only_unsafe_sites": 204,
+        "test_only_unsafe_sites": 199,
         "test_only_unsafe_traits": 0,
-        "unsafe_blocks": 1299,
+        "unsafe_blocks": 1272,
         "unsafe_externs": 517,
-        "unsafe_fns": 138,
+        "unsafe_fns": 121,
         "unsafe_impls": 9,
-        "unsafe_sites": 1964,
+        "unsafe_sites": 1920,
         "unsafe_traits": 1
       },
       {
@@ -2170,9 +2170,9 @@
     },
     "scan": {
       "files": 900,
-      "lines": 945427,
+      "lines": 945362,
       "root": "src",
-      "sources_sha256": "8f20290b64aba2791aae187d7da2ff56e2d5ddced5592496f9dc9fc5ccde5a24"
+      "sources_sha256": "1f60f08cfa98d22e726cc4b180c5767c6e91b6b4f591488c97d82413c4a73ee2"
     },
     "test_only": {
       "by_module": {
@@ -2299,10 +2299,10 @@
         },
         "ec": {
           "extern_c_fns": 2,
-          "unsafe_blocks": 183,
+          "unsafe_blocks": 178,
           "unsafe_externs": 1,
           "unsafe_fns": 20,
-          "unsafe_sites": 204
+          "unsafe_sites": 199
         },
         "encoder_lib": {
           "unsafe_blocks": 8,
@@ -2532,39 +2532,39 @@
           "extern_c_fns": 9961,
           "modules": 70,
           "shipped_extern_c_fns": 9681,
-          "shipped_unsafe_sites": 52535,
+          "shipped_unsafe_sites": 52496,
           "test_only_extern_c_fns": 280,
-          "test_only_unsafe_sites": 4228,
-          "unsafe_sites": 56763
+          "test_only_unsafe_sites": 4223,
+          "unsafe_sites": 56719
         }
       },
       "extern_c_fns": 11144,
       "files": 900,
-      "lines": 945427,
-      "safety_comments": 50913,
+      "lines": 945362,
+      "safety_comments": 50889,
       "shipped": {
         "extern_c_fns": 10734,
-        "unsafe_blocks": 43706,
+        "unsafe_blocks": 43684,
         "unsafe_externs": 9580,
-        "unsafe_fns": 4580,
+        "unsafe_fns": 4563,
         "unsafe_impls": 333,
-        "unsafe_sites": 58209,
+        "unsafe_sites": 58170,
         "unsafe_traits": 10
       },
       "test_only": {
         "extern_c_fns": 410,
-        "unsafe_blocks": 4728,
+        "unsafe_blocks": 4723,
         "unsafe_externs": 296,
         "unsafe_fns": 203,
         "unsafe_impls": 9,
-        "unsafe_sites": 5236,
+        "unsafe_sites": 5231,
         "unsafe_traits": 0
       },
-      "unsafe_blocks": 48434,
+      "unsafe_blocks": 48407,
       "unsafe_externs": 9876,
-      "unsafe_fns": 4783,
+      "unsafe_fns": 4766,
       "unsafe_impls": 342,
-      "unsafe_sites": 63445,
+      "unsafe_sites": 63401,
       "unsafe_traits": 10
     }
   },
@@ -2573,7 +2573,7 @@
     {
       "name": "crate-sources",
       "note": "sha256 over the sorted (repo-relative path, file sha256) pairs of every src/**/*.rs file; the crate source tree has no single path to hash, and this pins exactly the bytes the scan read",
-      "sha256": "8f20290b64aba2791aae187d7da2ff56e2d5ddced5592496f9dc9fc5ccde5a24"
+      "sha256": "1f60f08cfa98d22e726cc4b180c5767c6e91b6b4f591488c97d82413c4a73ee2"
     }
   ],
   "kind": "unsafe-footprint",

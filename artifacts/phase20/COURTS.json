@@ -370,8 +370,7 @@
         "probe": "",
         "problems": [
           "stratum 6 is `complete` but seal present=True, registry passing=False",
-          "stratum 14 is `complete` but seal present=True, registry passing=False",
-          "stratum 17 is `complete` but seal present=True, registry passing=False"
+          "stratum 14 is `complete` but seal present=True, registry passing=False"
         ],
         "seal_target_level": "L9",
         "strata": {
@@ -868,63 +867,21 @@
       {
         "control": {
           "baseline_closed": false,
-          "baseline_residuals": 64002,
+          "baseline_residuals": 63960,
           "baseline_unknown": 334,
           "baseline_unknown_intersecting": 0,
           "caught_un_dispositioned": true,
           "caught_unknown_intersecting": true,
           "honest": false,
           "injected_source": "phase22-reconciliation",
-          "injected_un_dispositioned_findings": 44,
-          "injected_unknown_intersecting_findings": 44,
-          "injected_unknown_not_intersecting_findings": 43,
+          "injected_un_dispositioned_findings": 2,
+          "injected_unknown_intersecting_findings": 2,
+          "injected_unknown_not_intersecting_findings": 1,
           "specificity_holds": false
         },
         "court": "RT-CUSTODIAN-RESIDUALS",
         "findings": [
-          "residual 'apps:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'asn1:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'bn:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'cast:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'cmp:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'cms:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'crmf:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'ct:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'decoder_meth:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'decoder_pkey:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'der_writer:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'dh:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'digest:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'dsa:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'ec:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'encoder_meth:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'encoder_pkey:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'evp:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'ffc:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'hpke:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'mac:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'ml_dsa:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'ml_kem:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'modes:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'ocsp:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'packet:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'params:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'passphrase:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'pem:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'pkcs12:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'pkcs7:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'property:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'provider:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'rand:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'rsa:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'selftest:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'sm3:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'sm4:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'ssl:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'store:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'ts:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'txt_db:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)",
-          "residual 'x509:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)"
+          "residual 'ec:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)"
         ],
         "frf_declarable": false,
         "frf_exclusion": "the residual-disposition court reads the registers the earlier strata and the FRF store write and stages no artifacts/phase20/probes/ pair, so it takes no transcript to diff and carries no FRF declaration",
@@ -3475,343 +3432,7 @@
           {
             "class": "unsafe-growth",
             "disposition": null,
-            "id": "apps:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "asn1:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "bn:unsafe_sites+extern_c_fns",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "cast:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "cmp:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "cms:unsafe_sites+extern_c_fns",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "crmf:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "ct:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "decoder_meth:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "decoder_pkey:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "der_writer:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "dh:unsafe_sites+extern_c_fns",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "digest:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "dsa:unsafe_sites+extern_c_fns",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
             "id": "ec:unsafe_sites+extern_c_fns",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "encoder_meth:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "encoder_pkey:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "evp:unsafe_sites+extern_c_fns",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "ffc:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "hpke:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "mac:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "ml_dsa:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "ml_kem:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "modes:unsafe_sites+extern_c_fns",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "ocsp:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "packet:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "params:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "passphrase:unsafe_sites+extern_c_fns",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "pem:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "pkcs12:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "pkcs7:unsafe_sites+extern_c_fns",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "property:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "provider:unsafe_sites+extern_c_fns",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "rand:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "rsa:unsafe_sites+extern_c_fns",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "selftest:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "sm3:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "sm4:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "ssl:unsafe_sites+extern_c_fns",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "store:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "ts:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "txt_db:unsafe_sites",
-            "intersects_production_profile": true,
-            "source": "unsafe-footprint",
-            "state": "un_dispositioned"
-          },
-          {
-            "class": "unsafe-growth",
-            "disposition": null,
-            "id": "x509:unsafe_sites+extern_c_fns",
             "intersects_production_profile": true,
             "source": "unsafe-footprint",
             "state": "un_dispositioned"
@@ -4062,12 +3683,12 @@
             "checked": 76,
             "dispositioned": 0,
             "dispositions": {},
-            "intersecting": 43,
+            "intersecting": 1,
             "path": "artifacts/phase18/unsafe-bounds.json",
-            "residuals": 43,
+            "residuals": 1,
             "source": "unsafe-footprint",
             "state": "open",
-            "un_dispositioned": 43,
+            "un_dispositioned": 1,
             "unknown": 0,
             "unknown_intersecting": 0,
             "what": "the UNSAFE-FOOTPRINT growth check: a core module above its recorded ceiling is a residual"
@@ -4094,12 +3715,12 @@
           "bounded": 35,
           "checked": 63636,
           "dispositioned": 63959,
-          "findings": 43,
-          "intersecting": 12467,
-          "residuals": 64002,
+          "findings": 1,
+          "intersecting": 12425,
+          "residuals": 63960,
           "sources": 16,
           "sources_present": 16,
-          "un_dispositioned": 43,
+          "un_dispositioned": 1,
           "unknown": 334,
           "unknown_intersecting": 0
         },
@@ -4109,7 +3730,7 @@
         "candidate_install": "artifacts/phase2/install",
         "candidate_version": "0.0.54",
         "control": {
-          "baseline_current": 3,
+          "baseline_current": 7,
           "baseline_functional": 9,
           "baseline_holds": false,
           "baseline_witnesses": 9,
@@ -4117,18 +3738,14 @@
           "caught_nonfunctional": true,
           "caught_stale": true,
           "honest": false,
-          "injected_abi_fail_findings": 7,
-          "injected_nonfunctional_findings": 7,
-          "injected_stale_findings": 6
+          "injected_abi_fail_findings": 3,
+          "injected_nonfunctional_findings": 3,
+          "injected_stale_findings": 3
         },
         "court": "RT-SUBSTITUTION-WITNESS",
         "findings": [
-          "the downstream witness 'curl' is stale: candidate '0.0.46' != current '0.0.54'",
-          "the downstream witness 'git' is stale: candidate '0.0.46' != current '0.0.54'",
-          "the downstream witness 'haproxy' is stale: candidate '0.0.46' != current '0.0.54'",
-          "the downstream witness 'nginx' is stale: candidate '0.0.46' != current '0.0.54'",
-          "the downstream witness 'openssh' is stale: candidate '0.0.46' != current '0.0.54'",
-          "the downstream witness 'python' is stale: candidate '0.0.46' != current '0.0.54'"
+          "the ABI-substitution witness 'ABI-SUBSTITUTION' targets 'artifacts/phase2/install', not the candidate distribution the corpus links against ['artifacts/install-2ec587d7-adc238f3']",
+          "the ABI-substitution witness 'ABI-LOAD' targets 'artifacts/phase2', not the candidate distribution the corpus links against ['artifacts/install-2ec587d7-adc238f3']"
         ],
         "frf_declarable": false,
         "frf_exclusion": "the substitution-witness court reads the Phase-2 ABI courts' committed records and the Phase-17 machine-owned corpus and stages no artifacts/phase20/probes/ pair, so it takes no transcript to diff and carries no FRF declaration",
@@ -4144,9 +3761,9 @@
         "totals": {
           "abi": 3,
           "chains": 2,
-          "current": 3,
+          "current": 7,
           "downstream": 6,
-          "findings": 6,
+          "findings": 2,
           "functional": 9,
           "witnesses": 9
         },
@@ -4160,8 +3777,8 @@
             "built_against": "openssl-3.6.4-production",
             "candidate": null,
             "chain": "abi-substitution",
-            "currency": "current",
-            "current": true,
+            "currency": "stale: target 'artifacts/phase2/install' != the corpus candidate distribution ['artifacts/install-2ec587d7-adc238f3']",
+            "current": false,
             "functional": true,
             "observation": "candidate run: link-probe: 6/6 versioned symbols resolved by the dynamic linker; closure: libssl.so.3 => /work/artifacts/phase2/install/lib/libssl.so.3 (0x<load-addr>) -> libcrypto.so.3 => /work/artifacts/phase2/install/lib/libcrypto.so.3 (0x<load-addr>)",
             "run_id_or_mode": "phase2-courts.py ABI-SUBSTITUTION (recorded; re-derived, not re-run)",
@@ -4173,8 +3790,8 @@
             "built_against": "openssl-3.6.4-production",
             "candidate": null,
             "chain": "abi-substitution",
-            "currency": "current",
-            "current": true,
+            "currency": "stale: target 'artifacts/phase2' != the corpus candidate distribution ['artifacts/install-2ec587d7-adc238f3']",
+            "current": false,
             "functional": true,
             "observation": "libcrypto: load-probe /work/artifacts/phase2/libcrypto.so.3: 5896/5896 resolved at declared versions, 0 unresolved; libssl: load-probe /work/artifacts/phase2/libssl.so.3: 603/603 resolved at declared versions, 0 unresolved",
             "run_id_or_mode": "phase2-courts.py ABI-LOAD (recorded; re-derived, not re-run)",
@@ -4186,7 +3803,7 @@
             "built_against": "artifacts/phase2 (the candidate distribution shell)",
             "candidate": null,
             "chain": "abi-substitution",
-            "currency": "authority-anchored; the record carries no resolved path, and the candidate distribution the corpus links against is ['artifacts/phase2/install']",
+            "currency": "authority-anchored; the record carries no resolved path, and the candidate distribution the corpus links against is ['artifacts/install-2ec587d7-adc238f3']",
             "current": true,
             "functional": true,
             "observation": "link-probe: 6/6 versioned symbols resolved by the dynamic linker",
@@ -4197,10 +3814,10 @@
           },
           {
             "built_against": "artifacts/phase2/install (the candidate distribution shell)",
-            "candidate": "0.0.46",
+            "candidate": "0.0.54",
             "chain": "downstream-corpus",
-            "currency": "stale: candidate '0.0.46' != current '0.0.54'",
-            "current": false,
+            "currency": "current",
+            "current": true,
             "functional": true,
             "observation": "TLS 1.3 verified fetch of the authority s_server (HTTP 200) with an unrelated CA rejected [live_tls_probe.sh: OK; http_code=200; curl_negative_exit=60]",
             "run_id_or_mode": "phase17 downstream harness courts/phase17/downstream/curl/ (recorded; re-derived, not re-run)",
@@ -4209,10 +3826,10 @@
           },
           {
             "built_against": "artifacts/phase2/install (the candidate distribution shell)",
-            "candidate": "0.0.46",
+            "candidate": "0.0.54",
             "chain": "downstream-corpus",
-            "currency": "stale: candidate '0.0.46' != current '0.0.54'",
-            "current": false,
+            "currency": "current",
+            "current": true,
             "functional": true,
             "observation": "SHA-1/SHA-256 object hashing agrees with GNU coreutils; HTTPS push/clone/pull with both TLS endpoints on the candidate, unrelated CA rejected; bounded t/ subset green [hash_check.sh: PASS; HTTPS PUSH/PULL PASS; concurrent_ok=16/16]",
             "run_id_or_mode": "phase17 downstream harness courts/phase17/downstream/git/ (recorded; re-derived, not re-run)",
@@ -4221,10 +3838,10 @@
           },
           {
             "built_against": "artifacts/phase2/install (the candidate distribution shell)",
-            "candidate": "0.0.46",
+            "candidate": "0.0.54",
             "chain": "downstream-corpus",
-            "currency": "stale: candidate '0.0.46' != current '0.0.54'",
-            "current": false,
+            "currency": "current",
+            "current": true,
             "functional": true,
             "observation": "TLS 1.3 termination in front of a plain-HTTP backend for the authority s_client and the candidate curl; backend UP/L7OK; broken config rejected [A_tls13_handshake=1; B_http_code=200; B_neg_exit=60; B_broken_cfg_exit=1; C_concurrent_200s=16/16]",
             "run_id_or_mode": "phase17 downstream harness courts/phase17/downstream/haproxy/ (recorded; re-derived, not re-run)",
@@ -4233,10 +3850,10 @@
           },
           {
             "built_against": "artifacts/phase2/install (the candidate distribution shell)",
-            "candidate": "0.0.46",
+            "candidate": "0.0.54",
             "chain": "downstream-corpus",
-            "currency": "stale: candidate '0.0.46' != current '0.0.54'",
-            "current": false,
+            "currency": "current",
+            "current": true,
             "functional": true,
             "observation": "TLS 1.3 termination for the authority s_client and the candidate curl, 16/16 concurrent verified fetches, reload 2->3 workers, post-handshake NewSessionTicket + TLS 1.3 resumption [A_tls13_handshake=1; B_http_code=200; C_concurrent_200s=16/16; D_tls13_resumed=1]",
             "run_id_or_mode": "phase17 downstream harness courts/phase17/downstream/nginx/ (recorded; re-derived, not re-run)",
@@ -4245,10 +3862,10 @@
           },
           {
             "built_against": "artifacts/phase2/install (the candidate distribution shell)",
-            "candidate": "0.0.46",
+            "candidate": "0.0.54",
             "chain": "downstream-corpus",
-            "currency": "stale: candidate '0.0.46' != current '0.0.54'",
-            "current": false,
+            "currency": "current",
+            "current": true,
             "functional": true,
             "observation": "live sshd+ssh login, the forced kex/cipher/MAC/host-key matrix including RSA/ECDSA, ssh-keygen RSA/ECDSA/Ed25519 sign+verify, and the regress unit suite [probe SUMMARY: 31 pass, 0 fail; regress unit 12 pass, 1 fail; concurrent_logins=16/16]",
             "run_id_or_mode": "phase17 downstream harness courts/phase17/downstream/openssh/ (recorded; re-derived, not re-run)",
@@ -4257,10 +3874,10 @@
           },
           {
             "built_against": "artifacts/phase2/install (the candidate distribution shell)",
-            "candidate": "0.0.46",
+            "candidate": "0.0.54",
             "chain": "downstream-corpus",
-            "currency": "stale: candidate '0.0.46' != current '0.0.54'",
-            "current": false,
+            "currency": "current",
+            "current": true,
             "functional": true,
             "observation": "live TLS 1.3 with an unrelated CA rejected, plus CPython's own bounded test_ssl: 172 passed, 0 failed, 0 errors [live_tls_probe.sh: OK; test_ssl passed=172 failed=0 errors=0]",
             "run_id_or_mode": "phase17 downstream harness courts/phase17/downstream/python/ (recorded; re-derived, not re-run)",
@@ -4271,14 +3888,14 @@
       },
       {
         "control": {
-          "baseline_findings": 26,
+          "baseline_findings": 27,
           "caught_bounded_drift": true,
           "caught_claimed_court": true,
           "honest": false,
-          "injected_bounded_findings": 27,
+          "injected_bounded_findings": 28,
           "injected_bounded_row": "nc-no-fips-validation",
           "injected_claimed_court": "RT-CUSTODIAN-MATURITY",
-          "injected_claimed_findings": 26,
+          "injected_claimed_findings": 27,
           "specificity_holds": false
         },
         "court": "CUSTODIAN-BOUNDARY-REGISTER",
@@ -4297,18 +3914,19 @@
           "custodian-residuals: recorded claimed but its court RT-CUSTODIAN-RESIDUALS is fail",
           "custodian-residuals: recorded claimed but RT-CUSTODIAN-RESIDUALS does not cover ['custodian.residuals.disposition']",
           "custodian-residuals: evidence verdict = 'pass' but RT-CUSTODIAN-RESIDUALS shows 'fail'",
-          "custodian-residuals: evidence residuals = 63994 but RT-CUSTODIAN-RESIDUALS shows 64002",
-          "custodian-residuals: evidence un_dispositioned = 0 but RT-CUSTODIAN-RESIDUALS shows 43",
-          "custodian-residuals: evidence findings_count = 0 but RT-CUSTODIAN-RESIDUALS shows 43",
+          "custodian-residuals: evidence residuals = 63994 but RT-CUSTODIAN-RESIDUALS shows 63960",
+          "custodian-residuals: evidence un_dispositioned = 0 but RT-CUSTODIAN-RESIDUALS shows 1",
+          "custodian-residuals: evidence findings_count = 0 but RT-CUSTODIAN-RESIDUALS shows 1",
           "custodian-witness: recorded claimed but its court RT-SUBSTITUTION-WITNESS is fail",
           "custodian-witness: recorded claimed but RT-SUBSTITUTION-WITNESS does not cover ['custodian.witness.abi', 'custodian.witness.downstream']",
           "custodian-witness: evidence verdict = 'pass' but RT-SUBSTITUTION-WITNESS shows 'fail'",
-          "custodian-witness: evidence current = 9 but RT-SUBSTITUTION-WITNESS shows 3",
-          "custodian-witness: evidence findings_count = 0 but RT-SUBSTITUTION-WITNESS shows 6",
-          "nc-memory-safety-measured-not-established: evidence unsafe_footprint_sites = 58845 but the bounded view shows 62824",
-          "nc-memory-safety-measured-not-established: evidence unsafe_footprint_extern_c = 10869 but the bounded view shows 11013",
-          "nc-memory-safety-measured-not-established: evidence unsafe_core_sites = 52943 but the bounded view shows 56239",
-          "nc-memory-safety-measured-not-established: evidence unsafe_boundary_sites = 5902 but the bounded view shows 6585"
+          "custodian-witness: evidence current = 9 but RT-SUBSTITUTION-WITNESS shows 7",
+          "custodian-witness: evidence findings_count = 0 but RT-SUBSTITUTION-WITNESS shows 2",
+          "nc-memory-safety-measured-not-established: evidence unsafe_footprint_sites = 58845 but the bounded view shows 63401",
+          "nc-memory-safety-measured-not-established: evidence unsafe_footprint_extern_c = 10869 but the bounded view shows 11144",
+          "nc-memory-safety-measured-not-established: evidence unsafe_core_sites = 52943 but the bounded view shows 56719",
+          "nc-memory-safety-measured-not-established: evidence unsafe_boundary_sites = 5902 but the bounded view shows 6682",
+          "nc-memory-safety-measured-not-established: evidence unsafe_bounds_core_modules = 69 but the bounded view shows 70"
         ],
         "frf_declarable": false,
         "frf_exclusion": "the register re-reads the courts registry and the constitution/limitations artefacts and stages no artifacts/phase20/probes/ pair, so it takes no transcript to diff and carries no FRF declaration",
@@ -4437,7 +4055,7 @@
     {
       "name": "phase17-courts",
       "path": "artifacts/phase17/COURTS.json",
-      "sha256": "a7214d91dac1c8317f21188fa85a6e65940cd6aba88bc68dd4fac09f76f6b410"
+      "sha256": "1217387023b7527156e5ef0abffb82262b09f586fbcdc3fb065aa26ce58e7315"
     },
     {
       "name": "phase18-courts",
@@ -4447,17 +4065,17 @@
     {
       "name": "downstream-corpus",
       "path": "forensics/atlas/downstream-corpus.json",
-      "sha256": "3d0940ffcad6eda2cca8fee85005b5c8825ac623a72c2e75447305c43021b074"
+      "sha256": "0fd8c256ea79375407d022d48728b4ef29ed6ab0f5d59edff789ce3b8f014bd8"
     },
     {
       "name": "downstream-runner",
       "path": "courts/phase17/downstream/run_all.sh",
-      "sha256": "7390ac694533d45a507964702101f3451f30ad09e4dc037b9f9fc181ec8b0263"
+      "sha256": "96e8dbc330bda39da6e5ecbe09e3c60c9d0d57238203b766dfb5f14dd7f9810e"
     },
     {
       "name": "downstream-readme",
       "path": "courts/phase17/downstream/README.md",
-      "sha256": "1c042dee9d1b125b8cde83f5d825474fb7d1b55e687c0151795c33ce1183581b"
+      "sha256": "1e9f9a8ddf6d38e4b6851ffb57eecc0ee85f04177283218d57a537c76b85628e"
     },
     {
       "name": "phase2-abi-substitution",
@@ -4567,12 +4185,12 @@
     {
       "name": "unsafe-footprint",
       "path": "forensics/atlas/unsafe-footprint.json",
-      "sha256": "90772775934a28c3b00c0641e952085f34b9d09633abf2c2242ec4c0ce5667d4"
+      "sha256": "4353b56ea8d3918afcec1c83df57987aceecb5efeb38c25eb3120a03ca1b517a"
     },
     {
       "name": "unsafe-bounds",
       "path": "artifacts/phase18/unsafe-bounds.json",
-      "sha256": "e7c63098c60ad7cdfbfdc90bc51da50882fa6731a1b7591896d2059f34d43872"
+      "sha256": "d8bda4cc27febaf54a81ec971244bdc02388b13ee5988e82e3ac80c24941cc13"
     },
     {
       "name": "gen-frf-courts",
