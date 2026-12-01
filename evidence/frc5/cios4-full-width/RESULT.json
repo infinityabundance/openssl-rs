@@ -1,0 +1,89 @@
+{
+ "schema": "openssl-rs.frc5.cios4-full-width/v1",
+ "recorded": "2026-12-01",
+ "subject": {
+  "harness": "cios4_equiv_full_width",
+  "source": "src/bn/arith.rs:5860-5891",
+  "source_commit": "cfc7bed53f70af0f8553df1b35d610ce6706d9a6",
+  "source_note": "byte-identical for these spans to the FRC-5 candidate source d6b0c395; git diff --stat is empty for src/bn/arith.rs and src/runtime/constant_time.rs between d6b0c395 and cfc7bed53",
+  "extraction": "evidence/frc5/cios4-full-width/cios4_extract.rs",
+  "extraction_changes": [
+   "super::mont_mul_cios_fixed -> mont_mul_cios_fixed (call spelling)",
+   "value_barrier is the identity, the established substitution in evidence/frc/p256-harnesses/01_mont_reduce_into.rs:19-22 (core::hint::black_box is not modellable by Kani; arithmetic unchanged)",
+   "core::convert::TryFrom and core::cmp::Ordering are spelled std:: (the standalone driver has no implicit core extern)"
+  ]
+ },
+ "command": "bash docker/openssl-rs-court.sh exec sh evidence/frc5/cios4-full-width/run.sh",
+ "inner_command": "kani-driver evidence/frc5/cios4-full-width/cios4_extract.rs --harness cios4_equiv_full_width",
+ "instrument": {
+  "kani": "Kani Rust Verifier 0.68.0 (standalone)",
+  "cbmc": "6.11.0 (cbmc-6.11.0)",
+  "rustc": "1.100.0-nightly (8925ea358 2026-08-20)",
+  "toolchain": "nightly-2026-08-21-x86_64-unknown-linux-gnu",
+  "kani_home": "/opt/kani-0.68.0 (copied into the court; the court script has no bind-mount option)",
+  "cargo_kani": "ABSENT from the bundle: `cargo kani --version` -> no such command; the standalone kani-driver is the only available path"
+ },
+ "court": {
+  "image": "openssl-rs-court:1",
+  "cgroup_memory_max_bytes": 4294967296,
+  "cgroup_memory_max_gib": 4.0,
+  "rlimit_data_kib": 4194304,
+  "host_available_gib_before": 12,
+  "cap_derivation": "min(4g, available - 8g) = min(4g, 4g) = 4g; floor 2g met; host reserve ~12 GiB; one heavy command at a time",
+  "oom": 0,
+  "oom_kill": 0
+ },
+ "bound": {
+  "kani_timeout_s": 600,
+  "source_of_bound": "evidence/frc/p256-harnesses/run.sh default (KANI_TIMEOUT=600); not extended",
+  "wall_s": 85,
+  "verification_time_s": 83.828995,
+  "timed_out": false,
+  "completed_before_bound": true
+ },
+ "peak": {
+  "sampled_cgroup_current_bytes": 4283785216,
+  "sampled_cgroup_current_gib": 3.99,
+  "cgroup_memory_peak_bytes": 4294967296,
+  "cgroup_memory_peak_note": "memory.peak is cumulative and was already at the 4 GiB cap from earlier sessions; it is not reset-able on this host (read-only cgroup file)",
+  "memory_events_max_before": 82770,
+  "memory_events_max_after": 82773,
+  "memory_events_max_delta": 3,
+  "memory_events_note": "the cgroup reached memory.max three times (reclaim), but neither oom nor oom_kill fired"
+ },
+ "verdict": {
+  "kani": "VERIFICATION:- FAILED",
+  "checks_reported": 618,
+  "checks_failed": 0,
+  "unreachable": 13,
+  "error": "kani_proofs::reduce_512.unwind.0: unwinding assertion loop 0",
+  "error_location": "evidence/frc5/cios4-full-width/cios4_extract.rs:204",
+  "counterexample_to_identity": false,
+  "reason": "the harness's #[kani::unwind(256)] did not fully unwind the oracle's 256-iteration reduce_512 loop (CBMC stopped at iteration 256 and reported the unwinding assertion). This is the same callee-scope limitation recorded for Lemma 1 in evidence/performance-frontier/campaigns/PFP-53/RECEIPT.md. The summary reports 0 of 618 failed (13 unreachable), and no assertion in mont_mul_cios_fixed failed; the sole ERROR is the unwinding assertion. Without a completed oracle the post-loop assertions are not a verdict on the identity."
+ },
+ "classification": "BLOCKED_INFEASIBLE",
+ "frc_item": "FRC-1 1.17",
+ "frc_item_status_before": "NOT_RUN",
+ "frc_item_status_after": "BLOCKED_INFEASIBLE",
+ "establishes": [
+  "an executed, bounded, candidate-bound record that the committed single-query harness does not discharge the N=4 identity under Kani 0.68.0 / CBMC 6.11.0 on this venue",
+  "that the failure is the oracle loop's unwinding assertion, not a counterexample to mont_mul_cios_fixed: the summary reports 0 of 618 failed and no kernel assertion failed",
+  "that the run fits a 4 GiB cap only barely: sampled peak 4,283,785,216 B (3.99 GiB) and the cgroup hit memory.max three times without an OOM kill"
+ ],
+ "does_not_establish": [
+  "the N=4 CIOS identity: the oracle did not complete, so item 1.17 stays outstanding (BLOCKED_INFEASIBLE, not ESTABLISHED_SCOPED)",
+  "any deployed width: the FRC-5-reachable CIOS widths are 6, 9, 32, 48 and 64, and P-256 uses SOS+REDC, not CIOS",
+  "anything about the shipped DSO: a Kani pass would name the source compiled by Kani's rustc, not the 2ec587d7 or adc238f3 bytes"
+ ],
+ "flips_deployed_sites": 0,
+ "flips_deployed_sites_reason": "no FRC-5-reachable operation uses N=4; even a pass would flip 0 deployed sites",
+ "no_retry": "not retried with --default-unwind 257 or a larger cap: the run already reached 4 GiB and AGENTS.md section 24 forbids retrying at the same or a larger size after a cap event; the successor is a decomposed oracle or a proof assistant, not more bit-blasting",
+ "log": {
+  "path": "evidence/frc5/cios4-full-width/kani.log",
+  "bytes": 1228597,
+  "summary_lines": "8602-8609",
+  "unwinding_line": 5485,
+  "note": "1.23 MB; kept in the repository and cited rather than returned as tool output (AGENTS.md section 25.1)"
+ },
+ "source_changes": "none: this is an evidence instrument, not a src/ change"
+}

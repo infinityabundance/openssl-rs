@@ -1,24 +1,46 @@
 #!/usr/bin/env python3
 """Build the candidate-bound FRC-5 adjudication for the frozen `2ec587d7` DSO.
 
-Reads `evidence/frc5/CALL-SITES-2ec587d7.json` (produced by
-`run_callsites_2ec587d7.py`) and writes
-`evidence/frc5/candidate-2ec587d7.json`.
+v2 (per-site): the v1 adjudicator wrote one constant dependency string
+(`COMMON_DEPENDENCY`) into every blocked group and never read an FRC status
+(`evidence/frc/FRC-1-2-4-DECOMPOSITION.md` section 4.1). This version derives
+the dependency from each site's actual kernel (symbol, algorithm family and
+deployed widths) by reading `evidence/frc/FRC-ITEM-STATUS.json`, the
+machine-readable projection of the decomposition's item statuses.
 
-Every object site is grouped by the kernel and dispatch class that the resolver
-established, and carries the resolver's per-call-site witness plus the
-documented interface that fills the slot (ELF loader relocation, compiler
-materialisation, or the direct call encoding).  No site is discharged: FRC-1,
-FRC-2 and FRC-4 are PARTIAL at this candidate, so a target witness is not a
-discharged precondition (AGENTS.md section 7 and section 22).
+Reads:
+  evidence/frc5/CALL-SITES-2ec587d7.json          (the inventory)
+  evidence/frc5/candidate-2ec587d7.delta.json     (reconciliation)
+  evidence/frc/FRC-ITEM-STATUS.json               (per-item status)
+
+Writes:
+  evidence/frc5/candidate-2ec587d7.per-site.json  (schema /v2)
+
+The v1 `candidate-2ec587d7.json` is not overwritten: it remains the evidence
+for its own subject under its own schema. This record is its v2 successor.
+
+Every object site is grouped by the kernel and dispatch class the resolver
+established, and now also carries the per-site FRC derivation. A site whose
+kernel has no FRC-1 item is `BLOCKED_NO_FRC_COVERAGE`, which is more serious
+than `BLOCKED_TECHNICAL`. No site is discharged.
 """
 import json
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from frc_status import (  # noqa: E402
+    derive_kernel,
+    dependency_text,
+    load_named_records,
+    load_status,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 INV = ROOT / "evidence/frc5/CALL-SITES-2ec587d7.json"
 DELTA = ROOT / "evidence/frc5/candidate-2ec587d7.delta.json"
-OUT = ROOT / "evidence/frc5/candidate-2ec587d7.json"
+V1 = ROOT / "evidence/frc5/candidate-2ec587d7.json"
+OUT = ROOT / "evidence/frc5/candidate-2ec587d7.per-site.json"
 
 GROUP_KERNEL = {
     "mont_reduce_into": "P256-MONT-REDUCE",
@@ -41,19 +63,9 @@ FILLED_BY = {
                                  "application-controlled interface"),
 }
 
-COMMON_DEPENDENCY = (
-    "FRC-1 (mathematical correctness) and FRC-2 (memory correctness) are PARTIAL "
-    "at this candidate, so Pre(c) => P is not established at the site; a witness "
-    "that the call targets the kernel is not a discharge of the kernel's "
-    "precondition (AGENTS.md section 7 / section 22). FRC-6 per-kernel EXECUTED "
-    "reachability is ABSENT, so the site is on a source/dynamic-executed "
-    "operation path but is not individually witnessed as executed at this DSO."
-)
-
-GROUPS = {
+GROUP_META = {
     "P256-MONT-REDUCE": {
         "kernel": "mont_reduce_into",
-        "adjudication": "BLOCKED_TECHNICAL",
         "reachable_from": ["EVP_DigestSign* (ECDSA P-256)", "ECDH_compute_key (P-256)"],
         "reachability_witness": [
             "src/ec/ecdsa_ossl.rs:619 typed_base_mul_x",
@@ -63,11 +75,9 @@ GROUPS = {
             "evidence/safe-compatible/openssh/call-witness/sign-id_ecdsa.counts.txt (EVP_DigestSign consumer-direct)",
             "evidence/safe-compatible/openssh/call-witness/kex-ecdh-sha2-nistp256.counts.txt (ECDH_compute_key consumer-direct, rc=0)",
         ],
-        "technical_dependency": COMMON_DEPENDENCY,
     },
     "P256-WIDE-MUL": {
         "kernel": "wide_mul_x86",
-        "adjudication": "BLOCKED_TECHNICAL",
         "reachable_from": ["EVP_DigestSign* (ECDSA P-256)", "ECDH_compute_key (P-256)"],
         "reachability_witness": [
             "src/ec/p256/fixed_base.rs:128-138 fmul/fsqr -> FieldKernel::mul/sqr",
@@ -75,11 +85,9 @@ GROUPS = {
             "evidence/safe-compatible/openssh/call-witness/sign-id_ecdsa.counts.txt",
             "evidence/safe-compatible/openssh/call-witness/kex-ecdh-sha2-nistp256.counts.txt",
         ],
-        "technical_dependency": COMMON_DEPENDENCY,
     },
     "GENERIC-MONT-MUL": {
         "kernel": "mont_mul_fallible",
-        "adjudication": "BLOCKED_TECHNICAL",
         "reachable_from": [
             "DH_compute_key + BN_mod_exp_mont_consttime",
             "EVP_DigestSign* (ECDSA P-384/P-521, RSA)",
@@ -95,11 +103,9 @@ GROUPS = {
             "evidence/safe-compatible/openssh/call-witness/kex-ecdh-sha2-nistp384.counts.txt (BN_mod_exp_mont_consttime in-process)",
             "evidence/safe-compatible/openssh/call-witness/sign-id_rsa.counts.txt (BN_mod_exp_mont_consttime in-process)",
         ],
-        "technical_dependency": COMMON_DEPENDENCY,
     },
     "GENERIC-MONT-LADDER": {
         "kernel": "mont_mul_ladder_into",
-        "adjudication": "BLOCKED_TECHNICAL",
         "reachable_from": [
             "DH_compute_key + BN_mod_exp_mont_consttime",
             "EVP_DigestSign* (ECDSA P-384/P-521, RSA)",
@@ -112,11 +118,9 @@ GROUPS = {
             "evidence/safe-compatible/openssh/call-witness/kex-diffie-hellman-group14-sha256.counts.txt",
             "evidence/safe-compatible/openssh/call-witness/kex-ecdh-sha2-nistp384.counts.txt",
         ],
-        "technical_dependency": COMMON_DEPENDENCY,
     },
     "GENERIC-MODEXP-STAGED": {
         "kernel": "mod_exp_core_consttime_staged",
-        "adjudication": "BLOCKED_TECHNICAL",
         "reachable_from": [
             "DH_compute_key + BN_mod_exp_mont_consttime",
             "EVP_DigestSign* (ECDSA P-384/P-521, RSA)",
@@ -129,7 +133,6 @@ GROUPS = {
             "evidence/safe-compatible/openssh/call-witness/kex-ecdh-sha2-nistp384.counts.txt (BN_mod_exp_mont_consttime in-process)",
             "evidence/safe-compatible/openssh/call-witness/sign-id_rsa.counts.txt",
         ],
-        "technical_dependency": COMMON_DEPENDENCY,
     },
     "BN-CTX": {
         "kernel": None,
@@ -141,7 +144,6 @@ GROUPS = {
             "a BN_CTX_* function (the 26 object sites are listed in the inventory)",
             "BN_CTX_start/get/end are workspace allocators and perform no arithmetic",
         ],
-        "technical_dependency": None,
         "exclusion_note": (
             "empty-set exclusion, not a discharge: no FRC-5 site is reachable from "
             "BN_CTX_*. The separate BN_CTX poison-transition obligation is outside "
@@ -157,7 +159,6 @@ GROUPS = {
             "(de)serialisation only",
             "the resolver found no kernel-address reference in either function",
         ],
-        "technical_dependency": None,
         "exclusion_note": (
             "empty-set exclusion, not a discharge: no FRC-5 site is reachable from "
             "the signature (de)serialiser. The item-7.7 serialisation divergence is "
@@ -167,7 +168,7 @@ GROUPS = {
 }
 
 
-def witness_record(site):
+def witness_record(site, derived):
     w = site.get("witness") or {}
     kind = site["kind"]
     if kind == "rip-relative-memory-slot":
@@ -189,6 +190,7 @@ def witness_record(site):
         "call_site": site["location"],
         "caller": site["caller"],
         "callee": site["callee"],
+        "provenance": site["provenance"],
         "class": kind,
         "function_pointer_slot": slot,
         "slot_written_at": written_at,
@@ -199,21 +201,62 @@ def witness_record(site):
         "filled_by": FILLED_BY[kind],
         "disposition": site["disposition"],
         "obligation": site["obligation"],
+        "adjudication": derived["classification"],
+        "coverage": derived["coverage"],
+        "kernel_family": derived["kernel_family"],
+        "deployed_widths_limbs": derived["deployed_widths_limbs"],
+        "frc_dependency": derived,
+    }
+
+
+def source_site_record(reg, site, records):
+    derived = derive_kernel(reg, site["callee"], "source", records)
+    return {
+        "call_site": site["location"],
+        "caller": site["caller"],
+        "callee": site["callee"],
+        "provenance": "source",
+        "disposition": site["disposition"],
+        "adjudication": derived["classification"],
+        "coverage": derived["coverage"],
+        "kernel_family": derived["kernel_family"],
+        "deployed_widths_limbs": derived["deployed_widths_limbs"],
+        "frc_dependency": derived,
     }
 
 
 def main():
+    reg = load_status()
+    records = load_named_records()
     inv = json.loads(INV.read_text())
     delta = json.loads(DELTA.read_text())
 
     groups = {}
-    for name, meta in GROUPS.items():
+    for name, meta in GROUP_META.items():
+        kernel = meta.get("kernel")
         sites = [s for s in inv["sites"]
                  if s["provenance"] == "object"
                  and GROUP_KERNEL.get(s["callee"]) == name]
         record = dict(meta)
+        if meta.get("adjudication") == "EXCLUDED":
+            derived = None
+            record["coverage"] = "EXCLUDED_EMPTY_SET"
+            record["technical_dependency"] = None
+            record["frc_dependency"] = None
+            record["adjudication_basis"] = meta["exclusion_note"]
+        else:
+            derived = derive_kernel(reg, kernel, "object", records)
+            record["adjudication"] = derived["classification"]
+            record["coverage"] = derived["coverage"]
+            record["technical_dependency"] = dependency_text(derived)
+            record["frc_dependency"] = derived
+            record["adjudication_basis"] = derived["reason"]
         record["object_site_count"] = len(sites)
-        record["sites"] = [witness_record(s) for s in sites]
+        record["sites"] = [
+            witness_record(s, derived if derived is not None
+                           else derive_kernel(reg, None, "object", records))
+            for s in sites
+        ]
         groups[name] = record
 
     uncovered = [s for s in inv["sites"] if s["provenance"] == "object"
@@ -227,53 +270,132 @@ def main():
     source_excluded = [s for s in inv["sites"]
                        if s["provenance"] == "source" and s["disposition"] == "EXCLUDED"]
 
+    source_records = [source_site_record(reg, s, records) for s in source_blocked]
+    by_callee = {}
+    for rec in source_records:
+        key = rec["callee"]
+        entry = by_callee.setdefault(key, {
+            "callee": key,
+            "count": 0,
+            "adjudication": rec["adjudication"],
+            "coverage": rec["coverage"],
+            "kernel_family": rec["kernel_family"],
+            "deployed_widths_limbs": rec["deployed_widths_limbs"],
+            "frc1_items": [i["item"] for i in rec["frc_dependency"]["frc1"]],
+            "blocking": rec["frc_dependency"]["blocking"],
+        })
+        entry["count"] += 1
+    no_cov = [r for r in source_records if r["adjudication"] == "BLOCKED_NO_FRC_COVERAGE"]
+
+    old = json.loads(V1.read_text()) if V1.exists() else None
+    group_changes = []
+    if old:
+        for name, g in groups.items():
+            before = old.get("groups", {}).get(name, {}).get("adjudication")
+            after = g["adjudication"]
+            if before != after:
+                group_changes.append({
+                    "kind": "group", "name": name,
+                    "before": before, "after": after,
+                    "object_sites": g["object_site_count"],
+                })
+    source_changes = []
+    for rec in source_records:
+        # v1 had one disposition per site; every BLOCKED production source site
+        # was implicitly BLOCKED_TECHNICAL under the constant dependency.
+        before = "BLOCKED_TECHNICAL"
+        if before != rec["adjudication"]:
+            source_changes.append({
+                "kind": "source-site",
+                "call_site": rec["call_site"],
+                "caller": rec["caller"],
+                "callee": rec["callee"],
+                "before": before,
+                "after": rec["adjudication"],
+            })
+
     doc = {
-        "schema": "openssl-rs.frc5.candidate-adjudication/v1",
+        "schema": "openssl-rs.frc5.candidate-adjudication/v2",
+        "supersedes_schema": "openssl-rs.frc5.candidate-adjudication/v1",
         "artifact": inv["identity"],
         "inventory": "evidence/frc5/CALL-SITES-2ec587d7.json",
+        "frc_status_record": "evidence/frc/FRC-ITEM-STATUS.json",
         "supersedes": {
-            "record": "evidence/frc/closure-reeval/CALL-SITES-642d3e74.json",
-            "note": ("the 642d3e74 record remains the evidence for that artifact and "
-                     "is not edited; this record is the 2ec587d7-bound successor"),
+            "record": "evidence/frc5/candidate-2ec587d7.json",
+            "note": ("the v1 record remains the evidence for this artifact under "
+                     "its own schema and is not edited; this is its per-site v2 "
+                     "successor, derived from the same inventory"),
         },
         "counts": inv["counts"],
         "resolution_classes": inv["resolution_classes"],
         "indirect_calls": inv["indirect_calls"],
         "kernel_slots": inv["kernel_slots"],
         "object_sites_grouped": total_grouped,
-        "discharged_total": inv["counts"]["discharged"],
-        "discharged_note": (
-            "0 of 99. No site is discharged: FRC-1, FRC-2 and FRC-4 are PARTIAL at "
-            "this candidate, and a per-call-site target witness is not a discharged "
-            "precondition (AGENTS.md section 7 / section 22)."
+        "discharged_total": sum(
+            1 for g in groups.values() for s in g["sites"]
+            if s["adjudication"] == "DISCHARGED"
         ),
+        "discharged_note": (
+            "0 discharged. Every kernel has at least one outstanding FRC-1 item "
+            "(or no FRC-1 item at all), and FRC-6 EXECUTED is ABSENT; a per-site "
+            "target witness is not a discharged precondition (AGENTS.md section 7 "
+            "/ section 22)."),
         "groups": groups,
         "source_sites": {
             "total": inv["counts"]["source"],
             "blocked_production": len(source_blocked),
             "excluded_test_only": len(source_excluded),
+            "by_callee": by_callee,
+            "sites": source_records,
+            "no_frc_coverage": no_cov,
             "note": ("source sites are bound to src/ of d6b0c395; the 37 production "
-                     "sites are BLOCKED and the 36 test-only sites are EXCLUDED by the "
-                     "tool's positive-scope witness. Source sites are not object call "
-                     "sites: the inlined helpers have no named extent, so FRC-4 "
-                     "source-to-binary correspondence is additionally unresolved."),
+                     "sites are BLOCKED and the 36 test-only sites are EXCLUDED by "
+                     "the tool's positive-scope witness. Each production site now "
+                     "carries the derivation for the helper it targets; "
+                     "`no_frc_coverage` lists the sites whose helper has no FRC-1 "
+                     "item. Source sites are not object call sites: the inlined "
+                     "helpers have no named extent, so FRC-4 source-to-binary "
+                     "correspondence is additionally a site blocker."),
+        },
+        "migration": {
+            "from": "openssl-rs.frc5.candidate-adjudication/v1",
+            "to": "openssl-rs.frc5.candidate-adjudication/v2",
+            "group_changes": group_changes,
+            "source_site_changes": source_changes,
+            "counts": {
+                "groups_changed": len(group_changes),
+                "object_sites_changed": 0,
+                "source_sites_changed": len(source_changes),
+                "inventory_sites_changed": len(source_changes),
+                "no_frc_coverage_sites": len(no_cov),
+            },
+            "note": ("the five object kernel groups keep the BLOCKED_TECHNICAL "
+                     "category but their dependency strings are now per-kernel; "
+                     "the two source sites targeting mont_mul_cios_into move to "
+                     "BLOCKED_NO_FRC_COVERAGE. FRC-2 kernel-path is established "
+                     "and is no longer printed as a blocker."),
         },
         "diff_vs_642d3e74": delta["diff_vs_642d3e74"],
         "diff_vs_shipped": delta["diff_vs_shipped"],
         "reachability_axis": {
             "method": ("source-path citations to the executed entry points plus the "
                        "recorded dynamic call witnesses"),
-            "frc6_executed_per_kernel": "ABSENT",
+            "frc6_executed_per_kernel": reg["items"]["FRC-6"]["EXECUTED"]["status"],
             "note": ("the dynamic witness attributes executed exported calls; it does "
                      "not trace the internal kernels. Per-kernel EXECUTED reachability "
-                     "remains the FRC-6 gate."),
+                     "remains the FRC-6 gate and is not met."),
         },
     }
     OUT.write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     print("wrote", OUT.relative_to(ROOT))
     for name, g in groups.items():
-        print(f"  {name:26s} {g['adjudication']:18s} sites={g['object_site_count']}")
-    print("  discharged:", doc["discharged_total"], "/", inv["counts"]["total"])
+        print(f"  {name:26s} {g['adjudication']:25s} sites={g['object_site_count']}")
+    print(f"  source blocked={len(source_blocked)} "
+          f"no_frc_coverage={len(no_cov)}")
+    print(f"  category changes: groups={len(group_changes)} "
+          f"source_sites={len(source_changes)}")
+    for c in source_changes:
+        print(f"    {c['call_site']} {c['callee']} {c['before']} -> {c['after']}")
     return 0
 
 

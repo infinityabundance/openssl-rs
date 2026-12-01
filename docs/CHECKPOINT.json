@@ -1,17 +1,17 @@
 {
   "schema": "openssl-rs/checkpoint/v4",
-  "written": "2026-12-01T12:00:00Z",
-  "written_because": "verification subagent decomposed FRC-1/FRC-2/FRC-4 into per-item statuses (evidence/frc/FRC-1-2-4-DECOMPOSITION.md) and closed FRC-2 for the five-kernel path: 13 safe kernel/helper bodies have 0 unsafe, wide_mul_x86 is the one documented target-feature boundary, Miri 0.1.0 (75a3786afb) passes 3 kernel tests and refuses all 3 UB canaries. No FRC-5 site is DISCHARGED; FRC-1 per kernel and FRC-6 EXECUTED remain.",
-  "source_commit": "03a7bc3dc",
-  "source_commit_note": "staging; main is 57b1d008 and 70 commits behind, 0 ahead",
-  "campaign": "A — current-candidate recovery",
+  "written": "2026-12-01T18:00:00Z",
+  "written_because": "verification subagent (1) replaced the FRC-5 adjudicator constant dependency with per-site derivation from evidence/frc/FRC-ITEM-STATUS.json, (2) executed the committed cios4_equiv_full_width harness, and (3) recorded the consequence. v2 records: 5 kernel groups BLOCKED_TECHNICAL on per-kernel FRC-1 items; 2 mont_mul_cios_into source sites BLOCKED_NO_FRC_COVERAGE; 4 libssl non-kernel mechanisms BLOCKED_NO_FRC_COVERAGE; 0 DISCHARGED. cios4: VERIFICATION FAILED on reduce_512.unwind.0 (BLOCKED_INFEASIBLE), 85 s, 3.99 GiB at a 4 GiB cap, 0 sites flipped.",
+  "source_commit": "cfc7bed53",
+  "source_commit_note": "staging; FRC decomposition identity 03a7bc3dc; FRC-5 candidate source d6b0c395",
+  "campaign": "A \u2014 current-candidate recovery",
   "campaign_a_progress": {
     "unit_1_frozen_candidate": "DONE",
     "unit_2a_ctgrind": "DONE",
     "unit_2b_keyclass": "DONE",
     "unit_2c_allocation_serialization": "DONE",
     "unit_2d_relational_address": "DONE",
-    "unit_3_promotion_adjudication": "NOT_STARTED — blocked by context limit, not by any technical reason"
+    "unit_3_promotion_adjudication": "NOT_STARTED \u2014 blocked by context limit, not by any technical reason"
   },
   "completed_claims": [
     "FRC-5 inventory re-derived and candidate-bound to libcrypto 2ec587d7: 99 sites, 0 DISCHARGED, 36 EXCLUDED, 63 BLOCKED; object 26 = 13 direct + 2 register-reaching-def + 11 rip-relative-memory-slot. Object sites bound to the frozen DSO; source sites bound to frozen commit d6b0c395. Evidence: evidence/frc5/CALL-SITES-2ec587d7.json, evidence/frc5/CANDIDATE-2ec587d7-INVENTORY.md.",
@@ -20,30 +20,41 @@
     "FRC-6 candidate-bound exported-entry reachability run against the frozen 2ec587d7 DSO with imports from the exact ssh/sshd/ssh-keygen binaries: 187 OpenSSL imports, 187 NO_PATH, 0 LINKED, 0 UNRESOLVED; EXECUTED remains ABSENT. Evidence: evidence/frc6/WITNESSES-2ec587d7.json, evidence/frc6/RECEIPT-2ec587d7.md.",
     "libssl adc238f3 bound as an FRC-5/FRC-6 evidence subject for curl: FRC-5 re-derived (99 sites: 26 object + 73 source, 0 DISCHARGED, 36 EXCLUDED, 63 BLOCKED); all 26 object sites are the same code as libcrypto 2ec587d7 (same crate disambiguator Cs1uDuBDmqPpp, same size, identical normalised instruction stream for all five kernels; 0 sites only-in-either; addresses shifted by layout); FRC-6 with curl's 33 libssl imports (33 NO_PATH, 0 LINKED, 0 UNRESOLVED, EXECUTED ABSENT); 9 curl-reachable mechanism groups BLOCKED_TECHNICAL, 0 DISCHARGED. Evidence: evidence/frc5/CALL-SITES-libssl-adc238f3.json, evidence/frc5/candidate-libssl-adc238f3.json, evidence/frc5/CANDIDATE-libssl-adc238f3.md, evidence/frc6/WITNESSES-libssl-adc238f3.json.",
     "FRC-1/FRC-2/FRC-4 decomposed into per-item statuses: FRC-1 21 items (10 ESTABLISHED_SCOPED, 5 BLOCKED_INFEASIBLE, 5 NOT_RUN, 1 NOT_RUN/OPEN), FRC-2 9 items (6 ESTABLISHED_SCOPED, 3 outstanding), FRC-4 6 items (2 ESTABLISHED_SCOPED, 4 outstanding). Precision finding: the queue's named FRC-1 remaining item (CIOS) bears on only 6 of 26 object sites; mont_mul_fallible is SOS, the P-256 kernel is REDC, wide_mul_x86 is separate; and the FRC-5 adjudicator hardcodes its dependency string (evidence/frc5/adjudicate_2ec587d7.py:44-51) rather than reading FRC statuses. Evidence: evidence/frc/FRC-1-2-4-DECOMPOSITION.md.",
-    "FRC-2 kernel-path scoped closure at 03a7bc3dc: the five FRC-5 kernels and their inlined helpers have 0 unsafe tokens (15 bodies), 0 MaybeUninit/raw/transmute, checked geometry; wide_mul_x86 is the one unsafe fn (documented target-feature boundary gated by ArchProof/BMI2+ADX). Miri 0.1.0 (75a3786afb) passed 3 kernel tests (incl. squaring over wide_mul_into+mont_reduce_into, 497.27 s) and refused all 3 UB canaries. FRC-2 overall stays PARTIAL. Evidence: evidence/frc2/KERNEL-PATH-CONTRACT.md, evidence/frc2/RECEIPT-KERNEL-SCOPE.md, evidence/frc2/KERNEL-SCOPE.json."
+    "FRC-2 kernel-path scoped closure at 03a7bc3dc: the five FRC-5 kernels and their inlined helpers have 0 unsafe tokens (15 bodies), 0 MaybeUninit/raw/transmute, checked geometry; wide_mul_x86 is the one unsafe fn (documented target-feature boundary gated by ArchProof/BMI2+ADX). Miri 0.1.0 (75a3786afb) passed 3 kernel tests (incl. squaring over wide_mul_into+mont_reduce_into, 497.27 s) and refused all 3 UB canaries. FRC-2 overall stays PARTIAL. Evidence: evidence/frc2/KERNEL-PATH-CONTRACT.md, evidence/frc2/RECEIPT-KERNEL-SCOPE.md, evidence/frc2/KERNEL-SCOPE.json.",
+    "FRC-5 per-site adjudication replaced the constant dependency: evidence/frc/FRC-ITEM-STATUS.json + evidence/frc5/frc_status.py derive each site from its kernel, family and deployed widths. v2 records: 5 kernel groups BLOCKED_TECHNICAL on per-kernel FRC-1 items, FRC-2 kernel path no longer a blocker, 2 mont_mul_cios_into source sites BLOCKED_NO_FRC_COVERAGE, 4 libssl non-kernel mechanisms BLOCKED_NO_FRC_COVERAGE, 0 DISCHARGED. Evidence: evidence/frc5/candidate-2ec587d7.per-site.json, evidence/frc5/candidate-libssl-adc238f3.per-site.json, evidence/frc/FRC-1-2-4-DECOMPOSITION-PER-SITE.md.",
+    "cios4_equiv_full_width executed (600 s bound; 85 s wall) under a 4 GiB court cap: Kani 0.68.0/CBMC 6.11.0 VERIFICATION:- FAILED on kani_proofs::reduce_512.unwind.0 (unwinding assertion loop 0); the summary reports 0 of 618 failed, no counterexample; sampled peak 4,283,785,216 B (3.99 GiB), oom/oom_kill 0. Classification BLOCKED_INFEASIBLE; item 1.17 NOT_RUN -> BLOCKED_INFEASIBLE; 0 deployed sites flip (no FRC-5-reachable operation uses N=4). Evidence: evidence/frc5/cios4-full-width/RECEIPT.md, RESULT.json, kani.log."
   ],
   "active_obligation": {
     "id": "CONSUMER-SAFE-COMPATIBLE-OPENSSH-CURL",
     "written": "2026-12-01",
     "statement": "Advance OpenSSH 10.5p1 and curl 8.22.0 to candidate-bound, adjudicable SAFE_COMPATIBLE gap statements against libcrypto 2ec587d7 / libssl adc238f3. Both remain NOT MET. The FRC-5 inventory is now candidate-bound to 2ec587d7; the OpenSSH-reachable groups are adjudicated but not discharged.",
-    "verdicts": { "openssh": "NOT_MET", "curl": "NOT_MET" },
+    "verdicts": {
+      "openssh": "NOT_MET",
+      "curl": "NOT_MET"
+    },
     "witness_root": "evidence/safe-compatible/",
     "frc5": {
       "inventory": "evidence/frc5/CALL-SITES-2ec587d7.json",
       "adjudication": "evidence/frc5/candidate-2ec587d7.json",
       "prose": "evidence/frc5/CANDIDATE-2ec587d7-INVENTORY.md",
       "counts": "0 DISCHARGED / 36 EXCLUDED / 63 BLOCKED of 99",
-      "openssh_reachable_groups": "5 BLOCKED_TECHNICAL, 2 EXCLUDED (empty set), 0 DISCHARGED",
-      "frc6": "evidence/frc6/WITNESSES-2ec587d7.json (187 NO_PATH; EXECUTED ABSENT)"
+      "openssh_reachable_groups": "5 BLOCKED_TECHNICAL on per-kernel FRC-1 items, 2 EXCLUDED (empty set), 2 source sites BLOCKED_NO_FRC_COVERAGE (mont_mul_cios_into), 0 DISCHARGED",
+      "frc6": "evidence/frc6/WITNESSES-2ec587d7.json (187 NO_PATH; EXECUTED ABSENT)",
+      "adjudication_per_site": "evidence/frc5/candidate-2ec587d7.per-site.json",
+      "per_site_status_record": "evidence/frc/FRC-ITEM-STATUS.json",
+      "frc2_kernel_path": "ESTABLISHED_SCOPED (2.4-2.6); no longer a site blocker",
+      "frc1_cios4": "item 1.17 BLOCKED_INFEASIBLE (harness executed; reduce_512 unwinding assertion; no mathematical verdict)"
     },
     "frc5_libssl": {
       "inventory": "evidence/frc5/CALL-SITES-libssl-adc238f3.json",
       "adjudication": "evidence/frc5/candidate-libssl-adc238f3.json",
       "prose": "evidence/frc5/CANDIDATE-libssl-adc238f3.md",
       "counts": "0 DISCHARGED / 36 EXCLUDED / 63 BLOCKED of 99",
-      "curl_reachable_groups": "9 BLOCKED_TECHNICAL (TLS-HANDSHAKE, TLS-RECORD, CERT-CHAIN-VERIFY, X509-PARSE, and the 5 kernel groups), 0 DISCHARGED",
+      "curl_reachable_groups": "5 kernel groups BLOCKED_TECHNICAL; 4 non-kernel mechanisms BLOCKED_NO_FRC_COVERAGE (TLS-HANDSHAKE, TLS-RECORD, CERT-CHAIN-VERIFY, X509-PARSE); 2 source sites BLOCKED_NO_FRC_COVERAGE (mont_mul_cios_into); 0 DISCHARGED",
       "frc6": "evidence/frc6/WITNESSES-libssl-adc238f3.json (33 NO_PATH; EXECUTED ABSENT)",
-      "reconciliation": "26/26 object sites are the same code as libcrypto 2ec587d7 (same crate disambiguator Cs1uDuBDmqPpp, same size, identical normalised instruction stream); 0 sites only-in-either; addresses shifted by layout"
+      "reconciliation": "26/26 object sites are the same code as libcrypto 2ec587d7 (same crate disambiguator Cs1uDuBDmqPpp, same size, identical normalised instruction stream); 0 sites only-in-either; addresses shifted by layout",
+      "adjudication_per_site": "evidence/frc5/candidate-libssl-adc238f3.per-site.json",
+      "per_site_status_record": "evidence/frc/FRC-ITEM-STATUS.json"
     },
     "candidate_bound": true,
     "hidden_obligations": 0,
@@ -55,9 +66,10 @@
     "frc1": {
       "items": 21,
       "established_scoped": 11,
-      "blocked_infeasible": 5,
-      "not_run": 5,
-      "statement": "the reduction and inverse pieces are machine-checked at production width or symbolically at all widths, but the value congruence and range of a whole multiply is model-checked only at B=2^8,L=2, and no deployed-width theorem exists for any of the five kernels"
+      "blocked_infeasible": 6,
+      "not_run": 4,
+      "statement": "the reduction and inverse pieces are machine-checked at production width or symbolically at all widths, but the value congruence and range of a whole multiply is model-checked only at B=2^8,L=2, and no deployed-width theorem exists for any of the five kernels",
+      "per_site_note": "item 1.17 moved NOT_RUN -> BLOCKED_INFEASIBLE when cios4_equiv_full_width was executed; the 03a7bc3dc document keeps its own identity"
     },
     "frc2": {
       "items": 9,
@@ -85,22 +97,97 @@
       "cios4_equiv_full_width is committed and unrun, and its N=4 width is not used by any FRC-5 reachable operation",
       "FRC-4 extents are stale for 44ed26db but live for 2ec587d7",
       "Miri version drift: frc2/RECEIPT.md cites c82ce15637; this unit ran 75a3786afb"
-    ]
+    ],
+    "per_site_document": "evidence/frc/FRC-1-2-4-DECOMPOSITION-PER-SITE.md",
+    "per_site_record": "evidence/frc/FRC-ITEM-STATUS.json",
+    "record_disagreements_status": {
+      "hardcoded_dependency": "RESOLVED_BY evidence/frc5/frc_status.py and the candidate-*.per-site.json v2 records; the v1 records remain historical",
+      "cios4_unrun": "RESOLVED_BY execution: BLOCKED_INFEASIBLE (reduce_512.unwind.0), evidence/frc5/cios4-full-width/RECEIPT.md",
+      "frc1_queue_names_cios_only": "OPEN (retained)",
+      "cios4_width_undeployed": "CONFIRMED: 0 deployed sites would flip even on a pass",
+      "frc4_extents_scope": "OPEN (retained)",
+      "miri_version_drift": "OPEN (retained)"
+    }
   },
   "evidence_applicability": [
-    { "subject": "libcrypto 2ec587d7 DSO", "consumer": "openssh", "applicable": true, "note": "the executed crypto provider; RUNPATH /work/artifacts/install-2ec587d7-adc238f3/lib" },
-    { "subject": "libcrypto 2ec587d7 DSO", "consumer": "curl", "applicable": "partial", "note": "executed for X509/BIO/ERR/CA-load/utilities; handshake and chain verification run libssl's embedded copy, not this DSO" },
-    { "subject": "libssl adc238f3", "consumer": "curl", "applicable": true, "note": "frozen pair member; its embedded crypto copy executes the handshake/verification primitives" },
-    { "subject": "FRC-5 99-site inventory (2ec587d7-bound)", "consumer": "openssh", "applicable": true, "note": "P-256/DH/modexp kernel paths executed; 5 reachable groups BLOCKED_TECHNICAL, 2 EXCLUDED (empty set); 0/99 discharged" },
-    { "subject": "FRC-5 99-site inventory (2ec587d7-bound)", "consumer": "curl", "applicable": false, "note": "the inventory is a libcrypto DSO; it does not describe libssl's embedded copy. A libssl `adc238f3`-bound inventory now exists (next-but-two entry)" },
-    { "subject": "nonce-inverse caller-kinv residual", "consumer": "both", "applicable": false, "note": "neither imports ECDSA_do_sign*/ECDSA_sign*; witness-backed exclusion" },
-    { "subject": "BN_CTX poison model", "consumer": "openssh", "applicable": true, "note": "BN_CTX executed in-process; poison transition NOT_RUN (no allocation-failure injection)" },
-    { "subject": "BN_CTX poison model", "consumer": "curl", "applicable": false, "note": "curl imports no BN_CTX_*" },
-    { "subject": "signature-serialization divergence item 7.7", "consumer": "openssh", "applicable": true, "note": "d2i/i2d_ECDSA_SIG executed; FIXED deliberate; valid signatures identical" },
-    { "subject": "signature-serialization divergence item 7.7", "consumer": "curl", "applicable": false, "note": "no ECDSA signature encoder imported or bound" },
-    { "subject": "libssl adc238f3 embedded crypto copy", "consumer": "all consumers", "applicable": true, "note": "error queue / err-ring allocator / OPENSSL_init_crypto-at-SSL_CTX_new / ssl_conf are bridged to libcrypto and measured identical; the general allocator table, DRBG, provider/lib-ctx registry and init stopped flag are duplicated. Measured: CRYPTO_set_mem_functions does not reach libssl allocations (ctx_new 48 vs 332, ssl_new 0 vs 16) and 36/36 X509 frees cross allocators (vs 0); init_ssl after OPENSSL_cleanup returns 1 vs 0 and SSL_CTX_new succeeds vs NULL. See evidence/safe-compatible/LIBSSL-EMBEDDED-COPY.md." },
-    { "subject": "FRC-5 99-site inventory (libssl adc238f3-bound)", "consumer": "curl", "applicable": true, "note": "26 object + 73 source sites, 0 discharged, 36 EXCLUDED, 63 BLOCKED; all 26 object sites are the same code as libcrypto 2ec587d7 (5 kernels instruction-identical); 9 curl-reachable groups BLOCKED_TECHNICAL, 0 DISCHARGED; see evidence/frc5/CANDIDATE-libssl-adc238f3.md" },
-    { "subject": "FRC-6 libssl adc238f3 witnesses (33 curl imports)", "consumer": "curl", "applicable": true, "note": "33 curl->libssl imports, all NO_PATH in a direct-call graph, 0 LINKED, 0 UNRESOLVED; EXECUTED ABSENT; see evidence/frc6/WITNESSES-libssl-adc238f3.json" }
+    {
+      "subject": "libcrypto 2ec587d7 DSO",
+      "consumer": "openssh",
+      "applicable": true,
+      "note": "the executed crypto provider; RUNPATH /work/artifacts/install-2ec587d7-adc238f3/lib"
+    },
+    {
+      "subject": "libcrypto 2ec587d7 DSO",
+      "consumer": "curl",
+      "applicable": "partial",
+      "note": "executed for X509/BIO/ERR/CA-load/utilities; handshake and chain verification run libssl's embedded copy, not this DSO"
+    },
+    {
+      "subject": "libssl adc238f3",
+      "consumer": "curl",
+      "applicable": true,
+      "note": "frozen pair member; its embedded crypto copy executes the handshake/verification primitives"
+    },
+    {
+      "subject": "FRC-5 99-site inventory (2ec587d7-bound)",
+      "consumer": "openssh",
+      "applicable": true,
+      "note": "P-256/DH/modexp kernel paths executed; 5 reachable groups BLOCKED_TECHNICAL, 2 EXCLUDED (empty set); 0/99 discharged"
+    },
+    {
+      "subject": "FRC-5 99-site inventory (2ec587d7-bound)",
+      "consumer": "curl",
+      "applicable": false,
+      "note": "the inventory is a libcrypto DSO; it does not describe libssl's embedded copy. A libssl `adc238f3`-bound inventory now exists (next-but-two entry)"
+    },
+    {
+      "subject": "nonce-inverse caller-kinv residual",
+      "consumer": "both",
+      "applicable": false,
+      "note": "neither imports ECDSA_do_sign*/ECDSA_sign*; witness-backed exclusion"
+    },
+    {
+      "subject": "BN_CTX poison model",
+      "consumer": "openssh",
+      "applicable": true,
+      "note": "BN_CTX executed in-process; poison transition NOT_RUN (no allocation-failure injection)"
+    },
+    {
+      "subject": "BN_CTX poison model",
+      "consumer": "curl",
+      "applicable": false,
+      "note": "curl imports no BN_CTX_*"
+    },
+    {
+      "subject": "signature-serialization divergence item 7.7",
+      "consumer": "openssh",
+      "applicable": true,
+      "note": "d2i/i2d_ECDSA_SIG executed; FIXED deliberate; valid signatures identical"
+    },
+    {
+      "subject": "signature-serialization divergence item 7.7",
+      "consumer": "curl",
+      "applicable": false,
+      "note": "no ECDSA signature encoder imported or bound"
+    },
+    {
+      "subject": "libssl adc238f3 embedded crypto copy",
+      "consumer": "all consumers",
+      "applicable": true,
+      "note": "error queue / err-ring allocator / OPENSSL_init_crypto-at-SSL_CTX_new / ssl_conf are bridged to libcrypto and measured identical; the general allocator table, DRBG, provider/lib-ctx registry and init stopped flag are duplicated. Measured: CRYPTO_set_mem_functions does not reach libssl allocations (ctx_new 48 vs 332, ssl_new 0 vs 16) and 36/36 X509 frees cross allocators (vs 0); init_ssl after OPENSSL_cleanup returns 1 vs 0 and SSL_CTX_new succeeds vs NULL. See evidence/safe-compatible/LIBSSL-EMBEDDED-COPY.md."
+    },
+    {
+      "subject": "FRC-5 99-site inventory (libssl adc238f3-bound)",
+      "consumer": "curl",
+      "applicable": true,
+      "note": "26 object + 73 source sites, 0 discharged, 36 EXCLUDED, 63 BLOCKED; all 26 object sites are the same code as libcrypto 2ec587d7 (5 kernels instruction-identical); 9 curl-reachable groups BLOCKED_TECHNICAL, 0 DISCHARGED; see evidence/frc5/CANDIDATE-libssl-adc238f3.md"
+    },
+    {
+      "subject": "FRC-6 libssl adc238f3 witnesses (33 curl imports)",
+      "consumer": "curl",
+      "applicable": true,
+      "note": "33 curl->libssl imports, all NO_PATH in a direct-call graph, 0 LINKED, 0 UNRESOLVED; EXECUTED ABSENT; see evidence/frc6/WITNESSES-libssl-adc238f3.json"
+    }
   ],
   "candidate_digest": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
   "candidate": {
@@ -140,16 +227,16 @@
     }
   },
   "blocked_claims": [
-    "promotion adjudication: NOT_STARTED. Five decisions must be separated — FRC evidence artifact, tracked installation libraries, protected-branch integration, release publication, SAFE_COMPATIBLE graduation.",
+    "promotion adjudication: NOT_STARTED. Five decisions must be separated \u2014 FRC evidence artifact, tracked installation libraries, protected-branch integration, release publication, SAFE_COMPATIBLE graduation.",
     "nonce-inverse residual: PROHIBITED_OPEN, cannot be moved by experiment; needs Design A, a fixed-width API, or a refused caller obligation.",
     "L2d/L3 at production width; L6c Fermat needs a primality proof.",
-    "FRC-5: candidate-bound at 2ec587d7 (99 sites) but 0 of 99 discharged; 5 OpenSSH-reachable groups BLOCKED_TECHNICAL on FRC-1/FRC-2/FRC-4 PARTIAL; FRC-6 candidate-bound direct-call run is 187 NO_PATH with EXECUTED ABSENT; 37 source-side production sites remain BLOCKED.",
+    "FRC-5: candidate-bound at 2ec587d7 and libssl adc238f3 (99 sites each) but 0 of 99 discharged; 5 kernel groups BLOCKED_TECHNICAL on per-kernel FRC-1 items; 2 mont_mul_cios_into source sites BLOCKED_NO_FRC_COVERAGE; 4 curl non-kernel mechanisms BLOCKED_NO_FRC_COVERAGE; FRC-6 EXECUTED ABSENT; 37 source-side production sites remain BLOCKED, 2 of them with no FRC-1 item at all.",
     "FRC-10 semantic links L2/L5/L6/L11.",
     "silicon cache behaviour; native placement; load attribution G5.",
     "non-P-256 variable-length BIGNUM arithmetic; external-host reproduction; consumer graduation.",
-    "SAFE_COMPATIBLE OpenSSH: NOT MET — FRC-5 0/99 applicable sites, FRC-6 closure NOT_RUN at 2ec587d7, differential/crypto assurance NOT_RUN; see evidence/safe-compatible/GAP-openssh.md.",
-    "SAFE_COMPATIBLE curl: NOT MET (narrowed 2026-12-01) — libssl adc238f3 is now an evidence subject: FRC-5 bound to it (99 sites, 0 discharged; all 26 object sites instruction-identical to the 2ec587d7 kernels) and FRC-6 with curl's 33 libssl imports (all NO_PATH, EXECUTED ABSENT). The five kernels are the same code in both DSOs, but the non-kernel crypto the GET runs (AES-256-GCM/GHASH, HKDF-SHA384, ECDHE, RSA-2048 verify, ASN.1/X.509 parse) has no FRC-5 inventory and no safety evidence bound to adc238f3, and FRC-1/2/4 remain PARTIAL. See evidence/frc5/CANDIDATE-libssl-adc238f3.md and evidence/safe-compatible/GAP-curl.md.",
-    "STOP (memory-safety / instrument): LIBSSL-EMBEDDED-COPY — the distribution shell whole-archives the crate into both DSOs, so libssl carries a private crypto copy. Measured consumer-visible through the public C API: a CRYPTO_set_mem_functions hook does not see libssl's allocations (ctx_new 48 vs authority 332, ssl_new 0 vs 16) and an X509 parsed inside libssl is freed through libcrypto's hooked table (36/36 foreign frees vs 0) — benign with a malloc-wrapping hook, UB with jemalloc/pool/CRYPTO_dbg, and blind to the project's allocation-failure shim; also OPENSSL_init_ssl returns 1 and SSL_CTX_new succeeds after OPENSSL_cleanup, where the authority returns 0/NULL. Stock curl does not call the setter or re-init, so curl's functional path is unchanged and error text is identical; the defect is latent for curl, consumer-visible for the public API. Evidence: evidence/safe-compatible/LIBSSL-EMBEDDED-COPY.md, tools/libssl-copy-probe-output.txt.",
+    "SAFE_COMPATIBLE OpenSSH: NOT MET \u2014 FRC-5 0/99 applicable sites, FRC-6 closure NOT_RUN at 2ec587d7, differential/crypto assurance NOT_RUN; see evidence/safe-compatible/GAP-openssh.md.",
+    "SAFE_COMPATIBLE curl: NOT MET (narrowed 2026-12-01) \u2014 libssl adc238f3 is now an evidence subject: FRC-5 bound to it (99 sites, 0 discharged; all 26 object sites instruction-identical to the 2ec587d7 kernels) and FRC-6 with curl's 33 libssl imports (all NO_PATH, EXECUTED ABSENT). The five kernels are the same code in both DSOs, but the non-kernel crypto the GET runs (AES-256-GCM/GHASH, HKDF-SHA384, ECDHE, RSA-2048 verify, ASN.1/X.509 parse) has no FRC-5 inventory and no safety evidence bound to adc238f3, and FRC-1/2/4 remain PARTIAL. See evidence/frc5/CANDIDATE-libssl-adc238f3.md and evidence/safe-compatible/GAP-curl.md.",
+    "STOP (memory-safety / instrument): LIBSSL-EMBEDDED-COPY \u2014 the distribution shell whole-archives the crate into both DSOs, so libssl carries a private crypto copy. Measured consumer-visible through the public C API: a CRYPTO_set_mem_functions hook does not see libssl's allocations (ctx_new 48 vs authority 332, ssl_new 0 vs 16) and an X509 parsed inside libssl is freed through libcrypto's hooked table (36/36 foreign frees vs 0) \u2014 benign with a malloc-wrapping hook, UB with jemalloc/pool/CRYPTO_dbg, and blind to the project's allocation-failure shim; also OPENSSL_init_ssl returns 1 and SSL_CTX_new succeeds after OPENSSL_cleanup, where the authority returns 0/NULL. Stock curl does not call the setter or re-init, so curl's functional path is unchanged and error text is identical; the defect is latent for curl, consumer-visible for the public API. Evidence: evidence/safe-compatible/LIBSSL-EMBEDDED-COPY.md, tools/libssl-copy-probe-output.txt.",
     "incidental (separate from the embedded copy, measured): SSL_CTX_set_cipher_list returns 0 without raising on a non-matching list (ssl_lib.rs:11287), where the authority raises 0xa0000b9 'no cipher match'; consumer-visible via curl --ciphers. Track and fix separately; do not fold into the libssl-copy verdict."
   ],
   "reproducibility_finding": "A fresh clone is NOT a complete source tree: twelve gitignored forensics/authorities files are declared inputs and do not come with a clone, so the manifest is complete but a clone alone reproduces artifacts with a different input root (911 vs 923). Materialising the declared inputs gives an identical run. Recorded in REPRODUCTION-2ec587d7-NOTE.md.",
@@ -161,7 +248,13 @@
   },
   "release_gate_0_0_54": {
     "status": "BLOCKED on item 11 (branch audit) and three other genuinely-required items; four are external or governance",
-    "met": ["1 candidate identity", "2b triage", "3 interop receipts", "6 docs consistency", "10 transparency"],
+    "met": [
+      "1 candidate identity",
+      "2b triage",
+      "3 interop receipts",
+      "6 docs consistency",
+      "10 transparency"
+    ],
     "genuinely_required_not_met": [
       "5 external package not supplied",
       "11 branch audit"
@@ -225,22 +318,22 @@
     "memory_cap": "cap = min(4g, available-8g), floor 2g; heavy commands in the court only"
   },
   "next_task": {
-    "title": "Run the committed cios4_equiv_full_width Kani harness and record its verdict or bounded failure",
-    "note": "FRC-2 kernel-path is closed, so every one of the 26 object sites now has FRC-1 as its only kernel-specific blocker plus FRC-6 EXECUTED. The smallest outstanding FRC-1 item is a committed, never-executed production-width harness (src/bn/arith.rs:5860). It covers only the N=4 CIOS instantiation, which no FRC-5-reachable operation uses (the deployed widths are 6, 9, 32, 48 and 64), so it flips 0 deployed sites; but it is the cheapest decisive test of whether single-query full-width CIOS is tractable, and a pass would be a real theorem at a production width. PFP-53 predicts the 256-iteration symbolic oracle division is intractable as one query; a bounded failure is evidence, not noise. If it does not close, the same decomposition must be applied to SOS (item 1.16), not to more bit-blasting.",
+    "title": "FRC-1 SOS (item 1.16) \u2014 decompose the SOS multiply proof, or decompose the cios4 oracle so 1.17 can be re-run",
+    "note": "The per-site adjudication is in place and cios4_equiv_full_width was executed: it failed on the oracle's reduce_512 unwinding assertion (BLOCKED_INFEASIBLE), produced no mathematical verdict, and would flip 0 deployed sites even on a pass. Do not run more single-query bit-blasting at 4 GiB. The largest remaining kernel-specific blocker is the P-256 REDC remainder (1.11-1.15, 13 sites), recorded infeasible at production width; the only FRC-1 item covering a kernel with no width-specific theorem is SOS (1.16, 5 object + 3 source sites). Apply the decomposition to SOS, or decompose the cios4 oracle into lemmas, within the same memory gate.",
     "inputs": [
-      "src/bn/arith.rs (cfg(kani) mod kani_proofs, cios4_equiv_full_width at line 5860)",
-      "forensics/frc/TOOLS.json",
-      "evidence/performance-frontier/campaigns/PFP-53/RECEIPT.md",
-      "evidence/frc1/RECEIPT.md",
-      "evidence/frc/FRC-1-2-4-DECOMPOSITION.md"
+      "evidence/frc/FRC-1-2-4-DECOMPOSITION-PER-SITE.md",
+      "evidence/frc/FRC-ITEM-STATUS.json",
+      "evidence/frc5/cios4-full-width/RECEIPT.md",
+      "evidence/frc/REDC-DECOMPOSITION.md",
+      "src/bn/arith.rs (mont_mul_sos_into, redc_into, mont_mul_cios_into)"
     ],
     "acceptance_criteria": [
-      "the harness is run in the court under the named cap with a bounded timeout; verdict, wall time, observed peak, tool identity and exact command are recorded",
-      "a pass is recorded as ESTABLISHED_SCOPED at N=4 with an explicit statement that it flips 0 deployed sites; a timeout/no-verdict is recorded as BLOCKED_INFEASIBLE with the elapsed bound",
-      "no FRC-1 item is marked ESTABLISHED without scope, and nothing is claimed about the shipped DSO"
+      "one bounded harness or decomposition, run under the named cap with a bounded timeout; verdict, wall time, observed peak, tool identity and exact command recorded",
+      "a pass is ESTABLISHED_SCOPED with the scope named; a timeout/no-verdict is BLOCKED_INFEASIBLE with the bound; no production-width claim from a model",
+      "the two mont_mul_cios_into sites are either given an FRC-1 item (and a status) or remain explicitly BLOCKED_NO_FRC_COVERAGE; no generic class absorbs them"
     ],
     "read_only": false,
-    "context_budget": "one dispatch; read the harness and the PFP-53 receipt; do not dump the Kani log",
+    "context_budget": "one dispatch; read the per-site records and the cios4 receipt; do not dump kani.log",
     "memory_cap": "cap = min(4g, available-8g), floor 2g; heavy command in the court only; one at a time"
   },
   "then": [
@@ -250,5 +343,60 @@
     "Campaign C: production-width REDC accounting, primality certificate, one vertical refinement result, candidate-bound FRC-5, FRC-6 reachability",
     "Campaign D: OpenSSH and curl recovery, L7 court, execution witnesses, consumer-relevant closure, protected integration",
     "Campaign E: compact reproduction entry point, external host, licensed standards, remaining instrument-absent classes"
-  ]
+  ],
+  "frc5_per_site": {
+    "adjudicator": "evidence/frc5/frc_status.py",
+    "status_record": "evidence/frc/FRC-ITEM-STATUS.json",
+    "document": "evidence/frc/FRC-1-2-4-DECOMPOSITION-PER-SITE.md",
+    "subjects": {
+      "libcrypto-2ec587d7": {
+        "record": "evidence/frc5/candidate-2ec587d7.per-site.json",
+        "schema": "openssl-rs.frc5.candidate-adjudication/v2",
+        "groups": "5 BLOCKED_TECHNICAL + 2 EXCLUDED (empty set)",
+        "source_sites": "35 BLOCKED_TECHNICAL + 2 BLOCKED_NO_FRC_COVERAGE of 37 production; 36 test-only EXCLUDED",
+        "discharged": "0 of 99"
+      },
+      "libssl-adc238f3": {
+        "record": "evidence/frc5/candidate-libssl-adc238f3.per-site.json",
+        "schema": "openssl-rs.frc5.libssl-adjudication/v2",
+        "groups": "5 kernel groups BLOCKED_TECHNICAL + 4 non-kernel mechanisms BLOCKED_NO_FRC_COVERAGE",
+        "source_sites": "35 BLOCKED_TECHNICAL + 2 BLOCKED_NO_FRC_COVERAGE of 37 production; 36 test-only EXCLUDED",
+        "discharged": "0 of 99"
+      }
+    },
+    "no_frc_coverage": {
+      "inventory_source_sites": [
+        {
+          "callee": "mont_mul_cios_into",
+          "call_site": "src/bn/arith.rs:2162",
+          "caller": "mont_mul_cios_dispatch"
+        },
+        {
+          "callee": "mont_mul_cios_into",
+          "call_site": "src/bn/arith.rs:2287",
+          "caller": "mont_mul_fallible_with"
+        }
+      ],
+      "curl_mechanism_groups": [
+        "TLS-HANDSHAKE",
+        "TLS-RECORD",
+        "CERT-CHAIN-VERIFY",
+        "X509-PARSE"
+      ],
+      "note": "no FRC-1 item names mont_mul_cios_into (1.17 is fixed::<4,6>; 1.18 is dispatch at fixed widths); the queue wildcard is a TODO, not an item. The 4 curl groups execute the embedded static crypto copy, not an FRC-5 kernel."
+    },
+    "cios4_full_width": {
+      "result": "BLOCKED_INFEASIBLE",
+      "item": "FRC-1 1.17",
+      "verdict": "VERIFICATION:- FAILED (reduce_512.unwind.0; no mathematical verdict)",
+      "bound_s": 600,
+      "wall_s": 85,
+      "peak_bytes": 4283785216,
+      "cap_bytes": 4294967296,
+      "flips_deployed_sites": 0,
+      "receipt": "evidence/frc5/cios4-full-width/RECEIPT.md",
+      "record": "evidence/frc5/cios4-full-width/RESULT.json"
+    },
+    "note": "v2 schema is explicit; v1 records are not overwritten. Category moves: 2 inventory source sites and 4 libssl mechanism groups; 0 object sites; 0 discharged."
+  }
 }
