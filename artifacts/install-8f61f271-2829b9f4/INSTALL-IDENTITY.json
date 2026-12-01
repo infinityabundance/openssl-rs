@@ -1,0 +1,134 @@
+{
+ "schema": "openssl-rs.install-prefix/v1",
+ "prefix": {
+  "repo_path": "artifacts/install-8f61f271-2829b9f4",
+  "court_path": "/work/artifacts/install-8f61f271-2829b9f4"
+ },
+ "frozen_pair": {
+  "source_commit": "f9c722d39aa20f97005835249cc83b04e051765e",
+  "source_tree": "7e5cc48f9cf8fe65c5a4b83fd648341a5eed61cf",
+  "libcrypto": {
+   "path": "artifacts/install-8f61f271-2829b9f4/lib/libcrypto.so.3",
+   "sha256": "8f61f271f14845b717dbff83a938e1d06c092022c7f139546e7e4425c881a89f",
+   "short": "8f61f271",
+   "size": 12642768,
+   "build_id": "bf7e87b45867af30ce151515e88cd6b005005892",
+   "soname": "libcrypto.so.3",
+   "form": "stripped deployment DSO",
+   "source_artifact": "court/freeze-f9c7/build-a/candidate/libcrypto.so.3.stripped"
+  },
+  "libssl": {
+   "path": "artifacts/install-8f61f271-2829b9f4/lib/libssl.so.3",
+   "sha256": "2829b9f4a3104cf0dd8821a97bb58c4953863878ccaeb8b697c9d17fc5da3ad1",
+   "short": "2829b9f4",
+   "size": 12351744,
+   "build_id": "96492a805fad986f417c548655706d3d485b2504",
+   "soname": "libssl.so.3",
+   "form": "stripped deployment DSO",
+   "source_artifact": "court/freeze-f9c7/build-a/candidate/libssl.so.3.stripped",
+   "needed": [
+    "libcrypto.so.3",
+    "libgcc_s.so.1",
+    "libc.so.6",
+    "ld-linux-x86-64.so.2"
+   ]
+  }
+ },
+ "header_set": {
+  "source": "artifacts/phase2/install/include (tracked, OpenSSL 3.6.4)",
+  "openssl_version_str": "3.6.4",
+  "openssl_version_text": "OpenSSL 3.6.4 25 Aug 2026",
+  "file_count": 143
+ },
+ "pkgconfig": {
+  "files": [
+   "lib/pkgconfig/libcrypto.pc",
+   "lib/pkgconfig/libssl.pc",
+   "lib/pkgconfig/openssl.pc"
+  ],
+  "prefix_line": "prefix=/work/artifacts/install-8f61f271-2829b9f4",
+  "modules": [
+   "libcrypto",
+   "libssl",
+   "openssl"
+  ],
+  "modversion": "3.6.4"
+ },
+ "symlinks": {
+  "lib/libcrypto.so": "libcrypto.so.3",
+  "lib/libssl.so": "libssl.so.3"
+ },
+ "consumer_link": {
+  "compile": "cc -I<prefix>/include app.c -L<prefix>/lib -lssl -lcrypto",
+  "runtime": "rpath <prefix>/lib, or LD_LIBRARY_PATH=<prefix>/lib",
+  "pkg_config": "PKG_CONFIG_PATH=<prefix>/lib/pkgconfig pkg-config --cflags --libs openssl",
+  "link_against": "libssl.so.3 (NEEDED libcrypto.so.3, resolved from the same prefix) for TLS; libcrypto.so.3 alone for libcrypto-only consumers",
+  "court_example": "CANDIDATE=/work/artifacts/install-8f61f271-2829b9f4"
+ },
+ "exports": {
+  "libcrypto": {
+   "global_defined": 5906,
+   "func_defined": 5896,
+   "authority_global_defined": 5906,
+   "authority_func_defined": 5896
+  },
+  "libssl": {
+   "global_defined": 608,
+   "func_defined": 603,
+   "authority_global_defined": 608,
+   "authority_func_defined": 603
+  },
+  "method": "readelf --dyn-syms --wide; GLOBAL, defined; func_defined counts STT_FUNC"
+ },
+ "not_overwritten": {
+  "path": "artifacts/phase2/install",
+  "libcrypto_sha256": "6188dbdcdcb6d6883a258d53347a9615ca37954d15e808f00cdc5a11269dad52"
+ },
+ "manifest": {
+  "method": "sha256 over NUL-delimited '<relpath>\\0<sha256>\\n' lines, sorted, over regular files (content) and symlinks (target string), excluding INSTALL-IDENTITY.json; identical to forensics/tools/build_identity.py:_root",
+  "entry_count": 151,
+  "root": "be62bc5d9c3579cdad335c5161e1a47ee00596b73272075445345966059c03cb"
+ },
+ "build": {
+  "receipt": "evidence/candidate/CANDIDATE-8f61f271.json",
+  "machine_record": "evidence/candidate/CANDIDATE-8f61f271.json",
+  "input_families": [
+   [
+    "source",
+    923
+   ],
+   [
+    "cargo-index",
+    31
+   ],
+   [
+    "packaging",
+    17
+   ]
+  ],
+  "manifest_root": "7a1475234834c16ac3c6d4147006d2843a6af6b9962bc02022c82dfdb1acde2e",
+  "toolchain": {
+   "rustc": "1.98.1 (48a229cea 2026-09-01)",
+   "cargo": "1.98.1 (797e8a9bc 2026-08-05)",
+   "cc": "cc (Debian 12.2.0-14+deb12u1) 12.2.0",
+   "ld": "GNU ld (GNU Binutils for Debian) 2.40"
+  },
+  "reproduction": {
+   "libcrypto": "IDENTICAL (10 checks, 0 mismatches)",
+   "libssl": "IDENTICAL (5 checks, 0 mismatches)",
+   "pair": "IDENTICAL"
+  },
+  "resource_evidence": {
+   "cap_bytes": 4294967296,
+   "observed_peak_build_a_sampled_bytes": 3437854720,
+   "observed_peak_build_b_sampled_bytes": 4250390528,
+   "cgroup_memory_peak_bytes": 4294967296,
+   "cgroup_memory_peak_note": "lifetime high-water of a fresh court; set by the FAST test build, not attributable to the release build alone",
+   "oom": 0,
+   "oom_kill": 0,
+   "host_available_before_gib": 13,
+   "host_reserve_above_cap_gib": 9
+  }
+ },
+ "tree_root_note": "The historical install-2ec587d7-adc238f3 INSTALL-IDENTITY.json carries a tree_root with no recorded derivation, so no comparable field is asserted here; manifest.root names both its algorithm and its exclusions."
+}

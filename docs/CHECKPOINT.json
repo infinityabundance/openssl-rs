@@ -219,6 +219,51 @@
     }
   ],
   "candidate_digest": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
+  "candidate_digest_subject_note": "candidate_digest, candidate and measurements below describe the 2ec587d7/adc238f3 frozen pair; it retains its evidence for its own identity.",
+  "frozen_candidate_8f61f271": {
+    "schema": "openssl-rs.checkpoint.frozen-candidate/v1",
+    "role": "new_candidate_not_promotion",
+    "date": "2026-12-01",
+    "source_commit": "f9c722d39aa20f97005835249cc83b04e051765e",
+    "source_tree": "7e5cc48f9cf8fe65c5a4b83fd648341a5eed61cf",
+    "predecessor_pair": "libcrypto 2ec587d7 / libssl adc238f3 (source d6b0c395)",
+    "libcrypto": {"sha256": "8f61f271f14845b717dbff83a938e1d06c092022c7f139546e7e4425c881a89f", "short": "8f61f271", "build_id": "bf7e87b45867af30ce151515e88cd6b005005892", "soname": "libcrypto.so.3", "size": 12642768},
+    "libssl": {"sha256": "2829b9f4a3104cf0dd8821a97bb58c4953863878ccaeb8b697c9d17fc5da3ad1", "short": "2829b9f4", "build_id": "96492a805fad986f417c548655706d3d485b2504", "soname": "libssl.so.3", "size": 12351744},
+    "install_prefix": "artifacts/install-8f61f271-2829b9f4",
+    "install_identity": "artifacts/install-8f61f271-2829b9f4/INSTALL-IDENTITY.json",
+    "freeze_receipt": "evidence/candidate/8f61f271/FREEZE.md",
+    "machine_receipt": "evidence/candidate/8f61f271/CANDIDATE-8f61f271.json",
+    "reproduction": {"libcrypto": "IDENTICAL (10 checks, 0 mismatches)", "libssl": "IDENTICAL (5 checks, 0 mismatches)", "pair": "IDENTICAL"},
+    "exports_vs_authority": {"libssl_global_defined": 608, "authority_libssl_global_defined": 608, "libcrypto_global_defined": 5906, "authority_libcrypto_global_defined": 5906},
+    "input_manifest": {"input_count": 923, "families": {"source": 923, "cargo-index": 31, "packaging": 17}, "manifest_root": "7a1475234834c16ac3c6d4147006d2843a6af6b9962bc02022c82dfdb1acde2e"},
+    "toolchain": {"rustc": "1.98.1 (48a229cea 2026-09-01)", "cargo": "1.98.1 (797e8a9bc 2026-08-05)", "cc": "Debian 12.2.0-14+deb12u1", "ld": "GNU ld 2.40"},
+    "resource_evidence": {"cap_bytes": 4294967296, "observed_peak_build_a_sampled_bytes": 3437854720, "observed_peak_build_b_sampled_bytes": 4250390528, "cgroup_memory_peak_bytes": 4294967296, "cgroup_memory_peak_note": "lifetime high-water set by the FAST test build; not attributable to the release build alone", "oom": 0, "oom_kill": 0, "host_available_before_gib": 13},
+    "changes_carried": {"shared_allocator_table": "df7c6387e", "shared_init_stopped_state": "df7c6387e", "shared_default_libctx_drbg_provider": ["bf41336d6", "a9010ac71"], "x509_v3_asid_unwrap_unchecked_removal": "aa9498acb", "ec_comb_unsafe_reduction": "621495b5a"},
+    "applicability": [
+      {"population": "ctgrind secret-taint (d, kinv, kinv+d, sign_full)", "verdict": "MUST_RE_RUN", "deciding_change": "621495b5a (EC comb rewrote the P-256 fixed-base path the sign populations execute)"},
+      {"population": "ctgrind digest sub-population", "verdict": "STILL_APPLICABLE_MECHANISM", "deciding_change": "none: no src/hash delta since d6b0c395"},
+      {"population": "KEYCLASS timing (limb2, len, same-key)", "verdict": "MUST_RE_RUN", "deciding_change": "621495b5a (instruction counts / lowering of the comb)"},
+      {"population": "allocation-failure differential (allocation_serialization)", "verdict": "MUST_RE_RUN", "deciding_change": "df7c6387e (shared allocator table changes the seam)"},
+      {"population": "instruction/branch-arc/effective-address traces (relational_address)", "verdict": "MUST_RE_RUN", "deciding_change": "621495b5a (lowering) plus df7c6387e (call targets)"},
+      {"population": "libssl embedded-copy probe", "verdict": "MUST_RE_RUN", "deciding_change": "df7c6387e plus a9010ac71/bf41336d6 (expected outcome changes from duplicated to shared)"},
+      {"population": "X.509 verify-callback / v3_asid path", "verdict": "MUST_RE_RUN", "deciding_change": "aa9498acb (verify_cb unwrap_unchecked removal); gate: run_verify_cb_asid_probe.sh"},
+      {"population": "authority-side reference values (611e511d)", "verdict": "STILL_APPLICABLE", "deciding_change": "none: authority source and binary unchanged"}
+    ],
+    "remeasurements_run": {
+      "libssl_copy_probe": {"script": "evidence/safe-compatible/tools/run_libssl_copy_probe.sh", "output": "evidence/candidate/8f61f271/remeasure/libssl-copy-probe-both.txt", "result": "candidate matches authority on shared allocator/init/DRBG axes; foreign=0 (was 36/36 cross), init_ssl_after_cleanup=0 (was 1), RANDSHARE ssl delta=4 (was 0)"},
+      "allocation_failure_differential": {"driver": "evidence/candidate/8f61f271/remeasure/alloc_diff_driver.py", "summary": "evidence/candidate/8f61f271/remeasure/alloc-failure/summary.json", "scope": "install mode, ops sign and sign_buf, no valgrind", "result": "candidate N=5 seam allocs; no abnormal terminations; A-vs-D divergence on common indices is err_count 2->3 only"}
+    },
+    "not_run": [
+      {"item": "ctgrind, KEYCLASS, relational traces", "gate": "re-run on this candidate"},
+      {"item": "valgrind leak-check of the allocation differential", "gate": "timing-tools court (openssl-rs-court-tools:1)"},
+      {"item": "full four-op / preload / stress allocation sweep", "gate": "same script, remaining ops"},
+      {"item": "provider-sharing cases of the copy probe", "gate": "install tree with lib/ossl-modules/legacy.so"},
+      {"item": "v3_asid verify-callback probe", "gate": "evidence/frc5/tools/run_verify_cb_asid_probe.sh"}
+    ],
+    "hidden_obligations": 0,
+    "next_measurement": {"population": "ctgrind secret-taint", "reason": "highest-value MUST_RE_RUN: the EC comb rewrote the sign path the taint populations execute", "then": ["KEYCLASS", "relational traces", "valgrind leak-check of the allocation differential"]},
+    "authorisation": "new candidate only: no release and no SAFE_COMPATIBLE claim; FRC-5 remains 0/99 discharged and FRC-6 unchanged; predecessor evidence retained for its own identity; 0.0.54 remains a development snapshot"
+  },
   "candidate": {
     "source_commit": "d6b0c395cc348a3d1f9cc9a8cc252d04825d78ac",
     "source_tree": "f6cf959b7db1307ed4af89086adff6ff6bcba14a",

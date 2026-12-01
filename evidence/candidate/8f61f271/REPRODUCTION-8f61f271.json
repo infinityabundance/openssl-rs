@@ -1,0 +1,395 @@
+{
+ "schema": "openssl-rs.frc-reproduction/v1",
+ "recorded_receipt": "8f61f271",
+ "current_receipt": "8f61f271",
+ "checks": [
+  {
+   "key": "candidate",
+   "recorded": "8f61f271f14845b717dbff83a938e1d06c092022c7f139546e7e4425c881a89f",
+   "current": "8f61f271f14845b717dbff83a938e1d06c092022c7f139546e7e4425c881a89f",
+   "match": true
+  },
+  {
+   "key": "source.commit",
+   "recorded": "f9c722d39aa20f97005835249cc83b04e051765e",
+   "current": "f9c722d39aa20f97005835249cc83b04e051765e",
+   "match": true
+  },
+  {
+   "key": "source.tree",
+   "recorded": "7e5cc48f9cf8fe65c5a4b83fd648341a5eed61cf",
+   "current": "7e5cc48f9cf8fe65c5a4b83fd648341a5eed61cf",
+   "match": true
+  },
+  {
+   "key": "manifest_root",
+   "recorded": "7a1475234834c16ac3c6d4147006d2843a6af6b9962bc02022c82dfdb1acde2e",
+   "current": "7a1475234834c16ac3c6d4147006d2843a6af6b9962bc02022c82dfdb1acde2e",
+   "match": true
+  },
+  {
+   "key": "input_families",
+   "recorded": {
+    "source": {
+     "root": "add89448205018d7ab0ec998e5d161ef41d63ed4963893c88afbe81a60cb52b7",
+     "input_count": 923,
+     "tree_root": null
+    },
+    "cargo-index": {
+     "root": "9126251117836e0be4b26e48e6c292a16583ade7db85add03136b972608f1977",
+     "input_count": 31,
+     "tree_root": "ce44d55b313b5fd7ddde862837654d16f1616f4df13eb201f99d11b30f51d4fe"
+    },
+    "packaging": {
+     "root": "5c82e8e675db9e2fdc113ae7057f74360cb36fc72b963a8aa7547d0dde4fb958",
+     "input_count": 17,
+     "tree_root": null
+    }
+   },
+   "current": {
+    "source": {
+     "root": "add89448205018d7ab0ec998e5d161ef41d63ed4963893c88afbe81a60cb52b7",
+     "input_count": 923,
+     "tree_root": null
+    },
+    "cargo-index": {
+     "root": "9126251117836e0be4b26e48e6c292a16583ade7db85add03136b972608f1977",
+     "input_count": 31,
+     "tree_root": "ce44d55b313b5fd7ddde862837654d16f1616f4df13eb201f99d11b30f51d4fe"
+    },
+    "packaging": {
+     "root": "5c82e8e675db9e2fdc113ae7057f74360cb36fc72b963a8aa7547d0dde4fb958",
+     "input_count": 17,
+     "tree_root": null
+    }
+   },
+   "match": true
+  },
+  {
+   "key": "artifacts",
+   "recorded": {
+    "archive": {
+     "sha256": "c8dca34714cbf1363bedf0fe41b4d2fa6a3207b1af98b27f7c5fe76906b7ba43",
+     "size": 170250712
+    },
+    "rlib": {
+     "sha256": "d05c2d7509550dc7d9510fb1f50c1637871abacf727e1f7ee1ffc67ae858ca73",
+     "size": 183250006
+    },
+    "unstripped_dso": {
+     "sha256": "c8349dde42fb4203e6a0894d04bdb93b6da73c5fcd3df1326557ff077cebd37f",
+     "size": 72898864
+    },
+    "detached_dwarf": {
+     "sha256": "a77e2fffd74ff24a85ba713d035f909a86012adb34707e523957e716b58571db",
+     "size": 63255656
+    },
+    "stripped_dso": {
+     "sha256": "8f61f271f14845b717dbff83a938e1d06c092022c7f139546e7e4425c881a89f",
+     "size": 12642768
+    }
+   },
+   "current": {
+    "archive": {
+     "sha256": "c8dca34714cbf1363bedf0fe41b4d2fa6a3207b1af98b27f7c5fe76906b7ba43",
+     "size": 170250712
+    },
+    "rlib": {
+     "sha256": "d05c2d7509550dc7d9510fb1f50c1637871abacf727e1f7ee1ffc67ae858ca73",
+     "size": 183250006
+    },
+    "unstripped_dso": {
+     "sha256": "c8349dde42fb4203e6a0894d04bdb93b6da73c5fcd3df1326557ff077cebd37f",
+     "size": 72898864
+    },
+    "detached_dwarf": {
+     "sha256": "a77e2fffd74ff24a85ba713d035f909a86012adb34707e523957e716b58571db",
+     "size": 63255656
+    },
+    "stripped_dso": {
+     "sha256": "8f61f271f14845b717dbff83a938e1d06c092022c7f139546e7e4425c881a89f",
+     "size": 12642768
+    }
+   },
+   "match": true
+  },
+  {
+   "key": "build_id",
+   "recorded": "bf7e87b45867af30ce151515e88cd6b005005892",
+   "current": "bf7e87b45867af30ce151515e88cd6b005005892",
+   "match": true
+  },
+  {
+   "key": "executable_sections",
+   "recorded": {
+    ".fini": {
+     "sha256": "66e6f54550612182b4ad78f30b140dd08318b968db3878de2db65fef87dc04d7",
+     "stripped_sha256": "66e6f54550612182b4ad78f30b140dd08318b968db3878de2db65fef87dc04d7"
+    },
+    ".init": {
+     "sha256": "bf670d23885fecee82f243351f35b72eee0fc43119fe4fab54915763dc44ed94",
+     "stripped_sha256": "bf670d23885fecee82f243351f35b72eee0fc43119fe4fab54915763dc44ed94"
+    },
+    ".plt": {
+     "sha256": "8c18678c8fc86ddcb00543343d7dae8c1a7da518222d3c150046c161460338a9",
+     "stripped_sha256": "8c18678c8fc86ddcb00543343d7dae8c1a7da518222d3c150046c161460338a9"
+    },
+    ".plt.got": {
+     "sha256": "72e7e10017128ba0953a5b9971c15bd233008c64d939d23f5d055b3120d7fbbb",
+     "stripped_sha256": "72e7e10017128ba0953a5b9971c15bd233008c64d939d23f5d055b3120d7fbbb"
+    },
+    ".text": {
+     "sha256": "c50aab3b14d6333b589a6400a264fc27debe1afa5fcdc380a2e50dab182ff9a5",
+     "stripped_sha256": "c50aab3b14d6333b589a6400a264fc27debe1afa5fcdc380a2e50dab182ff9a5"
+    }
+   },
+   "current": {
+    ".fini": {
+     "sha256": "66e6f54550612182b4ad78f30b140dd08318b968db3878de2db65fef87dc04d7",
+     "stripped_sha256": "66e6f54550612182b4ad78f30b140dd08318b968db3878de2db65fef87dc04d7"
+    },
+    ".init": {
+     "sha256": "bf670d23885fecee82f243351f35b72eee0fc43119fe4fab54915763dc44ed94",
+     "stripped_sha256": "bf670d23885fecee82f243351f35b72eee0fc43119fe4fab54915763dc44ed94"
+    },
+    ".plt": {
+     "sha256": "8c18678c8fc86ddcb00543343d7dae8c1a7da518222d3c150046c161460338a9",
+     "stripped_sha256": "8c18678c8fc86ddcb00543343d7dae8c1a7da518222d3c150046c161460338a9"
+    },
+    ".plt.got": {
+     "sha256": "72e7e10017128ba0953a5b9971c15bd233008c64d939d23f5d055b3120d7fbbb",
+     "stripped_sha256": "72e7e10017128ba0953a5b9971c15bd233008c64d939d23f5d055b3120d7fbbb"
+    },
+    ".text": {
+     "sha256": "c50aab3b14d6333b589a6400a264fc27debe1afa5fcdc380a2e50dab182ff9a5",
+     "stripped_sha256": "c50aab3b14d6333b589a6400a264fc27debe1afa5fcdc380a2e50dab182ff9a5"
+    }
+   },
+   "match": true
+  },
+  {
+   "key": "configuration",
+   "recorded": {
+    "profile": "release",
+    "debug": "2",
+    "remap_targets": [
+     "/build/src",
+     "/build/src",
+     "/build/target"
+    ]
+   },
+   "current": {
+    "profile": "release",
+    "debug": "2",
+    "remap_targets": [
+     "/build/src",
+     "/build/src",
+     "/build/target"
+    ]
+   },
+   "match": true
+  },
+  {
+   "key": "split_verdict",
+   "recorded": "VERIFIED",
+   "current": "VERIFIED",
+   "match": true
+  }
+ ],
+ "mismatches": [],
+ "verdict": "IDENTICAL",
+ "recorded_receipt_path": "/work/evidence/candidate/CANDIDATE-8f61f271.json",
+ "current_artifacts": {
+  "archive": {
+   "path": "court/freeze-f9c7/target-b/release/libopenssl_rs.a",
+   "sha256": "c8dca34714cbf1363bedf0fe41b4d2fa6a3207b1af98b27f7c5fe76906b7ba43",
+   "size": 170250712
+  },
+  "rlib": {
+   "path": "court/freeze-f9c7/target-b/release/libopenssl_rs.rlib",
+   "sha256": "d05c2d7509550dc7d9510fb1f50c1637871abacf727e1f7ee1ffc67ae858ca73",
+   "size": 183250006
+  },
+  "unstripped_dso": {
+   "path": "court/freeze-f9c7/build-b/candidate/libcrypto.so.3.unstripped",
+   "sha256": "c8349dde42fb4203e6a0894d04bdb93b6da73c5fcd3df1326557ff077cebd37f",
+   "size": 72898864
+  },
+  "detached_dwarf": {
+   "path": "court/freeze-f9c7/build-b/candidate/libcrypto.so.3.debug",
+   "sha256": "a77e2fffd74ff24a85ba713d035f909a86012adb34707e523957e716b58571db",
+   "size": 63255656
+  },
+  "stripped_dso": {
+   "path": "court/freeze-f9c7/build-b/candidate/libcrypto.so.3.stripped",
+   "sha256": "8f61f271f14845b717dbff83a938e1d06c092022c7f139546e7e4425c881a89f",
+   "size": 12642768
+  },
+  "libssl_unstripped_dso": {
+   "path": "court/freeze-f9c7/build-b/candidate/libssl.so.3.unstripped",
+   "sha256": "89618dfada34ef21ef1838289eb8ea3d997af8356f8330ca85dc287a0b7eb616",
+   "size": 72607840
+  },
+  "libssl_detached_dwarf": {
+   "path": "court/freeze-f9c7/build-b/candidate/libssl.so.3.debug",
+   "sha256": "7f13fc6e378b1837fd2c14cabd4be94c8ed10746bee98c280a736f56c52d9661",
+   "size": 63255464
+  },
+  "libssl_stripped_dso": {
+   "path": "court/freeze-f9c7/build-b/candidate/libssl.so.3.stripped",
+   "sha256": "2829b9f4a3104cf0dd8821a97bb58c4953863878ccaeb8b697c9d17fc5da3ad1",
+   "size": 12351744
+  }
+ },
+ "current_build_id": "bf7e87b45867af30ce151515e88cd6b005005892",
+ "current_source": {
+  "commit": "f9c722d39aa20f97005835249cc83b04e051765e",
+  "tree": "7e5cc48f9cf8fe65c5a4b83fd648341a5eed61cf",
+  "clean": false,
+  "status_porcelain": [
+   "?? artifacts/install-3ddeb977cdf80d62-64f3447a0a303a41/",
+   "?? artifacts/install-64e8a439-99d2b637/",
+   "?? evidence/candidate/"
+  ]
+ },
+ "current_input_families": [
+  {
+   "name": "source",
+   "kind": "cargo dep-info, build-script outputs and mandatory manifests",
+   "root": "add89448205018d7ab0ec998e5d161ef41d63ed4963893c88afbe81a60cb52b7",
+   "input_count": 923,
+   "tree_root": null
+  },
+  {
+   "name": "cargo-index",
+   "kind": "vendored crates.io sparse-index metadata (install with `cp -a forensics/repro/crates-index/registry $CARGO_HOME/`)",
+   "root": "9126251117836e0be4b26e48e6c292a16583ade7db85add03136b972608f1977",
+   "input_count": 31,
+   "tree_root": "ce44d55b313b5fd7ddde862837654d16f1616f4df13eb201f99d11b30f51d4fe"
+  },
+  {
+   "name": "packaging",
+   "kind": "declared DSO packaging inputs and their imports",
+   "root": "5c82e8e675db9e2fdc113ae7057f74360cb36fc72b963a8aa7547d0dde4fb958",
+   "input_count": 17,
+   "tree_root": null
+  }
+ ],
+ "current_manifest_root": "7a1475234834c16ac3c6d4147006d2843a6af6b9962bc02022c82dfdb1acde2e",
+ "libssl_comparison": {
+  "schema": "openssl-rs.frc-reproduction/v1",
+  "scope": "libssl-pair",
+  "recorded_receipt": "8f61f271",
+  "current_receipt": "8f61f271",
+  "checks": [
+   {
+    "key": "libssl.artifacts",
+    "recorded": {
+     "libssl_unstripped_dso": {
+      "sha256": "89618dfada34ef21ef1838289eb8ea3d997af8356f8330ca85dc287a0b7eb616",
+      "size": 72607840
+     },
+     "libssl_detached_dwarf": {
+      "sha256": "7f13fc6e378b1837fd2c14cabd4be94c8ed10746bee98c280a736f56c52d9661",
+      "size": 63255464
+     },
+     "libssl_stripped_dso": {
+      "sha256": "2829b9f4a3104cf0dd8821a97bb58c4953863878ccaeb8b697c9d17fc5da3ad1",
+      "size": 12351744
+     }
+    },
+    "current": {
+     "libssl_unstripped_dso": {
+      "sha256": "89618dfada34ef21ef1838289eb8ea3d997af8356f8330ca85dc287a0b7eb616",
+      "size": 72607840
+     },
+     "libssl_detached_dwarf": {
+      "sha256": "7f13fc6e378b1837fd2c14cabd4be94c8ed10746bee98c280a736f56c52d9661",
+      "size": 63255464
+     },
+     "libssl_stripped_dso": {
+      "sha256": "2829b9f4a3104cf0dd8821a97bb58c4953863878ccaeb8b697c9d17fc5da3ad1",
+      "size": 12351744
+     }
+    },
+    "match": true
+   },
+   {
+    "key": "libssl.build_id",
+    "recorded": "96492a805fad986f417c548655706d3d485b2504",
+    "current": "96492a805fad986f417c548655706d3d485b2504",
+    "match": true
+   },
+   {
+    "key": "libssl.executable_sections",
+    "recorded": {
+     ".fini": {
+      "sha256": "66e6f54550612182b4ad78f30b140dd08318b968db3878de2db65fef87dc04d7",
+      "stripped_sha256": "66e6f54550612182b4ad78f30b140dd08318b968db3878de2db65fef87dc04d7"
+     },
+     ".init": {
+      "sha256": "70c89107739de1fd39af15fcd6ec8e837b8fac89d50f2a00cc75bb8c84b0ad06",
+      "stripped_sha256": "70c89107739de1fd39af15fcd6ec8e837b8fac89d50f2a00cc75bb8c84b0ad06"
+     },
+     ".plt": {
+      "sha256": "4263aaa66feb0970296173f163a4ce2c322dfa35191f89768efb7cb36156b033",
+      "stripped_sha256": "4263aaa66feb0970296173f163a4ce2c322dfa35191f89768efb7cb36156b033"
+     },
+     ".plt.got": {
+      "sha256": "3f2963dafcc9129ec9aec2a7c6d7b6397a66749f11bc7b84e8ee684b1f86184b",
+      "stripped_sha256": "3f2963dafcc9129ec9aec2a7c6d7b6397a66749f11bc7b84e8ee684b1f86184b"
+     },
+     ".text": {
+      "sha256": "c9e1ff2e6f8f3069dbff5b959e66d443adfbd5ca16151bd4a3f0452edf2e9a20",
+      "stripped_sha256": "c9e1ff2e6f8f3069dbff5b959e66d443adfbd5ca16151bd4a3f0452edf2e9a20"
+     }
+    },
+    "current": {
+     ".fini": {
+      "sha256": "66e6f54550612182b4ad78f30b140dd08318b968db3878de2db65fef87dc04d7",
+      "stripped_sha256": "66e6f54550612182b4ad78f30b140dd08318b968db3878de2db65fef87dc04d7"
+     },
+     ".init": {
+      "sha256": "70c89107739de1fd39af15fcd6ec8e837b8fac89d50f2a00cc75bb8c84b0ad06",
+      "stripped_sha256": "70c89107739de1fd39af15fcd6ec8e837b8fac89d50f2a00cc75bb8c84b0ad06"
+     },
+     ".plt": {
+      "sha256": "4263aaa66feb0970296173f163a4ce2c322dfa35191f89768efb7cb36156b033",
+      "stripped_sha256": "4263aaa66feb0970296173f163a4ce2c322dfa35191f89768efb7cb36156b033"
+     },
+     ".plt.got": {
+      "sha256": "3f2963dafcc9129ec9aec2a7c6d7b6397a66749f11bc7b84e8ee684b1f86184b",
+      "stripped_sha256": "3f2963dafcc9129ec9aec2a7c6d7b6397a66749f11bc7b84e8ee684b1f86184b"
+     },
+     ".text": {
+      "sha256": "c9e1ff2e6f8f3069dbff5b959e66d443adfbd5ca16151bd4a3f0452edf2e9a20",
+      "stripped_sha256": "c9e1ff2e6f8f3069dbff5b959e66d443adfbd5ca16151bd4a3f0452edf2e9a20"
+     }
+    },
+    "match": true
+   },
+   {
+    "key": "libssl.split_verdict",
+    "recorded": "VERIFIED",
+    "current": "VERIFIED",
+    "match": true
+   },
+   {
+    "key": "pair",
+    "recorded": {
+     "libcrypto": "8f61f271f14845b717dbff83a938e1d06c092022c7f139546e7e4425c881a89f",
+     "libssl": "2829b9f4a3104cf0dd8821a97bb58c4953863878ccaeb8b697c9d17fc5da3ad1",
+     "rule": "libcrypto.so.3 and libssl.so.3 are produced by one canonical build from one source tree and one static archive; a consumer claim that names either digest must name both. libssl carries its own whole-archive copy of the crate, so the handshake path executes from this libssl artefact, not from the libcrypto DSO."
+    },
+    "current": {
+     "libcrypto": "8f61f271f14845b717dbff83a938e1d06c092022c7f139546e7e4425c881a89f",
+     "libssl": "2829b9f4a3104cf0dd8821a97bb58c4953863878ccaeb8b697c9d17fc5da3ad1",
+     "rule": "libcrypto.so.3 and libssl.so.3 are produced by one canonical build from one source tree and one static archive; a consumer claim that names either digest must name both. libssl carries its own whole-archive copy of the crate, so the handshake path executes from this libssl artefact, not from the libcrypto DSO."
+    },
+    "match": true
+   }
+  ],
+  "mismatches": [],
+  "verdict": "IDENTICAL"
+ }
+}
