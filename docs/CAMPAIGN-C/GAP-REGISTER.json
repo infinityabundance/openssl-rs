@@ -1,0 +1,370 @@
+{
+  "schema": "campaign-c-gap-register/1",
+  "source_identity": "b480c49b9127cca29dd9c545ad85efafe7c2c8d0",
+  "method": "source-level static audit; no build, no test, no runtime",
+  "generated_utc": "2026-12-01",
+  "areas": ["HYBRID_TLS", "PKI", "DOWNSTREAM"],
+  "states": ["IMPLEMENTED", "PARTIAL", "ABSENT", "UNVERIFIED", "NOT_RUN"],
+  "items": [
+    {
+      "id": "H-01",
+      "area": "HYBRID_TLS",
+      "item": "Four hybrid OSSL_OP_KEM provider rows (X25519MLKEM768, X448MLKEM1024, SecP256r1MLKEM768, SecP384r1MLKEM1024)",
+      "state": "IMPLEMENTED",
+      "evidence": "src/provider/kem.rs:87-110",
+      "next_test_needed": "Build the provider DSO and enumerate OSSL_OP_KEM algorithm names; assert all four are listed."
+    },
+    {
+      "id": "H-02",
+      "area": "HYBRID_TLS",
+      "item": "Four hybrid OSSL_OP_KEYMGMT provider rows",
+      "state": "IMPLEMENTED",
+      "evidence": "src/provider/keymgmt.rs:2071-2098",
+      "next_test_needed": "Build the provider DSO and enumerate OSSL_OP_KEYMGMT algorithm names; assert all four resolve, resolving the doc/source contradiction at keymgmt.rs:29-32."
+    },
+    {
+      "id": "H-03",
+      "area": "HYBRID_TLS",
+      "item": "X25519MLKEM768 TLS group id and capability metadata",
+      "state": "PARTIAL",
+      "evidence": "src/provider/capabilities.rs:229-230,344,424; absent from src/ssl/t1_lib.rs:915-944",
+      "next_test_needed": "Fetch the TLS-GROUP capability walk from a built provider and assert group id 0x11EC is reported; separately assert the TLS stack's DEFAULT_GROUPS excludes it."
+    },
+    {
+      "id": "H-04",
+      "area": "HYBRID_TLS",
+      "item": "X25519MLKEM768 TLS key-share generation, parsing and negotiation",
+      "state": "ABSENT",
+      "evidence": "src/ssl/statem/extensions_clnt.rs:381; src/ssl/statem/extensions_srvr.rs:136; src/ssl/statem/statem_clnt.rs:1411; src/ssl/statem/statem_srvr.rs:1801,2624",
+      "next_test_needed": "Run a candidate client against an authority s_server with -groups X25519MLKEM768; assert the ClientHello key_share length and the negotiated group."
+    },
+    {
+      "id": "H-05",
+      "area": "HYBRID_TLS",
+      "item": "SecP256r1MLKEM768 TLS group id and capability metadata",
+      "state": "PARTIAL",
+      "evidence": "src/provider/capabilities.rs:227-228,345,444",
+      "next_test_needed": "Assert the TLS-GROUP capability reports 0x11EB and that the TLS handshake cannot select it."
+    },
+    {
+      "id": "H-06",
+      "area": "HYBRID_TLS",
+      "item": "SecP256r1MLKEM768 TLS key-share generation, parsing and negotiation",
+      "state": "ABSENT",
+      "evidence": "same TLS sites as H-04; no hybrid branch in src/ssl/",
+      "next_test_needed": "Force -groups SecP256r1MLKEM768 against the candidate and record the failure/selection."
+    },
+    {
+      "id": "H-07",
+      "area": "HYBRID_TLS",
+      "item": "SecP384r1MLKEM1024 TLS group id and capability metadata",
+      "state": "PARTIAL",
+      "evidence": "src/provider/capabilities.rs:231-232,346,445",
+      "next_test_needed": "Assert the TLS-GROUP capability reports 0x11ED and that the TLS handshake cannot select it."
+    },
+    {
+      "id": "H-08",
+      "area": "HYBRID_TLS",
+      "item": "SecP384r1MLKEM1024 TLS key-share generation, parsing and negotiation",
+      "state": "ABSENT",
+      "evidence": "same TLS sites as H-04; no hybrid branch in src/ssl/",
+      "next_test_needed": "Force -groups SecP384r1MLKEM1024 against the candidate and record the failure/selection."
+    },
+    {
+      "id": "H-09",
+      "area": "HYBRID_TLS",
+      "item": "X448MLKEM1024 provider KEM and keymgmt rows",
+      "state": "IMPLEMENTED",
+      "evidence": "src/provider/kem.rs:93-98; src/provider/keymgmt.rs:2078-2084",
+      "next_test_needed": "Enumerate the built provider's KEM/keymgmt names; assert X448MLKEM1024 resolves."
+    },
+    {
+      "id": "H-10",
+      "area": "HYBRID_TLS",
+      "item": "X448MLKEM1024 TLS group id, capability row or key-share",
+      "state": "ABSENT",
+      "evidence": "no X448MLKEM1024 hit in src/provider/capabilities.rs group lists; no hit in src/ssl/",
+      "next_test_needed": "Assert the TLS-GROUP capability walk does not report X448MLKEM1024 and that no ssl group id exists."
+    },
+    {
+      "id": "H-11",
+      "area": "HYBRID_TLS",
+      "item": "Hybrid component ordering via ml_kem_slot",
+      "state": "IMPLEMENTED",
+      "evidence": "src/provider/mlx_kmgmt.rs:173-209,757-780,937-985",
+      "next_test_needed": "Import/export each hybrid key and compare the public blob ordering with the RFC 10024 layout; assert slot 0 for X25519/X448 and slot 1 for P-256/P-384."
+    },
+    {
+      "id": "H-12",
+      "area": "HYBRID_TLS",
+      "item": "Provider-level hybrid shared-secret concatenation",
+      "state": "IMPLEMENTED",
+      "evidence": "src/provider/mlx_kem.rs:272,333-334,364,393,491-492,514-515",
+      "next_test_needed": "Run encapsulate/decapsulate for each hybrid with known component keys and assert the combined secret is byte-identical on both sides and ordered per slot."
+    },
+    {
+      "id": "H-13",
+      "area": "HYBRID_TLS",
+      "item": "TLS key-schedule consumption of the hybrid shared secret",
+      "state": "ABSENT",
+      "evidence": "grep -rn EVP_PKEY_encapsulate src/ssl/ = 0 matches; src/ssl/statem/extensions_srvr.rs:18-23",
+      "next_test_needed": "Instrument a TLS 1.3 handshake to confirm no EVP_PKEY_encapsulate/decapsulate call occurs; then compare against an authority handshake using the hybrid group."
+    },
+    {
+      "id": "H-14",
+      "area": "HYBRID_TLS",
+      "item": "Provider failure-path cleansing of partial shared secrets",
+      "state": "IMPLEMENTED",
+      "evidence": "src/provider/mlx_kem.rs:415-421,545-551",
+      "next_test_needed": "Fault-inject a failure after the first component write and verify the whole combined secret buffer is cleansed."
+    },
+    {
+      "id": "H-15",
+      "area": "HYBRID_TLS",
+      "item": "TLS-GROUP capability list publishes three hybrid groups",
+      "state": "IMPLEMENTED",
+      "evidence": "src/provider/capabilities.rs:341-346,424,444-445",
+      "next_test_needed": "Walk OSSL_CAPABILITY_TLS_GROUP from a built provider and assert the three hybrid rows are present and X448MLKEM1024 is absent."
+    },
+    {
+      "id": "H-16",
+      "area": "HYBRID_TLS",
+      "item": "RFC 10024 mechanism conformance (group id, ordering, combiner)",
+      "state": "UNVERIFIED",
+      "evidence": "docs/CAMPAIGN-A/sources.json:114-122 verifies title/HTTP only; no RFC text read in this task",
+      "next_test_needed": "Read RFC 10024 normative sections and diff the group ids, public-key ordering and shared-secret ordering against source; then run an interop handshake with an RFC-conforming peer."
+    },
+    {
+      "id": "H-17",
+      "area": "HYBRID_TLS",
+      "item": "RFC 9954 hybrid architecture conformance",
+      "state": "UNVERIFIED",
+      "evidence": "docs/CAMPAIGN-A/sources.json:106-112 verifies title/HTTP only",
+      "next_test_needed": "Compare the hybrid construction with RFC 9954's defined combiner and key-schedule requirements, including whether a separate KDF is required."
+    },
+    {
+      "id": "H-18",
+      "area": "HYBRID_TLS",
+      "item": "Reachability/linkage of the hybrid provider rows in the built DSO",
+      "state": "UNVERIFIED",
+      "evidence": "contradiction between src/provider/keymgmt.rs:29-32 and src/provider/keymgmt.rs:2071-2098",
+      "next_test_needed": "Build the provider and run EVP_PKEY_CTX_new_from_name for each hybrid name; record success/failure and the linked symbol table."
+    },
+    {
+      "id": "H-19",
+      "area": "HYBRID_TLS",
+      "item": "Any runtime hybrid negotiation",
+      "state": "NOT_RUN",
+      "evidence": "no runtime run in this task",
+      "next_test_needed": "After H-04/H-06/H-08 are fixed, run candidate client and server with forced hybrid groups and record the negotiated group in a committed transcript."
+    },
+    {
+      "id": "P-01",
+      "area": "PKI",
+      "item": "ML-DSA three OIDs and AlgorithmIdentifier writer",
+      "state": "IMPLEMENTED",
+      "evidence": "src/provider/der_ml_dsa_key.rs:42-100",
+      "next_test_needed": "DER-encode each ML-DSA AlgorithmIdentifier and compare bytes with the FIPS 204 OID values; assert no parameters are emitted."
+    },
+    {
+      "id": "P-02",
+      "area": "PKI",
+      "item": "ML-DSA provider keymgmt rows",
+      "state": "IMPLEMENTED",
+      "evidence": "src/provider/keymgmt.rs:1971-1990",
+      "next_test_needed": "Enumerate OSSL_OP_KEYMGMT and assert the three ML-DSA names resolve in the built DSO."
+    },
+    {
+      "id": "P-03",
+      "area": "PKI",
+      "item": "ML-DSA provider signature rows",
+      "state": "IMPLEMENTED",
+      "evidence": "src/provider/signature.rs:396-414",
+      "next_test_needed": "Run keygen/sign/verify for each ML-DSA parameter set through EVP and compare against FIPS 204 vectors."
+    },
+    {
+      "id": "P-04",
+      "area": "PKI",
+      "item": "ML-DSA SubjectPublicKeyInfo and PKCS#8 encoders",
+      "state": "IMPLEMENTED",
+      "evidence": "src/provider/encode_key2any.rs:6303-6327",
+      "next_test_needed": "Round-trip public and private ML-DSA keys through DER/PEM and compare with the authority's bytes."
+    },
+    {
+      "id": "P-05",
+      "area": "PKI",
+      "item": "SLH-DSA twelve OIDs and AlgorithmIdentifier writer",
+      "state": "IMPLEMENTED",
+      "evidence": "src/provider/der_slh_dsa_key.rs:43-131",
+      "next_test_needed": "DER-encode each SLH-DSA AlgorithmIdentifier and assert OID plus absent parameters."
+    },
+    {
+      "id": "P-06",
+      "area": "PKI",
+      "item": "SLH-DSA SubjectPublicKeyInfo and PKCS#8 encoders",
+      "state": "IMPLEMENTED",
+      "evidence": "src/provider/encode_key2any.rs:4943-5067",
+      "next_test_needed": "Round-trip each SLH-DSA variant through DER/PEM and compare with the authority's bytes."
+    },
+    {
+      "id": "P-07",
+      "area": "PKI",
+      "item": "ML-KEM OID-bearing SPKI and PKCS#8 codecs",
+      "state": "IMPLEMENTED",
+      "evidence": "src/provider/ml_kem_codecs.rs:105-304,455-801",
+      "next_test_needed": "Round-trip each ML-KEM parameter set through SPKI/PKCS#8 and assert the OID bytes and absent parameters."
+    },
+    {
+      "id": "P-08",
+      "area": "PKI",
+      "item": "Generic X.509 signature verification resolves PQ NIDs",
+      "state": "PARTIAL",
+      "evidence": "src/asn1/a_verify.rs:285-453; src/runtime/obj_table.rs:14442-14508",
+      "next_test_needed": "Create an ML-DSA and an SLH-DSA self-signed certificate, verify with X509_verify, and record the result plus the digest-NULL path."
+    },
+    {
+      "id": "P-09",
+      "area": "PKI",
+      "item": "PQ certificate runtime verification",
+      "state": "NOT_RUN",
+      "evidence": "no runtime run in this task",
+      "next_test_needed": "Run P-08 against a built candidate and an authority, with a negative control (wrong key) that must fail."
+    },
+    {
+      "id": "P-10",
+      "area": "PKI",
+      "item": "RFC 9909 conformance for SLH-DSA AlgorithmIdentifiers",
+      "state": "UNVERIFIED",
+      "evidence": "no RFC text read; source-only writer at src/provider/der_slh_dsa_key.rs:99-131",
+      "next_test_needed": "Diff the emitted AlgorithmIdentifiers against RFC 9909's normative parameter rules and test a malformed present-parameter encoding."
+    },
+    {
+      "id": "P-11",
+      "area": "PKI",
+      "item": "RFC 10073 composite ML-DSA certificate and signature encodings",
+      "state": "ABSENT",
+      "evidence": "no composite/PQ dual-signature code in src/; grep composite has no PKI hit",
+      "next_test_needed": "If composite is in scope, implement and test the composite AlgorithmIdentifier and dual verification; otherwise record it as out of scope."
+    },
+    {
+      "id": "P-12",
+      "area": "PKI",
+      "item": "PQ X.509 chain and certificate-policy constraints",
+      "state": "UNVERIFIED",
+      "evidence": "src/x509/x509_vfy.rs:5501+ is generic; no PQ-specific policy found",
+      "next_test_needed": "Build a PQ root/intermediate/leaf chain and verify it, including a negative control on key usage and algorithm constraints."
+    },
+    {
+      "id": "P-13",
+      "area": "PKI",
+      "item": "SLH-DSA TLS signature schemes",
+      "state": "ABSENT",
+      "evidence": "src/ssl/t1_lib.rs:393-420 has ML-DSA rows only",
+      "next_test_needed": "Confirm whether SLH-DSA TLS schemes are in scope; if so, add the scheme rows and interop-test a certificate using them."
+    },
+    {
+      "id": "P-14",
+      "area": "PKI",
+      "item": "Reachability/linkage of PQ provider rows in the built DSO",
+      "state": "UNVERIFIED",
+      "evidence": "src/provider/keymgmt.rs:29-32 vs :1971-2183",
+      "next_test_needed": "Enumerate the built provider's keymgmt/signature algorithms and record which PQ rows resolve."
+    },
+    {
+      "id": "D-01",
+      "area": "DOWNSTREAM",
+      "item": "curl consumer build/link/functional record (8.22.0)",
+      "state": "PARTIAL",
+      "evidence": "courts/phase17/downstream/curl/result.json:4-44",
+      "next_test_needed": "Re-run the curl driver against the frozen candidate and commit the per-case transcript including the negotiated group."
+    },
+    {
+      "id": "D-02",
+      "area": "DOWNSTREAM",
+      "item": "curl hybrid group negotiation",
+      "state": "NOT_RUN",
+      "evidence": "no group line in courts/phase17/downstream/curl/result.json or live_tls_probe.sh:82-99",
+      "next_test_needed": "Add a curl/openssl s_client probe that prints the negotiated group and sigalg, then run it against a hybrid-capable peer."
+    },
+    {
+      "id": "D-03",
+      "area": "DOWNSTREAM",
+      "item": "curl PQ signature negotiation",
+      "state": "NOT_RUN",
+      "evidence": "no sigalg line in the curl evidence artifacts",
+      "next_test_needed": "Use a PQ certificate and record the negotiated signature scheme from s_client -brief."
+    },
+    {
+      "id": "D-04",
+      "area": "DOWNSTREAM",
+      "item": "curl rekey / key update",
+      "state": "NOT_RUN",
+      "evidence": "no rekey event in the curl evidence artifacts",
+      "next_test_needed": "Drive a key-update handshake and commit the transcript."
+    },
+    {
+      "id": "D-05",
+      "area": "DOWNSTREAM",
+      "item": "curl TLS resumption",
+      "state": "NOT_RUN",
+      "evidence": "no resumption event; PHASE-17-DOWNSTREAM-SEAL.md:334-340 records TLS 1.3 resumption unavailable",
+      "next_test_needed": "Run a two-connection resumption test once the TLS 1.3 ticket flight lands; record the resumed flag."
+    },
+    {
+      "id": "D-06",
+      "area": "DOWNSTREAM",
+      "item": "OpenSSH consumer record (10.5p1, libcrypto-only)",
+      "state": "PARTIAL",
+      "evidence": "courts/phase17/downstream/openssh/result.json:4-18",
+      "next_test_needed": "Preserve the per-case KEX matrix output in a committed transcript instead of the aggregate 31-pass line."
+    },
+    {
+      "id": "D-07",
+      "area": "DOWNSTREAM",
+      "item": "OpenSSH PQ hybrid KEX observed on the candidate's code path",
+      "state": "NOT_RUN",
+      "evidence": "probe.sh:210 declares mlkem768x25519-sha256; result.json:11-18 commits no per-case transcript and links libcrypto only",
+      "next_test_needed": "Run ssh -o KexAlgorithms=mlkem768x25519-sha256 -vv against the candidate-linked sshd and commit the kex line plus the linked-library identity."
+    },
+    {
+      "id": "D-08",
+      "area": "DOWNSTREAM",
+      "item": "OpenSSH rekey",
+      "state": "NOT_RUN",
+      "evidence": "no rekey event in the OpenSSH evidence artifacts",
+      "next_test_needed": "Force a rekey and record the second KEX algorithm and outcome."
+    },
+    {
+      "id": "D-09",
+      "area": "DOWNSTREAM",
+      "item": "OpenSSH resumption",
+      "state": "NOT_RUN",
+      "evidence": "no resumption event in the OpenSSH evidence artifacts",
+      "next_test_needed": "Run a session-resumption test and record the outcome."
+    },
+    {
+      "id": "D-10",
+      "area": "DOWNSTREAM",
+      "item": "Authority rows record X25519MLKEM768",
+      "state": "PARTIAL",
+      "evidence": "forensics/downstream/runtime-functional-atlas.json:52539,73901,128884,149627 (all subject=authority)",
+      "next_test_needed": "Re-run the same four workloads against the candidate and commit candidate-side group lines."
+    },
+    {
+      "id": "D-11",
+      "area": "DOWNSTREAM",
+      "item": "Candidate records X25519MLKEM768",
+      "state": "NOT_RUN",
+      "evidence": "no candidate atlas row with a hybrid group; docs/PHASE-17-DOWNSTREAM-SEAL.md:329",
+      "next_test_needed": "Re-run after H-04; assert the candidate's ClientHello carries the hybrid share and the transcript prints the group."
+    },
+    {
+      "id": "D-12",
+      "area": "DOWNSTREAM",
+      "item": "Consumer evidence identity (specimen version vs cited row)",
+      "state": "UNVERIFIED",
+      "evidence": "docs/SEAL-CENSUS.md:835; atlas 8.10.1/9.9p1 vs phase17 8.22.0/10.5p1",
+      "next_test_needed": "Reconcile the atlas specimen ids with the phase17 result.json identities and re-cite each runtime property from one artifact."
+    }
+  ]
+}
