@@ -2517,3 +2517,122 @@ claimed from it.
   not a timing result and not a constant-time proof.
 - No graduation: no `SAFETY_DISCHARGED`, no `SAFE_COMPATIBLE`, no constant-time
   claim.
+
+---
+
+## 23. Post-fix — the negative-`d` `neg` arm is measured and eliminated (2026-11-30)
+
+This section supersedes §21.5 item 3 ("Negative-`d` qualification") and the
+negative-`d` bullet of §21.8. No earlier verdict is edited.
+
+### 23.1 Identity
+
+| | value |
+|---|---|
+| source | `staging` = `f9de3640` plus the uncommitted change (`src/ec/ecdsa_ossl.rs`, `src/ec/key.rs`, `src/ec/p256/fixed_base.rs`, `src/bn/bignum.rs`, `evidence/frc3/negd/`, `evidence/frc3/LEAKAGE-MODEL.md`, this section) |
+| authority | OpenSSL 3.6.4, `forensics/authorities/prefix/openssl-3.6.4-production` (`libcrypto.so.3` sha256 `611e511d…`, `bin/openssl` sha256 `8f7c39ca…`) |
+| probe | `evidence/frc3/negd/probe.c`, source sha256 `c723bcb4…`, binary sha256 `0a5ebde7…` |
+| transcript | `evidence/frc3/negd/authority-transcript.txt` (verbatim) |
+
+### 23.2 The measured authority behaviour
+
+With `k = 0x11…11`, `m = 0x5a…5a`, `r = x(kG) mod n`, `kinv = k⁻¹ mod n`:
+
+| `d` | import | stored | sign | `s` vs positive magnitude | verify `Q = |d|·G` | verify `Q = d·G` |
+|---|---|---|---|---|---|---|
+| `-1` | 1, empty queue | `-01` | signature, empty queue | equal | 1 | 0 |
+| `-(n - 1)` | 1, empty queue | `-FFFF…2550` | signature, empty queue | equal | 1 | 0 |
+| `-n` | 1, empty queue | `-FFFF…2551` | signature, empty queue | equal | 1 | 1 (both infinity) |
+| `-(n + 1)` | 1, empty queue | `-FFFF…2552` | signature, empty queue | equal | 1 | 0 |
+| `-(2^255 + 7)` | 1, empty queue | `-8000…0007` | signature, empty queue | equal | 1 | 0 |
+
+The authority **accepts** the negative scalar, **preserves its sign**, and
+**signs its magnitude**; the signature verifies against the magnitude's public
+point and not against the point `EC_POINT_mul` derives from the signed value.
+The error queue is empty after import and after signing. On the DER encoding of
+the same signature, `ECDSA_verify` returns the same 1 / 0 as the table's
+`ECDSA_do_verify` columns.
+
+### 23.3 The measured crate behaviour
+
+Before the repair, `EC_KEY_set_private_key` preserved the sign and
+`stage_private_scalar`'s `value.neg != 0` test sent the scalar to the generic
+Montgomery arm (`sign_count` did not advance); that arm also signs the
+magnitude, so the published `s` was already the authority's. The defect was the
+**arm**, not the signature: the `neg` arm was a control-flow observation on a
+contract-invalid flag that is not an error path, so §2.4's public-invalid-error
+clause did not cover it.
+
+After the repair, the same inputs import with `1` and an empty queue, store the
+sign at the fixed four-limb width, take the typed arm (`sign_count` advances),
+produce the authority's `s`, verify `1` under `Q = |d|·G` and `0` under
+`Q = d·G` (`ECDSA_do_verify`, and `ECDSA_verify` on the DER encoding). This is
+asserted by
+`ec::ecdsa_ossl::tests::a_negative_private_scalar_takes_the_typed_arm_and_signs_its_magnitude`.
+
+### 23.4 Decision and reasoning
+
+**Accept it, store the sign, sign the magnitude — match the authority.** The
+authority has defined behaviour here (import 1, sign succeeds, empty queue), so
+refusing at import or at signing would narrow the accepted domain and be a
+compatibility break for a contract-invalid input that the authority does not
+refuse. Because the crate now reproduces the authority's signature and import
+observables exactly, this is not a §17 divergence in the public behaviour; the
+caller-visible consequence (the signature does not verify under the public point
+derived from the signed scalar) is recorded rather than "fixed", because it is
+also the authority's.
+
+### 23.5 How the arm is removed
+
+The sign is stored as **data** and never selects a path:
+
+- `new_fixed_width_private` and `establish_private_scalar_storage` stage with a
+  new sign-agnostic `stage_magnitude` and keep the operand's `neg` on the
+  fixed-width object; a negative scalar is no longer sent to the `BN_dup`
+  fallback for its sign (only a wider-than-four-limb magnitude is).
+- `stage_private_scalar` reads only `d.len() == LIMBS`; it does not read `neg`.
+- `adopts_scalar` therefore has no `neg` term. Its only remaining predicate is
+  the fixed width, and every admitted P-256 private scalar — positive or
+  negative — has that width. The `neg` arm is **unreachable by construction**,
+  not relocated, and no probability or public-invalid-error argument is used.
+- `private_scalar_kdf_input` still consumes the magnitude, matching the
+  authority's `BN_bn2binpad(d, 96)`; the probe measures that `BN_bn2binpad`
+  writes the same 96 bytes for `d` and `-d` (transcript's final block).
+- The §3.11 five-limb refusal is unchanged: a five-limb negative magnitude is
+  stored with `BN_dup` and refused by the generic width check at the authority's
+  coordinate.
+
+### 23.6 Tests, mutation, gate
+
+- New: `a_negative_private_scalar_takes_the_typed_arm_and_signs_its_magnitude`
+  (authority constants, preserved sign, four-limb storage, empty error queue,
+  typed arm, both `ECDSA_do_verify` and `ECDSA_verify` outcomes).
+- New: `ec::p256::fixed_base::tests::magnitude_staging_ignores_the_sign`.
+- Extended: `fixed_width_private_storage_preserves_the_value`,
+  `establish_private_storage_widens_in_place` (negative cases and sign
+  preservation).
+- **Mutation demonstrated:** reinstating `value.neg != 0` in
+  `stage_private_scalar` fails the new test at the `sign_count` assertion
+  (`left: 0`, `right: 1`), i.e. the scalar falls back to the generic arm. The
+  mutation was applied, run, and reverted.
+- `cargo fmt --all -- --check`: 0.
+- `cargo clippy --all-targets -- -D warnings`: 0.
+- `cargo test --lib ec::`: 151 passed / 0 failed / 1 ignored.
+- `cargo test --lib -- --test-threads=4`: **2674 passed / 0 failed / 56
+  ignored** (floor 2672 / 0 / 56; the two new tests account for the +2).
+- `forensics/tools/frc_package.py --write`, then `--check`: 0.
+
+The test profile used no test debuginfo and no incremental build
+(`CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_INCREMENTAL=0`, `CARGO_BUILD_JOBS=2`) after
+the court first reached its 4 GiB cgroup ceiling during a default-profile build
+(`memory.peak` 4,294,967,296; `oom_kill` 0). That failure is a build-profile
+memory limit, not a test result; the reduced profile is the one reported above.
+
+### 23.7 What remains undetermined
+
+- No timing, cache, branch-predictor or constant-time claim is made. This is a
+  control-flow and compatibility result on one candidate, one authority, one
+  compiler and one build.
+- The import-time masked length read of §3.8 remains; the sign is no longer part
+  of it.
+- No `SAFETY_DISCHARGED` or `SAFE_COMPATIBLE` promotion.

@@ -769,10 +769,9 @@ unsafe fn ecdsa_sign_setup(
          * checked: a four-limb `d >= n` is value-equivalent on both paths, because
          * the authority's Montgomery product reduces `d mod n` exactly as the
          * typed entry does (`LEAKAGE-MODEL.md` §3.7). A scalar that the typed entry
-         * cannot stage (negative, or five limbs) keeps the `BIGNUM` nonce path end
-         * to end; the signing arm then refuses a scalar wider than the order at the
-         * authority's coordinate (§3.11). Otherwise the generic sequence below runs
-         * unchanged. `k`
+         * cannot stage (five limbs) keeps the `BIGNUM` nonce path end to end; the
+         * signing arm then refuses a scalar wider than the order at the authority's
+         * coordinate (§3.11). Otherwise the generic sequence below runs unchanged. `k`
          * is wiped here instead of at the end of the caller, since it is no longer
          * needed once its inverse is typed.
          */
@@ -1168,11 +1167,14 @@ unsafe fn sign_sig_impl(
                 // The typed entry reduces `d mod n`, which is exactly what the
                 // authority's Montgomery product does; a four-limb `d >= n`
                 // therefore produces the authority's value (LEAKAGE-MODEL.md
-                // §3.7), so there is no canonical-range predicate here. A
-                // negative or wider-than-four-limb scalar is refused by
-                // `adopts_scalar` and stays on the generic sequence below, whose
-                // word-count check reproduces the authority's refusal of the
-                // five-limb class (LEAKAGE-MODEL.md §3.11).
+                // §3.7), so there is no canonical-range predicate here. A negative
+                // four-limb scalar is admitted too: the authority accepts it and
+                // signs its magnitude (measured, `evidence/frc3/negd/`), and the
+                // fixed-width ingress preserves the sign only as stored data, so it
+                // does not select this arm. A wider-than-four-limb scalar is
+                // refused by `adopts_scalar` and stays on the generic sequence
+                // below, whose word-count check reproduces the authority's refusal
+                // of the five-limb class (LEAKAGE-MODEL.md §3.11).
                 None if crate::ec::p256::fixed_base::adopts_scalar(priv_key) => {
                     crate::ec::p256::fixed_base::try_sign_scalar(
                         group,
@@ -1208,14 +1210,14 @@ unsafe fn sign_sig_impl(
                     /*
                      * `None` is the generic-sequence fall-through. It is reached
                      * when the private scalar's shape was refused
-                     * (`adopts_scalar` false: negative or wider than the fixed
-                     * width), or when a typed entry declined an operand shape
-                     * (`r`, `kinv` or `m` outside the fixed width). In both cases a
-                     * real `BIGNUM` `ckinv` exists — the caller's in the `_ex` arm,
-                     * or the generic setup's — and the sequence below is exactly
-                     * the authority path, including the authority's own refusal of
-                     * a private scalar wider than the order (see the width check
-                     * before `BN_mod_mul_montgomery` below).
+                     * (`adopts_scalar` false: wider than the fixed width), or when a
+                     * typed entry declined an operand shape (`r`, `kinv` or `m`
+                     * outside the fixed width). In both cases a real `BIGNUM`
+                     * `ckinv` exists — the caller's in the `_ex` arm, or the generic
+                     * setup's — and the sequence below is exactly the authority
+                     * path, including the authority's own refusal of a private
+                     * scalar wider than the order (see the width check before
+                     * `BN_mod_mul_montgomery` below).
                      *
                      * The one `None` with a NULL `ckinv` would be a typed
                      * hand-off entry (`typed_setup` present) declining an operand
@@ -1616,14 +1618,16 @@ pub unsafe extern "C" fn ossl_ecdsa_simple_verify_sig(
 mod tests {
     use super::*;
 
-    use crate::bn::arith::{BN_add, BN_add_word, BN_cmp, BN_mod_add, BN_mod_inverse};
+    use crate::bn::arith::{BN_add, BN_add_word, BN_cmp, BN_mod_add, BN_mod_inverse, BN_sub_word};
     use crate::bn::bignum::{
         BN_abs_is_word, BN_bn2bin, BN_dup, BN_free, BN_get_flags, BN_get_word, BN_hex2bn,
-        BN_is_one, BN_is_word, BN_set_flags, BN_set_word, BN_FLG_CONSTTIME, BN_FLG_SECURE,
+        BN_is_negative, BN_is_one, BN_is_word, BN_set_flags, BN_set_negative, BN_set_word,
+        BN_FLG_CONSTTIME, BN_FLG_SECURE,
     };
+    use crate::ec::asn1::i2d_ECDSA_SIG;
     use crate::ec::curve::EC_GROUP_new_by_curve_name;
     use crate::ec::ecdsa::{
-        ECDSA_SIG_get0, ECDSA_SIG_set0, ECDSA_do_sign, ECDSA_sign, ECDSA_sign_setup,
+        ECDSA_SIG_get0, ECDSA_SIG_set0, ECDSA_do_sign, ECDSA_sign, ECDSA_sign_setup, ECDSA_verify,
     };
     use crate::ec::key::{
         EC_KEY_free, EC_KEY_generate_key, EC_KEY_get0_private_key, EC_KEY_new_by_curve_name,
@@ -3145,6 +3149,208 @@ mod tests {
             BN_free(n_plus_1);
             BN_free(all_ones);
             BN_free(just_n);
+            BN_CTX_free(ctx);
+            EC_KEY_free(ec);
+        }
+    }
+
+    /// A caller-supplied **negative** private scalar is contract-invalid metadata,
+    /// but the authority has a defined observable and the crate matches it.
+    ///
+    /// **Authority measurement** (OpenSSL 3.6.4, `evidence/frc3/negd/`):
+    /// - `EC_KEY_set_private_key` answers `1` for `-d`, with an empty error queue,
+    ///   and stores `-d` (`EC_KEY_get0_private_key` returns the negative value);
+    /// - `ECDSA_do_sign_ex` signs and returns the same `s` as the positive
+    ///   magnitude (the Montgomery sequence uses the magnitude);
+    /// - that signature verifies under `Q = |d|·G` and **not** under the point
+    ///   `EC_POINT_mul(d)` produces from the signed value.
+    ///
+    /// The crate must therefore keep the sign as stored data, admit the fixed-width
+    /// magnitude to the typed arm, and sign the magnitude. The test also pins the
+    /// arm: `sign_count` must advance, so the negative scalar cannot silently fall
+    /// back to the generic sequence (the previously reachable `neg` arm).
+    ///
+    /// *Mutations.* Reinstating `value.neg != 0` in `stage_private_scalar` (or
+    /// `stage_limbs`/`stage_magnitude`) sends the scalar to the generic arm and
+    /// fails the `sign_count` assertion; refusing the scalar at
+    /// `EC_KEY_set_private_key` fails the import assertion; dropping the sign in
+    /// `new_fixed_width_private` fails the stored-sign assertion.
+    #[test]
+    fn a_negative_private_scalar_takes_the_typed_arm_and_signs_its_magnitude() {
+        use crate::ec::p256::fixed_base::probe::sign_count;
+
+        let dgst = [0x5au8; 32];
+        // SAFETY: every object is created and released here.
+        unsafe {
+            let ec = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
+            assert!(!ec.is_null());
+            let group = EC_KEY_get0_group(ec);
+            assert!(!group.is_null());
+            let order = EC_GROUP_get0_order(group);
+            assert!(!order.is_null());
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+
+            // The fixed nonce the authority measurement used.
+            let k_bytes = [0x11u8; 32];
+            let k = fixed_bn(&k_bytes);
+            assert!(!k.is_null());
+            let point = EC_POINT_new(group);
+            let x = BN_new();
+            let r = BN_new();
+            assert!(!point.is_null() && !x.is_null() && !r.is_null());
+            assert_eq!(
+                EC_POINT_mul(group, point, k, ptr::null(), ptr::null(), ctx),
+                1
+            );
+            assert_eq!(
+                EC_POINT_get_affine_coordinates(group, point, x, ptr::null_mut(), ctx),
+                1
+            );
+            assert_eq!(BN_nnmod(r, x, order, ctx), 1);
+            let kinv = BN_mod_inverse(ptr::null_mut(), k, order, ctx);
+            assert!(!kinv.is_null());
+
+            let n_minus_1 = BN_dup(order);
+            assert!(!n_minus_1.is_null());
+            assert_eq!(BN_sub_word(n_minus_1, 1), 1);
+            let neg_one = fixed_bn(&[0x01]);
+            assert!(!neg_one.is_null());
+            BN_set_negative(neg_one, 1);
+            BN_set_negative(n_minus_1, 1);
+
+            let cases: [(&str, *mut BigNum, &str); 2] = [
+                (
+                    "-1",
+                    neg_one,
+                    "A45F14A0E74893B8800E6C428FB154135865EEDF5481EDF682FC3FDA33E80D92",
+                ),
+                (
+                    "-(n-1)",
+                    n_minus_1,
+                    "0146910418B76C482597396315F4519221D52BCD44C996B9DE7BF80D605819AD",
+                ),
+            ];
+
+            for (label, d, expected_hex) in cases {
+                assert_eq!(BN_is_negative(d), 1, "{label}: input must be negative");
+                crate::runtime::err::ERR_clear_error();
+                assert_eq!(EC_KEY_set_private_key(ec, d), 1, "{label}: import");
+                assert_eq!(
+                    crate::runtime::err::ERR_peek_error(),
+                    0,
+                    "{label}: import must not raise, as the authority does not"
+                );
+
+                let stored = EC_KEY_get0_private_key(ec);
+                assert!(!stored.is_null());
+                assert_eq!((*stored).neg, 1, "{label}: the sign is preserved as data");
+                assert_eq!(
+                    (*stored).d.len(),
+                    4,
+                    "{label}: a negative scalar is stored at the fixed width"
+                );
+
+                // The signature is the magnitude's: verify against |d|*G.
+                let magnitude = BN_dup(d);
+                assert!(!magnitude.is_null());
+                BN_set_negative(magnitude, 0);
+                let public = EC_POINT_new(group);
+                assert!(!public.is_null());
+                assert_eq!(
+                    EC_POINT_mul(group, public, magnitude, ptr::null(), ptr::null(), ctx),
+                    1
+                );
+                assert_eq!(EC_KEY_set_public_key(ec, public), 1);
+
+                let before = sign_count();
+                let sig = ECDSA_do_sign_ex(dgst.as_ptr(), dgst.len() as c_int, kinv, r, ec);
+                assert!(!sig.is_null(), "{label}: the sign must succeed");
+                assert_eq!(
+                    sign_count(),
+                    before + 1,
+                    "{label}: a negative fixed-width d must take the typed arm"
+                );
+                assert_eq!(
+                    crate::runtime::err::ERR_peek_error(),
+                    0,
+                    "{label}: signing must not raise, as the authority does not"
+                );
+
+                let mut hex_bytes = expected_hex.as_bytes().to_vec();
+                hex_bytes.push(0);
+                let mut expected_ptr: *mut BigNum = ptr::null_mut();
+                assert!(BN_hex2bn(&mut expected_ptr, hex_bytes.as_ptr().cast()) > 0);
+                assert!(!expected_ptr.is_null());
+                assert_eq!(
+                    BN_ucmp((*sig).s, expected_ptr),
+                    0,
+                    "{label}: s must be the authority's magnitude signature"
+                );
+                assert_eq!(
+                    ECDSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, sig, ec),
+                    1,
+                    "{label}: the magnitude signature verifies under Q = |d|*G"
+                );
+
+                // The DER entry point answers the same: 1 under Q(|d|), 0 under
+                // the signed point (the authority's measured result).
+                let mut der_buf = [0u8; 72];
+                let mut der_ptr = der_buf.as_mut_ptr();
+                let der_len = i2d_ECDSA_SIG(sig, &raw mut der_ptr);
+                assert!(der_len > 0 && der_len as usize <= der_buf.len());
+                assert_eq!(
+                    ECDSA_verify(
+                        0,
+                        dgst.as_ptr(),
+                        dgst.len() as c_int,
+                        der_buf.as_ptr(),
+                        der_len,
+                        ec
+                    ),
+                    1,
+                    "{label}: ECDSA_verify under Q = |d|*G"
+                );
+
+                // The authority's caller-visible consequence: the point from the
+                // signed value is the negation, so the same signature does not
+                // verify against it.
+                assert_eq!(
+                    EC_POINT_mul(group, public, d, ptr::null(), ptr::null(), ctx),
+                    1
+                );
+                assert_eq!(EC_KEY_set_public_key(ec, public), 1);
+                assert_eq!(
+                    ECDSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, sig, ec),
+                    0,
+                    "{label}: the signature must not verify under the signed point"
+                );
+                assert_eq!(
+                    ECDSA_verify(
+                        0,
+                        dgst.as_ptr(),
+                        dgst.len() as c_int,
+                        der_buf.as_ptr(),
+                        der_len,
+                        ec
+                    ),
+                    0,
+                    "{label}: ECDSA_verify must not accept the signed point"
+                );
+
+                EC_POINT_free(public);
+                BN_free(magnitude);
+                BN_free(expected_ptr);
+                ECDSA_SIG_free(sig);
+            }
+
+            BN_free(neg_one);
+            BN_free(n_minus_1);
+            BN_free(k);
+            EC_POINT_free(point);
+            BN_free(x);
+            BN_free(r);
+            BN_clear_free(kinv);
             BN_CTX_free(ctx);
             EC_KEY_free(ec);
         }

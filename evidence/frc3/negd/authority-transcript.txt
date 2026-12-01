@@ -1,0 +1,490 @@
+# Authority transcript — negative ECDSA private scalar
+
+Instrument: `evidence/frc3/negd/probe.c` (this directory), linked against the
+pinned production prefix below; run inside `docker/openssl-rs-court.sh` on
+2026-11-30.
+
+| | value |
+|---|---|
+| prefix libcrypto.so.3 sha256 | `611e511db4273c4b6b522031fd171efce71b80661bb8310c2a21dfd18ec0efd2` (7,295,816 B) |
+| prefix bin/openssl sha256 | `8f7c39caae15077cf059461a267f9776d59d070a73794ed4cb6dc8219fc3e9a2` |
+| probe source sha256 | `70f080c9cef22726137e958f48891491d4094d40e352bd46141438e7b02e01fd` |
+| probe binary sha256 | `7d7b721af62f055f5c1096a2cf5b3b1e6b8a51583de8bf0bd6ff8fc1c3a1956c` |
+| compiler | `gcc (Debian 12.2.0-14+deb12u1) 12.2.0` |
+
+Command (inside the court):
+
+```text
+docker/openssl-rs-court.sh exec sh /work/evidence/frc3/negd/run.sh
+```
+
+Compiler deprecation warnings are omitted; the program output is verbatim.
+OpenSSL authority: OpenSSL 3.6.4 25 Aug 2026
+
+=== d = +1 (control) ===
+  d (caller)                   01
+  negative=0 bits=1 limbs=1
+  EC_KEY_set_private_key => 1
+  import error queue (oldest first):
+    (empty)
+  import records=0, ERR_peek_error after drain=0x00000000
+  stored private               01
+  Q from signed d              x=6B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C296 y=4FE342E2FE1A7F9B8EE7EB4A7C0F9E162BCE33576B315ECECBB6406837BF51F5
+  Q from |d|                   x=6B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C296 y=4FE342E2FE1A7F9B8EE7EB4A7C0F9E162BCE33576B315ECECBB6406837BF51F5
+  Q(signed) == Q(|d|) : 1
+  ECDSA_do_sign_ex(key as imported) => signature
+  do_sign_ex error queue (oldest first):
+    (empty)
+  do_sign_ex records=0, ERR_peek_error after drain=0x00000000
+  s                            A45F14A0E74893B8800E6C428FB154135865EEDF5481EDF682FC3FDA33E80D92
+  ECDSA_do_verify vs Q(signed d) => 1
+  verify Q(signed) error queue (oldest first):
+    (empty)
+  verify Q(signed) records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_do_verify vs Q(|d|)      => 1
+  verify Q(|d|) error queue (oldest first):
+    (empty)
+  verify Q(|d|) records=0, ERR_peek_error after drain=0x00000000
+  i2d_ECDSA_SIG => 71
+  ECDSA_verify vs Q(signed d)   => 1
+  ECDSA_verify Q(signed) error queue (oldest first):
+    (empty)
+  ECDSA_verify Q(signed) records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_verify vs Q(|d|)        => 1
+  ECDSA_verify Q(|d|) error queue (oldest first):
+    (empty)
+  ECDSA_verify Q(|d|) records=0, ERR_peek_error after drain=0x00000000
+  EC_KEY_set_private_key(|d|) => 1
+  import |d| error queue (oldest first):
+    (empty)
+  import |d| records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_do_sign_ex(|d|) => signature
+  do_sign_ex |d| error queue (oldest first):
+    (empty)
+  do_sign_ex |d| records=0, ERR_peek_error after drain=0x00000000
+  s (signed import)            A45F14A0E74893B8800E6C428FB154135865EEDF5481EDF682FC3FDA33E80D92
+  s (|d| import)               A45F14A0E74893B8800E6C428FB154135865EEDF5481EDF682FC3FDA33E80D92
+  signed-import signature == |d|-import signature : r=1 s=1
+  stored after |d| import      01
+
+=== d = -1 ===
+  d (caller)                   -01
+  negative=1 bits=1 limbs=1
+  EC_KEY_set_private_key => 1
+  import error queue (oldest first):
+    (empty)
+  import records=0, ERR_peek_error after drain=0x00000000
+  stored private               -01
+  Q from signed d              x=6B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C296 y=B01CBD1C01E58065711814B583F061E9D431CCA994CEA1313449BF97C840AE0A
+  Q from |d|                   x=6B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C296 y=4FE342E2FE1A7F9B8EE7EB4A7C0F9E162BCE33576B315ECECBB6406837BF51F5
+  Q(signed) == Q(|d|) : 0
+  ECDSA_do_sign_ex(key as imported) => signature
+  do_sign_ex error queue (oldest first):
+    (empty)
+  do_sign_ex records=0, ERR_peek_error after drain=0x00000000
+  s                            A45F14A0E74893B8800E6C428FB154135865EEDF5481EDF682FC3FDA33E80D92
+  ECDSA_do_verify vs Q(signed d) => 0
+  verify Q(signed) error queue (oldest first):
+    (empty)
+  verify Q(signed) records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_do_verify vs Q(|d|)      => 1
+  verify Q(|d|) error queue (oldest first):
+    (empty)
+  verify Q(|d|) records=0, ERR_peek_error after drain=0x00000000
+  i2d_ECDSA_SIG => 71
+  ECDSA_verify vs Q(signed d)   => 0
+  ECDSA_verify Q(signed) error queue (oldest first):
+    (empty)
+  ECDSA_verify Q(signed) records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_verify vs Q(|d|)        => 1
+  ECDSA_verify Q(|d|) error queue (oldest first):
+    (empty)
+  ECDSA_verify Q(|d|) records=0, ERR_peek_error after drain=0x00000000
+  EC_KEY_set_private_key(|d|) => 1
+  import |d| error queue (oldest first):
+    (empty)
+  import |d| records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_do_sign_ex(|d|) => signature
+  do_sign_ex |d| error queue (oldest first):
+    (empty)
+  do_sign_ex |d| records=0, ERR_peek_error after drain=0x00000000
+  s (signed import)            A45F14A0E74893B8800E6C428FB154135865EEDF5481EDF682FC3FDA33E80D92
+  s (|d| import)               A45F14A0E74893B8800E6C428FB154135865EEDF5481EDF682FC3FDA33E80D92
+  signed-import signature == |d|-import signature : r=1 s=1
+  stored after |d| import      01
+
+=== d = +(n - 1) (control) ===
+  d (caller)                   FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632550
+  negative=0 bits=256 limbs=4
+  EC_KEY_set_private_key => 1
+  import error queue (oldest first):
+    (empty)
+  import records=0, ERR_peek_error after drain=0x00000000
+  stored private               FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632550
+  Q from signed d              x=6B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C296 y=B01CBD1C01E58065711814B583F061E9D431CCA994CEA1313449BF97C840AE0A
+  Q from |d|                   x=6B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C296 y=B01CBD1C01E58065711814B583F061E9D431CCA994CEA1313449BF97C840AE0A
+  Q(signed) == Q(|d|) : 1
+  ECDSA_do_sign_ex(key as imported) => signature
+  do_sign_ex error queue (oldest first):
+    (empty)
+  do_sign_ex records=0, ERR_peek_error after drain=0x00000000
+  s                            0146910418B76C482597396315F4519221D52BCD44C996B9DE7BF80D605819AD
+  ECDSA_do_verify vs Q(signed d) => 1
+  verify Q(signed) error queue (oldest first):
+    (empty)
+  verify Q(signed) records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_do_verify vs Q(|d|)      => 1
+  verify Q(|d|) error queue (oldest first):
+    (empty)
+  verify Q(|d|) records=0, ERR_peek_error after drain=0x00000000
+  i2d_ECDSA_SIG => 70
+  ECDSA_verify vs Q(signed d)   => 1
+  ECDSA_verify Q(signed) error queue (oldest first):
+    (empty)
+  ECDSA_verify Q(signed) records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_verify vs Q(|d|)        => 1
+  ECDSA_verify Q(|d|) error queue (oldest first):
+    (empty)
+  ECDSA_verify Q(|d|) records=0, ERR_peek_error after drain=0x00000000
+  EC_KEY_set_private_key(|d|) => 1
+  import |d| error queue (oldest first):
+    (empty)
+  import |d| records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_do_sign_ex(|d|) => signature
+  do_sign_ex |d| error queue (oldest first):
+    (empty)
+  do_sign_ex |d| records=0, ERR_peek_error after drain=0x00000000
+  s (signed import)            0146910418B76C482597396315F4519221D52BCD44C996B9DE7BF80D605819AD
+  s (|d| import)               0146910418B76C482597396315F4519221D52BCD44C996B9DE7BF80D605819AD
+  signed-import signature == |d|-import signature : r=1 s=1
+  stored after |d| import      FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632550
+
+=== d = -(n - 1) ===
+  d (caller)                   -FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632550
+  negative=1 bits=256 limbs=4
+  EC_KEY_set_private_key => 1
+  import error queue (oldest first):
+    (empty)
+  import records=0, ERR_peek_error after drain=0x00000000
+  stored private               -FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632550
+  Q from signed d              x=6B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C296 y=4FE342E2FE1A7F9B8EE7EB4A7C0F9E162BCE33576B315ECECBB6406837BF51F5
+  Q from |d|                   x=6B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C296 y=B01CBD1C01E58065711814B583F061E9D431CCA994CEA1313449BF97C840AE0A
+  Q(signed) == Q(|d|) : 0
+  ECDSA_do_sign_ex(key as imported) => signature
+  do_sign_ex error queue (oldest first):
+    (empty)
+  do_sign_ex records=0, ERR_peek_error after drain=0x00000000
+  s                            0146910418B76C482597396315F4519221D52BCD44C996B9DE7BF80D605819AD
+  ECDSA_do_verify vs Q(signed d) => 0
+  verify Q(signed) error queue (oldest first):
+    (empty)
+  verify Q(signed) records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_do_verify vs Q(|d|)      => 1
+  verify Q(|d|) error queue (oldest first):
+    (empty)
+  verify Q(|d|) records=0, ERR_peek_error after drain=0x00000000
+  i2d_ECDSA_SIG => 70
+  ECDSA_verify vs Q(signed d)   => 0
+  ECDSA_verify Q(signed) error queue (oldest first):
+    (empty)
+  ECDSA_verify Q(signed) records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_verify vs Q(|d|)        => 1
+  ECDSA_verify Q(|d|) error queue (oldest first):
+    (empty)
+  ECDSA_verify Q(|d|) records=0, ERR_peek_error after drain=0x00000000
+  EC_KEY_set_private_key(|d|) => 1
+  import |d| error queue (oldest first):
+    (empty)
+  import |d| records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_do_sign_ex(|d|) => signature
+  do_sign_ex |d| error queue (oldest first):
+    (empty)
+  do_sign_ex |d| records=0, ERR_peek_error after drain=0x00000000
+  s (signed import)            0146910418B76C482597396315F4519221D52BCD44C996B9DE7BF80D605819AD
+  s (|d| import)               0146910418B76C482597396315F4519221D52BCD44C996B9DE7BF80D605819AD
+  signed-import signature == |d|-import signature : r=1 s=1
+  stored after |d| import      FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632550
+
+=== d = +n (control) ===
+  d (caller)                   FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
+  negative=0 bits=256 limbs=4
+  EC_KEY_set_private_key => 1
+  import error queue (oldest first):
+    (empty)
+  import records=0, ERR_peek_error after drain=0x00000000
+  stored private               FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
+  Q from signed d              (infinity)
+  Q from |d|                   (infinity)
+  Q(signed) == Q(|d|) : 1
+  ECDSA_do_sign_ex(key as imported) => signature
+  do_sign_ex error queue (oldest first):
+    (empty)
+  do_sign_ex records=0, ERR_peek_error after drain=0x00000000
+  s                            D2D2D2D200000000D2D2D2D2D2D2D2D29B910AAD2031919AAA9901554851A648
+  ECDSA_do_verify vs Q(signed d) => 1
+  verify Q(signed) error queue (oldest first):
+    (empty)
+  verify Q(signed) records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_do_verify vs Q(|d|)      => 1
+  verify Q(|d|) error queue (oldest first):
+    (empty)
+  verify Q(|d|) records=0, ERR_peek_error after drain=0x00000000
+  i2d_ECDSA_SIG => 71
+  ECDSA_verify vs Q(signed d)   => 1
+  ECDSA_verify Q(signed) error queue (oldest first):
+    (empty)
+  ECDSA_verify Q(signed) records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_verify vs Q(|d|)        => 1
+  ECDSA_verify Q(|d|) error queue (oldest first):
+    (empty)
+  ECDSA_verify Q(|d|) records=0, ERR_peek_error after drain=0x00000000
+  EC_KEY_set_private_key(|d|) => 1
+  import |d| error queue (oldest first):
+    (empty)
+  import |d| records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_do_sign_ex(|d|) => signature
+  do_sign_ex |d| error queue (oldest first):
+    (empty)
+  do_sign_ex |d| records=0, ERR_peek_error after drain=0x00000000
+  s (signed import)            D2D2D2D200000000D2D2D2D2D2D2D2D29B910AAD2031919AAA9901554851A648
+  s (|d| import)               D2D2D2D200000000D2D2D2D2D2D2D2D29B910AAD2031919AAA9901554851A648
+  signed-import signature == |d|-import signature : r=1 s=1
+  stored after |d| import      FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
+
+=== d = -n ===
+  d (caller)                   -FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
+  negative=1 bits=256 limbs=4
+  EC_KEY_set_private_key => 1
+  import error queue (oldest first):
+    (empty)
+  import records=0, ERR_peek_error after drain=0x00000000
+  stored private               -FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
+  Q from signed d              (infinity)
+  Q from |d|                   (infinity)
+  Q(signed) == Q(|d|) : 1
+  ECDSA_do_sign_ex(key as imported) => signature
+  do_sign_ex error queue (oldest first):
+    (empty)
+  do_sign_ex records=0, ERR_peek_error after drain=0x00000000
+  s                            D2D2D2D200000000D2D2D2D2D2D2D2D29B910AAD2031919AAA9901554851A648
+  ECDSA_do_verify vs Q(signed d) => 1
+  verify Q(signed) error queue (oldest first):
+    (empty)
+  verify Q(signed) records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_do_verify vs Q(|d|)      => 1
+  verify Q(|d|) error queue (oldest first):
+    (empty)
+  verify Q(|d|) records=0, ERR_peek_error after drain=0x00000000
+  i2d_ECDSA_SIG => 71
+  ECDSA_verify vs Q(signed d)   => 1
+  ECDSA_verify Q(signed) error queue (oldest first):
+    (empty)
+  ECDSA_verify Q(signed) records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_verify vs Q(|d|)        => 1
+  ECDSA_verify Q(|d|) error queue (oldest first):
+    (empty)
+  ECDSA_verify Q(|d|) records=0, ERR_peek_error after drain=0x00000000
+  EC_KEY_set_private_key(|d|) => 1
+  import |d| error queue (oldest first):
+    (empty)
+  import |d| records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_do_sign_ex(|d|) => signature
+  do_sign_ex |d| error queue (oldest first):
+    (empty)
+  do_sign_ex |d| records=0, ERR_peek_error after drain=0x00000000
+  s (signed import)            D2D2D2D200000000D2D2D2D2D2D2D2D29B910AAD2031919AAA9901554851A648
+  s (|d| import)               D2D2D2D200000000D2D2D2D2D2D2D2D29B910AAD2031919AAA9901554851A648
+  signed-import signature == |d|-import signature : r=1 s=1
+  stored after |d| import      FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
+
+=== d = +(n + 1) (control) ===
+  d (caller)                   FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632552
+  negative=0 bits=256 limbs=4
+  EC_KEY_set_private_key => 1
+  import error queue (oldest first):
+    (empty)
+  import records=0, ERR_peek_error after drain=0x00000000
+  stored private               FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632552
+  Q from signed d              x=6B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C296 y=4FE342E2FE1A7F9B8EE7EB4A7C0F9E162BCE33576B315ECECBB6406837BF51F5
+  Q from |d|                   x=6B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C296 y=4FE342E2FE1A7F9B8EE7EB4A7C0F9E162BCE33576B315ECECBB6406837BF51F5
+  Q(signed) == Q(|d|) : 1
+  ECDSA_do_sign_ex(key as imported) => signature
+  do_sign_ex error queue (oldest first):
+    (empty)
+  do_sign_ex records=0, ERR_peek_error after drain=0x00000000
+  s                            A45F14A0E74893B8800E6C428FB154135865EEDF5481EDF682FC3FDA33E80D92
+  ECDSA_do_verify vs Q(signed d) => 1
+  verify Q(signed) error queue (oldest first):
+    (empty)
+  verify Q(signed) records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_do_verify vs Q(|d|)      => 1
+  verify Q(|d|) error queue (oldest first):
+    (empty)
+  verify Q(|d|) records=0, ERR_peek_error after drain=0x00000000
+  i2d_ECDSA_SIG => 71
+  ECDSA_verify vs Q(signed d)   => 1
+  ECDSA_verify Q(signed) error queue (oldest first):
+    (empty)
+  ECDSA_verify Q(signed) records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_verify vs Q(|d|)        => 1
+  ECDSA_verify Q(|d|) error queue (oldest first):
+    (empty)
+  ECDSA_verify Q(|d|) records=0, ERR_peek_error after drain=0x00000000
+  EC_KEY_set_private_key(|d|) => 1
+  import |d| error queue (oldest first):
+    (empty)
+  import |d| records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_do_sign_ex(|d|) => signature
+  do_sign_ex |d| error queue (oldest first):
+    (empty)
+  do_sign_ex |d| records=0, ERR_peek_error after drain=0x00000000
+  s (signed import)            A45F14A0E74893B8800E6C428FB154135865EEDF5481EDF682FC3FDA33E80D92
+  s (|d| import)               A45F14A0E74893B8800E6C428FB154135865EEDF5481EDF682FC3FDA33E80D92
+  signed-import signature == |d|-import signature : r=1 s=1
+  stored after |d| import      FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632552
+
+=== d = -(n + 1) ===
+  d (caller)                   -FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632552
+  negative=1 bits=256 limbs=4
+  EC_KEY_set_private_key => 1
+  import error queue (oldest first):
+    (empty)
+  import records=0, ERR_peek_error after drain=0x00000000
+  stored private               -FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632552
+  Q from signed d              x=6B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C296 y=B01CBD1C01E58065711814B583F061E9D431CCA994CEA1313449BF97C840AE0A
+  Q from |d|                   x=6B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C296 y=4FE342E2FE1A7F9B8EE7EB4A7C0F9E162BCE33576B315ECECBB6406837BF51F5
+  Q(signed) == Q(|d|) : 0
+  ECDSA_do_sign_ex(key as imported) => signature
+  do_sign_ex error queue (oldest first):
+    (empty)
+  do_sign_ex records=0, ERR_peek_error after drain=0x00000000
+  s                            A45F14A0E74893B8800E6C428FB154135865EEDF5481EDF682FC3FDA33E80D92
+  ECDSA_do_verify vs Q(signed d) => 0
+  verify Q(signed) error queue (oldest first):
+    (empty)
+  verify Q(signed) records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_do_verify vs Q(|d|)      => 1
+  verify Q(|d|) error queue (oldest first):
+    (empty)
+  verify Q(|d|) records=0, ERR_peek_error after drain=0x00000000
+  i2d_ECDSA_SIG => 71
+  ECDSA_verify vs Q(signed d)   => 0
+  ECDSA_verify Q(signed) error queue (oldest first):
+    (empty)
+  ECDSA_verify Q(signed) records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_verify vs Q(|d|)        => 1
+  ECDSA_verify Q(|d|) error queue (oldest first):
+    (empty)
+  ECDSA_verify Q(|d|) records=0, ERR_peek_error after drain=0x00000000
+  EC_KEY_set_private_key(|d|) => 1
+  import |d| error queue (oldest first):
+    (empty)
+  import |d| records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_do_sign_ex(|d|) => signature
+  do_sign_ex |d| error queue (oldest first):
+    (empty)
+  do_sign_ex |d| records=0, ERR_peek_error after drain=0x00000000
+  s (signed import)            A45F14A0E74893B8800E6C428FB154135865EEDF5481EDF682FC3FDA33E80D92
+  s (|d| import)               A45F14A0E74893B8800E6C428FB154135865EEDF5481EDF682FC3FDA33E80D92
+  signed-import signature == |d|-import signature : r=1 s=1
+  stored after |d| import      FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632552
+
+=== d = +2^255 + 7 (control) ===
+  d (caller)                   8000000000000000000000000000000000000000000000000000000000000007
+  negative=0 bits=256 limbs=4
+  EC_KEY_set_private_key => 1
+  import error queue (oldest first):
+    (empty)
+  import records=0, ERR_peek_error after drain=0x00000000
+  stored private               8000000000000000000000000000000000000000000000000000000000000007
+  Q from signed d              x=D5D3042713CB4896E13307617DB7FC28E9EC0C80703C1E8CA3EC2CD8AE151DAC y=CCB3DDFDBE496DA1372CE72FF485932131400AF8571FFF6E1A11AB605E42A480
+  Q from |d|                   x=D5D3042713CB4896E13307617DB7FC28E9EC0C80703C1E8CA3EC2CD8AE151DAC y=CCB3DDFDBE496DA1372CE72FF485932131400AF8571FFF6E1A11AB605E42A480
+  Q(signed) == Q(|d|) : 1
+  ECDSA_do_sign_ex(key as imported) => signature
+  do_sign_ex error queue (oldest first):
+    (empty)
+  do_sign_ex records=0, ERR_peek_error after drain=0x00000000
+  s                            0621FE14D3F7538F933A86825B7BB478B793021B4523CA3E86E1F67FC0407C8D
+  ECDSA_do_verify vs Q(signed d) => 1
+  verify Q(signed) error queue (oldest first):
+    (empty)
+  verify Q(signed) records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_do_verify vs Q(|d|)      => 1
+  verify Q(|d|) error queue (oldest first):
+    (empty)
+  verify Q(|d|) records=0, ERR_peek_error after drain=0x00000000
+  i2d_ECDSA_SIG => 70
+  ECDSA_verify vs Q(signed d)   => 1
+  ECDSA_verify Q(signed) error queue (oldest first):
+    (empty)
+  ECDSA_verify Q(signed) records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_verify vs Q(|d|)        => 1
+  ECDSA_verify Q(|d|) error queue (oldest first):
+    (empty)
+  ECDSA_verify Q(|d|) records=0, ERR_peek_error after drain=0x00000000
+  EC_KEY_set_private_key(|d|) => 1
+  import |d| error queue (oldest first):
+    (empty)
+  import |d| records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_do_sign_ex(|d|) => signature
+  do_sign_ex |d| error queue (oldest first):
+    (empty)
+  do_sign_ex |d| records=0, ERR_peek_error after drain=0x00000000
+  s (signed import)            0621FE14D3F7538F933A86825B7BB478B793021B4523CA3E86E1F67FC0407C8D
+  s (|d| import)               0621FE14D3F7538F933A86825B7BB478B793021B4523CA3E86E1F67FC0407C8D
+  signed-import signature == |d|-import signature : r=1 s=1
+  stored after |d| import      8000000000000000000000000000000000000000000000000000000000000007
+
+=== d = -(2^255 + 7) ===
+  d (caller)                   -8000000000000000000000000000000000000000000000000000000000000007
+  negative=1 bits=256 limbs=4
+  EC_KEY_set_private_key => 1
+  import error queue (oldest first):
+    (empty)
+  import records=0, ERR_peek_error after drain=0x00000000
+  stored private               -8000000000000000000000000000000000000000000000000000000000000007
+  Q from signed d              x=D5D3042713CB4896E13307617DB7FC28E9EC0C80703C1E8CA3EC2CD8AE151DAC y=334C220141B6925FC8D318D00B7A6CDECEBFF508A8E00091E5EE549FA1BD5B7F
+  Q from |d|                   x=D5D3042713CB4896E13307617DB7FC28E9EC0C80703C1E8CA3EC2CD8AE151DAC y=CCB3DDFDBE496DA1372CE72FF485932131400AF8571FFF6E1A11AB605E42A480
+  Q(signed) == Q(|d|) : 0
+  ECDSA_do_sign_ex(key as imported) => signature
+  do_sign_ex error queue (oldest first):
+    (empty)
+  do_sign_ex records=0, ERR_peek_error after drain=0x00000000
+  s                            0621FE14D3F7538F933A86825B7BB478B793021B4523CA3E86E1F67FC0407C8D
+  ECDSA_do_verify vs Q(signed d) => 0
+  verify Q(signed) error queue (oldest first):
+    (empty)
+  verify Q(signed) records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_do_verify vs Q(|d|)      => 1
+  verify Q(|d|) error queue (oldest first):
+    (empty)
+  verify Q(|d|) records=0, ERR_peek_error after drain=0x00000000
+  i2d_ECDSA_SIG => 70
+  ECDSA_verify vs Q(signed d)   => 0
+  ECDSA_verify Q(signed) error queue (oldest first):
+    (empty)
+  ECDSA_verify Q(signed) records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_verify vs Q(|d|)        => 1
+  ECDSA_verify Q(|d|) error queue (oldest first):
+    (empty)
+  ECDSA_verify Q(|d|) records=0, ERR_peek_error after drain=0x00000000
+  EC_KEY_set_private_key(|d|) => 1
+  import |d| error queue (oldest first):
+    (empty)
+  import |d| records=0, ERR_peek_error after drain=0x00000000
+  ECDSA_do_sign_ex(|d|) => signature
+  do_sign_ex |d| error queue (oldest first):
+    (empty)
+  do_sign_ex |d| records=0, ERR_peek_error after drain=0x00000000
+  s (signed import)            0621FE14D3F7538F933A86825B7BB478B793021B4523CA3E86E1F67FC0407C8D
+  s (|d| import)               0621FE14D3F7538F933A86825B7BB478B793021B4523CA3E86E1F67FC0407C8D
+  signed-import signature == |d|-import signature : r=1 s=1
+  stored after |d| import      8000000000000000000000000000000000000000000000000000000000000007
+
+=== BN_bn2binpad (the nonce-KDF input, authority §3.7) ===
+  +1                 negative=0 len=96 magnitude_len=96 bytes_equal=1
+  -1                 negative=1 len=96 magnitude_len=96 bytes_equal=1
+  +(n - 1)           negative=0 len=96 magnitude_len=96 bytes_equal=1
+  -(n - 1)           negative=1 len=96 magnitude_len=96 bytes_equal=1
+  +(2^255 + 7)       negative=0 len=96 magnitude_len=96 bytes_equal=1
+  -(2^255 + 7)       negative=1 len=96 magnitude_len=96 bytes_equal=1

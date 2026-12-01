@@ -439,7 +439,8 @@ sequence by its **shape**, not by its magnitude.
 
 **The range predicate is removed.** `adopts_scalar`
 (`src/ec/p256/fixed_base.rs:890`) now tests only the fixed-width shape
-(`neg == 0 && d.len() == LIMBS`); the `ct_ge(d, n)` comparison is gone. The
+(`d.len() == LIMBS`; the `neg == 0` term was removed by the measurement in
+§3.12); the `ct_ge(d, n)` comparison is gone. The
 selection is therefore a branch on public-invalid representation metadata, never
 on the scalar's magnitude, and the typed arm is taken for every admitted P-256
 key. Two properties make this sound:
@@ -902,9 +903,10 @@ secret population is zero; it is not a length observation of a secret value.
 **Domain preservation.** Every `d < n` takes the typed arm exactly as before and
 its value is unchanged; the four-limb non-canonical cases (`n`, `n + 1`, `n + 2`,
 `2^256 - 1`) still take the typed arm and still produce the authority values of
-§3.7, because the check is false for a four-limb scalar; a negative four-limb
-scalar is not refused by the width check and keeps its previous generic
-behaviour.
+§3.7, because the check is false for a four-limb scalar. The sentence here in the
+2026-11-30 text saying a negative four-limb scalar “keeps its previous generic
+behaviour” is superseded by §3.12: after that measurement the negative scalar is
+stored at the fixed width and takes the typed arm too, matching the authority.
 
 **Allocation on the refusal path.** The authority allocates nothing inside the
 failing `bn_mul_mont_fixed_top` call: it returns at the word-count test before
@@ -933,6 +935,91 @@ crate-internal fixed-width four-limb storage does), so it is recorded rather
 than repaired. (d) No constant-time, cache, branch-predictor or timing claim is
 made; this section is a compatibility and control-flow classification, not a
 timing measurement.
+
+---
+
+### 3.12 The private-scalar sign predicate — measured and removed (2026-11-30)
+
+This subsection closes the `UNDETERMINED` item of
+`ADJUDICATION-1d3aac93.md` §21.5(3): a caller-supplied private scalar with the
+**negative** flag set. It does not reopen §3.7 or §3.11: the typed-vs-generic
+selection on magnitude and on width stays as they established it.
+
+**Authority measurement.** `evidence/frc3/negd/probe.c`, linked against the
+pinned production prefix `forensics/authorities/prefix/openssl-3.6.4-production`
+(OpenSSL 3.6.4, 25 Aug 2026), with the same fixed nonce as §3.7/§3.11. The
+verbatim transcript is `evidence/frc3/negd/authority-transcript.txt`; the
+observations that decide the crate's behaviour are:
+
+| case | `EC_KEY_set_private_key` | stored | `ECDSA_do_sign_ex` | `s` | verify `Q = |d|·G` | verify `Q = d·G` |
+|---|---|---|---|---|---|---|
+| `-1` | 1, no error | `-01` | signature, no error | `A45F…0D92` (same as `+1`) | 1 | **0** |
+| `-(n - 1)` | 1, no error | `-FFFF…2550` | signature, no error | `0146…19AD` (same as `+(n - 1)`) | 1 | **0** |
+| `-n` | 1, no error | `-FFFF…2551` | signature, no error | `D2D2…A648` (same as `+n`) | 1 | 1 (both points are infinity) |
+| `-(n + 1)` | 1, no error | `-FFFF…2552` | signature, no error | `A45F…0D92` (same as `+(n + 1)`) | 1 | **0** |
+| `-(2^255 + 7)` | 1, no error | `-8000…0007` | signature, no error | `0621…C8D` (same as `+(2^255 + 7)`) | 1 | **0** |
+
+The authority therefore **accepts** the negative scalar, **stores its sign**,
+and **signs its magnitude**: the Montgomery sequence ignores the sign, so the
+signature is the positive magnitude's. The point obtained from the signed value
+is the negation, so the magnitude's signature does not verify against it. The
+error queue is empty after import and after signing in every case. On the DER
+encoding of the same signature, `ECDSA_verify` returns the same values as the
+table's `ECDSA_do_verify` columns (1 under `Q = |d|·G`, 0 under `Q = d·G`), also
+with an empty error queue.
+
+**The crate before the fix.** `EC_KEY_set_private_key` preserved the sign (the
+`new_fixed_width_private` refusal fell back to `BN_dup`, whose normalised width
+is the magnitude's significant limbs), and `stage_private_scalar` rejected
+`neg != 0`, so `adopts_scalar` was false and the generic sequence signed with the
+magnitude. The observable signature was already the authority's, but the
+`neg` arm was a control-flow observation on a contract-invalid flag that is not
+an error path, which §2.4's public-invalid-error clause does not cover.
+
+**The crate after the fix.** The sign is preserved as **data** and no longer
+selects a path: `new_fixed_width_private` and
+`establish_private_scalar_storage` stage the magnitude with
+`stage_magnitude` and store the caller's `neg` on the fixed-width object, and
+`stage_private_scalar` reads only `d.len() == LIMBS`. A negative scalar is
+therefore stored at four limbs, admitted by `adopts_scalar`, and signed by the
+typed arm with its magnitude; `private_scalar_kdf_input` also consumes the
+magnitude, which is what the authority's `BN_bn2binpad` does (measured: it
+writes the same 96 bytes for `d` and `-d`; transcript's final block). The width
+check of
+§3.11 is unchanged, so a five-limb negative magnitude is still refused at the
+same coordinate.
+
+**Model consequence.** The `neg` arm is **unreachable by construction**, not
+relocated: for every admitted P-256 private scalar — positive or negative — the
+import path establishes the same four-limb shape and the signing ingress never
+reads the sign. The only observation on a caller-supplied scalar remains the
+one-time masked length read of §3.8. No §2.4 exception is invoked and no
+“negligible probability” argument is made: the branch is gone.
+
+**Test and mutation.**
+`ec::ecdsa_ossl::tests::a_negative_private_scalar_takes_the_typed_arm_and_signs_its_magnitude`
+pins the authority constants above, the preserved stored sign, the four-limb
+storage, an empty error queue, `sign_count` advancing (the typed arm),
+`ECDSA_do_verify` = 1 under `Q = |d|·G` and 0 under `Q = d·G`, and the same two
+answers from `ECDSA_verify` on the DER encoding.
+Reinstating `value.neg != 0` in `stage_private_scalar` makes the test fail at the
+`sign_count` assertion (`left: 0`, `right: 1`); the mutation was applied, run and
+reverted. `ec::p256::fixed_base::tests::magnitude_staging_ignores_the_sign` and
+the extended `fixed_width_private_storage_preserves_the_value` /
+`establish_private_storage_widens_in_place` cover the storage half.
+
+**Gate (reduced test profile: no test debuginfo, no incremental build).**
+`cargo fmt --all -- --check` 0; `cargo clippy --all-targets -- -D warnings` 0;
+`cargo test --lib ec::` 151 passed / 0 failed / 1 ignored;
+`cargo test --lib` 2674 passed / 0 failed / 56 ignored. No earlier verdict is
+edited; §21.5(3) and §21.8's negative-`d` item in the adjudication are
+superseded by this measurement.
+
+**Residual.** The sign is still returned by `EC_KEY_get0_private_key` (as the
+authority returns it), and a caller-supplied negative scalar still produces a
+signature that does not verify against the public point derived from the signed
+value — the authority's caller-visible behaviour, recorded rather than
+“fixed”. No constant-time or timing claim is made.
 
 ---
 

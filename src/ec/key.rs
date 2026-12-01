@@ -1395,8 +1395,10 @@ pub unsafe extern "C" fn EC_KEY_get0_private_key(key: *const EcKey) -> *const Bi
 /// staged once with the constant-instruction ingress and copied without `normalise`, so the
 /// import-time trim does not branch on the secret. Signing then reads the four limbs at fixed
 /// offsets ([`crate::ec::p256::fixed_base`]); `BN_num_bits`, serialisation, comparison and the
-/// generic arithmetic are value-based and therefore unchanged. A negative or wider-than-four-limb
-/// scalar is public-invalid and keeps the authority's `BN_dup` shape.
+/// generic arithmetic are value-based and therefore unchanged. A negative scalar is stored at the
+/// same fixed width with its sign preserved: the authority accepts it and keeps the sign, and its
+/// signing sequence uses the magnitude, which the crate reproduces (`evidence/frc3/negd/`). A
+/// wider-than-four-limb scalar is public-invalid and keeps the authority's `BN_dup` shape.
 ///
 /// # Safety
 ///
@@ -1445,8 +1447,11 @@ pub unsafe extern "C" fn EC_KEY_set_private_key(key: *mut EcKey, priv_key: *cons
             // The constructor copies the staged four limbs without running
             // `normalise`, so the key-import trim no longer executes on the secret.
             //
-            // A negative or wider-than-four-limb scalar is public-invalid for a
-            // P-256 order element and keeps the authority's `BN_dup` shape.
+            // A negative scalar is stored here with its sign preserved: the authority
+            // accepts it and keeps the sign, and signing uses the magnitude
+            // (`evidence/frc3/negd/`). Only a wider-than-four-limb magnitude is
+            // public-invalid for a P-256 order element and keeps the authority's
+            // `BN_dup` shape.
             match crate::ec::p256::fixed_base::new_fixed_width_private(priv_key) {
                 Some(fixed) => fixed,
                 None => {
