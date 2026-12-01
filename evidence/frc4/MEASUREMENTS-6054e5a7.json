@@ -1,0 +1,105 @@
+{
+  "schema": "openssl-rs.frc-measurement-status/v1",
+  "candidate": "6054e5a7aad4bfbd2fa265758e6ebbb699ac927017396357032b7bd9368d385f",
+  "candidate_short": "6054e5a7",
+  "source_commit": "6c091db580e28a7cc748a561c4b4f78dedf30697",
+  "source_tree": "b860addefc4018f879eb0ac1139972af9a19d4c5",
+  "build_id": "bc83b305351b8542dd86d7d2f7b7bdb879d97e8b",
+  "predecessor_candidate": "642d3e74955112149bf0a74eb6968a9f74106cf0242943c12133690e3098bb52",
+  "predecessor_source_commit": "df5952ee512fc09400c4b36dbc6ac386002cbd87",
+  "rule": "A measurement is evidence only for the exact artifact it was run against. No result from an earlier candidate is carried forward. The rows below name the candidate each population is actually bound to, and mark its status for 6054e5a7 explicitly.",
+  "source_changes_since_predecessor": [
+    "0651ffa6 BN_CTX: the poison is now a checked transition system, and it found a fail-open",
+    "5ec57e74 BN_CTX: the poison fails closed at its field maximum",
+    "cfcc7b35 BN_CTX: restore the layout and keep the F2 poison, without a new field",
+    "0570541e ECDSA: an encoder allocation failure no longer returns success with a bogus length",
+    "e9a79301 FRC-3: the leakage model defines observation, not instruction shape",
+    "6c091db5 FRC-3: both unattributed contexts resolved, one permitted one prohibited"
+  ],
+  "run_for_this_candidate": [
+    {
+      "measurement": "test-seam scan",
+      "status": "RUN",
+      "result": "ABSENT",
+      "subject": "6054e5a7 (unstripped, stripped, archive, .text, DWARF names)",
+      "controls": "positive (ossl_ecdsa_deterministic_sign 1, ECDSA_do_sign 2, crypto/bn/bn_lib.c 1) and negative (openssl_rs-ee91ddf4ed8eb229 sym 533 / strings 1572 / raw 1995) both fire",
+      "record": "evidence/frc4/SEAM-SCAN-6054e5a7.json"
+    }
+  ],
+  "not_run_for_this_candidate": [
+    {
+      "measurement": "deployment ctgrind populations",
+      "bound_to": ["606b63c3 (stripped deployment DSO, DWARF 2c505973)", "1d3aac93", "8e48150a"],
+      "population_record": "evidence/frc3/dso/REPORT.md §4; evidence/frc4/CANDIDATE-1d3aac93.md §7",
+      "populations": [
+        "P1-sign-tainted-d",
+        "P1b-sign-with-setup",
+        "P2-ex-tainted-kinv",
+        "P2b-ex-tainted-kinv-and-d",
+        "P3-tainted-digest",
+        "qualification-probe",
+        "control-positive-cmpnaive",
+        "control-negative-cmpcmp"
+      ],
+      "status_for_6054e5a7": "NOT_RUN",
+      "gate": "BOUNDARY — re-run the deployment ctgrind populations against the stripped DSO 6054e5a7 and its DWARF 70780691; a green result for 606b63c3 or 1d3aac93 says nothing about this artifact. The leakage-model revision e9a79301 also changes what these populations are permitted to claim."
+    },
+    {
+      "measurement": "KEYCLASS timing populations (dudect)",
+      "bound_to": ["606b63c3", "1d3aac93"],
+      "population_record": "evidence/frc3/dso/KEYCLASS.md; evidence/frc4/CANDIDATE-1d3aac93.md §8",
+      "populations": [
+        "limb2",
+        "negctl",
+        "len (reported, not the subject)",
+        "calibration cmpcmp (must not fire)",
+        "calibration cmpnaive (must fire)"
+      ],
+      "status_for_6054e5a7": "NOT_RUN",
+      "gate": "BOUNDARY — re-run KEYCLASS against the stripped DSO 6054e5a7 with the revised leakage model; the limb2 result is bound to the earlier artifacts, not to this candidate."
+    },
+    {
+      "measurement": "machine-code relational timing",
+      "bound_to": ["642d3e74 (stripped DSO, build-id d4d2ffc5)"],
+      "population_record": "evidence/frc3/MACHINE-RELATIONAL-TIMING.md",
+      "subject_identity": "evidence/frc3/dso/machine-relational/logs/build.identity (subject sha256 642d3e74…)",
+      "status_for_6054e5a7": "NOT_RUN",
+      "gate": "BOUNDARY — re-run the fixed-nonce instruction-identity population against the stripped DSO 6054e5a7 (.text 616c5055, 5,333,102 B); the source changed after df5952ee, so the instruction stream is not the one measured."
+    },
+    {
+      "measurement": "allocation-failure differential (five-limb sweep)",
+      "bound_to": ["642d3e74 (candidate D, from df5952ee)", "prefix baseline 8e48150a", "2d546e10"],
+      "population_record": "evidence/frc3/ALLOC-FAILURE-642d3e74.json; evidence/frc3/ALLOC-FAILURE-DIFFERENTIAL.md",
+      "status_for_6054e5a7": "NOT_RUN",
+      "gate": "BOUNDARY — re-run the two-axis allocation-failure differential against 6054e5a7 if an allocation-failure claim is needed. 0570541e changes the ECDSA encoder's failure path, so the 642d3e74 sweep is stale even at the same signing surface."
+    },
+    {
+      "measurement": "consumer closure / L7 replay (curl, OpenSSH, nginx, HAProxy, Redis and the 33-family cohort)",
+      "bound_to": ["642d3e74"],
+      "population_record": "evidence/frc/closure-reeval/CALL-SITES-642d3e74.json; evidence/frc/closure-reeval/WITNESSES-642d3e74.json; evidence/frc/closure-reeval/ABI-DIFF.json",
+      "status_for_6054e5a7": "NOT_RUN",
+      "gate": "BOUNDARY — the re-evaluation states src/ was identical between df5952ee and d8f8465e; 6c091db5 is later and does change src/ (BN_CTX poison, ECDSA encoder). Re-run the call-site/witness enumeration and consumer replay against 6054e5a7 before any consumer claim."
+    },
+    {
+      "measurement": "valgrind leak probe",
+      "bound_to": ["2d546e10"],
+      "population_record": "evidence/frc4/CANDIDATE-2d546e10.md §5",
+      "status_for_6054e5a7": "NOT_RUN",
+      "gate": "BOUNDARY — re-run the leak probe against 6054e5a7 if a leak claim is needed for this artifact."
+    },
+    {
+      "measurement": "Rust library test gate (fmt, clippy, cargo test --lib)",
+      "bound_to": ["source commits at their recorded counts (floor 1962 library tests at a8676158f)"],
+      "status_for_6054e5a7": "NOT_RUN",
+      "gate": "BATCH — not run in this build-only batch. This batch adds no crate source; it rebuilds the artifact from the already-committed 6c091db5. The gate belongs to the source commits, and this record does not inherit it."
+    },
+    {
+      "measurement": "BN_CTX poison transition model / clamp",
+      "bound_to": ["pre-5ec57e74 poison evidence"],
+      "population_record": "evidence/frc/BNCTX-POISON-MODEL.md",
+      "status_for_6054e5a7": "NOT_RUN",
+      "gate": "BOUNDARY — the clamp in 5ec57e74 changes the transition system; any poison evidence produced before the clamp is about a different mechanism and must be re-established."
+    }
+  ],
+  "note": "The candidate is a build-only batch: it rebuilds the canonical artifact from committed source 6c091db5 and establishes artifact identity, reproduction and test-seam absence. The safety and cryptographic measurement axes for this exact artifact remain NOT_RUN and must be re-earned, not inherited."
+}

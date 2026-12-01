@@ -5192,6 +5192,14 @@
    "sha256": "6fc2cf052bcc39100b801664797db438a81e31b097ed1138f989c941d7eae989"
   },
   {
+   "path": "evidence/frc4/CANDIDATE-6054e5a7.json",
+   "sha256": "a9fd633ff93b8fdf6b82ecbbc105f77a035a9d58e32db7522403609bd3eedfde"
+  },
+  {
+   "path": "evidence/frc4/CANDIDATE-6054e5a7.md",
+   "sha256": "a436ce583a41b8c4f2e78cfaecd417c94e8df797593093930317477a24777abb"
+  },
+  {
    "path": "evidence/frc4/CANDIDATE-6179ff38.json",
    "sha256": "2249b9e6435166088e2b8edb85aeddd9791b582ee7a2c376c506dd446945fc0f"
   },
@@ -5236,12 +5244,24 @@
    "sha256": "a7ccf6e8d32070b26242726c8fe916b72f4487afa1c4a696d9e81db7712e4e2d"
   },
   {
+   "path": "evidence/frc4/MEASUREMENTS-6054e5a7.json",
+   "sha256": "8f5da5384cf4a57ab7939a270160b0ddc9c9ae2b07702b32adc34f58a52d2c94"
+  },
+  {
    "path": "evidence/frc4/MEASUREMENTS-6179ff38.json",
    "sha256": "bf98820b3bc6b0107d1608e1b1a5a429af39caa407517b58a1b66b84298cdf28"
   },
   {
+   "path": "evidence/frc4/PROMOTION-PROPOSAL-6054e5a7.md",
+   "sha256": "d1c8498158be8c8a4a466ddb2bd0ee86e1ba944d8ac65b6177422f8e4668776e"
+  },
+  {
    "path": "evidence/frc4/RECEIPT.md",
    "sha256": "4b358f88449ae0619c800ff426f82e30589db60a23104398ef5620a7d2525887"
+  },
+  {
+   "path": "evidence/frc4/REPRODUCTION-6054e5a7.json",
+   "sha256": "5ea54a17529c03cba45ab25bbb2b4ccaedf8c9b4d91b4a960dd899fbf167a770"
   },
   {
    "path": "evidence/frc4/REPRODUCTION-6179ff38.json",
@@ -5250,6 +5270,10 @@
   {
    "path": "evidence/frc4/REPRODUCTION-642d3e74.json",
    "sha256": "8250834bddf794447bcce252548b27e48692eacad574345321f64a1680d59bc5"
+  },
+  {
+   "path": "evidence/frc4/SEAM-SCAN-6054e5a7.json",
+   "sha256": "98da193924e7fc9a9375d402fb012bd3493c6de307ca7c5ac2541b6d73b54d82"
   },
   {
    "path": "evidence/frc4/SEAM-SCAN-6179ff38.json",
@@ -5304,6 +5328,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 1322,
- "root": "4504dd800fd615b8f9f04618440e91302ac51c42e7a8f84709156d3fea6f5dc2"
+ "file_count": 1328,
+ "root": "d0a0d4a55f1f71be0cbbcbff1ef7dbd6332fa632182927aac1e7ea3e7d5b0518"
 }
