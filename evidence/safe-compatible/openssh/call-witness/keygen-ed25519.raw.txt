@@ -1,0 +1,1 @@
+SCALL RAND_status from=/court/openssh/openssh-10.5p1/ssh-keygen

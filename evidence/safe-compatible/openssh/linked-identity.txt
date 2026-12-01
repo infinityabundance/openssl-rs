@@ -1,0 +1,45 @@
+# OpenSSH 10.5p1 — executed binaries, linkage, resolved frozen pair (candidate-bound witness)
+# source tarball sha256 d44d28a839ea9daf969cc69150fde59910b2b39361dad81a3bd6cbd19218db11
+# built against artifacts/install-2ec587d7-adc238f3 (RUNPATH); resolved via ldd in openssl-rs-court
+
+## ssh
+sha256: ab8a6b4112371a1d7a02141b696c74280ab81ef5e2eb0ac6d22d93e8c71cb7c1
+build-id: 155b789d21787cd4d644fdaaa863b87353507d67
+RUNPATH: /work/artifacts/install-2ec587d7-adc238f3/lib
+BIND_NOW: yes
+resolved: libcrypto.so.3 => /work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3
+
+## sshd
+sha256: 15de9603be734af78e842e41753bc5e0890bc26592d9ea8f2f043d2868f97ad6
+build-id: f4d6d8e8c976be1ae766587aaa8e6cf1759a2215
+RUNPATH: /work/artifacts/install-2ec587d7-adc238f3/lib
+BIND_NOW: yes
+resolved: libcrypto.so.3 => /work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3
+
+## ssh-keygen
+sha256: 401cbccf1454b4bb65895e3132fbc3644400ddf8baf18d1d72e2c344936a85d1
+build-id: fb98f8a3d199e04734ce8bd01ac40389dda3bcc0
+RUNPATH: /work/artifacts/install-2ec587d7-adc238f3/lib
+BIND_NOW: yes
+resolved: libcrypto.so.3 => /work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3
+
+## ssh-agent
+sha256: 406c4b6806eedb315774bf58b0a74ea32576a7d2a76c07f6f4aab60e5d31eef0
+build-id: 202a0bf8bf8630ccb5803322e9da722ec7085023
+RUNPATH: /work/artifacts/install-2ec587d7-adc238f3/lib
+BIND_NOW: yes
+resolved: libcrypto.so.3 => /work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3
+
+## ssh-add
+sha256: 2827a9e3583ed2b450a90880ca6cfcc1ef87575f6282c99831accb15b87442fe
+build-id: 9570659b1956c288795a3471f7fa4c9824113821
+RUNPATH: /work/artifacts/install-2ec587d7-adc238f3/lib
+BIND_NOW: yes
+resolved: libcrypto.so.3 => /work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3
+
+## resolved frozen pair
+libcrypto.so.3 sha256: 2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb
+libcrypto.so.3 build-id: 9ec9249d7f40ba2a7e6491cc8489e16964759aa0
+libssl.so.3 sha256: adc238f399dae2c191f40f87c1fb6e88b564166ca2220a0c4233cacf873028ac
+libssl.so.3 build-id: 9d99245edb5d200b3e9224b4dc03a04e677bc673
+ssh -V: OpenSSH_10.5p1, OpenSSL 3.6.4 25 Aug 2026

@@ -13,6 +13,28 @@
     "unit_2d_relational_address": "DONE",
     "unit_3_promotion_adjudication": "NOT_STARTED — blocked by context limit, not by any technical reason"
   },
+  "active_obligation": {
+    "id": "CONSUMER-SAFE-COMPATIBLE-OPENSSH-CURL",
+    "written": "2026-12-01",
+    "statement": "Advance OpenSSH 10.5p1 and curl 8.22.0 to candidate-bound, adjudicable SAFE_COMPATIBLE gap statements against libcrypto 2ec587d7 / libssl adc238f3. Both remain NOT MET.",
+    "verdicts": { "openssh": "NOT_MET", "curl": "NOT_MET" },
+    "witness_root": "evidence/safe-compatible/",
+    "candidate_bound": true,
+    "hidden_obligations": 0,
+    "new_evidence_identity_obligation": "curl: libssl adc238f3 embeds the crypto/X509 copy; the handshake and chain-verification primitives do not execute the 2ec587d7 DSO"
+  },
+  "evidence_applicability": [
+    { "subject": "libcrypto 2ec587d7 DSO", "consumer": "openssh", "applicable": true, "note": "the executed crypto provider; RUNPATH /work/artifacts/install-2ec587d7-adc238f3/lib" },
+    { "subject": "libcrypto 2ec587d7 DSO", "consumer": "curl", "applicable": "partial", "note": "executed for X509/BIO/ERR/CA-load/utilities; handshake and chain verification run libssl's embedded copy, not this DSO" },
+    { "subject": "libssl adc238f3", "consumer": "curl", "applicable": true, "note": "frozen pair member; its embedded crypto copy executes the handshake/verification primitives" },
+    { "subject": "FRC-5 99-site inventory", "consumer": "openssh", "applicable": true, "note": "P-256/DH/modexp kernel paths executed; 0/99 discharged" },
+    { "subject": "FRC-5 99-site inventory", "consumer": "curl", "applicable": false, "note": "inventory is bound to a libcrypto DSO; it does not describe libssl's embedded copy" },
+    { "subject": "nonce-inverse caller-kinv residual", "consumer": "both", "applicable": false, "note": "neither imports ECDSA_do_sign*/ECDSA_sign*; witness-backed exclusion" },
+    { "subject": "BN_CTX poison model", "consumer": "openssh", "applicable": true, "note": "BN_CTX executed in-process; poison transition NOT_RUN (no allocation-failure injection)" },
+    { "subject": "BN_CTX poison model", "consumer": "curl", "applicable": false, "note": "curl imports no BN_CTX_*" },
+    { "subject": "signature-serialization divergence item 7.7", "consumer": "openssh", "applicable": true, "note": "d2i/i2d_ECDSA_SIG executed; FIXED deliberate; valid signatures identical" },
+    { "subject": "signature-serialization divergence item 7.7", "consumer": "curl", "applicable": false, "note": "no ECDSA signature encoder imported or bound" }
+  ],
   "candidate_digest": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
   "candidate": {
     "source_commit": "d6b0c395cc348a3d1f9cc9a8cc252d04825d78ac",
@@ -57,7 +79,9 @@
     "FRC-5: 0 of 99 discharged; object-side census complete for two artifacts, 37 source-side sites unaudited, FRC-6 reachability ABSENT.",
     "FRC-10 semantic links L2/L5/L6/L11.",
     "silicon cache behaviour; native placement; load attribution G5.",
-    "non-P-256 variable-length BIGNUM arithmetic; external-host reproduction; consumer graduation."
+    "non-P-256 variable-length BIGNUM arithmetic; external-host reproduction; consumer graduation.",
+    "SAFE_COMPATIBLE OpenSSH: NOT MET — FRC-5 0/99 applicable sites, FRC-6 closure NOT_RUN at 2ec587d7, differential/crypto assurance NOT_RUN; see evidence/safe-compatible/GAP-openssh.md.",
+    "SAFE_COMPATIBLE curl: NOT MET — libssl adc238f3 embeds the crypto copy, so handshake/verification primitives do not execute the 2ec587d7 DSO; FRC-6/libssl imports NOT_RUN; see evidence/safe-compatible/GAP-curl.md."
   ],
   "reproducibility_finding": "A fresh clone is NOT a complete source tree: twelve gitignored forensics/authorities files are declared inputs and do not come with a clone, so the manifest is complete but a clone alone reproduces artifacts with a different input root (911 vs 923). Materialising the declared inputs gives an identical run. Recorded in REPRODUCTION-2ec587d7-NOTE.md.",
   "evidence_subject_promoted": {
@@ -90,7 +114,7 @@
       "gen_frf_courts.py --check already fails: 143 manifests pin 0.0.47"
     ]
   },
-  "next_task": {
+  "prior_next_task": {
     "title": "Decide the caller-supplied nonce obligation, then finish 0.0.54",
     "note": "the promotion adjudication is now executed; what remains of Campaign A is the release decision",
     "inputs": [
@@ -109,6 +133,26 @@
     "read_only": true,
     "context_budget": "one dispatch; expected read under ~8 files",
     "memory_cap": "no heavy command expected"
+  },
+  "next_task": {
+    "title": "Resolve the consumer SAFE_COMPATIBLE blockers (OpenSSH first)",
+    "note": "Both consumers are candidate-bound L7-functional against libcrypto 2ec587d7 / libssl adc238f3 but NOT SAFE_COMPATIBLE. OpenSSH is the tractable first target: its crypto executes the frozen libcrypto DSO directly. curl has an additional whole-archive identity gap.",
+    "inputs": [
+      "evidence/safe-compatible/GAP-SUMMARY.md",
+      "evidence/safe-compatible/GAP-openssh.md",
+      "evidence/safe-compatible/GAP-curl.md",
+      "evidence/safe-compatible/openssh/dynamic-reachability.md",
+      "evidence/frc5/RECEIPT.md",
+      "evidence/frc/FRC5-RESOLVER.md"
+    ],
+    "acceptance_criteria": [
+      "frc_consumer.py is run against the 2ec587d7 DSO and the exact ssh/sshd/ssh-keygen binaries, yielding per-import CALL/NOPATH witnesses",
+      "the FRC-5 kernel sites reachable from EVP_DigestSign / ECDH_compute_key / DH_compute_key are enumerated with per-call-site witnesses and each is DISCHARGED or EXCLUDED",
+      "the OpenSSH regress-unit suite and an authority-linked differential are run at this identity, or explicitly recorded NOT_RUN with a gate"
+    ],
+    "read_only": false,
+    "context_budget": "one dispatch; read the GAP docs plus frc_consumer output; do not dump call-site JSON",
+    "memory_cap": "cap = min(4g, available-8g), floor 2g; heavy commands in the court only"
   },
   "then": [
     "Campaign B: the permanent nonce-inverse representation decision (Design A / B / C adjudication, then implementation if warranted)",
