@@ -557,7 +557,8 @@ PROGRAMS: dict[str, dict] = {
         "version_re": r"apr-util-l7-harness", "lib_paths": [".libs"],
         "harness": {
             "source": "forensics/tools/l7_aprutil.c",
-            "cflags": ["-I{root}/include", "-I/usr/include/apr-1.0", "-I{prefix}/include"],
+            "cflags": ["-I{root}/include", "-I{aux}/usr/include/apr-1.0",
+                       "-I{prefix}/include"],
             "ldflags": ["-L{root}/.libs", "-L{prefix}/lib",
                         "-Wl,-rpath,{root}/.libs", "-Wl,-rpath,{prefix}/lib",
                         "-Wl,--no-as-needed", "-laprutil-1", "-lapr-1", "-lssl", "-lcrypto",
@@ -986,7 +987,8 @@ PROGRAMS: dict[str, dict] = {
         "version_re": r"apr-util-l7-harness", "lib_paths": [".libs"],
         "harness": {
             "source": "forensics/tools/l7_aprutil.c",
-            "cflags": ["-I{root}/include", "-I/usr/include/apr-1.0", "-I{prefix}/include"],
+            "cflags": ["-I{root}/include", "-I{aux}/usr/include/apr-1.0",
+                       "-I{prefix}/include"],
             "ldflags": ["-L{root}/.libs", "-L{prefix}/lib",
                         "-Wl,-rpath,{root}/.libs", "-Wl,-rpath,{prefix}/lib",
                         "-Wl,--no-as-needed", "-laprutil-1", "-lapr-1", "-lssl", "-lcrypto",
@@ -1330,7 +1332,7 @@ PROGRAMS: dict[str, dict] = {
         "version_re": r"cjose-l7-harness", "lib_paths": [],
         "harness": {
             "source": "forensics/tools/l7_cjose.c",
-            "cflags": ["-I{root}/include", "-I{prefix}/include"],
+            "cflags": ["-I{root}/include", "-I{root}/src", "-I{prefix}/include"],
             "ldflags": ["-L{root}/src/.libs", "-L{prefix}/lib",
                         "-Wl,-rpath,{root}/src/.libs", "-Wl,-rpath,{prefix}/lib",
                         "-Wl,--no-as-needed", "-lcjose", "-lssl", "-lcrypto", "-ljansson"],
@@ -13552,7 +13554,9 @@ def _runtime_row(fam: dict, recipe: dict | None, subject: str, *, level: str, ou
 
 
 def _build_harness(prog: dict, root: Path, prefix: Path, out: Path,
-                   build_env: dict, aux: Path | None = None) -> dict:
+                   build_env: dict, aux: Path | None = None,
+                   extra_include_dirs: list[str] | None = None,
+                   extra_lib_dirs: list[str] | None = None) -> dict:
     """Compile a library-only family's admitted workload harness against the rebuilt library.
 
     The harness is a test-only consumer of the family library (which was itself built against the
@@ -13567,7 +13571,13 @@ def _build_harness(prog: dict, root: Path, prefix: Path, out: Path,
     compiler = str(spec.get("compiler") or "cc")
     argv = [compiler, str(source), "-o", str(out), "-O2", "-Wall", "-Wextra"]
     body = {"root": root, "prefix": prefix, "aux": aux, "repo": REPO_ROOT}
+    # `cc` reads neither CPPFLAGS nor LDFLAGS from the environment: the harness command has to
+    # name the pinned aux include and library directories explicitly, exactly as it already names
+    # the subject prefix. Without this a recipe can build (its configure found the dependency)
+    # while the harness still fails on `jansson.h` or `-lexpat`.
+    argv += [f"-I{d}" for d in extra_include_dirs or []]
     argv += [str(a).format(**body) for a in spec.get("cflags") or []]
+    argv += [f"-L{d}" for d in extra_lib_dirs or []]
     argv += [str(a).format(**body) for a in spec.get("ldflags") or []]
     return census._run(argv, cwd=root, env=build_env)
 
@@ -13753,7 +13763,8 @@ def _measure_subject_runtime(fam: dict, recipe: dict, subject: str, prefix: Path
     # program the load proof then resolves, so the L5 evidence is the library's own load, not a
     # fabricated banner.
     if prog.get("harness"):
-        built = _build_harness(prog, root, prefix, program, build_env, aux_root)
+        built = _build_harness(prog, root, prefix, program, build_env, aux_root,
+                               extra_include_dirs=aux_include, extra_lib_dirs=aux_lib)
         if not built["ok"]:
             return _runtime_row(
                 fam, recipe, subject, level=L4, outcome="failed", residual="runtime-failure",

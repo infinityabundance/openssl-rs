@@ -21,7 +21,7 @@
 int main(int argc, char **argv)
 {
     if (argc == 2 && strcmp(argv[1], "--version") == 0) {
-        puts("py-l7-harness");
+        puts("pyscrypt-l7-harness");
         return 0;
     }
     if (argc < 2) {

@@ -421,6 +421,131 @@ _EXTRA_SPECS: tuple[dict, ...] = (
     },
 )
 
+# --------------------------------------------------------------------------------------------
+# Venue build tools and shared development dependencies (PFP-101).
+#
+# The committed build/link atlas was produced on a venue that carried CMake, meson and ninja and a
+# handful of distribution `-dev` packages that the minimal court image does not install. Those
+# packages were supplied outside the pinned dependency seam, so a fresh court cannot reproduce the
+# atlas: every CMake/meson recipe stops at configure and every harness that needs apr/jansson/expat/
+# libcbor stops at compile. The definitions below put those dependencies back inside the same
+# digest-verified `aux_sources` seam the other recipes already use, so the venue is reproducible
+# and no ad-hoc install is needed. They name no OpenSSL and are extracted under the family's aux
+# root; the subject prefix remains the only libssl/libcrypto on every link line.
+# --------------------------------------------------------------------------------------------
+_VENUE_MULTIARCH = "usr/lib/x86_64-linux-gnu"
+_VENUE_MULTIARCH_PC = "usr/lib/x86_64-linux-gnu/pkgconfig"
+
+
+def _venue_pkg(pool: str, filename: str, sha256: str, *, include_dirs: tuple[str, ...] = (),
+               library_dirs: tuple[str, ...] = (), pkgconfig_dirs: tuple[str, ...] = (),
+               bin_dirs: tuple[str, ...] = (), python_dirs: tuple[str, ...] = ()) -> dict:
+    """One pinned bookworm package for the reproducible venue, extracted under the aux root."""
+    spec: dict = {
+        "url": f"http://deb.debian.org/debian/pool/main/{pool}/{filename}",
+        "sha256": sha256, "archive": "deb", "extract": ["dpkg-deb", "-x"],
+        "note": f"pinned bookworm {filename}",
+    }
+    for key, value in (("include_dirs", include_dirs), ("library_dirs", library_dirs),
+                       ("pkgconfig_dirs", pkgconfig_dirs), ("bin_dirs", bin_dirs),
+                       ("python_dirs", python_dirs)):
+        if value:
+            spec[key] = list(value)
+    return spec
+
+
+# CMake needs its data files (cmake-data), four runtime libraries the image lacks, and ninja for
+# the `-G Ninja` recipes. All are pinned to the bookworm versions in the archive index.
+_VENUE_CMAKE_AUX: tuple[dict, ...] = (
+    _venue_pkg("c/cmake", "cmake_3.25.1-1_amd64.deb",
+               "257a11063855f09e48696057fdb1ba2bcf1069502e0302576831dc2fb1571d7f",
+               bin_dirs=("usr/bin",)),
+    _venue_pkg("c/cmake", "cmake-data_3.25.1-1_all.deb",
+               "8371f9694da94fd551a3ea653e2e25d99747471ca0b48cc029bf5c792ea590a3"),
+    _venue_pkg("liba/libarchive", "libarchive13_3.6.2-1+deb12u4_amd64.deb",
+               "ceacf45baae5fdf1ff9b80d9871c17a029c864c928af7620e456454d90c987f3",
+               library_dirs=(_VENUE_MULTIARCH,)),
+    _venue_pkg("libj/libjsoncpp", "libjsoncpp25_1.9.5-4_amd64.deb",
+               "4ab06b9ce67470579be3112bf2b6b314012f93bfff619580b93a902d6b1221c5",
+               library_dirs=(_VENUE_MULTIARCH,)),
+    _venue_pkg("r/rhash", "librhash0_1.4.3-3_amd64.deb",
+               "d9ba48a51fd4734aaaf3a75fd94b6352a02f9eaa88d3bec84cd0b5d3090f9d2a",
+               library_dirs=(_VENUE_MULTIARCH,)),
+    _venue_pkg("libu/libuv1", "libuv1_1.44.2-1+deb12u1_amd64.deb",
+               "204f0e13354b44e6d19317887a53dab6f26696e8d95838db970b81f2a393f7fd",
+               library_dirs=(_VENUE_MULTIARCH,)),
+    _venue_pkg("n/ninja-build", "ninja-build_1.11.1-2~deb12u1_amd64.deb",
+               "e75fe14ee81334f52efe955aaaddac07d26f117bac60488ea19ea7a8b564e62c",
+               bin_dirs=("usr/bin",)),
+)
+
+# meson is Python, so its modules and `ninja` must be on PYTHONPATH/PATH as well as the binary.
+_VENUE_MESON_AUX: tuple[dict, ...] = _VENUE_CMAKE_AUX + (
+    _venue_pkg("m/meson", "meson_1.0.1-5_all.deb",
+               "64c435548c1118afdcc68a5d537b99cfcd12e0556b695a81febd512d671eb666",
+               bin_dirs=("usr/bin",), python_dirs=("usr/lib/python3/dist-packages",)),
+    _venue_pkg("s/setuptools", "python3-pkg-resources_66.1.1-1+deb12u2_all.deb",
+               "25dfb378939ccdf27e7382adf44c168f86e22f9f1a8e6e3a2ec526431ed5e30f",
+               python_dirs=("usr/lib/python3/dist-packages",)),
+    _venue_pkg("s/setuptools", "python3-setuptools_66.1.1-1+deb12u2_all.deb",
+               "96f934b8dbe4367c4cf9e4c740aa5c85f9a9ac8875a16556c8677fb342c7838f",
+               python_dirs=("usr/lib/python3/dist-packages",)),
+)
+
+_VENUE_JANSSON_AUX: tuple[dict, ...] = (
+    _venue_pkg("j/jansson", "libjansson4_2.14-2_amd64.deb",
+               "3fc9742f9f1a37bcb9931df6074b4d1483419ef832ad5349f47323e75fc27864",
+               library_dirs=(_VENUE_MULTIARCH,)),
+    _venue_pkg("j/jansson", "libjansson-dev_2.14-2_amd64.deb",
+               "72ab3de35bd7b0ae26ca71c44a4b72dccab5cc6de8cc08154c5741d0f39b02f7",
+               include_dirs=("usr/include",), library_dirs=(_VENUE_MULTIARCH,),
+               pkgconfig_dirs=(_VENUE_MULTIARCH_PC,)),
+)
+
+_VENUE_EXPAT_AUX: tuple[dict, ...] = (
+    _venue_pkg("e/expat", "libexpat1_2.5.0-1+deb12u2_amd64.deb",
+               "2255e62fc22a86d2c544b8a3f516da9aee19383ad5742722ab4ce7f66a30dbc8",
+               library_dirs=(_VENUE_MULTIARCH,)),
+    _venue_pkg("e/expat", "libexpat1-dev_2.5.0-1+deb12u2_amd64.deb",
+               "757279c1ce56ca88ca519e4c01cffd94e8480ce936f53fe9b0d61dc1bab20394",
+               include_dirs=("usr/include",), library_dirs=(_VENUE_MULTIARCH,),
+               pkgconfig_dirs=(_VENUE_MULTIARCH_PC,)),
+)
+
+_VENUE_CBOR_AUX: tuple[dict, ...] = (
+    _venue_pkg("libc/libcbor", "libcbor0.8_0.8.0-2+b1_amd64.deb",
+               "8cbd111e1ad1c1357afb18f916c88c7ebb8cc860b8fac04ccc66a9eefe5a53af",
+               library_dirs=(_VENUE_MULTIARCH,)),
+    _venue_pkg("libc/libcbor", "libcbor-dev_0.8.0-2+b1_amd64.deb",
+               "a64cd119fb6e78a5b3a3540d686b26bee4bbd768d27dbe497008f08917203966",
+               include_dirs=("usr/include",), library_dirs=(_VENUE_MULTIARCH,),
+               pkgconfig_dirs=(_VENUE_MULTIARCH_PC,)),
+)
+
+_VENUE_APR_AUX: tuple[dict, ...] = (
+    _venue_pkg("a/apr", "libapr1_1.7.2-3+deb12u1_amd64.deb",
+               "4d4c2cbf2cd9652063b8a72fb8a5e434d4cde097454157e4428f036136a4be3e",
+               library_dirs=(_VENUE_MULTIARCH,)),
+    _venue_pkg("a/apr", "libapr1-dev_1.7.2-3+deb12u1_amd64.deb",
+               "7f36e2691fc52422ca4fbd2ef829e0fec904cc079e7bf82179b692c0e5afb586",
+               include_dirs=("usr/include", "usr/include/apr-1.0"),
+               library_dirs=(_VENUE_MULTIARCH,), bin_dirs=("usr/bin",)),
+)
+
+_VENUE_PYTHON_AUX: tuple[dict, ...] = (
+    _venue_pkg("p/python3.11", "libpython3.11_3.11.2-6+deb12u8_amd64.deb",
+               "63845d53d5f64d2362cfb6007ec175ad1c6044cebe60a1885eff76d2ce637c35",
+               library_dirs=(_VENUE_MULTIARCH,)),
+    _venue_pkg("p/python3.11", "libpython3.11-dev_3.11.2-6+deb12u8_amd64.deb",
+               "01a8eddeb8505bb6e2c01209cda66b41fb5ebeaa64e69d0e25f7131915f1cd32",
+               include_dirs=("usr/include", "usr/include/x86_64-linux-gnu"),
+               library_dirs=(_VENUE_MULTIARCH,)),
+    _venue_pkg("p/python3.11", "python3.11-dev_3.11.2-6+deb12u8_amd64.deb",
+               "b17df208ce4d8967269d7ef5aa7f9c8fc873f8c766a9b6382aae23a48ea71c17",
+               include_dirs=("usr/include", "usr/include/x86_64-linux-gnu"),
+               library_dirs=(_VENUE_MULTIARCH,), bin_dirs=("usr/bin",)),
+)
+
 # The Phase-25 L7 expansion batch: five library families that were previously blocked only because
 # the minimal venue lacked cmake/meson and their non-OpenSSL dependency headers. Each is pinned by
 # its released archive digest and built against the subject prefix. The recipes carry no
@@ -433,10 +558,11 @@ _L7_EXPANSION_SPECS: tuple[dict, ...] = (
         "sha256": "ea13f42713edd113e65c05f9601ba25383f89b34a644b64f30ee0ecbf282dc83",
         "configure": ["-DCMAKE_BUILD_TYPE=Release", "-DBUILD_SHARED_LIBS=ON",
                       "-DBUILD_EXAMPLES=OFF", "-DBUILD_TESTS=OFF",
-                      "-DCMAKE_C_FLAGS=-DHAVE_OPENSSL",
+                      "-DCMAKE_C_FLAGS=-DHAVE_OPENSSL -I{aux}/usr/include",
                       "-DOPENSSL_ROOT_DIR={prefix}",
                       "-DCMAKE_PREFIX_PATH={prefix}"],
         "make": [], "artifact": "b/libjwt/libjwt.so*", "launch": None,
+        "aux_sources": list(_VENUE_JANSSON_AUX),
         "note": ("libjwt 2.1.3 (family jwt) built with CMake against the subject prefix; "
                  "-DHAVE_OPENSSL is required because the CMake build does not run "
                  "configure.ac's AC_DEFINE, and jansson comes from the venue's pkg-config"),
@@ -448,6 +574,7 @@ _L7_EXPANSION_SPECS: tuple[dict, ...] = (
         "sha256": "e272afe7717e22790c383f3164480627a567c714ccb80c1ee96f62c9929d8225",
         "configure": ["--buildtype=release", "-Dwerror=false"],
         "make": [], "artifact": "b/lib/libjose.so.0*", "launch": None,
+        "aux_sources": list(_VENUE_JANSSON_AUX),
         "note": ("jose 11 (family libjose) built with meson/ninja against the subject prefix; "
                  "jansson and zlib come from the venue, libcrypto from the subject"),
     },
@@ -472,9 +599,10 @@ _L7_EXPANSION_SPECS: tuple[dict, ...] = (
         "url": "https://archive.apache.org/dist/apr/apr-util-1.6.3.tar.gz",
         "archive": "tar.gz", "build_system": "autotools",
         "sha256": "2b74d8932703826862ca305b094eef2983c27b39d5c9414442e9976a9acf1983",
-        "configure": ["--with-apr=/usr/bin/apr-1-config", "--with-crypto",
+        "configure": ["--with-apr={aux}/usr/bin/apr-1-config", "--with-crypto",
                       "--with-openssl={prefix}", "--disable-util-dso"],
         "make": [MAKE_JOBS], "artifact": ".libs/libaprutil-1.so*", "launch": None,
+        "aux_sources": list(_VENUE_APR_AUX),
         "note": ("apr-util 1.6.3 with --with-crypto --disable-util-dso: the OpenSSL crypto "
                  "driver is linked into libaprutil-1 and the library carries a libcrypto "
                  "DT_NEEDED; APR comes from the venue's apr-1-config"),
@@ -497,7 +625,7 @@ _L7_EXPANSION_SPECS: tuple[dict, ...] = (
         # venue provides libudev.so.1 but not libudev-dev, so the harness acquires the matching
         # bookworm -dev package by pinned digest and extracts only its header/.pc into the build
         # scratch. This is a venue dependency, not part of the subject or the family source.
-        "aux_sources": [
+        "aux_sources": list(_VENUE_CBOR_AUX) + [
             {
                 "url": ("http://deb.debian.org/debian/pool/main/s/systemd/"
                         "libudev-dev_252.39-1~deb12u2_amd64.deb"),
@@ -2193,6 +2321,7 @@ _L7_EXPAND6_SPECS: tuple[dict, ...] = (
         "env_extra": {"openssl_CFLAGS": "-I{prefix}/include",
                       "openssl_LIBS": ("-L{prefix}/lib -Wl,-rpath,{prefix}/lib "
                                        "-lssl -lcrypto")},
+        "aux_sources": list(_VENUE_EXPAT_AUX),
         "note": ("libstrophe 0.13.1 built with its shipped configure; the prefix ships no "
                  "openssl.pc, so PKG_CHECK_MODULES is satisfied through the module's "
                  "openssl_CFLAGS/openssl_LIBS override and the TLS backend is the subject "
@@ -2665,7 +2794,8 @@ _L7_EXPAND9_SPECS: tuple[dict, ...] = (
         "configure": ["--prefix={root}/.l7-install", "--with-apache=no",
                       "--with-memcache=no", "--with-redis=no"],
         "make": ["-j4"], "artifact": ".libs/liboauth2.so*", "launch": None,
-        "aux_sources": (list(_DCAP_AUTOTOOLS) + list(_CJOSE_AUX) + list(_LIBCURL_AUX)),
+        "aux_sources": (list(_VENUE_JANSSON_AUX) + list(_DCAP_AUTOTOOLS)
+                         + list(_CJOSE_AUX) + list(_LIBCURL_AUX)),
         "pre_build": _AUTORECONF_PRE_BUILD, "env_extra": dict(_AUTORECONF_ENV),
         "note": ("liboauth2 1.4.5.4's JOSE path: cjose 0.6.2.1 performs JWS/JWE with the subject "
                  "libcrypto while liboauth2 hashes with the subject EVP interface; libcurl is "
@@ -3195,6 +3325,7 @@ _L7_ONBOARD_SPECS_D: tuple[dict, ...] = (
         "configure": ["--with-ssl=openssl", "--with-expat", "--enable-shared",
                       "--disable-static"],
         "make": [MAKE_JOBS], "artifact": "src/.libs/libneon.so*", "launch": None,
+        "aux_sources": list(_VENUE_EXPAT_AUX),
         "env_extra": {"ne_cv_libsfor_SSL_library_init": "-lssl"},
         "note": ("libneon 0.34.0's OpenSSL TLS client linked to the subject libssl; the admitted "
                  "harness fetches the fixture over verified TLS and an unrelated CA is refused."),
@@ -3206,6 +3337,7 @@ _L7_ONBOARD_SPECS_D: tuple[dict, ...] = (
         "sha256": "1ee864ba216cfc2c38726b80b082abcee2772569241a6a822c6bd8d3fd35b8ae",
         "configure": ["--with-openssl={prefix}", "--disable-static"],
         "make": [MAKE_JOBS], "artifact": "src/.libs/libcjose.so*", "launch": None,
+        "aux_sources": list(_VENUE_JANSSON_AUX),
         "note": ("cjose 0.8.1's JWS HS256 path linked to the subject libcrypto; the admitted "
                  "harness signs, imports and verifies a compact JWS and rejects a tampered "
                  "signature and a wrong key."),
@@ -3342,9 +3474,10 @@ _L7_ONBOARD_SPECS_C: tuple[dict, ...] = (
         "url": "https://archive.apache.org/dist/apr/apr-util-1.6.3.tar.gz",
         "archive": "tar.gz", "build_system": "autotools",
         "sha256": "2b74d8932703826862ca305b094eef2983c27b39d5c9414442e9976a9acf1983",
-        "configure": ["--with-apr=/usr/bin/apr-1-config", "--with-crypto",
+        "configure": ["--with-apr={aux}/usr/bin/apr-1-config", "--with-crypto",
                       "--with-openssl={prefix}", "--disable-util-dso"],
         "make": [MAKE_JOBS], "artifact": ".libs/libaprutil-1.so*", "launch": None,
+        "aux_sources": list(_VENUE_APR_AUX),
         "note": ("the libaprutil1 package row of apr-util 1.6.3: the OpenSSL crypto driver "
                  "plus a libssl handshake over an apr_socket, with a mutated-digest control"),
     },
@@ -5298,7 +5431,7 @@ _S46_SPECS: tuple[dict, ...] = (
         "pre_build": [["sh", "-c", "python3 setup.py build_ext --inplace"]],
         "make": ["-f", "/dev/null", "--eval=all:;@true", "all"],
         "artifact": "_scrypt*.so", "launch": None,
-        "aux_sources": list(_S46_SWIG_AUX),
+        "aux_sources": list(_S46_SWIG_AUX) + list(_VENUE_PYTHON_AUX),
         "env_extra": {"PATH": "{aux}/usr/bin:" + os.environ.get("PATH", ""),
                       "LD_LIBRARY_PATH": "{prefix}/lib",
                       "CFLAGS": "-I{prefix}/include -I{aux}/usr/include/python3.11",
@@ -6504,7 +6637,15 @@ def _prepare_aux(recipe: dict, work: Path, source_root: Path) -> tuple[dict, str
     still the only OpenSSL: the resolver refuses a bundle that names libssl/libcrypto, and the
     install root is proven disjoint from the consumer's source tree before anything is written.
     """
-    specs = list(recipe.get("aux_sources") or [])
+    # CMake and meson are venue tools, not family sources: provide the pinned toolchain through
+    # the same digest-verified seam before the recipe's own auxiliary packages.
+    specs = []
+    build_system = str(recipe.get("build_system") or "")
+    if build_system == "cmake":
+        specs += list(_VENUE_CMAKE_AUX)
+    elif build_system == "meson":
+        specs += list(_VENUE_MESON_AUX)
+    specs += list(recipe.get("aux_sources") or [])
     bundles: list[dict] = []
     resolved_bundles: list[dict] = []
     requests = recipe.get("capabilities") or []
@@ -6530,6 +6671,7 @@ def _prepare_aux(recipe: dict, work: Path, source_root: Path) -> tuple[dict, str
     library_dirs: list[str] = []
     pkgconfig_dirs: list[str] = []
     bin_dirs: list[str] = []
+    python_dirs: list[str] = []
     rewritten_pc: set[str] = set()
     for spec in specs:
         aux_root.mkdir(parents=True, exist_ok=True)
@@ -6559,6 +6701,7 @@ def _prepare_aux(recipe: dict, work: Path, source_root: Path) -> tuple[dict, str
         include_dirs += [str(root / d) for d in spec.get("include_dirs") or []]
         library_dirs += [str(root / d) for d in spec.get("library_dirs") or []]
         bin_dirs += [str(root / d) for d in spec.get("bin_dirs") or []]
+        python_dirs += [str(root / d) for d in spec.get("python_dirs") or []]
         for rel_dir in spec.get("pkgconfig_dirs") or []:
             pc_dir = root / rel_dir
             # The package's .pc names /usr as its prefix; move it under the extracted root so the
@@ -6604,7 +6747,7 @@ def _prepare_aux(recipe: dict, work: Path, source_root: Path) -> tuple[dict, str
             return {}, f"the auxiliary bundle failed version coherence: {exc}"
     return {"include_dirs": include_dirs, "library_dirs": library_dirs,
             "pkgconfig_dirs": pkgconfig_dirs, "bin_dirs": bin_dirs,
-            "bundles": bundles}, None
+            "python_dirs": python_dirs, "bundles": bundles}, None
 
 
 def _measure_subject(fam: dict, recipe: dict, archive_sha: str, archive: Path, subject: str,
@@ -6681,6 +6824,11 @@ def _measure_subject(fam: dict, recipe: dict, archive_sha: str, archive: Path, s
              env.get("LD_LIBRARY_PATH", "")]).rstrip(os.pathsep)
     if aux.get("bin_dirs"):
         env["PATH"] = os.pathsep.join([*aux["bin_dirs"], env.get("PATH", "")])
+    # meson is a Python program: its modules live in the pinned package's dist-packages, not in
+    # the image's site-packages. Naming the aux path is the same prefix substitution as PATH.
+    if aux.get("python_dirs"):
+        env["PYTHONPATH"] = os.pathsep.join(
+            [*aux["python_dirs"], env.get("PYTHONPATH", "")]).rstrip(os.pathsep)
     # A recipe may extend the link environment (24.17's isync override adds -Wl,-rpath-link so the
     # subject lib dir resolves libssl's transitive libcrypto dependency). Substituted identically for
     # both subjects, so the identical-build-intent rule holds.
