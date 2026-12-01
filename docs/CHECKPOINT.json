@@ -1,9 +1,9 @@
 {
   "schema": "openssl-rs/checkpoint/v4",
-  "written": "2026-12-01T18:40:00Z",
-  "written_because": "verification subagent ran two OpenSSH evidence units at libcrypto 2ec587d7: the OpenSSH 10.5p1 regress unit suite on both arms (13 binaries each; 12 pass / 1 fail each; 868 tests ok each; 0 differing outcomes; utf8 aborts at utf8_setlocale on both arms because the image has no en_US.UTF-8 locale and no en_US locale source — shared environmental, not a candidate defect) and Project Wycheproof testvectors_v1 at commit c0cfeee0 (4,105 distinct vectors, ECDH run through EVP_PKEY_derive and ECDH_compute_key: 6,680 case-runs, 5,288 scored pass, 16 fail-against-expected all shared with the authority, 1,376 acceptable reported not passed, 0 skipped). The only arm divergence is Wycheproof-acceptable compressed-point vectors (authority accepts, candidate rejects), unreachable through OpenSSH's uncompressed-only get_ec. ACVP and finite-field-DH vectors remain NOT_RUN. Evidence only: OpenSSH SAFE_COMPATIBLE stays NOT_MET. src/ untouched.",
-  "source_commit": "3042a8daf",
-  "source_commit_note": "staging; the ec unsafe-footprint reduction (shipped 1721->1674 unsafe_sites, 547->545 extern_c_fns) is in the working tree pending the orchestrator's commit; FRC decomposition identity 03a7bc3dc; FRC-5 candidate source d6b0c395",
+  "written": "2026-12-01T18:50:00Z",
+  "written_because": "release-engineering unit: re-froze the candidate at HEAD (5aea05098) so the frozen pair and the Phase-2 shell correspond to the current source (Cargo.toml 0.0.54). New pair libcrypto 7f8821ce / libssl 774e912d, built twice from separate roots with forensics/tools/frc_canonical_build.sh and byte-identical (10/10 + 5/5 checks), into artifacts/install-7f8821ce-774e912d. The Phase-2 shell was rebuilt at HEAD and reproduces byte-identically across two runs and the gate run (11/11 ABI courts pass). The gate `run_courts.py --phase 2 --phase 17 --phase 20` exits 0 with phases 2 and 17 matching the committed records in every field; the two Phase-20 identity chains remain fail against their pre-existing quarantine entries (RT-SUBSTITUTION-WITNESS needs a multi-hour six-program downstream re-measurement; RT-RECEIPT-CLOSURE needs the absent FRF compiler). No release, no SAFE_COMPATIBLE claim; 0.0.54 remains a development snapshot. No release/promotion source change.",
+  "source_commit": "5aea05098",
+  "source_commit_note": "staging HEAD 5aea05098433d1ee98ebeb21e817e391227c5d87 (tree 1321d2434e77c5f2d3765e223f0b67a60762c49f), Cargo.toml version 0.0.54; tracked tree clean (only pre-existing untracked artifacts/install-* dirs). The ec conversion is committed; the frozen pair is built from this HEAD.",
   "ci_quarantine": {
     "manifest": "docs/CI-QUARANTINE.json",
     "entries": 10,
@@ -228,61 +228,240 @@
     "source_commit": "f9c722d39aa20f97005835249cc83b04e051765e",
     "source_tree": "7e5cc48f9cf8fe65c5a4b83fd648341a5eed61cf",
     "predecessor_pair": "libcrypto 2ec587d7 / libssl adc238f3 (source d6b0c395)",
-    "libcrypto": {"sha256": "8f61f271f14845b717dbff83a938e1d06c092022c7f139546e7e4425c881a89f", "short": "8f61f271", "build_id": "bf7e87b45867af30ce151515e88cd6b005005892", "soname": "libcrypto.so.3", "size": 12642768},
-    "libssl": {"sha256": "2829b9f4a3104cf0dd8821a97bb58c4953863878ccaeb8b697c9d17fc5da3ad1", "short": "2829b9f4", "build_id": "96492a805fad986f417c548655706d3d485b2504", "soname": "libssl.so.3", "size": 12351744},
+    "libcrypto": {
+      "sha256": "8f61f271f14845b717dbff83a938e1d06c092022c7f139546e7e4425c881a89f",
+      "short": "8f61f271",
+      "build_id": "bf7e87b45867af30ce151515e88cd6b005005892",
+      "soname": "libcrypto.so.3",
+      "size": 12642768
+    },
+    "libssl": {
+      "sha256": "2829b9f4a3104cf0dd8821a97bb58c4953863878ccaeb8b697c9d17fc5da3ad1",
+      "short": "2829b9f4",
+      "build_id": "96492a805fad986f417c548655706d3d485b2504",
+      "soname": "libssl.so.3",
+      "size": 12351744
+    },
     "install_prefix": "artifacts/install-8f61f271-2829b9f4",
     "install_identity": "artifacts/install-8f61f271-2829b9f4/INSTALL-IDENTITY.json",
     "freeze_receipt": "evidence/candidate/8f61f271/FREEZE.md",
     "machine_receipt": "evidence/candidate/8f61f271/CANDIDATE-8f61f271.json",
-    "reproduction": {"libcrypto": "IDENTICAL (10 checks, 0 mismatches)", "libssl": "IDENTICAL (5 checks, 0 mismatches)", "pair": "IDENTICAL"},
-    "exports_vs_authority": {"libssl_global_defined": 608, "authority_libssl_global_defined": 608, "libcrypto_global_defined": 5906, "authority_libcrypto_global_defined": 5906},
-    "input_manifest": {"input_count": 923, "families": {"source": 923, "cargo-index": 31, "packaging": 17}, "manifest_root": "7a1475234834c16ac3c6d4147006d2843a6af6b9962bc02022c82dfdb1acde2e"},
-    "toolchain": {"rustc": "1.98.1 (48a229cea 2026-09-01)", "cargo": "1.98.1 (797e8a9bc 2026-08-05)", "cc": "Debian 12.2.0-14+deb12u1", "ld": "GNU ld 2.40"},
-    "resource_evidence": {"cap_bytes": 4294967296, "observed_peak_build_a_sampled_bytes": 3437854720, "observed_peak_build_b_sampled_bytes": 4250390528, "cgroup_memory_peak_bytes": 4294967296, "cgroup_memory_peak_note": "lifetime high-water set by the FAST test build; not attributable to the release build alone", "oom": 0, "oom_kill": 0, "host_available_before_gib": 13},
-    "changes_carried": {"shared_allocator_table": "df7c6387e", "shared_init_stopped_state": "df7c6387e", "shared_default_libctx_drbg_provider": ["bf41336d6", "a9010ac71"], "x509_v3_asid_unwrap_unchecked_removal": "aa9498acb", "ec_comb_unsafe_reduction": "621495b5a"},
+    "reproduction": {
+      "libcrypto": "IDENTICAL (10 checks, 0 mismatches)",
+      "libssl": "IDENTICAL (5 checks, 0 mismatches)",
+      "pair": "IDENTICAL"
+    },
+    "exports_vs_authority": {
+      "libssl_global_defined": 608,
+      "authority_libssl_global_defined": 608,
+      "libcrypto_global_defined": 5906,
+      "authority_libcrypto_global_defined": 5906
+    },
+    "input_manifest": {
+      "input_count": 923,
+      "families": {
+        "source": 923,
+        "cargo-index": 31,
+        "packaging": 17
+      },
+      "manifest_root": "7a1475234834c16ac3c6d4147006d2843a6af6b9962bc02022c82dfdb1acde2e"
+    },
+    "toolchain": {
+      "rustc": "1.98.1 (48a229cea 2026-09-01)",
+      "cargo": "1.98.1 (797e8a9bc 2026-08-05)",
+      "cc": "Debian 12.2.0-14+deb12u1",
+      "ld": "GNU ld 2.40"
+    },
+    "resource_evidence": {
+      "cap_bytes": 4294967296,
+      "observed_peak_build_a_sampled_bytes": 3437854720,
+      "observed_peak_build_b_sampled_bytes": 4250390528,
+      "cgroup_memory_peak_bytes": 4294967296,
+      "cgroup_memory_peak_note": "lifetime high-water set by the FAST test build; not attributable to the release build alone",
+      "oom": 0,
+      "oom_kill": 0,
+      "host_available_before_gib": 13
+    },
+    "changes_carried": {
+      "shared_allocator_table": "df7c6387e",
+      "shared_init_stopped_state": "df7c6387e",
+      "shared_default_libctx_drbg_provider": [
+        "bf41336d6",
+        "a9010ac71"
+      ],
+      "x509_v3_asid_unwrap_unchecked_removal": "aa9498acb",
+      "ec_comb_unsafe_reduction": "621495b5a"
+    },
     "applicability": [
-      {"population": "ctgrind secret-taint (d, kinv, kinv+d, sign_full)", "verdict": "MUST_RE_RUN", "deciding_change": "621495b5a (EC comb rewrote the P-256 fixed-base path the sign populations execute)"},
-      {"population": "ctgrind digest sub-population", "verdict": "STILL_APPLICABLE_MECHANISM", "deciding_change": "none: no src/hash delta since d6b0c395"},
-      {"population": "KEYCLASS timing (limb2, len, same-key)", "verdict": "MUST_RE_RUN", "deciding_change": "621495b5a (instruction counts / lowering of the comb)"},
-      {"population": "allocation-failure differential (allocation_serialization)", "verdict": "MUST_RE_RUN", "deciding_change": "df7c6387e (shared allocator table changes the seam)"},
-      {"population": "instruction/branch-arc/effective-address traces (relational_address)", "verdict": "MUST_RE_RUN", "deciding_change": "621495b5a (lowering) plus df7c6387e (call targets)"},
-      {"population": "libssl embedded-copy probe", "verdict": "MUST_RE_RUN", "deciding_change": "df7c6387e plus a9010ac71/bf41336d6 (expected outcome changes from duplicated to shared)"},
-      {"population": "X.509 verify-callback / v3_asid path", "verdict": "MUST_RE_RUN", "deciding_change": "aa9498acb (verify_cb unwrap_unchecked removal); gate: run_verify_cb_asid_probe.sh"},
-      {"population": "authority-side reference values (611e511d)", "verdict": "STILL_APPLICABLE", "deciding_change": "none: authority source and binary unchanged"}
+      {
+        "population": "ctgrind secret-taint (d, kinv, kinv+d, sign_full)",
+        "verdict": "MUST_RE_RUN",
+        "deciding_change": "621495b5a (EC comb rewrote the P-256 fixed-base path the sign populations execute)"
+      },
+      {
+        "population": "ctgrind digest sub-population",
+        "verdict": "STILL_APPLICABLE_MECHANISM",
+        "deciding_change": "none: no src/hash delta since d6b0c395"
+      },
+      {
+        "population": "KEYCLASS timing (limb2, len, same-key)",
+        "verdict": "MUST_RE_RUN",
+        "deciding_change": "621495b5a (instruction counts / lowering of the comb)"
+      },
+      {
+        "population": "allocation-failure differential (allocation_serialization)",
+        "verdict": "MUST_RE_RUN",
+        "deciding_change": "df7c6387e (shared allocator table changes the seam)"
+      },
+      {
+        "population": "instruction/branch-arc/effective-address traces (relational_address)",
+        "verdict": "MUST_RE_RUN",
+        "deciding_change": "621495b5a (lowering) plus df7c6387e (call targets)"
+      },
+      {
+        "population": "libssl embedded-copy probe",
+        "verdict": "MUST_RE_RUN",
+        "deciding_change": "df7c6387e plus a9010ac71/bf41336d6 (expected outcome changes from duplicated to shared)"
+      },
+      {
+        "population": "X.509 verify-callback / v3_asid path",
+        "verdict": "MUST_RE_RUN",
+        "deciding_change": "aa9498acb (verify_cb unwrap_unchecked removal); gate: run_verify_cb_asid_probe.sh"
+      },
+      {
+        "population": "authority-side reference values (611e511d)",
+        "verdict": "STILL_APPLICABLE",
+        "deciding_change": "none: authority source and binary unchanged"
+      }
     ],
     "remeasurements_run": {
-      "libssl_copy_probe": {"script": "evidence/safe-compatible/tools/run_libssl_copy_probe.sh", "output": "evidence/candidate/8f61f271/remeasure/libssl-copy-probe-both.txt", "result": "candidate matches authority on shared allocator/init/DRBG axes; foreign=0 (was 36/36 cross), init_ssl_after_cleanup=0 (was 1), RANDSHARE ssl delta=4 (was 0)"},
-      "allocation_failure_differential": {"driver": "evidence/candidate/8f61f271/remeasure/alloc_diff_driver.py", "summary": "evidence/candidate/8f61f271/remeasure/alloc-failure/summary.json", "scope": "install mode, ops sign and sign_buf, no valgrind", "result": "candidate N=5 seam allocs; no abnormal terminations; A-vs-D divergence on common indices is err_count 2->3 only"}
+      "libssl_copy_probe": {
+        "script": "evidence/safe-compatible/tools/run_libssl_copy_probe.sh",
+        "output": "evidence/candidate/8f61f271/remeasure/libssl-copy-probe-both.txt",
+        "result": "candidate matches authority on shared allocator/init/DRBG axes; foreign=0 (was 36/36 cross), init_ssl_after_cleanup=0 (was 1), RANDSHARE ssl delta=4 (was 0)"
+      },
+      "allocation_failure_differential": {
+        "driver": "evidence/candidate/8f61f271/remeasure/alloc_diff_driver.py",
+        "summary": "evidence/candidate/8f61f271/remeasure/alloc-failure/summary.json",
+        "scope": "install mode, ops sign and sign_buf, no valgrind",
+        "result": "candidate N=5 seam allocs; no abnormal terminations; A-vs-D divergence on common indices is err_count 2->3 only"
+      }
     },
     "not_run": [
-      {"item": "ctgrind, KEYCLASS, relational traces", "gate": "re-run on this candidate"},
-      {"item": "valgrind leak-check of the allocation differential", "gate": "timing-tools court (openssl-rs-court-tools:1)"},
-      {"item": "full four-op / preload / stress allocation sweep", "gate": "same script, remaining ops"},
-      {"item": "provider-sharing cases of the copy probe", "gate": "install tree with lib/ossl-modules/legacy.so"},
-      {"item": "v3_asid verify-callback probe", "gate": "evidence/frc5/tools/run_verify_cb_asid_probe.sh"}
+      {
+        "item": "ctgrind, KEYCLASS, relational traces",
+        "gate": "re-run on this candidate"
+      },
+      {
+        "item": "valgrind leak-check of the allocation differential",
+        "gate": "timing-tools court (openssl-rs-court-tools:1)"
+      },
+      {
+        "item": "full four-op / preload / stress allocation sweep",
+        "gate": "same script, remaining ops"
+      },
+      {
+        "item": "provider-sharing cases of the copy probe",
+        "gate": "install tree with lib/ossl-modules/legacy.so"
+      },
+      {
+        "item": "v3_asid verify-callback probe",
+        "gate": "evidence/frc5/tools/run_verify_cb_asid_probe.sh"
+      }
     ],
     "hidden_obligations": 0,
-    "next_measurement": {"population": "ctgrind secret-taint", "reason": "highest-value MUST_RE_RUN: the EC comb rewrote the sign path the taint populations execute", "then": ["KEYCLASS", "relational traces", "valgrind leak-check of the allocation differential"]},
+    "next_measurement": {
+      "population": "ctgrind secret-taint",
+      "reason": "highest-value MUST_RE_RUN: the EC comb rewrote the sign path the taint populations execute",
+      "then": [
+        "KEYCLASS",
+        "relational traces",
+        "valgrind leak-check of the allocation differential"
+      ]
+    },
     "authorisation": "new candidate only: no release and no SAFE_COMPATIBLE claim; FRC-5 remains 0/99 discharged and FRC-6 unchanged; predecessor evidence retained for its own identity; 0.0.54 remains a development snapshot"
   },
-  "phase20_evidence_identity": {
-    "written": "2026-12-01",
-    "decision": "option-b-wait-for-refreeze",
-    "statement": "RT-RECEIPT-CLOSURE and RT-SUBSTITUTION-WITNESS were NOT rebound to an existing frozen pair. The latest pair (libcrypto 8f61f271 / libssl 2829b9f4) was built at source f9c722d39, 51 commits before HEAD (9425a140f, the ec conversion). The predecessor pair (2ec587d7/adc238f3) was built at d6b0c395 where Cargo.toml named 0.0.53, while the downstream corpus labels the linked prefix candidate 0.0.54. Naming either pair current would repeat the section 22 identity error. Both items remain fail and their CI quarantine entries are retained, not re-signed. The register now bounds both surfaces (2 claimed + 6 bounded) so it no longer asserts them; CUSTODIAN-BOUNDARY-REGISTER passes and the Phase-20 subset exits 0 with the two pre-existing quarantine entries.",
-    "receipt_chain": {
-      "covering_claim": ".frf/claims/d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b.json",
-      "claim_version_or_commit": "0.0.46",
-      "claim_identity_hash": "e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685",
-      "declaration_version": "0.0.54",
-      "receipt_binds": "artifacts/phase2/libcrypto.so.3 sha256 1c03ec0a8925f43dc891aa8e4121c57420dc4d4c4c65ce399d9a9cece0766ed3, but artifacts/phase2/libcrypto.so.3 is now 64e8a439f4f8799928b96e51f21dfbbc4cd09487a16ca97ad204796fe6c3dfc3",
-      "why_not_joined": "joining requires re-running the FRF store against 0.0.54 in the FRF tooling container; the frf binary is not on PATH and no frf court image is present, and docker/ is out of scope for this unit"
+  "frozen_candidate_7f8821ce": {
+    "schema": "openssl-rs.checkpoint.frozen-candidate/v1",
+    "role": "new_candidate_not_promotion",
+    "date": "2026-12-01",
+    "source_commit": "5aea05098433d1ee98ebeb21e817e391227c5d87",
+    "source_tree": "1321d2434e77c5f2d3765e223f0b67a60762c49f",
+    "crate_version": "0.0.54",
+    "predecessor_pair": "libcrypto 8f61f271 / libssl 2829b9f4 (source f9c722d39, 51 commits before HEAD)",
+    "libcrypto": {
+      "sha256": "7f8821ceb6f52872317163b623cb92352a0027cd436bc3ea162005ec22529486",
+      "short": "7f8821ce",
+      "build_id": "84c54b3d4a4511d75aa1a06455b6bf99767c5387",
+      "soname": "libcrypto.so.3",
+      "size": 12538216
     },
-    "witness_chain": {
-      "abi_targets": ["artifacts/phase2", "artifacts/phase2/install"],
-      "corpus_target": "artifacts/install-2ec587d7-adc238f3 (source d6b0c395, crate 0.0.53)",
-      "why_not_joined": "the ABI records are Phase-2 court outputs that phase 2's own runner build_phase2.sh regenerates against artifacts/phase2; rebinding them to the corpus pair would change Phase-2 committed evidence, and rebinding the corpus to a frozen pair requires re-running the Phase-17 multi-program harness. Neither fits this bounded unit; a re-freeze at HEAD and a re-run of both chains is required"
+    "libssl": {
+      "sha256": "774e912d1c1aab499dfdfb9d51909d744f87c680201eeff44fed4a186b9ecdab",
+      "short": "774e912d",
+      "build_id": "cad16ac55a68e20142b3d5bedefd7139146ee9b8",
+      "soname": "libssl.so.3",
+      "size": 12247192
     },
-    "full_gate": "NOT_RUN: run_courts.py without --phase re-runs phase 2 via build_phase2.sh (a candidate rebuild that overwrites tracked artifacts/phase2 evidence) and the phase 25 heavy set; run_courts.py unlinks each committed registry before rewriting, so a bounded timeout would leave a phase registry absent. The phase-20 subset is the observed verdict."
+    "install_prefix": "artifacts/install-7f8821ce-774e912d",
+    "install_identity": "artifacts/install-7f8821ce-774e912d/INSTALL-IDENTITY.json",
+    "freeze_receipt": "evidence/candidate/7f8821ce/FREEZE.md",
+    "machine_receipt": "evidence/candidate/7f8821ce/CANDIDATE-7f8821ce.json",
+    "reproduction": {
+      "libcrypto": "IDENTICAL (10 checks, 0 mismatches)",
+      "libssl": "IDENTICAL (5 checks, 0 mismatches)",
+      "pair": "IDENTICAL"
+    },
+    "exports_vs_authority": {
+      "libssl_global_defined": 608,
+      "authority_libssl_global_defined": 608,
+      "libcrypto_global_defined": 5906,
+      "authority_libcrypto_global_defined": 5906
+    },
+    "input_manifest": {
+      "input_count": 923,
+      "families": {
+        "source": 923,
+        "cargo-index": 31,
+        "packaging": 17
+      },
+      "manifest_root": "addb14ada3ad166d8b3d52beed91fe66b72e9a92fba0f7da706daa62a2f87ba4"
+    },
+    "toolchain": {
+      "rustc": "1.98.1 (48a229cea 2026-09-01)",
+      "cargo": "1.98.1 (797e8a9bc 2026-08-05)",
+      "cc": "Debian 12.2.0-14+deb12u1",
+      "ld": "GNU ld 2.40"
+    },
+    "resource_evidence": {
+      "cap_bytes": 4294967296,
+      "observed_peak_build_a_sampled_bytes": 2402824192,
+      "observed_peak_build_b_sampled_bytes": 2311614464,
+      "cgroup_memory_peak_bytes": 4294967296,
+      "cgroup_memory_peak_note": "monotonic lifetime high-water equal to the cap; not attributable to these builds (peak_attributable=no)",
+      "oom": 0,
+      "oom_kill": 0,
+      "host_available_before_gib": 12
+    },
+    "install_manifest": {
+      "entries": 151,
+      "root": "78ecde7d70d9ddaa8e004b314ead599f8a6d1e1bc4ed5675a66b0d4d3f8879a9"
+    },
+    "phase2_rebuild": {
+      "head": "5aea05098",
+      "reproduced": "IDENTICAL (run1 == run2 == gate run)",
+      "libcrypto": "836b367539246e4b30e62d97859a2db4b72c5805718a62d5d57818075aa7b6c7",
+      "libssl": "11ec312106d0dc9ea221fae4224acf18ed01463fb2b20a1eddb54f56f817be36",
+      "legacy_so": "d3eac3d70c1172f3d2e846d98c06bb169fb125c79af5d39b908f449cb9c21a6e",
+      "openssl_cli": "29332c24f339bc75101257aed1a09dd4bd22fcd4003cb6c2dd53ea773434902b",
+      "courts_json": "07ed4b78909ae394fc81ca3ddc321304e0c7219fb853da4e290cfbbfa137104e",
+      "courts": "11/11 ABI courts pass"
+    },
+    "chains": {
+      "rt_substitution_witness": "FAIL, not rebound: the Phase-17 corpus link.detail is a measurement of six programs built against artifacts/install-2ec587d7-adc238f3; rebinding to the new pair requires re-running courts/phase17/downstream/run_all.sh --build (multi-hour, out of this unit's bound). Quarantine entry retained (signature f794ce5b...).",
+      "rt_receipt_closure": "FAIL, not rebound: the FRF covering claim records version_or_commit 0.0.46 and 0/6516 obligations join at 0.0.54; regeneration needs the external frf compiler, which is absent (not on PATH, no openssl-rs-frf-* image, docker/ out of scope). Claim not hand-edited. Quarantine entry retained (signature 3fd01c20...)."
+    },
+    "authorisation": "new candidate only: no release and no SAFE_COMPATIBLE claim; FRC-5 remains 0/99 discharged and FRC-6 unchanged; predecessor evidence retained for its own identity; 0.0.54 remains a development snapshot"
   },
   "candidate": {
     "source_commit": "d6b0c395cc348a3d1f9cc9a8cc252d04825d78ac",
@@ -360,8 +539,18 @@
     "crypto_witness": {
       "transcript": "evidence/safe-compatible/openssh/differential/cross-verify.txt",
       "summary": "28 pass / 0 fail",
-      "ecdsa_cross_verify": {"P-256": "PASS both directions", "P-384": "PASS both directions", "P-521": "PASS both directions", "foreign_key_negative_control": "PASS (rejected)"},
-      "spki_der_byte_identical_from_fixed_scalars": {"P-256": true, "P-384": true, "P-521": true, "DH_group14": true},
+      "ecdsa_cross_verify": {
+        "P-256": "PASS both directions",
+        "P-384": "PASS both directions",
+        "P-521": "PASS both directions",
+        "foreign_key_negative_control": "PASS (rejected)"
+      },
+      "spki_der_byte_identical_from_fixed_scalars": {
+        "P-256": true,
+        "P-384": true,
+        "P-521": true,
+        "DH_group14": true
+      },
       "key_agreement": {
         "ECDH_P-256": "8/8 arm combinations identical",
         "ECDH_P-384": "8/8 arm combinations identical",
@@ -395,7 +584,7 @@
     "FRC-10 semantic links L2/L5/L6/L11.",
     "silicon cache behaviour; native placement; load attribution G5.",
     "non-P-256 variable-length BIGNUM arithmetic; external-host reproduction; consumer graduation.",
-    "SAFE_COMPATIBLE OpenSSH: NOT MET — FRC-5 0/99 applicable sites, FRC-6 closure NOT_RUN at 2ec587d7. The authority-linked differential, the cross-implementation ECDSA/ECDH/DH witnesses, the regress-unit suite and Wycheproof ECDSA/ECDH vectors are now RUN (2026-12-01; evidence/safe-compatible/openssh/DIFFERENTIAL.md, REGRESS-UNITTESTS.md, WYCHEPROOF.md): no candidate defect; the 16 Wycheproof fail-against-expected vectors are shared with the authority and the compressed-point arm divergence is outside OpenSSH's reachable path. ACVP, finite-field-DH vectors and constant-time instrumentation remain NOT_RUN; see evidence/safe-compatible/GAP-openssh.md.",
+    "SAFE_COMPATIBLE OpenSSH: NOT MET \u2014 FRC-5 0/99 applicable sites, FRC-6 closure NOT_RUN at 2ec587d7. The authority-linked differential, the cross-implementation ECDSA/ECDH/DH witnesses, the regress-unit suite and Wycheproof ECDSA/ECDH vectors are now RUN (2026-12-01; evidence/safe-compatible/openssh/DIFFERENTIAL.md, REGRESS-UNITTESTS.md, WYCHEPROOF.md): no candidate defect; the 16 Wycheproof fail-against-expected vectors are shared with the authority and the compressed-point arm divergence is outside OpenSSH's reachable path. ACVP, finite-field-DH vectors and constant-time instrumentation remain NOT_RUN; see evidence/safe-compatible/GAP-openssh.md.",
     "SAFE_COMPATIBLE curl: NOT MET (narrowed 2026-12-01) \u2014 libssl adc238f3 is now an evidence subject: FRC-5 bound to it (99 sites, 0 discharged; all 26 object sites instruction-identical to the 2ec587d7 kernels) and FRC-6 with curl's 33 libssl imports (all NO_PATH, EXECUTED ABSENT). The five kernels are the same code in both DSOs, but the non-kernel crypto the GET runs (AES-256-GCM/GHASH, HKDF-SHA384, ECDHE, RSA-2048 verify, ASN.1/X.509 parse) has no FRC-5 inventory and no safety evidence bound to adc238f3, and FRC-1/2/4 remain PARTIAL. See evidence/frc5/CANDIDATE-libssl-adc238f3.md and evidence/safe-compatible/GAP-curl.md.",
     "STOP (memory-safety / instrument): LIBSSL-EMBEDDED-COPY \u2014 the distribution shell whole-archives the crate into both DSOs, so libssl carries a private crypto copy. Measured consumer-visible through the public C API: a CRYPTO_set_mem_functions hook does not see libssl's allocations (ctx_new 48 vs authority 332, ssl_new 0 vs 16) and an X509 parsed inside libssl is freed through libcrypto's hooked table (36/36 foreign frees vs 0) \u2014 benign with a malloc-wrapping hook, UB with jemalloc/pool/CRYPTO_dbg, and blind to the project's allocation-failure shim; also OPENSSL_init_ssl returns 1 and SSL_CTX_new succeeds after OPENSSL_cleanup, where the authority returns 0/NULL. Stock curl does not call the setter or re-init, so curl's functional path is unchanged and error text is identical; the defect is latent for curl, consumer-visible for the public API. Evidence: evidence/safe-compatible/LIBSSL-EMBEDDED-COPY.md, tools/libssl-copy-probe-output.txt.",
     "incidental (separate from the embedded copy, measured): SSL_CTX_set_cipher_list returns 0 without raising on a non-matching list (ssl_lib.rs:11287), where the authority raises 0xa0000b9 'no cipher match'; consumer-visible via curl --ciphers. Track and fix separately; do not fold into the libssl-copy verdict."
@@ -441,9 +630,9 @@
     "written": "2026-12-01",
     "unit": "openssh-regress-unittests-and-wycheproof-vectors",
     "axes": {
-      "compatibility": "RUN — OpenSSH unit suite, both arms",
-      "cryptography": "PARTIAL — Wycheproof ECDSA/ECDH RUN; ACVP, finite-field-DH vectors and constant-time NOT_RUN",
-      "safety": "NOT_RUN — not attempted by this unit"
+      "compatibility": "RUN \u2014 OpenSSH unit suite, both arms",
+      "cryptography": "PARTIAL \u2014 Wycheproof ECDSA/ECDH RUN; ACVP, finite-field-DH vectors and constant-time NOT_RUN",
+      "safety": "NOT_RUN \u2014 not attempted by this unit"
     },
     "candidate": {
       "libcrypto_sha256": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
@@ -465,7 +654,7 @@
       "tests_ok_each_arm": 868,
       "differing_outcomes": 0,
       "excluded": [],
-      "shared_failure": "utf8 aborts at test #1 utf8_setlocale on both arms; image has only C/C.utf8/POSIX and no en_US locale source — environmental"
+      "shared_failure": "utf8 aborts at test #1 utf8_setlocale on both arms; image has only C/C.utf8/POSIX and no en_US locale source \u2014 environmental"
     },
     "wycheproof": {
       "receipt": "evidence/safe-compatible/openssh/WYCHEPROOF.md",
@@ -483,8 +672,8 @@
       "failures_all_shared_with_authority": true,
       "cross_arm_differences": 6,
       "cross_arm_difference_class": "compressed-point vectors (result acceptable): authority accepts, candidate rejects; unreachable via OpenSSH get_ec, which handles uncompressed points only",
-      "acvp": "NOT_RUN — no local ECDSA-sig-ver/KAS vector set",
-      "finite_field_dh": "NOT_RUN — Wycheproof has no modular-exponentiation DH corpus"
+      "acvp": "NOT_RUN \u2014 no local ECDSA-sig-ver/KAS vector set",
+      "finite_field_dh": "NOT_RUN \u2014 Wycheproof has no modular-exponentiation DH corpus"
     },
     "memory_gate": {
       "available_gib": 13,
@@ -498,7 +687,7 @@
       }
     },
     "obligations": {
-      "discharged": "none — evidence only",
+      "discharged": "none \u2014 evidence only",
       "retained": [
         "ACVP ECDSA/KAS vectors",
         "finite-field-DH standards corpus",
@@ -660,5 +849,51 @@
       "asn1_item_dispatch": "11 sites (addresses 0x2d8836,0x2d89b0,0x2d8a4a,0x3f1c2a,0x3f302d,0x3f308e,0x3f36f2,0x3f4ae2,0x3f4b57,0x3f4bfe,0x4ad964) are ASN1_TEMPLATE.item (ASN1_ITEM_EXP) accessor calls, not ASN1_ITEM.funcs; 11/11 EXTERNAL_ABI_CONTRACT_SATISFIED; witness evidence/frc5/tools/asn1_item_court.c; NON-KERNEL-INVENTORY 7.2"
     },
     "note": "v2 schema is explicit; v1 records are not overwritten. Category moves: 2 inventory source sites and 4 libssl mechanism groups; 0 object sites; 0 discharged."
+  },
+  "phase20_evidence_identity": {
+    "written": "2026-12-01",
+    "decision": "refrozen-at-head-chains-not-rebound",
+    "statement": "The closing action was executed: the candidate is re-frozen at HEAD 5aea05098 (libcrypto 7f8821ce / libssl 774e912d, crate 0.0.54, byte-identical from two roots) and the Phase-2 shell is rebuilt at HEAD and reproduces byte-identically. The two Phase-20 identity chains were NOT rebound, because each rejoinder needs a measurement this unit could not make honestly. They remain fail and their CI quarantine entries are retained, not re-signed; the Phase-20 subset exits 0 with those two pre-existing entries.",
+    "frozen_pair": "libcrypto 7f8821ce / libssl 774e912d (source 5aea05098, tree 1321d2434e, crate 0.0.54)",
+    "receipt_chain": {
+      "covering_claim": ".frf/claims/d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b.json",
+      "claim_version_or_commit": "0.0.46",
+      "claim_identity_hash": "e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685",
+      "candidate_version": "0.0.54",
+      "why_not_joined": "regeneration requires the external frf compiler in the FRF tooling container; frf is not on PATH, no openssl-rs-frf-* image exists, and docker/ is out of scope. The claim was not hand-edited (that would fabricate an identity)."
+    },
+    "witness_chain": {
+      "abi_targets": [
+        "artifacts/phase2/install",
+        "artifacts/phase2"
+      ],
+      "abi_targets_now": "the rebuilt HEAD Phase-2 distribution (source 5aea05098)",
+      "corpus_target": "artifacts/install-2ec587d7-adc238f3 (source d6b0c395, crate 0.0.53)",
+      "why_not_joined": "the corpus link.detail is a measurement (ldd) of six real programs built against the 0.0.53 pair; rebinding it to the new pair requires re-running courts/phase17/downstream/run_all.sh --build (curl/nginx/haproxy/CPython/git/OpenSSH from source), which is multi-hour and exceeds this unit's bound. Editing the recorded link without re-measurement would repeat the section 22 identity error."
+    },
+    "gate": {
+      "command": "python3 forensics/tools/run_courts.py --phase 2 --phase 17 --phase 20",
+      "exit": 0,
+      "phase2": "11/11 ABI courts pass; committed record reproduced in every field",
+      "phase17": "6/6 courts pass; committed record reproduced in every field",
+      "phase20": "3 pass (RT-CUSTODIAN-MATURITY, RT-CUSTODIAN-RESIDUALS, CUSTODIAN-BOUNDARY-REGISTER); RT-RECEIPT-CLOSURE and RT-SUBSTITUTION-WITNESS fail and match their retained quarantine entries",
+      "quarantine_entries_used": [
+        "q-courts-phase20-rt-receipt-closure",
+        "q-courts-phase20-rt-substitution-witness"
+      ],
+      "full_suite": "NOT_RUN: the complete suite (phases 3-25, including the Phase-25 Miri/Kani heavy set) does not fit this unit's bound; the bound was not extended. Recorded NOT_RUN, not a verdict."
+    },
+    "blockers": [
+      {
+        "item": "RT-SUBSTITUTION-WITNESS",
+        "assertion": "the ABI-SUBSTITUTION and ABI-LOAD witnesses must target the candidate distribution the corpus links against",
+        "gate": "re-run the six-program Phase-17 downstream harness against the new pair and regenerate forensics/atlas/downstream-corpus.json"
+      },
+      {
+        "item": "RT-RECEIPT-CLOSURE",
+        "assertion": "every implemented export obligation must join a zero-blocker sensitivity-backed FRF claim bound to version_or_commit 0.0.54",
+        "gate": "regenerate the FRF store at 0.0.54 in the FRF tooling container (frf compiler absent here)"
+      }
+    ]
   }
 }
