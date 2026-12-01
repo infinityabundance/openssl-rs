@@ -1,0 +1,41 @@
+{
+  "schema": "openssl-rs.l7-install-prefix-rerun/v1",
+  "date": "2026-12-01",
+  "task": "re-run OpenSSH and curl L7 courts against a frozen-pair install prefix",
+  "install_prefix": {
+    "repo_path": "artifacts/install-2ec587d7-adc238f3",
+    "court_path": "/work/artifacts/install-2ec587d7-adc238f3",
+    "tree_root": "3c7b77a33161adb0669d6b3885022b0e2ff797e739a6e9e7061e3ccca525af95",
+    "identity": "artifacts/install-2ec587d7-adc238f3/INSTALL-IDENTITY.json",
+    "libcrypto_sha256": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
+    "libssl_sha256": "adc238f399dae2c191f40f87c1fb6e88b564166ca2220a0c4233cacf873028ac",
+    "libcrypto_build_id": "9ec9249d7f40ba2a7e6491cc8489e16964759aa0",
+    "libssl_build_id": "9d99245edb5d200b3e9224b4dc03a04e677bc673",
+    "historical_tree_untouched": "artifacts/phase2/install/lib/libcrypto.so.3 = 6188dbdc…"
+  },
+  "consumers": {
+    "openssh": {
+      "version": "10.5p1",
+      "link": "PASS: ssh/sshd/ssh-keygen/ssh-agent/ssh-add resolve libcrypto.so.3 from the new prefix; no libssl",
+      "functional": "31 pass, 0 fail (unchanged from the ad-hoc-prefix run)",
+      "regress_unit": "12 pass, 1 fail (utf8 rc=134, locale env; unchanged)",
+      "logs": [
+        "evidence/frc4/l7-2ec587d7/openssh_build_newprefix.log",
+        "evidence/frc4/l7-2ec587d7/openssh_probe_newprefix.log",
+        "evidence/frc4/l7-2ec587d7/openssh_regress_newprefix.log"
+      ]
+    },
+    "curl": {
+      "version": "8.22.0",
+      "link": "PASS: NEEDED libssl.so.3 + libcrypto.so.3 resolve from the new prefix",
+      "live_tls": "TLS 1.3 fetch http_code=200 ssl_verify_result=0 curl_exit=0",
+      "negative_control": "unrelated CA rejected: curl_exit=60, verify_result=20",
+      "concurrency": "16/16 verified fetches",
+      "logs": [
+        "evidence/frc4/l7-2ec587d7/curl_build_newprefix.log",
+        "evidence/frc4/l7-2ec587d7/curl_live_newprefix.log"
+      ]
+    }
+  },
+  "delta": "none observable: both consumers reproduce the ad-hoc-prefix results; the only change is libssl.so.3 is now the frozen stripped adc238f3 instead of the derived unstripped 1b0b05c9 build"
+}

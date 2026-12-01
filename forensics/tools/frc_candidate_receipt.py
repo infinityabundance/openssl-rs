@@ -67,6 +67,20 @@ REPRO_SCHEMA = "openssl-rs.frc-reproduction/v1"
 UNSTRIPPED = "libcrypto.so.3.unstripped"
 DETACHED_DWARF = "libcrypto.so.3.debug"
 STRIPPED = "libcrypto.so.3.stripped"
+LIBSSL_UNSTRIPPED = "libssl.so.3.unstripped"
+LIBSSL_DWARF = "libssl.so.3.debug"
+LIBSSL_STRIPPED = "libssl.so.3.stripped"
+
+# The candidate identity is the libcrypto DSO; the libssl DSO is the paired
+# second artefact. `_comparable` keeps the libcrypto-only field set so the
+# historical 10-check reproduction record keeps its shape; the pair is compared
+# separately and recorded alongside it.
+CRYPTO_ARTIFACT_ROLES = (
+    "archive", "rlib", "unstripped_dso", "detached_dwarf", "stripped_dso",
+)
+LIBSSL_ARTIFACT_ROLES = (
+    "libssl_unstripped_dso", "libssl_detached_dwarf", "libssl_stripped_dso",
+)
 
 
 def _load(path: Path, name: str):
@@ -170,22 +184,16 @@ def _section_digests(split_strip, path: Path, names: list[str]) -> dict:
     return result
 
 
-def build_receipt(root: Path, target_dir: Path, out_dir: Path, inputs: dict,
-                  config: dict, profile: str) -> dict:
-    split_strip = _load(root / "evidence" / "frc4" / "split_strip.py", "split_strip")
-
-    unstripped = out_dir / UNSTRIPPED
-    dwarf = out_dir / DETACHED_DWARF
-    stripped = out_dir / STRIPPED
-    archive = target_dir / "release" / "libopenssl_rs.a"
-    rlib = target_dir / "release" / "libopenssl_rs.rlib"
-
+def _dso_forms(split_strip, root: Path, out_dir: Path, base: str,
+               roles: tuple[str, str, str], split_report_path: Path) -> dict:
+    """Digest one split/strip form set and verify what stripping removed."""
+    unstripped = out_dir / f"{base}.unstripped"
+    dwarf = out_dir / f"{base}.debug"
+    stripped = out_dir / f"{base}.stripped"
     artifacts = {
-        "archive": _artifact(root, archive),
-        "rlib": _artifact(root, rlib),
-        "unstripped_dso": _artifact(root, unstripped),
-        "detached_dwarf": _artifact(root, dwarf),
-        "stripped_dso": _artifact(root, stripped),
+        roles[0]: _artifact(root, unstripped),
+        roles[1]: _artifact(root, dwarf),
+        roles[2]: _artifact(root, stripped),
     }
 
     ids = {
@@ -194,8 +202,7 @@ def build_receipt(root: Path, target_dir: Path, out_dir: Path, inputs: dict,
         "stripped": split_strip.build_id(stripped),
     }
     if len(set(ids.values())) != 1 or any(value is None for value in ids.values()):
-        raise SystemExit(f"frc-receipt: build-id differs across forms: {ids}")
-    build_id = ids["stripped"]
+        raise SystemExit(f"frc-receipt: {base} build-id differs across forms: {ids}")
 
     invariants = _split_invariants(split_strip, unstripped, stripped)
     executable = invariants["executable_sections"]
@@ -210,13 +217,62 @@ def build_receipt(root: Path, target_dir: Path, out_dir: Path, inputs: dict,
             "identical": same,
         }
         if not same:
-            raise SystemExit(f"frc-receipt: executable section {name} changed under strip")
+            raise SystemExit(
+                f"frc-receipt: {base} executable section {name} changed under strip")
 
     if invariants["added_sections"]:
-        raise SystemExit(f"frc-receipt: strip added sections: {invariants['added_sections']}")
+        raise SystemExit(
+            f"frc-receipt: {base} strip added sections: {invariants['added_sections']}")
     if invariants["non_debug_removed"]:
         raise SystemExit(
-            f"frc-receipt: strip removed non-debug sections: {invariants['non_debug_removed']}")
+            f"frc-receipt: {base} strip removed non-debug sections: "
+            f"{invariants['non_debug_removed']}")
+
+    report = {}
+    if split_report_path.is_file():
+        report = json.loads(split_report_path.read_text(encoding="utf-8"))
+
+    return {
+        "artifacts": artifacts,
+        "build_id": ids["stripped"],
+        "build_id_forms": ids,
+        "executable_sections": executable_sections,
+        "split": {
+            "verdict": report.get("verdict"),
+            "removed_sections": invariants["removed_sections"],
+            "added_sections": invariants["added_sections"],
+            "non_debug_removed": invariants["non_debug_removed"],
+            "retained_section_mismatches": report.get("retained_section_mismatches"),
+        },
+    }
+
+
+def build_receipt(root: Path, target_dir: Path, out_dir: Path, inputs: dict,
+                  config: dict, profile: str) -> dict:
+    split_strip = _load(root / "evidence" / "frc4" / "split_strip.py", "split_strip")
+
+    archive = target_dir / "release" / "libopenssl_rs.a"
+    rlib = target_dir / "release" / "libopenssl_rs.rlib"
+
+    crypto = _dso_forms(
+        split_strip, root, out_dir, "libcrypto.so.3",
+        ("unstripped_dso", "detached_dwarf", "stripped_dso"),
+        out_dir / "split-report.json")
+    libssl = _dso_forms(
+        split_strip, root, out_dir, "libssl.so.3",
+        LIBSSL_ARTIFACT_ROLES,
+        out_dir / "split-report-libssl.json")
+
+    artifacts = {
+        "archive": _artifact(root, archive),
+        "rlib": _artifact(root, rlib),
+        **crypto["artifacts"],
+        **libssl["artifacts"],
+    }
+    build_id = crypto["build_id"]
+    ids = crypto["build_id_forms"]
+    executable_sections = crypto["executable_sections"]
+    crypto_split = crypto["split"]
 
     families = [
         {
@@ -228,11 +284,6 @@ def build_receipt(root: Path, target_dir: Path, out_dir: Path, inputs: dict,
         }
         for family in inputs["families"]
     ]
-
-    split_report_path = out_dir / "split-report.json"
-    split_report = None
-    if split_report_path.is_file():
-        split_report = json.loads(split_report_path.read_text(encoding="utf-8"))
 
     candidate = artifacts["stripped_dso"]["sha256"]
     short = candidate[:8]
@@ -254,6 +305,7 @@ def build_receipt(root: Path, target_dir: Path, out_dir: Path, inputs: dict,
         "wrappers": {},
         "packaging_tools": {},
         "version_script": None,
+        "libssl_version_script": None,
         "implemented_surface_used_for_link": None,
     }
     for role, key in (("cc", "cc_wrapper_path"), ("ar", "ar_wrapper_path")):
@@ -278,6 +330,12 @@ def build_receipt(root: Path, target_dir: Path, out_dir: Path, inputs: dict,
         configuration["version_script"] = {
             "path": version_script,
             "sha256": sha256(Path(version_script)),
+        }
+    libssl_version_script = config.get("libssl_version_script")
+    if libssl_version_script and Path(libssl_version_script).is_file():
+        configuration["libssl_version_script"] = {
+            "path": libssl_version_script,
+            "sha256": sha256(Path(libssl_version_script)),
         }
     surface_copy = config.get("implemented_surface_used_for_link")
     if surface_copy and Path(surface_copy).is_file():
@@ -312,13 +370,23 @@ def build_receipt(root: Path, target_dir: Path, out_dir: Path, inputs: dict,
         "build_id": build_id,
         "build_id_forms": ids,
         "executable_sections": executable_sections,
-        "split": {
-            "verdict": (split_report or {}).get("verdict"),
-            "removed_sections": invariants["removed_sections"],
-            "added_sections": invariants["added_sections"],
-            "non_debug_removed": invariants["non_debug_removed"],
-            "retained_section_mismatches": (split_report or {}).get(
-                "retained_section_mismatches"),
+        "split": crypto_split,
+        "libssl": {
+            "build_id": libssl["build_id"],
+            "build_id_forms": libssl["build_id_forms"],
+            "executable_sections": libssl["executable_sections"],
+            "split": libssl["split"],
+        },
+        "pair": {
+            "libcrypto": candidate,
+            "libssl": libssl["artifacts"]["libssl_stripped_dso"]["sha256"],
+            "rule": (
+                "libcrypto.so.3 and libssl.so.3 are produced by one canonical "
+                "build from one source tree and one static archive; a consumer "
+                "claim that names either digest must name both. libssl carries "
+                "its own whole-archive copy of the crate, so the handshake path "
+                "executes from this libssl artefact, not from the libcrypto DSO."
+            ),
         },
         "predecessors": [f"evidence/frc4/{name}.json" for name in predecessors],
         "reproduction": {
@@ -350,6 +418,7 @@ def _comparable(receipt: dict) -> dict:
         "artifacts": {
             role: {"sha256": value["sha256"], "size": value["size"]}
             for role, value in receipt["artifacts"].items()
+            if role in CRYPTO_ARTIFACT_ROLES
         },
         "build_id": receipt["build_id"],
         "executable_sections": {
@@ -372,9 +441,25 @@ def _comparable(receipt: dict) -> dict:
     }
 
 
-def compare(recorded: dict, current: dict) -> dict:
-    left = _comparable(recorded)
-    right = _comparable(current)
+def _libssl_comparable(receipt: dict) -> dict:
+    libssl = receipt["libssl"]
+    return {
+        "libssl.artifacts": {
+            role: {"sha256": value["sha256"], "size": value["size"]}
+            for role, value in receipt["artifacts"].items()
+            if role in LIBSSL_ARTIFACT_ROLES
+        },
+        "libssl.build_id": libssl["build_id"],
+        "libssl.executable_sections": {
+            name: {"sha256": value["sha256"], "stripped_sha256": value["stripped_sha256"]}
+            for name, value in libssl["executable_sections"].items()
+        },
+        "libssl.split_verdict": libssl["split"]["verdict"],
+        "pair": receipt["pair"],
+    }
+
+
+def _compare_maps(left: dict, right: dict) -> dict:
     checks = []
     mismatches = []
     for key in left:
@@ -383,13 +468,28 @@ def compare(recorded: dict, current: dict) -> dict:
                        "match": match})
         if not match:
             mismatches.append(key)
+    return {"checks": checks, "mismatches": mismatches,
+            "verdict": "IDENTICAL" if not mismatches else "DIFFER"}
+
+
+def compare(recorded: dict, current: dict) -> dict:
+    comparison = _compare_maps(_comparable(recorded), _comparable(current))
     return {
         "schema": REPRO_SCHEMA,
         "recorded_receipt": recorded["candidate_short"],
         "current_receipt": current["candidate_short"],
-        "checks": checks,
-        "mismatches": mismatches,
-        "verdict": "IDENTICAL" if not mismatches else "DIFFER",
+        **comparison,
+    }
+
+
+def compare_libssl(recorded: dict, current: dict) -> dict:
+    comparison = _compare_maps(_libssl_comparable(recorded), _libssl_comparable(current))
+    return {
+        "schema": REPRO_SCHEMA,
+        "scope": "libssl-pair",
+        "recorded_receipt": recorded["candidate_short"],
+        "current_receipt": current["candidate_short"],
+        **comparison,
     }
 
 
@@ -499,6 +599,17 @@ def render_markdown(receipt: dict) -> str:
     lines.append(f"GNU build-id `{receipt['build_id']}` is identical in the unstripped, "
                  "detached-DWARF and stripped forms.")
     lines.append("")
+    lines.append("### The distribution pair")
+    lines.append("")
+    lines.append(f"`libcrypto.so.3` (`{receipt['pair']['libcrypto']}`) and "
+                 f"`libssl.so.3` (`{receipt['pair']['libssl']}`) are produced by this "
+                 "one canonical build, from one source tree and one static archive. "
+                 "A consumer claim that names either digest must name both.")
+    lines.append("")
+    lines.append(f"libssl build-id `{receipt['libssl']['build_id']}`; split "
+                 f"`{receipt['libssl']['split']['verdict']}`; non-debug sections removed "
+                 f"`{receipt['libssl']['split']['non_debug_removed']}`.")
+    lines.append("")
     lines.append("## 5. Executable sections")
     lines.append("")
     lines.append("| section | sha256 | stripped sha256 | identical |")
@@ -530,11 +641,13 @@ def render_markdown(receipt: dict) -> str:
     lines.append("")
     lines.append("## 8. Retention")
     lines.append("")
-    lines.append("Content-addressed copies of this candidate are retained on the build "
+    lines.append("Content-addressed copies of this candidate pair are retained on the build "
                  "host outside the package, following `evidence/frc3/dso/RETENTION.md`. "
-                 "The tracked shipped DSO `artifacts/phase2/install/lib/libcrypto.so.3` "
-                 "is not overwritten by this batch; replacing it is a deliberate "
-                 "promotion that updates every script naming it.")
+                 "`libcrypto.so.3` and `libssl.so.3` are one pair: retaining or citing "
+                 "one without the other is not a candidate identity. "
+                 "The tracked shipped DSOs `artifacts/phase2/install/lib/{libcrypto,libssl}.so.3` "
+                 "are not overwritten by this batch; replacing them is a deliberate "
+                 "promotion that updates every script naming them.")
     lines.append("")
     return "\n".join(lines)
 
@@ -597,16 +710,26 @@ def main(argv: list[str]) -> int:
     recorded_path = args.reproduce_of.resolve()
     recorded = json.loads(recorded_path.read_text(encoding="utf-8"))
     comparison = compare(recorded, receipt)
+    libssl_comparison = compare_libssl(recorded, receipt)
     comparison["recorded_receipt_path"] = str(recorded_path)
     comparison["current_artifacts"] = receipt["artifacts"]
     comparison["current_build_id"] = receipt["build_id"]
     comparison["current_source"] = receipt["source"]
     comparison["current_input_families"] = receipt["input_families"]
     comparison["current_manifest_root"] = receipt["manifest_root"]
+    comparison["libssl_comparison"] = libssl_comparison
 
     reproduce_out = (args.reproduce_out or recorded_path.parent).resolve()
     comparison_path = reproduce_out / f"REPRODUCTION-{short}.json"
     _write_json(comparison_path, comparison)
+    libssl_comparison["recorded_receipt_path"] = str(recorded_path)
+    libssl_comparison["current_artifacts"] = receipt["artifacts"]
+    libssl_comparison["current_build_id"] = receipt["libssl"]["build_id"]
+    libssl_comparison["current_source"] = receipt["source"]
+    libssl_comparison["current_input_families"] = receipt["input_families"]
+    libssl_comparison["current_manifest_root"] = receipt["manifest_root"]
+    libssl_comparison_path = reproduce_out / f"REPRODUCTION-{short}-libssl.json"
+    _write_json(libssl_comparison_path, libssl_comparison)
 
     # The second build's own receipt, kept beside its outputs so it is not lost.
     _write_json(receipt_dir / f"CANDIDATE-{short}.json", receipt)
@@ -624,6 +747,22 @@ def main(argv: list[str]) -> int:
         "digests_match": comparison["verdict"] == "IDENTICAL",
         "checks": len(comparison["checks"]),
         "mismatches": comparison["mismatches"],
+        "libssl": {
+            "slot": f"REPRODUCTION-{short}-libssl.json",
+            "status": libssl_comparison["verdict"],
+            "checks": len(libssl_comparison["checks"]),
+            "mismatches": libssl_comparison["mismatches"],
+        },
+        "pair": {
+            "status": (
+                "IDENTICAL"
+                if comparison["verdict"] == "IDENTICAL"
+                and libssl_comparison["verdict"] == "IDENTICAL"
+                else "DIFFER"
+            ),
+            "libcrypto": recorded["pair"]["libcrypto"],
+            "libssl": recorded["pair"]["libssl"],
+        },
     }
     _write_json(recorded_path, updated)
     (recorded_path.with_suffix(".md")).write_text(
@@ -631,8 +770,13 @@ def main(argv: list[str]) -> int:
 
     print(f"frc-receipt: reproduction {comparison['verdict']} "
           f"({len(comparison['checks'])} checks, {len(comparison['mismatches'])} mismatches)")
-    if comparison["mismatches"]:
-        for key in comparison["mismatches"]:
+    print(f"frc-receipt: libssl reproduction {libssl_comparison['verdict']} "
+          f"({len(libssl_comparison['checks'])} checks, "
+          f"{len(libssl_comparison['mismatches'])} mismatches)")
+    failures = comparison["mismatches"] + [
+        f"libssl:{key}" for key in libssl_comparison["mismatches"]]
+    if failures:
+        for key in failures:
             print(f"  MISMATCH {key}", file=sys.stderr)
         return 1
     return 0

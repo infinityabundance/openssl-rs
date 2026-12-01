@@ -7,6 +7,8 @@
     "forensics/tools/implemented_surface.py",
     "forensics/tools/phase2_shell.py",
     "forensics/tools/build_phase2.sh",
+    "forensics/tools/frc_canonical_build.sh",
+    "forensics/tools/frc_candidate_receipt.py",
     "evidence/frc4/split_strip.py"
   ],
   "data_files": [
@@ -20,7 +22,7 @@
   ],
   "notes": [
     "`implemented-surface.json` is both a declared seed and an output: implemented_surface.py regenerates it from the built archive before phase2_shell.py reads it. build_identity.py must therefore run after `cargo build` and before the packaging step, which is the recipe's order.",
-    "`build_phase2.sh` is the tracked, authoritative statement of the packaging command sequence; the host-side harness that calls it is not an input of the candidate.",
+    "`build_phase2.sh` is the tracked, authoritative statement of the packaging command sequence; the host-side harness that calls it is not an input of the candidate. `frc_canonical_build.sh` is the canonical receipt-emitting entry point and `frc_candidate_receipt.py` derives the evidence; both are declared so a change to the build recipe is visible in the identity.",
     "The symbol atlas under `forensics/atlas/openssl-3.6.4-production/` is addressed by the authority the default alias names; a change of alias changes which atlas is an input, and both files are declared so the change is visible."
   ]
 }

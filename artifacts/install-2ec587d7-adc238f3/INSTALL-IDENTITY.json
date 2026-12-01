@@ -1,0 +1,74 @@
+{
+  "schema": "openssl-rs.install-prefix/v1",
+  "prefix": {
+    "repo_path": "artifacts/install-2ec587d7-adc238f3",
+    "court_path": "/work/artifacts/install-2ec587d7-adc238f3"
+  },
+  "frozen_pair": {
+    "source_commit": "d6b0c395cc348a3d1f9cc9a8cc252d04825d78ac",
+    "source_tree": "f6cf959b7db1307ed4af89086adff6ff6bcba14a",
+    "libcrypto": {
+      "path": "artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+      "sha256": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
+      "short": "2ec587d7",
+      "size": 12421144,
+      "build_id": "9ec9249d7f40ba2a7e6491cc8489e16964759aa0",
+      "soname": "libcrypto.so.3",
+      "form": "stripped deployment DSO",
+      "source_artifact": "court/frc4/pair-a/candidate/libcrypto.so.3.stripped"
+    },
+    "libssl": {
+      "path": "artifacts/install-2ec587d7-adc238f3/lib/libssl.so.3",
+      "sha256": "adc238f399dae2c191f40f87c1fb6e88b564166ca2220a0c4233cacf873028ac",
+      "short": "adc238f3",
+      "size": 12134216,
+      "build_id": "9d99245edb5d200b3e9224b4dc03a04e677bc673",
+      "soname": "libssl.so.3",
+      "form": "stripped deployment DSO",
+      "source_artifact": "court/frc4/pair-a/candidate/libssl.so.3.stripped",
+      "needed": [
+        "libcrypto.so.3",
+        "libgcc_s.so.1",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ]
+    }
+  },
+  "header_set": {
+    "source": "artifacts/phase2/install/include (tracked, OpenSSL 3.6.4)",
+    "openssl_version_str": "3.6.4",
+    "openssl_version_text": "OpenSSL 3.6.4 25 Aug 2026",
+    "file_count": 143
+  },
+  "pkgconfig": {
+    "files": [
+      "lib/pkgconfig/libcrypto.pc",
+      "lib/pkgconfig/libssl.pc",
+      "lib/pkgconfig/openssl.pc"
+    ],
+    "prefix_line": "prefix=/work/artifacts/install-2ec587d7-adc238f3",
+    "modules": [
+      "libcrypto",
+      "libssl",
+      "openssl"
+    ],
+    "modversion": "3.6.4"
+  },
+  "symlinks": {
+    "lib/libcrypto.so": "libcrypto.so.3",
+    "lib/libssl.so": "libssl.so.3"
+  },
+  "consumer_link": {
+    "compile": "cc -I<prefix>/include app.c -L<prefix>/lib -lssl -lcrypto",
+    "runtime": "rpath <prefix>/lib, or LD_LIBRARY_PATH=<prefix>/lib",
+    "pkg_config": "PKG_CONFIG_PATH=<prefix>/lib/pkgconfig pkg-config --cflags --libs openssl",
+    "link_against": "libssl.so.3 (NEEDED libcrypto.so.3, resolved from the same prefix) for TLS; libcrypto.so.3 alone for libcrypto-only consumers",
+    "court_example": "CANDIDATE=/work/artifacts/install-2ec587d7-adc238f3"
+  },
+  "not_overwritten": {
+    "path": "artifacts/phase2/install",
+    "libcrypto_sha256": "6188dbdcdcb6d6883a258d53347a9615ca37954d15e808f00cdc5a11269dad52"
+  },
+  "tree_root": "3c7b77a33161adb0669d6b3885022b0e2ff797e739a6e9e7061e3ccca525af95",
+  "tree_entry_count": 151
+}

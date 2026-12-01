@@ -325,6 +325,23 @@ def emit_shell_only(dest: Path, authority_id: str) -> None:
         write_text(dest / f"{lib}.shell.rs", rs)
 
 
+def emit_version_scripts_only(dest: Path, authority_id: str) -> None:
+    """Write `<lib>.ld` export maps into `dest` and return.
+
+    The canonical FRC build links both distribution DSOs with the export map
+    generated from the authority bindings. `emit_shell_only` writes only the
+    shell sources, so this companion entry point regenerates the version
+    scripts from the same tracked atlas inputs, keeping the packaging step a
+    function of committed content rather than of a working-tree copy.
+    """
+    resolve_authority(authority_id)
+    adir = authority_atlas_dir(authority_id)
+    dest.mkdir(parents=True, exist_ok=True)
+    for lib in sorted(LIBRARIES):
+        doc = json.loads((adir / f"symbols-{lib}.json").read_text())
+        write_text(dest / f"{lib}.ld", generate_version_script(doc, LIBRARIES[lib]))
+
+
 def generate_pkgconfig(lib: str, version: str) -> str:
     soname = LIBRARIES[lib]
     other = "libssl" if lib == "libcrypto" else None
@@ -577,9 +594,19 @@ def main(argv: list[str]) -> int:
              "the reproducibility recipe so the distribution arm runs from a "
              "clean checkout",
     )
+    ap.add_argument(
+        "--emit-version-scripts",
+        metavar="DIR",
+        default=None,
+        help="write the generated libcrypto.ld/libssl.ld export maps into DIR and "
+             "exit; used by the canonical FRC build to link the DSO pair",
+    )
     args = ap.parse_args(argv)
     if args.emit_shell is not None:
         emit_shell_only(Path(args.emit_shell), args.authority)
+    if args.emit_version_scripts is not None:
+        emit_version_scripts_only(Path(args.emit_version_scripts), args.authority)
+    if args.emit_shell is not None or args.emit_version_scripts is not None:
         return 0
     generate(args.authority)
     return 0

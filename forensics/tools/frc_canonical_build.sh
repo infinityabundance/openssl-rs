@@ -41,7 +41,7 @@ fi
 # Nothing executes on the host (docs/REPRODUCIBILITY.md §1). Enforced, not assumed.
 . "$(dirname "$0")/require_court.sh"
 
-ROOT=/work
+ROOT=${OPENSSL_RS_ROOT:-/work}
 TAG=${1:?usage: frc_canonical_build.sh <TAG> <OUT_DIR> <TARGET_DIR> [options]}
 OUT=${2:?out dir}
 TARGET=${3:?target dir}
@@ -203,9 +203,11 @@ python3 "$ROOT/forensics/tools/implemented_surface.py" --archive "$ARCHIVE" \
 cp "$ROOT/forensics/atlas/implemented-surface.json" "$LOGS/$TAG.implemented-surface.json"
 python3 "$ROOT/forensics/tools/phase2_shell.py" --emit-shell "$SHELLDIR" \
   >"$LOGS/$TAG.shell.log" 2>&1
+python3 "$ROOT/forensics/tools/phase2_shell.py" --emit-version-scripts "$SHELLDIR" \
+  >>"$LOGS/$TAG.shell.log" 2>&1
 cp "$ROOT/artifacts/phase2/libcrypto.ld" "$SHELLDIR/"
 
-echo "== shell object + link (libcrypto)"
+echo "== shell objects + link (libcrypto and libssl from one archive)"
 cd "$SHELLDIR"
 rustc --edition 2021 --emit=obj --crate-type lib -O \
   --remap-path-prefix="$SHELLDIR"=/build/src \
@@ -218,33 +220,56 @@ cc -shared -o "$DEST/libcrypto.so.3" \
   -Wl,--as-needed \
   -lpthread -ldl -lm -lrt -lutil
 
+# The distribution is a pair. `libssl.so.3` is linked from the same archive and
+# source tree as `libcrypto.so.3`, with the same shell/version-map procedure; its
+# `DT_NEEDED` names `libcrypto.so.3` but the TLS handshake primitives remain in
+# libssl's own whole-archive copy (the recorded divergence). Freezing both makes
+# the copy an identified artefact instead of an anonymous one.
+ln -sf libcrypto.so.3 "$DEST/libcrypto.so"
+rustc --edition 2021 --emit=obj --crate-type lib -O -C panic=abort \
+  --remap-path-prefix="$SHELLDIR"=/build/src \
+  --crate-name libssl_shell -o libssl.shell.o libssl.shell.rs \
+  >>"$LOGS/$TAG.shell-rustc.log" 2>&1
+cc -shared -o "$DEST/libssl.so.3" \
+  -Wl,--whole-archive "$ARCHIVE" -Wl,--no-whole-archive "$SHELLDIR/libssl.shell.o" \
+  -Wl,--version-script="$SHELLDIR/libssl.ld" \
+  -Wl,-soname,libssl.so.3 \
+  -Wl,--allow-multiple-definition \
+  -Wl,--no-as-needed -L"$DEST" -lcrypto -Wl,--as-needed \
+  -lpthread -ldl -lm -lrt -lutil
+
 # Restore the tracked seed the packaging step regenerated; it is not a product of
 # this build and both builds must see the same declared seed.
 ( cd "$ROOT" && git checkout -- forensics/atlas/implemented-surface.json )
 
 {
-  ls -l "$DEST/libcrypto.so.3"
-  sha256sum "$DEST/libcrypto.so.3"
+  ls -l "$DEST/libcrypto.so.3" "$DEST/libssl.so.3"
+  sha256sum "$DEST/libcrypto.so.3" "$DEST/libssl.so.3"
   readelf -n "$DEST/libcrypto.so.3" | sed -n 's/.*Build ID: //p'
+  readelf -n "$DEST/libssl.so.3" | sed -n 's/.*Build ID: //p'
 } | tee "$LOGS/$TAG.dso"
 
-echo "== split and strip"
+echo "== split and strip (both DSOs)"
 python3 "$ROOT/evidence/frc4/split_strip.py" "$DEST/libcrypto.so.3" --out-dir "$DEST" \
   >"$LOGS/$TAG.split.log" 2>&1
+python3 "$ROOT/evidence/frc4/split_strip.py" "$DEST/libssl.so.3" --out-dir "$DEST" \
+  --report "$DEST/split-report-libssl.json" >>"$LOGS/$TAG.split.log" 2>&1
 cat "$LOGS/$TAG.split.log"
 cp "$DEST/libcrypto.so.3.stripped" "$OUT/lib/libcrypto.so.3"
-sha256sum "$OUT/lib/libcrypto.so.3" | tee "$LOGS/$TAG.stripped"
+cp "$DEST/libssl.so.3.stripped" "$OUT/lib/libssl.so.3"
+sha256sum "$OUT/lib/libcrypto.so.3" "$OUT/lib/libssl.so.3" | tee "$LOGS/$TAG.stripped"
 readelf -n "$OUT/lib/libcrypto.so.3" | sed -n 's/.*Build ID: //p' | tee -a "$LOGS/$TAG.stripped"
+readelf -n "$OUT/lib/libssl.so.3" | sed -n 's/.*Build ID: //p' | tee -a "$LOGS/$TAG.stripped"
 
 echo "== build configuration (recorded from the values this build used)"
 python3 - "$LOGS/$TAG.build-config.json" "$OUT/cc.sh" "$OUT/ar.sh" \
-  "$SHELLDIR/libcrypto.ld" "$LOGS/$TAG.implemented-surface.json" \
+  "$SHELLDIR/libcrypto.ld" "$SHELLDIR/libssl.ld" "$LOGS/$TAG.implemented-surface.json" \
   "$ROOT" "$TARGET" "$SHELLDIR" "$SDE" "$JOBS" "$OUT/tmp" "frc4-$TAG" <<'PY'
 import json
 import sys
 
-(out, cc, ar, version_script, surface, root, target, shell, sde, jobs,
- tmpdir, hostname) = sys.argv[1:13]
+(out, cc, ar, version_script, libssl_version_script, surface, root, target, shell,
+ sde, jobs, tmpdir, hostname) = sys.argv[1:14]
 document = {
     "profile": "release",
     "debug": "2",
@@ -270,6 +295,7 @@ document = {
     "cc_wrapper_path": cc,
     "ar_wrapper_path": ar,
     "version_script": version_script,
+    "libssl_version_script": libssl_version_script,
     "implemented_surface_used_for_link": surface,
 }
 with open(out, "w", encoding="utf-8") as handle:
