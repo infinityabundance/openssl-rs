@@ -201,6 +201,13 @@ pub unsafe extern "C" fn ossl_ecdsa_verify_sig(
 /// rather than the caller's buffer variable, which is the authority's spelling and is transcribed
 /// with a local of the same name.
 ///
+/// **Deliberate divergence (FRC-3 item 7.7, `AGENTS.md` §17).** The authority assigns the
+/// encoder's `-1` to the `unsigned int` `*siglen` and returns success, leaving the caller with
+/// `UINT_MAX` as the length of a buffer `ECDSA_size` sized. That is a caller-facing defect, not
+/// a compatibility obligation, so an encoder refusal is reported instead: `*siglen = 0` and
+/// return 0. `r` and `s` come from signing and are non-negative, so the reachable refusal is an
+/// allocation failure, and the seam has already raised `ERR_R_MALLOC_FAILURE`.
+///
 /// # Safety
 ///
 /// `dgst` is readable for `dlen`; `sig` is NULL or writable; `siglen` is writable; `eckey` is a live
@@ -229,15 +236,22 @@ pub unsafe extern "C" fn ossl_ecdsa_sign(
             return 0;
         }
         let mut sigp: *mut c_uchar = sig;
-        *siglen = i2d_ECDSA_SIG(
+        let encoded = i2d_ECDSA_SIG(
             s,
             if !sig.is_null() {
                 &raw mut sigp
             } else {
                 ptr::null_mut()
             },
-        ) as c_uint;
+        );
         ECDSA_SIG_free(s);
+        // DELIBERATE DIVERGENCE (FRC-3 item 7.7, AGENTS.md §17): report the encoder
+        // refusal rather than the authority's success with `*siglen = UINT_MAX`.
+        if encoded < 0 {
+            *siglen = 0;
+            return 0;
+        }
+        *siglen = encoded as c_uint;
         1
     }
 }
@@ -287,6 +301,12 @@ unsafe fn sign_dispatch_is_default(eckey: *const EcKey) -> bool {
 /// typed nonce hand-off straight into [`sign_sig_impl`], so the crate-produced inverse never becomes
 /// a normalised `BIGNUM`; on any custom method/curve it keeps the `BIGNUM` re-entry. Its one
 /// reachable `nonce_type == 1` arm on this crate is D333's reduction (see the module documentation).
+///
+/// **Deliberate divergence (FRC-3 item 7.7, `AGENTS.md` §17).** The authority assigns the
+/// encoder's `-1` to the `unsigned int` `*siglen` and still returns 1, so the provider forwards
+/// `UINT_MAX` as the signature length. An encoder refusal is reported instead: `*siglen` stays
+/// 0 and the entry returns 0. The reachable refusal is an allocation failure (signing's `r` and
+/// `s` are non-negative), and the seam has already raised `ERR_R_MALLOC_FAILURE`.
 ///
 /// # Safety
 ///
@@ -374,8 +394,17 @@ pub unsafe extern "C" fn ossl_ecdsa_deterministic_sign(
         }
 
         let mut sigp: *mut c_uchar = sig;
-        *siglen = i2d_ECDSA_SIG(s, &raw mut sigp) as c_uint;
+        let encoded = i2d_ECDSA_SIG(s, &raw mut sigp);
         ECDSA_SIG_free(s);
+        // DELIBERATE DIVERGENCE (FRC-3 item 7.7, AGENTS.md §17): a refused encoding
+        // is an error, never the authority's success with `*siglen = UINT_MAX`.
+        if encoded < 0 {
+            *siglen = 0;
+            BN_clear_free(kinv);
+            BN_clear_free(r);
+            return ret;
+        }
+        *siglen = encoded as c_uint;
         ret = 1;
         BN_clear_free(kinv);
         BN_clear_free(r);
@@ -3331,13 +3360,12 @@ mod tests {
         }
     }
 
-    /// Allocation-failure sweep for the changed half of the deterministic path: the
-    /// typed nonce setup. (The signing and DER-encoding halves are unchanged, and the
-    /// deterministic entry reproduces the authority's unchecked `i2d_ECDSA_SIG`
-    /// return, so a whole-entry sweep would flag that pre-existing behaviour rather
-    /// than a regression here.) Every distinct seam-visible allocation the typed
-    /// setup reaches must, when failed, be reported as a setup failure rather than
-    /// abort, and the setup must succeed once the seam is disarmed.
+    /// Allocation-failure sweep for the typed nonce setup: the first half of the
+    /// deterministic path. Every distinct seam-visible allocation the typed setup
+    /// reaches must, when failed, be reported as a setup failure rather than abort,
+    /// and the setup must succeed once the seam is disarmed. The encoder half is
+    /// covered by `the_deterministic_entry_reports_an_encoder_allocation_failure`,
+    /// which pins the item-7.7 divergence from the authority's unchecked return.
     #[test]
     fn every_allocation_failure_in_the_typed_setup_is_reported() {
         use crate::rand::rand_lib::deterministic_test_source::arm;
@@ -3393,6 +3421,198 @@ mod tests {
                 hand_off
             });
             assert!(allocations > 0, "the seam must see the typed setup");
+
+            BN_free(d);
+            BN_CTX_free(ctx);
+            EC_KEY_free(ec);
+        }
+    }
+
+    /// **Item 7.7 — the deterministic entry.** The DER encoder is fallible: a refused
+    /// allocation inside `i2d_ECDSA_SIG` makes it answer `-1`. The authority stores
+    /// that `-1` into the unsigned `*siglen` and still returns success — measured
+    /// against the pinned 3.6.4 prefix, the deterministic and low-level entries both
+    /// answer `ret=1, *siglen=0xFFFFFFFF` with `ERR_R_MALLOC_FAILURE` on the queue.
+    /// The crate reports the refusal instead: return 0 with `*siglen = 0`, keeping
+    /// the authority's own `ERR_R_MALLOC_FAILURE` record (`0x078C0100`).
+    ///
+    /// **Mutation (statement):** restore `*siglen = i2d_ECDSA_SIG(s, &raw mut sigp)
+    /// as c_uint;` and drop the `encoded < 0` check. The encoder-site arm then returns
+    /// 1 with `*siglen == 0xFFFF_FFFF`, so the `ret`/`siglen` assertions below fail.
+    /// Reverting the check restores the pass.
+    #[test]
+    fn the_deterministic_entry_reports_an_encoder_allocation_failure() {
+        use crate::bn::alloc::test_fail::{fail_at_site, sites_reached};
+        use crate::rand::rand_lib::deterministic_test_source::arm;
+        use crate::runtime::err::{ERR_clear_error, ERR_peek_error};
+
+        const SEED: u64 = 0x0de7_e2d1_0000_0007;
+        const NONCE_TYPE: c_uint = 2;
+        let dgst = [0x9cu8; 48];
+        // SAFETY: every object is created and released here.
+        unsafe {
+            let ec = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
+            assert!(!ec.is_null());
+            let group = EC_KEY_get0_group(ec);
+            assert!(!group.is_null());
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+
+            let d = fixed_bn(&fixed_be(0x77, 32));
+            assert!(!d.is_null());
+            assert_eq!(EC_KEY_set_private_key(ec, d), 1);
+            let public = EC_POINT_new(group);
+            assert!(!public.is_null());
+            assert_eq!(
+                EC_POINT_mul(group, public, d, ptr::null(), ptr::null(), ctx),
+                1
+            );
+            assert_eq!(EC_KEY_set_public_key(ec, public), 1);
+            EC_POINT_free(public);
+
+            let sig_size = ECDSA_size(ec) as usize;
+            assert!(sig_size > 0);
+            let sign_once = |siglen: &mut c_uint| {
+                let mut sig = vec![0u8; sig_size];
+                let _g = arm(SEED);
+                ossl_ecdsa_deterministic_sign(
+                    dgst.as_ptr(),
+                    dgst.len() as c_int,
+                    sig.as_mut_ptr(),
+                    siglen,
+                    ec,
+                    NONCE_TYPE,
+                    c"SHA256".as_ptr(),
+                    ptr::null_mut(),
+                    ptr::null(),
+                )
+            };
+
+            let mut scratch: c_uint = 0;
+            let sites = sites_reached(|| sign_once(&mut scratch) == 1);
+            let encoder: Vec<_> = sites
+                .into_iter()
+                .filter(|site| site.file().ends_with("src/ec/asn1.rs"))
+                .collect();
+            assert!(
+                !encoder.is_empty(),
+                "the DER encoder must reach the allocation seam"
+            );
+            for site in &encoder {
+                let _g = fail_at_site(site);
+                let mut siglen: c_uint = c_uint::MAX;
+                ERR_clear_error();
+                let ret = sign_once(&mut siglen);
+                assert_eq!(ret, 0, "an encoder refusal at {site:?} must be reported");
+                assert_eq!(
+                    siglen, 0,
+                    "an encoder refusal at {site:?} must zero *siglen"
+                );
+                assert_eq!(
+                    ERR_peek_error(),
+                    0x078C_0100,
+                    "the refused block raises the authority's ERR_R_MALLOC_FAILURE"
+                );
+                ERR_clear_error();
+            }
+
+            // Disarmed control: the entry still succeeds with a real length.
+            let mut siglen: c_uint = c_uint::MAX;
+            assert_eq!(sign_once(&mut siglen), 1);
+            assert!(siglen > 0 && siglen as usize <= sig_size);
+
+            BN_free(d);
+            BN_CTX_free(ctx);
+            EC_KEY_free(ec);
+        }
+    }
+
+    /// **Item 7.7 — the low-level `ossl_ecdsa_sign` sibling.** `ECDSA_sign` reaches
+    /// this entry, and the authority makes the same unchecked assignment at
+    /// `ecdsa_ossl.c:90` as the deterministic entry does at `:123` (both measured to
+    /// return 1 with `*siglen = 0xFFFFFFFF` on an encoder refusal). The crate reports
+    /// the refusal here too, so the two entries cannot drift apart.
+    ///
+    /// **Mutation (statement):** restore the unchecked `*siglen = i2d_ECDSA_SIG(...)
+    /// as c_uint;` in `ossl_ecdsa_sign`; the `ret`/`siglen` assertions below then fail.
+    #[test]
+    fn the_low_level_sign_entry_reports_an_encoder_allocation_failure() {
+        use crate::bn::alloc::test_fail::{fail_at_site, sites_reached};
+        use crate::rand::rand_lib::deterministic_test_source::arm;
+        use crate::runtime::err::{ERR_clear_error, ERR_peek_error};
+
+        const SEED: u64 = 0x0de7_e2d1_0000_0008;
+        let dgst = [0x3cu8; 32];
+        // SAFETY: every object is created and released here.
+        unsafe {
+            let ec = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
+            assert!(!ec.is_null());
+            let group = EC_KEY_get0_group(ec);
+            assert!(!group.is_null());
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+
+            let d = fixed_bn(&fixed_be(0x66, 32));
+            assert!(!d.is_null());
+            assert_eq!(EC_KEY_set_private_key(ec, d), 1);
+            let public = EC_POINT_new(group);
+            assert!(!public.is_null());
+            assert_eq!(
+                EC_POINT_mul(group, public, d, ptr::null(), ptr::null(), ctx),
+                1
+            );
+            assert_eq!(EC_KEY_set_public_key(ec, public), 1);
+            EC_POINT_free(public);
+
+            let sig_size = ECDSA_size(ec) as usize;
+            assert!(sig_size > 0);
+            let sign_once = |siglen: &mut c_uint| {
+                let mut sig = vec![0u8; sig_size];
+                let _g = arm(SEED);
+                ossl_ecdsa_sign(
+                    0,
+                    dgst.as_ptr(),
+                    dgst.len() as c_int,
+                    sig.as_mut_ptr(),
+                    siglen,
+                    ptr::null(),
+                    ptr::null(),
+                    ec,
+                )
+            };
+
+            let mut scratch: c_uint = 0;
+            let sites = sites_reached(|| sign_once(&mut scratch) == 1);
+            let encoder: Vec<_> = sites
+                .into_iter()
+                .filter(|site| site.file().ends_with("src/ec/asn1.rs"))
+                .collect();
+            assert!(
+                !encoder.is_empty(),
+                "the DER encoder must reach the allocation seam"
+            );
+            for site in &encoder {
+                let _g = fail_at_site(site);
+                let mut siglen: c_uint = c_uint::MAX;
+                ERR_clear_error();
+                let ret = sign_once(&mut siglen);
+                assert_eq!(ret, 0, "an encoder refusal at {site:?} must be reported");
+                assert_eq!(
+                    siglen, 0,
+                    "an encoder refusal at {site:?} must zero *siglen"
+                );
+                assert_eq!(
+                    ERR_peek_error(),
+                    0x078C_0100,
+                    "the refused block raises the authority's ERR_R_MALLOC_FAILURE"
+                );
+                ERR_clear_error();
+            }
+
+            // Disarmed control: the entry still succeeds with a real length.
+            let mut siglen: c_uint = c_uint::MAX;
+            assert_eq!(sign_once(&mut siglen), 1);
+            assert!(siglen > 0 && siglen as usize <= sig_size);
 
             BN_free(d);
             BN_CTX_free(ctx);

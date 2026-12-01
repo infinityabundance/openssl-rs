@@ -68,7 +68,7 @@ decisions:
 | 7.4 | caller's own public `BN_bin2bn(d)` trim | **ACCEPTED — residual risk** | The application's own call on its own bytes, before the value reaches the key. |
 | 7.5 | public `BN_mod_mul_montgomery`/`BN_to_montgomery` width | **ACCEPTED — compatibility** | They accept an operand wider than the modulus where the authority returns 0; the signing entry refuses. |
 | 7.6 | fixed-top padded private scalar at import | **ACCEPTED — compatibility** | The crate normalises; the public `BN_*` surface does not construct the padded shape. |
-| 7.7 | unchecked `i2d_ECDSA_SIG` return in the deterministic entry | **BLOCKED — owner decision** | The authority's own behaviour; changing it is a compatibility divergence. |
+| 7.7 | unchecked `i2d_ECDSA_SIG` return in the deterministic and low-level sign entries | **FIXED — deliberate divergence** | Encoder refusal now returns 0 with `*siglen = 0`; the authority returns success with `UINT_MAX` (measured against the pinned prefix). |
 | 7.8 | release-DSO / SEAL evidence on the post-§20 candidate | **BLOCKED — evidence gap** | No release DSO measurement of this candidate; a SEAL rebuild binds it. |
 | 7.9 | the *magnitude* of every address observation | **BLOCKED — instrument** | No cache / address-trace / speculation instrument was run; the channel is established at source level, not measured. |
 
@@ -484,19 +484,57 @@ bullet 3). The crate's public `BN_*` surface does not construct that shape (only
 the internal fixed-width four-limb storage does), so it is a compatibility
 residual with no reachable producer. Recorded, not repaired.
 
-### 7.7 Unchecked `i2d_ECDSA_SIG` return in the deterministic entry — BLOCKED — owner decision
+### 7.7 Unchecked `i2d_ECDSA_SIG` return in the sign entries — FIXED — deliberate divergence
 
-`ossl_ecdsa_deterministic_sign` (and the authority, `ecdsa_ossl.c:95-130`) does
-not check `i2d_ECDSA_SIG`'s return, so an allocation failure during encoding can
-return success with a value-derived `*siglen` (§18.7, §18.9). This is a
-**caller-facing defect** (a bogus output length on an allocation-failure path),
-not merely a style difference, and it is the authority's exact behaviour.
-`AGENTS.md` §17 says a known-vulnerability mechanism should be eliminated, but
-eliminating it here is a deliberate compatibility divergence that needs an owner
-decision, not a silent subagent edit. Constraint: the authority's observable
-behaviour, which the compatibility axis requires by default. Removal: an owner
-decision to diverge (return an error and `*siglen = 0`), plus a differential
-court pinning the new behaviour. Flagged for the reviewer rather than accepted.
+**Call sites.** `i2d_ECDSA_SIG` is called from six places. Only two passed its
+return straight into a caller-visible length without checking it:
+
+| site | public entry | on failure |
+|---|---|---|
+| `ossl_ecdsa_sign` (`ecdsa_ossl.rs:239`) | `ECDSA_sign`/`ECDSA_sign_ex` → `EC_KEY_METHOD.sign` | authority: `ret = 1`, `*siglen = 0xFFFFFFFF`, output buffer untouched, `ERR_R_MALLOC_FAILURE` queued |
+| `ossl_ecdsa_deterministic_sign` (`ecdsa_ossl.rs:397`) | EVP provider signature with nonce type ≠ 0 → `ecdsa_sig.c` `ecdsa_sign_directly` | authority: `ret = 1`, `*siglen = 0xFFFFFFFF`, then the provider forwards it as the signature length |
+| `ossl_ecdsa_verify` (`:1415`) | `ECDSA_verify` | checked: `derlen != sig_len` refuses (positive `sig_len`) |
+| `ossl_sm2_internal_sign` (`sm2/sign.rs:615`) | SM2 sign | checked: `sigleni < 0` raises `SM2_SIGN_490` |
+| `ossl_sm2_internal_verify` (`sm2/sign.rs:669`) | SM2 verify | checked: `derlen <= 0` refused |
+| `ECDSA_size` (`asn1.rs:557`) | `ECDSA_size` | checked: `ret < 0` becomes 0 |
+
+The failure is reachable even when the caller supplied an output buffer: the
+crate's encoder reserves its output through the fallible
+`runtime::alloc::try_reserve` (`asn1.rs:206/244/292/299`), so a refused allocation
+makes `i2d_ECDSA_SIG` answer `-1` rather than abort.
+
+**Authority measurement.** A linked probe against the pinned
+`forensics/authorities/prefix/openssl-3.6.4-production` installed a counting
+allocator with `CRYPTO_set_mem_functions` and swept the failure index. On the
+same failure both caller-visible entries answered `ret = 1` with
+`*siglen = 0xFFFFFFFF` and `ERR_R_MALLOC_FAILURE` (`0x078C0100`) queued:
+`ECDSA_sign` exercised `ossl_ecdsa_sign`/`ecdsa_ossl.c:90`; the EVP deterministic
+path (`OSSL_SIGNATURE_PARAM_NONCE_TYPE = 1`) exercised
+`ossl_ecdsa_deterministic_sign`/`ecdsa_ossl.c:123`. This is the authority's exact
+behaviour, not an inference from source.
+
+**Decision.** Report the refusal. Both entries now test the encoder's return and,
+when it is negative, set `*siglen = 0` and return 0. This is a deliberate
+divergence per `AGENTS.md` §17: a bogus `UINT_MAX` output length on an
+allocation-failure path is a known-vulnerability mechanism, and compatibility is
+not permission to reproduce it. Caller consequence: a caller that previously
+received success and `UINT_MAX` (and would then read or copy four gigabytes out of
+an `ECDSA_size`-sized buffer) now receives failure and `*siglen = 0`. The output
+buffer is untouched in both behaviours, and the error queue is unchanged: the
+allocator seam already raised `ERR_R_MALLOC_FAILURE`, which the authority also
+leaves queued. No success path changes.
+
+**Tests and mutation.** `the_deterministic_entry_reports_an_encoder_allocation_failure`
+and `the_low_level_sign_entry_reports_an_encoder_allocation_failure` record the
+encoder's seam sites, fail each one, and require `return 0`, `*siglen == 0`, and
+the authority's `ERR_R_MALLOC_FAILURE` record. The stated mutation — restoring the
+unchecked `*siglen = i2d_ECDSA_SIG(...) as c_uint;` — was demonstrated: the
+encoder-site arm then returned 1 with `*siglen == 0xFFFFFFFF` and the test failed
+at `src/ec/asn1.rs:244`; reverting the check restored the pass.
+
+**Gate.** `cargo fmt --all -- --check` clean; `cargo clippy --all-targets -- -D
+warnings` clean; focused `ec::` and the full library pass (2672 passed, 0 failed,
+56 ignored); `evidence/frc/PACKAGE.json` regenerated and `--check` exits 0.
 
 ### 7.8 Release-DSO / SEAL evidence on the post-§20 candidate — BLOCKED — evidence gap
 
@@ -583,7 +621,8 @@ court.
    `kinv`/`r`/`k`, so the `ACCEPTED — residual risk` rows become measured rather
    than source-level probabilities.
 
-4. **Owner decision on the unchecked `i2d_ECDSA_SIG` return** (item 7.7).
+4. **The unchecked `i2d_ECDSA_SIG` return** (item 7.7) — decided and landed:
+   both caller-visible sign entries report the encoder refusal (see §7.7).
 
 ---
 
@@ -644,11 +683,12 @@ court.
   that matching would add a prohibited branch is defensible only if the
   divergence has no security consequence. Challenge the claim that a >4-limb
   `kinv` cannot yield a valid signature that leaks key material.
-- **Item 7.7.** The unchecked `i2d_ECDSA_SIG` return is a real caller-facing
-  defect that this document deliberately does **not** fix because it is the
-  authority's behaviour. A reviewer should decide whether "the authority does it"
-  is an acceptable reason to leave a bogus output length reachable — per §6 of
-  the model, compatibility is not permission.
+- **Item 7.7.** The unchecked `i2d_ECDSA_SIG` return is now fixed as a recorded
+  deliberate divergence: both sign entries return 0 with `*siglen = 0` on an
+  encoder refusal, where the authority returns success with `UINT_MAX`. A
+  reviewer should confirm that the divergence is acceptable under §17 (it removes
+  a reachable bogus output length) and that no consumer depended on the
+  authority's success return on this allocation-failure path.
 - **Item 5's boundary.** Confirm that no downstream code path relies on a
   fixed-width or constant-time guarantee for a non-P-256 curve. The typed path is
   unreachable there by construction, but the compatibility courts may exercise
