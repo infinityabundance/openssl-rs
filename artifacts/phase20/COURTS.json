@@ -369,8 +369,7 @@
         "method": "stages no probe: it derives the L0-L9 maturity ladder of docs/RELEASE_GATES.md sections 3 and 4 for libcrypto and libssl from committed evidence -- each stratum's seal and court registry, the provider census and its coverage join, the export court-coverage join and the Phase-17 downstream corpus -- and records the highest level whose cumulative evidence is present. It reads forensics/phase-state.json as a cross-check rather than a dependency, because it is downstream of this court (docs/PHASE-20-SUBPHASES.md section 4.2): binding it would close the ledger -> courts -> ledger digest cycle. A level whose evidence is absent is never named as reached. The court is pass when the derivation is complete for both libraries, a synthetic evidence view with a prerequisite removed detects the gap (section 3.2), and the gap to the seal's target is recorded as a finding -- not when the ladder reaches L9.",
         "probe": "",
         "problems": [
-          "stratum 6 is `complete` but seal present=True, registry passing=False",
-          "stratum 14 is `complete` but seal present=True, registry passing=False"
+          "stratum 6 is `complete` but seal present=True, registry passing=False"
         ],
         "seal_target_level": "L9",
         "strata": {
@@ -4150,7 +4149,7 @@
     {
       "name": "performance-boundary-register",
       "path": "artifacts/phase19/performance-boundary-register.json",
-      "sha256": "0e9ec543738e1ef738577c037500b22133c54f31d2a37c1f3f586670cc1467a3"
+      "sha256": "da1ab3851ab1e4edfb4ce23977c96b93b3f95fbcefd7444d5863965a5aca0b17"
     },
     {
       "name": "custodian-boundary-register",

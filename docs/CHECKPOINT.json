@@ -4,6 +4,23 @@
   "written_because": "verification subagent ran two OpenSSH evidence units at libcrypto 2ec587d7: the OpenSSH 10.5p1 regress unit suite on both arms (13 binaries each; 12 pass / 1 fail each; 868 tests ok each; 0 differing outcomes; utf8 aborts at utf8_setlocale on both arms because the image has no en_US.UTF-8 locale and no en_US locale source — shared environmental, not a candidate defect) and Project Wycheproof testvectors_v1 at commit c0cfeee0 (4,105 distinct vectors, ECDH run through EVP_PKEY_derive and ECDH_compute_key: 6,680 case-runs, 5,288 scored pass, 16 fail-against-expected all shared with the authority, 1,376 acceptable reported not passed, 0 skipped). The only arm divergence is Wycheproof-acceptable compressed-point vectors (authority accepts, candidate rejects), unreachable through OpenSSH's uncompressed-only get_ec. ACVP and finite-field-DH vectors remain NOT_RUN. Evidence only: OpenSSH SAFE_COMPATIBLE stays NOT_MET. src/ untouched.",
   "source_commit": "be468c022",
   "source_commit_note": "staging; FRC decomposition identity 03a7bc3dc; FRC-5 candidate source d6b0c395",
+  "ci_quarantine": {
+    "manifest": "docs/CI-QUARANTINE.json",
+    "entries": 12,
+    "pre_existence_baseline": "e9c1317cb7513c3a772c303f78da878e208dd566",
+    "tolerated_on_current_records": 12,
+    "blocking_on_current_records": [
+      "run_courts/phase18/HOSTILE-BOUNDARY-REGISTER",
+      "run_courts/phase20/RT-CUSTODIAN-MATURITY"
+    ],
+    "regenerated_records": [
+      "artifacts/phase6/COURTS.json",
+      "artifacts/phase14/COURTS.json",
+      "artifacts/phase20/COURTS.json",
+      "artifacts/phase21/COURTS.json"
+    ],
+    "note": "Quarantine is not a pass: a changed signature (phase 20 RT-CUSTODIAN-MATURITY) or a stale entry blocks. Phase 25 was not re-derived (runner exceeded the 900s bounded timeout) so its committed failures are NOT_RUN fresh; phase 18 was not re-derived."
+  },
   "campaign": "A \u2014 current-candidate recovery",
   "campaign_a_progress": {
     "unit_1_frozen_candidate": "DONE",
