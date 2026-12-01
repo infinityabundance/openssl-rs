@@ -7296,6 +7296,10 @@
    "sha256": "bf98820b3bc6b0107d1608e1b1a5a429af39caa407517b58a1b66b84298cdf28"
   },
   {
+   "path": "evidence/frc4/PROMOTION-ADJUDICATION-2ec587d7.md",
+   "sha256": "e86862ea4710919c4c602a5df40e4b1821b3f359a4d4b190bcda1a2209ee4627"
+  },
+  {
    "path": "evidence/frc4/PROMOTION-PROPOSAL-6054e5a7.md",
    "sha256": "d1c8498158be8c8a4a466ddb2bd0ee86e1ba944d8ac65b6177422f8e4668776e"
   },
@@ -7384,6 +7388,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 1842,
- "root": "e59aac6fcd3731d56cb6e3f960cc1853c4bc5596c94e65377abdfa6c50fd93f8"
+ "file_count": 1843,
+ "root": "2448e873f6a8162440ccb862b169784362d3768d286e669ac5b4b6fcf41461db"
 }
