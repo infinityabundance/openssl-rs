@@ -4,7 +4,7 @@
   "pre_existence_baseline": {
     "commit": "e9c1317cb7513c3a772c303f78da878e208dd566",
     "date": "2026-12-01",
-    "why": "e9c1317cb is the last promotion (main fast-forwarded to 843c91c09) and therefore the base of the current change set. Each entry cites the committed court record at that commit that contains the identical failure signature. Resolved since that commit (entry removed, record regenerated): phase 6 RT-LIBCTX, phase 14 RT-SSL-OBJECT, phase 21 RT-AFFECTED-COURT-SELECTION and MAINTENANCE-BOUNDARY-REGISTER. Changed signature (not quarantined; blocks): phase 20 RT-CUSTODIAN-MATURITY, whose fresh failure is now the single stratum-6 problem rather than the stratum-6/14 pair. Campaign-attributed, not quarantined: phase 18 HOSTILE-BOUNDARY-REGISTER."
+    "why": "e9c1317cb is the last promotion (main fast-forwarded to 843c91c09) and therefore the base of the current change set. Each entry cites the committed court record at that commit that contains the identical failure signature. Resolved since that commit (entry removed, record regenerated): phase 6 RT-LIBCTX, phase 14 RT-SSL-OBJECT, phase 21 RT-AFFECTED-COURT-SELECTION and MAINTENANCE-BOUNDARY-REGISTER. phase 20 RT-CUSTODIAN-MATURITY's committed record was stale at f9c722d39 -- it still showed the stratum-6 RT-LIBCTX failure -- and the regenerated derivation passes (L8, the L9 gap as a finding, honest control), so it blocks nothing. Entries removed as stale after this batch's required regeneration, now blocking on a changed signature: phase 20 RT-CUSTODIAN-RESIDUALS and CUSTODIAN-BOUNDARY-REGISTER (the Phase-18 residual census moved 18 -> 21 recorded divergences when df7c6387e wired CRYPTO_set_mem_functions across both DSOs, and the CT bn-modexp finding became independent after 1f1655ef1), so no entry's signature describes the current record. Campaign-attributed, not quarantined: phase 18 HOSTILE-BOUNDARY-REGISTER."
   },
   "entries": [
     {
@@ -26,24 +26,6 @@
       "review_date": "2026-12-15"
     },
     {
-      "id": "q-courts-phase20-rt-custodian-residuals",
-      "gate_item": "run_courts/phase20/RT-CUSTODIAN-RESIDUALS",
-      "owner": "custodian-contract stratum custodian",
-      "pre_existence": {
-        "commit": "e9c1317cb7513c3a772c303f78da878e208dd566",
-        "date": "2026-12-01",
-        "artifact": "artifacts/phase20/COURTS.json",
-        "court": "RT-CUSTODIAN-RESIDUALS",
-        "verdict": "fail",
-        "signature_sha256": "25bfc611fe346c57a84d295155e5c54bbf3b7faf16421fca7f233e3f30d73455"
-      },
-      "signature": "findings: residual 'ec:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6) ; totals={\"residuals\":63960,\"un_dispositioned\":1}",
-      "signature_sha256": "25bfc611fe346c57a84d295155e5c54bbf3b7faf16421fca7f233e3f30d73455",
-      "summary": "findings: residual 'ec:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6) ; totals={\"residuals\":63960,\"un_dispositioned\":1}",
-      "exit_condition": "the un-dispositioned residual 'ec:unsafe_sites+extern_c_fns' receives a disposition (today totals.un_dispositioned=1) and the sensitivity control is honest; the court passes and the record is regenerated.",
-      "review_date": "2026-12-15"
-    },
-    {
       "id": "q-courts-phase20-rt-substitution-witness",
       "gate_item": "run_courts/phase20/RT-SUBSTITUTION-WITNESS",
       "owner": "custodian-contract stratum custodian",
@@ -59,24 +41,6 @@
       "signature_sha256": "f794ce5b63bd5d885e8f0f7869a7e460a42e8aa394052e94d70cf09cd2e71a25",
       "summary": "findings: the ABI-substitution witness 'ABI-SUBSTITUTION' targets 'artifacts/phase2/install', not the candidate distribution the corpus links against ['artifacts/install-2ec587d7-adc238f3'] | the ABI-substitution witness 'ABI-LOAD' targets 'artifacts/phase2', not the candidate distribution the corpus links against ['artifacts/install-2ec587d7-adc238f3']",
       "exit_condition": "the ABI-SUBSTITUTION and ABI-LOAD witnesses target the candidate distribution the corpus links against (today they point at artifacts/phase2/install); the court passes and the record is regenerated.",
-      "review_date": "2026-12-15"
-    },
-    {
-      "id": "q-courts-phase20-custodian-boundary-register",
-      "gate_item": "run_courts/phase20/CUSTODIAN-BOUNDARY-REGISTER",
-      "owner": "custodian-contract stratum custodian",
-      "pre_existence": {
-        "commit": "e9c1317cb7513c3a772c303f78da878e208dd566",
-        "date": "2026-12-01",
-        "artifact": "artifacts/phase20/COURTS.json",
-        "court": "CUSTODIAN-BOUNDARY-REGISTER",
-        "verdict": "fail",
-        "signature_sha256": "94b534ac4c6a545edc70df243e924d98bca86ecc68d4b5623b1507abb14438e6"
-      },
-      "signature": "findings: custodian-maturity: recorded claimed but its court RT-CUSTODIAN-MATURITY is fail | custodian-maturity: recorded claimed but RT-CUSTODIAN-MATURITY does not cover ['custodian.maturity.ladder'] | custodian-maturity: evidence verdict = 'pass' but RT-CUSTODIAN-MATURITY shows 'fail' | custodian-maturity: evidence highest_present = 'L8' but RT-CUSTODIAN-MATURITY shows 'L3' | custodian-receipt-closure: recorded claimed but its court RT-RECEIPT-CLOSURE is fail | custodian-receipt-closure: recorded claimed but RT-RECEIPT-CLOSURE does not cover ['custodian.closure.join'] | custodian-receipt-closure: evidence verdict = 'pass' but RT-RECEIPT-CLOSURE shows 'fail' | custodian-receipt-closure: evidence obligations = 6517 but RT-RECEIPT-CLOSURE shows 6516 | custodian-receipt-closure: evidence obligations_joined = 6517 but RT-RECEIPT-CLOSURE shows 0 | custodian-receipt-closure: evidence gaps = 0 but RT-RECEIPT-CLOSURE shows 6516 | custodian-receipt-closure: evidence findings_count = 0 but RT-RECEIPT-CLOSURE shows 17 | custodian-residuals: recorded claimed but its court RT-CUSTODIAN-RESIDUALS is fail | custodian-residuals: recorded claimed but RT-CUSTODIAN-RESIDUALS does not cover ['custodian.residuals.disposition'] | custodian-residuals: evidence verdict = 'pass' but RT-CUSTODIAN-RESIDUALS shows 'fail' | custodian-residuals: evidence residuals = 63994 but RT-CUSTODIAN-RESIDUALS shows 63960 | custodian-residuals: evidence un_dispositioned = 0 but RT-CUSTODIAN-RESIDUALS shows 1 | custodian-residuals: evidence findings_count = 0 but RT-CUSTODIAN-RESIDUALS shows 1 | custodian-witness: recorded claimed but its court RT-SUBSTITUTION-WITNESS is fail | custodian-witness: recorded claimed but RT-SUBSTITUTION-WITNESS does not cover ['custodian.witness.abi', 'custodian.witness.downstream'] | custodian-witness: evidence verdict = 'pass' but RT-SUBSTITUTION-WITNESS shows 'fail' | custodian-witness: evidence current = 9 but RT-SUBSTITUTION-WITNESS shows 7 | custodian-witness: evidence findings_count = 0 but RT-SUBSTITUTION-WITNESS shows 2 | nc-memory-safety-measured-not-established: evidence unsafe_footprint_sites = 58845 but the bounded view shows 63401 | nc-memory-safety-measured-not-established: evidence unsafe_footprint_extern_c = 10869 but the bounded view shows 11144 | nc-memory-safety-measured-not-established: evidence unsafe_core_sites = 52943 but the bounded view shows 56719 | nc-memory-safety-measured-not-established: evidence unsafe_boundary_sites = 5902 but the bounded view shows 6682 | nc-memory-safety-measured-not-established: evidence unsafe_bounds_core_modules = 69 but the bounded view shows 70",
-      "signature_sha256": "94b534ac4c6a545edc70df243e924d98bca86ecc68d4b5623b1507abb14438e6",
-      "summary": "findings: custodian-maturity: recorded claimed but its court RT-CUSTODIAN-MATURITY is fail | custodian-maturity: recorded claimed but RT-CUSTODIAN-MATURITY does not cover ['custodian.maturity.ladder'] | custodian-maturity: evidence verdict = 'pass' but RT-CUSTODIAN-MATURITY shows 'fail' | custodian-maturity: evidence highest_present = 'L8' but RT-CUSTODIAN-MATURITY shows 'L3' | custodian-receipt-closure: recorded claimed but its court RT-RECEIPT-CLOSURE is fail | custodian-receipt-closure: recorded claimed but RT-RECEIPT-CLOSURE does not cover ['custodian.closure.join'] | custodian-receipt-clo [truncated]",
-      "exit_condition": "every surface the register marks `claimed` is covered by a passing court (today custodian-maturity and receipt-closure are claimed but fail); reconcile the register by decision and remove this entry.",
       "review_date": "2026-12-15"
     },
     {

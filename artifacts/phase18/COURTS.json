@@ -965,7 +965,7 @@
               "state": 0
             },
             {
-              "alloc_malloc_failure": 0,
+              "alloc_malloc_failure": 1,
               "alloc_null": 0,
               "alloc_set_rc": 1,
               "bytes": -1,
@@ -973,15 +973,15 @@
               "class": "ran",
               "consumed": -1,
               "d2i_null": 0,
-              "err_count": 0,
+              "err_count": 3,
               "finished": 0,
               "id": "ctrl-hook",
               "match": -1,
               "path": "alloc-hook",
               "phase": "control",
-              "reason0": 0,
+              "reason0": 786688,
               "request": 0,
-              "ret": 1,
+              "ret": 0,
               "rlimit_lowered": 0,
               "signal": 0,
               "ssl_error": 0,
@@ -1345,7 +1345,7 @@
                 "state": 0
               },
               "candidate": {
-                "alloc_malloc_failure": 0,
+                "alloc_malloc_failure": 1,
                 "alloc_null": 0,
                 "alloc_set_rc": 1,
                 "bytes": -1,
@@ -1353,15 +1353,15 @@
                 "class": "ran",
                 "consumed": -1,
                 "d2i_null": 0,
-                "err_count": 0,
+                "err_count": 3,
                 "finished": 0,
                 "id": "ctrl-hook",
                 "match": -1,
                 "path": "alloc-hook",
                 "phase": "control",
-                "reason0": 0,
+                "reason0": 786688,
                 "request": 0,
-                "ret": 1,
+                "ret": 0,
                 "rlimit_lowered": 0,
                 "signal": 0,
                 "ssl_error": 0,
@@ -1475,8 +1475,14 @@
             "note": "the store's own bound: read-body-at (17000) reads the whole body then rejects on the 16384-byte handshake cap, read-body-above (17001) is refused before the body; the candidate consumes 17005/5 bytes where the authority stops at 5 -- recorded, not fixed"
           }
         ],
-        "recorded_divergence_count": 18,
+        "recorded_divergence_count": 21,
         "recorded_divergences": [
+          {
+            "authority": "0",
+            "candidate": "1",
+            "class": "value",
+            "observation": "case.ctrl-hook.alloc_malloc_failure"
+          },
           {
             "authority": "0",
             "candidate": "1",
@@ -1484,8 +1490,20 @@
             "observation": "case.ctrl-hook.alloc_set_rc"
           },
           {
+            "authority": "0",
+            "candidate": "3",
+            "class": "value",
+            "observation": "case.ctrl-hook.err_count"
+          },
+          {
+            "authority": "0",
+            "candidate": "786688",
+            "class": "value",
+            "observation": "case.ctrl-hook.reason0"
+          },
+          {
             "authority": "-1000",
-            "candidate": "1",
+            "candidate": "0",
             "class": "value",
             "observation": "case.ctrl-hook.ret"
           },
@@ -1586,7 +1604,7 @@
             "observation": "case.read-hs-below.state"
           }
         ],
-        "residual_count": 18,
+        "residual_count": 21,
         "residuals": [],
         "staged_binaries": {
           "authority": "artifacts/phase18/probes/rt_mem_hardening_probe.authority",
@@ -1598,80 +1616,11 @@
         "court": "HOSTILE-BOUNDARY-REGISTER",
         "frf_declarable": false,
         "frf_exclusion": "the register re-reads the courts registry and stages no artifacts/phase18/probes/ pair, so it takes no transcript to diff and carries no FRF declaration",
-        "method": "stages no probe: it re-reads the live courts registry (the four probe courts above) and the authored register artifacts/phase18/hostile-boundary-register.json, and fails the stratum if any recorded hardened/measured/not-claimed classification, surface key, capacity, count or evidence value has drifted from what the courts show (docs/PHASE-18-SUBPHASES.md section 3.5). A not-claimed row that a passing court now covers, a hardened/measured row whose court no longer covers it, and a stated capacity/count that moved are all failures. It also runs the `UNSAFE-FOOTPRINT` growth check: it scans src/**/*.rs with the definitions in forensics/tools/unsafe_footprint.py and fails if any core (parser/algorithm) module's `unsafe_sites` or `extern \"C\" fn` count exceeds the ceiling recorded in artifacts/phase18/unsafe-bounds.json, while the boundary layer is allowed to grow. Finally it runs the provenance regression check in forensics/tools/provenance_court.py and fails if an integer->callable-pointer reconstruction (the class that stopped Miri at the allocator trampoline) has reappeared in src/**/*.rs. It is a record of a boundary, a footprint ceiling and a provenance regression guard, not a security proof and not a memory-safety proof (sections 3.1 and 3.6).",
+        "method": "stages no probe: it re-reads the live courts registry (the four probe courts above) and the authored register artifacts/phase18/hostile-boundary-register.json, and fails the stratum if any recorded hardened/measured/not-claimed classification, surface key, capacity, count or evidence value has drifted from what the courts show (docs/PHASE-18-SUBPHASES.md section 3.5). A not-claimed row that a passing court now covers, a hardened/measured row whose court no longer covers it, and a stated capacity/count that moved are all failures. It also runs the `UNSAFE-FOOTPRINT` growth check: it scans src/**/*.rs with the definitions in forensics/tools/unsafe_footprint.py and fails if any core (parser/algorithm) module's **shipped** `unsafe_sites` or `extern \"C\" fn` count exceeds the ceiling recorded in artifacts/phase18/unsafe-bounds.json, while the boundary layer is allowed to grow; `#[cfg(test)]` constructs are recorded separately and excluded because they are absent from the release configuration. Finally it runs the provenance regression check in forensics/tools/provenance_court.py and fails if an integer->callable-pointer reconstruction (the class that stopped Miri at the allocator trampoline) has reappeared in src/**/*.rs. It is a record of a boundary, a footprint ceiling and a provenance regression guard, not a security proof and not a memory-safety proof (sections 3.1 and 3.6).",
         "probe": "",
         "problems": [
-          "ct-bn-separations: evidence path_classes = {'bn-modexp': 'separated', 'bn-inverse': 'separated', 'rsa-private': 'independent', 'ec-scalar-mul': 'independent', 'aead-tag-memcmp': 'independent', 'tls-key-schedule-hkdf': 'independent'} but CT-PRIMITIVES shows {'bn-modexp': 'independent', 'bn-inverse': 'separated', 'rsa-private': 'independent', 'ec-scalar-mul': 'independent', 'aead-tag-memcmp': 'independent', 'tls-key-schedule-hkdf': 'independent'}",
-          "ct-bn-separations: evidence findings = ['bn-inverse', 'bn-modexp'] but CT-PRIMITIVES shows ['bn-inverse']",
-          "ct-bn-separations: evidence finding_count = 2 but CT-PRIMITIVES shows 1",
-          "ct-rsa: evidence path_classes = {'bn-modexp': 'separated', 'bn-inverse': 'separated', 'rsa-private': 'independent', 'ec-scalar-mul': 'independent', 'aead-tag-memcmp': 'independent', 'tls-key-schedule-hkdf': 'independent'} but CT-PRIMITIVES shows {'bn-modexp': 'independent', 'bn-inverse': 'separated', 'rsa-private': 'independent', 'ec-scalar-mul': 'independent', 'aead-tag-memcmp': 'independent', 'tls-key-schedule-hkdf': 'independent'}",
-          "ct-ec: evidence path_classes = {'bn-modexp': 'separated', 'bn-inverse': 'separated', 'rsa-private': 'independent', 'ec-scalar-mul': 'independent', 'aead-tag-memcmp': 'independent', 'tls-key-schedule-hkdf': 'independent'} but CT-PRIMITIVES shows {'bn-modexp': 'independent', 'bn-inverse': 'separated', 'rsa-private': 'independent', 'ec-scalar-mul': 'independent', 'aead-tag-memcmp': 'independent', 'tls-key-schedule-hkdf': 'independent'}",
-          "ct-aead: evidence path_classes = {'bn-modexp': 'separated', 'bn-inverse': 'separated', 'rsa-private': 'independent', 'ec-scalar-mul': 'independent', 'aead-tag-memcmp': 'independent', 'tls-key-schedule-hkdf': 'independent'} but CT-PRIMITIVES shows {'bn-modexp': 'independent', 'bn-inverse': 'separated', 'rsa-private': 'independent', 'ec-scalar-mul': 'independent', 'aead-tag-memcmp': 'independent', 'tls-key-schedule-hkdf': 'independent'}",
-          "ct-key-schedule: evidence path_classes = {'bn-modexp': 'separated', 'bn-inverse': 'separated', 'rsa-private': 'independent', 'ec-scalar-mul': 'independent', 'aead-tag-memcmp': 'independent', 'tls-key-schedule-hkdf': 'independent'} but CT-PRIMITIVES shows {'bn-modexp': 'independent', 'bn-inverse': 'separated', 'rsa-private': 'independent', 'ec-scalar-mul': 'independent', 'aead-tag-memcmp': 'independent', 'tls-key-schedule-hkdf': 'independent'}",
-          "core module 'aes' grew unsafe_sites: 43 -> 82 (recorded bound 43); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'aes' grew extern_c_fns: 17 -> 18 (recorded bound 17); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'apps' grew unsafe_sites: 1353 -> 1366 (recorded bound 1353); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'apps' grew extern_c_fns: 2 -> 3 (recorded bound 2); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'asn1' grew unsafe_sites: 3243 -> 3291 (recorded bound 3243); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'asn1' grew extern_c_fns: 425 -> 426 (recorded bound 425); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'bn' grew unsafe_sites: 1170 -> 1566 (recorded bound 1170); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'bn' grew extern_c_fns: 205 -> 213 (recorded bound 205); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'cast' grew unsafe_sites: 24 -> 27 (recorded bound 24); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'cms' grew unsafe_sites: 2408 -> 2542 (recorded bound 2408); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'cms' grew extern_c_fns: 247 -> 262 (recorded bound 247); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'crmf' grew unsafe_sites: 413 -> 414 (recorded bound 413); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'ct' grew unsafe_sites: 513 -> 514 (recorded bound 513); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'ct' grew extern_c_fns: 80 -> 82 (recorded bound 80); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'decoder_meth' grew unsafe_sites: 149 -> 154 (recorded bound 149); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'decoder_pkey' grew unsafe_sites: 205 -> 213 (recorded bound 205); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'decoder_pkey' grew extern_c_fns: 18 -> 22 (recorded bound 18); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'der_writer' grew unsafe_sites: 32 -> 33 (recorded bound 32); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'dh' grew unsafe_sites: 781 -> 845 (recorded bound 781); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'dh' grew extern_c_fns: 150 -> 153 (recorded bound 150); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'digest' grew unsafe_sites: 416 -> 441 (recorded bound 416); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'dsa' grew unsafe_sites: 655 -> 693 (recorded bound 655); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'dsa' grew extern_c_fns: 147 -> 150 (recorded bound 147); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'ec' grew unsafe_sites: 1674 -> 1964 (recorded bound 1674); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'ec' grew extern_c_fns: 545 -> 549 (recorded bound 545); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'encoder_meth' grew unsafe_sites: 134 -> 138 (recorded bound 134); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'encoder_pkey' grew unsafe_sites: 43 -> 45 (recorded bound 43); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'evp' grew unsafe_sites: 8029 -> 8858 (recorded bound 8029); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'evp' grew extern_c_fns: 1646 -> 1693 (recorded bound 1646); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'ffc' grew unsafe_sites: 328 -> 335 (recorded bound 328); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'hpke' grew unsafe_sites: 414 -> 446 (recorded bound 414); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'mac' grew unsafe_sites: 228 -> 233 (recorded bound 228); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'ml_dsa' grew unsafe_sites: 411 -> 430 (recorded bound 411); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'ml_kem' grew unsafe_sites: 160 -> 165 (recorded bound 160); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'modes' grew unsafe_sites: 216 -> 258 (recorded bound 216); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'modes' grew extern_c_fns: 62 -> 63 (recorded bound 62); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'ocsp' grew unsafe_sites: 382 -> 396 (recorded bound 382); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'packet' grew unsafe_sites: 100 -> 111 (recorded bound 100); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'params' grew unsafe_sites: 600 -> 615 (recorded bound 600); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'passphrase' grew unsafe_sites: 113 -> 116 (recorded bound 113); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'passphrase' grew extern_c_fns: 16 -> 17 (recorded bound 16); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'pem' grew unsafe_sites: 1094 -> 1111 (recorded bound 1094); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'pkcs12' grew unsafe_sites: 632 -> 651 (recorded bound 632); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'pkcs12' grew extern_c_fns: 130 -> 133 (recorded bound 130); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'pkcs7' grew unsafe_sites: 931 -> 990 (recorded bound 931); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'pkcs7' grew extern_c_fns: 126 -> 131 (recorded bound 126); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'property' grew unsafe_sites: 389 -> 411 (recorded bound 389); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'property' grew extern_c_fns: 23 -> 24 (recorded bound 23); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'provider' grew unsafe_sites: 6092 -> 6379 (recorded bound 6092); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'provider' grew extern_c_fns: 1600 -> 1632 (recorded bound 1600); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'rand' grew unsafe_sites: 492 -> 502 (recorded bound 492); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'rsa' grew unsafe_sites: 1397 -> 1507 (recorded bound 1397); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'rsa' grew extern_c_fns: 220 -> 224 (recorded bound 220); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'selftest' grew unsafe_sites: 37 -> 44 (recorded bound 37); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'sm3' grew unsafe_sites: 9 -> 25 (recorded bound 9); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'sm4' grew unsafe_sites: 13 -> 14 (recorded bound 13); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'ssl' grew unsafe_sites: 3503 -> 4370 (recorded bound 3503); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'ssl' grew extern_c_fns: 698 -> 731 (recorded bound 698); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'store' grew unsafe_sites: 652 -> 688 (recorded bound 652); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'ts' grew unsafe_sites: 1125 -> 1134 (recorded bound 1125); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'txt_db' grew unsafe_sites: 122 -> 124 (recorded bound 122); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'ui' grew extern_c_fns: 92 -> 93 (recorded bound 92); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'x509' grew unsafe_sites: 7830 -> 8201 (recorded bound 7830); the boundary layer may grow, a parser/algorithm module may not",
-          "core module 'x509' grew extern_c_fns: 1678 -> 1697 (recorded bound 1678); the boundary layer may grow, a parser/algorithm module may not"
+          "core module 'ec' grew shipped unsafe_sites: 1674 -> 1721 (recorded bound 1674); the boundary layer may grow, a parser/algorithm module may not",
+          "core module 'ec' grew shipped extern_c_fns: 545 -> 547 (recorded bound 545); the boundary layer may grow, a parser/algorithm module may not"
         ],
         "provenance": {
           "findings": [],
@@ -1685,7 +1634,7 @@
           },
           "path": "artifacts/phase18/hostile-boundary-register.json",
           "schema": "openssl-rs/hostile-boundary-register/v1",
-          "sha256": "7e8ff63b8f22f9d70e377aac816be02265b925ae6b1ac5942fcae098b7ec3fa8",
+          "sha256": "a47685baf3c95d7e897c99056476a65f5a6fe0766ab536921fb7c9f79212005f",
           "total": 29
         },
         "surfaces": [
@@ -1938,17 +1887,29 @@
         ],
         "unsafe_footprint": {
           "bounds": {
-            "core_modules": 69,
+            "basis": "shipped",
+            "core_modules": 70,
             "path": "artifacts/phase18/unsafe-bounds.json",
             "schema": "openssl-rs/unsafe-bounds/v1",
-            "sha256": "e7c63098c60ad7cdfbfdc90bc51da50882fa6731a1b7591896d2059f34d43872"
+            "sha256": "d8bda4cc27febaf54a81ec971244bdc02388b13ee5988e82e3ac80c24941cc13"
+          },
+          "counting_changes": {
+            "path": "artifacts/phase18/unsafe-counting-changes.json",
+            "sha256": "7a30623106c35b70f11b0580237ef73edb736677c87dce4702308a23aa8ac0eb"
           },
           "measured": {
-            "boundary_unsafe_sites": 6672,
-            "core_extern_c_fns": 9961,
-            "core_unsafe_sites": 56763,
-            "extern_c_fns": 11136,
-            "unsafe_sites": 63435
+            "boundary_shipped_unsafe_sites": 5699,
+            "boundary_unsafe_sites": 6707,
+            "core_extern_c_fns": 9962,
+            "core_shipped_unsafe_sites": 52496,
+            "core_test_only_unsafe_sites": 4226,
+            "core_unsafe_sites": 56722,
+            "extern_c_fns": 11149,
+            "shipped_extern_c_fns": 10738,
+            "shipped_unsafe_sites": 58195,
+            "test_only_extern_c_fns": 411,
+            "test_only_unsafe_sites": 5234,
+            "unsafe_sites": 63429
           }
         },
         "verdict": "fail"
@@ -2051,17 +2012,22 @@
     {
       "name": "hostile-boundary-register",
       "path": "artifacts/phase18/hostile-boundary-register.json",
-      "sha256": "7e8ff63b8f22f9d70e377aac816be02265b925ae6b1ac5942fcae098b7ec3fa8"
+      "sha256": "a47685baf3c95d7e897c99056476a65f5a6fe0766ab536921fb7c9f79212005f"
     },
     {
       "name": "unsafe-footprint",
       "path": "forensics/atlas/unsafe-footprint.json",
-      "sha256": "90772775934a28c3b00c0641e952085f34b9d09633abf2c2242ec4c0ce5667d4"
+      "sha256": "4353b56ea8d3918afcec1c83df57987aceecb5efeb38c25eb3120a03ca1b517a"
     },
     {
       "name": "unsafe-bounds",
       "path": "artifacts/phase18/unsafe-bounds.json",
-      "sha256": "e7c63098c60ad7cdfbfdc90bc51da50882fa6731a1b7591896d2059f34d43872"
+      "sha256": "d8bda4cc27febaf54a81ec971244bdc02388b13ee5988e82e3ac80c24941cc13"
+    },
+    {
+      "name": "unsafe-counting-changes",
+      "path": "artifacts/phase18/unsafe-counting-changes.json",
+      "sha256": "7a30623106c35b70f11b0580237ef73edb736677c87dce4702308a23aa8ac0eb"
     }
   ],
   "kind": "phase18-courts",

@@ -6,20 +6,22 @@
   "source_commit_note": "staging; FRC decomposition identity 03a7bc3dc; FRC-5 candidate source d6b0c395",
   "ci_quarantine": {
     "manifest": "docs/CI-QUARANTINE.json",
-    "entries": 12,
+    "entries": 10,
     "pre_existence_baseline": "e9c1317cb7513c3a772c303f78da878e208dd566",
-    "tolerated_on_current_records": 12,
+    "tolerated_on_current_records": 10,
     "blocking_on_current_records": [
       "run_courts/phase18/HOSTILE-BOUNDARY-REGISTER",
-      "run_courts/phase20/RT-CUSTODIAN-MATURITY"
+      "run_courts/phase20/CUSTODIAN-BOUNDARY-REGISTER",
+      "run_courts/phase20/RT-CUSTODIAN-RESIDUALS"
     ],
     "regenerated_records": [
       "artifacts/phase6/COURTS.json",
       "artifacts/phase14/COURTS.json",
+      "artifacts/phase18/COURTS.json",
       "artifacts/phase20/COURTS.json",
       "artifacts/phase21/COURTS.json"
     ],
-    "note": "Quarantine is not a pass: a changed signature (phase 20 RT-CUSTODIAN-MATURITY) or a stale entry blocks. Phase 25 was not re-derived (runner exceeded the 900s bounded timeout) so its committed failures are NOT_RUN fresh; phase 18 was not re-derived."
+    "note": "Verification batch regenerated phases 18 and 20. phase 20 RT-CUSTODIAN-MATURITY now passes (L8, the L9 gap as a finding, honest control); phase 18 HOSTILE-BOUNDARY-REGISTER still blocks on the ec unsafe-footprint growth, and its stale CT bn-modexp register row was corrected against 1f1655ef1 (measured independent, ratio 1.000). Two stale entries were removed because their signatures no longer describe the current record (phase 20 RT-CUSTODIAN-RESIDUALS, CUSTODIAN-BOUNDARY-REGISTER), so those failures now block. Phase 25 was not re-derived (bounded 900s timeout) so its committed failures are NOT_RUN fresh."
   },
   "campaign": "A \u2014 current-candidate recovery",
   "campaign_a_progress": {

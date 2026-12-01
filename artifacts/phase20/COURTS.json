@@ -7,16 +7,16 @@
     "courts": [
       {
         "control": {
-          "baseline_highest": "L3",
-          "baseline_holds": false,
+          "baseline_highest": "L8",
+          "baseline_holds": true,
           "baseline_l9_present": false,
-          "caught_downstream": false,
+          "caught_downstream": true,
           "caught_mid_stratum": true,
-          "honest": false,
+          "honest": true,
           "injected_core_highest": "L2",
           "injected_core_l3_present": false,
           "injected_core_stratum": 5,
-          "injected_downstream_highest": "L3",
+          "injected_downstream_highest": "L7",
           "injected_downstream_l8_present": false,
           "injected_downstream_stratum": 17
         },
@@ -70,15 +70,15 @@
           "forensics/phase-state.json"
         ],
         "findings": [
-          "the committed evidence establishes L3 for libcrypto and libssl, not the L9 high-assurance custodian seal the seal names: L9 is this stratum's own claim rather than prior evidence the instrument can certify; its evidence -- the completion of stratum 20 and docs/PHASE-20-CUSTODIAN-SEAL.md -- is the seal this instrument belongs to. L9 is the level Phase 20 itself is establishing (docs/PHASE-20-SUBPHASES.md section 4.2); a passing RT-CUSTODIAN-MATURITY is an instrument plus this derivation and must never be read as 'L9 custodian seal achieved'."
+          "the committed evidence establishes L8 for libcrypto and libssl, not the L9 high-assurance custodian seal the seal names: L9 is this stratum's own claim rather than prior evidence the instrument can certify; its evidence -- the completion of stratum 20 and docs/PHASE-20-CUSTODIAN-SEAL.md -- is the seal this instrument belongs to. L9 is the level Phase 20 itself is establishing (docs/PHASE-20-SUBPHASES.md section 4.2); a passing RT-CUSTODIAN-MATURITY is an instrument plus this derivation and must never be read as 'L9 custodian seal achieved'."
         ],
         "frf_declarable": false,
         "frf_exclusion": "the maturity court reads committed evidence artefacts and stages no artifacts/phase20/probes/ pair, so it takes no transcript to diff and carries no FRF declaration",
-        "highest_present": "L3",
+        "highest_present": "L8",
         "ladder_authority": "docs/RELEASE_GATES.md",
         "libraries": {
           "libcrypto": {
-            "highest_present": "L3",
+            "highest_present": "L8",
             "levels": [
               {
                 "applies_to": true,
@@ -130,7 +130,7 @@
               },
               {
                 "applies_to": true,
-                "evidence_present": false,
+                "evidence_present": true,
                 "level": "L4",
                 "requirement": "provider / EVP parity",
                 "source_artifacts": [
@@ -145,7 +145,7 @@
               },
               {
                 "applies_to": true,
-                "evidence_present": false,
+                "evidence_present": true,
                 "level": "L5",
                 "requirement": "complete libcrypto claimed surface",
                 "source_artifacts": [
@@ -171,7 +171,7 @@
               },
               {
                 "applies_to": false,
-                "evidence_present": false,
+                "evidence_present": true,
                 "level": "L6",
                 "requirement": "libssl protocol parity",
                 "source_artifacts": [
@@ -184,7 +184,7 @@
               },
               {
                 "applies_to": true,
-                "evidence_present": false,
+                "evidence_present": true,
                 "level": "L7",
                 "requirement": "CLI / distribution parity",
                 "source_artifacts": [
@@ -195,7 +195,7 @@
               },
               {
                 "applies_to": true,
-                "evidence_present": false,
+                "evidence_present": true,
                 "level": "L8",
                 "requirement": "downstream custodian court",
                 "source_artifacts": [
@@ -222,7 +222,7 @@
             ]
           },
           "libssl": {
-            "highest_present": "L2",
+            "highest_present": "L8",
             "levels": [
               {
                 "applies_to": true,
@@ -274,7 +274,7 @@
               },
               {
                 "applies_to": false,
-                "evidence_present": false,
+                "evidence_present": true,
                 "level": "L4",
                 "requirement": "provider / EVP parity",
                 "source_artifacts": [
@@ -289,7 +289,7 @@
               },
               {
                 "applies_to": false,
-                "evidence_present": false,
+                "evidence_present": true,
                 "level": "L5",
                 "requirement": "complete libcrypto claimed surface",
                 "source_artifacts": [
@@ -315,7 +315,7 @@
               },
               {
                 "applies_to": true,
-                "evidence_present": false,
+                "evidence_present": true,
                 "level": "L6",
                 "requirement": "libssl protocol parity",
                 "source_artifacts": [
@@ -328,7 +328,7 @@
               },
               {
                 "applies_to": true,
-                "evidence_present": false,
+                "evidence_present": true,
                 "level": "L7",
                 "requirement": "CLI / distribution parity",
                 "source_artifacts": [
@@ -339,7 +339,7 @@
               },
               {
                 "applies_to": true,
-                "evidence_present": false,
+                "evidence_present": true,
                 "level": "L8",
                 "requirement": "downstream custodian court",
                 "source_artifacts": [
@@ -368,9 +368,7 @@
         },
         "method": "stages no probe: it derives the L0-L9 maturity ladder of docs/RELEASE_GATES.md sections 3 and 4 for libcrypto and libssl from committed evidence -- each stratum's seal and court registry, the provider census and its coverage join, the export court-coverage join and the Phase-17 downstream corpus -- and records the highest level whose cumulative evidence is present. It reads forensics/phase-state.json as a cross-check rather than a dependency, because it is downstream of this court (docs/PHASE-20-SUBPHASES.md section 4.2): binding it would close the ledger -> courts -> ledger digest cycle. A level whose evidence is absent is never named as reached. The court is pass when the derivation is complete for both libraries, a synthetic evidence view with a prerequisite removed detects the gap (section 3.2), and the gap to the seal's target is recorded as a finding -- not when the ladder reaches L9.",
         "probe": "",
-        "problems": [
-          "stratum 6 is `complete` but seal present=True, registry passing=False"
-        ],
+        "problems": [],
         "seal_target_level": "L9",
         "strata": {
           "0": "complete",
@@ -400,7 +398,7 @@
           "8": "complete",
           "9": "complete"
         },
-        "verdict": "fail"
+        "verdict": "pass"
       },
       {
         "candidate_version": "0.0.54",
@@ -866,7 +864,7 @@
       {
         "control": {
           "baseline_closed": false,
-          "baseline_residuals": 63960,
+          "baseline_residuals": 63963,
           "baseline_unknown": 334,
           "baseline_unknown_intersecting": 0,
           "caught_un_dispositioned": true,
@@ -1127,7 +1125,7 @@
           },
           {
             "class": "recorded-divergence",
-            "count": 18,
+            "count": 21,
             "disposition": "recorded-divergence",
             "id": "RT-MEM-HARDENING:recorded-divergence",
             "intersects_production_profile": true,
@@ -3616,13 +3614,13 @@
           },
           {
             "checked": 3,
-            "dispositioned": 255,
+            "dispositioned": 258,
             "dispositions": {
-              "recorded-divergence": 255
+              "recorded-divergence": 258
             },
-            "intersecting": 255,
+            "intersecting": 258,
             "path": "artifacts/phase18/COURTS.json",
-            "residuals": 255,
+            "residuals": 258,
             "source": "hostile-courts",
             "state": "closed",
             "un_dispositioned": 0,
@@ -3713,10 +3711,10 @@
         "totals": {
           "bounded": 35,
           "checked": 63636,
-          "dispositioned": 63959,
+          "dispositioned": 63962,
           "findings": 1,
-          "intersecting": 12425,
-          "residuals": 63960,
+          "intersecting": 12428,
+          "residuals": 63963,
           "sources": 16,
           "sources_present": 16,
           "un_dispositioned": 1,
@@ -3887,22 +3885,18 @@
       },
       {
         "control": {
-          "baseline_findings": 27,
+          "baseline_findings": 23,
           "caught_bounded_drift": true,
           "caught_claimed_court": true,
           "honest": false,
-          "injected_bounded_findings": 28,
+          "injected_bounded_findings": 24,
           "injected_bounded_row": "nc-no-fips-validation",
           "injected_claimed_court": "RT-CUSTODIAN-MATURITY",
-          "injected_claimed_findings": 27,
+          "injected_claimed_findings": 26,
           "specificity_holds": false
         },
         "court": "CUSTODIAN-BOUNDARY-REGISTER",
         "findings": [
-          "custodian-maturity: recorded claimed but its court RT-CUSTODIAN-MATURITY is fail",
-          "custodian-maturity: recorded claimed but RT-CUSTODIAN-MATURITY does not cover ['custodian.maturity.ladder']",
-          "custodian-maturity: evidence verdict = 'pass' but RT-CUSTODIAN-MATURITY shows 'fail'",
-          "custodian-maturity: evidence highest_present = 'L8' but RT-CUSTODIAN-MATURITY shows 'L3'",
           "custodian-receipt-closure: recorded claimed but its court RT-RECEIPT-CLOSURE is fail",
           "custodian-receipt-closure: recorded claimed but RT-RECEIPT-CLOSURE does not cover ['custodian.closure.join']",
           "custodian-receipt-closure: evidence verdict = 'pass' but RT-RECEIPT-CLOSURE shows 'fail'",
@@ -3913,7 +3907,7 @@
           "custodian-residuals: recorded claimed but its court RT-CUSTODIAN-RESIDUALS is fail",
           "custodian-residuals: recorded claimed but RT-CUSTODIAN-RESIDUALS does not cover ['custodian.residuals.disposition']",
           "custodian-residuals: evidence verdict = 'pass' but RT-CUSTODIAN-RESIDUALS shows 'fail'",
-          "custodian-residuals: evidence residuals = 63994 but RT-CUSTODIAN-RESIDUALS shows 63960",
+          "custodian-residuals: evidence residuals = 63994 but RT-CUSTODIAN-RESIDUALS shows 63963",
           "custodian-residuals: evidence un_dispositioned = 0 but RT-CUSTODIAN-RESIDUALS shows 1",
           "custodian-residuals: evidence findings_count = 0 but RT-CUSTODIAN-RESIDUALS shows 1",
           "custodian-witness: recorded claimed but its court RT-SUBSTITUTION-WITNESS is fail",
@@ -4014,8 +4008,8 @@
     ],
     "pending_courts": {},
     "summary": {
-      "fail": 5,
-      "pass": 0,
+      "fail": 4,
+      "pass": 1,
       "total": 5
     }
   },
@@ -4059,7 +4053,7 @@
     {
       "name": "phase18-courts",
       "path": "artifacts/phase18/COURTS.json",
-      "sha256": "f9cc57d793ed81788497b9106e107831b0d27fd268698e72cfc4a7e24d19dd29"
+      "sha256": "16463651384dbd8e0b108421e53d4050c4cddbeae99db899d7c8f213b9f0ae3a"
     },
     {
       "name": "downstream-corpus",
@@ -4144,7 +4138,7 @@
     {
       "name": "hostile-boundary-register",
       "path": "artifacts/phase18/hostile-boundary-register.json",
-      "sha256": "7e8ff63b8f22f9d70e377aac816be02265b925ae6b1ac5942fcae098b7ec3fa8"
+      "sha256": "a47685baf3c95d7e897c99056476a65f5a6fe0766ab536921fb7c9f79212005f"
     },
     {
       "name": "performance-boundary-register",
