@@ -1,8 +1,8 @@
 {
   "schema": "openssl-rs/checkpoint/v4",
-  "written": "2026-12-01T19:40:00Z",
-  "written_because": "verification subagent produced the FRC-6 execution witness: valgrind callgrind 3.19.0 over the identity-verified frozen-linked OpenSSH 10.5p1 and curl 8.22.0 binaries against libcrypto 2ec587d7 / libssl adc238f3. Named kernels executed in real workloads (OpenSSH ECDSA P-256/P-384, RSA-2048, ECDH P-256/P-384, DH group14; curl verified TLS 1.3 GET). OpenSSH hits are in libcrypto.so.3; curl hits are in libssl.so.3's embedded copy. Per-site NO_PATH retained. Evidence: evidence/frc6/executed-2ec587d7.json, evidence/frc6/EXECUTED-2ec587d7.md.",
-  "source_commit": "cfc7bed53",
+  "written": "2026-12-01T17:05:00Z",
+  "written_because": "verification subagent ran the OpenSSH authority-linked differential and the cross-implementation ECDSA/ECDH/DH witnesses at libcrypto 2ec587d7. Same pinned OpenSSH 10.5p1 tarball built against the authority prefix (libcrypto 611e511d, 19 s, 1.06 GB sampled peak at a 4 GiB cap, oom_kill 0). Court differential: 31 pass / 0 fail on each arm, one normalized hunk (the library path, environmental). Crypto: ECDSA P-256/384/521 verify across arms in both directions with negative controls; SPKI DER byte-identical from fixed scalars; ECDH P-256/384/521 and DH group14 shared secrets identical in all 8 arm combinations; 28 pass / 0 fail. No divergence, no defect, src/ untouched. This is compatibility + cross-implementation evidence, not safety: FRC-5 0/99 and FRC-6 NOT_RUN remain. Evidence: evidence/safe-compatible/openssh/DIFFERENTIAL.md, DIFFERENTIAL.json, evidence/safe-compatible/GAP-openssh.md.",
+  "source_commit": "be468c022",
   "source_commit_note": "staging; FRC decomposition identity 03a7bc3dc; FRC-5 candidate source d6b0c395",
   "campaign": "A \u2014 current-candidate recovery",
   "campaign_a_progress": {
@@ -24,7 +24,8 @@
     "FRC-5 per-site adjudication replaced the constant dependency: evidence/frc/FRC-ITEM-STATUS.json + evidence/frc5/frc_status.py derive each site from its kernel, family and deployed widths. v2 records: 5 kernel groups BLOCKED_TECHNICAL on per-kernel FRC-1 items, FRC-2 kernel path no longer a blocker, 2 mont_mul_cios_into source sites BLOCKED_NO_FRC_COVERAGE, 4 libssl non-kernel mechanisms BLOCKED_NO_FRC_COVERAGE, 0 DISCHARGED. Evidence: evidence/frc5/candidate-2ec587d7.per-site.json, evidence/frc5/candidate-libssl-adc238f3.per-site.json, evidence/frc/FRC-1-2-4-DECOMPOSITION-PER-SITE.md.",
     "cios4_equiv_full_width executed (600 s bound; 85 s wall) under a 4 GiB court cap: Kani 0.68.0/CBMC 6.11.0 VERIFICATION:- FAILED on kani_proofs::reduce_512.unwind.0 (unwinding assertion loop 0); the summary reports 0 of 618 failed, no counterexample; sampled peak 4,283,785,216 B (3.99 GiB), oom/oom_kill 0. Classification BLOCKED_INFEASIBLE; item 1.17 NOT_RUN -> BLOCKED_INFEASIBLE; 0 deployed sites flip (no FRC-5-reachable operation uses N=4). Evidence: evidence/frc5/cios4-full-width/RECEIPT.md, RESULT.json, kani.log.",
     "FRC-6 execution witness produced against the frozen pair with valgrind callgrind 3.19.0: the named kernels executed under real OpenSSH workloads (ECDSA P-256/P-384 sign+verify, RSA-2048 sign+verify, ECDH P-256/P-384 and DH group14 kex) and a verified curl TLS 1.3 GET (HTTP 200). OpenSSH hits are in libcrypto.so.3; curl hits are in libssl.so.3's embedded copy (nearest entry SSL_do_handshake). Executed: mont_reduce_into, to_affine, run_mont_ladder, mont_mul_fallible, mont_mul_ladder_into, bn_mod_exp_mont_impl, mod_exp_core(+prepared), and the P-384 solinas kernels. Not executed as symbols: wide_mul_x86, bn_mod_exp_mont_policy, mod_exp_core_consttime_staged, CIOS/SOS dispatchers. Canaries (Camellia/IDEA/DES_encrypt1) did not fire. Per-site NO_PATH retained (187/187, 33/33). Evidence: evidence/frc6/executed-2ec587d7.json, evidence/frc6/EXECUTED-2ec587d7.md.",
-    "ASN1_ITEM dispatch family adjudicated (2026-12-01, bounded unit): the 11 sites the non-kernel inventory labelled ASN1_ITEM.funcs are all ASN1_TEMPLATE.item (ASN1_ITEM_EXP) accessor calls (call_item_exp, src/asn1/utl.rs:89), confirmed by disassembly of libssl adc238f3 / libcrypto 2ec587d7. No defect: a caller-built ASN1_ITEM is reachable only through the unsafe extern C ASN1_item_* entry points; the authority calls the same accessor unconditionally (ASN1_ITEM_ptr, e.g. tasn_new.c:208, tasn_enc.c:304); and the crate guards every funcs member and rejects a NULL required asn1_ex_d2i/asn1_ex_i2d (d2i.rs:1713-1749, i2d.rs:310-322) where the authority has UB. Court evidence/frc5/tools/asn1_item_court.c (+ run_asn1_item_court.sh): a caller-built SEQUENCE gives byte-identical DER, roundtrip and print on candidate and authority; the all-NULL EXTERN control returns an error on the candidate and SIGSEGV (139) on the authority. 11/11 EXTERNAL_ABI_CONTRACT_SATISFIED, hidden=0, no source change. Evidence: evidence/frc5/NON-KERNEL-INVENTORY-libssl-adc238f3.md 7.2."
+    "ASN1_ITEM dispatch family adjudicated (2026-12-01, bounded unit): the 11 sites the non-kernel inventory labelled ASN1_ITEM.funcs are all ASN1_TEMPLATE.item (ASN1_ITEM_EXP) accessor calls (call_item_exp, src/asn1/utl.rs:89), confirmed by disassembly of libssl adc238f3 / libcrypto 2ec587d7. No defect: a caller-built ASN1_ITEM is reachable only through the unsafe extern C ASN1_item_* entry points; the authority calls the same accessor unconditionally (ASN1_ITEM_ptr, e.g. tasn_new.c:208, tasn_enc.c:304); and the crate guards every funcs member and rejects a NULL required asn1_ex_d2i/asn1_ex_i2d (d2i.rs:1713-1749, i2d.rs:310-322) where the authority has UB. Court evidence/frc5/tools/asn1_item_court.c (+ run_asn1_item_court.sh): a caller-built SEQUENCE gives byte-identical DER, roundtrip and print on candidate and authority; the all-NULL EXTERN control returns an error on the candidate and SIGSEGV (139) on the authority. 11/11 EXTERNAL_ABI_CONTRACT_SATISFIED, hidden=0, no source change. Evidence: evidence/frc5/NON-KERNEL-INVENTORY-libssl-adc238f3.md 7.2.",
+    "OpenSSH authority differential and cross-implementation crypto (2026-12-01, bounded unit): the same pinned OpenSSH 10.5p1 built against the authority prefix (libcrypto 611e511d / build-id 5b4871ce) in a separate work dir; both arms' executables hashed and ldd-confirmed to their own libcrypto. Court differential: 31 pass / 0 fail per arm, normalized diff is one hunk (the library path; environmental). Cross-implementation: ECDSA P-256/384/521 sign+verify across arms in both directions with a foreign-key negative control; SPKI DER byte-identical from fixed private values; ECDH P-256/384/521 and DH group14 shared secrets identical in all 8 arm combinations; different-peer negative control fires; 28 pass / 0 fail. No divergence, no defect; src/ untouched. This is compatibility + cross-implementation correctness, NOT safety: FRC-5 0/99 and FRC-6 NOT_RUN are unchanged; Wycheproof/ACVP and constant-time remain NOT_RUN. Evidence: evidence/safe-compatible/openssh/DIFFERENTIAL.md, DIFFERENTIAL.json, arms-identity.txt, cross-verify.txt."
   ],
   "active_obligation": {
     "id": "CONSUMER-SAFE-COMPATIBLE-OPENSSH-CURL",
@@ -237,6 +238,73 @@
       "correction": "the earlier 25-instruction Callgrind-vs-Lackey gap was the subject delta, not a boundary effect"
     }
   },
+  "openssh_authority_differential": {
+    "written": "2026-12-01",
+    "unit": "openssh-authority-differential-and-cross-implementation-crypto",
+    "axes": {
+      "compatibility": "RUN",
+      "cryptography": "PARTIAL \u2014 cross-implementation agreement measured; Wycheproof/ACVP and constant-time NOT_RUN",
+      "safety": "NOT_RUN \u2014 not attempted by this unit"
+    },
+    "source_tarball_sha256": "d44d28a839ea9daf969cc69150fde59910b2b39361dad81a3bd6cbd19218db11",
+    "candidate": {
+      "libcrypto_sha256": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
+      "libcrypto_build_id": "9ec9249d7f40ba2a7e6491cc8489e16964759aa0",
+      "work_dir": "/court/openssh",
+      "rebuilt_in_this_unit": false
+    },
+    "authority": {
+      "libcrypto_sha256": "611e511db4273c4b6b522031fd171efce71b80661bb8310c2a21dfd18ec0efd2",
+      "libcrypto_build_id": "5b4871ce9d78edeafc96f143d7d6697d943ad804",
+      "prefix": "/work/forensics/authorities/prefix/openssl-3.6.4-production",
+      "work_dir": "/court/openssh-authority",
+      "build_wall_s": 19,
+      "build_sampled_peak_bytes": 1061879808,
+      "build_oom_kill": 0
+    },
+    "memory_gate": {
+      "available_gib": 13,
+      "cap_bytes": 4294967296,
+      "host_reserve_gib": 9,
+      "floor_met": true
+    },
+    "court": {
+      "driver": "courts/phase17/downstream/openssh/probe.sh",
+      "candidate_pass_fail": "31/0",
+      "authority_pass_fail": "31/0",
+      "normalized_diff_hunks": 1,
+      "normalized_diff_classification": "environmental \u2014 the libcrypto path in the ldd lines (the experiment's independent variable)"
+    },
+    "crypto_witness": {
+      "transcript": "evidence/safe-compatible/openssh/differential/cross-verify.txt",
+      "summary": "28 pass / 0 fail",
+      "ecdsa_cross_verify": {"P-256": "PASS both directions", "P-384": "PASS both directions", "P-521": "PASS both directions", "foreign_key_negative_control": "PASS (rejected)"},
+      "spki_der_byte_identical_from_fixed_scalars": {"P-256": true, "P-384": true, "P-521": true, "DH_group14": true},
+      "key_agreement": {
+        "ECDH_P-256": "8/8 arm combinations identical",
+        "ECDH_P-384": "8/8 arm combinations identical",
+        "ECDH_P-521": "8/8 arm combinations identical (extra group)",
+        "DH_group14_modp_2048": "8/8 arm combinations identical",
+        "different_peer_negative_control": "PASS (different secret)"
+      }
+    },
+    "divergences": 0,
+    "defects": 0,
+    "src_changed": false,
+    "does_not_establish": [
+      "SAFE_COMPATIBLE or any SAFETY_DISCHARGED mechanism",
+      "FRC-1/FRC-2/FRC-4 discharge",
+      "Wycheproof/ACVP standards-vector assurance",
+      "constant-time behaviour of ECDSA/ECDH/DH",
+      "the OpenSSH regress-unit suite"
+    ],
+    "evidence": {
+      "prose": "evidence/safe-compatible/openssh/DIFFERENTIAL.md",
+      "json": "evidence/safe-compatible/openssh/DIFFERENTIAL.json",
+      "identity": "evidence/safe-compatible/openssh/differential/arms-identity.txt",
+      "gap": "evidence/safe-compatible/GAP-openssh.md"
+    }
+  },
   "blocked_claims": [
     "promotion adjudication: NOT_STARTED. Five decisions must be separated \u2014 FRC evidence artifact, tracked installation libraries, protected-branch integration, release publication, SAFE_COMPATIBLE graduation.",
     "nonce-inverse residual: PROHIBITED_OPEN, cannot be moved by experiment; needs Design A, a fixed-width API, or a refused caller obligation.",
@@ -245,7 +313,7 @@
     "FRC-10 semantic links L2/L5/L6/L11.",
     "silicon cache behaviour; native placement; load attribution G5.",
     "non-P-256 variable-length BIGNUM arithmetic; external-host reproduction; consumer graduation.",
-    "SAFE_COMPATIBLE OpenSSH: NOT MET \u2014 FRC-5 0/99 applicable sites, FRC-6 closure NOT_RUN at 2ec587d7, differential/crypto assurance NOT_RUN; see evidence/safe-compatible/GAP-openssh.md.",
+    "SAFE_COMPATIBLE OpenSSH: NOT MET \u2014 FRC-5 0/99 applicable sites, FRC-6 closure NOT_RUN at 2ec587d7. The authority-linked differential and the cross-implementation ECDSA/ECDH/DH witnesses are now RUN (2026-12-01; evidence/safe-compatible/openssh/DIFFERENTIAL.md): no divergence and no defect, but they are compatibility/correctness evidence, not safety. Wycheproof/ACVP vectors, constant-time instrumentation and the regress-unit suite remain NOT_RUN; see evidence/safe-compatible/GAP-openssh.md.",
     "SAFE_COMPATIBLE curl: NOT MET (narrowed 2026-12-01) \u2014 libssl adc238f3 is now an evidence subject: FRC-5 bound to it (99 sites, 0 discharged; all 26 object sites instruction-identical to the 2ec587d7 kernels) and FRC-6 with curl's 33 libssl imports (all NO_PATH, EXECUTED ABSENT). The five kernels are the same code in both DSOs, but the non-kernel crypto the GET runs (AES-256-GCM/GHASH, HKDF-SHA384, ECDHE, RSA-2048 verify, ASN.1/X.509 parse) has no FRC-5 inventory and no safety evidence bound to adc238f3, and FRC-1/2/4 remain PARTIAL. See evidence/frc5/CANDIDATE-libssl-adc238f3.md and evidence/safe-compatible/GAP-curl.md.",
     "STOP (memory-safety / instrument): LIBSSL-EMBEDDED-COPY \u2014 the distribution shell whole-archives the crate into both DSOs, so libssl carries a private crypto copy. Measured consumer-visible through the public C API: a CRYPTO_set_mem_functions hook does not see libssl's allocations (ctx_new 48 vs authority 332, ssl_new 0 vs 16) and an X509 parsed inside libssl is freed through libcrypto's hooked table (36/36 foreign frees vs 0) \u2014 benign with a malloc-wrapping hook, UB with jemalloc/pool/CRYPTO_dbg, and blind to the project's allocation-failure shim; also OPENSSL_init_ssl returns 1 and SSL_CTX_new succeeds after OPENSSL_cleanup, where the authority returns 0/NULL. Stock curl does not call the setter or re-init, so curl's functional path is unchanged and error text is identical; the defect is latent for curl, consumer-visible for the public API. Evidence: evidence/safe-compatible/LIBSSL-EMBEDDED-COPY.md, tools/libssl-copy-probe-output.txt.",
     "incidental (separate from the embedded copy, measured): SSL_CTX_set_cipher_list returns 0 without raising on a non-matching list (ssl_lib.rs:11287), where the authority raises 0xa0000b9 'no cipher match'; consumer-visible via curl --ciphers. Track and fix separately; do not fold into the libssl-copy verdict."

@@ -1,0 +1,169 @@
+{
+  "schema": "openssl-rs/openssh-differential/v1",
+  "written": "2026-12-01",
+  "unit": "openssh-authority-differential-and-cross-implementation-crypto",
+  "axes": {
+    "compatibility": "RUN",
+    "safety": "NOT_RUN — not attempted by this unit",
+    "cryptography": "PARTIAL — cross-implementation agreement measured; Wycheproof/ACVP vectors and constant-time instruments NOT_RUN"
+  },
+  "does_not_establish": [
+    "SAFE_COMPATIBLE for OpenSSH (no mechanism is SAFETY_DISCHARGED)",
+    "any FRC-1/FRC-2/FRC-4 or FRC-5/FRC-6 safety discharge",
+    "constant-time behaviour of ECDSA/ECDH/DH",
+    "standards-vector (Wycheproof/ACVP) assurance",
+    "the OpenSSH regress-unit suite result (still NOT_RUN)"
+  ],
+  "environment": {
+    "court_image": "openssl-rs-court:1",
+    "host_kernel": "7.3.5-2-cachyos",
+    "gcc": "gcc (Debian 12.2.0-14+deb12u1) 12.2.0",
+    "available_before_heavy_commands_gib": 13,
+    "cap_formula": "cap = min(4g, available - 8g), floor 2g",
+    "cap_bytes": 4294967296,
+    "host_reserve_gib": 9,
+    "floor_met": true,
+    "rlimit_data_kib": 4194304,
+    "swap_state": "host swap full; container --memory-swap pinned to the cap, so no host swap growth",
+    "guard": "OPENSSL_RS_SUBAGENT=1 exported in every court invocation",
+    "heavy_command_policy": "one at a time; taskset -c 0-3 for the OpenSSH build (make -j4); CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 set on the docker exec line"
+  },
+  "arms": {
+    "source": {
+      "tarball": "openssh-10.5p1.tar.gz",
+      "sha256": "d44d28a839ea9daf969cc69150fde59910b2b39361dad81a3bd6cbd19218db11",
+      "pinned_by": "courts/phase17/downstream/openssh/build.sh"
+    },
+    "candidate": {
+      "role": "openssl-rs frozen candidate",
+      "prefix": "/work/artifacts/install-2ec587d7-adc238f3",
+      "libcrypto_sha256": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
+      "libcrypto_build_id": "9ec9249d7f40ba2a7e6491cc8489e16964759aa0",
+      "work_dir": "/court/openssh",
+      "built_in_this_unit": false,
+      "note": "pre-existing arm; not rebuilt and not modified, per the unit constraint",
+      "executables": {
+        "ssh": "ab8a6b4112371a1d7a02141b696c74280ab81ef5e2eb0ac6d22d93e8c71cb7c1",
+        "sshd": "15de9603be734af78e842e41753bc5e0890bc26592d9ea8f2f043d2868f97ad6",
+        "ssh-keygen": "401cbccf1454b4bb65895e3132fbc3644400ddf8baf18d1d72e2c344936a85d1",
+        "ssh-agent": "406c4b6806eedb315774bf58b0a74ea32576a7d2a76c07f6f4aab60e5d31eef0",
+        "ssh-add": "2827a9e3583ed2b450a90880ca6cfcc1ef87575f6282c99831accb15b87442fe",
+        "sshd-session": "5b69b559519cf1f6928a4f6feb4e9d21bb6b05d8541743d74d39d1f3499dcb7a"
+      }
+    },
+    "authority": {
+      "role": "pinned OpenSSL authority",
+      "prefix": "/work/forensics/authorities/prefix/openssl-3.6.4-production",
+      "libcrypto_sha256": "611e511db4273c4b6b522031fd171efce71b80661bb8310c2a21dfd18ec0efd2",
+      "libcrypto_build_id": "5b4871ce9d78edeafc96f143d7d6697d943ad804",
+      "work_dir": "/court/openssh-authority",
+      "built_in_this_unit": true,
+      "build_wall_s": 19,
+      "build_sampled_peak_bytes": 1061879808,
+      "build_oom_kill": 0,
+      "build_command": "CANDIDATE=/work/forensics/authorities/prefix/openssl-3.6.4-production WORK=/court/openssh-authority taskset -c 0-3 sh /work/courts/phase17/downstream/openssh/build.sh",
+      "executables": {
+        "ssh": "a90d0d7c02b8dd760f35a6e1cad5120be0af1d3e5d999b6be6edb728ec6b9a5b",
+        "sshd": "3a8a42fe866508742c6b76216a08e8918a75bd6dd55e00f76aba2c1f8b7d05e3",
+        "ssh-keygen": "83cdd443c9e6cccab4bcdcfd6605969483c2197549b3bf74c48c5fc5fa120edf",
+        "ssh-agent": "ec9793607492f94ac7849037a7dec418dbcd30df8cd138d5a0155d5252d697ef",
+        "ssh-add": "b0b6b68e6ac5f61695f4d0f2e20379fcd5ced624acbd46d15edd3dba5480f512",
+        "sshd-session": "e67574c089435703a3d611e7a675ee97d11aacfde7768d796dd6f5bc5b35e0cf"
+      }
+    },
+    "library_resolution": {
+      "candidate_ssh_libcrypto": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+      "authority_ssh_libcrypto": "/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
+      "libssl_linked": false,
+      "note": "both arms link libcrypto only; -Wl,-rpath,<prefix>/lib makes the run-time resolution explicit"
+    }
+  },
+  "court_differential": {
+    "driver": "courts/phase17/downstream/openssh/probe.sh",
+    "driver_sha256": "791f8920312e04a18111c47e778b4685aff6fd201c62fb5d16b066a42941fd44",
+    "candidate_result": {
+      "pass": 31,
+      "fail": 0,
+      "wall_s": 3,
+      "transcript": "evidence/safe-compatible/openssh/differential/probe-candidate.txt"
+    },
+    "authority_result": {
+      "pass": 31,
+      "fail": 0,
+      "wall_s": 3,
+      "transcript": "evidence/safe-compatible/openssh/differential/probe-authority.txt"
+    },
+    "normalized_diff": {
+      "file": "evidence/safe-compatible/openssh/differential/probe-normalized.diff",
+      "hunks": 1,
+      "difference": "the libcrypto path in the ldd lines (candidate prefix vs authority prefix)",
+      "classification": "environmental — the independent variable of the experiment",
+      "evidence": "after normalising ASLR addresses, PIDs, ports, run-ephemeral key fingerprints and hostname, the diff has exactly this one hunk"
+    },
+    "identical_fields": [
+      "ssh -V: OpenSSH_10.5p1, OpenSSL 3.6.4 25 Aug 2026",
+      "all 31 [PASS]/[FAIL] verdicts and their labels",
+      "every forced kex/hostkey/cipher/MAC negotiation line (17 matrix cases)",
+      "advertised algorithm counts (kex 16, key 16, cipher 10, mac 16, sig 11)",
+      "sshd -t and sshd log error scan (none)",
+      "16/16 concurrent logins",
+      "summary: 31 pass, 0 fail"
+    ],
+    "raw_diff_changed_lines": 38,
+    "raw_diff_explanation": "all 38 changed lines are volatile: two library paths, ASLR addresses, PIDs/ports, container hostname, and the six freshly generated key fingerprints (keys are regenerated each run, so their material cannot be compared across runs by construction)"
+  },
+  "cross_verification": {
+    "ecdsa": {
+      "method": "ssh-keygen -Y sign under one arm, ssh-keygen -Y verify under the other; keys generated independently by each arm",
+      "P-256": {"cand_to_auth": "PASS", "auth_to_cand": "PASS", "negative_control_unrelated_key": "PASS", "spki_encoder_agreement": "identical, 91 bytes, both generated keys"},
+      "P-384": {"cand_to_auth": "PASS", "auth_to_cand": "PASS", "negative_control_unrelated_key": "PASS", "spki_encoder_agreement": "identical, 120 bytes, both generated keys"},
+      "P-521": {"cand_to_auth": "PASS", "auth_to_cand": "PASS", "negative_control_unrelated_key": "PASS", "spki_encoder_agreement": "identical, 158 bytes, both generated keys"}
+    },
+    "fixed_scalar_public_key_encoding": {
+      "method": "EVP_PKEY_fromdata with a fixed private value; public SPKI DER produced by each arm and compared byte for byte",
+      "P-256": {"A_spki_sha256": "4d660b7a3d1c33ad4dd10e0171a5c791e350124d0822e28d39b5f9032163cd46", "B_spki_sha256": "e95f5e7a6b0c95bb05de50638903a1395feecd4720e86b3163b4de8edbf2757a", "byte_identical_across_arms": true},
+      "P-384": {"A_spki_sha256": "85050252679b381b8a8ff562f0144478dbc41e9b630c99a68297f30aad0cfe68", "B_spki_sha256": "3a6c8fa224f461bc7f424b626478c8294817fca45b02c832a05b1911bfa5468e", "byte_identical_across_arms": true},
+      "P-521": {"A_spki_sha256": "f5537b1af3a7eccdeb7ce9c881a3cdf5a8a2a96c070b9d16695e9a479f2198a1", "B_spki_sha256": "ff80ee97eb04192d9df1691b32f5d1e1abe014fbcc0dc73c0fc5e9a6e8315821", "byte_identical_across_arms": true},
+      "DH_group14_modp_2048": {"A_spki_sha256": "26405c9b9d053171268a62a343a48eaecbf61cbb2044388b74f334da70affd38", "B_spki_sha256": "f9fba73e6f1485d49bf634c4c86d2cc5bfcbfaf75fc1254fd6c1f97ccc9e86bf", "byte_identical_across_arms": true}
+    },
+    "key_agreement": {
+      "method": "kexprobe derive: same fixed private value against every arm's SPKI peer, all 8 (private arm x peer arm) combinations compared",
+      "ECDH_P-256": {"secret_hex": "85b6906f681cd861def622b165daba0f854cffd5efee9eedf7b7b838e500c704", "bytes": 32, "combinations_identical": "8/8"},
+      "ECDH_P-384": {"secret_hex": "d9472e060d3d24e687cc94cc8e5a6fd3bdcfe18912af7f2ce25aa5501cd859d54d3940c82cf4a9f021a9153d980ab817", "bytes": 48, "combinations_identical": "8/8"},
+      "ECDH_P-521": {"secret_hex": "01f6e9a25fef5f7e510fbbba84b3c71b0facc9d17ec1f95d69ae12dfce89f47b73f57da4a34a480ac131e2578caa168139c1475b1e59d12de2ff62bb82002ba8aff8", "bytes": 66, "combinations_identical": "8/8", "note": "extra group beyond the required P-256/P-384"},
+      "DH_group14_modp_2048": {"secret_hex": "bf1c9d02c70a80bf259eb16698ba2381b792e040f3aaa22897af32321c494afd92bde25960bf5ce75bff61cef18bb3f89946cf146d46b4b098fb97ec5e6647f12231a5e67a894cca146985075e56427fb97ed3edec565f88a30cc6b574ac5153079d91ebf045553a8653f31555cfb0a155c70f8ee7270e2c18f7f55032bc79c5fa3dec499f8d38195a2f24e37d1a0d67b7ce90f9abd8e5814a60fa942e960c20640fbdb92167f72c62e22e046fa06160beed056e4b6b31277e15db6509dfebf76867a89fe80534c2241ecd5a1b41709a4b92b27dba55108c7f05049dad4e78485125525347d39e90a0ab1d144e5d7eb8f00c4afa87ca9e4dbf2cce55281ea027", "bytes": 256, "combinations_identical": "8/8"},
+      "negative_control": {"result": "PASS", "detail": "a different peer public key yields a different secret under the same private value"}
+    }
+  },
+  "divergences": [],
+  "defects": [],
+  "notes": [
+    "The probe labels two matrix cases 'EXPECT FAIL: key parse defect'. Both PASS on both arms at this identity; the labels are stale text in probe.sh, not a behaviour difference between arms.",
+    "The authority prefix's bin/openssl CLI has no rpath and fails to load against the system libssl/libcrypto unless LD_LIBRARY_PATH names the prefix. This is an environment property of the authority install; the witnesses use the arm-linked ssh-keygen and arm-linked kexprobe, not the CLI.",
+    "kexprobe.c initially encoded private scalars big-endian in OSSL_PARAM BN slots; OpenSSL 3 OSSL_PARAM integers are native-endian, so an early run produced internally consistent but wrong scalars (detected by the ECDH symmetry and 1*G checks, then corrected). The committed transcript is from the corrected probe; the early run is not evidence.",
+    "Cross-implementation agreement is a differential compatibility witness for the same operation in two implementations. It is not a proof of correctness against standards vectors and it is not a constant-time result (AGENTS.md §8/§11)."
+  ],
+  "artifacts": {
+    "transcripts": "evidence/safe-compatible/openssh/differential/probe-{candidate,authority}.txt",
+    "normalized_diff": "evidence/safe-compatible/openssh/differential/probe-normalized.diff",
+    "cross_verify_transcript": "evidence/safe-compatible/openssh/differential/cross-verify.txt",
+    "arms_identity": "evidence/safe-compatible/openssh/differential/arms-identity.txt",
+    "probe_sources": ["evidence/safe-compatible/openssh/differential/kexprobe.c", "evidence/safe-compatible/openssh/differential/cross-verify.sh"],
+    "probe_binaries": {"kexprobe-cand": "dc8f50e8bbf7d3fc1f8a2a9d90593b80e78050f925d7646096dbd7af803c9299", "kexprobe-auth": "c54b53c625a537424064d7e4b2250bb96a36998577db44b65cee61eb08658845"},
+    "spki_der": "evidence/safe-compatible/openssh/differential/spki/",
+    "authority_build_log": "evidence/safe-compatible/openssh/differential/build-authority.log",
+    "authority_build_mem_samples": "evidence/safe-compatible/openssh/differential/authority-build-mem.samples"
+  },
+  "obligations": {
+    "discharged": [],
+    "retained": [
+      "FRC-5: 0 of 99 sites discharged (unchanged by this unit)",
+      "FRC-6 candidate-bound reachability at 2ec587d7: NOT_RUN (unchanged)",
+      "OpenSSH regress-unit suite: NOT_RUN",
+      "Wycheproof/ACVP vectors for ECDSA/ECDH/DH at this DSO: NOT_RUN",
+      "constant-time instruments for these operations: NOT_RUN"
+    ],
+    "newly_introduced": [],
+    "hidden": 0
+  }
+}
