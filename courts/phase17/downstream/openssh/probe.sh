@@ -27,7 +27,7 @@
 #
 set -u
 
-CANDIDATE=${CANDIDATE:-/work/artifacts/phase2/install}
+CANDIDATE=${CANDIDATE:-/work/artifacts/install-2ec587d7-adc238f3}
 WORK=${WORK:-/court/openssh}
 SRC=${SRC:-$WORK/openssh-10.5p1}
 INSTALL=${INSTALL:-$WORK/install}

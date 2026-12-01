@@ -8,7 +8,7 @@
 # front-end listener whose only job is the handshake plus re-encryption policy.
 #
 # The only inputs are the pinned tarball (URL + sha256 below) and the candidate distribution
-# surface (`artifacts/phase2/install/{include,lib}`). Everything runs inside the court container:
+# surface (`artifacts/install-2ec587d7-adc238f3/{include,lib}`). Everything runs inside the court container:
 #
 #   bash docker/openssl-rs-court.sh up
 #   bash docker/openssl-rs-court.sh exec sh /work/courts/phase17/downstream/haproxy/build.sh
@@ -42,7 +42,7 @@ HAPROXY_VERSION=3.0.29
 HAPROXY_URL=https://www.haproxy.org/download/3.0/src/haproxy-3.0.29.tar.gz
 HAPROXY_SHA256=225dbddbab9eb0abc0ff3db39ded1e07f20028105a36f4c36fc2f85bf86835d1
 
-CANDIDATE=${CANDIDATE:-/work/artifacts/phase2/install}
+CANDIDATE=${CANDIDATE:-/work/artifacts/install-2ec587d7-adc238f3}
 WORK=${WORK:-/court/haproxy}
 
 if [ ! -f "$CANDIDATE/lib/libssl.so.3" ] || [ ! -f "$CANDIDATE/lib/libcrypto.so.3" ]; then

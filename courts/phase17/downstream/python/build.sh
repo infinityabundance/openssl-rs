@@ -4,7 +4,7 @@
 #
 # This is the proof-of-concept slice for CPython as a Phase 17 downstream court. A real,
 # unmodified upstream CPython is configured and built against the *shipped distribution
-# surface* of the candidate (`artifacts/phase2/install/{include,lib}`), not the crate and
+# surface* of the candidate (`artifacts/install-2ec587d7-adc238f3/{include,lib}`), not the crate and
 # not the authority. The only inputs are the pinned tarball (URL + sha256 below) and the
 # candidate install prefix.
 #
@@ -40,7 +40,7 @@ CPYTHON_URL=https://www.python.org/ftp/python/3.12.15/Python-3.12.15.tar.xz
 # .sha256 sidecar for this release; it publishes .spdx.json/.sigstore instead).
 CPYTHON_SHA256=c2c4321961fab0fb999d66e0cecf521c2ab3994c7992873ea99e306c1094fd5a
 
-CANDIDATE=${CANDIDATE:-/work/artifacts/phase2/install}
+CANDIDATE=${CANDIDATE:-/work/artifacts/install-2ec587d7-adc238f3}
 WORK=${WORK:-/court/python}
 INSTALL=${INSTALL:-$WORK/install}
 JOBS=${JOBS:-8}

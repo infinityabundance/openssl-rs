@@ -42,7 +42,7 @@ OPENSSH_VERSION=10.5p1
 OPENSSH_URL=https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-10.5p1.tar.gz
 OPENSSH_SHA256=d44d28a839ea9daf969cc69150fde59910b2b39361dad81a3bd6cbd19218db11
 
-CANDIDATE=${CANDIDATE:-/work/artifacts/phase2/install}
+CANDIDATE=${CANDIDATE:-/work/artifacts/install-2ec587d7-adc238f3}
 WORK=${WORK:-/court/openssh}
 # NOTE: the prefix is kept in PREFIX, not INSTALL: autoconf's Makefile uses
 # $(INSTALL) for the install(1) program, and an INSTALL variable inherited from

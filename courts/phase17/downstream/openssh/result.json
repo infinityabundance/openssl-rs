@@ -4,7 +4,7 @@
     "detail": "OpenSSH 10.5p1 (portable), libcrypto-only consumer",
     "ok": true
   },
-  "candidate": "0.0.46",
+  "candidate": "0.0.54",
   "concurrency": {
     "ok": 16,
     "total": 16
@@ -29,7 +29,7 @@
     "`regress/unittests/utf8` aborts on both the candidate and the authority: the court image ships only C/C.utf8/POSIX locales and the test setlocale()s en_US.UTF-8"
   ],
   "link": {
-    "detail": "libcrypto.so.3 -> /work/artifacts/phase2/install/lib/libcrypto.so.3 (no libssl)",
+    "detail": "libcrypto.so.3 -> /work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3 (no libssl)",
     "libs": [
       "libcrypto.so.3"
     ],

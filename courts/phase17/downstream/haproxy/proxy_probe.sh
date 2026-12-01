@@ -35,7 +35,7 @@
 #
 set -eu
 
-CANDIDATE=${CANDIDATE:-/work/artifacts/phase2/install}
+CANDIDATE=${CANDIDATE:-/work/artifacts/install-2ec587d7-adc238f3}
 AUTHORITY=${AUTHORITY:-/work/forensics/authorities/prefix/openssl-3.6.4-production}
 WORK=${WORK:-/court/haproxy}
 HAPROXY_BIN=${HAPROXY:-$WORK/haproxy-3.0.29/haproxy}

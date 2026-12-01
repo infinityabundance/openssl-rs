@@ -28,7 +28,7 @@
 set -eu
 
 SRC=${SRC:-/court/git/git-2.56.0}
-CANDIDATE=${CANDIDATE:-/work/artifacts/phase2/install}
+CANDIDATE=${CANDIDATE:-/work/artifacts/install-2ec587d7-adc238f3}
 AUTHORITY=${AUTHORITY:-/work/forensics/authorities/prefix/openssl-3.6.4-production}
 NGINX=${NGINX:-/court/nginx/nginx-1.26.3/objs/nginx}
 BASE=${BASE:-/court/git/https}

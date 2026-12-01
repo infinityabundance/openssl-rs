@@ -48,7 +48,7 @@ build_if_missing() {
 
 # --- curl (TLS client) ------------------------------------------------------
 build_if_missing /court/curl/curl-8.22.0/src/curl "$DL/curl/build.sh" \
-    "WORK=/court/curl CANDIDATE=$ROOT/artifacts/phase2/install"
+    "WORK=/court/curl CANDIDATE=$ROOT/artifacts/install-2ec587d7-adc238f3"
 CURL=/court/curl/curl-8.22.0/src/curl
 runlog curl.version "$CURL -V"
 runlog curl.ldd "ldd $CURL"
@@ -56,7 +56,7 @@ runlog curl.probe "sh $DL/curl/live_tls_probe.sh"
 
 # --- nginx (TLS server) -----------------------------------------------------
 build_if_missing /court/nginx/nginx-1.26.3/objs/nginx "$DL/nginx/build.sh" \
-    "WORK=/court/nginx CANDIDATE=$ROOT/artifacts/phase2/install"
+    "WORK=/court/nginx CANDIDATE=$ROOT/artifacts/install-2ec587d7-adc238f3"
 NGINX=/court/nginx/nginx-1.26.3/objs/nginx
 runlog nginx.version "$NGINX -V 2>&1"
 runlog nginx.ldd "ldd $NGINX"
@@ -64,7 +64,7 @@ runlog nginx.probe "sh $DL/nginx/serve_probe.sh"
 
 # --- haproxy (TLS terminator in front of a plain-HTTP backend) --------------
 build_if_missing /court/haproxy/haproxy-3.0.29/haproxy "$DL/haproxy/build.sh" \
-    "WORK=/court/haproxy CANDIDATE=$ROOT/artifacts/phase2/install"
+    "WORK=/court/haproxy CANDIDATE=$ROOT/artifacts/install-2ec587d7-adc238f3"
 HAPROXY=/court/haproxy/haproxy-3.0.29/haproxy
 runlog haproxy.version "$HAPROXY -vv"
 runlog haproxy.ldd "ldd $HAPROXY"
@@ -72,7 +72,7 @@ runlog haproxy.probe "sh $DL/haproxy/proxy_probe.sh"
 
 # --- CPython (ssl + hashlib consumer) ---------------------------------------
 build_if_missing /court/python/Python-3.12.15/python "$DL/python/build.sh" \
-    "WORK=/court/python CANDIDATE=$ROOT/artifacts/phase2/install"
+    "WORK=/court/python CANDIDATE=$ROOT/artifacts/install-2ec587d7-adc238f3"
 PY=/court/python/Python-3.12.15/python
 runlog python.version "$PY -VV; $PY -c 'import ssl;print(ssl.OPENSSL_VERSION)'"
 runlog python.ldd "SSLSO=\$(find /court/python/Python-3.12.15 -name '_ssl*.so' -print -quit); echo \$SSLSO; ldd \$SSLSO"
@@ -82,7 +82,7 @@ runlog python.tests "sh $DL/python/run_test_ssl.sh"
 
 # --- git (sha1/sha256 + https) ----------------------------------------------
 build_if_missing /court/git/git-2.56.0/git "$DL/git/build.sh" \
-    "WORK=/court/git CANDIDATE=$ROOT/artifacts/phase2/install"
+    "WORK=/court/git CANDIDATE=$ROOT/artifacts/install-2ec587d7-adc238f3"
 GIT=/court/git/git-2.56.0/git
 runlog git.version "$GIT version --build-options"
 runlog git.ldd "ldd $GIT"
@@ -92,7 +92,7 @@ runlog git.tests "sh $DL/git/run_tests.sh"
 
 # --- OpenSSH (libcrypto-only consumer) --------------------------------------
 build_if_missing /court/openssh/openssh-10.5p1/ssh "$DL/openssh/build.sh" \
-    "WORK=/court/openssh CANDIDATE=$ROOT/artifacts/phase2/install"
+    "WORK=/court/openssh CANDIDATE=$ROOT/artifacts/install-2ec587d7-adc238f3"
 SSH=/court/openssh/openssh-10.5p1/ssh
 runlog openssh.version "$SSH -V 2>&1"
 runlog openssh.ldd "ldd /court/openssh/openssh-10.5p1/sshd"

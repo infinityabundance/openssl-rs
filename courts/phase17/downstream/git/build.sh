@@ -4,7 +4,7 @@
 #
 # This is the Git proof slice for the Phase 17 downstream court. A real, unmodified
 # upstream Git release is configured and built against the *shipped distribution surface*
-# of the candidate (`artifacts/phase2/install/{include,lib}`), not the crate and not the
+# of the candidate (`artifacts/install-2ec587d7-adc238f3/{include,lib}`), not the crate and not the
 # authority. Git's OpenSSL use is two-fold:
 #
 #   * SHA-1 / SHA-256 object hashing, which Git routes through OpenSSL when
@@ -59,7 +59,7 @@ CURL_VERSION=8.22.0
 CURL_URL=https://curl.se/download/curl-8.22.0.tar.gz
 CURL_SHA256=d54dd598bf05927a726deb38df31c6a255ba83ff1de57c5d1464dac3ed8f44a1
 
-CANDIDATE=${CANDIDATE:-/work/artifacts/phase2/install}
+CANDIDATE=${CANDIDATE:-/work/artifacts/install-2ec587d7-adc238f3}
 WORK=${WORK:-/court/git}
 DEPS=${DEPS:-$WORK/deps}
 INSTALL=${INSTALL:-$WORK/install}

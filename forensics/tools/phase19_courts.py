@@ -1192,7 +1192,17 @@ def court_coverage(record: dict) -> set[str]:
         reference = next((s for s in sets if s.get("set") == "reference"), None)
         if reference is not None and reference.get("divergence_count") == 0:
             keys.add("evp.reference")
-        if any(s.get("divergence_count", 0) > 0 for s in sets if s.get("set") != "reference"):
+        # Coverage is about having OBSERVED the masked sets, not about having found a
+        # divergence in them. Conditioning the key on divergence_count > 0 conflates
+        # "covered and no divergence" with "not covered", which is the zero-versus-
+        # not-measured distinction this phase exists to police. A masked set that ran
+        # on both sides is covered; how many divergences it showed is the finding.
+        masked = [s for s in sets if s.get("set") != "reference"]
+        observed = all(
+            (s.get("authority_observations") or 0) > 0 and (s.get("candidate_observations") or 0) > 0
+            for s in masked
+        )
+        if masked and observed:
             keys.add("evp.masked")
         return keys
     if court == PERFORMANCE_WORK:
