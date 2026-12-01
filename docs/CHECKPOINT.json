@@ -1,8 +1,8 @@
 {
   "schema": "openssl-rs/checkpoint/v4",
-  "written": "2026-12-01T09:30:00Z",
-  "written_because": "verification subagent measured the libssl embedded-copy finding: consumer-visible allocator-table and post-cleanup divergences; STOP-class",
-  "source_commit": "4ac5d6f60",
+  "written": "2026-12-01T10:30:00Z",
+  "written_because": "verification subagent bound libssl adc238f3 as an FRC-5/FRC-6 evidence subject for curl: 99 sites (0 discharged), 26/26 object sites instruction-identical to the libcrypto 2ec587d7 kernels, 33 curl->libssl imports all NO_PATH; embedded-code identity gap narrowed, not erased",
+  "source_commit": "a9010ac71",
   "source_commit_note": "staging; main is 57b1d008 and 70 commits behind, 0 ahead",
   "campaign": "A — current-candidate recovery",
   "campaign_a_progress": {
@@ -17,7 +17,8 @@
     "FRC-5 inventory re-derived and candidate-bound to libcrypto 2ec587d7: 99 sites, 0 DISCHARGED, 36 EXCLUDED, 63 BLOCKED; object 26 = 13 direct + 2 register-reaching-def + 11 rip-relative-memory-slot. Object sites bound to the frozen DSO; source sites bound to frozen commit d6b0c395. Evidence: evidence/frc5/CALL-SITES-2ec587d7.json, evidence/frc5/CANDIDATE-2ec587d7-INVENTORY.md.",
     "OpenSSH-reachable FRC-5 mechanism groups adjudicated at 2ec587d7: P256-MONT-REDUCE (13), P256-WIDE-MUL (2), GENERIC-MONT-MUL (5), GENERIC-MONT-LADDER (4), GENERIC-MODEXP-STAGED (2) are BLOCKED_TECHNICAL on FRC-1/FRC-2/FRC-4 PARTIAL and FRC-6 ABSENT; BN-CTX (0) and ECDSA-SIG-ASN1 (0) are EXCLUDED as empty sets. Discharged remains 0 of 99. Evidence: evidence/frc5/candidate-2ec587d7.json.",
     "Delta vs the superseded 642d3e74 inventory: 0 sites added, 0 removed, 0 reclassified; two symbol names changed only in their .llvm. module-hash suffix (codegen identity, not a vanished site).",
-    "FRC-6 candidate-bound exported-entry reachability run against the frozen 2ec587d7 DSO with imports from the exact ssh/sshd/ssh-keygen binaries: 187 OpenSSL imports, 187 NO_PATH, 0 LINKED, 0 UNRESOLVED; EXECUTED remains ABSENT. Evidence: evidence/frc6/WITNESSES-2ec587d7.json, evidence/frc6/RECEIPT-2ec587d7.md."
+    "FRC-6 candidate-bound exported-entry reachability run against the frozen 2ec587d7 DSO with imports from the exact ssh/sshd/ssh-keygen binaries: 187 OpenSSL imports, 187 NO_PATH, 0 LINKED, 0 UNRESOLVED; EXECUTED remains ABSENT. Evidence: evidence/frc6/WITNESSES-2ec587d7.json, evidence/frc6/RECEIPT-2ec587d7.md.",
+    "libssl adc238f3 bound as an FRC-5/FRC-6 evidence subject for curl: FRC-5 re-derived (99 sites: 26 object + 73 source, 0 DISCHARGED, 36 EXCLUDED, 63 BLOCKED); all 26 object sites are the same code as libcrypto 2ec587d7 (same crate disambiguator Cs1uDuBDmqPpp, same size, identical normalised instruction stream for all five kernels; 0 sites only-in-either; addresses shifted by layout); FRC-6 with curl's 33 libssl imports (33 NO_PATH, 0 LINKED, 0 UNRESOLVED, EXECUTED ABSENT); 9 curl-reachable mechanism groups BLOCKED_TECHNICAL, 0 DISCHARGED. Evidence: evidence/frc5/CALL-SITES-libssl-adc238f3.json, evidence/frc5/candidate-libssl-adc238f3.json, evidence/frc5/CANDIDATE-libssl-adc238f3.md, evidence/frc6/WITNESSES-libssl-adc238f3.json."
   ],
   "active_obligation": {
     "id": "CONSUMER-SAFE-COMPATIBLE-OPENSSH-CURL",
@@ -33,22 +34,33 @@
       "openssh_reachable_groups": "5 BLOCKED_TECHNICAL, 2 EXCLUDED (empty set), 0 DISCHARGED",
       "frc6": "evidence/frc6/WITNESSES-2ec587d7.json (187 NO_PATH; EXECUTED ABSENT)"
     },
+    "frc5_libssl": {
+      "inventory": "evidence/frc5/CALL-SITES-libssl-adc238f3.json",
+      "adjudication": "evidence/frc5/candidate-libssl-adc238f3.json",
+      "prose": "evidence/frc5/CANDIDATE-libssl-adc238f3.md",
+      "counts": "0 DISCHARGED / 36 EXCLUDED / 63 BLOCKED of 99",
+      "curl_reachable_groups": "9 BLOCKED_TECHNICAL (TLS-HANDSHAKE, TLS-RECORD, CERT-CHAIN-VERIFY, X509-PARSE, and the 5 kernel groups), 0 DISCHARGED",
+      "frc6": "evidence/frc6/WITNESSES-libssl-adc238f3.json (33 NO_PATH; EXECUTED ABSENT)",
+      "reconciliation": "26/26 object sites are the same code as libcrypto 2ec587d7 (same crate disambiguator Cs1uDuBDmqPpp, same size, identical normalised instruction stream); 0 sites only-in-either; addresses shifted by layout"
+    },
     "candidate_bound": true,
     "hidden_obligations": 0,
-    "new_evidence_identity_obligation": "curl: libssl adc238f3 embeds the crypto/X509 copy; the handshake and chain-verification primitives do not execute the 2ec587d7 DSO"
+    "new_evidence_identity_obligation": "curl (narrowed 2026-12-01): libssl adc238f3 now has its own FRC-5 (99 sites, 0 discharged) and FRC-6 (33 imports, NO_PATH); the five kernels it embeds are instruction-identical to the 2ec587d7 kernels. The residual identity gap is the NON-kernel crypto the GET executes (AES-256-GCM/GHASH, HKDF-SHA384, ECDHE, RSA-2048 verify, ASN.1/X.509 parse): no FRC-5 inventory, no safety evidence bound to adc238f3"
   },
   "evidence_applicability": [
     { "subject": "libcrypto 2ec587d7 DSO", "consumer": "openssh", "applicable": true, "note": "the executed crypto provider; RUNPATH /work/artifacts/install-2ec587d7-adc238f3/lib" },
     { "subject": "libcrypto 2ec587d7 DSO", "consumer": "curl", "applicable": "partial", "note": "executed for X509/BIO/ERR/CA-load/utilities; handshake and chain verification run libssl's embedded copy, not this DSO" },
     { "subject": "libssl adc238f3", "consumer": "curl", "applicable": true, "note": "frozen pair member; its embedded crypto copy executes the handshake/verification primitives" },
     { "subject": "FRC-5 99-site inventory (2ec587d7-bound)", "consumer": "openssh", "applicable": true, "note": "P-256/DH/modexp kernel paths executed; 5 reachable groups BLOCKED_TECHNICAL, 2 EXCLUDED (empty set); 0/99 discharged" },
-    { "subject": "FRC-5 99-site inventory (2ec587d7-bound)", "consumer": "curl", "applicable": false, "note": "the inventory is a libcrypto DSO; it does not describe libssl's embedded copy" },
+    { "subject": "FRC-5 99-site inventory (2ec587d7-bound)", "consumer": "curl", "applicable": false, "note": "the inventory is a libcrypto DSO; it does not describe libssl's embedded copy. A libssl `adc238f3`-bound inventory now exists (next-but-two entry)" },
     { "subject": "nonce-inverse caller-kinv residual", "consumer": "both", "applicable": false, "note": "neither imports ECDSA_do_sign*/ECDSA_sign*; witness-backed exclusion" },
     { "subject": "BN_CTX poison model", "consumer": "openssh", "applicable": true, "note": "BN_CTX executed in-process; poison transition NOT_RUN (no allocation-failure injection)" },
     { "subject": "BN_CTX poison model", "consumer": "curl", "applicable": false, "note": "curl imports no BN_CTX_*" },
     { "subject": "signature-serialization divergence item 7.7", "consumer": "openssh", "applicable": true, "note": "d2i/i2d_ECDSA_SIG executed; FIXED deliberate; valid signatures identical" },
     { "subject": "signature-serialization divergence item 7.7", "consumer": "curl", "applicable": false, "note": "no ECDSA signature encoder imported or bound" },
-    { "subject": "libssl adc238f3 embedded crypto copy", "consumer": "all consumers", "applicable": true, "note": "error queue / err-ring allocator / OPENSSL_init_crypto-at-SSL_CTX_new / ssl_conf are bridged to libcrypto and measured identical; the general allocator table, DRBG, provider/lib-ctx registry and init stopped flag are duplicated. Measured: CRYPTO_set_mem_functions does not reach libssl allocations (ctx_new 48 vs 332, ssl_new 0 vs 16) and 36/36 X509 frees cross allocators (vs 0); init_ssl after OPENSSL_cleanup returns 1 vs 0 and SSL_CTX_new succeeds vs NULL. See evidence/safe-compatible/LIBSSL-EMBEDDED-COPY.md." }
+    { "subject": "libssl adc238f3 embedded crypto copy", "consumer": "all consumers", "applicable": true, "note": "error queue / err-ring allocator / OPENSSL_init_crypto-at-SSL_CTX_new / ssl_conf are bridged to libcrypto and measured identical; the general allocator table, DRBG, provider/lib-ctx registry and init stopped flag are duplicated. Measured: CRYPTO_set_mem_functions does not reach libssl allocations (ctx_new 48 vs 332, ssl_new 0 vs 16) and 36/36 X509 frees cross allocators (vs 0); init_ssl after OPENSSL_cleanup returns 1 vs 0 and SSL_CTX_new succeeds vs NULL. See evidence/safe-compatible/LIBSSL-EMBEDDED-COPY.md." },
+    { "subject": "FRC-5 99-site inventory (libssl adc238f3-bound)", "consumer": "curl", "applicable": true, "note": "26 object + 73 source sites, 0 discharged, 36 EXCLUDED, 63 BLOCKED; all 26 object sites are the same code as libcrypto 2ec587d7 (5 kernels instruction-identical); 9 curl-reachable groups BLOCKED_TECHNICAL, 0 DISCHARGED; see evidence/frc5/CANDIDATE-libssl-adc238f3.md" },
+    { "subject": "FRC-6 libssl adc238f3 witnesses (33 curl imports)", "consumer": "curl", "applicable": true, "note": "33 curl->libssl imports, all NO_PATH in a direct-call graph, 0 LINKED, 0 UNRESOLVED; EXECUTED ABSENT; see evidence/frc6/WITNESSES-libssl-adc238f3.json" }
   ],
   "candidate_digest": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
   "candidate": {
@@ -96,7 +108,7 @@
     "silicon cache behaviour; native placement; load attribution G5.",
     "non-P-256 variable-length BIGNUM arithmetic; external-host reproduction; consumer graduation.",
     "SAFE_COMPATIBLE OpenSSH: NOT MET — FRC-5 0/99 applicable sites, FRC-6 closure NOT_RUN at 2ec587d7, differential/crypto assurance NOT_RUN; see evidence/safe-compatible/GAP-openssh.md.",
-    "SAFE_COMPATIBLE curl: NOT MET — libssl adc238f3 embeds the crypto copy, so handshake/verification primitives do not execute the 2ec587d7 DSO; FRC-6/libssl imports NOT_RUN; see evidence/safe-compatible/GAP-curl.md.",
+    "SAFE_COMPATIBLE curl: NOT MET (narrowed 2026-12-01) — libssl adc238f3 is now an evidence subject: FRC-5 bound to it (99 sites, 0 discharged; all 26 object sites instruction-identical to the 2ec587d7 kernels) and FRC-6 with curl's 33 libssl imports (all NO_PATH, EXECUTED ABSENT). The five kernels are the same code in both DSOs, but the non-kernel crypto the GET runs (AES-256-GCM/GHASH, HKDF-SHA384, ECDHE, RSA-2048 verify, ASN.1/X.509 parse) has no FRC-5 inventory and no safety evidence bound to adc238f3, and FRC-1/2/4 remain PARTIAL. See evidence/frc5/CANDIDATE-libssl-adc238f3.md and evidence/safe-compatible/GAP-curl.md.",
     "STOP (memory-safety / instrument): LIBSSL-EMBEDDED-COPY — the distribution shell whole-archives the crate into both DSOs, so libssl carries a private crypto copy. Measured consumer-visible through the public C API: a CRYPTO_set_mem_functions hook does not see libssl's allocations (ctx_new 48 vs authority 332, ssl_new 0 vs 16) and an X509 parsed inside libssl is freed through libcrypto's hooked table (36/36 foreign frees vs 0) — benign with a malloc-wrapping hook, UB with jemalloc/pool/CRYPTO_dbg, and blind to the project's allocation-failure shim; also OPENSSL_init_ssl returns 1 and SSL_CTX_new succeeds after OPENSSL_cleanup, where the authority returns 0/NULL. Stock curl does not call the setter or re-init, so curl's functional path is unchanged and error text is identical; the defect is latent for curl, consumer-visible for the public API. Evidence: evidence/safe-compatible/LIBSSL-EMBEDDED-COPY.md, tools/libssl-copy-probe-output.txt.",
     "incidental (separate from the embedded copy, measured): SSL_CTX_set_cipher_list returns 0 without raising on a non-matching list (ssl_lib.rs:11287), where the authority raises 0xa0000b9 'no cipher match'; consumer-visible via curl --ciphers. Track and fix separately; do not fold into the libssl-copy verdict."
   ],
@@ -173,27 +185,28 @@
     "memory_cap": "cap = min(4g, available-8g), floor 2g; heavy commands in the court only"
   },
   "next_task": {
-    "title": "Fix the libssl embedded crypto copy (two independent crypto states)",
-    "note": "STOP-class, consumer-visible through CRYPTO_set_mem_functions and post-OPENSSL_cleanup re-init; latent for stock curl. The correct fix is to make libssl.so.3 import crypto from libcrypto.so.3 instead of whole-archiving the crate into both DSOs (one allocator table, DRBG, lib ctx/provider registry, and stopped flag; dso_shared becomes unnecessary). This is a distribution-shell/crate-split change, not a source edit; the narrower dso_shared widening (route runtime::mem::CRYPTO_* and the stopped check through libcrypto) is also a src/ change. Neither is to be attempted as a bounded patch without its own freeze and evidence plan.",
+    "title": "Extend FRC-5 to the crypto curl's verified GET executes beyond the five kernels",
+    "note": "libssl adc238f3 is now a bound FRC-5/FRC-6 subject for the five Montgomery/P-256 kernels (26 object sites, all instruction-identical to the 2ec587d7 kernels, 0/99 discharged). But the GET's dominant crypto is NOT those kernels: TLS_AES_256_GCM_SHA384 record protection, the HKDF-SHA384 schedule, ECDHE, RSA-2048 PKCS#1 verify, and the ASN.1/X.509 chain parse all execute the embedded copy with NO FRC-5 inventory and NO safety evidence bound to adc238f3. Enumerating those mechanisms is the smallest action that further narrows curl's identity gap. It discharges nothing (FRC-1/2/4 are PARTIAL), but it converts 'unidentified executed code' into a checkable call-site inventory -- the same move this unit made for the five kernels.",
     "inputs": [
-      "evidence/safe-compatible/LIBSSL-EMBEDDED-COPY.md",
-      "evidence/safe-compatible/tools/libssl-copy-probe-output.txt",
-      "evidence/safe-compatible/tools/libssl_copy_probe.c",
-      "evidence/safe-compatible/GAP-curl.md",
-      "artifacts/install-2ec587d7-adc238f3/INSTALL-IDENTITY.json"
+      "evidence/frc5/CALL-SITES-libssl-adc238f3.json",
+      "evidence/frc5/candidate-libssl-adc238f3.json",
+      "evidence/frc5/CANDIDATE-libssl-adc238f3.md",
+      "evidence/safe-compatible/curl/run-witness.txt",
+      "evidence/safe-compatible/curl/dynamic-reachability.md",
+      "evidence/safe-compatible/GAP-curl.md"
     ],
     "acceptance_criteria": [
-      "libssl.so.3 imports the crypto implementation from libcrypto.so.3 (no local EVP_/BN_/EC_/RSA/AES_/RAND_/X509_/BIO_/ERR_/CRYPTO_ definitions), matching the authority's DT_NEEDED shape, with the frozen pair re-identified",
-      "CRYPTO_set_mem_functions reaches every libssl allocation: ctx_new/ssl_new hook counts match the authority and X509 cross-allocator frees are 0",
-      "OPENSSL_init_ssl after OPENSSL_cleanup returns 0 and SSL_CTX_new returns NULL, matching the authority",
-      "error-queue, init, and curl L7 evidence are re-run at the new identity; the libssl.dyn-to-libcrypto witness is regenerated from ELF relocations, not dlsym",
-      "if the relink is infeasible, the dso_shared widening is specified and measured with its own freeze; no claim is made from this unit's evidence"
+      "a call-site inventory for AES-256-GCM/GHASH, HKDF-SHA384, ECDHE, RSA-2048 PKCS#1 verify, and ASN.1/X.509 parsing, bound to libssl adc238f3 (sha256/build-id) and the frozen source commit, with a per-site witness for every object site",
+      "every curl-reachable mechanism is BLOCKED_TECHNICAL with a named dependency, or EXCLUDED with a written witness; nothing is DISCHARGED while FRC-1/FRC-2/FRC-4 are PARTIAL",
+      "no contract class is widened to absorb an application callback; existing records are not rewritten, and any difference is explained by mechanism (inlining/layout/address mode), never by tool blindness",
+      "the result is honest about reachability: the TLS 1.3 key-exchange group is not recorded, so P-256-vs-X25519 is not claimed either way"
     ],
     "read_only": false,
-    "context_budget": "one dispatch; read the finding, the probe output, and the shell build recipe; do not dump the 12 MB DSO symbol table",
+    "context_budget": "one dispatch; read the libssl inventory/adjudication plus the curl witnesses; do not dump the 12 MB DSO symbol table or the 99-site JSON",
     "memory_cap": "cap = min(4g, available-8g), floor 2g; heavy commands in the court only; one command at a time"
   },
   "then": [
+    "Architecture (STOP-class, still open): relink libssl.so.3 to import crypto from libcrypto.so.3 instead of whole-archiving the crate into both DSOs (see blocked_claims LIBSSL-EMBEDDED-COPY; needs its own freeze and evidence plan)",
     "Campaign B: the permanent nonce-inverse representation decision (Design A / B / C adjudication, then implementation if warranted)",
     "Campaign C: production-width REDC accounting, primality certificate, one vertical refinement result, candidate-bound FRC-5, FRC-6 reachability",
     "Campaign D: OpenSSH and curl recovery, L7 court, execution witnesses, consumer-relevant closure, protected integration",

@@ -98,6 +98,14 @@ INLINED_HELPERS = (
 
 DISPOSITIONS = ("DISCHARGED", "EXCLUDED", "BLOCKED")
 
+# Default subject identity for the prose in EXCLUDED/BLOCKED records.  A caller
+# that inventories a different DSO (e.g. libssl's embedded crypto copy) passes
+# its own ``artifact_path`` / ``artifact_desc`` so the witness names the DSO it
+# actually describes.  The defaults are the shipped libcrypto DSO, so the
+# shipped-DSO gate is unchanged.
+SHIPPED_ARTIFACT = "artifacts/phase2/install/lib/libcrypto.so.3"
+SHIPPED_DESC = "shipped DSO"
+
 # Refusal codes (stable, with one firing control each in the test module).
 FRC5_DSO_ABSENT = "FRC5_DSO_ABSENT"
 FRC5_DSO_DIGEST_MISMATCH = "FRC5_DSO_DIGEST_MISMATCH"
@@ -828,33 +836,37 @@ def _block_end(before: list[int], after: list[int], open_line: int) -> int | Non
 # disposition
 # ---------------------------------------------------------------------------
 
-def _obligation(callee: str, inlined: bool) -> str:
+def _obligation(callee: str, inlined: bool, artifact_desc: str = SHIPPED_DESC) -> str:
     base = (f"FRC-1 mathematical correctness and FRC-2 memory correctness of "
             f"`{callee}` are not discharged; the caller's Pre(c) => P is not "
             f"established at this call site")
     if inlined:
-        base += (f"; `{callee}` is inlined in the shipped DSO (no symbol), so "
+        base += (f"; `{callee}` is inlined in the {artifact_desc} (no symbol), so "
                  f"FRC-4 source-to-binary correspondence is additionally unresolved")
     return base
 
 
-def _witness(callee: str) -> str:
+def _witness(callee: str, artifact_path: str = SHIPPED_ARTIFACT) -> str:
     return (f"test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` "
             f"/ inside a `mod tests` block and is not compiled into "
-            f"`artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside "
+            f"`{artifact_path}`, so the site is outside "
             f"ReachableCallSites(`{callee}`) and cannot violate the precondition in "
             f"the shipped artefact")
 
 
-def _assign(site: dict) -> dict:
+def _assign(site: dict, artifact_path: str = SHIPPED_ARTIFACT,
+            artifact_desc: str = SHIPPED_DESC) -> dict:
     callee = site["callee"]
     inlined = callee in INLINED_HELPERS
     if site["provenance"] == "object":
-        return {"disposition": "BLOCKED", "obligation": _obligation(callee, inlined),
+        return {"disposition": "BLOCKED",
+                "obligation": _obligation(callee, inlined, artifact_desc),
                 "witness": site.get("witness")}
     if site["test_only"]:
-        return {"disposition": "EXCLUDED", "obligation": None, "witness": _witness(callee)}
-    return {"disposition": "BLOCKED", "obligation": _obligation(callee, inlined),
+        return {"disposition": "EXCLUDED", "obligation": None,
+                "witness": _witness(callee, artifact_path)}
+    return {"disposition": "BLOCKED",
+            "obligation": _obligation(callee, inlined, artifact_desc),
             "witness": None}
 
 
@@ -865,7 +877,18 @@ def _assign(site: dict) -> dict:
 def derive_inventory(objdump_text: str, nm_text: str,
                      source_files: dict[str, list[str]],
                      dso_sha256: str, dso_build_id: str | None,
-                     relocations: dict[int, int] | None = None) -> dict:
+                     relocations: dict[int, int] | None = None, *,
+                     dso_path: Path | None = None,
+                     expected_sha256: str | None = None,
+                     artifact_path: str | None = None,
+                     artifact_desc: str | None = None) -> dict:
+    # The subject is a parameter: ``dso_path``/``expected_sha256`` bind the
+    # structured identity, and ``artifact_path``/``artifact_desc`` are the prose
+    # that names the DSO in EXCLUDED/BLOCKED records.  Defaults reproduce the
+    # shipped libcrypto DSO, so the historical gate is byte-for-byte unchanged.
+    subject = dso_path if dso_path is not None else DSO
+    artifact_path = artifact_path if artifact_path is not None else SHIPPED_ARTIFACT
+    artifact_desc = artifact_desc if artifact_desc is not None else SHIPPED_DESC
     kernels = parse_nm(nm_text, KERNELS)
     address_to_name = {int(k["address"], 16): k["name"]
                        for k in kernels.values() if k["address"]}
@@ -897,7 +920,7 @@ def derive_inventory(objdump_text: str, nm_text: str,
     sites: list[dict] = []
     for site in object_sites + source_sites:
         record = dict(site)
-        record.update(_assign(site))
+        record.update(_assign(site, artifact_path, artifact_desc))
         sites.append(record)
 
     # Deterministic ordering: object sites by address, source sites by file:line.
@@ -935,11 +958,12 @@ def derive_inventory(objdump_text: str, nm_text: str,
             "BLOCKED (named obligation). FRC-1 / FRC-2 are PARTIAL, so no site is "
             "DISCHARGED; a BLOCKED site is not a discharged precondition."),
         "dso": {
-            "path": str(DSO.relative_to(REPO_ROOT)),
+            "path": str(subject.relative_to(REPO_ROOT)),
             "sha256": dso_sha256,
             "build_id": dso_build_id,
         },
-        "expected_sha256": EXPECTED_SHA256,
+        "expected_sha256": (expected_sha256 if expected_sha256 is not None
+                            else EXPECTED_SHA256),
         "kernels": kernels,
         "inlined_helpers": list(INLINED_HELPERS),
         "sites": sites,

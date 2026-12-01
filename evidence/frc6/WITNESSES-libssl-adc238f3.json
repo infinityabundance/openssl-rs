@@ -1,0 +1,305 @@
+{
+ "binary_derived_libssl_import_count": 64,
+ "binary_only": [
+  "SSL_CIPHER_get_name",
+  "SSL_CTX_add_client_CA",
+  "SSL_CTX_check_private_key",
+  "SSL_CTX_new_ex",
+  "SSL_CTX_set_cert_store",
+  "SSL_CTX_set_cipher_list",
+  "SSL_CTX_set_ciphersuites",
+  "SSL_CTX_set_default_passwd_cb",
+  "SSL_CTX_set_default_passwd_cb_userdata",
+  "SSL_CTX_set_keylog_callback",
+  "SSL_CTX_set_msg_callback",
+  "SSL_CTX_use_PrivateKey",
+  "SSL_CTX_use_PrivateKey_file",
+  "SSL_CTX_use_certificate",
+  "SSL_CTX_use_certificate_chain_file",
+  "SSL_CTX_use_certificate_file",
+  "SSL_SESSION_free",
+  "SSL_alert_desc_string_long",
+  "SSL_ctrl",
+  "SSL_get0_group_name",
+  "SSL_get0_verified_chain",
+  "SSL_get_certificate",
+  "SSL_get_current_cipher",
+  "SSL_get_early_data_status",
+  "SSL_get_peer_signature_type_nid",
+  "SSL_get_privatekey",
+  "SSL_get_version",
+  "SSL_set_session",
+  "SSL_write_early_data",
+  "TLS_method",
+  "d2i_SSL_SESSION"
+ ],
+ "binary_only_note": "`binary_only` are libssl symbols the curl binary references (undefined dynamic symbols) but did NOT bind on the witnessed plain GET -- they sit on code paths that GET does not execute (client-certificate loading, cipher/chain display, session resumption, early data). The recorded 33 are the lazy bindings actually observed; `recorded_only` empty shows every recorded binding is a genuine undefined reference in the binary.",
+ "consumer_binaries": {
+  "curl": {
+   "build_id": "ad3fd75aff340adf1d3d9f11c7f22d5940e0ae71",
+   "path": "/court/curl/curl-8.22.0/src/curl",
+   "sha256": "946e17accfa77f6ac94de09fac2aa9dc3426dad1c8e488b79db16ae7803aa1e2"
+  }
+ },
+ "counts": {
+  "NO_PATH": 33
+ },
+ "dso": {
+  "build_id": "9d99245edb5d200b3e9224b4dc03a04e677bc673",
+  "path": "artifacts/install-2ec587d7-adc238f3/lib/libssl.so.3",
+  "sha256": "adc238f399dae2c191f40f87c1fb6e88b564166ca2220a0c4233cacf873028ac",
+  "subject": "libssl's embedded static crypto copy; the frozen pair's libssl executes this copy, not the libcrypto DSO"
+ },
+ "executed_witness": "ABSENT: no digest of the loaded DSO that ran curl is recorded with an executed internal call trace. FRC-6 requires EXECUTED and this is not it.",
+ "family": "family:curl",
+ "imported_symbol_count": 33,
+ "kernels": {
+  "mod_exp_core_consttime_staged": "0x30dbb0",
+  "mont_mul_fallible": "0x11bfa0",
+  "mont_mul_ladder_into": "0x30b4e0",
+  "mont_reduce_into": "0x390b30",
+  "wide_mul_x86": "0x3909a0"
+ },
+ "method": "static direct-call reachability over objdump -d on libssl `adc238f3`; imports taken from the executed curl binary and the recorded curl->libssl dynamic binding set",
+ "non_libssl_note": "undefined dynamic symbols not exported by libssl (libc and other libraries) are not libssl imports and are not FRC-6 sites",
+ "non_libssl_undefined_ignored": 301,
+ "recorded_import_count": 33,
+ "recorded_only": [],
+ "recorded_subset_of_binary": true,
+ "schema": "openssl-rs.frc6.witnesses/v1",
+ "sites": [
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "OPENSSL_init_ssl",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_CTX_ctrl",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_CTX_free",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_CTX_get_cert_store",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_CTX_new",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_CTX_sess_set_new_cb",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_CTX_set_default_read_buffer_len",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_CTX_set_options",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_CTX_set_post_handshake_auth",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_CTX_set_verify",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_SESSION_get_max_early_data",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_SESSION_get_timeout",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_connect",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_free",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_get0_alpn_selected",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_get1_peer_certificate",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_get_error",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_get_ex_data",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_get_peer_cert_chain",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_get_shutdown",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_get_verify_result",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_new",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_read",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_set0_rbio",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_set0_wbio",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_set_alpn_protos",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_set_connect_state",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_set_ex_data",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_shutdown",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_version",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "SSL_write",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "TLS_client_method",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_symbol": "i2d_SSL_SESSION",
+   "witness_level": "NO_PATH"
+  }
+ ],
+ "structural_finding": "The TLS state machine and EVP/provider layers dispatch through function pointers, which a direct-call graph does not follow. NO_PATH is not a claim of non-invocation; it is the limit of this method. FRC-6 acceptance is EXECUTED and remains ABSENT.",
+ "witness_level": "LINKED"
+}
