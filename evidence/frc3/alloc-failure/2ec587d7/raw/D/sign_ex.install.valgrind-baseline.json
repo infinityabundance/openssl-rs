@@ -1,0 +1,16 @@
+{
+  "definitely_lost_bytes": 0,
+  "error_kinds": {
+    "Invalid free": 0,
+    "Invalid jump": 0,
+    "Invalid read": 0,
+    "Invalid write": 0,
+    "Mismatched free": 0,
+    "Source and destination overlap": 0,
+    "uninitialised": 0
+  },
+  "error_summary": 0,
+  "indirectly_lost_bytes": 0,
+  "log": "evidence/frc3/alloc-failure/2ec587d7/valgrind/D/sign_ex.install.i0.log",
+  "valgrind_returncode": 0
+}

@@ -1,0 +1,15 @@
+==4188== Memcheck, a memory error detector
+==4188== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==4188== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==4188== Command: /work/evidence/frc3/alloc-failure/2ec587d7/build/alloc_failure.A --op sign_setup --mode install --fail 2 --repeat 0
+==4188== Parent PID: 3629
+==4188== 
+==4188== 
+==4188== HEAP SUMMARY:
+==4188==     in use at exit: 0 bytes in 0 blocks
+==4188==   total heap usage: 5,387 allocs, 5,387 frees, 334,083 bytes allocated
+==4188== 
+==4188== All heap blocks were freed -- no leaks are possible
+==4188== 
+==4188== For lists of detected and suppressed errors, rerun with: -s
+==4188== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)

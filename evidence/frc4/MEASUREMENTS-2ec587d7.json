@@ -49,6 +49,23 @@
    "controls": "same-key negctl 0/100 fires (p_FP=0.000, 95% upper 3.0%); same-scalar two-object objctl 0/100 fires; paired same-key/object contrasts null; must-not-fire cmpcmp 0/20; must-fire cmpnaive 3/3; zero in-region failures and 543/543 runs validated outside the timed region",
    "scope": "aggregate wall-clock dudect timing on this host, this exact stripped DSO, the caller-supplied fixed-nonce path, plus callgrind instruction counts. The production random-nonce path was not re-run. Non-detection is not a constant-time proof: cache/branch/speculation/EM channels are not measured.",
    "record": "evidence/frc3/dso/KEYCLASS-2ec587d7.md; evidence/frc3/dso/keyclass-2ec587d7/RAW-MANIFEST.json (root 4f11fb902087e02a8bc29aae89e1690e6f26c1f9723f3f5dcf26033b34eaad24); raw bytes retained under court/frc3/keyclass-2ec587d7-raw/"
+  },
+  {
+   "measurement": "allocation-failure differential (two-axis, all four ECDSA entry points)",
+   "status": "RUN",
+   "result": "seam axis: counts 5/5/2/5 and the request sequence byte-identical to 8e48150a and 642d3e74 for all four entries; 7/7 shared coordinates match the authority in return value and packed codes in order (same: true). raw axis: counts 20/20/26/24, every index plus the no-failure control (353 processes); process_status=ok at every index, no abort; controls verify. Item 7.7 confirmed on this DSO: the ECDSA_sign encoder refusals at raw 21-24 return 0 with *siglen=0, buffer untouched, ERR_R_MALLOC_FAILURE queued, where the authority returns 1 with *siglen=0xFFFFFFFF at its seam rows 30-36. Only size change vs 642d3e74 is try_boxed::<BnCtx> 80->72 B (the BN_CTX poison moved into `used`); no failure coordinate appeared or vanished.",
+   "subject": "stripped DSO 2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb (build-id 9ec9249d7f40ba2a7e6491cc8489e16964759aa0); unstripped 4af90245311f... used for symbolisation only; authority 611e511db427... (build-id 5b4871ce...); digest and build-id verified before and after the run and at each of the 16 baseline launches",
+   "controls": "no-failure control at N+1 succeeds and verifies at all 16 sweeps (ECDSA_do_verify; d2i+verify for the buffer form)",
+   "scope": "P-256, one fixed key and digest, single-threaded, legacy EC_KEY API. The EVP provider deterministic entry also changed by item 7.7 was not swept here. Raw axis has no valgrind verdict.",
+   "record": "evidence/frc3/ALLOC-FAILURE-2ec587d7.md; evidence/frc3/ALLOC-FAILURE-2ec587d7.json; raw rows under evidence/frc3/alloc-failure/2ec587d7/raw"
+  },
+  {
+   "measurement": "valgrind leak probe (seam axis and per-call key setup)",
+   "status": "RUN",
+   "result": "17 failing-index runs against D: definitely lost delta 0 at all 17; Invalid read/write/free, Mismatched free, uninitialised, Invalid jump = 0; EC_KEY_new_by_curve_name x{1,3}: definitely lost 0, indirectly lost 0.",
+   "subject": "stripped DSO 2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb (build-id 9ec9249d7f40ba2a7e6491cc8489e16964759aa0)",
+   "scope": "Seam axis only. The raw axis cannot run under valgrind (the interposer replaces the allocator), so use-after-free/invalid-write evidence for the Rust interior is NOT_RUN; only the live-block delta and the 12-iteration stress screen exist.",
+   "record": "evidence/frc3/alloc-failure/2ec587d7/valgrind; evidence/frc3/ALLOC-FAILURE-2ec587d7.json"
   }
  ],
  "not_run_for_this_candidate": [
@@ -67,25 +84,11 @@
    "gate": "BOUNDARY — the address-channel classes were measured for the predecessor's bytes; re-measure on stripped 2ec587d7 before any address-channel claim."
   },
   {
-   "measurement": "allocation-failure differential (five-limb sweep)",
-   "bound_to": ["642d3e74 (candidate D, from df5952ee)", "prefix baseline 8e48150a", "2d546e10"],
-   "population_record": "evidence/frc3/ALLOC-FAILURE-642d3e74.json; evidence/frc3/ALLOC-FAILURE-DIFFERENTIAL.md",
-   "status_for_this_candidate": "NOT_RUN",
-   "gate": "BOUNDARY — re-run the two-axis allocation-failure differential against 2ec587d7 if an allocation-failure claim is needed."
-  },
-  {
    "measurement": "consumer closure / L7 replay (curl, OpenSSH, nginx, HAProxy, Redis and the 33-family cohort)",
    "bound_to": ["642d3e74", "6054e5a7 (FRC-5 witness census 94/99)"],
    "population_record": "evidence/frc/closure-reeval/CALL-SITES-642d3e74.json; evidence/frc/closure-reeval/WITNESSES-642d3e74.json; evidence/frc/closure-reeval/ABI-DIFF.json",
    "status_for_this_candidate": "NOT_RUN",
    "gate": "BOUNDARY — re-run the call-site/witness enumeration and consumer replay against 2ec587d7; src/ changed after 6054e5a7."
-  },
-  {
-   "measurement": "valgrind leak probe",
-   "bound_to": ["2d546e10", "6054e5a7"],
-   "population_record": "evidence/frc4/CANDIDATE-2d546e10.md §5",
-   "status_for_this_candidate": "NOT_RUN",
-   "gate": "BOUNDARY — re-run the leak probe against 2ec587d7 if a leak claim is needed for this artifact."
   },
   {
    "measurement": "Rust library test gate (fmt, clippy, cargo test --lib)",
@@ -132,5 +135,5 @@
    "gate": "SEAL — OpenSSH and curl remain not SAFE_COMPATIBLE; no family graduates from this batch."
   }
  ],
- "note": "The build-and-freeze batch establishes artifact identity, split/strip integrity, reproduction and test-seam absence for d6b0c395. The deployment ctgrind populations and the KEYCLASS timing populations have since been re-run against these exact bytes and are RUN. Every other safety and cryptographic row remains NOT_RUN for this artifact and must be re-earned, not inherited. KEYCLASS reports no key-class difference detected by the pre-stated rule on the fixed-nonce path; that is not a constant-time proof."
+ "note": "The build-and-freeze batch establishes artifact identity, split/strip integrity, reproduction and test-seam absence for d6b0c395. The deployment ctgrind populations, the KEYCLASS timing populations, the two-axis allocation-failure differential and the seam-axis valgrind leak probe have since been re-run against these exact bytes and are RUN. Every other safety and cryptographic row remains NOT_RUN for this artifact and must be re-earned, not inherited. KEYCLASS reports no key-class difference detected by the pre-stated rule on the fixed-nonce path; that is not a constant-time proof. The allocation-failure differential covers four legacy ECDSA entries on P-256 only; the EVP provider deterministic entry also changed by item 7.7 was not swept, and the raw axis has no valgrind verdict."
 }
