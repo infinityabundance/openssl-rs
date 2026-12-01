@@ -1,9 +1,9 @@
 {
   "schema": "openssl-rs/checkpoint/v4",
-  "written": "2026-12-01T18:50:00Z",
-  "written_because": "release-engineering unit: re-froze the candidate at HEAD (5aea05098) so the frozen pair and the Phase-2 shell correspond to the current source (Cargo.toml 0.0.54). New pair libcrypto 7f8821ce / libssl 774e912d, built twice from separate roots with forensics/tools/frc_canonical_build.sh and byte-identical (10/10 + 5/5 checks), into artifacts/install-7f8821ce-774e912d. The Phase-2 shell was rebuilt at HEAD and reproduces byte-identically across two runs and the gate run (11/11 ABI courts pass). The gate `run_courts.py --phase 2 --phase 17 --phase 20` exits 0 with phases 2 and 17 matching the committed records in every field; the two Phase-20 identity chains remain fail against their pre-existing quarantine entries (RT-SUBSTITUTION-WITNESS needs a multi-hour six-program downstream re-measurement; RT-RECEIPT-CLOSURE needs the absent FRF compiler). No release, no SAFE_COMPATIBLE claim; 0.0.54 remains a development snapshot. No release/promotion source change.",
-  "source_commit": "5aea05098",
-  "source_commit_note": "staging HEAD 5aea05098433d1ee98ebeb21e817e391227c5d87 (tree 1321d2434e77c5f2d3765e223f0b67a60762c49f), Cargo.toml version 0.0.54; tracked tree clean (only pre-existing untracked artifacts/install-* dirs). The ec conversion is committed; the frozen pair is built from this HEAD.",
+  "written": "2026-12-01T19:53:54Z",
+  "written_because": "Split-surface analysis unit: produced the exact external dependency manifest of src/ssl/ (510 production items; 299 ALREADY_EXPORTED, 161 EXPORTABLE, 40 NEEDS_OPAQUE_HANDLE, 10 GENERIC_OR_TRAIT; 0 unresolved) and installed the split as the active long-run obligation with a zero-surface first increment. No build, no src change, no release/promotion claim.",
+  "source_commit": "9df025985",
+  "source_commit_note": "Updated 2026-12-01 by the split-surface unit: HEAD is 9df025985e80881f8ba92233b5268b22717cd301. The prior checkpoint described 5aea05098 and the frozen pair 7f8821ce/774e912d; that candidate identity is unchanged. staging HEAD 5aea05098433d1ee98ebeb21e817e391227c5d87 (tree 1321d2434e77c5f2d3765e223f0b67a60762c49f), Cargo.toml version 0.0.54; tracked tree clean (only pre-existing untracked artifacts/install-* dirs). The ec conversion is committed; the frozen pair is built from this HEAD.",
   "ci_quarantine": {
     "manifest": "docs/CI-QUARANTINE.json",
     "entries": 10,
@@ -79,7 +79,7 @@
       "non_kernel_inventory": "evidence/frc5/NON-KERNEL-INVENTORY-libssl-adc238f3.json (11,956 sites; 4 groups BLOCKED_TECHNICAL, narrowed from BLOCKED_NO_FRC_COVERAGE; 0 DISCHARGED)",
       "asn1_item_dispatch": "11 sites reclassified from ASN1_ITEM.funcs to ASN1_TEMPLATE.item (ASN1_ITEM_EXP); 11/11 EXTERNAL_ABI_CONTRACT_SATISFIED, no defect, no source change; court evidence/frc5/tools/asn1_item_court.c; see NON-KERNEL-INVENTORY 7.2",
       "non_kernel_base_type_correction": "the non-kernel interface names were caller-prefix guesses; re-issued from base-type witnesses: allocator seam 1,176 (named global FREE_FN/MALLOC_FN), the other 129 field dispatches UNIDENTIFIED (no symbol-backed base). See evidence/frc5/INTERFACE-BASE-TYPE-CORRECTION.md and NON-KERNEL-CALL-SITES-libssl-adc238f3.basetype.json",
-            "non_kernel_partition": "exclusive per-site partition, both axes total 11,956: original 5-class = loader 8,811 + compiler 685 + application 1,200 + interface-dispatch 105 + unresolved 1,155; basetype 4-class folds interface into application (1,200+105=1,305) = 8,811+685+1,305+1,155. The reviewed 9,811 is a transposition of the measured 8,811; there is no overlap and no missing site. Checker evidence/frc5/check_partition_libssl_adc238f3.py; see NON-KERNEL-INVENTORY-libssl-adc238f3.md section 3.1"
+      "non_kernel_partition": "exclusive per-site partition, both axes total 11,956: original 5-class = loader 8,811 + compiler 685 + application 1,200 + interface-dispatch 105 + unresolved 1,155; basetype 4-class folds interface into application (1,200+105=1,305) = 8,811+685+1,305+1,155. The reviewed 9,811 is a transposition of the measured 8,811; there is no overlap and no missing site. Checker evidence/frc5/check_partition_libssl_adc238f3.py; see NON-KERNEL-INVENTORY-libssl-adc238f3.md section 3.1"
     },
     "candidate_bound": true,
     "hidden_obligations": 0,
@@ -769,25 +769,30 @@
     "defect_confirmed": false
   },
   "next_task": {
-    "title": "FRC-1 SOS (item 1.16) \u2014 decompose the SOS multiply proof, or decompose the cios4 oracle so 1.17 can be re-run",
-    "note": "The per-site adjudication is in place and cios4_equiv_full_width was executed: it failed on the oracle's reduce_512 unwinding assertion (BLOCKED_INFEASIBLE), produced no mathematical verdict, and would flip 0 deployed sites even on a pass. Do not run more single-query bit-blasting at 4 GiB. The largest remaining kernel-specific blocker is the P-256 REDC remainder (1.11-1.15, 13 sites), recorded infeasible at production width; the only FRC-1 item covering a kernel with no width-specific theorem is SOS (1.16, 5 object + 3 source sites). Apply the decomposition to SOS, or decompose the cios4 oracle into lemmas, within the same memory gate.",
+    "title": "Split Increment 0/1 \u2014 compile src/ssl/ssl_ciph_table.rs, then src/ssl/ssl_err_legacy.rs, under the cfg partition",
+    "note": "The manifest is complete: 510 production items, 299 already exported, 0 unresolved. Do not attempt the 27-file core yet. Increment 0 is a zero-external-surface leaf (ssl_ciph_table.rs, closure 1) that proves the two-artifact/cfg build without any ABI change. Increment 1 is ssl_err_legacy.rs (closure 1), which needs exactly one EXPORTABLE item (runtime::dso_shared::openssl_init_crypto) and emits one libssl export (ERR_load_SSL_strings). Provide no more than those two increments; record which of the 510 items remain unprovided.",
     "inputs": [
-      "evidence/frc/FRC-1-2-4-DECOMPOSITION-PER-SITE.md",
-      "evidence/frc/FRC-ITEM-STATUS.json",
-      "evidence/frc5/cios4-full-width/RECEIPT.md",
-      "evidence/frc/REDC-DECOMPOSITION.md",
-      "src/bn/arith.rs (mont_mul_sos_into, redc_into, mont_mul_cios_into)"
+      "evidence/safe-compatible/SPLIT-SURFACE.md",
+      "evidence/safe-compatible/SPLIT-SURFACE.json (query, do not dump)",
+      "src/ssl/ssl_ciph_table.rs",
+      "src/ssl/ssl_err_legacy.rs",
+      "src/runtime/dso_shared.rs",
+      "artifacts/phase2/libssl.ld"
     ],
     "acceptance_criteria": [
-      "one bounded harness or decomposition, run under the named cap with a bounded timeout; verdict, wall time, observed peak, tool identity and exact command recorded",
-      "a pass is ESTABLISHED_SCOPED with the scope named; a timeout/no-verdict is BLOCKED_INFEASIBLE with the bound; no production-width claim from a model",
-      "the two mont_mul_cios_into sites are either given an FRC-1 item (and a status) or remain explicitly BLOCKED_NO_FRC_COVERAGE; no generic class absorbs them"
+      "the SSL artifact compiles under the new cfg with only ssl_ciph_table.rs (Increment 0), with the crypto tree absent; no libssl export names added or removed (Phase-2 shell stubs remain)",
+      "Increment 1 compiles ssl_err_legacy.rs, crosses exactly one boundary item (openssl_init_crypto as a C ABI entry, or a recorded redesign that calls the already-exported OPENSSL_init_crypto and preserves dso_shared provenance/poisoning), and exports only ERR_load_SSL_strings",
+      "the other 509 items are explicitly recorded as not yet provided; no claim that the split is complete",
+      "fmt, clippy -D warnings, library tests and the ABI-SYMBOL court run; the export set is unchanged",
+      "exact commands, memory cap, observed peak and cgroup peak recorded; one heavy command at a time"
     ],
     "read_only": false,
-    "context_budget": "one dispatch; read the per-site records and the cios4 receipt; do not dump kani.log",
-    "memory_cap": "cap = min(4g, available-8g), floor 2g; heavy command in the court only; one at a time"
+    "context_budget": "one dispatch; read the prose manifest and the two increment files; do not dump SPLIT-SURFACE.json",
+    "memory_cap": "cap = min(4g, available-8g), floor 2g; all builds/tests in docker/openssl-rs-court.sh with CARGO_BUILD_JOBS=4; abort if available-8g < 2g"
   },
   "then": [
+    "Split Increment 2: the 27-file core SCC (448 items: 270 ALREADY_EXPORTED, 131 EXPORTABLE, 37 opaque, 10 generic); it is not decomposable by imports",
+    "Split Increment 3: the 17 singleton dependents, adding the remaining 62 distinct items one at a time",
     "FRC-5 non-kernel curl mechanisms (moved from the previous next_task): inventory AES-256-GCM/GHASH, HKDF-SHA384, ECDHE, RSA-2048 PKCS#1 verify and ASN.1/X.509 parse against libssl adc238f3; discharges nothing while FRC-1/2/4 are PARTIAL but converts unidentified executed code into a checkable inventory",
     "Architecture (STOP-class, still open): relink libssl.so.3 to import crypto from libcrypto.so.3 instead of whole-archiving the crate into both DSOs (see blocked_claims LIBSSL-EMBEDDED-COPY; needs its own freeze and evidence plan)",
     "Campaign B: the permanent nonce-inverse representation decision (Design A / B / C adjudication, then implementation if warranted)",
@@ -969,7 +974,7 @@
   },
   "libssl_errq_classification_fix": {
     "written": "2026-12-01T19:50:00Z",
-    "subject": "two measured libssl divergences from evidence/safe-compatible/LIBSSL-EMBEDDED-COPY.md §9 and tools/libssl-errq-probe-output.txt",
+    "subject": "two measured libssl divergences from evidence/safe-compatible/LIBSSL-EMBEDDED-COPY.md \u00a79 and tools/libssl-errq-probe-output.txt",
     "source_commit": "6bb345baf",
     "source_commit_note": "staging HEAD 6bb345baf; uncommitted working tree (four src files). No exported signature, #[repr(C)] layout or SONAME change.",
     "divergences": [
@@ -978,7 +983,7 @@
         "authority": "ssl/ssl_lib.c:3384 (SSL_CTX) and :3408 (SSL): ERR_raise(ERR_LIB_SSL, SSL_R_NO_CIPHER_MATCH) then return 0; sk==NULL returns 0 without raising",
         "before": "returned 0 with an empty error queue (src/ssl/ssl_lib.rs:11287-11289 marker only)",
         "after": "raise_ssl(SSL_R_NO_CIPHER_MATCH, 3384/3408) then 0; reason 185 already in src/runtime/err_strings.rs:828",
-        "test": "ssl::statem::statem_srvr::tls12_group_tests::cipher_list_selecting_no_tls12_suite_returns_zero (extended) — failed pre-fix with queue [] vs [185]",
+        "test": "ssl::statem::statem_srvr::tls12_group_tests::cipher_list_selecting_no_tls12_suite_returns_zero (extended) \u2014 failed pre-fix with queue [] vs [185]",
         "status": "fixed"
       },
       {
@@ -986,7 +991,7 @@
         "authority": "ssl/statem/statem_clnt.c:238-241: TLS1.3 read-transition failure goes to err -> SSLfatal(s, SSL3_AD_UNEXPECTED_MESSAGE=10, SSL_R_UNEXPECTED_MESSAGE=244); the type is checked at READ_STATE_HEADER before the body",
         "before": "tls13_client_drive returned client_wait for a Certificate whose body had not arrived; SSL_connect=-1 with SSL_ERROR_WANT_READ and an empty queue",
         "after": "the ClientHello->ServerHello read arm consults the new rec_layer_s3::tls13_buffered_handshake_type for a complete header and raises ossl_statem_fatal(SSL_AD_UNEXPECTED_MESSAGE, SSL_R_UNEXPECTED_MESSAGE) for any non-ServerHello first message, complete or partial; alert 10",
-        "test": "ssl::statem::statem_clnt::dhe_tests::early_certificate_is_an_unexpected_message (new) — failed pre-fix with SSL_get_error 2 vs 1",
+        "test": "ssl::statem::statem_clnt::dhe_tests::early_certificate_is_an_unexpected_message (new) \u2014 failed pre-fix with SSL_get_error 2 vs 1",
         "status": "fixed",
         "scope_note": "bounded to the first read transition; the reduced driver still dispatches later read states per arm. No general state-table rewrite was required."
       }
@@ -1026,5 +1031,156 @@
       "available_gib_before": 12,
       "cap": "4g (min(4g, available-8g)), floor met; the court was already capped at exactly 4g with oom_kill=0"
     }
-  }
+  },
+  "superseded_next_task_2026-12-01": {
+    "title": "FRC-1 SOS (item 1.16) \u2014 decompose the SOS multiply proof, or decompose the cios4 oracle so 1.17 can be re-run",
+    "note": "The per-site adjudication is in place and cios4_equiv_full_width was executed: it failed on the oracle's reduce_512 unwinding assertion (BLOCKED_INFEASIBLE), produced no mathematical verdict, and would flip 0 deployed sites even on a pass. Do not run more single-query bit-blasting at 4 GiB. The largest remaining kernel-specific blocker is the P-256 REDC remainder (1.11-1.15, 13 sites), recorded infeasible at production width; the only FRC-1 item covering a kernel with no width-specific theorem is SOS (1.16, 5 object + 3 source sites). Apply the decomposition to SOS, or decompose the cios4 oracle into lemmas, within the same memory gate.",
+    "inputs": [
+      "evidence/frc/FRC-1-2-4-DECOMPOSITION-PER-SITE.md",
+      "evidence/frc/FRC-ITEM-STATUS.json",
+      "evidence/frc5/cios4-full-width/RECEIPT.md",
+      "evidence/frc/REDC-DECOMPOSITION.md",
+      "src/bn/arith.rs (mont_mul_sos_into, redc_into, mont_mul_cios_into)"
+    ],
+    "acceptance_criteria": [
+      "one bounded harness or decomposition, run under the named cap with a bounded timeout; verdict, wall time, observed peak, tool identity and exact command recorded",
+      "a pass is ESTABLISHED_SCOPED with the scope named; a timeout/no-verdict is BLOCKED_INFEASIBLE with the bound; no production-width claim from a model",
+      "the two mont_mul_cios_into sites are either given an FRC-1 item (and a status) or remain explicitly BLOCKED_NO_FRC_COVERAGE; no generic class absorbs them"
+    ],
+    "read_only": false,
+    "context_budget": "one dispatch; read the per-site records and the cios4 receipt; do not dump kani.log",
+    "memory_cap": "cap = min(4g, available-8g), floor 2g; heavy command in the court only; one at a time"
+  },
+  "long_run_obligation": {
+    "id": "SPLIT-SINGLE-OWNER-ARCHIVE",
+    "written": "2026-12-01T19:53:54Z",
+    "statement": "Eliminate libssl's embedded crypto copy by compiling the same crate under two cfg configurations (crypto artifact + SSL artifact) with an internal crypto boundary, as the only terminus for the 488 DUPLICATED state families in evidence/safe-compatible/STATE-CENSUS.md. The split is not started; this checkpoint records its exact required surface and the first bounded increment.",
+    "decision_memo": "evidence/safe-compatible/BRIDGE-SINGLE-OWNER-DECISION.md",
+    "prose": "evidence/safe-compatible/SPLIT-SURFACE.md",
+    "machine": "evidence/safe-compatible/SPLIT-SURFACE.json",
+    "tool": "evidence/safe-compatible/tools/split_surface.py",
+    "source_commit": "9df025985",
+    "surface": {
+      "ssl_files": 44,
+      "distinct_external_items_production": 510,
+      "distinct_external_items_test_only": 38,
+      "production_references": 1021,
+      "classes": {
+        "ALREADY_EXPORTED": 299,
+        "EXPORTABLE": 161,
+        "NEEDS_OPAQUE_HANDLE": 40,
+        "GENERIC_OR_TRAIT": 10
+      },
+      "exportable_composition": {
+        "functions": 24,
+        "constants": 135,
+        "c_type_aliases": 2
+      },
+      "unresolved": 0,
+      "name_collisions": 0,
+      "hard_cases": {
+        "generic_items": 10,
+        "generic_instantiations_production": 93,
+        "attributed_method_calls_production": 82,
+        "method_names_attributed": 13
+      }
+    },
+    "internal_graph": {
+      "nodes": 44,
+      "edges": 149,
+      "scc_count": 18,
+      "largest_scc_files": 27,
+      "singleton_files": 17
+    },
+    "core_scc_manifest": {
+      "files": 27,
+      "external_items": 448,
+      "classes": {
+        "ALREADY_EXPORTED": 270,
+        "EXPORTABLE": 131,
+        "GENERIC_OR_TRAIT": 10,
+        "NEEDS_OPAQUE_HANDLE": 37
+      },
+      "non_already_exported": 178
+    },
+    "first_increment": {
+      "increment_0": {
+        "file": "src/ssl/ssl_ciph_table.rs",
+        "closure_files": 1,
+        "external_items": 0,
+        "new_abi": 0,
+        "purpose": "prove the cfg/two-artifact partition with a zero-surface leaf (4,862 lines of cipher data, no crate imports, no #[no_mangle])"
+      },
+      "increment_1": {
+        "file": "src/ssl/ssl_err_legacy.rs",
+        "closure_files": 1,
+        "external_items": 1,
+        "new_abi": 1,
+        "item": "crate::runtime::dso_shared::openssl_init_crypto",
+        "class": "EXPORTABLE",
+        "export": "ERR_load_SSL_strings",
+        "purpose": "smallest functional increment that crosses the boundary and emits one libssl export"
+      }
+    },
+    "not_covered": [
+      "behaviour changes from cross-DSO calls",
+      "initialisation ordering",
+      "error-path differences",
+      "opaque-handle lifetime/layout contracts",
+      "const-context completeness",
+      "generic/trait dispatch redesign",
+      "compile/link feasibility per module",
+      "test-only surface",
+      "safety/security/compatibility axes"
+    ],
+    "hidden_obligations": 0
+  },
+  "split_surface": {
+    "written": "2026-12-01T19:53:54Z",
+    "unit": "split-surface manifest (analysis; no build, no src change)",
+    "source_commit": "9df025985",
+    "prose": "evidence/safe-compatible/SPLIT-SURFACE.md",
+    "machine": "evidence/safe-compatible/SPLIT-SURFACE.json",
+    "tool": "evidence/safe-compatible/tools/split_surface.py",
+    "reproduce": "python3 evidence/safe-compatible/tools/split_surface.py",
+    "export_witness": {
+      "ld_global_names": 5896,
+      "frozen_dynsym_defined": 5906,
+      "frozen_dynsym_functions": 5896,
+      "frozen_libcrypto_sha256": "836b367539246e4b30e62d97859a2db4b72c5805718a62d5d57818075aa7b6c7",
+      "macro_generated_exports_resolved": 9
+    },
+    "reference_metrics": {
+      "use_statements_total": 780,
+      "use_statements_external_production": 316,
+      "use_statements_external_test": 127,
+      "use_leaves_external": 1009,
+      "qualified_refs_total": 836,
+      "qualified_refs_external": 414,
+      "qualified_refs_external_production": 213,
+      "unresolved": 0
+    },
+    "reconciliation": "the earlier 339 use-lines / ~707 qualified-reference estimate is not reproducible at its own commit 10eb7e092 (445 non-ssl use-crate statements, 1,483 textual crate:: paths); the manifest's 510 is a distinct-item count, not a reference count",
+    "obligations": {
+      "discharged": [
+        "exact compile-time surface of src/ssl enumerated and resolved (0 unresolved, 0 collisions)",
+        "each item classified against the frozen libcrypto export set",
+        "intra-SSL graph measured (one 27-file SCC + 17 singletons)"
+      ],
+      "retained": [
+        "the split project",
+        "all STATE-CENSUS state families",
+        "behaviour/init/error axes NOT_RUN"
+      ],
+      "newly_introduced": [],
+      "hidden": 0
+    },
+    "memory_gate": {
+      "available_gib_before": 11,
+      "build": "none required (analysis only)",
+      "court": "not used"
+    }
+  },
+  "prior_source_commit": "5aea05098",
+  "prior_written_because": "release-engineering unit: re-froze the candidate at HEAD (5aea05098) so the frozen pair and the Phase-2 shell correspond to the current source (Cargo.toml 0.0.54). New pair libcrypto 7f8821ce / libssl 774e912d, built twice from separate roots with forensics/tools/frc_canonical_build.sh and byte-identical (10/10 + 5/5 checks), into artifacts/install-7f8821ce-774e912d. The Phase-2 shell was rebuilt at HEAD and reproduces byte-identically across two runs and the gate run (11/11 ABI courts pass). The gate `run_courts.py --phase 2 --phase 17 --phase 20` exits 0 with phases 2 and 17 matching the committed records in every field; the two Phase-20 identity chains remain fail against their pre-existing quarantine entries (RT-SUBSTITUTION-WITNESS needs a multi-hour six-program downstream re-measurement; RT-RECEIPT-CLOSURE needs the absent FRF compiler). No release, no SAFE_COMPATIBLE claim; 0.0.54 remains a development snapshot. No release/promotion source change."
 }
