@@ -2284,6 +2284,10 @@
    "sha256": "326c105d2f4763a611854964a1cc7e650b1a41955d2dee1d7841cf4fc2436ca3"
   },
   {
+   "path": "evidence/frc3/dso/KEYCLASS-2ec587d7.md",
+   "sha256": "280fa4cc955673ab3c8dd4b0989706029367a7442ad47d58964cb642c425c0ff"
+  },
+  {
    "path": "evidence/frc3/dso/KEYCLASS-OUTLIER.md",
    "sha256": "e3142a4cbe0a1c11a8389325a509b221fecaa4f75cac652271c497d0d668bb07"
   },
@@ -2886,6 +2890,222 @@
   {
    "path": "evidence/frc3/dso/harness/select.c",
    "sha256": "ec56abd54b4809bb7e197458b6381b0d4522a54e4a955746016bda4c55e30b0e"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/RAW-MANIFEST.json",
+   "sha256": "871ace9676f677ba96922edb512fb8099af93cf61a3d56950a30d4664569ba83"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/aggregate.json",
+   "sha256": "1cd797e9263b063899153a6bcaf51a0c7d8897505c0c751bc7e6b5958000d7a7"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/aggregate.md",
+   "sha256": "7f9ce6ee83dbfba97641817cbfc10659ac8711240f8be1ea64e56a5f150cfa2d"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/analysis.json",
+   "sha256": "992ed566da3635e79d2d2802391c762d77de2ca2184d9a589e17bbf36484ce75"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/build/keyclass_dudect",
+   "sha256": "5bca388213aff1c4f732fa87d324e5d069ed74d4e026e498b25ac5097c275276"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/build/keyclass_paired_v2",
+   "sha256": "301910350e9bba5ebccb2c36e69ab959fcad5d410579c099a386329d2b20ddf2"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/callgrind/compare_subject.md",
+   "sha256": "019323fc21b22c724603802c31c40870a1906529eda7e3b9fb8dd3d5d73e17ad"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/callgrind/compare_wt.md",
+   "sha256": "235ec2cf06bd8aefffc62d9861008a742333503c511fc305076e16bd1a7e19d2"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/callgrind/identity_subject-wt.txt",
+   "sha256": "fabfc73548c580da689e274525ba0412ff71268bece222aa76f64b908f7529d5"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/callgrind/identity_subject.txt",
+   "sha256": "e77cfde8863afa3da97fb3904cdb80fcf1110790cf081f59e9d39cffdfc4870c"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/callgrind/index_subject-wt.txt",
+   "sha256": "0c21179dee0e362a7994e8e65ec251db1523f3e45da7ee861b86e9d2de67c81f"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/callgrind/index_subject.txt",
+   "sha256": "35ddb064a777ee2a6fcf5236ab94716a70cad1a3059850d78676a2920ffd573d"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/callgrind/limb2_c0_k200.annotate.txt",
+   "sha256": "708ad762006a49035a52fc7407c56c5ec059cce523412e186baba4f9df07089c"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/callgrind/limb2_c0_k5.annotate.txt",
+   "sha256": "3796361082f7d36b44cb9411684e4e5196a001a4070093d96990f6463dd4295f"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/callgrind/limb2_c1_k200.annotate.txt",
+   "sha256": "f5dd22f3ae99fc4b206b35635c2a3acf4e512570b313d005ff392ef0895b8e17"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/callgrind/limb2_c1_k5.annotate.txt",
+   "sha256": "1b52c8701944e57e10d2353f3d4ebdfa8d3ee7e1f9d90e797c5a592e16375415"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/callgrind/negctl_c0_k200.annotate.txt",
+   "sha256": "8f9005e1fb8aae3c9b571467474b266c4a217a426fcf85b67404ac04c9523395"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/callgrind/negctl_c0_k5.annotate.txt",
+   "sha256": "3e426e29372ea532c41165d99229f1c4f5d106bba78f34dd518a0d51f75f1fd8"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/callgrind/negctl_c1_k200.annotate.txt",
+   "sha256": "098bcb73cf324884a30ac9f29f0813512dae35928d26ba1d932505fee63802ec"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/callgrind/negctl_c1_k5.annotate.txt",
+   "sha256": "3e0b9669f2da32901dd8ff510a53b798c282b18e48af6fe09c97045cc9ee48ea"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/callgrind/wt_c0_k200.annotate.txt",
+   "sha256": "ea39ccdd9cbde72ae0b3c0ef9f9fa9889d69f9f5c367bc8ed0b6dd71e0cccf58"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/callgrind/wt_c0_k5.annotate.txt",
+   "sha256": "670c5e1229d5512f4f7ca7e31f2040d91a5ef63e53799927eb521e4a790b117f"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/callgrind/wt_c1_k200.annotate.txt",
+   "sha256": "096a38bad48356408abb3e3cda4ed8f68c7c4363531eff6b0ddd456902324b8a"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/callgrind/wt_c1_k5.annotate.txt",
+   "sha256": "a822efc1506d9a47cdeead9b4a8c107f6bc0cfe616edddf002709698d61a56a8"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/headline.json",
+   "sha256": "7ff75eeba2544116f80618e732d15da94f9908b98d32e804aa08b548f19111a4"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/logs/build.binaries",
+   "sha256": "af772db3f86a52055f2f2f79b234a074ed0570e98293796f0c49b65da1e0e14f"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/logs/build.identity",
+   "sha256": "fa21e3e3663c9a0802dd7ae63fc42c1e45690c0fbb1ca3df0c962f868bb4b232"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/logs/console_unpaired.txt",
+   "sha256": "d01d31cbf0aeb4176d5513dd0857815aaf42c786a8d3eebf932a9c65a17991ad"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/logs/environment.txt",
+   "sha256": "7a3eaff54cc0f778b69b88f3c53d210acddd64db66c7a78f4c7e6f754e692f52"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/logs/reduce_aggregate.txt",
+   "sha256": "7f9ce6ee83dbfba97641817cbfc10659ac8711240f8be1ea64e56a5f150cfa2d"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/logs/reduce_headline.txt",
+   "sha256": "7ff75eeba2544116f80618e732d15da94f9908b98d32e804aa08b548f19111a4"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/logs/reduce_unpaired.txt",
+   "sha256": "81aefdfa3be8a61b102a8b8d98f620990c64822dc79b3e3ac9e615bb6ac433ad"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/logs/run_index_subject.txt",
+   "sha256": "908b5aa7ac8f2f190689b471cfc098f43f38d8b4494186c5e4d6b449c0c45808"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/paired-cpu12/analysis.json",
+   "sha256": "82c71e97f16bc17ae155f040cb0a638849652b1a0db2254143b68aeb2847ec5a"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/paired-cpu12/confound.md",
+   "sha256": "c762681cc3447107b767d54fdefb9590b7b39a4a2f6a5aa0d4335dd49bd1e29f"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/paired-cpu12/reduce.txt",
+   "sha256": "9218bd9cc7120b3507f372ee369e9aa1b64f97c956867ecd24bbb2242b99689c"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/paired-cpu12/run_index_paired-cpu12.txt",
+   "sha256": "f85f98d8c9f48f28be57a82938ca3a4dae91857195a5d5ebdb2d34dc3f897fe0"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/paired-cpu12/summary.md",
+   "sha256": "9218bd9cc7120b3507f372ee369e9aa1b64f97c956867ecd24bbb2242b99689c"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/paired-main/analysis-campaign.json",
+   "sha256": "a96644e94fba70f3d1ae0cc25b3d6dfa1920a78b5afbcc6525ffb5c1ec4f3c7d"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/paired-main/analysis.json",
+   "sha256": "f83d4ab0976b675f84ead8a72952c5c59b821c0b5fb5eb6210ea12487cbb70c1"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/paired-main/confound-campaign.md",
+   "sha256": "98d8d833c465a8f2e1017768a3c1000a192494109b43bb2a56adf8de28a87be3"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/paired-main/confound.md",
+   "sha256": "ce2576efbdcd2e685a663d557eb51bbd9fcafb2c1a450bafc402903b11625f2a"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/paired-main/reduce-campaign.txt",
+   "sha256": "fc7c4b91f01f562d0bf93752cd58350b56287d151f3e1df24c23d6434907f491"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/paired-main/reduce.txt",
+   "sha256": "831bc7aa699fca0050ce8fce7f5ff3bd329fb5608933d6f133151a22691e888e"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/paired-main/run_index_paired-main.txt",
+   "sha256": "7e5e9720b0046800898a73d925b46f69bd15b268fee94134dbec33eec47501dc"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/paired-main/summary-campaign.md",
+   "sha256": "fc7c4b91f01f562d0bf93752cd58350b56287d151f3e1df24c23d6434907f491"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/paired-main/summary.md",
+   "sha256": "831bc7aa699fca0050ce8fce7f5ff3bd329fb5608933d6f133151a22691e888e"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/scripts/build.sh",
+   "sha256": "d211274e9862d80bede574924ee70ac9268a437443bdbdeffc5faa735df4f3ff"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/scripts/make_raw_manifest.py",
+   "sha256": "978a06ec71a57b3ec1e96f2ace936c79a8dd97c24b1d1eb72540cfa68aec7314"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/scripts/parse_callgrind_exps.py",
+   "sha256": "153879df59570865e139d5468efef3269a03bb2b62b54672eb5e8659d3e1d82e"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/scripts/run_callgrind.sh",
+   "sha256": "a18a8067c703f8dd307a4e35f7f7c03cfcb7f953a7ee3c292c355769647ee52c"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/scripts/run_paired_all.sh",
+   "sha256": "9f77848f19e81c85f5f0621d8fad17fb58eee741a45ca851bb5fe24d7d5e163f"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/scripts/run_unpaired_all.sh",
+   "sha256": "d20f1934e7f0e4fd5f97991baa0c061e765ec6de04395a86b30294056835b8d3"
+  },
+  {
+   "path": "evidence/frc3/dso/keyclass-2ec587d7/summary.md",
+   "sha256": "3608013c15305a170886f225c0e3be5ef0cd88db97830d618d4ad85903dd2e91"
   },
   {
    "path": "evidence/frc3/dso/keyclass-outlier/RAW-MANIFEST.json",
@@ -5857,7 +6077,7 @@
   },
   {
    "path": "evidence/frc4/MEASUREMENTS-2ec587d7.json",
-   "sha256": "c518cb247c9293ef6d02efdda99ed9c510bca6fe089ecff0b49954a0df4c5a97"
+   "sha256": "0af2e82f64956e5cb4186259c76742f2588292d5780422ca46ce111b70482a78"
   },
   {
    "path": "evidence/frc4/MEASUREMENTS-6054e5a7.json",
@@ -5956,6 +6176,6 @@
    "sha256": "6424e7ab3d293fb6d326cad50369a4568955cc574acfff52925920b9e18d95c2"
   }
  ],
- "file_count": 1485,
- "root": "5c8e84651164dc9d8ce860170d616fa9e93a9d025de39cf62b2515de7e4773fc"
+ "file_count": 1540,
+ "root": "1a573aaacbec3caed7bf14670d88689ccde1acd98b880c3cfa79084ac82b7681"
 }

@@ -1,0 +1,8 @@
+wt class=0 k=200 rc=0
+wt c0 k200: 1,631,407 (100.0%)  PROGRAM TOTALS
+wt class=1 k=200 rc=0
+wt c1 k200: 1,631,407 (100.0%)  PROGRAM TOTALS
+wt class=0 k=5 rc=0
+wt c0 k5: 40,792 (100.0%)  PROGRAM TOTALS
+wt class=1 k=5 rc=0
+wt c1 k5: 40,792 (100.0%)  PROGRAM TOTALS

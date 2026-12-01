@@ -1,0 +1,11 @@
+== subject
+2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb  /work/court/frc4/u1d6b0/lib/libcrypto.so.3
+build-id 9ec9249d7f40ba2a7e6491cc8489e16964759aa0
+== headers
+/work/artifacts/phase2/install/include/openssl/ec.h
+/work/artifacts/phase2/install/include/openssl/ecdsa.h
+/work/courts/phase18/timing/third_party/dudect/dudect.h
+== toolchain
+cc (Debian 12.2.0-14+deb12u1) 12.2.0
+Linux 7.3.5-2-cachyos x86_64
+model name	: 13th Gen Intel(R) Core(TM) i9-13900K

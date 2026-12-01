@@ -1,0 +1,339 @@
+--------------------------------------------------------------------------------
+Profile data file '/work/court/frc3/keyclass-2ec587d7-raw/callgrind/negctl_c0_k5.data.1' (creator: callgrind-3.19.0)
+--------------------------------------------------------------------------------
+I1 cache: 
+D1 cache: 
+LL cache: 
+Timerange: Basic block 0 - 4553
+Trigger: Client Request
+Profiled target:  /work/evidence/frc3/dso/keyclass-2ec587d7/build/keyclass_dudect bench negctl fixed 0 5 (PID 7021, part 1)
+Events recorded:  Ir
+Events shown:     Ir
+Event sort order: Ir
+Thresholds:       100
+Include dirs:     
+User annotated:   
+Auto-annotation:  on
+
+--------------------------------------------------------------------------------
+Ir              
+--------------------------------------------------------------------------------
+40,792 (100.0%)  PROGRAM TOTALS
+
+--------------------------------------------------------------------------------
+Ir              file:function
+--------------------------------------------------------------------------------
+7,560 (18.53%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/num/uint_macros.rs:openssl_rs::ec::p256::mont_reduce_into
+3,200 ( 7.84%)  ./malloc/./malloc/malloc.c:_int_free [/usr/lib/x86_64-linux-gnu/libc.so.6]
+2,845 ( 6.97%)  /build/src/src/bn/bignum.rs:openssl_rs::bn::bignum::from_bytes [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+2,360 ( 5.79%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/num/uint_macros.rs:<openssl_rs::ec::p256::P256Scalar>::from_canonical_reduced
+2,240 ( 5.49%)  /build/src/src/ec/p256.rs:openssl_rs::ec::p256::mont_reduce_into [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+2,050 ( 5.03%)  ./malloc/./malloc/malloc.c:malloc [/usr/lib/x86_64-linux-gnu/libc.so.6]
+1,440 ( 3.53%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:<openssl_rs::ec::p256::P256Scalar>::from_canonical_reduced
+1,340 ( 3.28%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:openssl_rs::ec::p256::fixed_base::sign_adopted
+1,135 ( 2.78%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:openssl_rs::ec::p256::fixed_base::try_sign_scalar
+1,080 ( 2.65%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/num/uint_macros.rs:<openssl_rs::ec::p256::P256Scalar>::mul
+1,050 ( 2.57%)  ./malloc/./malloc/malloc.c:free [/usr/lib/x86_64-linux-gnu/libc.so.6]
+  820 ( 2.01%)  /build/src/src/ec/p256.rs:<openssl_rs::ec::p256::P256Scalar>::from_canonical_reduced [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+  760 ( 1.86%)  /build/src/src/ec/ecdsa_ossl.rs:openssl_rs::ec::ecdsa_ossl::sign_sig_impl [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+  720 ( 1.77%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:<openssl_rs::ec::p256::P256Scalar>::mul
+  575 ( 1.41%)  /build/src/src/ec/p256.rs:openssl_rs::ec::p256::fixed_base::sign_adopted
+  550 ( 1.35%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/raw_vec/mod.rs:<alloc::raw_vec::RawVecInner>::finish_grow [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+  460 ( 1.13%)  /build/src/src/ec/p256/fixed_base.rs:openssl_rs::ec::p256::fixed_base::try_sign_scalar [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+  430 ( 1.05%)  /build/src/src/ec/p256.rs:<openssl_rs::ec::p256::P256Scalar>::mul [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+  375 ( 0.92%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/iter/range.rs:openssl_rs::bn::bignum::from_bytes
+  360 ( 0.88%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/std/src/sys/alloc/unix.rs:__rustc::__rdl_alloc
+  300 ( 0.74%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/cmp.rs:openssl_rs::ec::p256::fixed_base::admits
+  240 ( 0.59%)  /build/src/src/bn/bignum.rs:openssl_rs::bn::bignum::try_new_owned [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+  235 ( 0.58%)  /build/src/src/ec/p256/fixed_base.rs:openssl_rs::ec::p256::fixed_base::admits [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+  225 ( 0.55%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/iter/range.rs:<openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+  225 ( 0.55%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/num/uint_macros.rs:openssl_rs::ec::p256::fixed_base::sign_adopted
+  220 ( 0.54%)  /build/src/src/bn/limbs.rs:openssl_rs::bn::limbs::divide_fallible [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+  200 ( 0.49%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/num/uint_macros.rs:<alloc::raw_vec::RawVecInner>::finish_grow
+  180 ( 0.44%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/cmp.rs:openssl_rs::bn::bignum::from_bytes
+  175 ( 0.43%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:openssl_rs::ec::p256::mont_reduce_into
+  170 ( 0.42%)  ./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:__memcpy_avx_unaligned_erms [/usr/lib/x86_64-linux-gnu/libc.so.6]
+  170 ( 0.42%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/option.rs:openssl_rs::ec::p256::fixed_base::try_sign_scalar
+  165 ( 0.40%)  /build/src/src/bn/arith.rs:BN_nnmod [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+  165 ( 0.40%)  /build/src/src/bn/bignum.rs:BN_new [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+  165 ( 0.40%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:openssl_rs::ec::p256::fixed_base::adopts_scalar
+  160 ( 0.39%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:openssl_rs::ec::p256::fixed_base::import_scalar
+  155 ( 0.38%)  ./string/../sysdeps/x86_64/multiarch/memset-vec-unaligned-erms.S:__memset_avx2_unaligned_erms [/usr/lib/x86_64-linux-gnu/libc.so.6]
+  155 ( 0.38%)  /build/src/src/bn/ctx.rs:openssl_rs::bn::ctx::new_ctx [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+  155 ( 0.38%)  /build/src/src/ec/p256/fixed_base.rs:openssl_rs::ec::p256::fixed_base::import_scalar
+  150 ( 0.37%)  ./malloc/./malloc/arena.c:free
+  150 ( 0.37%)  /build/src/src/bn/bignum.rs:BN_copy [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+  150 ( 0.37%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/alloc.rs:<alloc::raw_vec::RawVecInner>::finish_grow
+  140 ( 0.34%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/iter/range.rs:openssl_rs::ec::p256::mont_reduce_into
+  135 ( 0.33%)  /build/src/src/runtime/alloc.rs:openssl_rs::bn::bignum::try_new_owned
+  125 ( 0.31%)  /build/src/src/bn/limbs.rs:openssl_rs::bn::limbs::rem_fallible [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+  125 ( 0.31%)  /build/src/src/ec/p256/fixed_base.rs:openssl_rs::ec::p256::fixed_base::stage_magnitude
+  120 ( 0.29%)  /build/src/src/bn/bignum.rs:BN_bin2bn [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+  110 ( 0.27%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/iter/range.rs:openssl_rs::ec::ecdsa_ossl::sign_sig_err
+  105 ( 0.26%)  /build/src/src/ec/p256.rs:openssl_rs::ec::p256::fixed_base::admits
+  105 ( 0.26%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/hint.rs:openssl_rs::ec::p256::mont_reduce_into
+  100 ( 0.25%)  /build/src/src/ec/ecdsa_ossl.rs:openssl_rs::ec::ecdsa_ossl::sign_sig_err [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+  100 ( 0.25%)  /build/src/src/ec/p256/fixed_base.rs:openssl_rs::ec::p256::fixed_base::sign_adopted [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+  100 ( 0.25%)  /build/src/src/runtime/mem.rs:CRYPTO_zalloc [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+  100 ( 0.25%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/intrinsics/mod.rs:<alloc::raw_vec::RawVecInner>::finish_grow
+   95 ( 0.23%)  /build/src/src/bn/bignum.rs:BN_nnmod
+   95 ( 0.23%)  /build/src/src/bn/limbs.rs:openssl_rs::bn::limbs::reserve_cleansed [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+   80 ( 0.20%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/alloc.rs:<openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+   70 ( 0.17%)  /build/src/src/runtime/alloc.rs:openssl_rs::bn::ctx::new_ctx
+   70 ( 0.17%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/cmp.rs:openssl_rs::ec::p256::mont_reduce_into
+   70 ( 0.17%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/non_null.rs:openssl_rs::ec::p256::mont_reduce_into
+   65 ( 0.16%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/iter/macros.rs:BN_num_bits
+   65 ( 0.16%)  evidence/frc3/dso/keyclass/harness/keyclass_dudect.c:sign_with [/work/evidence/frc3/dso/keyclass-2ec587d7/build/keyclass_dudect]
+   60 ( 0.15%)  /build/src/src/runtime/constant_time.rs:openssl_rs::ec::p256::fixed_base::import_scalar
+   60 ( 0.15%)  /build/src/src/runtime/constant_time.rs:openssl_rs::ec::p256::fixed_base::stage_magnitude
+   60 ( 0.15%)  /build/src/src/runtime/constant_time.rs:openssl_rs::ec::p256::fixed_base::try_sign_scalar
+   60 ( 0.15%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/alloc.rs:openssl_rs::bn::bignum::try_new_owned
+   60 ( 0.15%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/vec/mod.rs:BN_new
+   60 ( 0.15%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/mod.rs:openssl_rs::bn::bignum::try_new_owned
+   57 ( 0.14%)  evidence/frc3/dso/keyclass/harness/keyclass_dudect.c:main [/work/evidence/frc3/dso/keyclass-2ec587d7/build/keyclass_dudect]
+   55 ( 0.13%)  /build/src/src/bn/ctx.rs:BN_CTX_free [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+   55 ( 0.13%)  /build/src/src/ec/smpl.rs:openssl_rs::ec::p256::fixed_base::sign_adopted
+   55 ( 0.13%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/alloc.rs:BN_CTX_free
+   50 ( 0.12%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/raw_vec/mod.rs:<openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+   50 ( 0.12%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/raw_vec/mod.rs:openssl_rs::bn::limbs::reserve_cleansed
+   50 ( 0.12%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/num/uint_macros.rs:openssl_rs::ec::p256::fixed_base::import_scalar
+   50 ( 0.12%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/num/uint_macros.rs:openssl_rs::ec::p256::fixed_base::stage_magnitude
+   50 ( 0.12%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/num/uint_macros.rs:openssl_rs::ec::p256::fixed_base::try_sign_scalar
+   45 ( 0.11%)  /build/src/src/bn/bignum.rs:BN_num_bits [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+   45 ( 0.11%)  /build/src/src/bn/limbs.rs:BN_num_bits
+   45 ( 0.11%)  /build/src/src/ec/smpl.rs:openssl_rs::ec::p256::fixed_base::admits
+   45 ( 0.11%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/raw_vec/mod.rs:BN_copy
+   45 ( 0.11%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/raw_vec/mod.rs:openssl_rs::bn::bignum::from_bytes
+   45 ( 0.11%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/std/src/alloc.rs:__rustc::__rdl_alloc [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+   45 ( 0.11%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/std/src/sys/alloc/unix.rs:__rustc::__rdl_dealloc [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+   45 ( 0.11%)  ???:__rustc::__rust_alloc [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+   45 ( 0.11%)  ???:__rustc::__rust_dealloc [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+   45 ( 0.11%)  ???:__rustc::__rust_no_alloc_shim_is_unstable_v2 [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+   40 ( 0.10%)  /build/src/src/bn/bignum.rs:<openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+   40 ( 0.10%)  /build/src/src/bn/ctx.rs:BN_CTX_new_ex [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+   40 ( 0.10%)  /build/src/src/ec/ecdsa_ossl.rs:ossl_ecdsa_sign_sig [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+   40 ( 0.10%)  /build/src/src/runtime/mem.rs:ECDSA_SIG_free
+   40 ( 0.10%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/raw_vec/mod.rs:openssl_rs::bn::ctx::new_ctx
+   40 ( 0.10%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/hint.rs:openssl_rs::ec::p256::fixed_base::import_scalar
+   40 ( 0.10%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/hint.rs:openssl_rs::ec::p256::fixed_base::stage_magnitude
+   40 ( 0.10%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/hint.rs:openssl_rs::ec::p256::fixed_base::try_sign_scalar
+   40 ( 0.10%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/num/uint_macros.rs:openssl_rs::ec::ecdsa_ossl::sign_sig_impl
+   40 ( 0.10%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/option.rs:openssl_rs::ec::p256::fixed_base::admits
+   40 ( 0.10%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:<openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+   40 ( 0.10%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:CRYPTO_zalloc
+   40 ( 0.10%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:openssl_rs::bn::limbs::reserve_cleansed
+   40 ( 0.10%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/index.rs:openssl_rs::bn::bignum::from_bytes
+   40 ( 0.10%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/iter/macros.rs:BN_nnmod
+   35 ( 0.09%)  /build/src/src/ec/ecdsa.rs:ECDSA_do_sign_ex [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+   35 ( 0.09%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/raw_vec/mod.rs:BN_CTX_free
+   35 ( 0.09%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/raw_vec/mod.rs:openssl_rs::ec::p256::fixed_base::admits
+   35 ( 0.09%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/vec/mod.rs:openssl_rs::ec::p256::fixed_base::admits
+   35 ( 0.09%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/mem/mod.rs:openssl_rs::bn::limbs::reserve_cleansed
+   35 ( 0.09%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/option.rs:openssl_rs::bn::limbs::rem_fallible
+   35 ( 0.09%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/index.rs:openssl_rs::ec::p256::fixed_base::import_scalar
+   35 ( 0.09%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/index.rs:openssl_rs::ec::p256::fixed_base::stage_magnitude
+   35 ( 0.09%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/index.rs:openssl_rs::ec::p256::fixed_base::try_sign_scalar
+   35 ( 0.09%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/iter/macros.rs:openssl_rs::ec::ecdsa_ossl::sign_sig_impl
+   30 ( 0.07%)  /build/src/src/bn/bignum.rs:openssl_rs::ec::ecdsa_ossl::sign_sig_err
+   30 ( 0.07%)  /build/src/src/ec/ecdsa_ossl.rs:ossl_ecdsa_simple_sign_sig [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+   30 ( 0.07%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/alloc.rs:openssl_rs::ec::ecdsa_ossl::sign_sig_err
+   30 ( 0.07%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/raw_vec/mod.rs:BN_nnmod
+   30 ( 0.07%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/raw_vec/mod.rs:openssl_rs::bn::limbs::divide_fallible
+   30 ( 0.07%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/iter/range.rs:openssl_rs::bn::limbs::reserve_cleansed
+   30 ( 0.07%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/mem/mod.rs:BN_copy
+   30 ( 0.07%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/option.rs:BN_new
+   30 ( 0.07%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/option.rs:ECDSA_SIG_free [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+   30 ( 0.07%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/option.rs:openssl_rs::ec::ecdsa_ossl::sign_sig_impl
+   30 ( 0.07%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:core::ptr::drop_glue::<core::option::Option<openssl_rs::ec::ecdsa_ossl::PresetTyped>> [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+   30 ( 0.07%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:core::ptr::drop_glue::<core::option::Option<openssl_rs::ec::p256::fixed_base::TypedSetup>> [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+   25 ( 0.06%)  /build/src/src/ec/ecdsa.rs:<openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+   25 ( 0.06%)  /build/src/src/ec/key.rs:openssl_rs::ec::ecdsa_ossl::sign_sig_impl
+   25 ( 0.06%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/raw_vec/mod.rs:openssl_rs::ec::ecdsa_ossl::sign_sig_err
+   25 ( 0.06%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:openssl_rs::bn::bignum::from_bytes
+   25 ( 0.06%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:openssl_rs::bn::limbs::divide_fallible
+   25 ( 0.06%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/result.rs:openssl_rs::bn::bignum::from_bytes
+   25 ( 0.06%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/mod.rs:BN_nnmod
+   20 ( 0.05%)  /build/src/src/bn/limbs.rs:BN_nnmod
+   20 ( 0.05%)  /build/src/src/runtime/bio/owned.rs:openssl_rs::ec::ecdsa_ossl::sign_sig_impl
+   20 ( 0.05%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/alloc.rs:openssl_rs::bn::ctx::new_ctx
+   20 ( 0.05%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/hint.rs:openssl_rs::ec::p256::fixed_base::sign_adopted
+   20 ( 0.05%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/option.rs:openssl_rs::ec::p256::fixed_base::import_scalar
+   20 ( 0.05%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:BN_copy
+   20 ( 0.05%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:openssl_rs::ec::ecdsa_ossl::sign_sig_err
+   20 ( 0.05%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:openssl_rs::ec::p256::fixed_base::admits
+   20 ( 0.05%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/result.rs:openssl_rs::bn::limbs::reserve_cleansed
+   20 ( 0.05%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/mod.rs:openssl_rs::bn::limbs::divide_fallible
+   20 ( 0.05%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/specialize.rs:<openssl_rs::ec::p256::P256Scalar>::from_canonical_reduced
+   15 ( 0.04%)  /build/src/src/ec/p256/fixed_base.rs:openssl_rs::ec::p256::fixed_base::adopts_scalar
+   15 ( 0.04%)  /build/src/src/lib.rs:openssl_rs::bn::limbs::divide_fallible
+   15 ( 0.04%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/raw_vec/mod.rs:openssl_rs::ec::p256::fixed_base::sign_adopted
+   15 ( 0.04%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/vec/mod.rs:openssl_rs::bn::bignum::from_bytes
+   15 ( 0.04%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/vec/mod.rs:openssl_rs::ec::p256::fixed_base::sign_adopted
+   15 ( 0.04%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/cmp.rs:BN_copy
+   15 ( 0.04%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/intrinsics/mod.rs:openssl_rs::bn::limbs::reserve_cleansed
+   15 ( 0.04%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/mem/mod.rs:openssl_rs::ec::ecdsa_ossl::sign_sig_impl
+   15 ( 0.04%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/num/uint_macros.rs:openssl_rs::bn::limbs::reserve_cleansed
+   15 ( 0.04%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/option.rs:openssl_rs::bn::limbs::divide_fallible
+   15 ( 0.04%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/result.rs:BN_copy
+   15 ( 0.04%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/result.rs:openssl_rs::bn::ctx::new_ctx
+   15 ( 0.04%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/result.rs:openssl_rs::bn::limbs::divide_fallible
+   15 ( 0.04%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/mod.rs:openssl_rs::bn::bignum::from_bytes
+   15 ( 0.04%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/sync/atomic.rs:CRYPTO_zalloc
+   10 ( 0.02%)  /build/src/src/bn/bignum.rs:openssl_rs::ec::p256::fixed_base::adopts_scalar [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+   10 ( 0.02%)  /build/src/src/bn/bignum.rs:openssl_rs::ec::p256::fixed_base::import_scalar [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+   10 ( 0.02%)  /build/src/src/bn/bignum.rs:openssl_rs::ec::p256::fixed_base::stage_magnitude [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+   10 ( 0.02%)  /build/src/src/bn/limbs.rs:<openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+   10 ( 0.02%)  /build/src/src/ec/ecdsa.rs:ECDSA_SIG_free
+   10 ( 0.02%)  /build/src/src/runtime/alloc.rs:openssl_rs::bn::limbs::divide_fallible
+   10 ( 0.02%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/alloc.rs:BN_nnmod
+   10 ( 0.02%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/vec/mod.rs:BN_nnmod
+   10 ( 0.02%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/vec/mod.rs:openssl_rs::bn::limbs::reserve_cleansed
+   10 ( 0.02%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/cmp.rs:<openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+   10 ( 0.02%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/cmp.rs:openssl_rs::bn::limbs::divide_fallible
+   10 ( 0.02%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/cmp.rs:openssl_rs::bn::limbs::reserve_cleansed
+   10 ( 0.02%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/convert/num.rs:openssl_rs::ec::ecdsa_ossl::sign_sig_impl
+   10 ( 0.02%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/num/uint_macros.rs:<openssl_rs::ec::EcdsaSig as openssl_rs::runtime::bio::owned::CtxDestroy>::destroy_body
+   10 ( 0.02%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/num/uint_macros.rs:BN_num_bits
+   10 ( 0.02%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/const_ptr.rs:ECDSA_do_sign_ex
+   10 ( 0.02%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/const_ptr.rs:ossl_ecdsa_sign_sig
+   10 ( 0.02%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/specialize.rs:<openssl_rs::ec::p256::P256Scalar>::mul
+    5 ( 0.01%)  /build/src/src/bn/limbs.rs:openssl_rs::ec::ecdsa_ossl::sign_sig_err
+    5 ( 0.01%)  /build/src/src/bn/limbs.rs:openssl_rs::ec::ecdsa_ossl::sign_sig_impl
+    5 ( 0.01%)  /build/src/src/ec/lib.rs:openssl_rs::ec::ecdsa_ossl::sign_sig_impl
+    5 ( 0.01%)  /build/src/src/runtime/alloc.rs:openssl_rs::bn::bignum::from_bytes
+    5 ( 0.01%)  /build/src/src/runtime/bio/owned.rs:ECDSA_SIG_free
+    5 ( 0.01%)  /build/src/src/runtime/mem.rs:openssl_rs::runtime::mem::default_free [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+    5 ( 0.01%)  /build/src/src/runtime/mem.rs:openssl_rs::runtime::mem::default_malloc [/work/court/frc4/u1d6b0/candidate/libcrypto.so.3]
+    5 ( 0.01%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/raw_vec/mod.rs:BN_num_bits
+    5 ( 0.01%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/raw_vec/mod.rs:openssl_rs::bn::limbs::rem_fallible
+    5 ( 0.01%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/raw_vec/mod.rs:openssl_rs::ec::ecdsa_ossl::sign_sig_impl
+    5 ( 0.01%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/raw_vec/mod.rs:openssl_rs::ec::p256::fixed_base::try_sign_scalar
+    5 ( 0.01%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/vec/mod.rs:BN_CTX_free
+    5 ( 0.01%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/vec/mod.rs:BN_copy
+    5 ( 0.01%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/vec/mod.rs:BN_num_bits
+    5 ( 0.01%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/vec/mod.rs:openssl_rs::ec::ecdsa_ossl::sign_sig_impl
+    5 ( 0.01%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/vec/mod.rs:openssl_rs::ec::p256::fixed_base::import_scalar
+    5 ( 0.01%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/vec/mod.rs:openssl_rs::ec::p256::fixed_base::stage_magnitude
+    5 ( 0.01%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/vec/mod.rs:openssl_rs::ec::p256::fixed_base::try_sign_scalar
+    5 ( 0.01%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/cmp.rs:BN_nnmod
+    5 ( 0.01%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/cmp.rs:openssl_rs::ec::ecdsa_ossl::sign_sig_err
+    5 ( 0.01%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/iter/range.rs:BN_copy
+    5 ( 0.01%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/iter/range.rs:openssl_rs::bn::limbs::divide_fallible
+    5 ( 0.01%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/num/uint_macros.rs:BN_CTX_free
+    5 ( 0.01%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/num/uint_macros.rs:BN_nnmod
+    5 ( 0.01%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/num/uint_macros.rs:openssl_rs::ec::ecdsa_ossl::sign_sig_err
+    5 ( 0.01%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/const_ptr.rs:openssl_rs::bn::limbs::divide_fallible
+    5 ( 0.01%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:BN_nnmod
+    5 ( 0.01%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/non_null.rs:BN_CTX_free
+    5 ( 0.01%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/non_null.rs:BN_nnmod
+    5 ( 0.01%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/non_null.rs:BN_num_bits
+    5 ( 0.01%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/non_null.rs:openssl_rs::ec::ecdsa_ossl::sign_sig_impl
+    5 ( 0.01%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/iter/macros.rs:BN_CTX_free
+    5 ( 0.01%)  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/sync/atomic.rs:ECDSA_SIG_free
+
+--------------------------------------------------------------------------------
+-- Auto-annotated source: evidence/frc3/dso/keyclass/harness/keyclass_dudect.c
+--------------------------------------------------------------------------------
+Ir          
+
+-- line 340 ----------------------------------------
+ .                   }
+ .                   acc = (unsigned char)(acc * 3u + b[i]);
+ .               }
+ .               return acc;
+ .           }
+ .           
+ .           static ECDSA_SIG *sign_with(int cls)
+ .           {
+15 ( 0.04%)      if (g_mode == M_FIXED)
+50 ( 0.12%)          return ECDSA_do_sign_ex(g_msg, 32, g_kinv, g_r, g_keys[cls]);
+37,845 (92.78%)  => /build/src/src/ec/ecdsa.rs:ECDSA_do_sign_ex (5x)
+ .               return ECDSA_do_sign(g_msg, 32, g_keys[cls]);
+ .           }
+ .           
+ .           uint8_t do_one_computation(uint8_t *data)
+ .           {
+ .               int cls = data[0] & 1;
+ .               int i, r = 0;
+ .           
+-- line 357 ----------------------------------------
+-- line 538 ----------------------------------------
+ .                   free_everything();
+ .                   return 0;
+ .               }
+ .           
+ .               if (bench) {
+ .                   size_t j;
+ .           
+ .                   CALLGRIND_ZERO_STATS;
+ 2 ( 0.00%)          CALLGRIND_START_INSTRUMENTATION;
+20 ( 0.05%)          for (j = 0; j < bench_k; j++) {
+10 ( 0.02%)              ECDSA_SIG *s = sign_with(bench_cls);
+37,910 (92.93%)  => evidence/frc3/dso/keyclass/harness/keyclass_dudect.c:sign_with (5x)
+10 ( 0.02%)              if (s == NULL)
+ .                           g_failures++;
+ .                       else
+15 ( 0.04%)                  ECDSA_SIG_free(s);
+2,825 ( 6.93%)  => /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/option.rs:ECDSA_SIG_free (5x)
+ .                   }
+ .                   CALLGRIND_STOP_INSTRUMENTATION;
+ .                   CALLGRIND_DUMP_STATS;
+ .                   fprintf(stderr,
+ .                           "keyclass.bench exp=%s mode=%s class=%d k=%zu failures=%lu\n",
+ .                           exp_s, mode_s, bench_cls, bench_k, g_failures);
+ .                   free_everything();
+ .                   return g_failures == 0 ? 0 : 3;
+-- line 560 ----------------------------------------
+
+--------------------------------------------------------------------------------
+The following files chosen for auto-annotation could not be found:
+--------------------------------------------------------------------------------
+  ./malloc/./malloc/arena.c
+  ./malloc/./malloc/malloc.c
+  ./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S
+  ./string/../sysdeps/x86_64/multiarch/memset-vec-unaligned-erms.S
+  /build/src/src/bn/arith.rs
+  /build/src/src/bn/bignum.rs
+  /build/src/src/bn/ctx.rs
+  /build/src/src/bn/limbs.rs
+  /build/src/src/ec/ecdsa.rs
+  /build/src/src/ec/ecdsa_ossl.rs
+  /build/src/src/ec/key.rs
+  /build/src/src/ec/lib.rs
+  /build/src/src/ec/p256.rs
+  /build/src/src/ec/p256/fixed_base.rs
+  /build/src/src/ec/smpl.rs
+  /build/src/src/lib.rs
+  /build/src/src/runtime/alloc.rs
+  /build/src/src/runtime/bio/owned.rs
+  /build/src/src/runtime/constant_time.rs
+  /build/src/src/runtime/mem.rs
+  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/alloc.rs
+  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/raw_vec/mod.rs
+  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/alloc/src/vec/mod.rs
+  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/cmp.rs
+  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/convert/num.rs
+  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/hint.rs
+  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/intrinsics/mod.rs
+  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/iter/range.rs
+  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/mem/mod.rs
+  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/num/uint_macros.rs
+  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/option.rs
+  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/const_ptr.rs
+  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs
+  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/non_null.rs
+  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/result.rs
+  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/cmp.rs
+  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/index.rs
+  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/iter/macros.rs
+  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/mod.rs
+  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/slice/specialize.rs
+  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/sync/atomic.rs
+  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/std/src/alloc.rs
+  /rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/std/src/sys/alloc/unix.rs
+
+--------------------------------------------------------------------------------
+Ir           
+--------------------------------------------------------------------------------
+122 ( 0.30%)  events annotated
+

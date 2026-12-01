@@ -1,0 +1,14 @@
+sh: 1: free: not found
+30
+Linux 7.3.5-2-cachyos x86_64
+model name	: 13th Gen Intel(R) Core(TM) i9-13900K
+4294967296
+low 0
+high 0
+max 0
+oom 0
+oom_kill 0
+oom_group_kill 0
+sock_throttled 0
+1.32 1.13 0.96 1/1504 104
+Tue Dec  1 03:56:49 UTC 2026

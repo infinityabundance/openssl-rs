@@ -40,18 +40,18 @@
    "controls": "must-not-fire cmpcmp 0 contexts / 0 errors; must-fire cmpnaive 1 context / 4096 errors; qualification probe reports bn_bin2bn_bytes_undefined=1 and stored_private_key_undefined=1",
    "site_list_change": "CHANGED vs the last measured subject e44afcdb (source eea6f810): the typed-vs-generic selection on d (ecdsa_ossl.rs:439 and :1027) is eliminated by f09ee499; the digest-division interior sites are replaced by 15c4551e (5 division sites -> 3); the BN_is_zero(s) context multiplicity fell 2 -> 1 for the same predicate and call site and is reported UNEXPLAINED at source level (codegen/inlining); remaining differences are line-coordinate shifts from source growth. No new predicate class appeared.",
    "record": "evidence/frc3/dso/CTGRIND-2ec587d7.md; evidence/frc3/dso/CTGRIND-2ec587d7.json; raw XML under evidence/frc3/dso/ctgrind-2ec587d7/raw"
+  },
+  {
+   "measurement": "KEYCLASS timing populations (dudect)",
+   "status": "RUN",
+   "result": "No key-class difference detected by the pre-stated rule. (U) limb2 0/100 campaign fires (0/120 incl. cpu-12 focus) vs negctl 0/100, p_FP=0.000, one-sided Fisher p=1.00. (P) campaign pooled winsor t +0.21 (Stouffer +0.53, 65% positive) below max(3, M_FP 2.48); limb2-objctl +0.0168 +/- 0.0358 TSC, z=+0.47; both cpu-12 focus sets also below threshold. (I) dIr=0 for the total and every private-scalar ingress/staging function for limb2, negctl and wt at K=200 and K=5. One wt run fired 1/100 (raw t -1.85, max|t| -47.3, winsor -38.2), localised to a single whole-run transient with dIr=0 and inside the same-key false-positive envelope.",
+   "subject": "stripped DSO 2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb (build-id 9ec9249d7f40ba2a7e6491cc8489e16964759aa0); digest/build-id verified before and after the harness build, by each runner, and after the complete matrix",
+   "controls": "same-key negctl 0/100 fires (p_FP=0.000, 95% upper 3.0%); same-scalar two-object objctl 0/100 fires; paired same-key/object contrasts null; must-not-fire cmpcmp 0/20; must-fire cmpnaive 3/3; zero in-region failures and 543/543 runs validated outside the timed region",
+   "scope": "aggregate wall-clock dudect timing on this host, this exact stripped DSO, the caller-supplied fixed-nonce path, plus callgrind instruction counts. The production random-nonce path was not re-run. Non-detection is not a constant-time proof: cache/branch/speculation/EM channels are not measured.",
+   "record": "evidence/frc3/dso/KEYCLASS-2ec587d7.md; evidence/frc3/dso/keyclass-2ec587d7/RAW-MANIFEST.json (root 4f11fb902087e02a8bc29aae89e1690e6f26c1f9723f3f5dcf26033b34eaad24); raw bytes retained under court/frc3/keyclass-2ec587d7-raw/"
   }
  ],
  "not_run_for_this_candidate": [
-
-  {
-   "measurement": "KEYCLASS timing populations (dudect)",
-   "bound_to": ["6054e5a7", "606b63c3", "1d3aac93"],
-   "population_record": "evidence/frc3/dso/KEYCLASS.md; evidence/frc4/CANDIDATE-1d3aac93.md §8",
-   "populations": ["limb2", "negctl", "len (reported, not the subject)", "calibration cmpcmp (must not fire)", "calibration cmpnaive (must fire)"],
-   "status_for_this_candidate": "NOT_RUN",
-   "gate": "BOUNDARY — re-run KEYCLASS against the stripped DSO 2ec587d7; the ECDSA and fixed-base source changed after the predecessor, so the limb2 result is bound to the earlier artifact."
-  },
   {
    "measurement": "machine-code relational timing",
    "bound_to": ["642d3e74 (stripped DSO, build-id d4d2ffc5)"],
@@ -132,5 +132,5 @@
    "gate": "SEAL — OpenSSH and curl remain not SAFE_COMPATIBLE; no family graduates from this batch."
   }
  ],
- "note": "The build-and-freeze batch establishes artifact identity, split/strip integrity, reproduction and test-seam absence for d6b0c395. The deployment ctgrind populations have since been re-run against these exact bytes and are RUN. Every other safety and cryptographic row remains NOT_RUN for this artifact and must be re-earned, not inherited."
+ "note": "The build-and-freeze batch establishes artifact identity, split/strip integrity, reproduction and test-seam absence for d6b0c395. The deployment ctgrind populations and the KEYCLASS timing populations have since been re-run against these exact bytes and are RUN. Every other safety and cryptographic row remains NOT_RUN for this artifact and must be re-earned, not inherited. KEYCLASS reports no key-class difference detected by the pre-stated rule on the fixed-nonce path; that is not a constant-time proof."
 }

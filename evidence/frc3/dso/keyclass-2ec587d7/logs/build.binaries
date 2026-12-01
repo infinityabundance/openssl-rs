@@ -1,0 +1,11 @@
+== binaries
+-rwxr-xr-x 1 root root 64512 Dec  1 03:56 /work/evidence/frc3/dso/keyclass-2ec587d7/build/keyclass_dudect
+-rwxr-xr-x 1 root root 35544 Dec  1 03:56 /work/evidence/frc3/dso/keyclass-2ec587d7/build/keyclass_paired_v2
+5bca388213aff1c4f732fa87d324e5d069ed74d4e026e498b25ac5097c275276  /work/evidence/frc3/dso/keyclass-2ec587d7/build/keyclass_dudect
+301910350e9bba5ebccb2c36e69ab959fcad5d410579c099a386329d2b20ddf2  /work/evidence/frc3/dso/keyclass-2ec587d7/build/keyclass_paired_v2
+== NEEDED
+ 0x0000000000000001 (NEEDED)             Shared library: [libcrypto.so.3]
+ 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [libcrypto.so.3]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
