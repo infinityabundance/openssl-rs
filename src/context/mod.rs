@@ -334,6 +334,14 @@ unsafe impl CtxDestroy for OsslLibCtx {
                 crate::provider::child::ossl_provider_deinit_child(ptr.cast::<c_void>());
             }
             context_deinit(ptr);
+            // Retire the liveness entry **after** the body has run, not before it: the child
+            // deregistration above resolves slot 18 through `lib_ctx_get_data`, which answers
+            // NULL for a context the registry has already dropped, so unregistering first made
+            // `ossl_provider_deinit_child` return early and skip the parent's
+            // `deregister_child_cb` (authority calls it once, the crate called it zero times).
+            // The authority's context is valid for the whole of its teardown; this keeps the
+            // entry until then and still removes it before `OwnedCtx::drop` releases the block.
+            unregister_live_context(ptr);
         }
     }
 }
@@ -1082,8 +1090,11 @@ fn register_live_context(ctx: *mut OsslLibCtx) {
     live.push(ctx as usize);
 }
 
-/// Drop `ctx` from the registry. Called by the one release path, before the
-/// block is freed, so a concurrent reader sees it as dead rather than dangling.
+/// Drop `ctx` from the registry. Called by the failed-`context_init` path and by
+/// [`OsslLibCtx`]'s `destroy_body`, in the latter **after** the child deregistration
+/// and `context_deinit` have run -- the authority keeps the context valid for its whole
+/// teardown, and `lib_ctx_get_data` needs the entry live through it -- but still before
+/// the block is released, so a concurrent reader sees it as dead rather than dangling.
 fn unregister_live_context(ctx: *mut OsslLibCtx) {
     let mut live = match LIVE_CONTEXTS.lock() {
         Ok(live) => live,
@@ -1344,7 +1355,9 @@ pub unsafe extern "C" fn OSSL_LIB_CTX_free(ctx: *mut c_void) {
         if ctx.is_null() || lib_ctx_is_default(ctx) != 0 {
             return;
         }
-        unregister_live_context(ctx);
+        // `unregister_live_context` is `destroy_body`'s, called there **after** the child
+        // deregistration and `context_deinit`; unregistering here would make
+        // `ossl_provider_deinit_child`'s slot-18 lookup answer NULL and skip the callback.
         // `if (ctx->ischild) ossl_provider_deinit_child(ctx);` -- before the slot objects
         // are released, because the deregistration tells the parent that this child is
         // gone and the parent may reach back through the globals it stored in slot 18. The
@@ -1715,6 +1728,143 @@ mod tests {
         // SAFETY: the global default is live; freeing it is the no-op under test.
         unsafe { OSSL_LIB_CTX_free(gd) };
         assert_eq!(gd, OSSL_LIB_CTX_get0_global_default());
+    }
+
+    // --- child-context teardown: the parent's deregister callback -------------------
+    //
+    // `OSSL_LIB_CTX_free` of a child must run the parent's `deregister_child_cb`
+    // exactly once, as `ossl_provider_deinit_child` does in the authority
+    // (`crypto/provider_core.c`). The deinit resolves slot 18 through
+    // `lib_ctx_get_data`, so a context retired from the liveness registry before
+    // that lookup makes it answer NULL and the callback never fires. This test is
+    // the negative control's partner: with the registry retired before teardown it
+    // fails (0 != 1), with the authority's ordering it passes.
+
+    use core::sync::atomic::AtomicUsize;
+
+    use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+    use crate::provider::child::{
+        ChildFreeFn, ChildGet0DispatchFn, ChildGet0ProviderCtxFn, ChildNameFn, ChildUpRefFn,
+        CoreGetLibCtxFn, CreateChildCbFn, DeregisterChildCbFn, GlobalPropsCbFn, RegisterChildCbFn,
+        RemoveChildCbFn,
+    };
+
+    // The dispatch ids `ossl_provider_init_as_child` reads, from
+    // `include/openssl/core_dispatch.h`; `provider::child`'s copies are private.
+    const FUNC_CORE_GET_LIBCTX: c_int = 4;
+    const FUNC_REGISTER_CHILD_CB: c_int = 105;
+    const FUNC_DEREGISTER_CHILD_CB: c_int = 106;
+    const FUNC_PROVIDER_NAME: c_int = 107;
+    const FUNC_GET0_PROVIDER_CTX: c_int = 108;
+    const FUNC_GET0_DISPATCH: c_int = 109;
+    const FUNC_UP_REF: c_int = 110;
+    const FUNC_FREE: c_int = 111;
+
+    static REGISTER_CALLS: AtomicUsize = AtomicUsize::new(0);
+    static DEREGISTER_CALLS: AtomicUsize = AtomicUsize::new(0);
+
+    unsafe extern "C" fn parent_register_child_cb(
+        _handle: *const c_void,
+        _create: Option<CreateChildCbFn>,
+        _remove: Option<RemoveChildCbFn>,
+        _props: Option<GlobalPropsCbFn>,
+        _cbdata: *mut c_void,
+    ) -> c_int {
+        REGISTER_CALLS.fetch_add(1, Ordering::SeqCst);
+        1
+    }
+
+    unsafe extern "C" fn parent_deregister_child_cb(_handle: *const c_void) {
+        DEREGISTER_CALLS.fetch_add(1, Ordering::SeqCst);
+    }
+
+    // The other seven upcalls the init requires; only stored, never invoked here.
+    unsafe extern "C" fn parent_get_libctx(_handle: *const c_void) -> *mut c_void {
+        ptr::null_mut()
+    }
+    unsafe extern "C" fn child_name(_prov: *const c_void) -> *const c_char {
+        c"child".as_ptr()
+    }
+    unsafe extern "C" fn child_get0_provider_ctx(_prov: *const c_void) -> *mut c_void {
+        ptr::null_mut()
+    }
+    unsafe extern "C" fn child_get0_dispatch(_prov: *const c_void) -> *const OsslDispatch {
+        ptr::null()
+    }
+    unsafe extern "C" fn child_up_ref(_prov: *const c_void, _activate: c_int) -> c_int {
+        1
+    }
+    unsafe extern "C" fn child_free(_prov: *const c_void, _deactivate: c_int) -> c_int {
+        1
+    }
+
+    static CHILD_DISPATCH: [OsslDispatch; 9] = [
+        OsslDispatch {
+            function_id: FUNC_CORE_GET_LIBCTX,
+            function: parent_get_libctx as CoreGetLibCtxFn as *mut c_void,
+        },
+        OsslDispatch {
+            function_id: FUNC_REGISTER_CHILD_CB,
+            function: parent_register_child_cb as RegisterChildCbFn as *mut c_void,
+        },
+        OsslDispatch {
+            function_id: FUNC_DEREGISTER_CHILD_CB,
+            function: parent_deregister_child_cb as DeregisterChildCbFn as *mut c_void,
+        },
+        OsslDispatch {
+            function_id: FUNC_PROVIDER_NAME,
+            function: child_name as ChildNameFn as *mut c_void,
+        },
+        OsslDispatch {
+            function_id: FUNC_GET0_PROVIDER_CTX,
+            function: child_get0_provider_ctx as ChildGet0ProviderCtxFn as *mut c_void,
+        },
+        OsslDispatch {
+            function_id: FUNC_GET0_DISPATCH,
+            function: child_get0_dispatch as ChildGet0DispatchFn as *mut c_void,
+        },
+        OsslDispatch {
+            function_id: FUNC_UP_REF,
+            function: child_up_ref as ChildUpRefFn as *mut c_void,
+        },
+        OsslDispatch {
+            function_id: FUNC_FREE,
+            function: child_free as ChildFreeFn as *mut c_void,
+        },
+        OsslDispatch {
+            function_id: OSSL_DISPATCH_END,
+            function: ptr::null_mut(),
+        },
+    ];
+
+    /// Freeing a child context runs the parent's `deregister_child_cb` exactly once. The
+    /// callback is reached through `lib_ctx_get_data(ctx, 18)` inside
+    /// `ossl_provider_deinit_child`; if the liveness registry entry is retired before that
+    /// lookup (the pre-fix ordering), the slot answers NULL and the count is zero.
+    #[test]
+    fn freeing_a_child_context_runs_the_parent_deregister_cb_once() {
+        REGISTER_CALLS.store(0, Ordering::SeqCst);
+        DEREGISTER_CALLS.store(0, Ordering::SeqCst);
+
+        let handle = 0x1234usize as *const c_void;
+        // SAFETY: `CHILD_DISPATCH` is a terminated table carrying the ids the child
+        // initialiser reads, with every required upcall present; `handle` is an opaque
+        // token the callbacks only store.
+        let child = unsafe { OSSL_LIB_CTX_new_child(handle, CHILD_DISPATCH.as_ptr()) };
+        assert!(!child.is_null(), "child context construction must succeed");
+        assert_eq!(
+            REGISTER_CALLS.load(Ordering::SeqCst),
+            1,
+            "the parent's register_child_cb runs once at init"
+        );
+
+        // SAFETY: `child` was just created, is not the default, and has not been released.
+        unsafe { OSSL_LIB_CTX_free(child) };
+        assert_eq!(
+            DEREGISTER_CALLS.load(Ordering::SeqCst),
+            1,
+            "freeing a child must run the parent's deregister_child_cb exactly once"
+        );
     }
 }
 
