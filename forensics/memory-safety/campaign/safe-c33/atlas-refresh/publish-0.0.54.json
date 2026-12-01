@@ -4,7 +4,7 @@
  "crate": "openssl-rs",
  "version": "0.0.54",
  "registry": "crates-io",
- "status": "PREPARED",
+ "status": "PUBLISHED",
  "source_identity": {
   "commit": "d6b0c395cc348a3d1f9cc9a8cc252d04825d78ac",
   "candidate_commit": "d6b0c395cc348a3d1f9cc9a8cc252d04825d78ac",
@@ -13,8 +13,14 @@
   "note": "PREPARED before upload. The commit names the measured candidate source (FRC-4 canonical artifact 2ec587d7); the 0.0.54 version bump, regenerated FRF manifests, documentation and these receipts are uncommitted working-tree changes at staging HEAD 19c2ebe0. The release block in the embedded README names no commit and no checksum, so the upload cannot falsify it; post-upload facts belong to this receipt. The install-tree and candidate identity is atlas-refresh/build-0.0.54.json."
  },
  "packaging": {
-  "status": "PREPARED",
-  "note": "The crate has not been uploaded. File count, compressed size and sha256 are recorded after the upload by forensics/tools/verify_release_payloads.py."
+  "status": "PUBLISHED",
+  "observed_from_publish_output": {
+   "files": 1156,
+   "uncompressed": "44.3 MiB",
+   "compressed": "9.0 MiB"
+  },
+  "checksum": "NOT_RECORDED — the registry-served sha256 has not been read back; verify_release_payloads.py is NOT_RUN for this identity",
+  "note": "File count and sizes are what cargo reported during upload. They describe the payload that was sent, not a payload fetched back and compared."
  },
  "artefacts": {
   "note": "Install-tree and measured-candidate hashes from atlas-refresh/build-0.0.54.json; the crate ships no binaries."
@@ -28,13 +34,13 @@
   "both consumer closures (not re-measured at 0.0.54)",
   "ASan, TSan, dudect, authority differential, full forensic regeneration",
   "independent review of the release itself",
-  "crates.io upload and download-checksum verification (not run; no upload performed)"
+  "crates.io download-checksum verification (upload performed 2026-12-01; the download-and-compare half is NOT_RUN)"
  ],
  "release_process": {
-  "merge": "Not yet performed.",
-  "tag": "Not yet created.",
-  "upload": "Not yet performed.",
-  "disclosure": "Written PREPARED. Every field that describes a post-upload event says so."
+  "merge": "Not yet performed. main is 75 commits behind staging.",
+  "tag": "Not yet created at the time of writing.",
+  "upload": "PERFORMED 2026-12-01: openssl-rs v0.0.54 uploaded and reported available at registry crates-io.",
+  "disclosure": "This receipt was written PREPARED and is now updated with post-upload facts. Every field that describes a post-upload event says so."
  },
  "non_claims": [
   "This is not a verification event, a graduation, or a compatibility claim.",
