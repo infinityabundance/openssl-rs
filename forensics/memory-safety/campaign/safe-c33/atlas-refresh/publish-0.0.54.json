@@ -19,8 +19,11 @@
    "uncompressed": "44.3 MiB",
    "compressed": "9.0 MiB"
   },
-  "checksum": "NOT_RECORDED — the registry-served sha256 has not been read back; verify_release_payloads.py is NOT_RUN for this identity",
-  "note": "File count and sizes are what cargo reported during upload. They describe the payload that was sent, not a payload fetched back and compared."
+  "checksum": "a59b692cb6fff93e59fe89aeab699fe51a87c913d2ed1104a595eaf22ddece51",
+  "crate_sha256": "a59b692cb6fff93e59fe89aeab699fe51a87c913d2ed1104a595eaf22ddece51",
+  "files": 1156,
+  "compressed_bytes": 9474480,
+  "note": "MEASURED from the registry-served payload on 2026-12-01: https://static.crates.io/crates/openssl-rs/openssl-rs-0.0.54.crate was downloaded, hashed, and its 1156 file members compared with the local package target/package/tmp-crate/openssl-rs-0.0.54.crate. The file list and every per-file sha256 are identical (0 differences), and the .crate sha256 matches both the registry API and the local .crate byte for byte. The upload-time cargo figures (1156 files, 44.3 MiB uncompressed, 9.0 MiB compressed) agree."
  },
  "artefacts": {
   "note": "Install-tree and measured-candidate hashes from atlas-refresh/build-0.0.54.json; the crate ships no binaries."
@@ -33,8 +36,7 @@
  "instruments_not_run_at_this_identity": [
   "both consumer closures (not re-measured at 0.0.54)",
   "ASan, TSan, dudect, authority differential, full forensic regeneration",
-  "independent review of the release itself",
-  "crates.io download-checksum verification (upload performed 2026-12-01; the download-and-compare half is NOT_RUN)"
+  "independent review of the release itself"
  ],
  "release_process": {
   "merge": "Not yet performed. main is 75 commits behind staging.",
@@ -47,5 +49,16 @@
   "The crate ships source and documentation only; no shared object is distributed.",
   "Publishing discharges no obligation and does not advance any mechanism to SAFETY_DISCHARGED.",
   "The checksum and file count, once recorded, describe what the registry served; they are not evidence that the crate contents were audited."
- ]
+ ],
+ "registry_verification": {
+  "checksum": "a59b692cb6fff93e59fe89aeab699fe51a87c913d2ed1104a595eaf22ddece51",
+  "checksum_prefix": "a59b692c",
+  "crate_size": 9474480,
+  "download_sha256_recomputed": "a59b692cb6fff93e59fe89aeab699fe51a87c913d2ed1104a595eaf22ddece51",
+  "download_verification": "RUN at 2026-12-01T06:19:22Z: downloaded https://static.crates.io/crates/openssl-rs/openssl-rs-0.0.54.crate, recomputed sha256 a59b692cb6fff93e\u2026 over 9474480 bytes; matches the registry API checksum and size",
+  "verified_at": "2026-12-01T06:19:22Z",
+  "verified_by": "forensics/tools/verify_release_payloads.py (PFP-87)",
+  "status": "VERIFIED",
+  "note": "The payload was downloaded from static.crates.io/crates/openssl-rs/openssl-rs-0.0.54.crate and re-hashed; the recomputed sha256 matches the registry API checksum and crate_size. Its 1156 file members were also compared member-by-member against the local cargo package: identical file list and per-file sha256, 0 differences. This removes the download-checksum verification from instruments_not_run_at_this_identity."
+ }
 }
