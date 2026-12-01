@@ -2,7 +2,7 @@
   "schema": "openssl-rs/checkpoint/v4",
   "written": "2026-12-01T03:00:00Z",
   "written_because": "thread reached the model context limit; dispatch from it cannot start",
-  "source_commit": "31d04c42",
+  "source_commit": "4ac5d6f60",
   "source_commit_note": "staging; main is 57b1d008 and 70 commits behind, 0 ahead",
   "campaign": "A — current-candidate recovery",
   "campaign_a_progress": {
@@ -13,12 +13,26 @@
     "unit_2d_relational_address": "DONE",
     "unit_3_promotion_adjudication": "NOT_STARTED — blocked by context limit, not by any technical reason"
   },
+  "completed_claims": [
+    "FRC-5 inventory re-derived and candidate-bound to libcrypto 2ec587d7: 99 sites, 0 DISCHARGED, 36 EXCLUDED, 63 BLOCKED; object 26 = 13 direct + 2 register-reaching-def + 11 rip-relative-memory-slot. Object sites bound to the frozen DSO; source sites bound to frozen commit d6b0c395. Evidence: evidence/frc5/CALL-SITES-2ec587d7.json, evidence/frc5/CANDIDATE-2ec587d7-INVENTORY.md.",
+    "OpenSSH-reachable FRC-5 mechanism groups adjudicated at 2ec587d7: P256-MONT-REDUCE (13), P256-WIDE-MUL (2), GENERIC-MONT-MUL (5), GENERIC-MONT-LADDER (4), GENERIC-MODEXP-STAGED (2) are BLOCKED_TECHNICAL on FRC-1/FRC-2/FRC-4 PARTIAL and FRC-6 ABSENT; BN-CTX (0) and ECDSA-SIG-ASN1 (0) are EXCLUDED as empty sets. Discharged remains 0 of 99. Evidence: evidence/frc5/candidate-2ec587d7.json.",
+    "Delta vs the superseded 642d3e74 inventory: 0 sites added, 0 removed, 0 reclassified; two symbol names changed only in their .llvm. module-hash suffix (codegen identity, not a vanished site).",
+    "FRC-6 candidate-bound exported-entry reachability run against the frozen 2ec587d7 DSO with imports from the exact ssh/sshd/ssh-keygen binaries: 187 OpenSSL imports, 187 NO_PATH, 0 LINKED, 0 UNRESOLVED; EXECUTED remains ABSENT. Evidence: evidence/frc6/WITNESSES-2ec587d7.json, evidence/frc6/RECEIPT-2ec587d7.md."
+  ],
   "active_obligation": {
     "id": "CONSUMER-SAFE-COMPATIBLE-OPENSSH-CURL",
     "written": "2026-12-01",
-    "statement": "Advance OpenSSH 10.5p1 and curl 8.22.0 to candidate-bound, adjudicable SAFE_COMPATIBLE gap statements against libcrypto 2ec587d7 / libssl adc238f3. Both remain NOT MET.",
+    "statement": "Advance OpenSSH 10.5p1 and curl 8.22.0 to candidate-bound, adjudicable SAFE_COMPATIBLE gap statements against libcrypto 2ec587d7 / libssl adc238f3. Both remain NOT MET. The FRC-5 inventory is now candidate-bound to 2ec587d7; the OpenSSH-reachable groups are adjudicated but not discharged.",
     "verdicts": { "openssh": "NOT_MET", "curl": "NOT_MET" },
     "witness_root": "evidence/safe-compatible/",
+    "frc5": {
+      "inventory": "evidence/frc5/CALL-SITES-2ec587d7.json",
+      "adjudication": "evidence/frc5/candidate-2ec587d7.json",
+      "prose": "evidence/frc5/CANDIDATE-2ec587d7-INVENTORY.md",
+      "counts": "0 DISCHARGED / 36 EXCLUDED / 63 BLOCKED of 99",
+      "openssh_reachable_groups": "5 BLOCKED_TECHNICAL, 2 EXCLUDED (empty set), 0 DISCHARGED",
+      "frc6": "evidence/frc6/WITNESSES-2ec587d7.json (187 NO_PATH; EXECUTED ABSENT)"
+    },
     "candidate_bound": true,
     "hidden_obligations": 0,
     "new_evidence_identity_obligation": "curl: libssl adc238f3 embeds the crypto/X509 copy; the handshake and chain-verification primitives do not execute the 2ec587d7 DSO"
@@ -27,8 +41,8 @@
     { "subject": "libcrypto 2ec587d7 DSO", "consumer": "openssh", "applicable": true, "note": "the executed crypto provider; RUNPATH /work/artifacts/install-2ec587d7-adc238f3/lib" },
     { "subject": "libcrypto 2ec587d7 DSO", "consumer": "curl", "applicable": "partial", "note": "executed for X509/BIO/ERR/CA-load/utilities; handshake and chain verification run libssl's embedded copy, not this DSO" },
     { "subject": "libssl adc238f3", "consumer": "curl", "applicable": true, "note": "frozen pair member; its embedded crypto copy executes the handshake/verification primitives" },
-    { "subject": "FRC-5 99-site inventory", "consumer": "openssh", "applicable": true, "note": "P-256/DH/modexp kernel paths executed; 0/99 discharged" },
-    { "subject": "FRC-5 99-site inventory", "consumer": "curl", "applicable": false, "note": "inventory is bound to a libcrypto DSO; it does not describe libssl's embedded copy" },
+    { "subject": "FRC-5 99-site inventory (2ec587d7-bound)", "consumer": "openssh", "applicable": true, "note": "P-256/DH/modexp kernel paths executed; 5 reachable groups BLOCKED_TECHNICAL, 2 EXCLUDED (empty set); 0/99 discharged" },
+    { "subject": "FRC-5 99-site inventory (2ec587d7-bound)", "consumer": "curl", "applicable": false, "note": "the inventory is a libcrypto DSO; it does not describe libssl's embedded copy" },
     { "subject": "nonce-inverse caller-kinv residual", "consumer": "both", "applicable": false, "note": "neither imports ECDSA_do_sign*/ECDSA_sign*; witness-backed exclusion" },
     { "subject": "BN_CTX poison model", "consumer": "openssh", "applicable": true, "note": "BN_CTX executed in-process; poison transition NOT_RUN (no allocation-failure injection)" },
     { "subject": "BN_CTX poison model", "consumer": "curl", "applicable": false, "note": "curl imports no BN_CTX_*" },
@@ -76,7 +90,7 @@
     "promotion adjudication: NOT_STARTED. Five decisions must be separated — FRC evidence artifact, tracked installation libraries, protected-branch integration, release publication, SAFE_COMPATIBLE graduation.",
     "nonce-inverse residual: PROHIBITED_OPEN, cannot be moved by experiment; needs Design A, a fixed-width API, or a refused caller obligation.",
     "L2d/L3 at production width; L6c Fermat needs a primality proof.",
-    "FRC-5: 0 of 99 discharged; object-side census complete for two artifacts, 37 source-side sites unaudited, FRC-6 reachability ABSENT.",
+    "FRC-5: candidate-bound at 2ec587d7 (99 sites) but 0 of 99 discharged; 5 OpenSSH-reachable groups BLOCKED_TECHNICAL on FRC-1/FRC-2/FRC-4 PARTIAL; FRC-6 candidate-bound direct-call run is 187 NO_PATH with EXECUTED ABSENT; 37 source-side production sites remain BLOCKED.",
     "FRC-10 semantic links L2/L5/L6/L11.",
     "silicon cache behaviour; native placement; load attribution G5.",
     "non-P-256 variable-length BIGNUM arithmetic; external-host reproduction; consumer graduation.",
@@ -135,23 +149,24 @@
     "memory_cap": "no heavy command expected"
   },
   "next_task": {
-    "title": "Resolve the consumer SAFE_COMPATIBLE blockers (OpenSSH first)",
-    "note": "Both consumers are candidate-bound L7-functional against libcrypto 2ec587d7 / libssl adc238f3 but NOT SAFE_COMPATIBLE. OpenSSH is the tractable first target: its crypto executes the frozen libcrypto DSO directly. curl has an additional whole-archive identity gap.",
+    "title": "Discharge the OpenSSH-reachable FRC-5 groups or bind FRC-6 EXECUTED reachability",
+    "note": "The 2ec587d7 inventory and its OpenSSH-reachable adjudication exist. The five arithmetic groups are BLOCKED_TECHNICAL solely on FRC-1/FRC-2/FRC-4 PARTIAL plus FRC-6 ABSENT; no further call-site enumeration will move them. FRC-6 (per-kernel EXECUTED) is the narrowest remaining reachability gap.",
     "inputs": [
-      "evidence/safe-compatible/GAP-SUMMARY.md",
-      "evidence/safe-compatible/GAP-openssh.md",
-      "evidence/safe-compatible/GAP-curl.md",
-      "evidence/safe-compatible/openssh/dynamic-reachability.md",
-      "evidence/frc5/RECEIPT.md",
-      "evidence/frc/FRC5-RESOLVER.md"
+      "evidence/frc5/CANDIDATE-2ec587d7-INVENTORY.md",
+      "evidence/frc5/candidate-2ec587d7.json",
+      "evidence/frc5/CALL-SITES-2ec587d7.json",
+      "evidence/frc1/RECEIPT.md",
+      "evidence/frc2/RECEIPT.md",
+      "evidence/frc4/RECEIPT.md",
+      "evidence/safe-compatible/openssh/dynamic-reachability.md"
     ],
     "acceptance_criteria": [
-      "frc_consumer.py is run against the 2ec587d7 DSO and the exact ssh/sshd/ssh-keygen binaries, yielding per-import CALL/NOPATH witnesses",
-      "the FRC-5 kernel sites reachable from EVP_DigestSign / ECDH_compute_key / DH_compute_key are enumerated with per-call-site witnesses and each is DISCHARGED or EXCLUDED",
+      "frc_consumer.py (or a proven indirect-resolution/executed-trace method) is run against the 2ec587d7 DSO and the exact ssh/sshd/ssh-keygen binaries, yielding per-import and per-kernel witnesses at EXECUTED (not merely LINKED)",
+      "FRC-1 / FRC-2 / FRC-4 are advanced from PARTIAL for the five kernels, so the reachable sites can move from BLOCKED_TECHNICAL to DISCHARGED",
       "the OpenSSH regress-unit suite and an authority-linked differential are run at this identity, or explicitly recorded NOT_RUN with a gate"
     ],
     "read_only": false,
-    "context_budget": "one dispatch; read the GAP docs plus frc_consumer output; do not dump call-site JSON",
+    "context_budget": "one dispatch; read the FRC-5 adjudication plus the FRC-1/2/4 receipts; do not dump call-site JSON",
     "memory_cap": "cap = min(4g, available-8g), floor 2g; heavy commands in the court only"
   },
   "then": [
