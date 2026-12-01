@@ -2417,3 +2417,103 @@ permitted rows — the defect this amendment removes.
 - Negative-`d` `neg` arm: `UNDETERMINED`.
 - No graduation: no `SAFETY_DISCHARGED`, no `SAFE_COMPATIBLE`, no constant-time
   claim.
+
+---
+
+## 22. Line-resolved ctgrind re-run resolves residuals 6c and 6d (2026-11-30)
+
+This section is appended; §§1–21 are unchanged. It resolves the two contexts
+`RESIDUALS-FINAL.md` §1 carried as `BLOCKED` because the debug=0 runs had no
+line tables. Raw evidence: `evidence/frc3/ctgrind-lineinfo/` (`RECEIPT.md` plus
+`sign|control|ex.{xml,out}`).
+
+### 22.1 Identity and memory
+
+| | value |
+|---|---|
+| source | `staging = 0570541e4690d96f389e243c24cb5c81faff054b` |
+| test binary | `target/debug/deps/openssl_rs-eda3e65b464cce3f` |
+| sha256 / size | `64760f7e0759043043befc0cc43cd503181842bce9d83488456ec7c1e2b5cd0b` / 86 128 136 B |
+| profile | test, opt-level 0, `CARGO_PROFILE_TEST_DEBUG=1`, `CARGO_INCREMENTAL=0`, `CARGO_BUILD_JOBS=2` |
+| valgrind | 3.19.0, `--error-limit=no --track-origins=yes --num-callers=40 --xml=yes` |
+| court | `openssl-rs-court-tools:1`, cgroup cap 4g, `memory.peak = 3 558 105 088 B`, `oom 0`, `oom_kill 0` |
+
+`free -g` before the build: available 30 GiB; §24.4 cap `min(4g, 30−8)=4g`,
+floor met; §6.1 floor `4+24=28 ≤ 30` met. One heavy command at a time; the two
+other courts were idle. The tools image's registry was empty, so the build ran
+without `--offline` to fetch the `cfg(loom)` index entry; no source changed.
+
+### 22.2 Resolution — 6c (`f582f9f7f2f5ba68`)
+
+The line-resolved run reports the two `ecdsa_sign_setup` decisions separately:
+
+- `src/ec/ecdsa_ossl.rs:617` — `if k_scalar.is_zero_mask() != 0 { continue; }`,
+  the typed `k == 0` redraw.
+- `src/ec/ecdsa_ossl.rs:633` — `if r_typed.is_zero_mask() != 0 || forced_zero {
+  continue; }`, the typed `r == 0` redraw.
+
+Both branch on the final all-ones mask (`is_zero_mask` = `ct_is_zero`). The
+historical `f582…` was a **generic-arm** branch. The `k == 0` callee is
+separately `dbe87599…`, so `f582…` is the **`r == 0`** rejection. The line
+tables cannot byte-relabel the old id: the generic arm is not reached by this
+harness and the original debug=0 binary `96ed8327…` is gone; `addr2line` on that
+binary or a `set_typed_disabled(true)` run (a source edit) would settle it.
+
+**Adjudication: permitted.** `r == 0` is §3.2 (≤4/n ≈ 2⁻²⁵⁴); `k == 0` is §3.1
+(≤1/n ≈ 2⁻²⁵⁶). Both are below 2⁻¹²⁸, and the branch is on the final mask, the
+form §3.1/§3.2 admit. The attribution is recorded as `r == 0` with the
+byte-level caveat.
+
+### 22.3 Resolution — 6d (`764be2ff2f22f427`)
+
+- Site: `src/bn/limbs.rs:382`, `match a[i].cmp(&b[i])` in `limbs::cmp` (old
+  offset `+0x386`; disassembly at that offset is `shl $0x3; add base; call
+  u64::cmp`).
+- Operand: **secret**. Origin stack `valgrind_make_mem_undefined` ←
+  `taint_magnitude` ← `ctgrind_ecdsa_sign_taints_nonce_and_key`;
+  `taint_magnitude` marks only the private key's limb values, not a length word
+  and not public data.
+- Caller chain: unrecoverable. The frame above `cmp` is `fn=None, obj=None,
+  ip=0x50589C7` (twin `ip=0x3`) — a garbage return address consumed by the
+  unwinder, so no line table can symbolise it. The only `cmp` callers in the
+  same population are `divide_fallible` (via `BN_nnmod`) and `BN_ucmp`, both on
+  a secret-derived operand against the public order.
+
+**Adjudication: prohibited, with the repair.** `limbs::cmp` trims and
+early-returns on limb values, so on a secret it is a control-flow /
+representation-length observation with no §3 exception. The repair is the typed
+fixed-width nonce pipeline (§§17–18), which removes the generic comparison on
+the measured route; the current run reports zero `limbs::cmp` contexts in
+sign/control/ex. **Retained scope:** the generic `ECDSA_sign_setup` arm
+(`typed_setup == NULL`, non-admitted keys/curves) still reaches
+`divide_fallible`/`BN_ucmp` → `cmp` on the secret-derived `x`; not exercised
+here, same scope as 7.2.
+
+### 22.4 Control and population
+
+| run | errors | `UninitCondition` | `UninitValue` |
+|---|---:|---:|---:|
+| sign | 33 | 5 | 0 |
+| control | 34 | 6 | 0 |
+| ex | 28 | 1 | 0 |
+
+The control adds exactly one context / one error, at `ecdsa_ossl.rs:4954` in
+the test's deliberate branch; there are no sign-only contexts. The negative
+control **fires**. The population is **identical** to the recent debug=0
+`ctgrind-post` run at the same post-fix candidate; the only profile effect is
+the line tables (1674 `<line>` entries vs 67). The much larger `t12` population
+(where `f582…`/`764b…` were first seen) is a candidate/source difference already
+visible in `ctgrind-post`, **not** a before/after of this rebuild; no fix is
+claimed from it.
+
+### 22.5 Obligations retained
+
+- The exact caller function of the historical `764b…` context (operand class is
+  established by the taint origin; the caller is not).
+- A byte-level relabel of the historical `f582…` id.
+- The generic-arm `cmp`/secret-division residual on the public
+  `ECDSA_sign_setup` ABI (7.2 scope; `NOT_RUN`).
+- Release-DSO / SEAL binding (7.8; `NOT_RUN`). This is debug-binary evidence,
+  not a timing result and not a constant-time proof.
+- No graduation: no `SAFETY_DISCHARGED`, no `SAFE_COMPATIBLE`, no constant-time
+  claim.

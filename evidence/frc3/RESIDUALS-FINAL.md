@@ -60,8 +60,8 @@ decisions:
 | 5 | non-P-256 variable-length BIGNUM arithmetic | **BLOCKED — scope** | Every guarantee here is P-256-typed; the generic path is unchanged for every other curve. Not fixed. |
 | 6a | MECH-05 typed `k==0` / `r==0` / `s==0` | **ACCEPTED — permitted exception** | Branch on the final all-ones mask; §3.1/§3.2/§3.3. |
 | 6b | MECH-05 generic `ossl_bn_is_word_fixed_top(k, 0)` | **ACCEPTED — permitted exception** | `is_empty` is constant-false for a pre-grown nonce; the limb walk is fixed-bound; the final branch is the `k==0` exception. |
-| 6c | MECH-05 `f582…` unattributed `sign_setup` branch | **BLOCKED** | Line information was lost; both candidate readings are permitted, but the attribution is unknown. |
-| 6d | MECH-10 `764b…` unattributed `limbs::cmp` `UninitValue` | **BLOCKED** | The caller chain was lost; a line-resolved re-run is required. |
+| 6c | MECH-05 `f582…` `sign_setup` branch (line-resolved) | **RESOLVED — permitted** | Line tables separate `k==0` (`ecdsa_ossl.rs:617`) and `r==0` (`:633`); `f582…` is the `r==0` arm; both §3.1/§3.2 in final-mask form. Byte-level relabel of the old id is not provable (binary gone). |
+| 6d | MECH-10 `764b…` `limbs::cmp` `UninitValue` (line-resolved) | **RESOLVED — prohibited; repair on measured path, generic arm retained** | Site `limbs.rs:382` (`a[i].cmp(&b[i])`); operand secret (`taint_magnitude(priv_key)`); typed path removes it (0 `cmp` contexts); caller function unrecoverable (garbage return address); generic `ECDSA_sign_setup` arm still reaches it (7.2 scope). |
 | 7.1 | MECH-01 typed `r`/`s` pre-publication length | **FIXED** | Fixed-width publication; ctgrind `normalise_branchless` frames 9→0 (sign) and 5→0 (`ex`). |
 | 7.2 | MECH-01 generic `r`/`s` pre-publication length | **BLOCKED — scope** | Non-admitted / non-P-256 path still reduces through the normalising `store`. |
 | 7.3 | MECH-06 nonce-KDF `bit_len(d)` on the generic path | **BLOCKED — scope** | Typed P-256 KDF passes raw four limbs; the generic KDF is unchanged for other curves / non-admitted `d`. |
@@ -391,29 +391,48 @@ future caller passing a non-pre-grown `BIGNUM` would break the constant-false
 claim. This is a correction to the classification's §4 reading for the ECDSA
 path (see §11).
 
-### 7.3 MECH-05 — `f582…`, the unattributed `sign_setup` branch (BLOCKED)
+### 7.3 MECH-05 — `f582…`, the `sign_setup` branch (RESOLVED — permitted)
 
-`f582f9f7f2f5ba68` is a `sign_setup` top-frame branch (function offset `0x4c7`)
-whose XML carries no line information; it cannot be distinguished as the inlined
-`r == 0` test (permitted) or the `k == 0` test (permitted exception)
-(`CLASSIFICATION.md` §4, MECH-05). Both candidate readings are decisions above,
-but **unknown is never permitted** (model §8): the attribution itself is the
-open item, not the disposition. Constraint: the debug XML lost the line/inline
-information. Removal: a line-resolved re-run (full DWARF / `addr2line` on the
-same binary) or a per-context value trace. Until then `BLOCKED`.
+Resolved 2026-11-30 by a line-resolved rebuild (`CARGO_PROFILE_TEST_DEBUG=1`,
+binary `64760f7e…`; `evidence/frc3/ctgrind-lineinfo/`). The two `sign_setup`
+decisions that were previously indistinguishable are reported separately:
+`src/ec/ecdsa_ossl.rs:617` (`if k_scalar.is_zero_mask() != 0`, the typed
+`k == 0` redraw) and `:633` (`if r_typed.is_zero_mask() != 0 || forced_zero`,
+the typed `r == 0` redraw), both branching on the final all-ones mask
+(`P256Scalar::is_zero_mask` = `ct_is_zero`). The historical single id `f582…`
+was a **generic-arm** branch; the `k == 0` callee is separately `dbe87599…`
+(`ossl_bn_is_word_fixed_top(k, 0)`), so `f582…` is the **`r == 0`** rejection.
+Both readings are permitted: §3.2 (`r == 0`, ≤4/n ≈ 2⁻²⁵⁴) and §3.1 (`k == 0`,
+≤1/n ≈ 2⁻²⁵⁶). The old id cannot be relabelled byte-for-byte: the original
+debug=0 binary `96ed8327…` is absent and the generic arm is not reached by this
+harness. What would settle it directly: `addr2line -e <96ed8327…> 0x1AC2557`
+(after the PIE bias), or a `set_typed_disabled(true)` ctgrind run (a source
+edit, not made). Either way the disposition is **permitted**.
 
-### 7.4 MECH-10 — `764be2ff…`, `limbs::cmp` `UninitValue` (BLOCKED)
+### 7.4 MECH-10 — `764be2ff…`, `limbs::cmp` `UninitValue` (RESOLVED — prohibited, repair applied)
 
-`764be2ff2f22f427` (weight 2, `UninitValue`) is a `limbs::cmp` frame directly
-below an **empty `<fn>` frame** and libtest (`CLASSIFICATION.md` §4, MECH-10).
-The caller chain was lost, so neither the operation nor its provenance can be
-established from the XML. It is **not** one of the candidate's 36 adjudicated
-contexts (the `1d3aac93` adjudication has 0 `UNDETERMINED`), and the T12
-population is a debug test binary; it may be a test-harness compare, the
-verification compare on public data, or a production compare. Constraint:
-missing caller-chain attribution in the instrument output. Removal: a re-run
-with a full backtrace / line-resolved attribution (or a taint-granularity trace)
-on the same binary, then classify by §1. Until then `BLOCKED`, not permitted.
+Resolved 2026-11-30 by the same line-resolved rebuild. The context is
+`src/bn/limbs.rs:382`, `match a[i].cmp(&b[i])` in `limbs::cmp` (old function
+offset `+0x386`; the disassembly there is `shl $0x3; add base; call u64::cmp`).
+The `--track-origins` stack is `valgrind_make_mem_undefined` ← `taint_magnitude`
+← `ctgrind_ecdsa_sign_taints_nonce_and_key`; `taint_magnitude` marks only
+`(*b).d.as_ptr()..d.len()*8` (the private key's limb values), so the operand is
+**secret** — not a length and not public. The caller chain is unrecoverable:
+the frame above `cmp` is `fn=None, obj=None, ip=0x50589C7` (dedup twin `ip=0x3`),
+a garbage return address from an uninitialised unwind, not a symbolisable
+frame. In the same population the only `cmp` callers are `divide_fallible`
+(via `BN_nnmod`) and `BN_ucmp`, both on a secret-derived operand against the
+public order.
+
+`limbs::cmp` trims trailing zero limbs (a branch on a limb) and compares
+lengths/limbs with early returns, so for a secret it is a control-flow /
+representation-length observation with no §3 exception — **prohibited**. The
+repair is the typed fixed-width nonce pipeline (§§17–18), which removes the
+generic comparison on the measured route; the current run reports zero
+`limbs::cmp` contexts in sign/control/ex. **Retained scope:** the generic arm
+(public `ECDSA_sign_setup` with `typed_setup == NULL`, non-admitted keys/curves)
+still reaches `divide_fallible`/`BN_ucmp` → `cmp` on the secret-derived `x`;
+that arm is not exercised here and is the same scope limitation as 7.2.
 
 ---
 
