@@ -1,0 +1,93 @@
+Callback inventory re-derivation attempt — 2026-12-02
+=====================================================
+Branch: integrate/pq-repairs
+HEAD:   7f647868d7289056284f200cf4c781a3efbdaab7
+Gate input closure: evidence/closure-ssh-b86.json
+Closure inventory_path: court/freeze-b86/census-b86.json
+Closure inventory_source_head: 53141c4bf63c2558b4f56350931ca99bd8d22861
+
+SUPPORTED REGENERATION PATH (no invented mechanism)
+---------------------------------------------------
+The gate itself has no --record/--update/--rebase mode. Its only writes are the
+derived manifest/report/enrolment under --out-dir (see --help). The "inventory"
+it consumes is the closure passed via --closure; the base commit is that
+closure's source_identity.inventory_source_head.
+
+The repository records its own recipe in
+court/freeze-b86/census-b86.json "commands" and in the closure's "tool":
+
+  1) produce a HEAD clippy JSONL (census --compiler-json is required):
+     cargo clippy --lib --tests --message-format=json -- \
+       --cap-lints warn \
+       -W clippy::undocumented_unsafe_blocks \
+       -W clippy::missing_safety_doc
+
+  2) re-census at HEAD:
+     python3 forensics/memory-safety/campaign/safe-c33/atlas-refresh/v1_census.py \
+       --root . \
+       --compiler-json <HEAD clippy jsonl> \
+       --delta-vs court/freeze-b86/census-b86.json \
+       --out court/freeze-b<next>/census-b<next>.json
+
+  3) re-run the consumer closure against the new census:
+     python3 forensics/tools/consumer_closure.py \
+       --family openssh \
+       --artifact court/tmp/openssh-closure/client-b86/openssh-9.9p1/ssh \
+       --install artifacts/phase2/install \
+       --inventory court/freeze-b<next>/census-b<next>.json \
+       --output evidence/closure-ssh-b<next>.json --summary
+
+  4) name the new pair in
+     forensics/memory-safety/campaign/safe-c33/CAMPAIGN-STATUS.json
+     current_applied_state.closure_receipts[0] (orchestrator step, not this
+     subagent), then re-run the gate.
+
+This is the same path that produced the current b86 pair (commit 48e95452c,
+"evidence: closure pair measured at the shipped source").
+
+PREREQUISITE CHECKS (all failed)
+--------------------------------
+A. HEAD clippy JSONL
+   $ find . -name 'clippy-*.jsonl' -not -path './.git/*'
+   -> (none)
+   v1_census.py --help requires --compiler-json; main() calls
+   ap.error("--compiler-json is required unless --self-test is used").
+
+B. Exact OpenSSH 9.9p1 ssh artifact
+   Closure artifact_identity.path:
+     court/tmp/openssh-closure/client-b86/openssh-9.9p1/ssh
+   Closure artifact_identity.sha256:
+     c7fe11e19137dc1f17670c72867c54477fa36ac538e44524840305d94f165032
+   $ test -f court/tmp/openssh-closure/client-b86/openssh-9.9p1/ssh
+   -> absent on the host and at /work in the court container.
+   $ docker exec openssl-rs-court find /court -maxdepth 4 -iname '*9.9p1*'
+   -> (none)
+   Only OpenSSH 10.5p1 builds exist under /court (e.g.
+   /court/openssh/openssh-10.5p1/ssh, sha256 ab8a6b41...), which is a different
+   downstream artefact and cannot stand in for the recorded 9.9p1 identity.
+
+C. consumer_closure.py hard requirement
+   main(): if not args.family or not args.artifact: ap.error(...)
+   --family and --artifact are required unless --self-test is used.
+   No mode exists to re-derive the obligation inventory while preserving the
+   b86 graph and skipping the binary analysis.
+
+D. Documented status
+   docs/HANDOFF-MERGE-BLOCKERS.md: "phase 12 re-admission | needs a HEAD
+   clippy-*.jsonl and the OpenSSH 9.9p1 ssh artifact".
+   docs/PROMOTION-2026-12-01.md: "Re-admission needs a HEAD clippy-*.jsonl and
+   the OpenSSH 9.9p1 ssh artifact, neither present in the build environment."
+
+DECISION
+--------
+STOP. The only supported re-derivation path is blocked by the absent HEAD
+clippy JSONL and the absent exact OpenSSH 9.9p1 ssh artifact. Making the gate
+pass in this environment would require either:
+  * hand-editing closure source_identity.inventory_source_head (forbidden:
+    that is silencing the check, not re-deriving the inventory), or
+  * passing --allow-source-drift (forbidden: deletes the identity requirement),
+  * or inventing a new inventory mechanism (forbidden by the brief).
+None was done. No src/ file was modified. No commit or push was made.
+No cargo build was run: the gate's symbol enumeration is syntactic, and a
+census alone cannot satisfy the gate (the closure is the input), so a build
+would not unblock the step that is actually missing.
