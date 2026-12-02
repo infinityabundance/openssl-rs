@@ -21,15 +21,18 @@ Stages
 10. reference-primitive-constants   -- unittest forensics.reference.test_primitive_constants.
 11. reference-ec-constants          -- unittest forensics.reference.test_ec_constants.
 12. reference-keccak-shake          -- unittest forensics.reference.test_keccak_ref.
-13. build-window-precondition       -- live /proc/meminfo vs the AGENTS.md 24.4 floor;
+13. reference-mlkem-kem             -- unittest forensics.reference.test_mlkem_kem_ref
+                                       (end-to-end FIPS 203 KeyGen/Encaps/Decaps incl.
+                                       implicit rejection; sizes/determinism/ACVP KAT).
+14. build-window-precondition       -- live /proc/meminfo vs the AGENTS.md 24.4 floor;
                                        BLOCKED (never PASS) when no heavy command is
                                        admissible (available-8g >= 2g AND swap free > 0).
-14. pending-build-tasks             -- enumerates the build-gated backlog from
+15. pending-build-tasks             -- enumerates the build-gated backlog from
                                        docs/CHECKPOINT.json + docs/CAMPAIGN-C/DESIGN-TASKS.json.
-15. candidate-build-identity        -- NOT_RUN (no admissible build under AGENTS.md 24.4).
-16. standard-test-vectors           -- NOT_RUN (requires a built candidate).
-17. downstream-execution            -- NOT_RUN (requires a built candidate + runtime).
-18. final-adjudication              -- summary; counts PASS / FAIL / NOT_RUN / BLOCKED
+16. candidate-build-identity        -- NOT_RUN (no admissible build under AGENTS.md 24.4).
+17. standard-test-vectors           -- NOT_RUN (requires a built candidate).
+18. downstream-execution            -- NOT_RUN (requires a built candidate + runtime).
+19. final-adjudication              -- summary; counts PASS / FAIL / NOT_RUN / BLOCKED
                                        separately; exit 0 only if no RUN stage failed.
 
 A fourth stage status, BLOCKED, is used by build-window-precondition when the
@@ -103,6 +106,7 @@ REFERENCE_TESTS = {
     "reference-primitive-constants": "forensics.reference.test_primitive_constants",
     "reference-ec-constants": "forensics.reference.test_ec_constants",
     "reference-keccak-shake": "forensics.reference.test_keccak_ref",
+    "reference-mlkem-kem": "forensics.reference.test_mlkem_kem_ref",
 }
 
 BUILD_REASON = ("AGENTS.md 24.4 memory floor: available cannot meet "
@@ -395,6 +399,7 @@ STAGES = [
     ("reference-primitive-constants", "reference-primitive-constants"),
     ("reference-ec-constants", "reference-ec-constants"),
     ("reference-keccak-shake", "reference-keccak-shake"),
+    ("reference-mlkem-kem", "reference-mlkem-kem"),
     ("build-window-precondition", "build-window-precondition"),
     ("pending-build-tasks", "pending-build-tasks"),
     ("candidate-build-identity", "candidate-build-identity"),
