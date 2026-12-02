@@ -45,8 +45,11 @@ use super::key::{
     ossl_ml_kem_parse_private_key, ossl_ml_kem_parse_public_key, ossl_ml_kem_set_seed,
 };
 use super::{
-    MlKemVinfo, EVP_PKEY_ML_KEM_1024, EVP_PKEY_ML_KEM_512, EVP_PKEY_ML_KEM_768,
+    MlKemKey, MlKemVinfo, EVP_PKEY_ML_KEM_1024, EVP_PKEY_ML_KEM_512, EVP_PKEY_ML_KEM_768,
     ML_KEM_RANDOM_BYTES, ML_KEM_SEED_BYTES, ML_KEM_SHARED_SECRET_BYTES,
+};
+use crate::digest::sha3::{
+    ossl_sha3_init, ossl_sha3_squeeze, ossl_sha3_update, KeccakCtx, KECCAK_BUF_LEN, XOF_STATE_INIT,
 };
 
 /// The authority's nine vector files, three per variant.
@@ -676,6 +679,295 @@ fn the_decap_returns_the_encapsulated_secret_or_the_implicit_rejection_secret() 
 
             ossl_ml_kem_key_free(key);
             OSSL_LIB_CTX_free(libctx);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// MLKEM_IMPLICIT_REJECTION_CT — the functional half of FIPS 203 Algorithm 18's rejection branch.
+//
+// The independent reference model (`docs/CAMPAIGN-B/REFERENCE-MODEL-MLKEM-KEM.md`) fixes the
+// branch as `J(z, c) = SHAKE256(z || c, 32)`, where `dk = dk_pke || ek || H(ek) || z` and `z` is
+// the final 32 bytes of the decapsulation key. These tests pin that exact construction on the
+// converted implementation. They do **not** establish constant-time behaviour; that claim is
+// NOT_RUN here and belongs to the constant-time evidence axis.
+// ---------------------------------------------------------------------------------------------
+
+/// A generated key and one valid encapsulation for a parameter set, released on drop.
+struct KemFixture {
+    key: *mut MlKemKey,
+    libctx: *mut core::ffi::c_void,
+    ctext: Vec<u8>,
+    encapped: Vec<u8>,
+    /// `z`, taken from the final `ML_KEM_RANDOM_BYTES` of the encoded decapsulation key.
+    z: Vec<u8>,
+}
+
+impl Drop for KemFixture {
+    fn drop(&mut self) {
+        // SAFETY: `key` and `libctx` were created by `kem_fixture` for this value and are released
+        // exactly once here; both frees accept the live pointers it returned.
+        unsafe {
+            ossl_ml_kem_key_free(self.key);
+            OSSL_LIB_CTX_free(self.libctx);
+        }
+    }
+}
+
+/// Generate a key from a fixed seed and encapsulate with fixed entropy, returning the material the
+/// rejection tests need. The setup mirrors the existing decap test so both agree on the vectors.
+fn kem_fixture(name: &str) -> KemFixture {
+    let evp_type = evp_type_of(name).expect("a known variant");
+    let vinfo = vinfo_of(evp_type);
+    let libctx = fresh_libctx();
+    // SAFETY: every pointer is this test's own and the lengths come from the vinfo.
+    unsafe {
+        let key = ossl_ml_kem_key_new(libctx, ptr::null(), evp_type);
+        assert!(!key.is_null(), "{name}: key creation");
+
+        let mut seed = [0u8; ML_KEM_SEED_BYTES];
+        for (i, b) in seed.iter_mut().enumerate() {
+            *b = (i as u8).wrapping_mul(17).wrapping_add(3);
+        }
+        assert_eq!(
+            ossl_ml_kem_set_seed(seed.as_ptr(), seed.len(), key),
+            key,
+            "{name}: set_seed"
+        );
+        let mut pubenc = vec![0u8; vinfo.pubkey_bytes];
+        assert_eq!(
+            ossl_ml_kem_genkey(pubenc.as_mut_ptr(), pubenc.len(), key),
+            1,
+            "{name}: genkey"
+        );
+
+        let mut entropy = [0u8; ML_KEM_RANDOM_BYTES];
+        for (i, b) in entropy.iter_mut().enumerate() {
+            *b = (i as u8).wrapping_mul(29).wrapping_add(7);
+        }
+        let mut ctext = vec![0u8; vinfo.ctext_bytes];
+        let mut encapped = vec![0u8; ML_KEM_SHARED_SECRET_BYTES];
+        assert_eq!(
+            ossl_ml_kem_encap_seed(
+                ctext.as_mut_ptr(),
+                ctext.len(),
+                encapped.as_mut_ptr(),
+                encapped.len(),
+                entropy.as_ptr(),
+                entropy.len(),
+                key,
+            ),
+            1,
+            "{name}: encap_seed"
+        );
+
+        let mut dk = vec![0u8; vinfo.prvkey_bytes];
+        assert_eq!(
+            ossl_ml_kem_encode_private_key(dk.as_mut_ptr(), dk.len(), key),
+            1,
+            "{name}: encode_private_key"
+        );
+        // FIPS 203: `dk = dk_pke || ek || H(ek) || z`, so `z` is the trailing 32 bytes.
+        let z = dk[dk.len() - ML_KEM_RANDOM_BYTES..].to_vec();
+
+        KemFixture {
+            key,
+            libctx,
+            ctext,
+            encapped,
+            z,
+        }
+    }
+}
+
+/// SHAKE256(input, 32), computed through the crate's own Keccak sponge rather than the EVP `kdf`
+/// path the implementation uses, so the assertion is not a restatement of `kdf`.
+fn shake256_32(input: &[u8]) -> [u8; ML_KEM_SHARED_SECRET_BYTES] {
+    // SHAKE256: capacity 512 bits => bit length 256, rate `(1600 - 512) / 8 = 136`, pad `0x1f`.
+    const SHAKE_PAD: u8 = 0x1f;
+    const SHAKE256_BITLEN: usize = 256;
+
+    let mut ctx = KeccakCtx {
+        a: [0u64; 25],
+        buf: [0u8; KECCAK_BUF_LEN],
+        block_size: 0,
+        md_size: 0,
+        bufsz: 0,
+        pad: 0,
+        xof_state: XOF_STATE_INIT,
+    };
+    let mut out = [0u8; ML_KEM_SHARED_SECRET_BYTES];
+    // SAFETY: `ctx` is a live, fully initialised `KeccakCtx` this function owns; `input` is
+    // readable for its length; `out` is writable for `out.len()` bytes. The three calls use the
+    // established SHAKE256 parameters on a fresh context and consume it in order.
+    unsafe {
+        assert_eq!(
+            ossl_sha3_init(&mut ctx, SHAKE_PAD, SHAKE256_BITLEN),
+            1,
+            "SHAKE256 init"
+        );
+        assert_eq!(
+            ossl_sha3_update(&mut ctx, input.as_ptr(), input.len()),
+            1,
+            "SHAKE256 update"
+        );
+        assert_eq!(
+            ossl_sha3_squeeze(&mut ctx, out.as_mut_ptr(), out.len()),
+            1,
+            "SHAKE256 squeeze"
+        );
+    }
+    out
+}
+
+/// `J(z, c)` — FIPS 203 equation (4.4).
+fn j_of_z_and_c(z: &[u8], ctext: &[u8]) -> [u8; ML_KEM_SHARED_SECRET_BYTES] {
+    let mut input = Vec::with_capacity(z.len() + ctext.len());
+    input.extend_from_slice(z);
+    input.extend_from_slice(ctext);
+    shake256_32(&input)
+}
+
+/// Decapsulate `ctext` with `key`, returning `(return code, secret)`.
+fn decap(key: *const MlKemKey, ctext: &[u8]) -> (c_int, Vec<u8>) {
+    let mut secret = vec![0u8; ML_KEM_SHARED_SECRET_BYTES];
+    // SAFETY: `key` is live (owned by the caller's fixture), `ctext` is readable for its length,
+    // and `secret` is writable for `ML_KEM_SHARED_SECRET_BYTES`. A wrong `ctext` length is a
+    // deliberate refusal case and still leaves `secret` writable for the API's random fill.
+    let rc = unsafe {
+        ossl_ml_kem_decap(
+            secret.as_mut_ptr(),
+            secret.len(),
+            ctext.as_ptr(),
+            ctext.len(),
+            key,
+        )
+    };
+    (rc, secret)
+}
+
+/// **The rejection secret is exactly `J(z, c)` (FIPS 203 Algorithm 18, implicit rejection).**
+///
+/// Tamper one byte of a valid ciphertext, decapsulate it, and assert the result is *successful*
+/// (implicit rejection is not an API failure), 32 bytes, different from the true shared secret,
+/// and byte-equal to `SHAKE256(z || c, 32)` with `z` taken from the FIPS 203 decapsulation-key
+/// layout. That pins the rejection branch to the independent reference model's construction.
+#[test]
+fn implicit_rejection_returns_j_of_z_and_c() {
+    for name in ["ML-KEM-512", "ML-KEM-768", "ML-KEM-1024"] {
+        let f = kem_fixture(name);
+        let mut tampered = f.ctext.clone();
+        tampered[0] ^= 0x01;
+
+        let (rc, got) = decap(f.key, &tampered);
+        assert_eq!(
+            rc, 1,
+            "{name}: implicit rejection must return success, not an API error"
+        );
+        assert_eq!(
+            got.len(),
+            ML_KEM_SHARED_SECRET_BYTES,
+            "{name}: the rejection secret is 32 bytes"
+        );
+        assert_ne!(
+            got, f.encapped,
+            "{name}: the rejection secret must differ from the true shared secret"
+        );
+        let expected = j_of_z_and_c(&f.z, &tampered);
+        assert_eq!(
+            got.as_slice(),
+            expected.as_slice(),
+            "{name}: rejection secret must equal SHAKE256(z || tampered_c, 32) = J(z, c)"
+        );
+    }
+}
+
+/// **The rejection secret is deterministic for a ciphertext and bound to it.**
+///
+/// Two different tampered ciphertexts must produce two different secrets, and each must be stable
+/// on recomputation and equal to its own `J(z, c)`.
+#[test]
+fn implicit_rejection_is_deterministic_and_input_bound() {
+    for name in ["ML-KEM-512", "ML-KEM-768", "ML-KEM-1024"] {
+        let f = kem_fixture(name);
+        let mut bad1 = f.ctext.clone();
+        bad1[0] ^= 0x01;
+        let mut bad2 = f.ctext.clone();
+        bad2[1] ^= 0x80;
+
+        let (rc1, got1) = decap(f.key, &bad1);
+        let (rc1_replay, got1_replay) = decap(f.key, &bad1);
+        let (rc2, got2) = decap(f.key, &bad2);
+        assert_eq!(
+            (rc1, rc1_replay, rc2),
+            (1, 1, 1),
+            "{name}: each rejection must return success"
+        );
+        assert_eq!(
+            got1, got1_replay,
+            "{name}: the rejection secret must be deterministic"
+        );
+        assert_ne!(
+            got1, got2,
+            "{name}: different ciphertexts must yield different rejection secrets"
+        );
+        assert_ne!(
+            got1, f.encapped,
+            "{name}: first rejection is not the true shared secret"
+        );
+        assert_ne!(
+            got2, f.encapped,
+            "{name}: second rejection is not the true shared secret"
+        );
+        let expected1 = j_of_z_and_c(&f.z, &bad1);
+        let expected2 = j_of_z_and_c(&f.z, &bad2);
+        assert_eq!(
+            got1.as_slice(),
+            expected1.as_slice(),
+            "{name}: first rejection must equal J(z, c1)"
+        );
+        assert_eq!(
+            got2.as_slice(),
+            expected2.as_slice(),
+            "{name}: second rejection must equal J(z, c2)"
+        );
+    }
+}
+
+/// **A valid ciphertext still round-trips.** This guards the tamper tests from accidentally passing
+/// by accepting everything: `decaps(encaps)` must return the encapsulated shared secret.
+#[test]
+fn valid_roundtrip_unchanged() {
+    for name in ["ML-KEM-512", "ML-KEM-768", "ML-KEM-1024"] {
+        let f = kem_fixture(name);
+        let (rc, got) = decap(f.key, &f.ctext);
+        assert_eq!(rc, 1, "{name}: decaps(encaps) must succeed");
+        assert_eq!(
+            got, f.encapped,
+            "{name}: decaps(encaps) must return the encapsulated shared secret"
+        );
+    }
+}
+
+/// **A ciphertext of the wrong length is an API misuse error, not implicit rejection.**
+///
+/// This leaves the length-check semantics untouched and distinguishes a malformed *length*
+/// (refused with `0`) from a well-formed-length ciphertext that is cryptographically wrong
+/// (accepted, with the `J(z, c)` rejection secret).
+#[test]
+fn wrong_length_rejected() {
+    for name in ["ML-KEM-512", "ML-KEM-768", "ML-KEM-1024"] {
+        let f = kem_fixture(name);
+        let truncated = &f.ctext[..f.ctext.len() - 1];
+        let mut overlong = f.ctext.clone();
+        overlong.push(0);
+
+        for (label, candidate) in [("truncated", truncated), ("overlong", overlong.as_slice())] {
+            let (rc, _secret) = decap(f.key, candidate);
+            assert_eq!(
+                rc, 0,
+                "{name}: a {label} ciphertext is a length misuse and must be refused with 0"
+            );
         }
     }
 }
