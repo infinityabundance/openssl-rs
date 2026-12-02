@@ -6,4 +6,4 @@
   DECLARED: KV_SUBJECT_UNAVAILABLE_DECLARED /kernels/8/assurance/1/subject/artefact/retrieval/kind: the subject bytes are declared unavailable; the audit is inventory-only and this is not a validation
   DECLARED: KV_SUBJECT_UNAVAILABLE_DECLARED /kernels/9/assurance/2/subject/artefact/retrieval/kind: the subject bytes are declared unavailable; the audit is inventory-only and this is not a validation
 [docs-consistency] artefact-audited subjects: 0 VALIDATED, 0 REPRODUCIBLE_NOT_RETRIEVED, 5 UNAVAILABLE_DECLARED
-[docs-consistency] ok: 20 hand-written claim(s) agree with their generated sources; the earned-trust constitution, the kernel register, the release-state checker and the campaign-b-assumption-graph check are wired
+[docs-consistency] ok: 20 hand-written claim(s) agree with their generated sources; the earned-trust constitution, the kernel register, the release-state checker, the campaign-b-assumption-graph check and the campaign-b-cbom check are wired

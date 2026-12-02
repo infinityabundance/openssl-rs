@@ -122,6 +122,16 @@ CAMPAIGN_B_CHECK = "campaign-b-assumption-graph"
 CAMPAIGN_B_VALIDATOR = "docs/CAMPAIGN-B/validate.py"
 CAMPAIGN_B_GRAPH = "docs/CAMPAIGN-B/assumptions.json"
 
+# The CycloneDX cryptographic BOM is a derived projection of the assumption
+# graph. Its structural checker (forensics/tools/cbom_check.py) is run here as a
+# subprocess, fail-closed, so a stale or hand-edited BOM cannot pass unnoticed.
+# The checker does not re-implement CycloneDX conformance; it enforces the
+# properties this repository's export promises (see docs/CAMPAIGN-B/CBOM.md).
+CBOM_CHECK = "campaign-b-cbom"
+CBOM_CHECKER = "forensics/tools/cbom_check.py"
+CBOM_FILE = "docs/CAMPAIGN-B/cbom.cdx.json"
+CBOM_GRAPH = "docs/CAMPAIGN-B/assumptions.json"
+
 # Spelled numerals, for the prose counts that are written as words.
 NUMBER_WORDS = {
     "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
@@ -491,6 +501,45 @@ def campaign_b_assumption_graph() -> list[str]:
     return []
 
 
+def campaign_b_cbom() -> list[str]:
+    """Run the CycloneDX BOM structural checker and fail closed on any refusal.
+
+    Implementation lives in `forensics/tools/cbom_check.py`; this function does
+    not reproduce its rules. A missing checker, BOM or graph, a failure to start
+    the subprocess, or a nonzero exit are each a finding, so the check cannot be
+    disabled by deleting or neutering an input. The checker also rejects a BOM
+    whose serialNumber/graph_sha256 no longer match the current graph, so a stale
+    export is a failure rather than a silent pass.
+    """
+    checker = REPO_ROOT / CBOM_CHECKER
+    bom = REPO_ROOT / CBOM_FILE
+    graph = REPO_ROOT / CBOM_GRAPH
+    if not checker.is_file():
+        return [f"{CBOM_FILE}: the checker {CBOM_CHECKER} is missing, so the "
+                "CycloneDX BOM's structure cannot be enforced"]
+    if not bom.is_file():
+        return [f"{CBOM_FILE}: the CycloneDX BOM is missing"]
+    if not graph.is_file():
+        return [f"{CBOM_FILE}: the assumption graph {CBOM_GRAPH} is missing"]
+    try:
+        completed = subprocess.run(
+            [sys.executable, str(checker), str(bom), "--graph", str(graph)],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as exc:
+        return [f"{CBOM_FILE}: the checker could not be started: {exc}"]
+    if completed.returncode != 0:
+        detail = (completed.stdout + completed.stderr).strip()
+        lines = [line for line in detail.splitlines() if line.strip()]
+        summary = "; ".join(lines[-12:]) if lines else "(no output)"
+        return [f"{CBOM_FILE}: {CBOM_CHECKER} exited {completed.returncode}; the "
+                f"CycloneDX BOM is invalid or stale: {summary}"]
+    return []
+
+
 def self_test() -> int:
     """Prove the active-status clause gate binds symbols rather than passing vacuously.
 
@@ -567,6 +616,8 @@ def main(argv: list[str]) -> int:
               "    expect from each receipt's own status and the release README prose")
         print(f"{CAMPAIGN_B_GRAPH}: {CAMPAIGN_B_CHECK}\n"
               f"    expect from {CAMPAIGN_B_VALIDATOR} (run as a subprocess)")
+        print(f"{CBOM_FILE}: {CBOM_CHECK}\n"
+              f"    expect from {CBOM_CHECKER} (run as a subprocess)")
         return 0
 
     problems: list[str] = []
@@ -680,6 +731,16 @@ def main(argv: list[str]) -> int:
         print("  The Campaign-B assumption graph must satisfy its own validator. "
               "Fix the graph or the validator; do not bypass this check.")
 
+    cbom_problems = campaign_b_cbom()
+    if cbom_problems:
+        print(f"[docs-consistency] FAIL: {len(cbom_problems)} "
+              f"{CBOM_CHECK} problem(s)")
+        for line in cbom_problems:
+            print(f"  STALE: {line}")
+        print("  The Campaign-B CycloneDX BOM must satisfy its structural checker "
+              "and match the current graph. Re-run "
+              "forensics/tools/cbom_export.py; do not bypass this check.")
+
     if problems:
         print(f"[docs-consistency] FAIL: {len(problems)} stale hand-written claim(s)")
         for p in problems:
@@ -698,13 +759,14 @@ def main(argv: list[str]) -> int:
               "docs/RELEASE_GATES.md; an article with no enforcement must say so rather "
               "than imply an enforcement that does not exist.")
 
-    if problems or constitution or kernel_problems or release_problems or campaign_b_problems:
+    if (problems or constitution or kernel_problems or release_problems
+            or campaign_b_problems or cbom_problems):
         return 1
 
     print(f"[docs-consistency] ok: {len(CHECKS)} hand-written claim(s) agree with "
           f"their generated sources; the earned-trust constitution, the kernel "
-          f"register, the release-state checker and the {CAMPAIGN_B_CHECK} check "
-          f"are wired")
+          f"register, the release-state checker, the {CAMPAIGN_B_CHECK} check and "
+          f"the {CBOM_CHECK} check are wired")
     return 0
 
 
