@@ -6,7 +6,7 @@ one-page finding behind the `IMPLEMENTATION_SOUNDNESS` binding in
 `docs/CAMPAIGN-B/assumptions.json`.
 
 Identity: graph `docs/CAMPAIGN-B/assumptions.json`, SHA-256
-`6b997dab12835e32acd0b2f8dda0c3bdecd78d9e7cfc9365d5b0635f9aef2328`;
+`40fa502fd6096102088ee2b885361c21e86cab7b9896a87dc8580d260c453764`;
 allocator-routing commit `b587a5704` ("runtime: allocator routing is
 all-or-nothing, once, and never revised").
 
@@ -24,7 +24,7 @@ distinguishes:
 | kind | `MODULE_LWE` (mathematical) | `IMPLEMENTATION` |
 | cited by | the ML-KEM and ML-DSA security reductions | every mechanism's `IMPLEMENTATION_SOUNDNESS` |
 | affected mechanisms | **10 / 29** | **29 / 29** |
-| affected obligations | 8 / 13 | **13 / 13** |
+| affected obligations | 8 / 14 | **14 / 14** |
 | affected consumers | 3 / 5 (`NGINX`, `HAPROXY`, `REDIS`) | **5 / 5** (adds `CURL`, `OPENSSH`) |
 
 The counts are produced by the existing dependency-driven tool, not asserted:
@@ -40,6 +40,17 @@ The reach is a property of the dependency, not a blanket all-to-all rule:
 `ALLOC_ROUTING` has no family edge because there is no reduction from a family
 to the allocator. It is cited directly by the `IMPLEMENTATION_SOUNDNESS`
 property that every mechanism carries.
+
+**Provenance of the dependency.** The binding is `DECLARED` on every mechanism,
+not `WITNESSED_SOURCE`. `SOURCE-AUDIT-PQ-BOUNDARIES.json` is a source-only
+reading and does not witness cross-DSO allocator routing, single-owner runtime
+state, or OS entropy sufficiency as an executed dependency. The experiment below
+therefore demonstrates propagation over **declarations**, not measured
+reachability. A `DECLARED` edge is not evidence that the dependency executes.
+
+`impact.py` is relation-aware: an implementation dependency affects
+implementation soundness, not a mathematical claim, and an attack implication is
+reported as attack capability rather than automatic claim invalidation.
 
 ## 2. The mutation control proves it is dependency-driven
 
@@ -85,7 +96,7 @@ unaffected again).
 
 ## 4. The P0 prerequisite
 
-`DSO_STATE_OWNERSHIP` is `ACTIVE_DEVELOPMENT`, not `ESTABLISHED`. The
+`DSO_STATE_OWNERSHIP` is `ACTIVE_DEVELOPMENT`, not `ASSUMED_HARD`. The
 `LIBSSL-EMBEDDED-COPY` STOP finding records duplicated mutable runtime/provider
 state (allocator table, DRBG, provider/lib-ctx registry, ex_data, method tables,
 init/stopped state) across the two artifacts, and the split-increment task in
@@ -99,10 +110,11 @@ The conclusion is an ordering constraint:
 > failure in either copy can reach every family, so a family-diverse design does
 > not bound the failure.
 
-`ALLOC_ROUTING` is `ESTABLISHED` only in the narrow sense that the
+`ALLOC_ROUTING` is `ASSUMED_HARD` only in the narrow sense that the
 all-or-nothing, once, monotone allocator routing unit landed and was
-gate-verified at `b587a5704`; it is not a single-owner-runtime claim. That is why
-the two nodes are separate and why the common-mode finding remains open.
+gate-verified at `b587a5704`; it is not a single-owner-runtime claim, and
+`ASSUMED_HARD` is not a proof. That is why the two nodes are separate and why
+the common-mode finding remains open.
 
 ## 5. Reproduce
 

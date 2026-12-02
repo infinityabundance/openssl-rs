@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "generated_utc": "2026-12-01",
   "description": "Cryptographic assumption dependency graph for the native ML-KEM, ML-DSA and SLH-DSA modules. No numeric security estimates are recorded (see docs/CAMPAIGN-B/ASSUMPTION-GRAPH.md).",
-  "edge_semantics": "An edge from A to B means A depends on B. A weakening of B propagates to A and to every assumption that (transitively) depends on B.",
+  "edge_semantics": "An edge from A to B means A depends on B; the required `relation` says how. SECURITY_DEPENDENCE and COMPUTATIONAL_REDUCTION affect claims. ATTACK_IMPLICATION records an attack path or capability, not equivalence and not automatic claim invalidation. OPERATIONAL_DEPENDENCY affects operations. IMPLEMENTATION_DEPENDENCY and COMMON_MODE_FAILURE affect implementation soundness, not mathematical claims.",
   "sources": [
     {
       "id": "CA-AARONSON-10405",
@@ -138,7 +138,7 @@
       "kind": "HASH_COLLISION",
       "statement": "The SHA-2 and SHA-3/SHAKE digests used by the three families are collision resistant.",
       "scope": "Digest binding in ML-KEM, ML-DSA and SLH-DSA, and the SHA-2 digests used by ECDSA and RSA signatures.",
-      "health_state": "ESTABLISHED",
+      "health_state": "ASSUMED_HARD",
       "evidence_refs": [
         "CA-FIPS203",
         "CA-FIPS204",
@@ -151,14 +151,35 @@
       "non_claims": [
         "No collision attack on the implemented digest instantiations is known to this campaign.",
         "The src/digest implementations were not audited for correctness in this increment."
-      ]
+      ],
+      "parameterization": {
+        "construction": [
+          "SHA2",
+          "SHA3",
+          "SHAKE"
+        ],
+        "property": "collision",
+        "adversary_model": [
+          "classical",
+          "quantum"
+        ]
+      },
+      "parameterization_note": "This is one node for a parameterized family, not an undifferentiated assumption: the collision-resistance claim is indexed by construction (SHA-2, SHA-3, SHAKE), property (collision), and adversary model (classical, quantum). A weakening must say which cell it applies to; it must not be read across all constructions and models automatically.",
+      "refinement_followup": {
+        "action": "refine mechanism bindings to per-construction ids (for example HASH_COLLISION_SHA2) so a SHA-2-only event does not automatically reach a SHA-3-only path",
+        "mechanisms": [
+          "P256_ECDSA",
+          "RSA_2048",
+          "RSA_3072"
+        ]
+      }
     },
     {
       "id": "HASH_PREIMAGE",
       "kind": "HASH_PREIMAGE",
       "statement": "The digests used by SLH-DSA are preimage resistant.",
       "scope": "SLH-DSA WOTS, FORS and hypertree hashing.",
-      "health_state": "ESTABLISHED",
+      "health_state": "ASSUMED_HARD",
       "evidence_refs": [
         "CA-FIPS205",
         "src/slh_dsa/hash.rs",
@@ -174,7 +195,7 @@
       "kind": "HASH_SECOND_PREIMAGE",
       "statement": "The digests used by SLH-DSA are second-preimage resistant.",
       "scope": "SLH-DSA WOTS, FORS and hypertree hashing.",
-      "health_state": "ESTABLISHED",
+      "health_state": "ASSUMED_HARD",
       "evidence_refs": [
         "CA-FIPS205",
         "src/slh_dsa/hash.rs"
@@ -189,7 +210,7 @@
       "kind": "PRF",
       "statement": "The hash-based pseudorandom functions used for derivation and secret generation behave as PRFs.",
       "scope": "ML-KEM FO transform, ML-DSA signing, SLH-DSA PRF and PRF_msg.",
-      "health_state": "ESTABLISHED",
+      "health_state": "ASSUMED_HARD",
       "evidence_refs": [
         "CA-FIPS203",
         "CA-FIPS204",
@@ -207,7 +228,7 @@
       "kind": "ROM",
       "statement": "The SHA-3/SHAKE and SHA-2 hashes are modelled as random oracles in the ML-DSA and SLH-DSA analyses.",
       "scope": "ML-DSA and SLH-DSA unforgeability reductions.",
-      "health_state": "ESTABLISHED",
+      "health_state": "ASSUMED_HARD",
       "evidence_refs": [
         "CA-FIPS204",
         "CA-FIPS205",
@@ -223,7 +244,7 @@
       "kind": "QROM",
       "statement": "ML-KEM security is analysed in the quantum random-oracle model for the Fujisaki-Okamoto transform.",
       "scope": "ML-KEM IND-CCA reduction.",
-      "health_state": "ESTABLISHED",
+      "health_state": "ASSUMED_HARD",
       "evidence_refs": [
         "CA-FIPS203",
         "src/ml_kem/mod.rs",
@@ -272,7 +293,7 @@
       "kind": "SECURITY_REDUCTION",
       "statement": "ML-KEM is IND-CCA secure if Module-LWE is hard and the FO transform's PRF and quantum-oracle assumptions hold.",
       "scope": "ML-KEM-512, ML-KEM-768 and ML-KEM-1024.",
-      "health_state": "ESTABLISHED",
+      "health_state": "ASSUMED_HARD",
       "evidence_refs": [
         "CA-FIPS203",
         "src/ml_kem/mod.rs",
@@ -288,7 +309,7 @@
       "kind": "SECURITY_REDUCTION",
       "statement": "ML-DSA is EUF-CMA secure if Module-SIS and Module-LWE are hard and the hash and PRF assumptions hold.",
       "scope": "ML-DSA-44, ML-DSA-65 and ML-DSA-87.",
-      "health_state": "ESTABLISHED",
+      "health_state": "ASSUMED_HARD",
       "evidence_refs": [
         "CA-FIPS204",
         "src/ml_dsa/sign.rs",
@@ -305,7 +326,7 @@
       "kind": "SECURITY_REDUCTION",
       "statement": "SLH-DSA is EUF-CMA secure if the underlying preimage, second-preimage and PRF assumptions hold.",
       "scope": "All twelve SLH-DSA parameter sets implemented in src/slh_dsa.",
-      "health_state": "ESTABLISHED",
+      "health_state": "ASSUMED_HARD",
       "evidence_refs": [
         "CA-FIPS205",
         "src/slh_dsa/dsa.rs",
@@ -322,7 +343,7 @@
       "kind": "EC_DLOG",
       "statement": "Computing discrete logarithms is hard in the Curve25519, Curve448 and NIST P-256/P-384 groups the implementation uses for ephemeral key exchange and ECDSA.",
       "scope": "X25519/X448 key agreement, NIST P-256/P-384 ECDHE, and NIST P-256 ECDSA.",
-      "health_state": "ESTABLISHED",
+      "health_state": "ASSUMED_HARD",
       "evidence_refs": [
         "src/ec/curve25519.rs",
         "src/ec/curve448.rs",
@@ -342,7 +363,7 @@
       "kind": "EC_DH",
       "statement": "The computational Diffie-Hellman assumption holds in the Curve25519, Curve448 and NIST P-256/P-384 groups used for ephemeral key exchange.",
       "scope": "TLS 1.3 ECDHE using X25519/X448 and NIST P-256/P-384, including the classical half of the hybrid key exchanges.",
-      "health_state": "ESTABLISHED",
+      "health_state": "ASSUMED_HARD",
       "evidence_refs": [
         "src/ec/curve25519.rs",
         "src/ec/curve448.rs",
@@ -362,7 +383,7 @@
       "kind": "PRP",
       "statement": "AES with the implemented key sizes behaves as a pseudorandom permutation on 128-bit blocks.",
       "scope": "AES-128 and AES-256 as used by AES-GCM (and the wider AES mode surface).",
-      "health_state": "ESTABLISHED",
+      "health_state": "ASSUMED_HARD",
       "evidence_refs": [
         "src/aes.rs",
         "src/aes/reference.rs",
@@ -381,7 +402,7 @@
       "kind": "AEAD_INTEGRITY",
       "statement": "GCM authentication rejects any ciphertext/tag forgery not produced by the authenticated encryption operation.",
       "scope": "AES-GCM authenticated encryption and decryption.",
-      "health_state": "ESTABLISHED",
+      "health_state": "ASSUMED_HARD",
       "evidence_refs": [
         "src/modes/gcm.rs",
         "src/provider/cipher_gcm.rs"
@@ -397,7 +418,7 @@
       "kind": "RSA_INVERSION",
       "statement": "Inverting the RSA function without the private key is hard for the implemented RSA key sizes.",
       "scope": "RSA-2048 and RSA-3072 signatures (PKCS#1 v1.5, PSS) and encryption (OAEP).",
-      "health_state": "ESTABLISHED",
+      "health_state": "ASSUMED_HARD",
       "evidence_refs": [
         "src/rsa/ossl.rs",
         "src/rsa/sign.rs",
@@ -416,7 +437,7 @@
       "kind": "FACTORING",
       "statement": "Factoring the modulus of the implemented RSA key sizes is hard.",
       "scope": "RSA-2048 and RSA-3072 key generation and validation.",
-      "health_state": "ESTABLISHED",
+      "health_state": "ASSUMED_HARD",
       "evidence_refs": [
         "src/rsa/gen.rs",
         "src/rsa/check.rs",
@@ -482,7 +503,7 @@
       "kind": "IMPLEMENTATION",
       "statement": "CRYPTO_malloc/realloc/free resolve to one consistent allocator across DSOs, all-or-nothing.",
       "scope": "Cross-DSO runtime allocation: every CRYPTO_* allocation funnel in src/runtime/dso_shared.rs, for both the libcrypto and libssl artifacts.",
-      "health_state": "ESTABLISHED",
+      "health_state": "ASSUMED_HARD",
       "evidence_refs": [
         "COMMIT-b587a5704",
         "src/runtime/dso_shared.rs",
@@ -519,97 +540,116 @@
     {
       "from": "MLKEM_INDCCA_REDUCTION",
       "to": "MODULE_LWE",
-      "relation": "REDUCES_TO"
+      "relation": "COMPUTATIONAL_REDUCTION",
+      "note": "IND-CCA security reduces to Module-LWE hardness. Standard-bound reduction; not re-verified here. No equivalence is asserted."
     },
     {
       "from": "MLKEM_INDCCA_REDUCTION",
       "to": "PRF",
-      "relation": "REDUCES_TO"
+      "relation": "SECURITY_DEPENDENCE",
+      "note": "The security claim assumes the hash-based PRFs behave as PRFs; no computation reduction is asserted."
     },
     {
       "from": "MLKEM_INDCCA_REDUCTION",
       "to": "QROM",
-      "relation": "ASSUMED_IN_MODEL"
+      "relation": "SECURITY_DEPENDENCE",
+      "note": "The reduction is carried out in the quantum random-oracle model: a model dependency, not a hardness equivalence."
     },
     {
       "from": "MLKEM_INDCCA_REDUCTION",
       "to": "ENTROPY",
-      "relation": "REQUIRES"
+      "relation": "OPERATIONAL_DEPENDENCY",
+      "note": "Key generation requires OS entropy. Operational dependency, not a mathematical reduction."
     },
     {
       "from": "MLDSA_EUFCMA_REDUCTION",
       "to": "MODULE_SIS",
-      "relation": "REDUCES_TO"
+      "relation": "COMPUTATIONAL_REDUCTION",
+      "note": "EUF-CMA security reduces to Module-SIS hardness. Standard-bound reduction; not re-verified here. No equivalence is asserted."
     },
     {
       "from": "MLDSA_EUFCMA_REDUCTION",
       "to": "MODULE_LWE",
-      "relation": "REDUCES_TO"
+      "relation": "COMPUTATIONAL_REDUCTION",
+      "note": "EUF-CMA security also reduces to Module-LWE hardness. Standard-bound; not re-verified here. No equivalence is asserted."
     },
     {
       "from": "MLDSA_EUFCMA_REDUCTION",
       "to": "ROM",
-      "relation": "ASSUMED_IN_MODEL"
+      "relation": "SECURITY_DEPENDENCE",
+      "note": "The proof is in the random-oracle model: a model dependency, not a hardness equivalence."
     },
     {
       "from": "MLDSA_EUFCMA_REDUCTION",
       "to": "PRF",
-      "relation": "REQUIRES"
+      "relation": "SECURITY_DEPENDENCE",
+      "note": "Deterministic and randomized signing assume PRF behaviour; no computation reduction is asserted."
     },
     {
       "from": "MLDSA_EUFCMA_REDUCTION",
       "to": "ENTROPY",
-      "relation": "REQUIRES"
+      "relation": "OPERATIONAL_DEPENDENCY",
+      "note": "Signing rnd draws OS entropy. Operational dependency, not a mathematical reduction."
     },
     {
       "from": "SLHDSA_EUFCMA_REDUCTION",
       "to": "HASH_PREIMAGE",
-      "relation": "REDUCES_TO"
+      "relation": "COMPUTATIONAL_REDUCTION",
+      "note": "EUF-CMA security reduces to hash preimage resistance. Standard-bound; not re-verified here. No equivalence is asserted."
     },
     {
       "from": "SLHDSA_EUFCMA_REDUCTION",
       "to": "HASH_SECOND_PREIMAGE",
-      "relation": "REDUCES_TO"
+      "relation": "COMPUTATIONAL_REDUCTION",
+      "note": "EUF-CMA security reduces to hash second-preimage resistance. Standard-bound; not re-verified here. No equivalence is asserted."
     },
     {
       "from": "SLHDSA_EUFCMA_REDUCTION",
       "to": "PRF",
-      "relation": "REQUIRES"
+      "relation": "SECURITY_DEPENDENCE",
+      "note": "The security claim assumes PRF and PRF_msg behaviour; no computation reduction is asserted."
     },
     {
       "from": "SLHDSA_EUFCMA_REDUCTION",
       "to": "ROM",
-      "relation": "ASSUMED_IN_MODEL"
+      "relation": "SECURITY_DEPENDENCE",
+      "note": "The proof is in the random-oracle model: a model dependency, not a hardness equivalence."
     },
     {
       "from": "SLHDSA_EUFCMA_REDUCTION",
       "to": "ENTROPY",
-      "relation": "REQUIRES"
+      "relation": "OPERATIONAL_DEPENDENCY",
+      "note": "Key generation and randomized/hedged signing draw OS entropy. Operational dependency, not a mathematical reduction."
     },
     {
       "from": "ROM",
       "to": "HASH_COLLISION",
-      "relation": "REQUIRES"
+      "relation": "SECURITY_DEPENDENCE",
+      "note": "The random-oracle model relies on collision resistance of the concrete digest family; a claim dependency, not an equivalence."
     },
     {
       "from": "QROM",
       "to": "HASH_COLLISION",
-      "relation": "REQUIRES"
+      "relation": "SECURITY_DEPENDENCE",
+      "note": "The quantum random-oracle model relies on collision resistance of the concrete digest family; a claim dependency, not an equivalence."
     },
     {
       "from": "EC_DH_CDH",
       "to": "EC_DLOG",
-      "relation": "REDUCES_TO"
+      "relation": "SECURITY_DEPENDENCE",
+      "note": "CDH security depends on DLOG hardness: the reduction direction is CDH security <= DLOG hardness. The converse is not asserted, and this edge is not an equivalence."
     },
     {
       "from": "RSA_INVERSION",
       "to": "RSA_FACTORING",
-      "relation": "REDUCES_TO"
+      "relation": "ATTACK_IMPLICATION",
+      "note": "Factoring enables RSA inversion (an attack path). Factoring hardness is the assumed basis; equivalence of the inversion and factoring problems is NOT established. A factoring break is therefore reported as attack capability, not as automatic invalidation of the inversion claim."
     },
     {
       "from": "AES_GCM_INTEGRITY",
       "to": "AES_PRP",
-      "relation": "REQUIRES"
+      "relation": "SECURITY_DEPENDENCE",
+      "note": "GCM authenticity depends on the AES pseudorandom-permutation assumption; a claim dependency, not an equivalence."
     }
   ],
   "mechanisms": [
@@ -655,7 +695,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "MLKEM_768",
@@ -699,7 +741,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "MLKEM_1024",
@@ -743,7 +787,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "MLDSA_44",
@@ -789,7 +835,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "MLDSA_65",
@@ -835,7 +883,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "MLDSA_87",
@@ -881,7 +931,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "SLHDSA_SHA2_128S",
@@ -917,7 +969,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "SLHDSA_SHA2_128F",
@@ -953,7 +1007,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "SLHDSA_SHA2_192S",
@@ -989,7 +1045,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "SLHDSA_SHA2_192F",
@@ -1025,7 +1083,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "SLHDSA_SHA2_256S",
@@ -1061,7 +1121,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "SLHDSA_SHA2_256F",
@@ -1097,7 +1159,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "SLHDSA_SHAKE_128S",
@@ -1133,7 +1197,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "SLHDSA_SHAKE_128F",
@@ -1169,7 +1235,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "SLHDSA_SHAKE_192S",
@@ -1205,7 +1273,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "SLHDSA_SHAKE_192F",
@@ -1241,7 +1311,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "SLHDSA_SHAKE_256S",
@@ -1277,7 +1349,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "SLHDSA_SHAKE_256F",
@@ -1313,7 +1387,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "AES_128_GCM",
@@ -1358,7 +1434,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "AES_256_GCM",
@@ -1403,7 +1481,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "X25519",
@@ -1441,7 +1521,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "P256_ECDH",
@@ -1477,7 +1559,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "P256_ECDSA",
@@ -1516,7 +1600,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "RSA_2048",
@@ -1566,7 +1652,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "RSA_3072",
@@ -1616,7 +1704,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "X25519MLKEM768",
@@ -1671,7 +1761,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "X448MLKEM1024",
@@ -1724,7 +1816,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "SecP256r1MLKEM768",
@@ -1777,7 +1871,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
       "id": "SecP384r1MLKEM1024",
@@ -1830,7 +1926,9 @@
           "reduction_ref": "UNVERIFIED",
           "status": "OPEN"
         }
-      ]
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     }
   ],
   "obligations": [
@@ -1892,6 +1990,30 @@
         "src/ml_dsa/sign.rs",
         "src/provider/ml_dsa_sig.rs"
       ]
+    },
+    {
+      "id": "SLHDSA_RANDOMIZED_SIGNING",
+      "mechanisms": [
+        "SLHDSA_SHA2_128S",
+        "SLHDSA_SHA2_128F",
+        "SLHDSA_SHA2_192S",
+        "SLHDSA_SHA2_192F",
+        "SLHDSA_SHA2_256S",
+        "SLHDSA_SHA2_256F",
+        "SLHDSA_SHAKE_128S",
+        "SLHDSA_SHAKE_128F",
+        "SLHDSA_SHAKE_192S",
+        "SLHDSA_SHAKE_192F",
+        "SLHDSA_SHAKE_256S",
+        "SLHDSA_SHAKE_256F"
+      ],
+      "state": "OPEN",
+      "evidence_refs": [
+        "src/provider/slh_dsa_sig.rs",
+        "src/slh_dsa/dsa.rs",
+        "CA-FIPS205"
+      ],
+      "note": "FIPS 205 opt_rand: the provider chooses caller test-entropy, fresh private bytes when deterministic is 0, or NULL (PK_SEED) otherwise. Both deterministic and randomized/hedged signing modes exist in the transcribed path, but neither mode is separately exercised and the EUF_CMA_UNFORGEABILITY properties do not distinguish them."
     },
     {
       "id": "SLHDSA_ADDRESS_DOMAIN",
@@ -2146,5 +2268,6 @@
         "No classical-only AES-GCM/ECDHE/ECDSA/RSA negotiation was recorded per connection in the inspected atlas rows."
       ]
     }
-  ]
+  ],
+  "health_state_semantics": "health_state describes cryptanalytic health, not the completeness of this campaign's evidence. No assumption in this graph is proven; hardness is always assumed. The strongest value is therefore ASSUMED_HARD, never a claim that the assumption has been established."
 }

@@ -39,7 +39,11 @@ Campaign A method. Confirmed anchors:
   `src/ml_kem/tests.rs`.
 - **Randomised signing.** ML-DSA takes a 32-byte `rnd` in
   `ossl_ml_dsa_sign` (`src/ml_dsa/sign.rs`) and folds it into
-  `rho_prime = H(K || rnd || mu)`; SLH-DSA has randomised key generation only.
+  `rho_prime = H(K || rnd || mu)`. SLH-DSA has randomised key generation and
+  provider-level `opt_rand` signing modes (`src/provider/slh_dsa_sig.rs`):
+  deterministic (`opt_rand = NULL`, i.e. `PK_SEED`), caller test-entropy, or
+  freshly drawn private bytes. Deterministic and randomised coverage are **not**
+  separately established; see `SLHDSA_RANDOMIZED_SIGNING` (`OPEN`).
 - **Lattice arithmetic.** ML-KEM uses `q = 3329` (`src/ml_kem/tables.rs`) and
   `arith.rs`; ML-DSA uses `q = 8380417` (`src/ml_dsa/mod.rs`) and `ntt.rs`.
   SLH-DSA has no NTT or modulus.
@@ -84,11 +88,18 @@ Inventory used `git ls-files` + `grep -c` only, matching the Campaign A method.
   - `scope`,
   - `health_state` (see §3),
   - `evidence_refs` (Campaign A source id, repo path, assumption/obligation id),
-  - `non_claims` (what the node does **not** assert).
-- `edges[]` — `{"from": A, "to": B, "relation": R}` meaning **A depends on B**.
-  Relations used: `REDUCES_TO`, `ASSUMED_IN_MODEL`, `REQUIRES`.
+  - `non_claims` (what the node does **not** assert),
+  - optionally `parameterization` for a node that is a family of assumptions
+    (`construction[]`, `property`, `adversary_model[]`) plus a note.
+- `edges[]` — `{"from": A, "to": B, "relation": R, "note": ...}` meaning
+  **A depends on B**, where `relation` is **required** and is exactly one of
+  `COMPUTATIONAL_REDUCTION`, `SECURITY_DEPENDENCE`, `ATTACK_IMPLICATION`,
+  `OPERATIONAL_DEPENDENCY`, `IMPLEMENTATION_DEPENDENCY`, `COMMON_MODE_FAILURE`.
+  The old ambiguous `REDUCES_TO` label is removed.
 - `mechanisms[]` — one entry per parameter set:
   - `id`, `family`, `parameter_set`, `standard_ref` (source id), `evidence_refs`,
+  - `implementation_dependency_provenance` (`DECLARED`, `INFERRED` or
+    `WITNESSED_SOURCE`) for the `IMPLEMENTATION_SOUNDNESS` binding,
   - `properties[]`, each with `name`, `assumptions[]`, `reduction_ref`, `status`.
     `reduction_ref` may be a source id, an obligation id, a repo-relative path
     that resolves under the repository root, or the literal `UNVERIFIED`.
@@ -105,6 +116,29 @@ Inventory used `git ls-files` + `grep -c` only, matching the Campaign A method.
 - obligation `state`: `OPEN` (work not started), `ESTABLISHED` (evidence
   recorded), `UNVERIFIED` (existence noted, property not established).
 
+### Semantics — relations, and why hardness is ASSUMED
+
+**No assumption in this graph is established.** Hardness is *assumed*; the
+strongest health value is therefore `ASSUMED_HARD`, not a proof or a validated
+security level. The relation on an edge is not decorative: it determines what
+kind of impact a weakening propagates.
+
+| `relation` | meaning | what a weakening affects |
+|---|---|---|
+| `SECURITY_DEPENDENCE` | A's security claim depends on B's hardness/assumption. | Claim. |
+| `COMPUTATIONAL_REDUCTION` | A's security reduces to B; the direction is A security <= B hardness. | Claim. |
+| `ATTACK_IMPLICATION` | B enables an attack on A (or is the assumed basis); equivalence is not asserted. | Attack capability / implication, **not** automatic claim invalidation. |
+| `OPERATIONAL_DEPENDENCY` | A needs B to operate (for example, OS entropy at key generation). | Operations, not a mathematical claim. |
+| `IMPLEMENTATION_DEPENDENCY` | A's implementation relies on B. | Implementation soundness. |
+| `COMMON_MODE_FAILURE` | A and its alternatives share B, so diversity does not mitigate a B failure. | Implementation soundness, not a mathematical claim. |
+
+`COMPUTATIONAL_REDUCTION` is directional and **not** an equivalence. In
+particular, `EC_DH_CDH → EC_DLOG` is `SECURITY_DEPENDENCE` (CDH security <=
+DLOG hardness; the converse is not asserted), and `RSA_INVERSION →
+RSA_FACTORING` is `ATTACK_IMPLICATION` (factoring enables inversion; equivalence
+of the problems is not established). `impact.py` reports an attack implication
+separately and says explicitly that it is not a claim invalidation.
+
 ---
 
 ## 3. `health_state` enum
@@ -114,7 +148,7 @@ completeness of this campaign's evidence.
 
 | State | One-line meaning |
 |-------|------------------|
-| `ESTABLISHED` | Treated as holding; no known effective attack; cited standard or analysis. |
+| `ASSUMED_HARD` | Hardness is **assumed** from a cited standard or analysis; no known effective attack. This is not a claim that the assumption has been established. |
 | `ACTIVE_DEVELOPMENT` | Currently an active subject of cryptanalytic research. |
 | `ASYMPTOTIC_WEAKENING` | A published asymptotic result erodes the believed hardness in the limit, with no concrete attack. |
 | `CONCRETE_MARGIN_REDUCTION` | A concrete attack-cost reduction is known (none used here). |
@@ -122,6 +156,11 @@ completeness of this campaign's evidence.
 | `PRACTICAL_BREAK` | A concretely feasible attack is known. |
 | `INVALIDATED` | The assumption is known false. |
 | `UNKNOWN` | Health could not be assessed from the admitted evidence. |
+
+The former name of the strongest value was `ESTABLISHED`; it was renamed
+`ASSUMED_HARD` because it overstated the result. The rename is confined to the
+assumption `health_state` enum; property `status` and obligation `state` keep
+`ESTABLISHED`, which is a different enum.
 
 The structured-lattice result admitted in Campaign A is recorded as
 `ASYMPTOTIC_WEAKENING` on `MODULE_LWE` and `MODULE_SIS`, scoped to growing degree
@@ -162,12 +201,12 @@ consumer entry was removed.
 
 | id | kind | health_state | grounding |
 |----|------|--------------|-----------|
-| `EC_DLOG` | `EC_DLOG` | `ESTABLISHED` | `src/ec/curve25519.rs`, `curve448.rs`, `p256.rs`, `p384.rs`, `ecdh_ossl.rs`, `ecdsa_ossl.rs` |
-| `EC_DH_CDH` | `EC_DH` | `ESTABLISHED` | ECDHE/exchange paths; reduces to `EC_DLOG` |
-| `AES_PRP` | `PRP` | `ESTABLISHED` | `src/aes*`, `src/modes/gcm.rs`; standard anchor `STD-FIPS197` |
-| `AES_GCM_INTEGRITY` | `AEAD_INTEGRITY` | `ESTABLISHED` | `src/modes/gcm.rs`, `src/provider/cipher_gcm.rs`; requires `AES_PRP` |
-| `RSA_INVERSION` | `RSA_INVERSION` | `ESTABLISHED` | `src/rsa/*`, `src/bn/rsa_fips186_4.rs` |
-| `RSA_FACTORING` | `FACTORING` | `ESTABLISHED` | `src/rsa/gen.rs`, `src/rsa/check.rs` |
+| `EC_DLOG` | `EC_DLOG` | `ASSUMED_HARD` | `src/ec/curve25519.rs`, `curve448.rs`, `p256.rs`, `p384.rs`, `ecdh_ossl.rs`, `ecdsa_ossl.rs` |
+| `EC_DH_CDH` | `EC_DH` | `ASSUMED_HARD` | ECDHE/exchange paths; security depends on `EC_DLOG` |
+| `AES_PRP` | `PRP` | `ASSUMED_HARD` | `src/aes*`, `src/modes/gcm.rs`; standard anchor `STD-FIPS197` |
+| `AES_GCM_INTEGRITY` | `AEAD_INTEGRITY` | `ASSUMED_HARD` | `src/modes/gcm.rs`, `src/provider/cipher_gcm.rs`; security depends on `AES_PRP` |
+| `RSA_INVERSION` | `RSA_INVERSION` | `ASSUMED_HARD` | `src/rsa/*`, `src/bn/rsa_fips186_4.rs` |
+| `RSA_FACTORING` | `FACTORING` | `ASSUMED_HARD` | `src/rsa/gen.rs`, `src/rsa/check.rs` |
 
 `HASH_COLLISION` was **reused**, not duplicated: its scope now also names the
 SHA-2 digests used by ECDSA/RSA, and `src/digest/sha2.rs` was added to its
@@ -175,9 +214,15 @@ evidence. No new hash node was created.
 
 ### New edges
 
-- `EC_DH_CDH → EC_DLOG` (`REDUCES_TO`)
-- `RSA_INVERSION → RSA_FACTORING` (`REDUCES_TO`)
-- `AES_GCM_INTEGRITY → AES_PRP` (`REQUIRES`)
+- `EC_DH_CDH → EC_DLOG` (`SECURITY_DEPENDENCE`): CDH security depends on DLOG
+  hardness, in the direction CDH security <= DLOG hardness. The converse is not
+  asserted; this is **not** an equivalence and is not a reduction to a problem
+  the graph claims to be equivalent.
+- `RSA_INVERSION → RSA_FACTORING` (`ATTACK_IMPLICATION`): factoring enables RSA
+  inversion, so factoring hardness is the assumed basis. Equivalence of the two
+  problems is **not** established, and a factoring break is reported as attack
+  capability, not automatic claim invalidation.
+- `AES_GCM_INTEGRITY → AES_PRP` (`SECURITY_DEPENDENCE`).
 
 ### New mechanisms
 
@@ -249,8 +294,8 @@ Deliberately none. `LWE`, `RING_LWE` and `MODULE_LWE` are **different**
 assumptions: `MODULE_LWE` is the structured module-lattice assumption the
 implemented ML-KEM relies on, FrodoKEM is unstructured (plain) LWE, and
 `RING_LWE` is a polynomial-ring assumption. No defensible reduction connects
-them in the direction the graph would need, so no `REDUCES_TO` / `REQUIRES`
-edge is asserted. `CODE_DECODING` is not a lattice assumption at all and has no
+them in the direction the graph would need, so no `COMPUTATIONAL_REDUCTION` /
+`SECURITY_DEPENDENCE` edge is asserted. `CODE_DECODING` is not a lattice assumption at all and has no
 edge to `MODULE_SIS` / `MODULE_LWE`. An edge that cannot be justified is worse
 than an absent one (AGENTS.md §22: a classification is not evidence).
 
@@ -262,7 +307,7 @@ three nodes are **candidate-only with no dependents**:
 - `impact.py --assumption CODE_DECODING` and `--assumption LWE` report
   `AFFECTED_MECHANISMS (0)`, `AFFECTED_OBLIGATIONS (0)`,
   `AFFECTED_CONSUMERS (0)` and enumerate the full unaffected set
-  (29 mechanisms / 13 obligations / 5 consumers / 23 assumptions). Captures:
+  (29 mechanisms / 14 obligations / 5 consumers / 23 assumptions). Captures:
   `impact-CODE_DECODING.log`, `impact-LWE.log`.
 - A weakening of any of them therefore implies **nothing** about the implemented
   schemes today. It is a statement about a candidate that does not exist in
@@ -272,9 +317,10 @@ three nodes are **candidate-only with no dependents**:
   cite the relevant node; only then does the node acquire dependents and an
   impact path.
 
-Updated graph counts (including §4.3): **24 assumptions / 19 edges / 29
-mechanisms / 68 properties / 13 obligations / 5 consumers / 15 sources**;
-`validate.py` exits 0 with 0 violations.
+Updated graph counts (including §4.3 and the `SLHDSA_RANDOMIZED_SIGNING`
+obligation): **24 assumptions / 19 edges / 29 mechanisms / 68 properties / 14
+obligations / 5 consumers / 15 sources**; `validate.py` exits 0 with 0
+violations.
 
 ---
 
@@ -287,7 +333,7 @@ RNG-entropy component (it is not duplicated):
 
 | id | kind | health_state | meaning |
 |----|------|--------------|---------|
-| `ALLOC_ROUTING` | `IMPLEMENTATION` | `ESTABLISHED` | `CRYPTO_malloc/realloc/free` resolve to one consistent allocator across DSOs, all-or-nothing. Evidence: `src/runtime/dso_shared.rs`, commit `b587a5704` (the monotone `AllocatorRouting` unit), `evidence/safe-compatible/BRIDGE-SOUNDNESS.md`. |
+| `ALLOC_ROUTING` | `IMPLEMENTATION` | `ASSUMED_HARD` | `CRYPTO_malloc/realloc/free` resolve to one consistent allocator across DSOs, all-or-nothing. Evidence: `src/runtime/dso_shared.rs`, commit `b587a5704` (the monotone `AllocatorRouting` unit), `evidence/safe-compatible/BRIDGE-SOUNDNESS.md`. |
 | `DSO_STATE_OWNERSHIP` | `IMPLEMENTATION` | `ACTIVE_DEVELOPMENT` | No duplicated mutable runtime/provider state across artifacts (single-owner runtime). Evidence: the `LIBSSL-EMBEDDED-COPY` STOP finding, `STATE-CENSUS.md`, and the split-increment task in `docs/CHECKPOINT.json`. |
 | `ENTROPY` (existing) | `ENTROPY` | `UNKNOWN` | The shared OS entropy source; `RNG_ENTROPY_SOURCE` is bound to this node rather than duplicated. |
 
@@ -299,6 +345,16 @@ Every mechanism carries a third property:
  "reduction_ref": "UNVERIFIED",
  "status": "OPEN"}
 ```
+
+Each mechanism also carries
+`implementation_dependency_provenance`, currently `DECLARED` for all 29. A
+`DECLARED` binding is **not** evidence of a real execution-path dependency, and
+`INFERRED` is weaker than `WITNESSED_SOURCE`. Nothing in
+`SOURCE-AUDIT-PQ-BOUNDARIES.json` witnesses the cross-DSO allocator routing, the
+single-owner runtime state, or OS entropy sufficiency as an executed dependency,
+so no mechanism is `WITNESSED_SOURCE` here. Consequently, the common-mode
+experiment demonstrates propagation over *declarations*, not measured
+reachability.
 
 `status: OPEN` means the implementation-level reduction/audit has not been
 attempted; `validate.py` accepts `OPEN` additively for this purpose. The binding
@@ -315,17 +371,29 @@ reach is common-mode by construction, not by a family-to-family edge.
 
 ## 5. Impact propagation
 
-`impact.py --assumption ID` computes impact in four deterministic steps:
+`impact.py --assumption ID` computes impact in four deterministic steps, and it
+is **relation-aware**:
 
 1. **Closure.** Follow `edges` backwards — if A depends on B and B is affected,
-   A is affected. The closure is `{ID}` plus every assumption that can reach it.
-2. **Properties.** A property is *directly* affected if its `assumptions[]`
-   cites `ID`; it is *transitively* affected if it cites another assumption in
-   the closure.
-3. **Obligations.** An obligation is affected if any of its `mechanisms[]` has an
-   affected property.
-4. **Consumers.** A consumer is affected if its `families_exposed[]` intersects
-   the families of affected mechanisms. If an event affects **every** implemented
+   A is reached. The closure is `{ID}` plus every assumption that can reach it;
+   each reached node keeps the set of relations that reached it.
+2. **Effects.** `SECURITY_DEPENDENCE` and `COMPUTATIONAL_REDUCTION` affect
+   **claims**; `OPERATIONAL_DEPENDENCY` affects **operations**;
+   `IMPLEMENTATION_DEPENDENCY` and `COMMON_MODE_FAILURE` affect **implementation
+   soundness**; `ATTACK_IMPLICATION` is reported as **attack capability / an
+   attack path**, never as automatic claim invalidation. The query node's own
+   effect is taken from its kind (an `IMPLEMENTATION` node affects implementation
+   soundness; `ENTROPY` affects operations and implementation soundness; other
+   kinds affect claims).
+3. **Properties.** A property is *directly* affected if its `assumptions[]`
+   cites `ID`; it is *transitively* affected if it cites another reached
+   assumption. Every reported row names the reaching assumption(s) and the
+   relation(s), so the propagation path is visible.
+4. **Obligations and consumers.** An obligation is affected if any of its
+   `mechanisms[]` has an affected property; attack-implicated mechanisms produce
+   a separate `ATTACK_IMPLICATION_OBLIGATIONS` list. A consumer is affected if
+   its `families_exposed[]` intersects the families of claim/operational/
+   implementation-affected mechanisms. If an event affects **every** implemented
    mechanism, every named consumer is affected instead: a shared runtime defect
    is not family-specific, and a consumer with empty `families_exposed` (no
    observed PQC negotiation) is not exempt. The complete-coverage result remains
@@ -337,13 +405,18 @@ assumptions, mechanisms, obligations and consumers, plus a `SUMMARY:` line and
 `QUERY_STATUS: FOUND`. It is machine-checkable plaintext.
 
 Example (`MODULE_LWE`): closure reaches `MLKEM_INDCCA_REDUCTION` and
-`MLDSA_EUFCMA_REDUCTION`; ten properties across ML-KEM, ML-DSA and the four
-hybrids are transitively affected; SLH-DSA's twelve mechanisms and two SLH-DSA
-obligations are unaffected; consumers `HAPROXY`, `NGINX`, `REDIS` are affected
-through observed hybrid ML-KEM exposure, while `CURL` and `OPENSSH` are
-unaffected because no PQC negotiation was observed for them. In contrast,
-`ALLOC_ROUTING` reaches all 29 mechanisms and all five consumers, because every
-mechanism's `IMPLEMENTATION_SOUNDNESS` cites it (common-mode).
+`MLDSA_EUFCMA_REDUCTION` via `COMPUTATIONAL_REDUCTION`; ten properties across
+ML-KEM, ML-DSA and the four hybrids are transitively affected; SLH-DSA's twelve
+mechanisms and its obligations are unaffected; consumers `HAPROXY`, `NGINX`,
+`REDIS` are affected through observed hybrid ML-KEM exposure, while `CURL` and
+`OPENSSH` are unaffected because no PQC negotiation was observed for them. In
+contrast, `ALLOC_ROUTING` reaches all 29 mechanisms and all five consumers,
+because every mechanism's `IMPLEMENTATION_SOUNDNESS` cites it (common-mode).
+`EC_DLOG` reaches `EC_DH_CDH` through `SECURITY_DEPENDENCE`; `RSA_FACTORING`
+reaches `RSA_INVERSION` only through `ATTACK_IMPLICATION`, so `AFFECTED_MECHANISMS`
+is empty and the four RSA properties appear under
+`ATTACK_IMPLICATION_PROPERTIES`, with the summary stating that this is not a
+claim invalidation.
 
 ---
 
@@ -370,8 +443,19 @@ mechanism's `IMPLEMENTATION_SOUNDNESS` cites it (common-mode).
   and `OPENSSH` are named downstream families in `docs/PHASE-17-DOWNSTREAM-SEAL.md`
   but no PQC negotiation was observed for them in the inspected atlas rows.
 - **Hash/signature assumptions** (`HASH_COLLISION`, `HASH_PREIMAGE`,
-  `HASH_SECOND_PREIMAGE`, `PRF`, `ROM`, `QROM`) are `ESTABLISHED` as standard
+  `HASH_SECOND_PREIMAGE`, `PRF`, `ROM`, `QROM`) are `ASSUMED_HARD` as standard
   modelling assumptions, not as properties proven about the concrete code.
+- **`HASH_COLLISION` is parameterized, not undifferentiated.** It records
+  `{construction: [SHA2, SHA3, SHAKE], property: collision, adversary_model:
+  [classical, quantum]}`. A weakening must name the construction and adversary
+  model it applies to. Refining the mechanism bindings to per-construction ids
+  (`HASH_COLLISION_SHA2`, …) is a recorded follow-up for `P256_ECDSA`,
+  `RSA_2048` and `RSA_3072`.
+- **SLH-DSA signing modes are not separately covered.** `SLHDSA_RANDOMIZED_SIGNING`
+  (`OPEN`) records that deterministic (`opt_rand = NULL`/`PK_SEED`) and
+  randomized/hedged (`opt_rand` fresh private bytes) signing both exist but
+  neither mode's coverage is established; `EUF_CMA_UNFORGEABILITY` does not
+  distinguish them.
 - **Classical standard anchors are `UNVERIFIED`.** `STD-FIPS197`,
   `STD-SP800-38D`, `STD-FIPS186-5`, `STD-RFC7748` and `STD-RFC8017` are declared
   locally as `standard_ref` anchors; they were **not** retrieved in Campaign A

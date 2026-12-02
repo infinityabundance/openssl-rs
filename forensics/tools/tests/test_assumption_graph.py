@@ -138,6 +138,76 @@ class AssumptionGraphTests(unittest.TestCase):
         self.assertIn("invalid", problems[0])
         self.assertIn("exited", problems[0])
 
+    def test_edges_have_explicit_relation(self) -> None:
+        """Every edge must carry one of the six relation semantics."""
+        relations = {
+            "COMPUTATIONAL_REDUCTION",
+            "SECURITY_DEPENDENCE",
+            "ATTACK_IMPLICATION",
+            "OPERATIONAL_DEPENDENCY",
+            "IMPLEMENTATION_DEPENDENCY",
+            "COMMON_MODE_FAILURE",
+        }
+        graph = json.loads(GRAPH.read_text(encoding="utf-8"))
+        self.assertTrue(graph.get("edges"), "graph has no edges to check")
+        for edge in graph["edges"]:
+            self.assertIn(
+                edge.get("relation"),
+                relations,
+                f"edge {edge.get('from')}->{edge.get('to')} has no valid relation",
+            )
+        self.assertNotIn(
+            "REDUCES_TO",
+            {edge.get("relation") for edge in graph["edges"]},
+            "the ambiguous REDUCES_TO label must not survive",
+        )
+
+    def test_hardness_is_assumed_not_established(self) -> None:
+        """The assumption health enum says ASSUMED_HARD, never ESTABLISHED."""
+        graph = json.loads(GRAPH.read_text(encoding="utf-8"))
+        states = {a.get("health_state") for a in graph["assumptions"]}
+        self.assertIn("ASSUMED_HARD", states)
+        self.assertNotIn(
+            "ESTABLISHED",
+            states,
+            "obligation/property ESTABLISHED must not leak into assumption health_state",
+        )
+        for mechanism in graph["mechanisms"]:
+            self.assertIn(
+                mechanism.get("implementation_dependency_provenance"),
+                {"DECLARED", "INFERRED", "WITNESSED_SOURCE"},
+                f"{mechanism.get('id')} lacks an implementation dependency provenance",
+            )
+
+    def test_validator_rejects_edge_without_relation(self) -> None:
+        """Mutation control: an edge with no relation must be refused."""
+        graph = json.loads(GRAPH.read_text(encoding="utf-8"))
+        self.assertTrue(graph.get("edges"), "graph has no edges to mutate")
+        graph["edges"][0].pop("relation", None)
+        with tempfile.TemporaryDirectory(prefix="campaign-b-edge-canary-") as tmp:
+            path = Path(tmp) / "assumptions.json"
+            path.write_text(json.dumps(graph, indent=2), encoding="utf-8")
+            result = run([VALIDATE, "--repo-root", REPO_ROOT, path])
+        output = combined(result)
+        self.assertNotEqual(result.returncode, 0, f"validator accepted a relationless edge:\n{output}")
+        self.assertIn("relation", output, output)
+
+    def test_attack_implication_is_not_claim_invalidation(self) -> None:
+        """RSA_FACTORING reaches RSA inversion as an attack implication only."""
+        result = run([IMPACT, "--assumption", "RSA_FACTORING"])
+        output = combined(result)
+        self.assertEqual(result.returncode, 0, f"impact.py failed:\n{output}")
+        self.assertIn("ATTACK_IMPLICATION", output, output)
+        self.assertIn("automatic claim invalidation", output, output)
+        affected = re.search(r"^AFFECTED_MECHANISMS \((\d+)\):", output, re.M)
+        attack = re.search(
+            r"^ATTACK_IMPLICATION_MECHANISMS \((\d+)\):", output, re.M
+        )
+        self.assertIsNotNone(affected, output)
+        self.assertIsNotNone(attack, output)
+        self.assertEqual(int(affected.group(1)), 0, output)
+        self.assertGreater(int(attack.group(1)), 0, output)
+
     def test_impact_reaches_module_lwe(self) -> None:
         """A weakening of Module-LWE must reach ML-KEM and ML-DSA and leave a
         non-empty unaffected set (so 'affected nothing' is distinguishable from
