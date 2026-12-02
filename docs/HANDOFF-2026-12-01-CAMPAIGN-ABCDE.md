@@ -228,3 +228,36 @@ orchestrator owns the transport step, the ledger update and the merge.
    verbatim brief above is the work. If it does not, nothing compiles, and the
    correct action is documentation, analysis or rehearsal only — never a court
    started without its cap.
+
+---
+
+## Addendum (2026-12-01) — compact reproduction entry point
+
+A single deterministic, code-free entry point now reproduces the campaign
+evidence and states honestly what did not run:
+
+```
+python3 forensics/campaign-verify.py            # human stage table
+python3 forensics/campaign-verify.py --json     # {result, stages:[{id,status,reason}]}
+python3 forensics/campaign-verify.py --claim docs-consistency
+python3 forensics/campaign-verify.py --inject-failure   # negative control
+```
+
+It reports **6 RUN stages PASS** (`research-source-identity`,
+`assumption-dependency-validation`, `assumption-graph-source-binding`,
+`cbom-export-check`, `incident-rehearsal`, `docs-consistency`) and **3 NOT_RUN**
+(`candidate-build-identity`, `standard-test-vectors`, `downstream-execution`;
+AGENTS.md §24.4 memory floor). `NOT_RUN` is never reported as `PASS` and does not
+cause a nonzero exit; `--inject-failure` exits 1 with `result: FAIL`.
+
+New additive artefacts: `docs/CAMPAIGN-B/SOURCE-BINDING.md`,
+`docs/CAMPAIGN-B/COMPACT-VERIFY.md`, `forensics/tools/graph_source_bind.py`,
+`forensics/campaign-verify.py`, `forensics/tools/tests/test_source_bind.py`, and
+the captures `docs/CAMPAIGN-B/{source-bind.log, source-bind-negative.log,
+campaign-verify.log, campaign-verify-human.log, campaign-verify-negative.log}`.
+The assumption graph gained `source_refs` (29/29 bound, 0 UNBOUND) and
+`absence_notes` on the 4 hybrid KEMs; `docs_consistency.py` now wires
+`campaign-b-source-bind` after `campaign-b-cbom`, fail-closed, and the CBOM was
+re-exported so its `serialNumber`/`graph_sha256` match the new graph digest
+(`5d31c56a…369a21`). Still no build, no `src/` change; the build-window brief
+above is unchanged.

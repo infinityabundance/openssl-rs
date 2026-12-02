@@ -1386,7 +1386,7 @@
     },
     {
       "name": "openssl-rs:graph_sha256",
-      "value": "9103f0a318f3c9c53dfb010713b77eb58b5faccd9032804efe2b187cdf140c3d"
+      "value": "5d31c56a1cbf740a5b65610375fa49d3f5e898701e786d44d5616fd44a369a21"
     },
     {
       "name": "openssl-rs:validator",
@@ -1417,7 +1417,7 @@
       "value": "The graph models dependency as assumption->assumption edges (edges[]), not mechanism->mechanism. Mechanisms are leaves that consume an assumption set, so every component's dependsOn is empty by construction. Emitting empty entries is intentional and documented in docs/CAMPAIGN-B/CBOM.md."
     }
   ],
-  "serialNumber": "urn:uuid:9103f0a3-18f3-59c5-bdfb-010713b77eb5",
+  "serialNumber": "urn:uuid:5d31c56a-1cbf-540a-9b65-610375fa49d3",
   "specVersion": "1.6",
   "version": 1
 }

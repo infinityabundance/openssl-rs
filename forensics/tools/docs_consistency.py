@@ -132,6 +132,14 @@ CBOM_CHECKER = "forensics/tools/cbom_check.py"
 CBOM_FILE = "docs/CAMPAIGN-B/cbom.cdx.json"
 CBOM_GRAPH = "docs/CAMPAIGN-B/assumptions.json"
 
+# Each mechanism's `source_refs` bind it to a source witness (AGENTS.md 22). The
+# binder (forensics/tools/graph_source_bind.py) is run as a subprocess here,
+# fail-closed, so a mechanism can no longer be grounded in an unverified or
+# vanished source symbol while the graph still validates. An UNBOUND mechanism is
+# a listing, not a refusal; a *failed* binding is a refusal.
+SOURCE_BIND_CHECK = "campaign-b-source-bind"
+SOURCE_BINDER = "forensics/tools/graph_source_bind.py"
+
 # Spelled numerals, for the prose counts that are written as words.
 NUMBER_WORDS = {
     "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
@@ -540,6 +548,42 @@ def campaign_b_cbom() -> list[str]:
     return []
 
 
+def campaign_b_source_bind() -> list[str]:
+    """Run the mechanism-to-source binder and fail closed on any failed binding.
+
+    The binder lives in `forensics/tools/graph_source_bind.py`; this function
+    does not reproduce its rules. A missing binder or graph, a failure to start
+    the subprocess, or a nonzero exit are each a finding. An UNBOUND mechanism
+    (no `source_refs`) is reported by the binder but is not a nonzero exit; only
+    a missing file or absent symbol refuses.
+    """
+    binder = REPO_ROOT / SOURCE_BINDER
+    graph = REPO_ROOT / CAMPAIGN_B_GRAPH
+    if not binder.is_file():
+        return [f"{CAMPAIGN_B_GRAPH}: the source binder {SOURCE_BINDER} is missing, "
+                "so mechanism source witnesses cannot be enforced"]
+    if not graph.is_file():
+        return [f"{CAMPAIGN_B_GRAPH}: the assumption graph is missing"]
+    try:
+        completed = subprocess.run(
+            [sys.executable, str(binder), "--graph", str(graph),
+             "--root", str(REPO_ROOT)],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as exc:
+        return [f"{CAMPAIGN_B_GRAPH}: the source binder could not be started: {exc}"]
+    if completed.returncode != 0:
+        detail = (completed.stdout + completed.stderr).strip()
+        lines = [line for line in detail.splitlines() if line.strip()]
+        summary = "; ".join(lines[-12:]) if lines else "(no output)"
+        return [f"{CAMPAIGN_B_GRAPH}: {SOURCE_BINDER} exited {completed.returncode}; "
+                f"a mechanism source witness failed to bind: {summary}"]
+    return []
+
+
 def self_test() -> int:
     """Prove the active-status clause gate binds symbols rather than passing vacuously.
 
@@ -618,6 +662,8 @@ def main(argv: list[str]) -> int:
               f"    expect from {CAMPAIGN_B_VALIDATOR} (run as a subprocess)")
         print(f"{CBOM_FILE}: {CBOM_CHECK}\n"
               f"    expect from {CBOM_CHECKER} (run as a subprocess)")
+        print(f"{CAMPAIGN_B_GRAPH}: {SOURCE_BIND_CHECK}\n"
+              f"    expect from {SOURCE_BINDER} (run as a subprocess)")
         return 0
 
     problems: list[str] = []
@@ -741,6 +787,16 @@ def main(argv: list[str]) -> int:
               "and match the current graph. Re-run "
               "forensics/tools/cbom_export.py; do not bypass this check.")
 
+    source_bind_problems = campaign_b_source_bind()
+    if source_bind_problems:
+        print(f"[docs-consistency] FAIL: {len(source_bind_problems)} "
+              f"{SOURCE_BIND_CHECK} problem(s)")
+        for line in source_bind_problems:
+            print(f"  STALE: {line}")
+        print("  Every Campaign-B mechanism `source_refs` entry must name an "
+              "existing file and a present symbol. Fix the binding or the graph; "
+              "do not bypass this check.")
+
     if problems:
         print(f"[docs-consistency] FAIL: {len(problems)} stale hand-written claim(s)")
         for p in problems:
@@ -760,13 +816,13 @@ def main(argv: list[str]) -> int:
               "than imply an enforcement that does not exist.")
 
     if (problems or constitution or kernel_problems or release_problems
-            or campaign_b_problems or cbom_problems):
+            or campaign_b_problems or cbom_problems or source_bind_problems):
         return 1
 
     print(f"[docs-consistency] ok: {len(CHECKS)} hand-written claim(s) agree with "
           f"their generated sources; the earned-trust constitution, the kernel "
-          f"register, the release-state checker, the {CAMPAIGN_B_CHECK} check and "
-          f"the {CBOM_CHECK} check are wired")
+          f"register, the release-state checker, the {CAMPAIGN_B_CHECK} check, "
+          f"the {CBOM_CHECK} check and the {SOURCE_BIND_CHECK} check are wired")
     return 0
 
 

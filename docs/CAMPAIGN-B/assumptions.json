@@ -244,6 +244,7 @@
     {
       "id": "MLKEM_512", "family": "ML-KEM", "parameter_set": "ML-KEM-512", "standard_ref": "CA-FIPS203",
       "evidence_refs": ["src/ml_kem/mod.rs", "src/provider/ml_kem_kem.rs", "src/provider/ml_kem_kmgmt.rs"],
+      "source_refs": ["src/ml_kem/mod.rs::ML_KEM_512_RANK", "src/provider/ml_kem_kem.rs::ML_KEM_ASYM_KEM_FUNCTIONS", "src/provider/ml_kem_kmgmt.rs::ML_KEM_512_KEYMGMT_FUNCTIONS"],
       "properties": [
         {"name": "IND_CCA_CONFIDENTIALITY", "assumptions": ["MLKEM_INDCCA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
         {"name": "SIDE_CHANNEL_RESISTANCE", "assumptions": ["IMPL_CONSTANT_TIME"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
@@ -252,6 +253,7 @@
     {
       "id": "MLKEM_768", "family": "ML-KEM", "parameter_set": "ML-KEM-768", "standard_ref": "CA-FIPS203",
       "evidence_refs": ["src/ml_kem/mod.rs", "src/provider/ml_kem_kem.rs", "src/provider/ml_kem_kmgmt.rs"],
+      "source_refs": ["src/ml_kem/mod.rs::ML_KEM_768_RANK", "src/provider/ml_kem_kem.rs::ML_KEM_ASYM_KEM_FUNCTIONS", "src/provider/ml_kem_kmgmt.rs::ML_KEM_768_KEYMGMT_FUNCTIONS"],
       "properties": [
         {"name": "IND_CCA_CONFIDENTIALITY", "assumptions": ["MLKEM_INDCCA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
         {"name": "SIDE_CHANNEL_RESISTANCE", "assumptions": ["IMPL_CONSTANT_TIME"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
@@ -260,6 +262,7 @@
     {
       "id": "MLKEM_1024", "family": "ML-KEM", "parameter_set": "ML-KEM-1024", "standard_ref": "CA-FIPS203",
       "evidence_refs": ["src/ml_kem/mod.rs", "src/provider/ml_kem_kem.rs", "src/provider/ml_kem_kmgmt.rs"],
+      "source_refs": ["src/ml_kem/mod.rs::ML_KEM_SHARED_SECRET_BYTES", "src/provider/ml_kem_kem.rs::ML_KEM_ASYM_KEM_FUNCTIONS", "src/provider/ml_kem_kmgmt.rs::ML_KEM_1024_KEYMGMT_FUNCTIONS"],
       "properties": [
         {"name": "IND_CCA_CONFIDENTIALITY", "assumptions": ["MLKEM_INDCCA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
         {"name": "SIDE_CHANNEL_RESISTANCE", "assumptions": ["IMPL_CONSTANT_TIME"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
@@ -268,6 +271,7 @@
     {
       "id": "MLDSA_44", "family": "ML-DSA", "parameter_set": "ML-DSA-44", "standard_ref": "CA-FIPS204",
       "evidence_refs": ["src/ml_dsa/mod.rs", "src/ml_dsa/sign.rs", "src/provider/ml_dsa_sig.rs", "src/provider/ml_dsa_kmgmt.rs"],
+      "source_refs": ["src/ml_dsa/mod.rs::ML_DSA_44_SIG_LEN", "src/ml_dsa/sign.rs::Scratch", "src/provider/ml_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_ML_DSA", "src/provider/ml_dsa_kmgmt.rs::ML_DSA_44_KEYMGMT_FUNCTIONS"],
       "properties": [
         {"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["MLDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
         {"name": "SIDE_CHANNEL_RESISTANCE", "assumptions": ["IMPL_CONSTANT_TIME"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
@@ -276,6 +280,7 @@
     {
       "id": "MLDSA_65", "family": "ML-DSA", "parameter_set": "ML-DSA-65", "standard_ref": "CA-FIPS204",
       "evidence_refs": ["src/ml_dsa/mod.rs", "src/ml_dsa/sign.rs", "src/provider/ml_dsa_sig.rs", "src/provider/ml_dsa_kmgmt.rs"],
+      "source_refs": ["src/ml_dsa/mod.rs::ML_DSA_65_SIG_LEN", "src/ml_dsa/sign.rs::Scratch", "src/provider/ml_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_ML_DSA", "src/provider/ml_dsa_kmgmt.rs::ML_DSA_65_KEYMGMT_FUNCTIONS"],
       "properties": [
         {"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["MLDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
         {"name": "SIDE_CHANNEL_RESISTANCE", "assumptions": ["IMPL_CONSTANT_TIME"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
@@ -284,6 +289,7 @@
     {
       "id": "MLDSA_87", "family": "ML-DSA", "parameter_set": "ML-DSA-87", "standard_ref": "CA-FIPS204",
       "evidence_refs": ["src/ml_dsa/mod.rs", "src/ml_dsa/sign.rs", "src/provider/ml_dsa_sig.rs", "src/provider/ml_dsa_kmgmt.rs"],
+      "source_refs": ["src/ml_dsa/mod.rs::ML_DSA_87_SIG_LEN", "src/ml_dsa/sign.rs::Scratch", "src/provider/ml_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_ML_DSA", "src/provider/ml_dsa_kmgmt.rs::ML_DSA_87_KEYMGMT_FUNCTIONS"],
       "properties": [
         {"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["MLDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
         {"name": "SIDE_CHANNEL_RESISTANCE", "assumptions": ["IMPL_CONSTANT_TIME"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
@@ -292,66 +298,79 @@
     {
       "id": "SLHDSA_SHA2_128S", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHA2-128s", "standard_ref": "CA-FIPS205",
       "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
+      "source_refs": ["src/slh_dsa/params.rs::SLH-DSA-SHA2-128s", "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn", "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"],
       "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
     },
     {
       "id": "SLHDSA_SHA2_128F", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHA2-128f", "standard_ref": "CA-FIPS205",
       "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
+      "source_refs": ["src/slh_dsa/params.rs::SLH-DSA-SHA2-128f", "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn", "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"],
       "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
     },
     {
       "id": "SLHDSA_SHA2_192S", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHA2-192s", "standard_ref": "CA-FIPS205",
       "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
+      "source_refs": ["src/slh_dsa/params.rs::SLH-DSA-SHA2-192s", "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn", "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"],
       "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
     },
     {
       "id": "SLHDSA_SHA2_192F", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHA2-192f", "standard_ref": "CA-FIPS205",
       "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
+      "source_refs": ["src/slh_dsa/params.rs::SLH-DSA-SHA2-192f", "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn", "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"],
       "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
     },
     {
       "id": "SLHDSA_SHA2_256S", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHA2-256s", "standard_ref": "CA-FIPS205",
       "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
+      "source_refs": ["src/slh_dsa/params.rs::SLH-DSA-SHA2-256s", "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn", "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"],
       "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
     },
     {
       "id": "SLHDSA_SHA2_256F", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHA2-256f", "standard_ref": "CA-FIPS205",
       "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
+      "source_refs": ["src/slh_dsa/params.rs::SLH-DSA-SHA2-256f", "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn", "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"],
       "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
     },
     {
       "id": "SLHDSA_SHAKE_128S", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHAKE-128s", "standard_ref": "CA-FIPS205",
       "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
+      "source_refs": ["src/slh_dsa/params.rs::SLH-DSA-SHAKE-128s", "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn", "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"],
       "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
     },
     {
       "id": "SLHDSA_SHAKE_128F", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHAKE-128f", "standard_ref": "CA-FIPS205",
       "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
+      "source_refs": ["src/slh_dsa/params.rs::SLH-DSA-SHAKE-128f", "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn", "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"],
       "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
     },
     {
       "id": "SLHDSA_SHAKE_192S", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHAKE-192s", "standard_ref": "CA-FIPS205",
       "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
+      "source_refs": ["src/slh_dsa/params.rs::SLH-DSA-SHAKE-192s", "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn", "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"],
       "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
     },
     {
       "id": "SLHDSA_SHAKE_192F", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHAKE-192f", "standard_ref": "CA-FIPS205",
       "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
+      "source_refs": ["src/slh_dsa/params.rs::SLH-DSA-SHAKE-192f", "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn", "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"],
       "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
     },
     {
       "id": "SLHDSA_SHAKE_256S", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHAKE-256s", "standard_ref": "CA-FIPS205",
       "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
+      "source_refs": ["src/slh_dsa/params.rs::SLH-DSA-SHAKE-256s", "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn", "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"],
       "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
     },
     {
       "id": "SLHDSA_SHAKE_256F", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHAKE-256f", "standard_ref": "CA-FIPS205",
       "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
+      "source_refs": ["src/slh_dsa/params.rs::SLH-DSA-SHAKE-256f", "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn", "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"],
       "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
     },
     {
       "id": "AES_128_GCM", "family": "AES-GCM", "parameter_set": "AES-128-GCM", "standard_ref": "STD-SP800-38D",
       "evidence_refs": ["src/provider/cipher_gcm.rs", "src/modes/gcm.rs", "src/evp/e_aes.rs"],
+      "source_refs": ["src/provider/cipher_gcm.rs::AES128GCM_FUNCTIONS", "src/modes/gcm.rs::CRYPTO_gcm128_new", "src/evp/e_aes.rs::EVP_CIPH_GCM_MODE"],
       "properties": [
         {"name": "CONFIDENTIALITY", "assumptions": ["AES_PRP"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
         {"name": "AUTHENTICATED_ENCRYPTION", "assumptions": ["AES_PRP", "AES_GCM_INTEGRITY"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
@@ -360,6 +379,7 @@
     {
       "id": "AES_256_GCM", "family": "AES-GCM", "parameter_set": "AES-256-GCM", "standard_ref": "STD-SP800-38D",
       "evidence_refs": ["src/provider/cipher_gcm.rs", "src/modes/gcm.rs", "src/evp/e_aes.rs"],
+      "source_refs": ["src/provider/cipher_gcm.rs::AES256GCM_FUNCTIONS", "src/modes/gcm.rs::CRYPTO_gcm128_new", "src/evp/e_aes.rs::EVP_CIPH_GCM_MODE"],
       "properties": [
         {"name": "CONFIDENTIALITY", "assumptions": ["AES_PRP"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
         {"name": "AUTHENTICATED_ENCRYPTION", "assumptions": ["AES_PRP", "AES_GCM_INTEGRITY"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
@@ -368,6 +388,7 @@
     {
       "id": "X25519", "family": "ECDH", "parameter_set": "X25519", "standard_ref": "STD-RFC7748",
       "evidence_refs": ["src/ec/curve25519.rs", "src/ec/ecdh_ossl.rs", "src/provider/ecx_exch.rs", "src/ssl/t1_lib.rs"],
+      "source_refs": ["src/ec/curve25519.rs::ossl_x25519", "src/ec/ecdh_ossl.rs::ossl_ecdh_compute_key", "src/provider/ecx_exch.rs::X25519_KEYEXCH_FUNCTIONS", "src/ssl/t1_lib.rs::DEFAULT_GROUPS"],
       "properties": [
         {"name": "KEY_AGREEMENT", "assumptions": ["EC_DH_CDH"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
       ]
@@ -375,6 +396,7 @@
     {
       "id": "P256_ECDH", "family": "ECDH", "parameter_set": "NIST P-256", "standard_ref": "STD-FIPS186-5",
       "evidence_refs": ["src/ec/p256.rs", "src/ec/ecdh_ossl.rs", "src/provider/ecdh_exch.rs"],
+      "source_refs": ["src/ec/p256.rs::P256Scalar", "src/ec/ecdh_ossl.rs::ossl_ecdh_simple_compute_key", "src/provider/ecdh_exch.rs::ECDH_KEYEXCH_FUNCTIONS"],
       "properties": [
         {"name": "KEY_AGREEMENT", "assumptions": ["EC_DH_CDH"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
       ]
@@ -382,6 +404,7 @@
     {
       "id": "P256_ECDSA", "family": "ECDSA", "parameter_set": "NIST P-256", "standard_ref": "STD-FIPS186-5",
       "evidence_refs": ["src/ec/p256.rs", "src/ec/ecdsa.rs", "src/ec/ecdsa_ossl.rs", "src/provider/ecdsa_sig.rs"],
+      "source_refs": ["src/ec/p256.rs::P256Scalar", "src/ec/ecdsa.rs::ECDSA_do_sign", "src/ec/ecdsa_ossl.rs::ossl_ecdsa_sign", "src/provider/ecdsa_sig.rs::ECDSA_SIGNATURE_FUNCTIONS"],
       "properties": [
         {"name": "SIGNATURE_UNFORGEABILITY", "assumptions": ["EC_DLOG", "HASH_COLLISION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
       ]
@@ -389,6 +412,7 @@
     {
       "id": "RSA_2048", "family": "RSA", "parameter_set": "RSA-2048", "standard_ref": "STD-RFC8017",
       "evidence_refs": ["src/rsa/sign.rs", "src/rsa/pss.rs", "src/rsa/gen.rs", "src/provider/rsa_sig.rs", "src/provider/rsa_enc.rs"],
+      "source_refs": ["src/rsa/sign.rs::RSA_sign", "src/rsa/pss.rs::RSA_verify_PKCS1_PSS", "src/rsa/gen.rs::RSA_DEFAULT_PRIME_NUM", "src/provider/rsa_sig.rs::RSA_SIGNATURE_FUNCTIONS", "src/provider/rsa_enc.rs::RSA_ASYM_CIPHER_FUNCTIONS"],
       "properties": [
         {"name": "SIGNATURE_UNFORGEABILITY", "assumptions": ["RSA_INVERSION", "HASH_COLLISION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
         {"name": "CONFIDENTIALITY", "assumptions": ["RSA_INVERSION", "HASH_COLLISION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
@@ -397,6 +421,7 @@
     {
       "id": "RSA_3072", "family": "RSA", "parameter_set": "RSA-3072", "standard_ref": "STD-RFC8017",
       "evidence_refs": ["src/rsa/sign.rs", "src/rsa/pss.rs", "src/rsa/gen.rs", "src/provider/rsa_sig.rs", "src/provider/rsa_enc.rs"],
+      "source_refs": ["src/rsa/sign.rs::RSA_sign", "src/rsa/pss.rs::RSA_verify_PKCS1_PSS", "src/rsa/gen.rs::RSA_DEFAULT_PRIME_NUM", "src/provider/rsa_sig.rs::RSA_SIGNATURE_FUNCTIONS", "src/provider/rsa_enc.rs::RSA_ASYM_CIPHER_FUNCTIONS"],
       "properties": [
         {"name": "SIGNATURE_UNFORGEABILITY", "assumptions": ["RSA_INVERSION", "HASH_COLLISION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
         {"name": "CONFIDENTIALITY", "assumptions": ["RSA_INVERSION", "HASH_COLLISION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
@@ -405,6 +430,8 @@
     {
       "id": "X25519MLKEM768", "family": "HYBRID-KEM", "parameter_set": "X25519MLKEM768", "standard_ref": "CA-RFC9954",
       "evidence_refs": ["src/provider/mlx_kem.rs", "src/provider/kem.rs", "src/provider/keymgmt.rs", "src/provider/capabilities.rs", "src/ssl/t1_lib.rs"],
+      "source_refs": ["src/provider/mlx_kem.rs::mlx_kem_encapsulate", "src/provider/kem.rs::MLX_ASYM_KEM_FUNCTIONS", "src/provider/keymgmt.rs::X25519MLKEM768", "src/provider/capabilities.rs::OSSL_TLS_GROUP_ID_X25519MLKEM768", "src/provider/mlx_kmgmt.rs::HYBRID_VTABLE"],
+      "absence_notes": ["TLS handshake consumption is ABSENT: no hybrid group id constant, key-share construction/acceptance, or EVP_PKEY_encapsulate call exists under src/ssl/ (docs/CAMPAIGN-C/HYBRID-TLS-INVENTORY.md section 1.1, 4.3; H-04, H-13). Provider-layer binding only; this is not a TLS wire path."],
       "combiner": {"surviving": "AT_LEAST_ONE", "components": ["EC_DH_CDH"], "pq_components": ["MLKEM_INDCCA_REDUCTION"], "spec_ref": "CA-RFC9954"},
       "properties": [
         {"name": "HYBRID_KEX_SECURITY", "assumptions": ["EC_DH_CDH", "MLKEM_INDCCA_REDUCTION"], "reduction_ref": "CA-RFC10024", "status": "UNVERIFIED", "surviving_component_model": "The TLS 1.3 hybrid shared secret concatenates the classical (X25519) and ML-KEM-768 secrets before the key schedule, so the construction survives if at least one component survives (OR model). The model is stated, not verified; impact propagation conservatively flags the hybrid when either component weakens."}
@@ -413,6 +440,8 @@
     {
       "id": "X448MLKEM1024", "family": "HYBRID-KEM", "parameter_set": "X448MLKEM1024", "standard_ref": "CA-RFC10024",
       "evidence_refs": ["src/provider/mlx_kem.rs", "src/provider/kem.rs", "src/provider/keymgmt.rs", "src/ec/curve448.rs"],
+      "source_refs": ["src/provider/mlx_kem.rs::mlx_kem_decapsulate", "src/provider/kem.rs::X448MLKEM1024", "src/provider/keymgmt.rs::X448MLKEM1024", "src/ec/curve448.rs::x448_int"],
+      "absence_notes": ["TLS handshake consumption is ABSENT and there is no TLS group id constant at all: no X448MLKEM1024 hit under src/ssl/ and no GROUP_LIST/PARAM_GROUP_LIST row (docs/CAMPAIGN-C/HYBRID-TLS-INVENTORY.md section 1, 4.2-4.3; H-10). Provider-layer binding only; this is not a TLS wire path."],
       "combiner": {"surviving": "AT_LEAST_ONE", "components": ["EC_DH_CDH"], "pq_components": ["MLKEM_INDCCA_REDUCTION"], "spec_ref": "CA-RFC10024"},
       "properties": [
         {"name": "HYBRID_KEX_SECURITY", "assumptions": ["EC_DH_CDH", "MLKEM_INDCCA_REDUCTION"], "reduction_ref": "CA-RFC10024", "status": "UNVERIFIED", "surviving_component_model": "Concatenation combiner over X448 and ML-KEM-1024; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens."}
@@ -421,6 +450,8 @@
     {
       "id": "SecP256r1MLKEM768", "family": "HYBRID-KEM", "parameter_set": "SecP256r1MLKEM768", "standard_ref": "CA-RFC10024",
       "evidence_refs": ["src/provider/mlx_kem.rs", "src/provider/kem.rs", "src/provider/keymgmt.rs", "src/ec/p256.rs"],
+      "source_refs": ["src/provider/mlx_kem.rs::mlx_kem_encapsulate", "src/provider/keymgmt.rs::SecP256r1MLKEM768", "src/provider/capabilities.rs::OSSL_TLS_GROUP_ID_SecP256r1MLKEM768", "src/ec/p256.rs::P256Scalar"],
+      "absence_notes": ["TLS handshake consumption is ABSENT: the group id exists only in provider capability metadata; the TLS stack cannot negotiate it (docs/CAMPAIGN-C/HYBRID-TLS-INVENTORY.md section 1.1, 4.2-4.3; H-05, H-06). Provider-layer binding only; this is not a TLS wire path."],
       "combiner": {"surviving": "AT_LEAST_ONE", "components": ["EC_DH_CDH"], "pq_components": ["MLKEM_INDCCA_REDUCTION"], "spec_ref": "CA-RFC10024"},
       "properties": [
         {"name": "HYBRID_KEX_SECURITY", "assumptions": ["EC_DH_CDH", "MLKEM_INDCCA_REDUCTION"], "reduction_ref": "CA-RFC10024", "status": "UNVERIFIED", "surviving_component_model": "Concatenation combiner over NIST P-256 and ML-KEM-768; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens."}
@@ -429,6 +460,8 @@
     {
       "id": "SecP384r1MLKEM1024", "family": "HYBRID-KEM", "parameter_set": "SecP384r1MLKEM1024", "standard_ref": "CA-RFC10024",
       "evidence_refs": ["src/provider/mlx_kem.rs", "src/provider/kem.rs", "src/provider/keymgmt.rs", "src/ec/p384.rs"],
+      "source_refs": ["src/provider/mlx_kem.rs::mlx_kem_decapsulate", "src/provider/keymgmt.rs::SecP384r1MLKEM1024", "src/provider/capabilities.rs::OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024", "src/ec/p384.rs::admits"],
+      "absence_notes": ["TLS handshake consumption is ABSENT: the group id exists only in provider capability metadata; the TLS stack cannot negotiate it (docs/CAMPAIGN-C/HYBRID-TLS-INVENTORY.md section 1.1, 4.2-4.3; H-07, H-08). Provider-layer binding only; this is not a TLS wire path."],
       "combiner": {"surviving": "AT_LEAST_ONE", "components": ["EC_DH_CDH"], "pq_components": ["MLKEM_INDCCA_REDUCTION"], "spec_ref": "CA-RFC10024"},
       "properties": [
         {"name": "HYBRID_KEX_SECURITY", "assumptions": ["EC_DH_CDH", "MLKEM_INDCCA_REDUCTION"], "reduction_ref": "CA-RFC10024", "status": "UNVERIFIED", "surviving_component_model": "Concatenation combiner over NIST P-384 and ML-KEM-1024; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens."}

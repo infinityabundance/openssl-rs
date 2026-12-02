@@ -16,6 +16,13 @@ Checks:
     component names a declared assumption id, and that `spec_ref` is a declared
     source id or `UNVERIFIED`. The field is optional; a mechanism without it is
     validated exactly as before.
+  * when a mechanism carries the optional `source_refs` array (source-witness
+    bindings of the form `path::symbol`) and/or `absence_notes` array, their
+    shapes are checked: `source_refs` must be non-empty `path::symbol` strings
+    and `absence_notes` non-empty strings. Existence of the referenced file and
+    symbol is *not* re-checked here -- `forensics/tools/graph_source_bind.py` is
+    the single authority for that (AGENTS.md 22); this only keeps the field shape
+    from drifting. Both fields are optional and additive.
 
 Repo-relative references (evidence_refs and reduction_ref) are resolved against
 an explicit repository root. The default is derived from *this script's* own
@@ -150,6 +157,38 @@ class Checker:
             self.fail("%s: spec_ref %r must be a declared source id or UNVERIFIED"
                       % (cwhere, spec_ref))
 
+    def check_source_binding(self, node, where):
+        """Validate the optional source-witness fields; additive, never required.
+
+        `source_refs` entries are `path::symbol` strings; `absence_notes` are
+        free-text strings that record an explicitly ABSENT layer. Existence is
+        checked by `forensics/tools/graph_source_bind.py`, not here, so this
+        validator keeps one authority for the graph's invariants and does not
+        duplicate the binding court.
+        """
+        source_refs = node.get("source_refs")
+        if source_refs is not None:
+            if not isinstance(source_refs, list) or not source_refs:
+                self.fail("%s.source_refs must be a non-empty array" % where)
+            else:
+                for index, ref in enumerate(source_refs):
+                    if not isinstance(ref, str):
+                        self.fail("%s.source_refs[%d] must be a string" % (where, index))
+                        continue
+                    path, sep, symbol = ref.partition("::")
+                    if not sep or not path or not symbol:
+                        self.fail("%s.source_refs[%d] %r must be 'path::symbol' "
+                                  "with non-empty parts" % (where, index, ref))
+        absence_notes = node.get("absence_notes")
+        if absence_notes is not None:
+            if not isinstance(absence_notes, list) or not absence_notes:
+                self.fail("%s.absence_notes must be a non-empty array" % where)
+            else:
+                for index, note in enumerate(absence_notes):
+                    if not isinstance(note, str) or not note:
+                        self.fail("%s.absence_notes[%d] must be a non-empty string"
+                                  % (where, index))
+
     def scan_numeric_keys(self, node, path="$"):
         if isinstance(node, dict):
             for key, value in node.items():
@@ -229,6 +268,7 @@ class Checker:
             combiner = node.get("combiner")
             if combiner is not None:
                 self.check_combiner(combiner, where)
+            self.check_source_binding(node, where)
 
         for index, node in enumerate(graph.get("obligations", [])):
             where = "obligations[%d](%s)" % (index, node.get("id"))
