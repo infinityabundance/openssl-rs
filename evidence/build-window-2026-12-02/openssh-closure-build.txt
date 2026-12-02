@@ -1,0 +1,36 @@
+build_openssh_closure.sh: fetching https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-9.9p1.tar.gz
+openssh-9.9p1.tar.gz: OK
+checking whether OpenSSL will be used for cryptography... yes
+checking for openssl... /work/artifacts/phase2/install/bin/openssl
+checking for openssl/opensslv.h... yes
+checking OpenSSL header version... 30600040 (OpenSSL 3.6.4 25 Aug 2026)
+checking for OpenSSL_version... yes
+checking for OpenSSL_version_num... yes
+checking OpenSSL library version... 30600040 (OpenSSL 3.6.4 25 Aug 2026)
+checking whether OpenSSL's headers match the library... yes
+checking if programs using OpenSSL functions will link... yes
+checking for OpenSSL_add_all_algorithms... no
+checking whether OpenSSL_add_all_algorithms is declared... yes
+checking whether OpenSSL lacks support for AES 192/256... no
+checking whether OpenSSL has NID_X9_62_prime256v1... yes
+checking whether OpenSSL has NID_secp384r1... yes
+checking whether OpenSSL has NID_secp521r1... yes
+checking if OpenSSL's NID_secp521r1 is functional... yes
+checking whether OpenSSL has ED25519 support... yes
+checking whether OpenSSL's PRNG is internally seeded... yes
+              Random number source: OpenSSL internal ONLY
+Preprocessor flags: -I/work/artifacts/phase2/install/include  -D_XOPEN_SOURCE=600 -D_BSD_SOURCE -D_DEFAULT_SOURCE -D_GNU_SOURCE -DOPENSSL_API_COMPAT=0x10100000L
+build_openssh_closure.sh: --- ssh -V ---
+OpenSSH_9.9p1, OpenSSL 3.6.4 25 Aug 2026
+build_openssh_closure.sh: --- ldd ---
+### ssh
+	libcrypto.so.3 => /work/artifacts/phase2/install/lib/libcrypto.so.3 (0x00007fefae000000)
+### sshd
+	libcrypto.so.3 => /work/artifacts/phase2/install/lib/libcrypto.so.3 (0x00007f9aa6e00000)
+### ssh-keygen
+	libcrypto.so.3 => /work/artifacts/phase2/install/lib/libcrypto.so.3 (0x00007f41ef600000)
+build_openssh_closure.sh: --- digests ---
+c7fe11e19137dc1f17670c72867c54477fa36ac538e44524840305d94f165032  /work/court/tmp/openssh-closure/client-b86/openssh-9.9p1/ssh
+e4624b4149875fd1f31053ae59dadc4644fe3724a1e1edf1c95f4328c3edac43  /work/court/tmp/openssh-closure/client-b86/openssh-9.9p1/sshd
+19f365582e42708596719caf8044743c6b036bc26f99f214d95d1613d0d093b0  /work/court/tmp/openssh-closure/client-b86/openssh-9.9p1/sshd-session
+build_openssh_closure.sh: source=/work/court/tmp/openssh-closure/client-b86/openssh-9.9p1 prefix=/work/court/tmp/openssh-closure/client-b86/install

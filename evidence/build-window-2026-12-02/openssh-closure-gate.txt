@@ -1,0 +1,60 @@
+{
+ "classification": {
+  "PROVEN_EXCLUDED": 0,
+  "REACHABLE_BOUND": 109,
+  "UNRESOLVED": 0
+ },
+ "enrolment_count": 0,
+ "exit_code": 0,
+ "manifest_sha256": "f67cde74cacb067771ba5c7a129b8cf2f5a958a387dcb1ca8611fde3b26e268e",
+ "missing_distinct_name_count": 0,
+ "missing_entry_count": 0,
+ "pass": true,
+ "registrations": {
+  "aux_registrations_by_slot": {
+   "d2i": 3,
+   "i2d": 3
+  },
+  "aux_registrations_recorded_not_gated": 6,
+  "definition_only_by_slot": {
+   "i2r": 15,
+   "i2s": 6,
+   "i2v": 4,
+   "s2i": 4,
+   "v2i": 7
+  },
+  "definition_only_callbacks_gated": 36,
+  "distinct_aux_callbacks": 5,
+  "distinct_definition_only_callbacks": 36,
+  "distinct_gated_callbacks": 109,
+  "distinct_slot_registered_callbacks": 73,
+  "gate_scope_note": "gated = six extension slots + ext_free, source-defined `unsafe fn`, production only; safe extern item functions and imported/macro targets are recorded but are not census-eligible",
+  "imported_or_macro_callbacks_not_gated": 19,
+  "registrations_total": 233,
+  "rows_parsed": 76,
+  "safe_extern_callbacks_not_gated": 60,
+  "slot_prefix_definitions": 89,
+  "slot_registrations_by_slot": {
+   "ext_free": 3,
+   "i2r": 33,
+   "i2s": 8,
+   "i2v": 13,
+   "r2i": 2,
+   "s2i": 5,
+   "v2i": 23
+  },
+  "slot_registrations_gated": 87,
+  "standard_exts_entries": 73,
+  "test_only_registrations_excluded": 16
+ },
+ "report_sha256": "901cd176f20466c99b5b5d3a7f35d393e182ed3c0200567b9e6c17d49abc7a20",
+ "source_drift": {
+  "base_commit": "71d7ee7305582717fd692c177fc9f6d36d74fadb",
+  "enforced": true,
+  "git_exit_code": 0,
+  "message": "source tree matches inventory source head",
+  "stderr": "",
+  "verdict": "SOURCE_UNCHANGED"
+ },
+ "unresolved_count": 0
+}
