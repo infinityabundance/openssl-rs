@@ -21,8 +21,10 @@
 //!
 //! `ml_dsa_sign` (`:288-318`) chooses `rnd` in this order: the caller's `test-entropy` if it was
 //! set, otherwise a zeroed buffer when `deterministic` is 1, otherwise freshly drawn private bytes.
-//! The temporary it draws is cleansed only when it was the one drawn; `ml_dsa_sign_msg_final` does
-//! the same for the `mu` representative it squeezes.
+//! The temporary is held in [`crate::bn::rand::CleanseOnDrop`], so every exit path — the draw
+//! failing after a partial write, a later operational failure, success or unwinding — cleanses it;
+//! `ml_dsa_sign_msg_final` holds its entropy the same way, and cleanses the `mu` representative it
+//! squeezes explicitly.
 //!
 //! ## The AlgorithmIdentifier is built even when no key could produce one
 //!
@@ -46,6 +48,7 @@ use core::ffi::{c_char, c_int, c_uchar, c_void};
 use core::mem::size_of;
 use core::ptr;
 
+use crate::bn::rand::CleanseOnDrop;
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
 use crate::evp::digest::{EVP_MD_CTX_dup, EVP_MD_CTX_free, EvpMdCtx};
 use crate::evp::pkey_ctx::{EVP_PKEY_OP_SIGN, EVP_PKEY_OP_SIGNMSG, EVP_PKEY_OP_VERIFYMSG};
@@ -499,7 +502,7 @@ unsafe extern "C" fn ml_dsa_sign_msg_final(
     sigsize: usize,
 ) -> c_int {
     let ctx = vctx.cast::<ProvMlDsaCtx>();
-    let mut rand_tmp = [0u8; ML_DSA_ENTROPY_LEN];
+    let mut rand_tmp = CleanseOnDrop::<ML_DSA_ENTROPY_LEN>::new();
     let mut rnd: *const u8 = ptr::null();
     let mut mu = [0u8; ML_DSA_MU_BYTES];
     // `int ret = 0;` — every path that reaches the tail assigns it, so the initialiser is dead in
@@ -525,7 +528,7 @@ unsafe extern "C" fn ml_dsa_sign_msg_final(
                 rnd = (*ctx).test_entropy.as_ptr();
             } else {
                 if (*ctx).deterministic == 1 {
-                    rand_tmp = [0u8; ML_DSA_ENTROPY_LEN];
+                    *rand_tmp.as_mut_array() = [0u8; ML_DSA_ENTROPY_LEN];
                 } else if RAND_priv_bytes_ex(
                     (*ctx).libctx,
                     rand_tmp.as_mut_ptr(),
@@ -558,9 +561,6 @@ unsafe extern "C" fn ml_dsa_sign_msg_final(
             siglen,
             sigsize,
         );
-        if rnd != (*ctx).test_entropy.as_ptr() {
-            OPENSSL_cleanse(rand_tmp.as_mut_ptr().cast(), rand_tmp.len());
-        }
         OPENSSL_cleanse(mu.as_mut_ptr().cast(), mu.len());
     }
     ret
@@ -581,7 +581,7 @@ unsafe extern "C" fn ml_dsa_sign(
 ) -> c_int {
     let ret;
     let ctx = vctx.cast::<ProvMlDsaCtx>();
-    let mut rand_tmp = [0u8; ML_DSA_ENTROPY_LEN];
+    let mut rand_tmp = CleanseOnDrop::<ML_DSA_ENTROPY_LEN>::new();
     let mut rnd: *const u8 = ptr::null();
 
     if is_running() == 0 {
@@ -595,7 +595,7 @@ unsafe extern "C" fn ml_dsa_sign(
                 rnd = (*ctx).test_entropy.as_ptr();
             } else {
                 if (*ctx).deterministic == 1 {
-                    rand_tmp = [0u8; ML_DSA_ENTROPY_LEN];
+                    *rand_tmp.as_mut_array() = [0u8; ML_DSA_ENTROPY_LEN];
                 } else if RAND_priv_bytes_ex(
                     (*ctx).libctx,
                     rand_tmp.as_mut_ptr(),
@@ -622,10 +622,6 @@ unsafe extern "C" fn ml_dsa_sign(
             siglen,
             sigsize,
         );
-        /* Only cleanse the temporary buffer generated for this signature. */
-        if rnd != (*ctx).test_entropy.as_ptr() {
-            OPENSSL_cleanse(rand_tmp.as_mut_ptr().cast(), rand_tmp.len());
-        }
     }
     ret
 }
@@ -1311,5 +1307,217 @@ mod adv_probe {
         assert!(dup.is_null(), "a refused signature copy must refuse dupctx");
         adv_alloc::assert_not_cleansed();
         adv_alloc::assert_no_double_free();
+    }
+}
+
+/// Negative control for the entropy-buffer cleanse on the RNG-failure paths.
+///
+/// A scripted `RAND_METHOD` fills the caller's buffer with a canary and fails. Before the repair,
+/// both signing entry points returned with that canary still in the stack buffer, because the
+/// per-return `OPENSSL_cleanse` calls only covered the successful path. After the repair the
+/// buffer lives in a [`crate::bn::rand::CleanseOnDrop`], whose `Drop` cleanses on every exit —
+/// including this failure, any later operational failure and unwinding.
+///
+/// The observation reads the just-popped callee frame through the pointer the callback recorded.
+/// That is a **test-only** inspection: the signing call has returned, no call intervenes before the
+/// volatile read, and the test asserts only whether a cleanse ran. It is not a claim about general
+/// memory safety, and it is deliberately outside Miri's model (which rejects the dangling read).
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use core::cell::Cell;
+    use core::ptr::NonNull;
+    use core::sync::atomic::{AtomicPtr, AtomicUsize, Ordering};
+    use std::sync::OnceLock;
+
+    /// The canary the scripted callback writes before failing.
+    const CANARY: u8 = 0xa5;
+
+    thread_local! {
+        /// One-shot arming, so only this test's thread sees the canary-writing failure and every
+        /// other thread (a concurrent test) delegates to the real generator.
+        static ARMED: Cell<bool> = const { Cell::new(false) };
+    }
+
+    /// The buffer the callback wrote into and its length. Statics rather than thread-locals so the
+    /// post-call read is a plain atomic load, not a call that could reuse the popped frame.
+    static SEEN_PTR: AtomicPtr<u8> = AtomicPtr::new(ptr::null_mut());
+    static SEEN_LEN: AtomicUsize = AtomicUsize::new(0);
+
+    static METHOD: OnceLock<crate::rand::rand_lib::RandMethod> = OnceLock::new();
+
+    /// The crate's real generator, called directly so the installed table cannot recurse.
+    ///
+    /// # Safety
+    /// `buf` is NULL or writable for `num` bytes, per the `RAND_METHOD.bytes` contract.
+    unsafe fn default_bytes(buf: *mut c_uchar, num: c_int) -> c_int {
+        let table = crate::rand::rand_lib::ossl_rand_meth();
+        // SAFETY: `table` is the crate's live default method table.
+        match unsafe { (*table).bytes } {
+            // SAFETY: the callback is the default table's own; `buf` is the caller's contract.
+            Some(callback) => unsafe { callback(buf, num) },
+            None => 0,
+        }
+    }
+
+    /// Write [`CANARY`] across the caller's buffer and fail, but only on the armed thread.
+    ///
+    /// # Safety
+    /// A `RAND_METHOD.bytes` callback contract: `buf` is writable for `num` bytes.
+    unsafe extern "C" fn canary_then_fail(buf: *mut c_uchar, num: c_int) -> c_int {
+        if !ARMED.with(Cell::get) {
+            // SAFETY: `buf` is the caller's contract, forwarded to the default generator.
+            return unsafe { default_bytes(buf, num) };
+        }
+        ARMED.with(|armed| armed.set(false));
+        if num < 0 {
+            return 0;
+        }
+        let len = num as usize;
+        // SAFETY: the unsigned length was just checked non-negative and `buf` is writable for it.
+        unsafe { core::ptr::write_bytes(buf, CANARY, len) };
+        SEEN_PTR.store(buf, Ordering::Relaxed);
+        SEEN_LEN.store(len, Ordering::Relaxed);
+        0
+    }
+
+    struct Installed;
+
+    impl Drop for Installed {
+        fn drop(&mut self) {
+            // SAFETY: removes the table `install_canary` set; a later draw resolves the default.
+            let _ = unsafe { crate::rand::rand_lib::RAND_set_rand_method(ptr::null()) };
+        }
+    }
+
+    /// Install the scripted method for the duration of one test. The caller holds
+    /// [`crate::test_support::lock_global_state`], which serialises the process-global method table.
+    fn install_canary() -> Installed {
+        let table = METHOD.get_or_init(|| {
+            let default = crate::rand::rand_lib::ossl_rand_meth();
+            // SAFETY: `default` is the live default table; only `bytes` is replaced.
+            unsafe {
+                crate::rand::rand_lib::RandMethod {
+                    seed: (*default).seed,
+                    bytes: Some(canary_then_fail),
+                    cleanup: (*default).cleanup,
+                    add: (*default).add,
+                    pseudorand: (*default).pseudorand,
+                    status: (*default).status,
+                }
+            }
+        });
+        assert_eq!(
+            // SAFETY: `table` is a process-lifetime static and outlives the installation.
+            unsafe { crate::rand::rand_lib::RAND_set_rand_method(table as *const _) },
+            1
+        );
+        Installed
+    }
+
+    /// The context fields both entry points read before drawing randomness. The key is never
+    /// reached because the draw fails.
+    fn rng_failure_ctx(sig: *mut u8, siglen: usize) -> ProvMlDsaCtx {
+        // SAFETY: every field is a raw pointer, an integer or a fixed array; zero is a valid value.
+        let mut ctx = unsafe { core::mem::zeroed::<ProvMlDsaCtx>() };
+        ctx.sig = sig;
+        ctx.siglen = siglen;
+        ctx.deterministic = 0;
+        ctx.test_entropy_len = 0;
+        // `ml_dsa_sign_msg_final` refuses a NULL `md_ctx` before drawing. This dangling non-NULL
+        // value passes that gate and is never dereferenced: the draw fails first. `ml_dsa_sign`
+        // does not read the field.
+        ctx.md_ctx = NonNull::<EvpMdCtx>::dangling().as_ptr();
+        ctx
+    }
+
+    fn arm() {
+        ARMED.with(|armed| armed.set(true));
+        SEEN_PTR.store(ptr::null_mut(), Ordering::Relaxed);
+        SEEN_LEN.store(0, Ordering::Relaxed);
+    }
+
+    /// Snapshot the canary region exactly where it is invoked, before any call that could reuse
+    /// the popped frame, then assert the cleanse ran. A macro (not a function) so the `while` loop
+    /// over volatile reads expands inline in the test body and no frame is pushed between the
+    /// signing call's return and the read.
+    macro_rules! assert_cleansed {
+        ($ret:expr, $what:expr) => {{
+            let addr = SEEN_PTR.load(Ordering::Relaxed);
+            let len = SEEN_LEN.load(Ordering::Relaxed);
+            let mut seen = [0u8; ML_DSA_ENTROPY_LEN];
+            let copied = if len < seen.len() { len } else { seen.len() };
+            let mut i = 0;
+            while i < copied {
+                // SAFETY: test-only inspection of the just-popped callee frame; see the module
+                // note. `i < copied <= ML_DSA_ENTROPY_LEN` and the callback wrote `len` bytes at
+                // `addr`.
+                seen[i] = unsafe { core::ptr::read_volatile(addr.add(i)) };
+                i += 1;
+            }
+            assert_eq!($ret, 0, "{}: an RNG failure must fail signing", $what);
+            assert!(!addr.is_null(), "{}: the RNG callback never ran", $what);
+            assert_eq!(len, ML_DSA_ENTROPY_LEN, "{}: unexpected draw length", $what);
+            assert!(
+                seen.iter().all(|&b| b != CANARY),
+                "{}: the entropy buffer still holds the canary after the RNG failure: {:?}",
+                $what,
+                seen
+            );
+            assert!(
+                seen.iter().all(|&b| b == 0),
+                "{}: the owner must cleanse the buffer to zero, saw {:?}",
+                $what,
+                seen
+            );
+        }};
+    }
+
+    #[test]
+    fn rng_failure_in_message_sign_final_cleanses_entropy_buffer() {
+        let _global = crate::test_support::lock_global_state();
+        let _installed = install_canary();
+
+        let mut sig = [0u8; 8];
+        let mut siglen = 0usize;
+        let mut ctx = rng_failure_ctx(sig.as_mut_ptr(), sig.len());
+        arm();
+
+        // SAFETY: `ctx` is this frame's live context; `sig`/`siglen` are live for the call. The
+        // draw fails before `md_ctx`, the key or the message representative are touched.
+        let ret = unsafe {
+            ml_dsa_sign_msg_final(
+                (&mut ctx as *mut ProvMlDsaCtx).cast(),
+                sig.as_mut_ptr(),
+                &mut siglen,
+                sig.len(),
+            )
+        };
+        assert_cleansed!(ret, "sign_msg_final");
+    }
+
+    #[test]
+    fn rng_failure_in_sign_cleanses_entropy_buffer() {
+        let _global = crate::test_support::lock_global_state();
+        let _installed = install_canary();
+
+        let mut sig = [0u8; 8];
+        let mut siglen = 0usize;
+        let mut ctx = rng_failure_ctx(sig.as_mut_ptr(), sig.len());
+        arm();
+
+        // SAFETY: `ctx` is this frame's live context; `sig`/`siglen` are live for the call; `msg`
+        // is not read because the draw fails first.
+        let ret = unsafe {
+            ml_dsa_sign(
+                (&mut ctx as *mut ProvMlDsaCtx).cast(),
+                sig.as_mut_ptr(),
+                &mut siglen,
+                sig.len(),
+                ptr::null(),
+                0,
+            )
+        };
+        assert_cleansed!(ret, "sign");
     }
 }
