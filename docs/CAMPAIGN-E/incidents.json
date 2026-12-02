@@ -165,6 +165,50 @@
       "summary": "Synthetic canary with no triggering assumption; it must propagate to zero mechanisms and is the negative control for this rehearsal tool.",
       "new_evidence_required": [],
       "notes": "The canary asserts nothing at all. If it ever reports a nonzero AFFECTED count, the propagation logic is inventing reachability and every other report from this tool is suspect. It must still enumerate the complete unaffected set, so that a tool that silently returns nothing is distinguishable from a tool that correctly returns zero."
+    },
+    {
+      "id": "SYN-2026-010",
+      "kind": "COMPONENT_COMPROMISE",
+      "triggering_assumption": null,
+      "broken_assumptions": ["MLKEM_INDCCA_REDUCTION"],
+      "scope": "FAMILY_COMPROMISE",
+      "summary": "Synthetic rehearsal in which the ML-KEM / Module-LWE component assumption is broken while the classical EC-DH component stays intact; it exercises the hybrid AT_LEAST_ONE survivorship model and asserts no real cryptanalytic result.",
+      "new_evidence_required": [
+        "ENTROPY_SOURCE_AUDIT",
+        "HASH_PRIMITIVE_BINDING",
+        "MLKEM_IMPLICIT_REJECTION_CT",
+        "NTT_CORRECTNESS"
+      ],
+      "notes": "The broken set names the ML-KEM security-reduction component directly; the classical half EC_DH_CDH is not in the broken set. Under the AT_LEAST_ONE combiner every hybrid survives because the classical component survives, so the hybrids are absent from AFFECTED even though the standalone ML-KEM mechanisms are flagged. The survivorship is a specified combiner property whose normative binding is UNVERIFIED; this event establishes routing, not security."
+    },
+    {
+      "id": "SYN-2026-011",
+      "kind": "COMPONENT_COMPROMISE",
+      "triggering_assumption": null,
+      "broken_assumptions": ["EC_DH_CDH"],
+      "scope": "FAMILY_COMPROMISE",
+      "summary": "Synthetic rehearsal in which the classical EC-DH component assumption is broken while the ML-KEM component stays intact; it exercises the hybrid AT_LEAST_ONE survivorship model and asserts no real cryptanalytic result.",
+      "new_evidence_required": [
+        "ECDH_PUBLIC_KEY_VALIDATION"
+      ],
+      "notes": "The broken set names EC_DH_CDH. Because EC_DH_CDH depends on EC_DLOG (not the reverse), breaking CDH does not reach EC_DLOG, so the affected classical mechanisms are only X25519 and P-256 ECDH (P-256 ECDSA is not affected in this model). Under the AT_LEAST_ONE combiner every hybrid survives because ML-KEM survives. The classical-only conclusion (interoperability lost, post-quantum confidentiality retained) is a survivorship refinement, not a proof."
+    },
+    {
+      "id": "SYN-2026-012",
+      "kind": "COMPONENT_COMPROMISE",
+      "triggering_assumption": null,
+      "broken_assumptions": ["EC_DH_CDH", "MLKEM_INDCCA_REDUCTION"],
+      "scope": "FAMILY_COMPROMISE",
+      "summary": "Synthetic rehearsal in which both the classical EC-DH and the ML-KEM component assumptions are broken at once; it is the control that makes the hybrid combiner fail and asserts no real cryptanalytic result.",
+      "new_evidence_required": [
+        "ECDH_PUBLIC_KEY_VALIDATION",
+        "ENTROPY_SOURCE_AUDIT",
+        "HASH_PRIMITIVE_BINDING",
+        "HYBRID_COMBINER_BINDING",
+        "MLKEM_IMPLICIT_REJECTION_CT",
+        "NTT_CORRECTNESS"
+      ],
+      "notes": "Both components are in the broken set, so under AT_LEAST_ONE no component survives and all four hybrids are affected: the FAILS branch is reachable. Comparing SYN-2026-010 and -011 (one component broken, hybrids survive) against this event (both broken, hybrids fail) is the surviving-component property the rehearsal demonstrates."
     }
   ]
 }

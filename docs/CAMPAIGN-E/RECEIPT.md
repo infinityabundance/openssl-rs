@@ -193,3 +193,93 @@ python3 docs/CAMPAIGN-E/rehearse.py --all > docs/CAMPAIGN-E/rehearsal.log 2>&1
 python3 docs/CAMPAIGN-E/rehearse.py --incident SYN-2026-009 > docs/CAMPAIGN-E/canary.log 2>&1
 python3 docs/CAMPAIGN-B/validate.py docs/CAMPAIGN-B/assumptions.json
 ```
+
+---
+
+## 10. Additive update (2026-12-01) — hybrid surviving-component analysis
+
+This section is appended; §§1–9 above remain the historical record of the
+9-event rehearsal and are not rewritten. The graph and the rehearsal were
+extended additively, and the logs regenerated.
+
+### 10.1 Combiner metadata (Campaign-B)
+
+The four hybrid mechanisms now carry an explicit `combiner` object:
+
+| mechanism | classical `components` | `pq_components` | `surviving` | `spec_ref` |
+|---|---|---|---|---|
+| `X25519MLKEM768` | `EC_DH_CDH` | `MLKEM_INDCCA_REDUCTION` | `AT_LEAST_ONE` | `CA-RFC9954` |
+| `X448MLKEM1024` | `EC_DH_CDH` | `MLKEM_INDCCA_REDUCTION` | `AT_LEAST_ONE` | `CA-RFC10024` |
+| `SecP256r1MLKEM768` | `EC_DH_CDH` | `MLKEM_INDCCA_REDUCTION` | `AT_LEAST_ONE` | `CA-RFC10024` |
+| `SecP384r1MLKEM1024` | `EC_DH_CDH` | `MLKEM_INDCCA_REDUCTION` | `AT_LEAST_ONE` | `CA-RFC10024` |
+
+`validate.py` gained an optional `combiner` check (required keys, a valid
+`surviving` mode, component ids that resolve to declared assumptions, and
+`spec_ref` a declared source id or `UNVERIFIED`); **no existing rule was
+relaxed**. It exits **0** at 22 assumptions / 19 edges / 29 mechanisms /
+39 properties / 13 obligations / 5 consumers / 14 sources, `VIOLATIONS: 0`.
+Graph SHA-256 after the addition:
+`9103f0a318f3c9c53dfb010713b77eb58b5faccd9032804efe2b187cdf140c3d`.
+
+### 10.2 The three hybrid events (Campaign-E)
+
+`rehearse.py` now reads `combiner`. For a multi-component event the broken set
+is the transitive closure of `broken_assumptions`; a hybrid is marked affected
+iff **every** component is broken (`AT_LEAST_ONE`), while non-hybrid mechanisms
+keep the single-trigger rule.
+
+| event | broken set | affected mech. | hybrid result |
+|---|---|---|---|
+| `SYN-2026-010` | `MLKEM_INDCCA_REDUCTION` (classical intact) | 3 | all 4 **SURVIVE** (survivor `EC_DH_CDH`) |
+| `SYN-2026-011` | `EC_DH_CDH` (ML-KEM intact) | 2 | all 4 **SURVIVE** (survivor `MLKEM_INDCCA_REDUCTION`) |
+| `SYN-2026-012` | both | 9 | all 4 **FAIL** (all components broken) |
+
+Per hybrid, `X25519MLKEM768`, `X448MLKEM1024`, `SecP256r1MLKEM768` and
+`SecP384r1MLKEM1024` each report `SURVIVES` for 010 and 011, and `FAILS` for 012.
+`EVIDENCE_CROSSCHECK` is `MATCH` for all three events. Evidence:
+`docs/CAMPAIGN-E/hybrid-surviving.log` (three events, 219 lines).
+
+### 10.3 Mutation-sensitivity control (`--invert-combiner`)
+
+`--invert-combiner` forces `ALL_REQUIRED` (AND): a hybrid fails if any component
+is broken. Under it, `SYN-2026-010` flips all four hybrids to **FAILS**
+(`a required component is broken: MLKEM_INDCCA_REDUCTION`), proving the outcome
+follows the survivorship model rather than a hardcoded constant. Evidence:
+`docs/CAMPAIGN-E/hybrid-inverted.log` (79 lines).
+
+### 10.4 Regenerated logs and the canary
+
+- `--all` now emits **12** reports (9 original + 3 hybrid events), exit **0**;
+  two consecutive runs are byte-identical (`cmp`).
+- Canary `SYN-2026-009` still reports `AFFECTED: 0` with the full unaffected set
+  (29 mechanisms / 13 obligations / 5 consumers / 22 assumptions; the
+  assumption total is 22 in the current graph, up from 19 in §1 because of the
+  prior Campaign-D candidate nodes).
+- Digests: `rehearsal.log` `2e37389443231ceeedb8d5385afae2f0318180ca90b87cdd80cf6c0fd0636df5`
+  (938 lines); `canary.log` `d15f219b7caa8a692b722f0b3c6a7148d5a9a4929cfb7524348bdec512854dec`
+  (65 lines); `hybrid-surviving.log` `64ff9dc9bd09622d3e242d8f582a11ff6333ada7ba1686a10e2aea455dec7666`;
+  `hybrid-inverted.log` `5e1f17f9cbfd77c5586c5eb96c8293d5981ba3f94ca7ef9032c8c233b82c12ec`.
+
+```
+python3 docs/CAMPAIGN-B/validate.py docs/CAMPAIGN-B/assumptions.json
+python3 docs/CAMPAIGN-E/rehearse.py --all > docs/CAMPAIGN-E/rehearsal.log 2>&1
+python3 docs/CAMPAIGN-E/rehearse.py --incident SYN-2026-010 > docs/CAMPAIGN-E/hybrid-surviving.log 2>&1
+python3 docs/CAMPAIGN-E/rehearse.py --incident SYN-2026-011 >> docs/CAMPAIGN-E/hybrid-surviving.log 2>&1
+python3 docs/CAMPAIGN-E/rehearse.py --incident SYN-2026-012 >> docs/CAMPAIGN-E/hybrid-surviving.log 2>&1
+python3 docs/CAMPAIGN-E/rehearse.py --incident SYN-2026-010 --invert-combiner > docs/CAMPAIGN-E/hybrid-inverted.log 2>&1
+python3 docs/CAMPAIGN-E/rehearse.py --incident SYN-2026-009 > docs/CAMPAIGN-E/canary.log 2>&1
+```
+
+### 10.5 Non-claims (explicit)
+
+- The `AT_LEAST_ONE` survivorship is a **specified combiner property**, and its
+  **normative binding to SP 800-227 / RFC 9954 is UNVERIFIED**: only the
+  existence and title of those standards were checked in Campaign A; the
+  combiner's security proof was neither retrieved nor re-derived. `spec_ref`
+  cites `CA-RFC9954` / `CA-RFC10024` as specification anchors, not as a verified
+  proof.
+- This demonstrates the **mechanism** (graph routing under a survivorship
+  model), **not cryptographic proof**: no cryptanalysis, vector, timing
+  measurement or proof check was performed.
+- No obligation state changed, no mechanism graduated, no `src/` change, no
+  build/test/benchmark, and no commit or push.

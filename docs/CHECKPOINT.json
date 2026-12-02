@@ -176,18 +176,28 @@
       ],
       "written": "2026-12-01T23:40:00Z",
       "source_commit": "cef80ea7f",
-      "state": "rehearsal demonstrated: 8 synthetic real-category events plus 1 canary over the Campaign-B graph; canary reports AFFECTED: 0 and enumerates 29 mechanisms / 13 obligations / 5 consumers / 19 assumptions unaffected; authored-vs-derived EVIDENCE_CROSSCHECK MATCH for all 9 events; output deterministic (byte-identical repeat); unknown incident id exits 2, bad trigger/obligation/scope exits 3; all reports SYNTHETIC and segregated from src/ and the build",
+      "state": "rehearsal demonstrated: 8 synthetic real-category events plus 1 canary over the Campaign-B graph; canary reports AFFECTED: 0 and enumerates 29 mechanisms / 13 obligations / 5 consumers / 19 assumptions unaffected; authored-vs-derived EVIDENCE_CROSSCHECK MATCH for all 9 events; output deterministic (byte-identical repeat); unknown incident id exits 2, bad trigger/obligation/scope exits 3; all reports SYNTHETIC and segregated from src/ and the build. Additive hybrid surviving-component extension: combiner metadata on the 4 hybrid KEMs and 3 synthetic component-compromise events (SYN-2026-010/011/012); 010 (ML-KEM broken, classical intact) and 011 (classical broken, ML-KEM intact) leave all 4 hybrids SURVIVES, 012 (both broken) makes all 4 FAILS; --invert-combiner flips 010's four hybrids to FAILS; full rehearsal now 12 reports, cross-check MATCH for all 12",
       "obligations_state": "every Campaign-B obligation is still OPEN or UNVERIFIED: a routing rehearsal adds no evidence and closes nothing",
       "needs_build_window": true,
       "finding": "for a Module-LWE event the signature migration path is SLH-DSA (hash-based, diverse), but no mathematically diverse KEM is implemented: FrodoKEM/HQC are P1 and NOT admitted; hybrid KEMs survive by their recorded OR combiner only if the classical half survives",
+      "hybrid_surviving_component": {
+        "events": ["SYN-2026-010", "SYN-2026-011", "SYN-2026-012"],
+        "combiner_field": "mechanism-level `combiner` on X25519MLKEM768, X448MLKEM1024, SecP256r1MLKEM768, SecP384r1MLKEM1024",
+        "path": "docs/CAMPAIGN-E/hybrid-surviving.log",
+        "negative_control": "docs/CAMPAIGN-E/hybrid-inverted.log",
+        "result": "SYN-2026-010 (MLKEM_INDCCA_REDUCTION broken, EC_DH_CDH intact) and SYN-2026-011 (EC_DH_CDH broken, MLKEM_INDCCA_REDUCTION intact) leave all 4 hybrid KEMs SURVIVES under the AT_LEAST_ONE combiner; SYN-2026-012 (both broken) makes all 4 FAILS. --invert-combiner (ALL_REQUIRED) flips SYN-2026-010 to FAILS, so the outcome follows the survivorship model, not a constant.",
+        "non_claim": "the AT_LEAST_ONE survivorship is a stated combiner property; its normative binding to SP 800-227 / RFC 9954 is UNVERIFIED, and this demonstrates the mechanism, not cryptographic proof"
+      },
       "non_claims": "no real vulnerability or cryptanalysis asserted; no build/test/benchmark run; no mechanism graduated",
       "inputs_sha256": {
-        "incidents.json": "8f1df99202c132ac48467fcedba017c6d68c854d0aabc05999d6f0daa7363220",
-        "rehearse.py": "3071b10ec8079c8c06148cad371ba3a9a1dd6cabdef86806cbad304dc72c66be",
-        "rehearsal.log": "9a55af3538f63bd76d010b43772399794ea2bbb309f64e5c3111a8cfaf0ea438",
-        "canary.log": "70c47660056a99abd10a4cdde8d487971e3f4890c3dc5230da10db5a7b9aa635"
+        "incidents.json": "d7d1de65e527d2e0afce5a9cfc5227190b86e2a594b284508a283a28281ff7c2",
+        "rehearse.py": "0469e483962bc0ec9bef898d12253a05312f14f8fa22daf78f8dd694312ad7f5",
+        "rehearsal.log": "2e37389443231ceeedb8d5385afae2f0318180ca90b87cdd80cf6c0fd0636df5",
+        "canary.log": "d15f219b7caa8a692b722f0b3c6a7148d5a9a4929cfb7524348bdec512854dec",
+        "hybrid-surviving.log": "64ff9dc9bd09622d3e242d8f582a11ff6333ada7ba1686a10e2aea455dec7666",
+        "hybrid-inverted.log": "5e1f17f9cbfd77c5586c5eb96c8293d5981ba3f94ca7ef9032c8c233b82c12ec"
       },
-      "graph_sha256": "796ad9e34c4d48a836997f3fae9f437bfd5119883bee7ba9e554c5759d7d1e10",
+      "graph_sha256": "9103f0a318f3c9c53dfb010713b77eb58b5faccd9032804efe2b187cdf140c3d",
       "identity_note": "rehearsed against the working-tree graph digest above, not against a commit that contains it; re-run rehearse.py --all and regenerate both logs if the graph changes."
     }
   },
@@ -212,7 +222,8 @@
     "campaign-e-incident-rehearsal: a build-free, synthetic, segregated incident rehearsal over the Campaign-B graph, 8 real-category events plus 1 canary; canary AFFECTED: 0 with the full unaffected set enumerated; evidence cross-check MATCH; deterministic; Module-LWE events show SLH-DSA as the diverse signature path and no diverse KEM implemented. It demonstrates routing, not cryptanalysis, closes no obligation and is NOT_RUN for assurance pending a build window. Evidence: docs/CAMPAIGN-E/RECEIPT.md.",
     "campaign-b-candidate-diversification-nodes: Campaign-B graph extended additively with candidate-only base assumption nodes LWE, RING_LWE and CODE_DECODING (kind consistent with the existing validator, health_state UNKNOWN, evidence in docs/CAMPAIGN-D/). No edges added: no defensible reduction links unstructured LWE, ring-LWE or code decoding to the structured MODULE_LWE/MODULE_SIS assumptions. validate.py exits 0 at 22 assumptions / 19 edges / 29 mechanisms / 39 properties / 13 obligations / 5 consumers with 0 violations; impact.py reports affected_mechanisms=0 and the full unaffected set for CODE_DECODING and LWE. No obligation changed state and no mechanism graduated. Evidence: docs/CAMPAIGN-B/validate.log, impact-CODE_DECODING.log, impact-LWE.log.",
     "campaign-c-hybrid-gap: source-level gap analysis at b480c49b (2026-12-01) recording that the hybrid KEM concatenation exists at the provider layer but no TLS handshake consumes it, and that X448MLKEM1024 lacks TLS group metadata. GAP-REGISTER.json has 45 items (14/7/7/7/10); analysis only, no build and no cryptography-axis evidence. Evidence: docs/CAMPAIGN-C/RECEIPT.md.",
-    "campaign-d-admission-register: FrodoKEM and HQC recorded as deliberate NOT_ADMITTED / NOT_IMPLEMENTED diversification candidates with spec_status UNVERIFIED (FrodoKEM ISO text BLOCKED:http-403; HQC final FIPS not yet issued); ADMISSION-REGISTER.json valid JSON, assumption binding explicitly declines to reuse MODULE_LWE, and no candidate code exists under src/. Evidence: docs/CAMPAIGN-D/RECEIPT.md."
+    "campaign-d-admission-register: FrodoKEM and HQC recorded as deliberate NOT_ADMITTED / NOT_IMPLEMENTED diversification candidates with spec_status UNVERIFIED (FrodoKEM ISO text BLOCKED:http-403; HQC final FIPS not yet issued); ADMISSION-REGISTER.json valid JSON, assumption binding explicitly declines to reuse MODULE_LWE, and no candidate code exists under src/. Evidence: docs/CAMPAIGN-D/RECEIPT.md.",
+    "campaign-e-hybrid-surviving-component: additive Campaign-B / Campaign-E extension (2026-12-01) adding a mechanism-level `combiner` object to the 4 hybrid KEMs (AT_LEAST_ONE over classical EC_DH_CDH + MLKEM_INDCCA_REDUCTION; spec_ref CA-RFC9954 / CA-RFC10024) and 3 synthetic component-compromise events. Under AT_LEAST_ONE, SYN-2026-010 (ML-KEM broken, classical intact) and SYN-2026-011 (classical broken, ML-KEM intact) leave all 4 hybrids SURVIVES, while SYN-2026-012 (both broken) makes all 4 FAILS; --invert-combiner (ALL_REQUIRED) flips 010 to FAILS. validate.py exits 0 at 22/19/29/39/13/5/14 with 0 violations; full rehearsal is 12 reports with canary AFFECTED: 0, EVIDENCE_CROSSCHECK MATCH for all 12, and is deterministic; docs_consistency.py and test_assumption_graph exit 0. The AT_LEAST_ONE survivorship is a specified combiner property whose normative binding to SP 800-227 / RFC 9954 is UNVERIFIED: it demonstrates the mechanism, not cryptographic proof. Evidence: docs/CAMPAIGN-E/{hybrid-surviving.log,hybrid-inverted.log,RECEIPT.md}."
   ],
   "active_obligation": {
     "id": "CONSUMER-SAFE-COMPATIBLE-OPENSSH-CURL",

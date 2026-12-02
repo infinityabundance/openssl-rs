@@ -405,6 +405,7 @@
     {
       "id": "X25519MLKEM768", "family": "HYBRID-KEM", "parameter_set": "X25519MLKEM768", "standard_ref": "CA-RFC9954",
       "evidence_refs": ["src/provider/mlx_kem.rs", "src/provider/kem.rs", "src/provider/keymgmt.rs", "src/provider/capabilities.rs", "src/ssl/t1_lib.rs"],
+      "combiner": {"surviving": "AT_LEAST_ONE", "components": ["EC_DH_CDH"], "pq_components": ["MLKEM_INDCCA_REDUCTION"], "spec_ref": "CA-RFC9954"},
       "properties": [
         {"name": "HYBRID_KEX_SECURITY", "assumptions": ["EC_DH_CDH", "MLKEM_INDCCA_REDUCTION"], "reduction_ref": "CA-RFC10024", "status": "UNVERIFIED", "surviving_component_model": "The TLS 1.3 hybrid shared secret concatenates the classical (X25519) and ML-KEM-768 secrets before the key schedule, so the construction survives if at least one component survives (OR model). The model is stated, not verified; impact propagation conservatively flags the hybrid when either component weakens."}
       ]
@@ -412,6 +413,7 @@
     {
       "id": "X448MLKEM1024", "family": "HYBRID-KEM", "parameter_set": "X448MLKEM1024", "standard_ref": "CA-RFC10024",
       "evidence_refs": ["src/provider/mlx_kem.rs", "src/provider/kem.rs", "src/provider/keymgmt.rs", "src/ec/curve448.rs"],
+      "combiner": {"surviving": "AT_LEAST_ONE", "components": ["EC_DH_CDH"], "pq_components": ["MLKEM_INDCCA_REDUCTION"], "spec_ref": "CA-RFC10024"},
       "properties": [
         {"name": "HYBRID_KEX_SECURITY", "assumptions": ["EC_DH_CDH", "MLKEM_INDCCA_REDUCTION"], "reduction_ref": "CA-RFC10024", "status": "UNVERIFIED", "surviving_component_model": "Concatenation combiner over X448 and ML-KEM-1024; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens."}
       ]
@@ -419,6 +421,7 @@
     {
       "id": "SecP256r1MLKEM768", "family": "HYBRID-KEM", "parameter_set": "SecP256r1MLKEM768", "standard_ref": "CA-RFC10024",
       "evidence_refs": ["src/provider/mlx_kem.rs", "src/provider/kem.rs", "src/provider/keymgmt.rs", "src/ec/p256.rs"],
+      "combiner": {"surviving": "AT_LEAST_ONE", "components": ["EC_DH_CDH"], "pq_components": ["MLKEM_INDCCA_REDUCTION"], "spec_ref": "CA-RFC10024"},
       "properties": [
         {"name": "HYBRID_KEX_SECURITY", "assumptions": ["EC_DH_CDH", "MLKEM_INDCCA_REDUCTION"], "reduction_ref": "CA-RFC10024", "status": "UNVERIFIED", "surviving_component_model": "Concatenation combiner over NIST P-256 and ML-KEM-768; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens."}
       ]
@@ -426,6 +429,7 @@
     {
       "id": "SecP384r1MLKEM1024", "family": "HYBRID-KEM", "parameter_set": "SecP384r1MLKEM1024", "standard_ref": "CA-RFC10024",
       "evidence_refs": ["src/provider/mlx_kem.rs", "src/provider/kem.rs", "src/provider/keymgmt.rs", "src/ec/p384.rs"],
+      "combiner": {"surviving": "AT_LEAST_ONE", "components": ["EC_DH_CDH"], "pq_components": ["MLKEM_INDCCA_REDUCTION"], "spec_ref": "CA-RFC10024"},
       "properties": [
         {"name": "HYBRID_KEX_SECURITY", "assumptions": ["EC_DH_CDH", "MLKEM_INDCCA_REDUCTION"], "reduction_ref": "CA-RFC10024", "status": "UNVERIFIED", "surviving_component_model": "Concatenation combiner over NIST P-384 and ML-KEM-1024; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens."}
       ]

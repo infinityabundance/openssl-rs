@@ -10,7 +10,12 @@ Checks:
     obligation mechanism refs, mechanism standard_ref and edge endpoints;
   * invalid health_state / property status / obligation state / assumption kind;
   * any numeric field named probability, bits, confidence, security_level or
-    bit_security, at any nesting depth.
+    bit_security, at any nesting depth;
+  * when a mechanism carries an optional `combiner` object (hybrid KEM
+    survivorship metadata), its required keys, the `surviving` mode, that every
+    component names a declared assumption id, and that `spec_ref` is a declared
+    source id or `UNVERIFIED`. The field is optional; a mechanism without it is
+    validated exactly as before.
 
 Repo-relative references (evidence_refs and reduction_ref) are resolved against
 an explicit repository root. The default is derived from *this script's* own
@@ -115,6 +120,36 @@ class Checker:
             elif not self.resolvable(ref):
                 self.fail("%s: dangling evidence_ref %r" % (where, ref))
 
+    def check_combiner(self, combiner, where):
+        """Validate an optional mechanism-level hybrid combiner object.
+
+        Additive: the field is optional and no existing rule is relaxed. It
+        records which assumptions a hybrid KEM combines and how it survives.
+        """
+        cwhere = "%s.combiner" % where
+        if not isinstance(combiner, dict):
+            self.fail("%s: combiner must be an object" % cwhere)
+            return
+        for field in ("surviving", "components", "pq_components", "spec_ref"):
+            if field not in combiner:
+                self.fail("%s: missing required field %r" % (cwhere, field))
+        if combiner.get("surviving") not in {"AT_LEAST_ONE", "ALL_REQUIRED"}:
+            self.fail("%s: invalid surviving mode %r (expected AT_LEAST_ONE "
+                      "or ALL_REQUIRED)" % (cwhere, combiner.get("surviving")))
+        for field in ("components", "pq_components"):
+            values = combiner.get(field)
+            if not isinstance(values, list) or not values:
+                self.fail("%s: %s must be a non-empty array" % (cwhere, field))
+                continue
+            for ref in values:
+                if ref not in self.assumption_ids:
+                    self.fail("%s: %s names unknown assumption %r"
+                              % (cwhere, field, ref))
+        spec_ref = combiner.get("spec_ref")
+        if spec_ref != "UNVERIFIED" and spec_ref not in self.source_ids:
+            self.fail("%s: spec_ref %r must be a declared source id or UNVERIFIED"
+                      % (cwhere, spec_ref))
+
     def scan_numeric_keys(self, node, path="$"):
         if isinstance(node, dict):
             for key, value in node.items():
@@ -191,6 +226,9 @@ class Checker:
                     self.fail("%s: assumptions must be a non-empty array" % pwhere)
                 if not isinstance(prop.get("reduction_ref"), str):
                     self.fail("%s: reduction_ref must be a string" % pwhere)
+            combiner = node.get("combiner")
+            if combiner is not None:
+                self.check_combiner(combiner, where)
 
         for index, node in enumerate(graph.get("obligations", [])):
             where = "obligations[%d](%s)" % (index, node.get("id"))

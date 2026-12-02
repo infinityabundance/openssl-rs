@@ -21,10 +21,26 @@ INDIRECTLY affected when it names a *reached* assumption other than the trigger
 and does not name the trigger itself. Obligations and consumers follow from the
 affected mechanisms and families.
 
+Hybrid surviving-component model
+--------------------------------
+A mechanism that carries a ``combiner`` object is a hybrid KEM. It names a
+survivorship mode (``surviving``), classical ``components`` and post-quantum
+``pq_components`` (all assumption ids) and a ``spec_ref``. Under
+``AT_LEAST_ONE`` the hybrid is affected only when **every** component is in the
+broken set (it survives if at least one does); under ``ALL_REQUIRED`` it is
+affected when **any** component breaks. The broken set is the transitive
+closure of the event's ``broken_assumptions`` list when present, and of the
+single ``triggering_assumption`` otherwise. Mechanisms without a ``combiner``
+keep the single-trigger rule unchanged. ``--invert-combiner`` forces
+``ALL_REQUIRED`` as a mutation-sensitivity control: it must change the reported
+result, showing the outcome follows the survivorship model and is not a
+constant.
+
 Usage
 -----
     python3 docs/CAMPAIGN-E/rehearse.py --all
     python3 docs/CAMPAIGN-E/rehearse.py --incident SYN-2026-009
+    python3 docs/CAMPAIGN-E/rehearse.py --incident SYN-2026-010 --invert-combiner
 
 Exit codes
 ----------
@@ -112,44 +128,100 @@ def closure(start, dependents):
     return seen
 
 
-def analyse(graph, trigger):
-    """Return the affected-set view for one synthetic event."""
+def hybrid_fails(combiner, reached, inverted):
+    """Return True when a hybrid KEM is broken under the survivorship model."""
+    components = list(combiner.get("components", [])) + list(
+        combiner.get("pq_components", [])
+    )
+    if not components:
+        return False
+    broken = [c for c in components if c in reached]
+    if inverted or combiner.get("surviving") == "ALL_REQUIRED":
+        # ALL_REQUIRED: every component must survive, so any break fails it.
+        return bool(broken)
+    # AT_LEAST_ONE: it fails only when every component is in the broken set.
+    return len(broken) == len(components)
+
+
+def analyse(graph, trigger, broken_assumptions=None, inverted=False):
+    """Return the affected-set view for one synthetic event.
+
+    A legacy event names one ``triggering_assumption``. A multi-component event
+    names a ``broken_assumptions`` list; mechanisms that declare a ``combiner``
+    are then decided by survivorship, while non-hybrid mechanisms keep the
+    single-trigger rule.
+    """
     assumptions, mechanisms, obligations, consumers = index_graph(graph)
     dependents = reverse_edges(graph)
 
-    if trigger is None:
-        return {
-            "reached": set(),
-            "direct_rows": [],
-            "indirect_rows": [],
-            "affected_mechanisms": [],
-            "affected_obligations": [],
-            "affected_families": [],
-            "affected_consumers": [],
-            "unaffected_mechanisms": sorted(mechanisms),
-            "unaffected_obligations": sorted(obligations),
-            "unaffected_consumers": sorted(consumers),
-            "unaffected_assumptions": sorted(assumptions),
-            "needed_properties": [],
-        }
+    zero_view = {
+        "roots": [],
+        "reached": set(),
+        "direct_rows": [],
+        "indirect_rows": [],
+        "affected_mechanisms": [],
+        "affected_obligations": [],
+        "affected_families": [],
+        "affected_consumers": [],
+        "unaffected_mechanisms": sorted(mechanisms),
+        "unaffected_obligations": sorted(obligations),
+        "unaffected_consumers": sorted(consumers),
+        "unaffected_assumptions": sorted(assumptions),
+        "needed_properties": [],
+    }
 
-    if trigger not in assumptions:
-        raise InputError(
-            "triggering_assumption %r is not an assumption id in the graph" % trigger
-        )
+    if broken_assumptions is not None:
+        hybrid_aware = True
+        roots = list(broken_assumptions)
+        if not roots:
+            return zero_view
+        reached = set()
+        for root in roots:
+            if root not in assumptions:
+                raise InputError(
+                    "broken_assumptions %r is not an assumption id in the graph"
+                    % root
+                )
+            reached |= closure(root, dependents)
+    else:
+        hybrid_aware = False
+        if trigger is None:
+            return zero_view
+        if trigger not in assumptions:
+            raise InputError(
+                "triggering_assumption %r is not an assumption id in the graph"
+                % trigger
+            )
+        roots = [trigger]
+        reached = closure(trigger, dependents)
 
-    reached = closure(trigger, dependents)
-    indirect_sources = reached - {trigger}
+    root_set = set(roots)
+    indirect_sources = reached - root_set
 
     direct_rows = []
     indirect_rows = []
     for mechanism_id in sorted(mechanisms):
-        for prop in mechanisms[mechanism_id].get("properties", []):
+        mechanism = mechanisms[mechanism_id]
+        if hybrid_aware and mechanism.get("combiner"):
+            # A hybrid's effect is decided by its combiner, not by the
+            # single-trigger rule; it is added below only when it fails.
+            continue
+        for prop in mechanism.get("properties", []):
             cited = prop.get("assumptions", [])
-            if trigger in cited:
+            if root_set & set(cited):
                 direct_rows.append((mechanism_id, prop))
             elif set(cited) & indirect_sources:
                 indirect_rows.append((mechanism_id, prop))
+
+    if hybrid_aware:
+        for mechanism_id in sorted(mechanisms):
+            mechanism = mechanisms[mechanism_id]
+            combiner = mechanism.get("combiner")
+            if not combiner:
+                continue
+            if hybrid_fails(combiner, reached, inverted):
+                for prop in mechanism.get("properties", []):
+                    direct_rows.append((mechanism_id, prop))
 
     affected_mechanisms = sorted(
         {m for m, _ in direct_rows} | {m for m, _ in indirect_rows}
@@ -174,6 +246,7 @@ def analyse(graph, trigger):
     )
 
     return {
+        "roots": roots,
         "reached": reached,
         "direct_rows": direct_rows,
         "indirect_rows": indirect_rows,
@@ -209,6 +282,46 @@ def emit_ids(title, ids):
     print("  %s (%d): %s" % (title, len(ids), ", ".join(ids) if ids else "(none)"))
 
 
+def hybrid_report(mechanisms, reached, inverted):
+    """Print the dedicated hybrid surviving-component section."""
+    print("HYBRID SURVIVING-COMPONENT")
+    model = "ALL_REQUIRED (--invert-combiner)" if inverted else "AT_LEAST_ONE (data)"
+    print("  survivorship model: %s" % model)
+    print("  note: survivorship is a stated combiner property, not a security proof;")
+    print("        the normative binding to SP 800-227 / RFC 9954 is UNVERIFIED.")
+    rows = 0
+    for mechanism_id in sorted(mechanisms):
+        combiner = mechanisms[mechanism_id].get("combiner")
+        if not combiner:
+            continue
+        rows += 1
+        components = list(combiner.get("components", [])) + list(
+            combiner.get("pq_components", [])
+        )
+        broken = [c for c in components if c in reached]
+        intact = [c for c in components if c not in reached]
+        surviving = "ALL_REQUIRED" if inverted else combiner.get("surviving")
+        if hybrid_fails(combiner, reached, inverted):
+            status = "FAILS"
+            if surviving == "ALL_REQUIRED":
+                reason = "a required component is broken: %s" % (
+                    ", ".join(broken) or "(none)")
+            else:
+                reason = "all components broken: %s" % (
+                    ", ".join(broken) or "(none)")
+        else:
+            status = "SURVIVES"
+            reason = "surviving component(s): %s" % (
+                ", ".join(intact) or "(none)")
+        print(
+            "  - %s: %s [model=%s] components=%s; %s"
+            % (mechanism_id, status, surviving, ",".join(components), reason)
+        )
+    if rows == 0:
+        print("  (no hybrid mechanism declares combiner metadata)")
+    print("")
+
+
 def crosscheck(incident, view, obligations):
     """Compare the authored new_evidence_required against the derived set."""
     authored = incident.get("new_evidence_required", [])
@@ -228,13 +341,25 @@ def crosscheck(incident, view, obligations):
     return "MATCH"
 
 
-def render(graph, incident, assumptions, mechanisms, obligations, consumers):
-    view = analyse(graph, incident.get("triggering_assumption"))
+def render(graph, incident, assumptions, mechanisms, obligations, consumers,
+           inverted=False):
+    view = analyse(
+        graph,
+        incident.get("triggering_assumption"),
+        incident.get("broken_assumptions"),
+        inverted,
+    )
 
     print("=" * 78)
     print("INCIDENT: %s" % incident["id"])
     print("KIND: %s" % incident["kind"])
-    print("TRIGGER: %s" % (incident.get("triggering_assumption") or "(none)"))
+    broken_assumptions = incident.get("broken_assumptions")
+    if broken_assumptions is None:
+        print("TRIGGER: %s" % (incident.get("triggering_assumption") or "(none)"))
+    else:
+        print("TRIGGER: (none; multi-component event)")
+        print("BROKEN_COMPONENTS: %s"
+              % (", ".join(broken_assumptions) if broken_assumptions else "(none)"))
     print("SCOPE: %s" % incident.get("scope"))
     print("SYNTHETIC: yes — no cryptanalytic claim, no defect asserted")
     print("SUMMARY: %s" % incident["summary"])
@@ -321,6 +446,8 @@ def render(graph, incident, assumptions, mechanisms, obligations, consumers):
     print("  caveat: %s." % PROPERTY_NAME_CAVEAT)
     print("")
 
+    hybrid_report(mechanisms, view["reached"], inverted)
+
     print("REQUIRED NEW EVIDENCE")
     print("  obligations attached to affected mechanisms: %d"
           % len(view["affected_obligations"]))
@@ -370,6 +497,18 @@ def validate_incidents(incidents, graph):
             raise InputError(
                 "%s: triggering_assumption %r is not in the graph" % (ident, trigger)
             )
+        broken = incident.get("broken_assumptions")
+        if broken is not None:
+            if not isinstance(broken, list):
+                raise InputError(
+                    "%s: broken_assumptions must be an array" % ident
+                )
+            for broken_id in broken:
+                if broken_id not in assumptions:
+                    raise InputError(
+                        "%s: broken_assumptions names unknown assumption %r"
+                        % (ident, broken_id)
+                    )
         for oid in incident.get("new_evidence_required", []):
             if oid not in obligations:
                 raise InputError(
@@ -387,6 +526,11 @@ def main(argv):
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--incident", help="incident id, e.g. SYN-2026-009")
     group.add_argument("--all", action="store_true", help="every incident in order")
+    parser.add_argument(
+        "--invert-combiner", action="store_true",
+        help="treat the hybrid combiner as ALL_REQUIRED (AND) instead of "
+             "AT_LEAST_ONE; a mutation-sensitivity control showing the result "
+             "depends on the survivorship model")
     parser.add_argument("--graph", default=str(DEFAULT_GRAPH), help="path to assumptions.json")
     parser.add_argument("--incidents", default=str(DEFAULT_INCIDENTS),
                         help="path to incidents.json")
@@ -407,14 +551,16 @@ def main(argv):
 
     if args.all:
         for incident in incidents:
-            render(graph, incident, assumptions, mechanisms, obligations, consumers)
+            render(graph, incident, assumptions, mechanisms, obligations, consumers,
+                   args.invert_combiner)
         return 0
 
     selected = [i for i in incidents if i.get("id") == args.incident]
     if not selected:
         print("REHEARSAL_ERROR: unknown incident id %r" % args.incident)
         return 2
-    render(graph, selected[0], assumptions, mechanisms, obligations, consumers)
+    render(graph, selected[0], assumptions, mechanisms, obligations, consumers,
+           args.invert_combiner)
     return 0
 
 
