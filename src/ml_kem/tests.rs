@@ -40,9 +40,10 @@ use core::ptr;
 use crate::context::{OSSL_LIB_CTX_free, OSSL_LIB_CTX_new};
 
 use super::key::{
-    ossl_ml_kem_decap, ossl_ml_kem_encap_seed, ossl_ml_kem_encode_private_key, ossl_ml_kem_genkey,
-    ossl_ml_kem_get_vinfo, ossl_ml_kem_key_free, ossl_ml_kem_key_new,
-    ossl_ml_kem_parse_private_key, ossl_ml_kem_parse_public_key, ossl_ml_kem_set_seed,
+    ossl_ml_kem_decap, ossl_ml_kem_encap_seed, ossl_ml_kem_encode_private_key,
+    ossl_ml_kem_encode_public_key, ossl_ml_kem_genkey, ossl_ml_kem_get_vinfo, ossl_ml_kem_key_free,
+    ossl_ml_kem_key_new, ossl_ml_kem_parse_private_key, ossl_ml_kem_parse_public_key,
+    ossl_ml_kem_set_seed,
 };
 use super::{
     MlKemKey, MlKemVinfo, EVP_PKEY_ML_KEM_1024, EVP_PKEY_ML_KEM_512, EVP_PKEY_ML_KEM_768,
@@ -946,6 +947,122 @@ fn valid_roundtrip_unchanged() {
             got, f.encapped,
             "{name}: decaps(encaps) must return the encapsulated shared secret"
         );
+    }
+}
+
+/// The independent Python reference model's deterministic ML-KEM-512 vector, embedded at compile
+/// time. `forensics/reference/mlkem_kem_ref.py` generated every byte below from fixed coins; the
+/// file also records the exact invocation. This is the Rust↔model link that
+/// `docs/CAMPAIGN-B/REFINEMENT-CHAIN.md` records as NOT_RUN: an *external* implementation's
+/// ciphertext decapsulated by the converted crate.
+const REFERENCE_VECTOR: &str =
+    include_str!("../../evidence/build-window-2026-12-02/mlkem-reference-vector.json");
+
+/// The hex value of a top-level `"name": "<hex>"` field in the embedded reference vector.
+/// The vector is our own generator's output, so a missing field is a test-setup failure.
+fn reference_field(name: &str) -> Vec<u8> {
+    let needle = std::format!("\"{name}\": \"");
+    let start = REFERENCE_VECTOR
+        .find(&needle)
+        .unwrap_or_else(|| std::panic!("reference vector has no field {name}"))
+        + needle.len();
+    let rest = &REFERENCE_VECTOR[start..];
+    let end = rest
+        .find('"')
+        .unwrap_or_else(|| std::panic!("reference vector field {name} is unterminated"));
+    hex(&rest[..end])
+}
+
+/// **Rust decapsulation reproduces the independent reference model's shared secret.**
+///
+/// The vector in `evidence/build-window-2026-12-02/mlkem-reference-vector.json` is produced by the
+/// Python specification model (`forensics/reference/mlkem_kem_ref.py`) from fixed `(d, z)` and a
+/// fixed encapsulation message `m`. This test imports that *external* material through the crate's
+/// public parsers and never regenerates it:
+///
+/// * the reference `ek` bytes go through `ossl_ml_kem_parse_public_key`, and re-encoding the
+///   imported key with `ossl_ml_kem_encode_public_key` must return the same bytes (the decoder
+///   accepts the external key, not merely a key it produced itself);
+/// * the reference `dk` bytes go through `ossl_ml_kem_parse_private_key`, and
+///   `ossl_ml_kem_decap` on the reference ciphertext `c` must return the reference `K`
+///   byte-for-byte;
+/// * `ossl_ml_kem_decap` on the reference tampered ciphertext `c'` must return the reference
+///   `J(z || c')` byte-for-byte, so implicit rejection is checked against the external model's
+///   branch rather than against the crate's own `kdf`.
+#[test]
+fn decaps_matches_reference_vector() {
+    let ek = reference_field("ek_hex");
+    let dk = reference_field("dk_hex");
+    let ctext = reference_field("ciphertext_hex");
+    let expected_k = reference_field("shared_secret_hex");
+    let tampered = reference_field("tampered_ciphertext_hex");
+    let expected_j = reference_field("rejection_secret_hex");
+
+    let vinfo = vinfo_of(EVP_PKEY_ML_KEM_512);
+    assert_eq!(ek.len(), vinfo.pubkey_bytes, "reference ek length");
+    assert_eq!(dk.len(), vinfo.prvkey_bytes, "reference dk length");
+    assert_eq!(
+        ctext.len(),
+        vinfo.ctext_bytes,
+        "reference ciphertext length"
+    );
+    assert_eq!(
+        tampered.len(),
+        vinfo.ctext_bytes,
+        "reference tampered length"
+    );
+    assert_eq!(expected_k.len(), ML_KEM_SHARED_SECRET_BYTES);
+    assert_eq!(expected_j.len(), ML_KEM_SHARED_SECRET_BYTES);
+
+    let libctx = fresh_libctx();
+    // SAFETY: every pointer below is this test's own; the reference buffers are readable for their
+    // lengths (checked above) and the crate objects are live between creation and free.
+    unsafe {
+        // Import the external encapsulation key and prove the parser round-trips it.
+        let pubkey = ossl_ml_kem_key_new(libctx, ptr::null(), EVP_PKEY_ML_KEM_512);
+        assert!(!pubkey.is_null(), "public-key object");
+        assert_eq!(
+            ossl_ml_kem_parse_public_key(ek.as_ptr(), ek.len(), pubkey),
+            1,
+            "the reference ek must parse"
+        );
+        let mut reencoded = vec![0u8; vinfo.pubkey_bytes];
+        assert_eq!(
+            ossl_ml_kem_encode_public_key(reencoded.as_mut_ptr(), reencoded.len(), pubkey),
+            1,
+            "the imported ek must re-encode"
+        );
+        assert_eq!(
+            reencoded, ek,
+            "the imported reference ek must re-encode to the same bytes"
+        );
+        ossl_ml_kem_key_free(pubkey);
+
+        // Import the external decapsulation key and decapsulate the external ciphertexts.
+        let key = ossl_ml_kem_key_new(libctx, ptr::null(), EVP_PKEY_ML_KEM_512);
+        assert!(!key.is_null(), "private-key object");
+        assert_eq!(
+            ossl_ml_kem_parse_private_key(dk.as_ptr(), dk.len(), key),
+            1,
+            "the reference dk must parse"
+        );
+
+        let (rc, got) = decap(key, &ctext);
+        assert_eq!(rc, 1, "decaps of the reference ciphertext must succeed");
+        assert_eq!(
+            got, expected_k,
+            "Rust decaps must reproduce the reference model's shared secret K"
+        );
+
+        let (rc_j, got_j) = decap(key, &tampered);
+        assert_eq!(rc_j, 1, "implicit rejection still returns success");
+        assert_eq!(
+            got_j, expected_j,
+            "Rust decaps must reproduce the reference model's J(z || c') for the tampered vector"
+        );
+
+        ossl_ml_kem_key_free(key);
+        OSSL_LIB_CTX_free(libctx);
     }
 }
 
