@@ -4184,7 +4184,7 @@ pub(crate) unsafe fn tls13_client_drive(s: *mut Ssl) -> c_int {
                         // handshake, not block for more input.
                         // SAFETY: `s` is live (the enclosing block's safety contract).
                         let partial_type =
-                            crate::ssl::record::rec_layer_s3::tls13_buffered_handshake_type(s);
+                            crate::ssl::record::rec_layer_s3::tls13_buffered_handshake_type(&*s);
                         if partial_type >= 0 && partial_type != SSL3_MT_SERVER_HELLO {
                             ossl_statem_fatal(
                                 s,

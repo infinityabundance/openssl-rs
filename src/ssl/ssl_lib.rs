@@ -3039,9 +3039,8 @@ pub struct Timeval {
 
 /// Raise `ERR_raise(ERR_LIB_SSL, reason)` at `ssl/ssl_lib.c:line`.
 ///
-/// # Safety
-/// Nothing beyond the FFI contract: the error state is thread-local.
-unsafe fn raise_ssl(reason: c_int, line: c_int) {
+/// The error state is thread-local, so no caller obligation is needed.
+fn raise_ssl(reason: c_int, line: c_int) {
     // SAFETY: `FILE` is a static NUL-terminated string and `reason` is one of this file's
     // constants; `raise_with` writes the thread-local error queue only.
     unsafe { raise_with(ERR_LIB_SSL, reason, FILE, line) };
@@ -3125,8 +3124,7 @@ pub unsafe extern "C" fn SSL_CTX_new_ex(
 ) -> *mut SslCtx {
     guard_ffi(ptr::null_mut(), || {
         if meth.is_null() {
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_NULL_SSL_METHOD_PASSED, 4001) };
+            raise_ssl(SSL_R_NULL_SSL_METHOD_PASSED, 4001);
             return ptr::null_mut();
         }
         // `ssl_lib.c:4005`: `OPENSSL_init_ssl(OPENSSL_INIT_LOAD_SSL_STRINGS, NULL)` loads the SSL
@@ -3376,14 +3374,12 @@ unsafe impl CtxDestroy for SslCtx {
 pub unsafe extern "C" fn SSL_new(ctx: *mut SslCtx) -> *mut Ssl {
     guard_ffi(ptr::null_mut(), || {
         if ctx.is_null() {
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_NULL_SSL_CTX, 693) };
+            raise_ssl(SSL_R_NULL_SSL_CTX, 693);
             return ptr::null_mut();
         }
         // SAFETY: the function's # Safety contract makes every pointer this block uses valid.
         if unsafe { (*ctx).method }.is_null() {
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_SSL_CTX_HAS_NO_DEFAULT_SSL_VERSION, 697) };
+            raise_ssl(SSL_R_SSL_CTX_HAS_NO_DEFAULT_SSL_VERSION, 697);
             return ptr::null_mut();
         }
         // SAFETY: `ctx` is non-NULL and live; its method was checked above.
@@ -3943,8 +3939,7 @@ pub unsafe extern "C" fn SSL_clear(s: *mut Ssl) -> c_int {
         }
         // SAFETY: `s` is non-NULL and live.
         if unsafe { (*s).method }.is_null() {
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_NO_METHOD_SPECIFIED, 570) };
+            raise_ssl(SSL_R_NO_METHOD_SPECIFIED, 570);
             return 0;
         }
         1
@@ -5201,16 +5196,14 @@ pub(crate) unsafe fn ssl3_ctx_ctrl(
             // not complete and return alert 40. The argument is still validated so a NULL or
             // group-less `EC_KEY` keeps the authority's documented failure values.
             if parg.is_null() {
-                // SAFETY: a constant site.
-                unsafe { raise_ssl(ERR_R_PASSED_NULL_PARAMETER, 4451) };
+                raise_ssl(ERR_R_PASSED_NULL_PARAMETER, 4451);
                 return 0;
             }
             // SAFETY: `parg` is a live `EC_KEY` for this command.
             let group =
                 unsafe { crate::ec::key::EC_KEY_get0_group(parg.cast::<crate::ec::EcKey>()) };
             if group.is_null() {
-                // SAFETY: a constant site.
-                unsafe { raise_ssl(SSL_R_MISSING_PARAMETERS, 4457) };
+                raise_ssl(SSL_R_MISSING_PARAMETERS, 4457);
                 return 0;
             }
             // SAFETY: `group` is live.
@@ -5223,15 +5216,13 @@ pub(crate) unsafe fn ssl3_ctx_ctrl(
         SSL_CTRL_SET_TMP_DH => {
             // `s3_lib.c:4423-4439`.
             if parg.is_null() {
-                // SAFETY: a constant site.
-                unsafe { raise_ssl(ERR_R_PASSED_NULL_PARAMETER, 4425) };
+                raise_ssl(ERR_R_PASSED_NULL_PARAMETER, 4425);
                 return 0;
             }
             // SAFETY: `parg` is a live `DH` for this command.
             let pkdh = unsafe { ssl_dh_to_pkey(parg) };
             if pkdh.is_null() {
-                // SAFETY: a constant site.
-                unsafe { raise_ssl(ERR_R_DH_LIB, 4433) };
+                raise_ssl(ERR_R_DH_LIB, 4433);
                 return 0;
             }
             // SAFETY: `ctx` is live; on failure the caller frees `pkdh` (`s3_lib.c:4435-4438`).
@@ -5259,8 +5250,7 @@ pub(crate) unsafe fn ssl3_ctx_ctrl(
                 // SAFETY: `c` is live; `login` is NULL or an owned string.
                 unsafe { CRYPTO_free(c.srp_ctx.login.cast(), FILE, 0) };
                 c.srp_ctx.login = ptr::null_mut();
-                // SAFETY: a constant site.
-                unsafe { raise_ssl(SSL_R_INVALID_SRP_USERNAME, 4525) };
+                raise_ssl(SSL_R_INVALID_SRP_USERNAME, 4525);
                 return 0;
             }
             // Duplicate *before* releasing the incumbent: `parg` may be the pointer
@@ -5275,8 +5265,7 @@ pub(crate) unsafe fn ssl3_ctx_ctrl(
             unsafe { CRYPTO_free(c.srp_ctx.login.cast(), FILE, 0) };
             c.srp_ctx.login = ptr::null_mut();
             if dup.is_null() {
-                // SAFETY: a constant site.
-                unsafe { raise_ssl(ERR_R_INTERNAL_ERROR, 4529) };
+                raise_ssl(ERR_R_INTERNAL_ERROR, 4529);
                 return 0;
             }
             c.srp_ctx.login = dup;
@@ -5297,8 +5286,7 @@ pub(crate) unsafe fn ssl3_ctx_ctrl(
             unsafe { CRYPTO_free(c.srp_ctx.info.cast(), FILE, 0) };
             c.srp_ctx.info = ptr::null_mut();
             if dup.is_null() {
-                // SAFETY: a constant site.
-                unsafe { raise_ssl(ERR_R_INTERNAL_ERROR, 4538) };
+                raise_ssl(ERR_R_INTERNAL_ERROR, 4538);
                 return 0;
             }
             c.srp_ctx.info = dup;
@@ -5464,8 +5452,7 @@ pub unsafe extern "C" fn SSL_CTX_set_session_id_context(
 ) -> c_int {
     guard_ffi(0, || {
         if sid_ctx_len as usize > SSL_MAX_SID_CTX_LENGTH {
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_SSL_SESSION_ID_CONTEXT_TOO_LONG, 1034) };
+            raise_ssl(SSL_R_SSL_SESSION_ID_CONTEXT_TOO_LONG, 1034);
             return 0;
         }
         // SAFETY: `ctx` is live; `sid_ctx` holds `sid_ctx_len` bytes per the caller.
@@ -5493,8 +5480,7 @@ pub unsafe extern "C" fn SSL_set_session_id_context(
             return 0;
         }
         if sid_ctx_len as usize > SSL_MAX_SID_CTX_LENGTH {
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_SSL_SESSION_ID_CONTEXT_TOO_LONG, 1052) };
+            raise_ssl(SSL_R_SSL_SESSION_ID_CONTEXT_TOO_LONG, 1052);
             return 0;
         }
         // SAFETY: `ssl` is live; `sid_ctx` holds `sid_ctx_len` bytes per the caller.
@@ -6949,8 +6935,7 @@ pub(crate) unsafe fn ssl_read_internal(
     }
     // SAFETY: `s` is live.
     if unsafe { (*s).handshake_func }.is_none() {
-        // SAFETY: a constant site.
-        unsafe { raise_ssl(SSL_R_UNINITIALIZED, 2325) };
+        raise_ssl(SSL_R_UNINITIALIZED, 2325);
         return -1;
     }
     // SAFETY: `s` is live.
@@ -7289,8 +7274,7 @@ pub(crate) unsafe fn ssl_write_internal(
     }
     // SAFETY: `s` is live.
     if unsafe { (*s).handshake_func }.is_none() {
-        // SAFETY: a constant site.
-        unsafe { raise_ssl(SSL_R_UNINITIALIZED, 2544) };
+        raise_ssl(SSL_R_UNINITIALIZED, 2544);
         return -1;
     }
     // SAFETY: `s` is live; every read below is from it.
@@ -7352,8 +7336,7 @@ pub(crate) unsafe fn ssl_write_internal(
 pub unsafe extern "C" fn SSL_read(s: *mut Ssl, buf: *mut c_void, num: c_int) -> c_int {
     guard_ffi(-1, || {
         if num < 0 {
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_BAD_LENGTH, 2370) };
+            raise_ssl(SSL_R_BAD_LENGTH, 2370);
             return -1;
         }
         let mut readbytes: usize = 0;
@@ -7396,8 +7379,7 @@ pub unsafe extern "C" fn SSL_read_ex(
 pub unsafe extern "C" fn SSL_peek(s: *mut Ssl, buf: *mut c_void, num: c_int) -> c_int {
     guard_ffi(-1, || {
         if num < 0 {
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_BAD_LENGTH, 2505) };
+            raise_ssl(SSL_R_BAD_LENGTH, 2505);
             return -1;
         }
         let mut readbytes: usize = 0;
@@ -7440,8 +7422,7 @@ pub unsafe extern "C" fn SSL_peek_ex(
 pub unsafe extern "C" fn SSL_write(s: *mut Ssl, buf: *const c_void, num: c_int) -> c_int {
     guard_ffi(-1, || {
         if num < 0 {
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_BAD_LENGTH, 2660) };
+            raise_ssl(SSL_R_BAD_LENGTH, 2660);
             return -1;
         }
         let mut written: usize = 0;
@@ -7515,8 +7496,7 @@ pub unsafe extern "C" fn SSL_do_handshake(s: *mut Ssl) -> c_int {
         }
         // SAFETY: `s` is live.
         if unsafe { (*s).handshake_func }.is_none() {
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_CONNECTION_TYPE_NOT_SET, 4961) };
+            raise_ssl(SSL_R_CONNECTION_TYPE_NOT_SET, 4961);
             return -1;
         }
         // SAFETY: `s` is live; `check_finish_init` and the renegotiation check read/write its
@@ -7602,8 +7582,7 @@ pub unsafe extern "C" fn SSL_read_early_data(
     guard_ffi(SSL_READ_EARLY_DATA_ERROR, || {
         // SAFETY: the function's # Safety contract makes every pointer this block uses valid.
         if s.is_null() || unsafe { (*s).server } == 0 {
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(ERR_R_SHOULD_NOT_HAVE_BEEN_CALLED, 2402) };
+            raise_ssl(ERR_R_SHOULD_NOT_HAVE_BEEN_CALLED, 2402);
             return SSL_READ_EARLY_DATA_ERROR;
         }
         // SAFETY: `s` is live; every read/write below is to it.
@@ -7808,8 +7787,7 @@ pub unsafe extern "C" fn SSL_shutdown(s: *mut Ssl) -> c_int {
         }
         // SAFETY: `s` is live.
         if unsafe { (*s).handshake_func }.is_none() {
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_UNINITIALIZED, 2786) };
+            raise_ssl(SSL_R_UNINITIALIZED, 2786);
             return -1;
         }
         // SAFETY: `s` is live.
@@ -7818,8 +7796,7 @@ pub unsafe extern "C" fn SSL_shutdown(s: *mut Ssl) -> c_int {
             unsafe { ssl3_shutdown(s) }
         } else {
             // `ssl_lib.c:2799-2801`.
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_SHUTDOWN_WHILE_IN_INIT, 2800) };
+            raise_ssl(SSL_R_SHUTDOWN_WHILE_IN_INIT, 2800);
             -1
         }
     })
@@ -7871,13 +7848,11 @@ pub unsafe extern "C" fn SSL_key_update(s: *mut Ssl, updatetype: c_int) -> c_int
         // SAFETY: `s` is non-NULL and live; `connection_is_tls13` reads its method's version.
         let is_tls13 = unsafe { connection_is_tls13(s) };
         if !is_tls13 {
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_WRONG_SSL_VERSION, 2822) };
+            raise_ssl(SSL_R_WRONG_SSL_VERSION, 2822);
             return 0;
         }
         if updatetype != SSL_KEY_UPDATE_NOT_REQUESTED && updatetype != SSL_KEY_UPDATE_REQUESTED {
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_INVALID_KEY_UPDATE_TYPE, 2828) };
+            raise_ssl(SSL_R_INVALID_KEY_UPDATE_TYPE, 2828);
             return 0;
         }
         // SAFETY: `s` is live; every read/write below is to it.
@@ -7905,14 +7880,12 @@ unsafe fn can_renegotiate(s: *const Ssl) -> bool {
     // SAFETY: `s` is live per the caller's contract; `connection_is_tls13` reads its method
     // version.
     if unsafe { connection_is_tls13(s) } {
-        // SAFETY: a constant site.
-        unsafe { raise_ssl(SSL_R_WRONG_SSL_VERSION, 2869) };
+        raise_ssl(SSL_R_WRONG_SSL_VERSION, 2869);
         return false;
     }
     // SAFETY: `s` is live per the caller's contract.
     if unsafe { (*s).options } & SSL_OP_NO_RENEGOTIATION != 0 {
-        // SAFETY: a constant site.
-        unsafe { raise_ssl(SSL_R_NO_RENEGOTIATION, 2874) };
+        raise_ssl(SSL_R_NO_RENEGOTIATION, 2874);
         return false;
     }
     true
@@ -8170,8 +8143,7 @@ pub unsafe extern "C" fn SSL_verify_client_post_handshake(ssl: *mut Ssl) -> c_in
         // SAFETY: `ssl` is non-NULL and live; `connection_is_tls13` reads its method version.
         let is_tls13 = unsafe { connection_is_tls13(ssl) };
         if !is_tls13 {
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_WRONG_SSL_VERSION, 7407) };
+            raise_ssl(SSL_R_WRONG_SSL_VERSION, 7407);
             return 0;
         }
         // SAFETY: `ssl` is live; every read below is from it.
@@ -8518,8 +8490,7 @@ pub unsafe extern "C" fn SSL_add1_host(s: *mut Ssl, host: *const c_char) -> c_in
                 // over (or NULL), which this frame owns and has not released.
                 let old_ip = unsafe { OwnedBuf::adopt_plain(old_ip.cast::<u8>(), FILE_SEAM, 1175) };
                 if old_ip.is_some() {
-                    // SAFETY: a constant site.
-                    unsafe { raise_ssl(ERR_R_PASSED_INVALID_ARGUMENT, 1177) };
+                    raise_ssl(ERR_R_PASSED_INVALID_ARGUMENT, 1177);
                     return 0;
                 }
                 // SAFETY: `param` and `host` are per the caller's contract.
@@ -8647,22 +8618,19 @@ pub unsafe extern "C" fn SSL_CTX_check_private_key(ctx: *const SslCtx) -> c_int 
     guard_ffi(0, || {
         // SAFETY: the function's # Safety contract makes every pointer this block uses valid.
         if ctx.is_null() {
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_NO_CERTIFICATE_ASSIGNED, 2068) };
+            raise_ssl(SSL_R_NO_CERTIFICATE_ASSIGNED, 2068);
             return 0;
         }
         // SAFETY: `ctx` is non-NULL and live.
         let cpk = unsafe { cert_active_key((*ctx).cert) };
         // SAFETY: `cpk` points into the live container.
         if unsafe { (*cpk).x509 }.is_null() {
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_NO_CERTIFICATE_ASSIGNED, 2068) };
+            raise_ssl(SSL_R_NO_CERTIFICATE_ASSIGNED, 2068);
             return 0;
         }
         // SAFETY: `cpk` points into the live container.
         if unsafe { (*cpk).privatekey }.is_null() {
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_NO_PRIVATE_KEY_ASSIGNED, 2072) };
+            raise_ssl(SSL_R_NO_PRIVATE_KEY_ASSIGNED, 2072);
             return 0;
         }
         // SAFETY: both pointers are the live leaf pair per the checks above.
@@ -8684,22 +8652,19 @@ pub unsafe extern "C" fn SSL_check_private_key(ssl: *const Ssl) -> c_int {
     guard_ffi(0, || {
         // SAFETY: the function's # Safety contract makes every pointer this block uses valid.
         if ssl.is_null() {
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(ERR_R_PASSED_INVALID_ARGUMENT, 2084) };
+            raise_ssl(ERR_R_PASSED_INVALID_ARGUMENT, 2084);
             return 0;
         }
         // SAFETY: `ssl` is non-NULL and live.
         let cpk = unsafe { cert_active_key((*ssl).cert) };
         // SAFETY: `cpk` points into the live container.
         if unsafe { (*cpk).x509 }.is_null() {
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_NO_CERTIFICATE_ASSIGNED, 2088) };
+            raise_ssl(SSL_R_NO_CERTIFICATE_ASSIGNED, 2088);
             return 0;
         }
         // SAFETY: `cpk` points into the live container.
         if unsafe { (*cpk).privatekey }.is_null() {
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_NO_PRIVATE_KEY_ASSIGNED, 2092) };
+            raise_ssl(SSL_R_NO_PRIVATE_KEY_ASSIGNED, 2092);
             return 0;
         }
         // SAFETY: both pointers are the live leaf pair per the checks above.
@@ -8900,8 +8865,7 @@ unsafe extern "C" fn ct_strict(
 ) -> c_int {
     // An empty (or absent) SCT list drops straight to the authority's refusal path.
     let _ = scts;
-    // SAFETY: a constant site.
-    unsafe { raise_ssl(SSL_R_NO_VALID_SCTS, 6548) };
+    raise_ssl(SSL_R_NO_VALID_SCTS, 6548);
     0
 }
 
@@ -8921,8 +8885,7 @@ pub unsafe extern "C" fn SSL_CTX_enable_ct(ctx: *mut SslCtx, validation_mode: c_
             unsafe { SSL_CTX_set_ct_validation_callback(ctx, Some(ct_strict), ptr::null_mut()) }
         }
         _ => {
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_INVALID_CT_VALIDATION_TYPE, 6718) };
+            raise_ssl(SSL_R_INVALID_CT_VALIDATION_TYPE, 6718);
             0
         }
     })
@@ -8944,8 +8907,7 @@ pub unsafe extern "C" fn SSL_enable_ct(s: *mut Ssl, validation_mode: c_int) -> c
             unsafe { SSL_set_ct_validation_callback(s, Some(ct_strict), ptr::null_mut()) }
         }
         _ => {
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_INVALID_CT_VALIDATION_TYPE, 6731) };
+            raise_ssl(SSL_R_INVALID_CT_VALIDATION_TYPE, 6731);
             0
         }
     })
@@ -9791,8 +9753,7 @@ pub unsafe extern "C" fn SSL_get_negotiated_server_cert_type(s: *const Ssl) -> c
 pub unsafe extern "C" fn SSL_CTX_set_domain_flags(ctx: *mut SslCtx, domain_flags: u64) -> c_int {
     guard_ffi(0, || {
         let _ = (ctx, domain_flags);
-        // SAFETY: a constant site.
-        unsafe { raise_ssl(ERR_R_UNSUPPORTED, 8159) };
+        raise_ssl(ERR_R_UNSUPPORTED, 8159);
         0
     })
 }
@@ -9809,8 +9770,7 @@ pub unsafe extern "C" fn SSL_CTX_get_domain_flags(
 ) -> c_int {
     guard_ffi(0, || {
         let _ = (ctx, domain_flags);
-        // SAFETY: a constant site.
-        unsafe { raise_ssl(ERR_R_UNSUPPORTED, 8175) };
+        raise_ssl(ERR_R_UNSUPPORTED, 8175);
         0
     })
 }
@@ -10071,8 +10031,7 @@ pub unsafe extern "C" fn SSL_get_value_uint(
 ) -> c_int {
     guard_ffi(0, || {
         let _ = (s, class_, id, value);
-        // SAFETY: a constant site.
-        unsafe { raise_ssl(SSL_R_UNSUPPORTED_PROTOCOL, 8010) };
+        raise_ssl(SSL_R_UNSUPPORTED_PROTOCOL, 8010);
         0
     })
 }
@@ -10091,8 +10050,7 @@ pub unsafe extern "C" fn SSL_set_value_uint(
 ) -> c_int {
     guard_ffi(0, || {
         let _ = (s, class_, id, value);
-        // SAFETY: a constant site.
-        unsafe { raise_ssl(SSL_R_UNSUPPORTED_PROTOCOL, 8022) };
+        raise_ssl(SSL_R_UNSUPPORTED_PROTOCOL, 8022);
         0
     })
 }
@@ -10661,8 +10619,7 @@ pub unsafe extern "C" fn SSL_CTX_use_psk_identity_hint(
         if !identity_hint.is_null() {
             // SAFETY: `identity_hint` is NUL-terminated per the contract.
             if unsafe { c_strlen(identity_hint) } > PSK_MAX_IDENTITY_LEN {
-                // SAFETY: a constant site.
-                unsafe { raise_ssl(SSL_R_DATA_LENGTH_TOO_LONG, 5792) };
+                raise_ssl(SSL_R_DATA_LENGTH_TOO_LONG, 5792);
                 return 0;
             }
         }
@@ -10701,8 +10658,7 @@ pub unsafe extern "C" fn SSL_use_psk_identity_hint(
         if !identity_hint.is_null() {
             // SAFETY: `identity_hint` is NUL-terminated per the contract.
             if unsafe { c_strlen(identity_hint) } > PSK_MAX_IDENTITY_LEN {
-                // SAFETY: a constant site.
-                unsafe { raise_ssl(SSL_R_DATA_LENGTH_TOO_LONG, 5813) };
+                raise_ssl(SSL_R_DATA_LENGTH_TOO_LONG, 5813);
                 return 0;
             }
         }
@@ -11289,8 +11245,7 @@ pub unsafe extern "C" fn SSL_CTX_set_cipher_list(ctx: *mut SslCtx, str_: *const 
         if unsafe { crate::ssl::ssl_ciph::cipher_list_tls12_num(sk) } == 0 {
             // `ssl_lib.c:3384`: the empty TLS1.2 list is not a `ssl_create_cipher_list` error,
             // so the caller raises it (the context list/stack were already updated).
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_NO_CIPHER_MATCH, 3384) };
+            raise_ssl(SSL_R_NO_CIPHER_MATCH, 3384);
             return 0;
         }
         1
@@ -11337,8 +11292,7 @@ pub unsafe extern "C" fn SSL_set_cipher_list(s: *mut Ssl, str_: *const c_char) -
         if unsafe { crate::ssl::ssl_ciph::cipher_list_tls12_num(sk) } == 0 {
             // `ssl_lib.c:3408`: see `SSL_CTX_set_cipher_list`; the empty list is not a
             // `ssl_create_cipher_list` error, so the connection setter raises here.
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_NO_CIPHER_MATCH, 3408) };
+            raise_ssl(SSL_R_NO_CIPHER_MATCH, 3408);
             return 0;
         }
         1
@@ -11374,8 +11328,7 @@ pub unsafe extern "C" fn SSL_CTX_set_ssl_version(
             )
         } == 0
         {
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_SSL_LIBRARY_HAS_NO_CIPHERS, 675) };
+            raise_ssl(SSL_R_SSL_LIBRARY_HAS_NO_CIPHERS, 675);
             return 0;
         }
         // SAFETY: `ctx` and its cert are live.
@@ -11391,8 +11344,7 @@ pub unsafe extern "C" fn SSL_CTX_set_ssl_version(
         };
         // SAFETY: `sk` is the live stack `ssl_create_cipher_list` just built.
         if sk.is_null() || unsafe { OPENSSL_sk_num(sk) } <= 0 {
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_SSL_LIBRARY_HAS_NO_CIPHERS, 683) };
+            raise_ssl(SSL_R_SSL_LIBRARY_HAS_NO_CIPHERS, 683);
             return 0;
         }
         1
@@ -11694,8 +11646,7 @@ pub unsafe extern "C" fn SSL_set0_tmp_dh_pkey(s: *mut Ssl, dhpkey: *mut c_void) 
             )
         } == 0
         {
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_DH_KEY_TOO_SMALL, 7597) };
+            raise_ssl(SSL_R_DH_KEY_TOO_SMALL, 7597);
             return 0;
         }
         // SAFETY: `s` and its cert are live.
@@ -11756,8 +11707,7 @@ pub unsafe extern "C" fn SSL_CTX_set0_tmp_dh_pkey(ctx: *mut SslCtx, dhpkey: *mut
             )
         } == 0
         {
-            // SAFETY: a constant site.
-            unsafe { raise_ssl(SSL_R_DH_KEY_TOO_SMALL, 7609) };
+            raise_ssl(SSL_R_DH_KEY_TOO_SMALL, 7609);
             return 0;
         }
         // SAFETY: `ctx` and its cert are live.
@@ -12107,8 +12057,7 @@ pub(crate) unsafe fn ssl_dane_dup(to: *mut Ssl, from: *const Ssl) -> c_int {
     }
     // SAFETY: `trecs` was just assigned.
     if unsafe { (*to).dane.trecs }.is_null() {
-        // SAFETY: thread-local error state.
-        unsafe { raise_ssl(ERR_R_CRYPTO_LIB, 201) };
+        raise_ssl(ERR_R_CRYPTO_LIB, 201);
         return 0;
     }
     let mut i = 0;
@@ -12141,8 +12090,7 @@ pub(crate) unsafe fn ssl_dane_dup(to: *mut Ssl, from: *const Ssl) -> c_int {
 /// `dctx` must be a live `DaneCtx`; `md` must be NULL or a live digest.
 unsafe fn dane_mtype_set(dctx: *mut DaneCtx, md: *const EvpMd, mtype: u8, ord: u8) -> c_int {
     if mtype == DANETLS_MATCHING_FULL && !md.is_null() {
-        // SAFETY: thread-local error state.
-        unsafe { raise_ssl(SSL_R_DANE_CANNOT_OVERRIDE_MTYPE_FULL, 222) };
+        raise_ssl(SSL_R_DANE_CANNOT_OVERRIDE_MTYPE_FULL, 222);
         return 0;
     }
     // SAFETY: `dctx` is live per the caller's contract.
@@ -12224,24 +12172,20 @@ unsafe fn dane_tlsa_add(
 ) -> c_int {
     // SAFETY: `dane` is live per the caller's contract.
     if unsafe { (*dane).trecs }.is_null() {
-        // SAFETY: thread-local error state.
-        unsafe { raise_ssl(SSL_R_DANE_NOT_ENABLED, 277) };
+        raise_ssl(SSL_R_DANE_NOT_ENABLED, 277);
         return -1;
     }
     if dlen > c_int::MAX as usize {
-        // SAFETY: thread-local error state.
-        unsafe { raise_ssl(SSL_R_DANE_TLSA_BAD_DATA_LENGTH, 282) };
+        raise_ssl(SSL_R_DANE_TLSA_BAD_DATA_LENGTH, 282);
         return 0;
     }
     let ilen = dlen as c_int;
     if usage > DANETLS_USAGE_LAST {
-        // SAFETY: thread-local error state.
-        unsafe { raise_ssl(SSL_R_DANE_TLSA_BAD_CERTIFICATE_USAGE, 287) };
+        raise_ssl(SSL_R_DANE_TLSA_BAD_CERTIFICATE_USAGE, 287);
         return 0;
     }
     if selector > DANETLS_SELECTOR_LAST {
-        // SAFETY: thread-local error state.
-        unsafe { raise_ssl(SSL_R_DANE_TLSA_BAD_SELECTOR, 292) };
+        raise_ssl(SSL_R_DANE_TLSA_BAD_SELECTOR, 292);
         return 0;
     }
     let mut md: *const EvpMd = ptr::null();
@@ -12249,8 +12193,7 @@ unsafe fn dane_tlsa_add(
         // SAFETY: `dane` is live.
         md = unsafe { tlsa_md_get(dane, mtype) };
         if md.is_null() {
-            // SAFETY: thread-local error state.
-            unsafe { raise_ssl(SSL_R_DANE_TLSA_BAD_MATCHING_TYPE, 299) };
+            raise_ssl(SSL_R_DANE_TLSA_BAD_MATCHING_TYPE, 299);
             return 0;
         }
     }
@@ -12258,14 +12201,12 @@ unsafe fn dane_tlsa_add(
         // SAFETY: `md` is a live digest.
         let mdsize = unsafe { EVP_MD_get_size(md) };
         if mdsize <= 0 || dlen != mdsize as usize {
-            // SAFETY: thread-local error state.
-            unsafe { raise_ssl(SSL_R_DANE_TLSA_BAD_DIGEST_LENGTH, 307) };
+            raise_ssl(SSL_R_DANE_TLSA_BAD_DIGEST_LENGTH, 307);
             return 0;
         }
     }
     if data.is_null() {
-        // SAFETY: thread-local error state.
-        unsafe { raise_ssl(SSL_R_DANE_TLSA_NULL_DATA, 312) };
+        raise_ssl(SSL_R_DANE_TLSA_NULL_DATA, 312);
         return 0;
     }
     // The record block, allocated through the crate's allocator seam (authority size) as a `RawCtx`,
@@ -12312,8 +12253,7 @@ unsafe fn dane_tlsa_add(
                     // SAFETY: `cert` is NULL or an owned certificate.
                     unsafe { X509_free(cert) };
                     // The refusal also releases the record: returning drops `t_owner`.
-                    // SAFETY: thread-local error state.
-                    unsafe { raise_ssl(SSL_R_DANE_TLSA_BAD_CERTIFICATE, 341) };
+                    raise_ssl(SSL_R_DANE_TLSA_BAD_CERTIFICATE, 341);
                     return 0;
                 }
                 // SAFETY: `cert` is a live certificate.
@@ -12321,8 +12261,7 @@ unsafe fn dane_tlsa_add(
                     // SAFETY: `cert` is an owned certificate.
                     unsafe { X509_free(cert) };
                     // The refusal also releases the record: returning drops `t_owner`.
-                    // SAFETY: thread-local error state.
-                    unsafe { raise_ssl(SSL_R_DANE_TLSA_BAD_CERTIFICATE, 347) };
+                    raise_ssl(SSL_R_DANE_TLSA_BAD_CERTIFICATE, 347);
                     return 0;
                 }
                 if (danetls_usage_bit(usage as u32) & DANETLS_TA_MASK) == 0 {
@@ -12337,8 +12276,7 @@ unsafe fn dane_tlsa_add(
                         !(*dane).certs.is_null() && OPENSSL_sk_push((*dane).certs, cert.cast()) != 0
                     };
                     if !pushed {
-                        // SAFETY: thread-local error state.
-                        unsafe { raise_ssl(ERR_R_CRYPTO_LIB, 376) };
+                        raise_ssl(ERR_R_CRYPTO_LIB, 376);
                         // SAFETY: `cert` an owned certificate.
                         unsafe { X509_free(cert) };
                         // The refusal also releases the record: returning drops `t_owner`.
@@ -12353,8 +12291,7 @@ unsafe fn dane_tlsa_add(
                     // SAFETY: `pkey` is NULL or an owned key.
                     unsafe { EVP_PKEY_free(pkey) };
                     // The refusal also releases the record: returning drops `t_owner`.
-                    // SAFETY: thread-local error state.
-                    unsafe { raise_ssl(SSL_R_DANE_TLSA_BAD_PUBLIC_KEY, 387) };
+                    raise_ssl(SSL_R_DANE_TLSA_BAD_PUBLIC_KEY, 387);
                     return 0;
                 }
                 if usage == DANETLS_USAGE_DANE_TA {
@@ -12403,8 +12340,7 @@ unsafe fn dane_tlsa_add(
     // SAFETY: `dane->trecs` is live; `t` is the record whose ownership moves into the stack.
     if unsafe { OPENSSL_sk_insert((*dane).trecs, t.cast(), i) } == 0 {
         // The refusal releases the record: returning drops `t_owner`.
-        // SAFETY: thread-local error state.
-        unsafe { raise_ssl(ERR_R_CRYPTO_LIB, 437) };
+        raise_ssl(ERR_R_CRYPTO_LIB, 437);
         return -1;
     }
     // SAFETY: `dane` is live.
@@ -13020,21 +12956,18 @@ unsafe fn ossl_bytes_to_cipher_list(
     } as usize;
 
     if cipher_suites.remaining() == 0 {
-        // SAFETY: thread-local error state.
-        unsafe { raise_ssl(SSL_R_NO_CIPHERS_SPECIFIED, 7190) };
+        raise_ssl(SSL_R_NO_CIPHERS_SPECIFIED, 7190);
         return 0;
     }
     if !cipher_suites.remaining().is_multiple_of(n) {
-        // SAFETY: thread-local error state.
-        unsafe { raise_ssl(SSL_R_ERROR_IN_RECEIVED_CIPHER_LIST, 7199) };
+        raise_ssl(SSL_R_ERROR_IN_RECEIVED_CIPHER_LIST, 7199);
         return 0;
     }
 
     let sk = OPENSSL_sk_new_null();
     let scsvs = OPENSSL_sk_new_null();
     if sk.is_null() || scsvs.is_null() {
-        // SAFETY: thread-local error state.
-        unsafe { raise_ssl(ERR_R_CRYPTO_LIB, 7209) };
+        raise_ssl(ERR_R_CRYPTO_LIB, 7209);
         // SAFETY: each pointer is NULL or an owned stack.
         unsafe {
             OPENSSL_sk_free(sk);
@@ -13072,8 +13005,7 @@ unsafe fn ossl_bytes_to_cipher_list(
                 }
             };
             if pushed == 0 {
-                // SAFETY: thread-local error state.
-                unsafe { raise_ssl(ERR_R_CRYPTO_LIB, 7229) };
+                raise_ssl(ERR_R_CRYPTO_LIB, 7229);
                 // SAFETY: `sk`/`scsvs` are owned stacks.
                 unsafe {
                     OPENSSL_sk_free(sk);
@@ -13084,8 +13016,7 @@ unsafe fn ossl_bytes_to_cipher_list(
         }
     }
     if cipher_suites.remaining() > 0 {
-        // SAFETY: thread-local error state.
-        unsafe { raise_ssl(SSL_R_BAD_LENGTH, 7238) };
+        raise_ssl(SSL_R_BAD_LENGTH, 7238);
         // SAFETY: `sk`/`scsvs` are owned stacks.
         unsafe {
             OPENSSL_sk_free(sk);

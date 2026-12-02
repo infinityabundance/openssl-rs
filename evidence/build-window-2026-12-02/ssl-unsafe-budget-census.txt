@@ -1,0 +1,20 @@
+BEFORE EDITS (same tool, run on this tree at branch tip 4b0b768698 before changes)
+ssl shipped_unsafe_sites: 3739
+crate shipped_unsafe_sites: 58158
+
+AFTER EDITS
+ssl shipped_unsafe_sites: 3668
+ssl shipped_unsafe_fns  : 394
+ssl shipped_unsafe_blocks: 2612
+ssl all unsafe_sites    : 4304
+crate shipped_unsafe_sites: 58087
+sources_sha256: a9ae5a5f931601d05e00203e642a6f5d2651e5d874e3c74ed0b967b6f1edc9c0
+[unsafe-footprint] 900 files, 946376 lines; 63322 unsafe site(s), 11147 `extern "C" fn`, 50835 SAFETY comment(s)
+  shipped:  58087 unsafe site(s) (43623 block(s), 4540 fn), 10736 `extern "C" fn`
+  test:     5235 unsafe site(s) (4726 block(s)), 17 test-only file(s); excluded from the bound
+  core:     70 module(s), shipped 52382 unsafe site(s), 9679 `extern "C" fn`
+  boundary: 6 module(s), shipped 5705 unsafe site(s), 1057 `extern "C" fn`
+  -> forensics/atlas/unsafe-footprint.json
+ATLAS (forensics/tools/unsafe_footprint.py run on edited tree):
+ssl shipped_unsafe_sites: 3668
+bound (artifacts/phase18/unsafe-bounds.json): 3735
