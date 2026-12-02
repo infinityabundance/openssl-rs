@@ -1284,12 +1284,7 @@ pub(crate) unsafe fn tls13_next_handshake_message(s: *mut Ssl, buf: *mut u8, cap
 ///
 /// A complete header is required, not merely the leading type byte, so the answer describes a
 /// framed message the authority would already have accepted or refused.
-///
-/// # Safety
-/// `s` must point to a live connection.
-pub(crate) unsafe fn tls13_buffered_handshake_type(s: *const Ssl) -> c_int {
-    // SAFETY: `s` is live per the caller's contract.
-    let s = unsafe { &*s };
+pub(crate) fn tls13_buffered_handshake_type(s: &Ssl) -> c_int {
     let off = s.rd_msg_off;
     // The assembly loop keeps `rd_msg_off <= rd_msg_len <= len`, but the bounds are re-checked so
     // a stale accumulator is a `-1`, never an out-of-range index.
