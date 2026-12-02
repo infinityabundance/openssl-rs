@@ -216,6 +216,62 @@ per-connection negotiation was recorded, so no consumer lists `AES-GCM`,
 
 ---
 
+## 4.2 Candidate diversification base nodes (added 2026-12-01)
+
+Round 3 found that the two diversification candidates recorded in
+`docs/CAMPAIGN-D/` bind to **no** assumption id in this graph. Three base nodes
+were added **additively**: no existing node, edge, mechanism, obligation or
+consumer entry was changed, and no mechanism was added.
+
+| id | kind | health_state | binds |
+|----|------|--------------|-------|
+| `LWE` | `LWE` | `UNKNOWN` | candidate FrodoKEM (unstructured / plain LWE) |
+| `RING_LWE` | `RING_LWE` | `UNKNOWN` | diversification-taxonomy node; no bound mechanism |
+| `CODE_DECODING` | `CODE_DECODING` | `UNKNOWN` | candidate HQC (quasi-cyclic syndrome decoding) |
+
+All three are `UNKNOWN` because no normative specification, parameter set or
+test vector has been retrieved (see §6 and `docs/CAMPAIGN-D/`). Their
+`evidence_refs` point at the admission records that establish that absence:
+`docs/CAMPAIGN-D/{FRODOKEM-ADMISSION.md,HQC-ADMISSION.md,ADMISSION-REGISTER.json}`.
+
+No schema change was needed: `ASSUMPTION_KINDS` in `validate.py` already listed
+`LWE`, `RING_LWE` and `CODE_DECODING`.
+
+### No edges were added
+
+Deliberately none. `LWE`, `RING_LWE` and `MODULE_LWE` are **different**
+assumptions: `MODULE_LWE` is the structured module-lattice assumption the
+implemented ML-KEM relies on, FrodoKEM is unstructured (plain) LWE, and
+`RING_LWE` is a polynomial-ring assumption. No defensible reduction connects
+them in the direction the graph would need, so no `REDUCES_TO` / `REQUIRES`
+edge is asserted. `CODE_DECODING` is not a lattice assumption at all and has no
+edge to `MODULE_SIS` / `MODULE_LWE`. An edge that cannot be justified is worse
+than an absent one (AGENTS.md §22: a classification is not evidence).
+
+### Candidate-only, no dependents
+
+Because no `property.assumptions[]` cites them and no edge points at them, the
+three nodes are **candidate-only with no dependents**:
+
+- `impact.py --assumption CODE_DECODING` and `--assumption LWE` report
+  `AFFECTED_MECHANISMS (0)`, `AFFECTED_OBLIGATIONS (0)`,
+  `AFFECTED_CONSUMERS (0)` and enumerate the full unaffected set
+  (29 mechanisms / 13 obligations / 5 consumers / 21 assumptions). Captures:
+  `impact-CODE_DECODING.log`, `impact-LWE.log`.
+- A weakening of any of them therefore implies **nothing** about the implemented
+  schemes today. It is a statement about a candidate that does not exist in
+  `src/`; the empty impact set is the intended, honest result, not a
+  propagation failure.
+- When a candidate is admitted and implemented, its mechanism property must
+  cite the relevant node; only then does the node acquire dependents and an
+  impact path.
+
+Updated graph counts: **22 assumptions / 19 edges / 29 mechanisms / 39
+properties / 13 obligations / 5 consumers / 14 sources**; `validate.py` exits
+0 with 0 violations.
+
+---
+
 ## 5. Impact propagation
 
 `impact.py --assumption ID` computes impact in four deterministic steps:
@@ -325,6 +381,7 @@ overrides it. Validating a copy of the graph elsewhere therefore no longer
 spuriously flags repo-relative references.
 
 Captured artefacts: `validate.log`, `impact-MODULE_LWE.log`,
-`impact-EC_DLOG.log`, `impact-all.log`, and `validate-negative.log` (negative
-control with an injected dangling ref and a numeric `security_level`; the
-validator exits nonzero and both violations are reported).
+`impact-EC_DLOG.log`, `impact-all.log`, `impact-CODE_DECODING.log` and
+`impact-LWE.log` (the two candidate-only nodes), and `validate-negative.log`
+(negative control with an injected dangling ref and a numeric `security_level`;
+the validator exits nonzero and both violations are reported).

@@ -190,6 +190,33 @@
       "health_state": "ESTABLISHED",
       "evidence_refs": ["src/rsa/gen.rs", "src/rsa/check.rs", "src/bn/rsa_fips186_4.rs"],
       "non_claims": ["Factoring hardness is assumed from the standard; it is not proven here.", "This node records no numeric security level."]
+    },
+    {
+      "id": "LWE",
+      "kind": "LWE",
+      "statement": "Recovering the secret from Learning With Errors samples over unstructured (generic) lattices is hard.",
+      "scope": "Candidate FrodoKEM only (unstructured / plain LWE). No implemented mechanism in this repository cites this assumption.",
+      "health_state": "UNKNOWN",
+      "evidence_refs": ["docs/CAMPAIGN-D/FRODOKEM-ADMISSION.md", "docs/CAMPAIGN-D/ADMISSION-REGISTER.json"],
+      "non_claims": ["DIVERSIFICATION TARGET with NO implemented mechanism: FrodoKEM is NOT_IMPLEMENTED and NOT_ADMITTED, and no code under src/ binds this assumption.", "This is unstructured (plain) LWE and MUST NOT be conflated with MODULE_LWE, the structured module-lattice assumption the implemented ML-KEM relies on.", "No security reduction, numeric security level, NIST category or parameter-set claim is established; the normative FrodoKEM specification was not retrieved (ISO catalogue BLOCKED:http-403)."]
+    },
+    {
+      "id": "RING_LWE",
+      "kind": "RING_LWE",
+      "statement": "Recovering the secret from Learning With Errors samples over polynomial rings is hard.",
+      "scope": "Diversification-taxonomy node only. No implemented mechanism and no admitted candidate mechanism in this repository binds a ring-LWE assumption (implemented lattice schemes are module-LWE; FrodoKEM is unstructured LWE).",
+      "health_state": "UNKNOWN",
+      "evidence_refs": ["docs/CAMPAIGN-D/FRODOKEM-ADMISSION.md", "docs/CAMPAIGN-D/HQC-ADMISSION.md", "docs/CAMPAIGN-D/ADMISSION-REGISTER.json"],
+      "non_claims": ["DIVERSIFICATION TARGET with NO implemented mechanism: the record exists so that the absent assumption id is auditable; nothing under src/ cites it.", "No reduction to or from LWE or MODULE_LWE is asserted; the relationship of ring-LWE to unstructured LWE and to module-LWE is recorded as an open mathematical question, not as an edge.", "No security reduction, numeric security level or NIST category is established."]
+    },
+    {
+      "id": "CODE_DECODING",
+      "kind": "CODE_DECODING",
+      "statement": "Decoding a random linear code at the designed error weight, equivalently solving the Quasi-Cyclic Syndrome Decoding (QCSD) problem for the quasi-cyclic variant, is hard.",
+      "scope": "Candidate HQC only (code-based KEM over QCSD). No implemented mechanism in this repository cites this assumption.",
+      "health_state": "UNKNOWN",
+      "evidence_refs": ["docs/CAMPAIGN-D/HQC-ADMISSION.md", "docs/CAMPAIGN-D/ADMISSION-REGISTER.json"],
+      "non_claims": ["DIVERSIFICATION TARGET with NO implemented mechanism: HQC is NOT_IMPLEMENTED and NOT_ADMITTED, and no code under src/ binds this assumption.", "No final normative HQC standard is pinned (no draft identifier/version retrievable), so no NIST-standard compliance or parameter-set claim is established.", "This is a code-decoding assumption and is unrelated to the lattice assumptions MODULE_LWE / MODULE_SIS; no cross-assumption edge is asserted.", "No numeric security level or NIST category is recorded."]
     }
   ],
   "edges": [

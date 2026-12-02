@@ -114,6 +114,57 @@
       "validator_sha256": "bb820e42f118c6047fc0604aa995c65cde3869360126b982bbc89f05a06baa79",
       "identity_note": "the extended graph is UNCOMMITTED in the working tree at this checkpoint: HEAD cef80ea7f still carries the first increment (13/16/18/24/8) while the working tree carries 19/19/29/39/13. All counts and controls are bound to graph_sha256, not to the commit; the orchestrator's commit preserves the bytes, and any later edit invalidates the adjudication and requires a re-run."
     },
+    "campaign_b_candidate_diversification_nodes": {
+      "documents": [
+        "docs/CAMPAIGN-B/assumptions.json",
+        "docs/CAMPAIGN-B/ASSUMPTION-GRAPH.md",
+        "docs/CAMPAIGN-B/validate.log",
+        "docs/CAMPAIGN-B/impact-CODE_DECODING.log",
+        "docs/CAMPAIGN-B/impact-LWE.log",
+        "docs/CAMPAIGN-B/CRYPTO-RECEIPT-TEMPLATE.md"
+      ],
+      "written": "2026-12-01",
+      "counts": {
+        "assumptions": 22,
+        "assumption_edges": 19,
+        "mechanisms": 29,
+        "properties": 39,
+        "obligations": 13,
+        "consumers": 5,
+        "sources": 14
+      },
+      "new_assumptions": ["LWE", "RING_LWE", "CODE_DECODING"],
+      "edges_added": 0,
+      "state": "three candidate-only base assumption nodes added (all health_state UNKNOWN) so the graph can name the absent diversification assumptions; no edge asserted between LWE/RING_LWE/CODE_DECODING and MODULE_LWE/MODULE_SIS because no defensible reduction exists; validate.py exits 0 with 0 violations; every obligation remains OPEN or UNVERIFIED and no mechanism graduated",
+      "impact": "impact.py --assumption CODE_DECODING and --assumption LWE each report affected_mechanisms=0, affected_obligations=0, affected_consumers=0 and the full unaffected set (29 mechanisms / 13 obligations / 5 consumers / 21 assumptions); the tool already handles an assumption with no dependents, so no fix was needed",
+      "graph_sha256": "9ac6aeea8e70fa7e46c7d8e249c4c37ead363e878f7214a3d8f9774954387a4a",
+      "validator_sha256": "bb820e42f118c6047fc0604aa995c65cde3869360126b982bbc89f05a06baa79",
+      "identity_note": "the graph is UNCOMMITTED in the working tree; counts are bound to graph_sha256. The validator was not modified: its sha256 is identical to the previous adjudication, confirming its ASSUMPTION_KINDS already allowed LWE, RING_LWE and CODE_DECODING."
+    },
+    "campaign_c_hybrid_gap": {
+      "path": "docs/CAMPAIGN-C/",
+      "documents": [
+        "docs/CAMPAIGN-C/HYBRID-TLS-INVENTORY.md",
+        "docs/CAMPAIGN-C/PKI-ENCODER-INVENTORY.md",
+        "docs/CAMPAIGN-C/DOWNSTREAM-EVIDENCE.md",
+        "docs/CAMPAIGN-C/GAP-REGISTER.json",
+        "docs/CAMPAIGN-C/RECEIPT.md"
+      ],
+      "written": "2026-12-01",
+      "source_commit": "b480c49b9127cca29dd9c545ad85efafe7c2c8d0",
+      "state": "source-level gap analysis only: the hybrid KEM is concatenated at the provider layer but no TLS handshake path constructs, parses or consumes it, and X448MLKEM1024 has no TLS group metadata; GAP-REGISTER.json has 45 items (14 IMPLEMENTED / 7 PARTIAL / 7 ABSENT / 7 UNVERIFIED / 10 NOT_RUN); no build, no cryptography-axis evidence"
+    },
+    "campaign_d_admission_register": {
+      "path": "docs/CAMPAIGN-D/",
+      "documents": [
+        "docs/CAMPAIGN-D/FRODOKEM-ADMISSION.md",
+        "docs/CAMPAIGN-D/HQC-ADMISSION.md",
+        "docs/CAMPAIGN-D/ADMISSION-REGISTER.json",
+        "docs/CAMPAIGN-D/RECEIPT.md"
+      ],
+      "written": "2026-12-01",
+      "state": "two diversification candidates recorded, both NOT_ADMITTED / NOT_IMPLEMENTED with spec_status UNVERIFIED: FrodoKEM ISO/IEC 18033-2 Amd 2 text BLOCKED:http-403, HQC final FIPS not yet issued; no numeric security data; no candidate code exists under src/"
+    },
     "campaign_e_incident_rehearsal": {
       "path": "docs/CAMPAIGN-E/",
       "documents": [
@@ -158,7 +209,10 @@
     "campaign-a-research-admission: docs/CAMPAIGN-A/01-RESEARCH-ADMISSION.md + sources.json recorded (2026-12-01). Primary paper PDF text BLOCKED (no-extractable-text); Lean/nanoda replay NOT_RUN; independent review NOT_RUN; standards checks mostly VERIFIED, ISO/IEC 18033-2 Amd 2 BLOCKED (cloudflare-403). No numeric security data is asserted.",
     "campaign-b-assumption-graph-skeleton: docs/CAMPAIGN-B/{assumptions.json, ASSUMPTION-GRAPH.md, validate.py, impact.py} (2026-12-01). Independently re-verified at 13 assumptions / 16 edges / 18 mechanisms / 24 properties / 8 obligations, 0 violations; MODULE_LWE impact leaves 12 SLH-DSA mechanisms unaffected; negative control (dangling evidence_ref + numeric security_level) exits nonzero naming both. Every obligation OPEN or UNVERIFIED; no mechanism graduated.",
     "campaign-b-graph-extension: the Campaign-B graph extended to 19 assumptions / 19 edges / 29 mechanisms / 39 properties / 13 obligations over the classical and hybrid surface, independently re-adjudicated (validate.py exit 0, 0 violations, counts reproducing validate.log; negative control exits 1 naming a dangling evidence_ref and a numeric bits field; clean /tmp copy with --repo-root . exits 0). Hybrid nodes carry a stated-but-unverified OR surviving-component model. No obligation changed state and no mechanism graduated. Evidence: docs/CAMPAIGN-B/.",
-    "campaign-e-incident-rehearsal: a build-free, synthetic, segregated incident rehearsal over the Campaign-B graph, 8 real-category events plus 1 canary; canary AFFECTED: 0 with the full unaffected set enumerated; evidence cross-check MATCH; deterministic; Module-LWE events show SLH-DSA as the diverse signature path and no diverse KEM implemented. It demonstrates routing, not cryptanalysis, closes no obligation and is NOT_RUN for assurance pending a build window. Evidence: docs/CAMPAIGN-E/RECEIPT.md."
+    "campaign-e-incident-rehearsal: a build-free, synthetic, segregated incident rehearsal over the Campaign-B graph, 8 real-category events plus 1 canary; canary AFFECTED: 0 with the full unaffected set enumerated; evidence cross-check MATCH; deterministic; Module-LWE events show SLH-DSA as the diverse signature path and no diverse KEM implemented. It demonstrates routing, not cryptanalysis, closes no obligation and is NOT_RUN for assurance pending a build window. Evidence: docs/CAMPAIGN-E/RECEIPT.md.",
+    "campaign-b-candidate-diversification-nodes: Campaign-B graph extended additively with candidate-only base assumption nodes LWE, RING_LWE and CODE_DECODING (kind consistent with the existing validator, health_state UNKNOWN, evidence in docs/CAMPAIGN-D/). No edges added: no defensible reduction links unstructured LWE, ring-LWE or code decoding to the structured MODULE_LWE/MODULE_SIS assumptions. validate.py exits 0 at 22 assumptions / 19 edges / 29 mechanisms / 39 properties / 13 obligations / 5 consumers with 0 violations; impact.py reports affected_mechanisms=0 and the full unaffected set for CODE_DECODING and LWE. No obligation changed state and no mechanism graduated. Evidence: docs/CAMPAIGN-B/validate.log, impact-CODE_DECODING.log, impact-LWE.log.",
+    "campaign-c-hybrid-gap: source-level gap analysis at b480c49b (2026-12-01) recording that the hybrid KEM concatenation exists at the provider layer but no TLS handshake consumes it, and that X448MLKEM1024 lacks TLS group metadata. GAP-REGISTER.json has 45 items (14/7/7/7/10); analysis only, no build and no cryptography-axis evidence. Evidence: docs/CAMPAIGN-C/RECEIPT.md.",
+    "campaign-d-admission-register: FrodoKEM and HQC recorded as deliberate NOT_ADMITTED / NOT_IMPLEMENTED diversification candidates with spec_status UNVERIFIED (FrodoKEM ISO text BLOCKED:http-403; HQC final FIPS not yet issued); ADMISSION-REGISTER.json valid JSON, assumption binding explicitly declines to reuse MODULE_LWE, and no candidate code exists under src/. Evidence: docs/CAMPAIGN-D/RECEIPT.md."
   ],
   "active_obligation": {
     "id": "CONSUMER-SAFE-COMPATIBLE-OPENSSH-CURL",

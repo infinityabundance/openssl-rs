@@ -11,6 +11,6 @@ test_validator_rejects_dangling_and_numeric (forensics.tools.tests.test_assumpti
 Negative control: a corrupted copy must be refused, naming both faults. ... ok
 
 ----------------------------------------------------------------------
-Ran 6 tests in 0.181s
+Ran 6 tests in 0.187s
 
 OK
