@@ -45,3 +45,26 @@ re-author it. Key artifacts:
 The reference models validate spec models, constants and property behaviour; they
 do not prove the Rust implementation correct, do not prove constant-time, and the
 Rust↔model differential remains `NOT_RUN` pending a build.
+
+## Orphaned untracked artifacts — QUARANTINE (do not cite, do not delete)
+
+Two untracked paths appeared after the last clean commit and were not produced by
+a completed, reported subagent step:
+
+- `forensics/reference/mldsa_sig_ref.py`
+- `forensics/reference/vectors/mldsa_acvp_subset.json`
+
+They appear to be an in-progress ML-DSA (FIPS 204) signature reference (KeyGen /
+Sign / Verify) built on the already-verified `mldsa_ref` and `keccak_ref`, with an
+ACVP vector subset. They are **unverified**: no test has been run (the §24 floor
+forbids it), they are **not** wired into `forensics/campaign-verify.py`, and the
+module's own docstring contains ACVP claims that are **not** backed by a run.
+
+Rules for the safe window:
+
+- Do **not** commit or cite them as evidence until their tests pass via
+  `python3 forensics/reference/guard.py forensics.reference.test_mldsa_sig_ref`
+  (the test module does not yet exist and must be written/verified first).
+- Do **not** delete them — preserve the work.
+- If/when validated, add a `test_mldsa_sig_ref.py`, wire a `reference-mldsa-sig`
+  RUN stage, and re-run the gate; only then does any signature claim attach.
