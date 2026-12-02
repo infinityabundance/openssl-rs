@@ -9,6 +9,13 @@ Checks:
   * dangling references in evidence_refs, property assumptions, reduction_ref,
     obligation mechanism refs, mechanism standard_ref and edge endpoints;
   * invalid health_state / property status / obligation state / assumption kind;
+  * every assumption edge carries a `relation` from the six-value semantics set
+    (SECURITY_DEPENDENCE, COMPUTATIONAL_REDUCTION, ATTACK_IMPLICATION,
+    OPERATIONAL_DEPENDENCY, IMPLEMENTATION_DEPENDENCY, COMMON_MODE_FAILURE);
+  * an optional assumption `parameterization` object has the documented shape;
+  * every mechanism carries an `implementation_dependency_provenance` of
+    DECLARED, INFERRED or WITNESSED_SOURCE (DECLARED is the default and is not
+    evidence of an execution-path dependency);
   * any numeric field named probability, bits, confidence, security_level or
     bit_security, at any nesting depth;
   * when a mechanism carries an optional `combiner` object (hybrid KEM
@@ -42,11 +49,26 @@ from pathlib import Path
 # docs/CAMPAIGN-B/validate.py -> repository root (independent of the graph path).
 DEFAULT_REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
+# Assumption hardness is always assumed, never established. The strongest
+# health value is therefore ASSUMED_HARD. `ESTABLISHED` remains valid only for
+# property.status and obligation.state, which are different enums.
 HEALTH_STATES = {
-    "ESTABLISHED", "ACTIVE_DEVELOPMENT", "ASYMPTOTIC_WEAKENING",
+    "ASSUMED_HARD", "ACTIVE_DEVELOPMENT", "ASYMPTOTIC_WEAKENING",
     "CONCRETE_MARGIN_REDUCTION", "PARAMETER_CONCERN", "PRACTICAL_BREAK",
     "INVALIDATED", "UNKNOWN",
 }
+
+# The six and only relations an assumption edge may carry. The relation is not
+# decorative: impact.py propagates claims, operations, implementation soundness
+# and attack implications differently.
+RELATIONS = {
+    "COMPUTATIONAL_REDUCTION", "SECURITY_DEPENDENCE", "ATTACK_IMPLICATION",
+    "OPERATIONAL_DEPENDENCY", "IMPLEMENTATION_DEPENDENCY", "COMMON_MODE_FAILURE",
+}
+
+# Provenance of a mechanism-level IMPLEMENTATION_SOUNDNESS binding. DECLARED is
+# a declaration only; it is not evidence that the dependency is exercised.
+IMPLEMENTATION_PROVENANCE = {"DECLARED", "INFERRED", "WITNESSED_SOURCE"}
 
 ASSUMPTION_KINDS = {
     "FACTORING", "RSA_INVERSION", "FF_DLOG", "EC_DLOG", "EC_DH", "LWE", "RING_LWE",
@@ -70,7 +92,8 @@ REQUIRED_SECTIONS = ["sources", "assumptions", "mechanisms", "obligations", "con
 REQUIRED_FIELDS = {
     "source": ["id", "url"],
     "assumption": ["id", "kind", "statement", "scope", "health_state", "evidence_refs", "non_claims"],
-    "mechanism": ["id", "family", "parameter_set", "standard_ref", "evidence_refs", "properties"],
+    "mechanism": ["id", "family", "parameter_set", "standard_ref", "evidence_refs", "properties",
+                  "implementation_dependency_provenance"],
     "property": ["name", "assumptions", "reduction_ref", "status"],
     "obligation": ["id", "mechanisms", "state", "evidence_refs"],
     "consumer": ["id", "families_exposed", "evidence_refs", "non_claims"],
@@ -247,12 +270,37 @@ class Checker:
                 self.fail("%s: statement must be a non-empty string" % where)
             if not isinstance(node.get("non_claims"), list):
                 self.fail("%s: non_claims must be an array" % where)
+            parameterization = node.get("parameterization")
+            if parameterization is not None:
+                pwhere = "%s.parameterization" % where
+                if not isinstance(parameterization, dict):
+                    self.fail("%s: must be an object" % pwhere)
+                else:
+                    for field in ("construction", "property", "adversary_model"):
+                        if field not in parameterization:
+                            self.fail("%s: missing required field %r" % (pwhere, field))
+                    for field in ("construction", "adversary_model"):
+                        values = parameterization.get(field)
+                        if not isinstance(values, list) or not values:
+                            self.fail("%s: %s must be a non-empty array" % (pwhere, field))
+                        elif not all(isinstance(v, str) and v for v in values):
+                            self.fail("%s: %s entries must be non-empty strings"
+                                      % (pwhere, field))
+                    prop = parameterization.get("property")
+                    if not isinstance(prop, str) or not prop:
+                        self.fail("%s: property must be a non-empty string" % pwhere)
 
         for index, node in enumerate(graph.get("mechanisms", [])):
             where = "mechanisms[%d](%s)" % (index, node.get("id"))
             if node.get("standard_ref") not in self.source_ids:
                 self.fail("%s: standard_ref %r is not a declared source id"
                           % (where, node.get("standard_ref")))
+            provenance = node.get("implementation_dependency_provenance")
+            if provenance not in IMPLEMENTATION_PROVENANCE:
+                self.fail("%s: invalid implementation_dependency_provenance %r "
+                          "(expected one of %s)"
+                          % (where, provenance,
+                             ", ".join(sorted(IMPLEMENTATION_PROVENANCE))))
             properties = node.get("properties")
             if not isinstance(properties, list) or not properties:
                 self.fail("%s: properties must be a non-empty array" % where)
@@ -327,6 +375,10 @@ class Checker:
             for side in ("from", "to"):
                 if edge.get(side) not in self.assumption_ids:
                     self.fail("%s: dangling %s ref %r" % (where, side, edge.get(side)))
+            relation = edge.get("relation")
+            if relation not in RELATIONS:
+                self.fail("%s: missing or invalid relation %r (expected one of %s)"
+                          % (where, relation, ", ".join(sorted(RELATIONS))))
 
         # Pass 4: forbidden numeric security fields, recursively.
         self.scan_numeric_keys(graph)

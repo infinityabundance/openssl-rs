@@ -50,7 +50,7 @@
         },
         {
           "name": "assumption:MLKEM_INDCCA_REDUCTION",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:IMPL_CONSTANT_TIME",
@@ -58,7 +58,7 @@
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -120,7 +120,7 @@
         },
         {
           "name": "assumption:MLKEM_INDCCA_REDUCTION",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:IMPL_CONSTANT_TIME",
@@ -128,7 +128,7 @@
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -190,7 +190,7 @@
         },
         {
           "name": "assumption:MLKEM_INDCCA_REDUCTION",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:IMPL_CONSTANT_TIME",
@@ -198,7 +198,7 @@
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -260,7 +260,7 @@
         },
         {
           "name": "assumption:MLDSA_EUFCMA_REDUCTION",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:IMPL_CONSTANT_TIME",
@@ -268,7 +268,7 @@
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -330,7 +330,7 @@
         },
         {
           "name": "assumption:MLDSA_EUFCMA_REDUCTION",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:IMPL_CONSTANT_TIME",
@@ -338,7 +338,7 @@
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -400,7 +400,7 @@
         },
         {
           "name": "assumption:MLDSA_EUFCMA_REDUCTION",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:IMPL_CONSTANT_TIME",
@@ -408,7 +408,7 @@
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -462,11 +462,11 @@
         },
         {
           "name": "assumption:SLHDSA_EUFCMA_REDUCTION",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -520,11 +520,11 @@
         },
         {
           "name": "assumption:SLHDSA_EUFCMA_REDUCTION",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -578,11 +578,11 @@
         },
         {
           "name": "assumption:SLHDSA_EUFCMA_REDUCTION",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -636,11 +636,11 @@
         },
         {
           "name": "assumption:SLHDSA_EUFCMA_REDUCTION",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -694,11 +694,11 @@
         },
         {
           "name": "assumption:SLHDSA_EUFCMA_REDUCTION",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -752,11 +752,11 @@
         },
         {
           "name": "assumption:SLHDSA_EUFCMA_REDUCTION",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -810,11 +810,11 @@
         },
         {
           "name": "assumption:SLHDSA_EUFCMA_REDUCTION",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -868,11 +868,11 @@
         },
         {
           "name": "assumption:SLHDSA_EUFCMA_REDUCTION",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -926,11 +926,11 @@
         },
         {
           "name": "assumption:SLHDSA_EUFCMA_REDUCTION",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -984,11 +984,11 @@
         },
         {
           "name": "assumption:SLHDSA_EUFCMA_REDUCTION",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -1042,11 +1042,11 @@
         },
         {
           "name": "assumption:SLHDSA_EUFCMA_REDUCTION",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -1100,11 +1100,11 @@
         },
         {
           "name": "assumption:SLHDSA_EUFCMA_REDUCTION",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -1166,15 +1166,15 @@
         },
         {
           "name": "assumption:AES_PRP",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:AES_GCM_INTEGRITY",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -1236,15 +1236,15 @@
         },
         {
           "name": "assumption:AES_PRP",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:AES_GCM_INTEGRITY",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -1298,11 +1298,11 @@
         },
         {
           "name": "assumption:EC_DH_CDH",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -1356,11 +1356,11 @@
         },
         {
           "name": "assumption:EC_DH_CDH",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -1414,15 +1414,15 @@
         },
         {
           "name": "assumption:EC_DLOG",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:HASH_COLLISION",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -1484,15 +1484,15 @@
         },
         {
           "name": "assumption:RSA_INVERSION",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:HASH_COLLISION",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -1554,15 +1554,15 @@
         },
         {
           "name": "assumption:RSA_INVERSION",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:HASH_COLLISION",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -1620,15 +1620,15 @@
         },
         {
           "name": "assumption:EC_DH_CDH",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:MLKEM_INDCCA_REDUCTION",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -1686,15 +1686,15 @@
         },
         {
           "name": "assumption:EC_DH_CDH",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:MLKEM_INDCCA_REDUCTION",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -1752,15 +1752,15 @@
         },
         {
           "name": "assumption:EC_DH_CDH",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:MLKEM_INDCCA_REDUCTION",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -1818,15 +1818,15 @@
         },
         {
           "name": "assumption:EC_DH_CDH",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:MLKEM_INDCCA_REDUCTION",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:ALLOC_ROUTING",
-          "value": "ESTABLISHED"
+          "value": "ASSUMED_HARD"
         },
         {
           "name": "assumption:DSO_STATE_OWNERSHIP",
@@ -1966,7 +1966,7 @@
     },
     {
       "name": "openssl-rs:graph_sha256",
-      "value": "6b997dab12835e32acd0b2f8dda0c3bdecd78d9e7cfc9365d5b0635f9aef2328"
+      "value": "40fa502fd6096102088ee2b885361c21e86cab7b9896a87dc8580d260c453764"
     },
     {
       "name": "openssl-rs:validator",
@@ -1997,7 +1997,7 @@
       "value": "The graph models dependency as assumption->assumption edges (edges[]), not mechanism->mechanism. Mechanisms are leaves that consume an assumption set, so every component's dependsOn is empty by construction. Emitting empty entries is intentional and documented in docs/CAMPAIGN-B/CBOM.md."
     }
   ],
-  "serialNumber": "urn:uuid:6b997dab-1283-5e32-acd0-b2f8dda0c3bd",
+  "serialNumber": "urn:uuid:40fa502f-d609-5102-888e-e2b885361c21",
   "specVersion": "1.6",
   "version": 1
 }

@@ -46,7 +46,8 @@ Each component carries:
   ```
 
   where `<health_state>` is read verbatim from `assumptions.json`
-  (`ESTABLISHED`, `ASYMPTOTIC_WEAKENING`, `UNKNOWN`, …). Every mechanism also
+  (`ASSUMED_HARD`, `ASYMPTOTIC_WEAKENING`, `UNKNOWN`, …). `ASSUMED_HARD` means
+  the hardness is assumed, not established. Every mechanism also
   carries an `IMPLEMENTATION_SOUNDNESS` property citing `ALLOC_ROUTING`,
   `DSO_STATE_OWNERSHIP` and `ENTROPY`, so every component carries those three
   assumption properties. That is the common-mode binding of `COMMON-MODE.md`, a
@@ -102,9 +103,9 @@ The output is byte-identical across runs:
 Measured on the current graph:
 
 ```
-sha256(assumptions.json) = 6b997dab12835e32acd0b2f8dda0c3bdecd78d9e7cfc9365d5b0635f9aef2328
-serialNumber             = urn:uuid:6b997dab-1283-5e32-acd0-b2f8dda0c3bd
-sha256(cbom.cdx.json)    = 112d26c66e06937be77bbf7fbb5dcce7214d9eae04819ca49b6a37fec75979c8
+sha256(assumptions.json) = 40fa502fd6096102088ee2b885361c21e86cab7b9896a87dc8580d260c453764
+serialNumber             = urn:uuid:40fa502f-d609-5102-888e-e2b885361c21
+sha256(cbom.cdx.json)    = 3fa7324848f2258ea10fc4b541c6f5d10d8aaf808163633301ce7f8be53448b0
 ```
 
 A second export produced the identical file (`cmp` silent, equal SHA-256); the
