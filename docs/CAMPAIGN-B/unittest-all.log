@@ -1,0 +1,31 @@
+test_canary_zero_affected (forensics.tools.tests.test_assumption_graph.AssumptionGraphTests.test_canary_zero_affected)
+The synthetic canary must propagate to zero mechanisms and still ... ok
+test_gate_reports_invalid_graph (forensics.tools.tests.test_assumption_graph.AssumptionGraphTests.test_gate_reports_invalid_graph)
+The wired gate must fail closed when the validator refuses the graph. ... ok
+test_graph_validates (forensics.tools.tests.test_assumption_graph.AssumptionGraphTests.test_graph_validates)
+The committed graph must satisfy its own validator. ... ok
+test_impact_reaches_module_lwe (forensics.tools.tests.test_assumption_graph.AssumptionGraphTests.test_impact_reaches_module_lwe)
+A weakening of Module-LWE must reach ML-KEM and ML-DSA and leave a ... ok
+test_tool_inputs_exist (forensics.tools.tests.test_assumption_graph.AssumptionGraphTests.test_tool_inputs_exist) ... ok
+test_validator_rejects_dangling_and_numeric (forensics.tools.tests.test_assumption_graph.AssumptionGraphTests.test_validator_rejects_dangling_and_numeric)
+Negative control: a corrupted copy must be refused, naming both faults. ... ok
+test_check_passes_on_committed (forensics.tools.tests.test_cbom.CbomTests.test_check_passes_on_committed) ... ok
+test_export_is_deterministic_and_matches_committed (forensics.tools.tests.test_cbom.CbomTests.test_export_is_deterministic_and_matches_committed)
+Two runs are byte-identical, and the committed BOM is a fresh export. ... ok
+test_inputs_exist (forensics.tools.tests.test_cbom.CbomTests.test_inputs_exist) ... ok
+test_negative_control_fails (forensics.tools.tests.test_cbom.CbomTests.test_negative_control_fails)
+A copy missing a required field and carrying a numeric security field ... ok
+test_gate_surfaces_a_failed_binding (forensics.tools.tests.test_source_bind.SourceBindTests.test_gate_surfaces_a_failed_binding)
+The wired gate must fail closed on a failed binding (not just the tool). ... ok
+test_inputs_exist (forensics.tools.tests.test_source_bind.SourceBindTests.test_inputs_exist) ... ok
+test_negative_control_fails (forensics.tools.tests.test_source_bind.SourceBindTests.test_negative_control_fails)
+A source_ref naming an absent symbol must be refused and named. ... ok
+test_real_bindings_pass (forensics.tools.tests.test_source_bind.SourceBindTests.test_real_bindings_pass)
+The committed graph must bind every mechanism with failed=0. ... ok
+test_unbound_is_not_a_failure (forensics.tools.tests.test_source_bind.SourceBindTests.test_unbound_is_not_a_failure)
+Removing source_refs lists the mechanism UNBOUND, exit stays 0. ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 0.569s
+
+OK

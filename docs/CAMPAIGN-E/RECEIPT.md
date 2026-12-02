@@ -219,7 +219,9 @@ The four hybrid mechanisms now carry an explicit `combiner` object:
 relaxed**. It exits **0** at 22 assumptions / 19 edges / 29 mechanisms /
 39 properties / 13 obligations / 5 consumers / 14 sources, `VIOLATIONS: 0`.
 Graph SHA-256 after the addition:
-`9103f0a318f3c9c53dfb010713b77eb58b5faccd9032804efe2b187cdf140c3d`.
+`9103f0a318f3c9c53dfb010713b77eb58b5faccd9032804efe2b187cdf140c3d`
+(superseded by §11: the graph later gained additive `source_refs`, and the
+current digest is `5d31c56a…`).
 
 ### 10.2 The three hybrid events (Campaign-E)
 
@@ -283,3 +285,27 @@ python3 docs/CAMPAIGN-E/rehearse.py --incident SYN-2026-009 > docs/CAMPAIGN-E/ca
   measurement or proof check was performed.
 - No obligation state changed, no mechanism graduated, no `src/` change, no
   build/test/benchmark, and no commit or push.
+
+---
+
+## 11. Current graph identity supersede (2026-12-01)
+
+Sections 1 and 10.1 record the digests that were current when they were written
+(`796ad9e3…` for the working-tree graph, and `9103f0a3…` for the graph after the
+hybrid `combiner` addition). Both are preserved verbatim as the historical
+record (Article 10). The committed graph has since gained additive `source_refs`
+(Campaign B source-binding), which changes its bytes. The **current** binding is:
+
+| field | value |
+|---|---|
+| graph consulted | `docs/CAMPAIGN-B/assumptions.json` (now includes `source_refs`) |
+| graph bytes (SHA-256) | `5d31c56a1cbf740a5b65610375fa49d3f5e898701e786d44d5616fd44a369a21` |
+
+`source_refs` is additive metadata: it binds each mechanism to a source witness
+and does not change the assumptions, edges, mechanisms, properties or obligations
+the rehearsal routes over. Re-running
+`python3 docs/CAMPAIGN-E/rehearse.py --all` against this graph exits **0** and is
+**byte-identical** to the committed `docs/CAMPAIGN-E/rehearsal.log`
+(SHA-256 `2e37389443231ceeedb8d5385afae2f0318180ca90b87cdd80cf6c0fd0636df5`), so
+the routing evidence in §§4–10 survives the graph change unchanged. This supersede
+moves no obligation state, asserts no cryptanalysis, and changes no `src/`.

@@ -98,9 +98,9 @@ The output is byte-identical across runs:
 Measured on the committed graph:
 
 ```
-sha256(assumptions.json) = 9103f0a318f3c9c53dfb010713b77eb58b5faccd9032804efe2b187cdf140c3d
-serialNumber             = urn:uuid:9103f0a3-18f3-59c5-bdfb-010713b77eb5
-sha256(cbom.cdx.json)    = 3bbaeefb311dab67f161d7e5e5dd7539c94cb356d64e915e25b6aea645e91589
+sha256(assumptions.json) = 5d31c56a1cbf740a5b65610375fa49d3f5e898701e786d44d5616fd44a369a21
+serialNumber             = urn:uuid:5d31c56a-1cbf-540a-9b65-610375fa49d3
+sha256(cbom.cdx.json)    = 1449e6027bd61c91507c6a7273a8943aa99ee7e55b2c13455ffa5bef939c1a0d
 ```
 
 A second export produced the identical file (`cmp` silent, equal SHA-256); the

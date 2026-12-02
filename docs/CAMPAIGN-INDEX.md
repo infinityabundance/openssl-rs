@@ -17,6 +17,7 @@ host `available` was 8 GiB, so the cap is not met and builds remain blocked.
 | **C — hybrid gap** | `docs/CAMPAIGN-C/` | `GAP-REGISTER.json` (45 items), `RECEIPT.md` | Source-level audit only: hybrid KEM concatenation exists at the provider layer but **no TLS handshake constructs/parses/consumes it**; `X448MLKEM1024` lacks TLS group metadata; all of this is compatibility/safety-structural, no cryptography axis. |
 | **D — algorithm admission** | `docs/CAMPAIGN-D/` | `ADMISSION-REGISTER.json`, `RECEIPT.md` | Two diversification candidates recorded, both `NOT_ADMITTED` / `NOT_IMPLEMENTED` / spec `UNVERIFIED`: FrodoKEM ISO text `BLOCKED:http-403`, HQC final FIPS not yet issued; no numeric security data; no code exists. |
 | **E — incident rehearsal** | `docs/CAMPAIGN-E/` | `incidents.json`, `rehearse.py`, `rehearsal.log`, `canary.log` | Build-free, synthetic, segregated rehearsal over the Campaign-B graph: 8 real-category events + 1 canary; canary `AFFECTED: 0` with the full unaffected set; deterministic. Demonstrates routing only — closes no obligation, and needs a build window for assurance. |
+| **F — acceptance adjudication** | `docs/CAMPAIGN-F/` | `ACCEPTANCE-MATRIX.json`, `RECEIPT.md` | Honest adjudication of the plan's §51/§52 criteria against A–E: §51 3 `DEMONSTRATED` / 3 `PARTIAL` / 4 `NOT_RUN` / 0 `NOT_DEMONSTRATED`; §52 0 / 2 / 1 / 3; all 13 never-claim statements `NOT_VIOLATED`. Acceptance **not** met; no build was admissible. |
 
 ## Cross-cutting records
 
@@ -34,3 +35,37 @@ host `available` was 8 GiB, so the cap is not met and builds remain blocked.
 2. `docs/CHECKPOINT.json` (`blocked_by` first — it states why work is paused).
 3. The campaign whose mechanism you are about to touch.
 4. `docs/CAMPAIGN-B/CRYPTO-RECEIPT-TEMPLATE.md` before writing any crypto claim.
+
+---
+
+## Campaign F — acceptance adjudication (2026-12-01)
+
+`docs/CAMPAIGN-F/` adjudicates the plan's acceptance criteria against the
+Campaign A–E artefacts. It produces no new evidence and changes no code; it
+records what the committed artefacts establish.
+
+- **Human / machine:** `docs/CAMPAIGN-F/ACCEPTANCE-MATRIX.md` and
+  `ACCEPTANCE-MATRIX.json` (per item: id, criterion, status, evidence,
+  what would move it to `DEMONSTRATED`).
+- **Non-claims:** `docs/CAMPAIGN-F/NON-CLAIMS-AUDIT.md` — the 13 in-tree
+  never-claim statements, each `NOT_VIOLATED`; one (NC-1) is borderline and
+  carries a proposed hardening.
+- **Receipt:** `docs/CAMPAIGN-F/RECEIPT.md`.
+- **§51 (10):** 3 `DEMONSTRATED` (51-1 inventory, 51-5 admission path, 51-10
+  simulated incident response), 3 `PARTIAL` (51-2, 51-3, 51-9), 4 `NOT_RUN`
+  (51-4, 51-6, 51-7, 51-8); the §51 tail is `PARTIAL`.
+- **§52 (6):** 0 `DEMONSTRATED`; `PARTIAL` 2 at mechanism level (52-a, 52-c);
+  `NOT_RUN` 1 (52-d); `NOT_DEMONSTRATED` 3 (52-b, 52-e, 52-f).
+- **Acceptance is not met.** `NOT_RUN` is never `PASS`. The single hard blocker
+  is unchanged: AGENTS.md §24.4; `free -g` at adjudication reported
+  `available` 6 GiB with swap free 0, so no build, test, vector or consumer run
+  was admissible.
+- **Findings recorded, not repaired:** F-1 stale CBOM digests in `CBOM.md` §4 /
+  `cbom-export.log`; F-2 `forensics/campaign-verify.py` absent from `HEAD`;
+  F-3 Campaign-E receipt bound to the pre-`source_refs` graph digest;
+  F-4 checkpoint `source_commit` behind `HEAD`. Proposed corrections are in the
+  matrix and receipt.
+
+Observed at HEAD: `campaign-verify.py` exit 0 (6 RUN / 3 `NOT_RUN`),
+`docs_consistency.py` exit 0, `validate.py` exit 0 with 0 violations, and
+`rehearse.py --all` byte-identical to the committed `rehearsal.log`.

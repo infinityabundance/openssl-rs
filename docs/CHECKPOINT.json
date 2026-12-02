@@ -2,8 +2,9 @@
   "schema": "openssl-rs/checkpoint/v4",
   "written": "2026-12-01T20:30:00Z",
   "written_because": "Allocator-bridge soundness unit: adjudicated every state transition of the cross-DSO allocator routing in src/runtime/dso_shared.rs. Reproduced the pre-fix partial-resolution defect end to end (free-only interposer -> free(): invalid pointer, exit 134) and the trusted->poisoned / concurrent-first-use / reentrant hazards by code path; replaced the three independent per-symbol LazySymbol caches with one all-or-nothing, monotone, layout-independent allocator triple. Gate: fmt, clippy -D warnings, 2682/0/56 library tests, probe re-run. Not committed (subagent).",
-  "source_commit": "28170f76d",
+  "source_commit": "b587a5704222755ecf44a7e106a2d56636fab939",
   "source_commit_note": "staging HEAD 28170f76d. The allocator-bridge batch (src/runtime/dso_shared.rs plus new evidence/safe-compatible/tools probe files) is UNCOMMITTED in the working tree; it was verified there. The orchestrator commits it on a stage branch. Pre-existing untracked artifacts/install-* directories are unrelated.",
+  "source_identity_note": "source_commit is the last commit that touched src/ (git log -1 --format=%H -- src) and is the frozen source candidate S. Every later commit up to HEAD abe2078d8 is a documentation/forensics evidence commit (E) that adds no build-relevant input and does not move S (AGENTS.md §22). The source_commit_note above is preserved as the historical record of an earlier checkpoint write (staging HEAD 28170f76d); it is not the current identity.",
   "ci_quarantine": {
     "manifest": "docs/CI-QUARANTINE.json",
     "entries": 10,
@@ -223,6 +224,61 @@
       ],
       "written": "2026-12-01",
       "state": "single compact reproduction entry point (root computed from script location): 6 RUN stages PASS (research-source-identity, assumption-dependency-validation, assumption-graph-source-binding, cbom-export-check, incident-rehearsal, docs-consistency) and 3 NOT_RUN (candidate-build-identity, standard-test-vectors, downstream-execution; AGENTS.md 24.4 memory floor, no built candidate); --json exits 0 with result PASS; --inject-failure negative control exits 1 with result FAIL. NOT_RUN is never PASS and does not cause nonzero."
+    },
+    "campaign_f_acceptance": {
+      "path": "docs/CAMPAIGN-F/",
+      "documents": [
+        "docs/CAMPAIGN-F/ACCEPTANCE-MATRIX.md",
+        "docs/CAMPAIGN-F/ACCEPTANCE-MATRIX.json",
+        "docs/CAMPAIGN-F/NON-CLAIMS-AUDIT.md",
+        "docs/CAMPAIGN-F/RECEIPT.md",
+        "docs/CAMPAIGN-F/campaign-verify.log",
+        "docs/CAMPAIGN-F/docs-consistency.log"
+      ],
+      "written": "2026-12-01",
+      "source_commit": "abe2078d84d44e4f6d713a2446b0e3994ec01d8c",
+      "written_because": "It is not known which of the plan's acceptance criteria the committed Campaign A-E artefacts actually meet; an honest adjudication is required before any acceptance claim.",
+      "adjudicated_campaigns": [
+        "campaign_a_research_admission",
+        "campaign_b_assumption_graph_extension",
+        "campaign_c_hybrid_gap",
+        "campaign_d_admission_register",
+        "campaign_e_incident_rehearsal",
+        "campaign_b_source_binding",
+        "campaign_b_compact_verify"
+      ],
+      "status_counts": {
+        "s51_minimum": {
+          "counted": 10,
+          "DEMONSTRATED": 3,
+          "PARTIAL": 3,
+          "NOT_DEMONSTRATED": 0,
+          "NOT_RUN": 4
+        },
+        "s52_frontier": {
+          "counted": 6,
+          "DEMONSTRATED": 0,
+          "PARTIAL": 2,
+          "NOT_DEMONSTRATED": 3,
+          "NOT_RUN": 1
+        },
+        "s51_tail": "PARTIAL"
+      },
+      "state": "documentary adjudication only: 51-1, 51-5 and 51-10 are DEMONSTRATED at mechanism level; 51-2, 51-3, 51-9 and the 51 tail are PARTIAL; 51-4, 51-6, 51-7 and 51-8 are NOT_RUN (build-gated). No 52 frontier criterion is DEMONSTRATED: 52-a and 52-c are PARTIAL at mechanism level, 52-d is NOT_RUN, and 52-b, 52-e, 52-f are NOT_DEMONSTRATED. NOT_RUN is never PASS. All 13 in-tree never-claim statements are NOT_VIOLATED. No src/ change, no build, no commit.",
+      "single_hard_blocker": "AGENTS.md 24.4 memory floor: available 6 GiB with swap free 0 at adjudication, so cap = min(4g, available - 8g) is below the 2 GiB floor and no build, test, vector, timing or consumer run is admissible.",
+      "findings": [
+        "F-1: docs/CAMPAIGN-B/CBOM.md section 4 and cbom-export.log record graph 9103f0a3 and BOM 3bbaeefb; the committed graph/BOM are 5d31c56a and 1449e602. The BOM is current and cbom_check passes, but the recorded log no longer reproduces the committed BOM; correction: re-run cbom_export.py and update the three lines.",
+        "F-2: forensics/campaign-verify.py is on disk but absent from HEAD while its logs are committed; correction: add the tool to the commit.",
+        "F-3: docs/CAMPAIGN-E/RECEIPT.md binds to graph 9103f0a3 while HEAD has 5d31c56a; the rehearsal was observed to re-run byte-identically at HEAD, so the routing evidence survives; correction: add a supersede line.",
+        "F-4: docs/CHECKPOINT.json source_commit is 28170f76d while HEAD is abe2078d8; recorded, not rewritten by this additive update."
+      ],
+      "verification": {
+        "campaign_verify": "exit 0, result PASS, 6 RUN / 3 NOT_RUN (log: docs/CAMPAIGN-F/campaign-verify.log)",
+        "docs_consistency": "exit 0 (log: docs/CAMPAIGN-F/docs-consistency.log)",
+        "validate": "exit 0, VIOLATIONS: 0 (observed at HEAD)",
+        "rehearse_all": "exit 0, byte-identical to docs/CAMPAIGN-E/rehearsal.log (observed at HEAD)",
+        "matrix_json_tool": "exit 0"
+      }
     }
   },
   "completed_claims": [
@@ -249,7 +305,8 @@
     "campaign-d-admission-register: FrodoKEM and HQC recorded as deliberate NOT_ADMITTED / NOT_IMPLEMENTED diversification candidates with spec_status UNVERIFIED (FrodoKEM ISO text BLOCKED:http-403; HQC final FIPS not yet issued); ADMISSION-REGISTER.json valid JSON, assumption binding explicitly declines to reuse MODULE_LWE, and no candidate code exists under src/. Evidence: docs/CAMPAIGN-D/RECEIPT.md.",
     "campaign-e-hybrid-surviving-component: additive Campaign-B / Campaign-E extension (2026-12-01) adding a mechanism-level `combiner` object to the 4 hybrid KEMs (AT_LEAST_ONE over classical EC_DH_CDH + MLKEM_INDCCA_REDUCTION; spec_ref CA-RFC9954 / CA-RFC10024) and 3 synthetic component-compromise events. Under AT_LEAST_ONE, SYN-2026-010 (ML-KEM broken, classical intact) and SYN-2026-011 (classical broken, ML-KEM intact) leave all 4 hybrids SURVIVES, while SYN-2026-012 (both broken) makes all 4 FAILS; --invert-combiner (ALL_REQUIRED) flips 010 to FAILS. validate.py exits 0 at 22/19/29/39/13/5/14 with 0 violations; full rehearsal is 12 reports with canary AFFECTED: 0, EVIDENCE_CROSSCHECK MATCH for all 12, and is deterministic; docs_consistency.py and test_assumption_graph exit 0. The AT_LEAST_ONE survivorship is a specified combiner property whose normative binding to SP 800-227 / RFC 9954 is UNVERIFIED: it demonstrates the mechanism, not cryptographic proof. Evidence: docs/CAMPAIGN-E/{hybrid-surviving.log,hybrid-inverted.log,RECEIPT.md}.",
     "campaign-b-source-binding: additive source_refs (path::symbol) on all 29 Campaign-B mechanisms, grounded in the Campaign B/C inventories, plus absence_notes on the 4 hybrid KEMs. graph_source_bind.py exits 0 at bound=29 unbound=0 failed=0 absence_notes=4; the /tmp negative control (one symbol rewritten) exits 1 and names the binding; validate.py shape-checks the fields additively; docs_consistency.py wires campaign-b-source-bind after campaign-b-cbom, fail-closed. The 4 hybrid KEMs bind to provider paths with an explicit ABSENT TLS-handshake note (Campaign C H-04/H-13, H-10, H-05/H-06, H-07/H-08). Grep-level witness only; no obligation changed state and no mechanism graduated. Evidence: docs/CAMPAIGN-B/SOURCE-BINDING.md, source-bind.log, source-bind-negative.log.",
-    "campaign-b-compact-verify: forensics/campaign-verify.py, a single deterministic entry point with 6 RUN stages PASS (research-source-identity, assumption-dependency-validation, assumption-graph-source-binding, cbom-export-check, incident-rehearsal with canary SYN-2026-009 AFFECTED=0 and EVIDENCE_CROSSCHECK MATCH, docs-consistency) and 3 NOT_RUN (candidate-build-identity, standard-test-vectors, downstream-execution; AGENTS.md 24.4 memory floor). --json exits 0 with result PASS; --inject-failure exits 1 with result FAIL; NOT_RUN is never PASS. No build/run evidence is claimed: the NOT_RUN stages stay deferred. Evidence: docs/CAMPAIGN-B/COMPACT-VERIFY.md, campaign-verify.log, campaign-verify-human.log, campaign-verify-negative.log."
+    "campaign-b-compact-verify: forensics/campaign-verify.py, a single deterministic entry point with 6 RUN stages PASS (research-source-identity, assumption-dependency-validation, assumption-graph-source-binding, cbom-export-check, incident-rehearsal with canary SYN-2026-009 AFFECTED=0 and EVIDENCE_CROSSCHECK MATCH, docs-consistency) and 3 NOT_RUN (candidate-build-identity, standard-test-vectors, downstream-execution; AGENTS.md 24.4 memory floor). --json exits 0 with result PASS; --inject-failure exits 1 with result FAIL; NOT_RUN is never PASS. No build/run evidence is claimed: the NOT_RUN stages stay deferred. Evidence: docs/CAMPAIGN-B/COMPACT-VERIFY.md, campaign-verify.log, campaign-verify-human.log, campaign-verify-negative.log.",
+    "campaign-f-acceptance-matrix: documentary acceptance adjudication at abe2078d8. s51 minimum (10): 3 DEMONSTRATED (inventory, FrodoKEM/HQC admission path, simulated incident response), 3 PARTIAL (research assessment, exact mapping, reproducible entry point), 4 NOT_RUN (PQ implementation evidence, hybrid interoperability, policy/downgrade, candidate-bound PQ in consumers), 0 NOT_DEMONSTRATED. s52 frontier (6): 0 DEMONSTRATED, 2 PARTIAL at mechanism level (scoped claim impact, exact surviving guarantees), 1 NOT_RUN (vertical chain), 3 NOT_DEMONSTRATED (consumer migration preservation, shock benchmark, DSFB/FRF). All 13 in-tree never-claim statements NOT_VIOLATED. NOT_RUN is never PASS; acceptance is NOT met. Single hard blocker: AGENTS.md 24.4 (available 6 GiB). Findings F-1..F-4 recorded, none repaired. Evidence: docs/CAMPAIGN-F/ACCEPTANCE-MATRIX.json, ACCEPTANCE-MATRIX.md, NON-CLAIMS-AUDIT.md, RECEIPT.md."
   ],
   "active_obligation": {
     "id": "CONSUMER-SAFE-COMPATIBLE-OPENSSH-CURL",
