@@ -1,0 +1,44 @@
+name=/openssl-rs-court image=openssl-rs-court:1 running=true memory=4294967296 memory_reservation=4294967296 memory_swap=4294967296 memory_swappiness=<no value> oom_score_adj=500 pids=2048 nanocpus=8000000000 cap_add=["CAP_PERFMON"] security_opt=["no-new-privileges"]
+  cap_effective (container init, CapEff): 0x00000040a80425fb
+  CAP_PERFMON (capability 38): present -- perf_event_open(2) is capability-permitted
+  cgroup path:      /sys/fs/cgroup/system.slice/docker-1745423d88979ad41e08f1ef74fd83b7b375d29754f8a55aff756ef91d566881.scope
+  memory.current:   1128730624
+  memory.max:       4294967296
+  memory.events:    oom=0 oom_kill=0
+  docker OOMKilled: false
+cgroup memory.current: 1130729472
+cgroup memory.max: 4294967296
+cgroup pids.max:   2048
+cgroup memory.events:
+low 0
+high 0
+max 84699
+oom 0
+oom_kill 0
+oom_group_kill 0
+sock_throttled 0
+nproc:             30
+RLIMIT_DATA:       4194304
+CapEff:            00000040a80425fb
+CapBnd:            00000040a80425fb
+NoNewPrivs:        1
+Seccomp:           2 (mode 2 = filter, docker default profile)
+system openssl CLI: absent (ok)
+toolchain record:
+court=openssl-rs-court
+court_toolchain:
+  cc=cc (Debian 12.2.0-14+deb12u1) 12.2.0
+  clang=Debian clang version 14.0.6
+  ld=GNU ld (GNU Binutils for Debian) 2.40
+  nm=GNU nm (GNU Binutils for Debian) 2.40
+  readelf=GNU readelf (GNU Binutils for Debian) 2.40
+  python=Python 3.11.2
+  perl=5.036000
+  rustc=rustc 1.98.1 (48a229cea 2026-09-01)
+  cargo=cargo 1.98.1 (797e8a9bc 2026-08-05)
+non_authority_openssl_shared_objects:
+  /usr/lib/x86_64-linux-gnu/libssl.so.3 sha256=cab3f5b0a1febd4a80db5319f3bca4a9378c797dc6e5dc8bce36a575eaa77e78
+  /usr/lib/x86_64-linux-gnu/libcrypto.so.3 sha256=aa01e614af634bc7c8b678c9250b5c4f613c61989bacf0a5d6aed6570e7dcabd
+note: libssl3/libcrypto3 are present transitively via libcurl4 and are a KNOWN CONTAMINANT; courts must prove non-contamination.
+timing-tools record:
+  (not the timing-tools image)
