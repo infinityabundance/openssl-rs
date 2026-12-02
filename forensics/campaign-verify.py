@@ -18,10 +18,22 @@ Stages
  7. reference-mlkem                 -- unittest forensics.reference.test_mlkem_ref.
  8. reference-mldsa                 -- unittest forensics.reference.test_mldsa_ref.
  9. reference-slhdsa                -- unittest forensics.reference.test_slhdsa_ref.
-10. candidate-build-identity        -- NOT_RUN (no admissible build under AGENTS.md 24.4).
-11. standard-test-vectors           -- NOT_RUN (requires a built candidate).
-12. downstream-execution            -- NOT_RUN (requires a built candidate + runtime).
-13. final-adjudication              -- summary; exit 0 only if every RUN stage passed.
+10. build-window-precondition       -- live /proc/meminfo vs the AGENTS.md 24.4 floor;
+                                       BLOCKED (never PASS) when no heavy command is
+                                       admissible (available-8g >= 2g AND swap free > 0).
+11. pending-build-tasks             -- enumerates the build-gated backlog from
+                                       docs/CHECKPOINT.json + docs/CAMPAIGN-C/DESIGN-TASKS.json.
+12. candidate-build-identity        -- NOT_RUN (no admissible build under AGENTS.md 24.4).
+13. standard-test-vectors           -- NOT_RUN (requires a built candidate).
+14. downstream-execution            -- NOT_RUN (requires a built candidate + runtime).
+15. final-adjudication              -- summary; counts PASS / FAIL / NOT_RUN / BLOCKED
+                                       separately; exit 0 only if no RUN stage failed.
+
+A fourth stage status, BLOCKED, is used by build-window-precondition when the
+live /proc/meminfo memory floor (AGENTS.md 24.4) is not met. It is **distinct from
+PASS, FAIL and NOT_RUN**: a BLOCKED stage is never counted as passed, never makes
+the exit code nonzero, and is displayed separately in the final-adjudication
+summary. A build that cannot establish its memory cap does not run (§6.1, §24.4).
 
 The three reference stages invoke the independent, stdlib-only FIPS 203/204/205
 reference-model suites as subprocesses (via sys.executable, cwd = repo root) and
@@ -31,7 +43,9 @@ itself; they do NOT validate Rust behaviour, constant-time operation, or a
 Rust<->model differential (that remains build-gated).
 
 A NOT_RUN stage does not make the exit nonzero. Only a FAIL among the stages that
-actually ran does. `--inject-failure` forces stage 2 to FAIL, which is the
+actually ran does. A BLOCKED stage (the live memory floor is not met) likewise
+does not make the exit nonzero, but it is never reported as PASS and is excluded
+from the passed count. `--inject-failure` forces stage 2 to FAIL, which is the
 negative control that proves the entry point can report failure rather than a
 green banner over a broken stage.
 
@@ -61,6 +75,7 @@ PY = sys.executable
 PASS = "PASS"
 FAIL = "FAIL"
 NOT_RUN = "NOT_RUN"
+BLOCKED = "BLOCKED"
 
 VALIDATE = "docs/CAMPAIGN-B/validate.py"
 GRAPH = "docs/CAMPAIGN-B/assumptions.json"
@@ -71,6 +86,9 @@ INCIDENTS = "docs/CAMPAIGN-E/incidents.json"
 SOURCE_BIND = "forensics/tools/graph_source_bind.py"
 CBOM_CHECK = "forensics/tools/cbom_check.py"
 DOCS_CONSISTENCY = "forensics/tools/docs_consistency.py"
+CHECKPOINT = "docs/CHECKPOINT.json"
+DESIGN_TASKS = "docs/CAMPAIGN-C/DESIGN-TASKS.json"
+MEMINFO = "/proc/meminfo"
 
 # Independent reference-model unittest modules (spec-model identity only).
 REFERENCE_TESTS = {
@@ -219,6 +237,132 @@ def stage_reference_test(module: str) -> tuple[str, str]:
     return status, f"{module} exit {result.returncode}: {summary or _tail(result, 3)}"
 
 
+def _read_meminfo() -> dict[str, int] | None:
+    """Return /proc/meminfo name -> first numeric field (kB), or None."""
+    try:
+        text = Path(MEMINFO).read_text(encoding="utf-8")
+    except OSError:
+        return None
+    values: dict[str, int] = {}
+    for line in text.splitlines():
+        name, _, rest = line.partition(":")
+        fields = rest.split()
+        if not fields:
+            continue
+        try:
+            values[name.strip()] = int(fields[0])
+        except ValueError:
+            continue
+    return values
+
+
+def stage_build_window_precondition() -> tuple[str, str]:
+    """Live memory floor from AGENTS.md 24.4. BLOCKED when not admissible.
+
+    available_gib = MemAvailable / 1048576 (kB -> GiB)
+    cap_gib       = min(4, available_gib - 8)
+    admissible    = (available_gib - 8) >= 2  AND  swap_free > 0
+
+    A BLOCKED verdict is never reported as PASS: it means no heavy command may
+    run, which is exactly why the three build-dependent stages are NOT_RUN.
+    """
+    values = _read_meminfo()
+    if values is None:
+        return BLOCKED, (
+            "cannot read /proc/meminfo, so the AGENTS.md 24.4 memory floor "
+            "cannot be established; no heavy command is admissible (BLOCKED, "
+            "not PASS)")
+    avail_kib = values.get("MemAvailable")
+    if avail_kib is None:
+        return BLOCKED, (
+            "/proc/meminfo has no MemAvailable, so the AGENTS.md 24.4 memory "
+            "floor cannot be established; no heavy command is admissible "
+            "(BLOCKED, not PASS)")
+
+    swap_kib = values.get("SwapFree", 0)
+    available_gib = avail_kib / 1048576.0
+    headroom_gib = available_gib - 8.0
+    cap_gib = min(4.0, headroom_gib)
+    swap_free_gib = swap_kib / 1048576.0
+    floor_met = headroom_gib >= 2.0
+    swap_present = swap_kib > 0
+    admissible = floor_met and swap_present
+
+    status = PASS if admissible else BLOCKED
+    reason = (
+        f"AGENTS.md 24.4: available={available_gib:.2f} GiB, "
+        f"cap=min(4,{available_gib:.2f}-8)={cap_gib:.2f} GiB, "
+        f"floor(available-8>=2 GiB)={'met' if floor_met else 'NOT met'} "
+        f"({headroom_gib:.2f} GiB), swap free={swap_kib} kB "
+        f"({swap_free_gib:.2f} GiB), swap_free>0={swap_present}; "
+        + ("build window admissible (PASS)" if admissible
+           else "no heavy command admissible (BLOCKED, not PASS)")
+    )
+    return status, reason
+
+
+def _one_line(text: object, limit: int = 120) -> str:
+    """Collapse whitespace and truncate to a single short line."""
+    if not isinstance(text, str):
+        return ""
+    flat = " ".join(text.split())
+    if len(flat) <= limit:
+        return flat
+    return flat[: limit - 3].rstrip() + "..."
+
+
+def stage_pending_build_tasks() -> tuple[str, str]:
+    """Enumerate the build-gated backlog. PASS iff both sources were read.
+
+    Sources: docs/CHECKPOINT.json active_obligation.build_window_obligation and
+    docs/CAMPAIGN-C/DESIGN-TASKS.json. Listing succeeds even while the memory
+    floor blocks execution: this stage observes the queue, it does not run it.
+    """
+    try:
+        checkpoint = json.loads((REPO_ROOT / CHECKPOINT).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return FAIL, f"{CHECKPOINT} unreadable: {exc}"
+    try:
+        tasks = json.loads((REPO_ROOT / DESIGN_TASKS).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return FAIL, f"{DESIGN_TASKS} unreadable: {exc}"
+    if not isinstance(tasks, list):
+        return FAIL, f"{DESIGN_TASKS} is not a task array"
+
+    obligation = ((checkpoint.get("active_obligation") or {})
+                  .get("build_window_obligation") or {})
+    build_blocker = obligation.get("blocked_by", "build-window")
+    obligations = obligation.get("obligations") or {}
+
+    entries: list[str] = []
+    obligation_count = 0
+    if isinstance(obligations, dict):
+        for oid, ostate in obligations.items():
+            obligation_count += 1
+            entries.append(
+                f"{oid} [{ostate}] blocked_by={_one_line(build_blocker, 70)}")
+
+    task_count = 0
+    for task in tasks:
+        if not isinstance(task, dict):
+            continue
+        task_count += 1
+        entries.append(
+            f"{task.get('id', '<no-id>')}: "
+            f"{_one_line(task.get('description', ''))} "
+            f"blocked_by={task.get('blocked_by', '<none>')}")
+
+    if not entries:
+        return FAIL, ("no pending build tasks found in either "
+                      f"{CHECKPOINT} or {DESIGN_TASKS}")
+
+    reason = (
+        f"{len(entries)} pending build tasks "
+        f"({obligation_count} Campaign-B build-window obligations + "
+        f"{task_count} Campaign-C design tasks); " + " | ".join(entries))
+    return PASS, reason
+
+
 def not_run_build(stage: str) -> tuple[str, str]:
     if stage == "candidate-build-identity":
         return NOT_RUN, BUILD_REASON
@@ -240,6 +384,8 @@ STAGES = [
     ("reference-mlkem", "reference-mlkem"),
     ("reference-mldsa", "reference-mldsa"),
     ("reference-slhdsa", "reference-slhdsa"),
+    ("build-window-precondition", "build-window-precondition"),
+    ("pending-build-tasks", "pending-build-tasks"),
     ("candidate-build-identity", "candidate-build-identity"),
     ("standard-test-vectors", "standard-test-vectors"),
     ("downstream-execution", "downstream-execution"),
@@ -262,23 +408,31 @@ def run_stage(stage: str, inject_failure: bool) -> tuple[str, str]:
         return stage_docs_consistency()
     if stage in REFERENCE_TESTS:
         return stage_reference_test(REFERENCE_TESTS[stage])
+    if stage == "build-window-precondition":
+        return stage_build_window_precondition()
+    if stage == "pending-build-tasks":
+        return stage_pending_build_tasks()
     return not_run_build(stage)
 
 
 def adjudicate(records: list[dict]) -> dict:
-    """Return the final-adjudication record over the already-run stages."""
-    run = [r for r in records if r["status"] in (PASS, FAIL)]
-    failed = [r for r in run if r["status"] == FAIL]
+    """Return the final-adjudication record over the already-run stages.
+
+    PASS / FAIL / NOT_RUN / BLOCKED are counted separately. A BLOCKED stage is
+    never folded into the passed count, and it does not make the result FAIL.
+    """
+    passed = [r for r in records if r["status"] == PASS]
+    failed = [r for r in records if r["status"] == FAIL]
     not_run = [r for r in records if r["status"] == NOT_RUN]
+    blocked = [r for r in records if r["status"] == BLOCKED]
     status = FAIL if failed else PASS
-    nrun_pass = len([r for r in run if r["status"] == PASS])
     not_run_ids = ", ".join(r["id"] for r in not_run) or "none"
+    blocked_ids = ", ".join(r["id"] for r in blocked) or "none"
+    reason = (f"{len(passed)} PASS, {len(failed)} FAIL, "
+              f"{len(not_run)} NOT_RUN ({not_run_ids}), "
+              f"{len(blocked)} BLOCKED ({blocked_ids})")
     if failed:
-        reason = (f"{nrun_pass} RUN passed, {len(failed)} RUN failed, "
-                  f"{len(not_run)} NOT_RUN ({not_run_ids}); failing: "
-                  + ", ".join(r["id"] for r in failed))
-    else:
-        reason = (f"{nrun_pass} RUN passed, {len(not_run)} NOT_RUN ({not_run_ids})")
+        reason += "; failing: " + ", ".join(r["id"] for r in failed)
     return {"id": "final-adjudication", "status": status, "reason": reason}
 
 
@@ -327,11 +481,17 @@ def main(argv: list[str]) -> int:
         for record in records:
             print(f"[campaign-verify] {record['id']}: {record['status']} - "
                   f"{record['reason']}")
-        run = [r for r in records if r["status"] in (PASS, FAIL) and
-               r["id"] != "final-adjudication"]
+        passed_run = [r for r in records if r["status"] == PASS and
+                      r["id"] != "final-adjudication"]
+        failed_run = [r for r in records if r["status"] == FAIL and
+                      r["id"] != "final-adjudication"]
         not_run = [r for r in records if r["status"] == NOT_RUN]
+        blocked = [r for r in records if r["status"] == BLOCKED]
         print(f"[campaign-verify] RESULT: {result} "
-              f"({len(run)} run, {len(not_run)} not-run)")
+              f"({len(passed_run)} run passed, {len(failed_run)} run failed, "
+              f"{len(not_run)} not-run, {len(blocked)} blocked)")
+        print("[campaign-verify] BLOCKED (excluded from passed): "
+              + (", ".join(r["id"] for r in blocked) or "none"))
 
     return 1 if failed else 0
 

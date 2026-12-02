@@ -66,10 +66,12 @@ records what the committed artefacts establish.
   F-4 checkpoint `source_commit` behind `HEAD`. Proposed corrections are in the
   matrix and receipt.
 
-Observed at HEAD: `campaign-verify.py` exit 0 (9 RUN / 3 `NOT_RUN`; the
-reference-mlkem/mldsa/slhdsa stages run the independent FIPS 203/204/205 suites),
-`docs_consistency.py` exit 0, `validate.py` exit 0 with 0 violations, and
-`rehearse.py --all` byte-identical to the committed `rehearsal.log`.
+Observed at HEAD: `campaign-verify.py` exit 0 (10 RUN / 3 `NOT_RUN` / 1
+`BLOCKED`; the reference-mlkem/mldsa/slhdsa stages run the independent FIPS
+203/204/205 suites, and `build-window-precondition` records the live §24.4
+verdict as `BLOCKED` — never `PASS`), `docs_consistency.py` exit 0,
+`validate.py` exit 0 with 0 violations, and `rehearse.py --all` byte-identical to
+the committed `rehearsal.log`.
 
 ---
 

@@ -6,6 +6,11 @@ It runs no Rust build, no test compile and no `src/` change (it does execute the
 stdlib-only Python reference-model suites as subprocesses). Build-dependent stages
 are reported `NOT_RUN` with a reason — never as `PASS` (AGENTS.md §3, §24.4).
 
+A stage's status is one of `PASS`, `FAIL`, `NOT_RUN`, `BLOCKED`. `BLOCKED` is a
+fourth status, distinct from all three: the live build-window precondition cannot
+be met, so no heavy command is admissible. A `BLOCKED` stage is **never** counted
+as passed and **never** makes the exit code nonzero; it is displayed separately.
+
 ## 1. Command
 
 ```
@@ -32,22 +37,55 @@ invoking cwd.
 | 7 | `reference-mlkem` | RUN | runs `python3 -m unittest forensics.reference.test_mlkem_ref`; independent FIPS 203 ML-KEM core-arithmetic spec model + zeta/NTT/Compress constant identity (mutation-sensitive) |
 | 8 | `reference-mldsa` | RUN | runs `python3 -m unittest forensics.reference.test_mldsa_ref`; independent FIPS 204 ML-DSA core-arithmetic spec model + Montgomery zeta constant identity (mutation-sensitive) |
 | 9 | `reference-slhdsa` | RUN | runs `python3 -m unittest forensics.reference.test_slhdsa_ref`; independent FIPS 205 SLH-DSA ADRS layout + parameter geometry identity (mutation-sensitive) |
-| 10 | `candidate-build-identity` | NOT_RUN | §24.4 memory floor: `available` cannot meet `cap + 12 GiB`; no build admissible |
-| 11 | `standard-test-vectors` | NOT_RUN | requires a built candidate for Wycheproof/ACVP replay |
-| 12 | `downstream-execution` | NOT_RUN | requires a built candidate + runtime (openssh/curl) |
-| 13 | `final-adjudication` | summary | N RUN passed, M NOT_RUN (named); `PASS` only if every RUN stage passed |
+| 10 | `build-window-precondition` | RUN (`BLOCKED` when floor unmet) | reads live `/proc/meminfo`; computes `available_gib = MemAvailable/1048576`, `cap_gib = min(4, available_gib - 8)`, and admits a build only when `(available_gib - 8) >= 2` (the §24.4 floor) **and** `SwapFree > 0`; prints the real numbers and `PASS` only when admissible, else `BLOCKED` (never `PASS`) |
+| 11 | `pending-build-tasks` | RUN | enumerates the build-gated backlog: the 3 Campaign-B `build_window_obligation` obligations + the 21 Campaign-C design tasks in `docs/CAMPAIGN-C/DESIGN-TASKS.json`, each as `id`: one-line `blocked_by=…`; `PASS` iff the enumeration succeeded (count in the reason) |
+| 12 | `candidate-build-identity` | NOT_RUN | §24.4 memory floor: `available` cannot meet `cap + 12 GiB`; no build admissible |
+| 13 | `standard-test-vectors` | NOT_RUN | requires a built candidate for Wycheproof/ACVP replay |
+| 14 | `downstream-execution` | NOT_RUN | requires a built candidate + runtime (openssh/curl) |
+| 15 | `final-adjudication` | summary | counts PASS / FAIL / NOT_RUN / BLOCKED **separately**; `PASS` only if no RUN stage failed |
 
 Rules enforced by the tool:
 
 - **NOT_RUN is never PASS.** Each `NOT_RUN` stage carries its reason; the final
   summary counts it separately.
-- **Exit 0 iff every RUN stage passed.** A `NOT_RUN` does *not* cause a nonzero
-  exit; a `FAIL` among the run stages does.
+- **BLOCKED is a fourth status, never PASS.** `build-window-precondition` reports
+  `BLOCKED` when the live memory floor is not met. It is counted separately,
+  excluded from the passed count, and does not make the exit nonzero.
+- **Exit 0 iff no RUN stage failed.** A `NOT_RUN` or a `BLOCKED` does *not* cause
+  a nonzero exit; a `FAIL` among the run stages does.
 - `--claim <id>` runs a single stage id (default: all). Unknown ids exit 2.
 - `--inject-failure` forces stage 2 to `FAIL`, proving the entry point can report
   failure rather than a green banner over a broken stage.
 
-### 2.1 Reference-model stages (7–9)
+### 2.1 `build-window-precondition` — exact §24.4 derivation
+
+Read live from `/proc/meminfo` (values are kB):
+
+```
+available_gib = MemAvailable / 1048576
+cap_gib       = min(4, available_gib - 8)        # may be negative when < 8 GiB
+floor_met     = (available_gib - 8) >= 2          # §24.4 cap floor of 2 GiB
+swap_ok       = SwapFree > 0
+admissible    = floor_met AND swap_ok
+```
+
+`admissible=True` → `PASS`; `admissible=False` → `BLOCKED`. The reason prints the
+live `available` GiB, the derived `cap` GiB, the `available-8` headroom, and the
+`SwapFree` (both kB and GiB) so the verdict is auditable from the log alone. This
+is the same floor that makes stages 12–14 `NOT_RUN`: a build that cannot establish
+its memory cap does not run (AGENTS.md §6.1, §24.4). `BLOCKED` is not a build
+result and must not be cited as one.
+
+### 2.2 `pending-build-tasks` — the build-gated backlog
+
+Reads `docs/CHECKPOINT.json` `active_obligation.build_window_obligation` (3
+obligations: `MLKEM_IMPLICIT_REJECTION_CT`, `MLDSA_REJECTION_SAMPLING`,
+`SLHDSA_ADDRESS_DOMAIN`) and `docs/CAMPAIGN-C/DESIGN-TASKS.json` (21 tasks). It
+lists each pending `id`, a one-line description, and its `blocked_by`, and reports
+`PASS` with the total count in the reason. It observes the queue; it executes
+nothing and closes no obligation.
+
+### 2.3 Reference-model stages (7–9)
 
 These stages invoke the three independent, stdlib-only reference suites as
 subprocesses (each PASS iff the suite exits 0). Each suite is **mutation-sensitive**:
@@ -76,6 +114,8 @@ constant-time execution, and do not run a Rust↔model behavioural differential
 
 ## 3. JSON schema
 
+Each stage is `{id, status, reason}` where `status ∈ {PASS, FAIL, NOT_RUN, BLOCKED}`.
+
 ```json
 {
   "result": "PASS",
@@ -85,8 +125,10 @@ constant-time execution, and do not run a Rust↔model behavioural differential
     {"id": "reference-mlkem", "status": "PASS", "reason": "forensics.reference.test_mlkem_ref exit 0: Ran 13 tests ... OK"},
     {"id": "reference-mldsa", "status": "PASS", "reason": "forensics.reference.test_mldsa_ref exit 0: Ran 11 tests ... OK"},
     {"id": "reference-slhdsa", "status": "PASS", "reason": "forensics.reference.test_slhdsa_ref exit 0: Ran 12 tests ... OK"},
+    {"id": "build-window-precondition", "status": "BLOCKED", "reason": "AGENTS.md 24.4: available=5.18 GiB, cap=min(4,5.18-8)=-2.82 GiB, floor(...)=NOT met, swap free=1776 kB (0.00 GiB), swap_free>0=True; no heavy command admissible (BLOCKED, not PASS)"},
+    {"id": "pending-build-tasks", "status": "PASS", "reason": "24 pending build tasks (3 Campaign-B build-window obligations + 21 Campaign-C design tasks); ..."},
     {"id": "candidate-build-identity", "status": "NOT_RUN", "reason": "AGENTS.md 24.4 memory floor: ..."},
-    {"id": "final-adjudication", "status": "PASS", "reason": "9 RUN passed, 3 NOT_RUN (...)"}
+    {"id": "final-adjudication", "status": "PASS", "reason": "10 PASS, 0 FAIL, 3 NOT_RUN (...), 1 BLOCKED (build-window-precondition)"}
   ]
 }
 ```
@@ -95,9 +137,16 @@ constant-time execution, and do not run a Rust↔model behavioural differential
 
 | capture | command | exit | result |
 |---|---|---|---|
-| `docs/CAMPAIGN-B/campaign-verify.log` | `--json` | 0 | `result: PASS`; 9 RUN PASS, 3 NOT_RUN |
-| `docs/CAMPAIGN-B/campaign-verify-human.log` | (default) | 0 | `RESULT: PASS (9 run, 3 not-run)` |
-| `docs/CAMPAIGN-B/campaign-verify-negative.log` | `--inject-failure` | 1 | `RESULT: FAIL`; `assumption-dependency-validation` FAIL; final-adjudication FAIL |
+| `docs/CAMPAIGN-B/campaign-verify.log` | `--json` | 0 | `result: PASS`; 10 RUN PASS, 3 NOT_RUN, 1 BLOCKED |
+| `docs/CAMPAIGN-B/campaign-verify-human.log` | (default) | 0 | `RESULT: PASS (10 run passed, 0 run failed, 3 not-run, 1 blocked)` |
+| `docs/CAMPAIGN-B/campaign-verify-negative.log` | `--inject-failure` | 1 | `RESULT: FAIL`; `assumption-dependency-validation` FAIL; 1 BLOCKED still displayed; final-adjudication FAIL |
+
+At the time of writing the precondition stage reported `BLOCKED` with the live
+`/proc/meminfo` values `available = 5.18 GiB`, `cap = min(4, 5.18 - 8) = -2.82 GiB`
+(floor not met), `SwapFree = 1776 kB` — so no build window is admissible. The
+pending-build-tasks stage enumerated 24 tasks (3 Campaign-B obligations + 21
+Campaign-C design tasks); the first three ids in the log are
+`MLKEM_IMPLICIT_REJECTION_CT`, `MLDSA_REJECTION_SAMPLING`, `SLHDSA_ADDRESS_DOMAIN`.
 
 The three `NOT_RUN` stages and their reason, verbatim:
 
@@ -111,16 +160,21 @@ forced to fail, `result` is `FAIL` and the failing stage is named.
 ## 5. What this does and does not establish
 
 - **Does:** a single command reproduces the deterministic, code-free evidence and
-  states honestly which stages did not run and why. The three reference stages
-  additionally confirm that the independent FIPS 203/204/205 models agree with the
-  committed constants and geometry (mutation-sensitive), establishing spec-model
-  identity for the model.
+  states honestly which stages did not run and why, and whether a build window is
+  currently admissible (stage 10, `PASS`/`BLOCKED`) and what build-gated work is
+  queued (stage 11). The three reference stages additionally confirm that the
+  independent FIPS 203/204/205 models agree with the committed constants and
+  geometry (mutation-sensitive), establishing spec-model identity for the model.
 - **Does not:** establish any build, Rust-behaviour, test-vector, timing, downstream
   or cryptographic result. The reference stages do not validate the Rust
   implementation, constant-time behaviour, or a Rust↔model differential. Stages
-  10–12 remain `NOT_RUN` until a measured build window exists (§6.1, §24.4). A
-  green human run is *not* a safety or compatibility certificate (§7, §8).
-- The nine RUN stages split into compatibility/structural checks over campaign
-  artefacts (stages 1–6) and model-identity checks over the reference suites
-  (stages 7–9); both are distinct from the safety and cryptography axes and do
-  not substitute for them.
+  12–14 remain `NOT_RUN` until a measured build window exists (§6.1, §24.4);
+  `build-window-precondition` records *why* they are `NOT_RUN`, and `BLOCKED` there
+  is a precondition result, not a build result. A green human run is *not* a safety
+  or compatibility certificate (§7, §8).
+- The stages split into compatibility/structural checks over campaign artefacts
+  (1–6), model-identity checks over the reference suites (7–9), and build-window
+  observation (10: the live §24.4 `PASS`/`BLOCKED` verdict; 11: the enumerated
+  backlog). At the recorded run, 10 stages PASS (1–9 plus 11) and stage 10 is
+  `BLOCKED`. All are distinct from the safety and cryptography axes and do not
+  substitute for them.
