@@ -235,11 +235,21 @@ def analyse(graph, trigger, broken_assumptions=None, inverted=False):
         for oid, obj in obligations.items()
         if set(obj.get("mechanisms", [])) & affected_set
     )
-    affected_consumers = sorted(
-        cid
-        for cid, obj in consumers.items()
-        if set(obj.get("families_exposed", [])) & family_set
-    )
+    # A consumer is normally reached through its declared family exposure. A
+    # common-mode event that affects *every* implemented mechanism reaches every
+    # named consumer as well, including one whose families_exposed is empty (no
+    # observed PQC negotiation): a shared allocator/runtime/entropy defect is not
+    # family-specific. Derived from the affected set, so a subset event reverts
+    # to family exposure.
+    complete_coverage = bool(mechanisms) and affected_set == set(mechanisms)
+    if complete_coverage:
+        affected_consumers = sorted(consumers)
+    else:
+        affected_consumers = sorted(
+            cid
+            for cid, obj in consumers.items()
+            if set(obj.get("families_exposed", [])) & family_set
+        )
 
     needed_properties = sorted(
         {prop["name"] for _, prop in direct_rows + indirect_rows}
@@ -367,6 +377,12 @@ def render(graph, incident, assumptions, mechanisms, obligations, consumers,
         "AFFECTED: %d"
         % len(view["affected_mechanisms"])
     )
+    if mechanisms and len(view["affected_mechanisms"]) == len(mechanisms):
+        print(
+            "COMMON_MODE: every implemented mechanism is affected; mathematical "
+            "diversity does NOT mitigate this class (a shared allocator/runtime "
+            "defect reaches all families)."
+        )
     print(
         "UNAFFECTED: %d mechanisms / %d obligations / %d consumers / %d assumptions"
         % (

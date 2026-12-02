@@ -110,20 +110,23 @@
       "kind": "ENTROPY_DEFECT",
       "triggering_assumption": "ENTROPY",
       "scope": "RANDOMNESS_DEFECT",
-      "summary": "Synthetic rehearsal in which the operating-system entropy source is assumed defective, used to check whether the graph routes an entropy failure to every randomised key-generation and signing path.",
+      "summary": "Synthetic rehearsal in which the operating-system entropy source is assumed defective, used to check whether the graph routes an entropy failure through the common-mode IMPLEMENTATION_SOUNDNESS binding to every mechanism.",
       "new_evidence_required": [
-        "NTT_CORRECTNESS",
-        "MLKEM_IMPLICIT_REJECTION_CT",
-        "MLDSA_REJECTION_SAMPLING",
-        "MLDSA_RANDOMIZED_SIGNING",
-        "SLHDSA_ADDRESS_DOMAIN",
-        "SLHDSA_HASH_DISPATCH",
-        "HASH_PRIMITIVE_BINDING",
-        "ENTROPY_SOURCE_AUDIT",
+        "AES_GCM_IV_UNIQUENESS",
         "ECDH_PUBLIC_KEY_VALIDATION",
-        "HYBRID_COMBINER_BINDING"
+        "ENTROPY_SOURCE_AUDIT",
+        "HASH_PRIMITIVE_BINDING",
+        "HYBRID_COMBINER_BINDING",
+        "MLDSA_RANDOMIZED_SIGNING",
+        "MLDSA_REJECTION_SAMPLING",
+        "MLKEM_IMPLICIT_REJECTION_CT",
+        "NTT_CORRECTNESS",
+        "RSA_PADDING_CHECKS",
+        "SHA2_PRIMITIVE_BINDING",
+        "SLHDSA_ADDRESS_DOMAIN",
+        "SLHDSA_HASH_DISPATCH"
       ],
-      "notes": "No property cites ENTROPY directly, so the DIRECTLY AFFECTED set is empty and the whole effect is indirect. That is the intended finding: an entropy event reaches every randomised family only through the three security-reduction nodes, and a report that looked only at direct property citations would miss all of it. ENTROPY's health_state is UNKNOWN, and the rehearsal does not change it."
+      "notes": "ENTROPY is now cited directly by every mechanism's IMPLEMENTATION_SOUNDNESS property (the common-mode binding), so this event reaches all 29 mechanisms and all 13 obligations; before that property the effect was only indirect through the three security-reduction nodes. This is a common-mode entropy source: mathematical diversity does NOT mitigate this class. ENTROPY's health_state is UNKNOWN, and the rehearsal does not change it."
     },
     {
       "id": "SYN-2026-007",
@@ -209,6 +212,52 @@
         "NTT_CORRECTNESS"
       ],
       "notes": "Both components are in the broken set, so under AT_LEAST_ONE no component survives and all four hybrids are affected: the FAILS branch is reachable. Comparing SYN-2026-010 and -011 (one component broken, hybrids survive) against this event (both broken, hybrids fail) is the surviving-component property the rehearsal demonstrates."
+    },
+    {
+      "id": "SYN-2026-013",
+      "kind": "IMPLEMENTATION_DEFECT",
+      "triggering_assumption": "ALLOC_ROUTING",
+      "scope": "IMPLEMENTATION_DEFECT",
+      "summary": "Synthetic rehearsal in which the single all-or-nothing allocator routing is assumed defective (for example a partial or inconsistent CRYPTO_malloc/realloc/free resolution across DSOs); every mechanism's IMPLEMENTATION_SOUNDNESS cites it, so the whole implemented cohort is affected. No real defect is asserted.",
+      "new_evidence_required": [
+        "AES_GCM_IV_UNIQUENESS",
+        "ECDH_PUBLIC_KEY_VALIDATION",
+        "ENTROPY_SOURCE_AUDIT",
+        "HASH_PRIMITIVE_BINDING",
+        "HYBRID_COMBINER_BINDING",
+        "MLDSA_RANDOMIZED_SIGNING",
+        "MLDSA_REJECTION_SAMPLING",
+        "MLKEM_IMPLICIT_REJECTION_CT",
+        "NTT_CORRECTNESS",
+        "RSA_PADDING_CHECKS",
+        "SHA2_PRIMITIVE_BINDING",
+        "SLHDSA_ADDRESS_DOMAIN",
+        "SLHDSA_HASH_DISPATCH"
+      ],
+      "notes": "COMMON-MODE event: ALLOC_ROUTING is not a per-family mathematical assumption, so mathematical diversity does NOT mitigate this class. Every mechanism, every obligation and every named consumer (including OPENSSH/CURL, whose families_exposed is empty) is affected because a shared allocator defect is runtime-wide. The graph models propagation only; the routing fix itself has separate evidence (COMMIT-b587a5704, src/runtime/dso_shared.rs) and is not re-measured here."
+    },
+    {
+      "id": "SYN-2026-014",
+      "kind": "IMPLEMENTATION_DEFECT",
+      "triggering_assumption": "DSO_STATE_OWNERSHIP",
+      "scope": "IMPLEMENTATION_DEFECT",
+      "summary": "Synthetic rehearsal in which the single-owner runtime is assumed absent, so duplicated mutable runtime/provider state (DRBG, provider/lib-ctx registry, ex_data, init state) is exercised per artifact; every mechanism's IMPLEMENTATION_SOUNDNESS cites it. No real defect is asserted.",
+      "new_evidence_required": [
+        "AES_GCM_IV_UNIQUENESS",
+        "ECDH_PUBLIC_KEY_VALIDATION",
+        "ENTROPY_SOURCE_AUDIT",
+        "HASH_PRIMITIVE_BINDING",
+        "HYBRID_COMBINER_BINDING",
+        "MLDSA_RANDOMIZED_SIGNING",
+        "MLDSA_REJECTION_SAMPLING",
+        "MLKEM_IMPLICIT_REJECTION_CT",
+        "NTT_CORRECTNESS",
+        "RSA_PADDING_CHECKS",
+        "SHA2_PRIMITIVE_BINDING",
+        "SLHDSA_ADDRESS_DOMAIN",
+        "SLHDSA_HASH_DISPATCH"
+      ],
+      "notes": "COMMON-MODE event: an absent single-owner runtime is an architecture-level assumption, not a mathematical one, so mathematical diversity does NOT mitigate this class; every mechanism and consumer is affected. This is the P0 prerequisite recorded in docs/CHECKPOINT.json and evidence/safe-compatible/LIBSSL-EMBEDDED-COPY.md; the rehearsal does not assert that the duplication is fixed."
     }
   ]
 }

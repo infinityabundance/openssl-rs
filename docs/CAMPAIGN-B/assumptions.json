@@ -4,20 +4,96 @@
   "description": "Cryptographic assumption dependency graph for the native ML-KEM, ML-DSA and SLH-DSA modules. No numeric security estimates are recorded (see docs/CAMPAIGN-B/ASSUMPTION-GRAPH.md).",
   "edge_semantics": "An edge from A to B means A depends on B. A weakening of B propagates to A and to every assumption that (transitively) depends on B.",
   "sources": [
-    {"id": "CA-AARONSON-10405", "campaign_index": 0, "url": "https://scottaaronson.blog/?p=10405", "campaign_status": "FETCHED"},
-    {"id": "CA-README-LATTICES", "campaign_index": 3, "url": "https://github.com/anthropics/formal-math/tree/main/lattices", "campaign_status": "FETCHED"},
-    {"id": "CA-CIRG", "campaign_index": 4, "url": "https://cirg.org/statements/1/", "campaign_status": "FETCHED"},
-    {"id": "CA-PEIKERT-X", "campaign_index": 5, "url": "https://x.com/ChrisPeikert/status/2127543051232907656", "campaign_status": "FETCHED"},
-    {"id": "CA-FIPS203", "campaign_index": 6, "url": "https://csrc.nist.gov/pubs/fips/203/final", "campaign_status": "VERIFIED"},
-    {"id": "CA-FIPS204", "campaign_index": 7, "url": "https://csrc.nist.gov/pubs/fips/204/final", "campaign_status": "VERIFIED"},
-    {"id": "CA-FIPS205", "campaign_index": 8, "url": "https://csrc.nist.gov/pubs/fips/205/final", "campaign_status": "VERIFIED"},
-    {"id": "CA-RFC9954", "campaign_index": 11, "url": "https://www.rfc-editor.org/info/rfc9954", "campaign_status": "VERIFIED"},
-    {"id": "CA-RFC10024", "campaign_index": 12, "url": "https://www.rfc-editor.org/info/rfc10024", "campaign_status": "VERIFIED"},
-    {"id": "STD-FIPS197", "url": "https://csrc.nist.gov/pubs/fips/197/final", "campaign_status": "UNVERIFIED", "note": "AES standard anchor; not retrieved in Campaign A."},
-    {"id": "STD-SP800-38D", "url": "https://csrc.nist.gov/pubs/sp/800/38/d/final", "campaign_status": "UNVERIFIED", "note": "GCM standard anchor; not retrieved in Campaign A."},
-    {"id": "STD-FIPS186-5", "url": "https://csrc.nist.gov/pubs/fips/186/5/final", "campaign_status": "UNVERIFIED", "note": "ECDSA/ECDH standard anchor; not retrieved in Campaign A."},
-    {"id": "STD-RFC7748", "url": "https://www.rfc-editor.org/info/rfc7748", "campaign_status": "UNVERIFIED", "note": "X25519/X448 standard anchor; not retrieved in Campaign A."},
-    {"id": "STD-RFC8017", "url": "https://www.rfc-editor.org/info/rfc8017", "campaign_status": "UNVERIFIED", "note": "RSA PKCS#1 standard anchor; not retrieved in Campaign A."}
+    {
+      "id": "CA-AARONSON-10405",
+      "campaign_index": 0,
+      "url": "https://scottaaronson.blog/?p=10405",
+      "campaign_status": "FETCHED"
+    },
+    {
+      "id": "CA-README-LATTICES",
+      "campaign_index": 3,
+      "url": "https://github.com/anthropics/formal-math/tree/main/lattices",
+      "campaign_status": "FETCHED"
+    },
+    {
+      "id": "CA-CIRG",
+      "campaign_index": 4,
+      "url": "https://cirg.org/statements/1/",
+      "campaign_status": "FETCHED"
+    },
+    {
+      "id": "CA-PEIKERT-X",
+      "campaign_index": 5,
+      "url": "https://x.com/ChrisPeikert/status/2127543051232907656",
+      "campaign_status": "FETCHED"
+    },
+    {
+      "id": "CA-FIPS203",
+      "campaign_index": 6,
+      "url": "https://csrc.nist.gov/pubs/fips/203/final",
+      "campaign_status": "VERIFIED"
+    },
+    {
+      "id": "CA-FIPS204",
+      "campaign_index": 7,
+      "url": "https://csrc.nist.gov/pubs/fips/204/final",
+      "campaign_status": "VERIFIED"
+    },
+    {
+      "id": "CA-FIPS205",
+      "campaign_index": 8,
+      "url": "https://csrc.nist.gov/pubs/fips/205/final",
+      "campaign_status": "VERIFIED"
+    },
+    {
+      "id": "CA-RFC9954",
+      "campaign_index": 11,
+      "url": "https://www.rfc-editor.org/info/rfc9954",
+      "campaign_status": "VERIFIED"
+    },
+    {
+      "id": "CA-RFC10024",
+      "campaign_index": 12,
+      "url": "https://www.rfc-editor.org/info/rfc10024",
+      "campaign_status": "VERIFIED"
+    },
+    {
+      "id": "STD-FIPS197",
+      "url": "https://csrc.nist.gov/pubs/fips/197/final",
+      "campaign_status": "UNVERIFIED",
+      "note": "AES standard anchor; not retrieved in Campaign A."
+    },
+    {
+      "id": "STD-SP800-38D",
+      "url": "https://csrc.nist.gov/pubs/sp/800/38/d/final",
+      "campaign_status": "UNVERIFIED",
+      "note": "GCM standard anchor; not retrieved in Campaign A."
+    },
+    {
+      "id": "STD-FIPS186-5",
+      "url": "https://csrc.nist.gov/pubs/fips/186/5/final",
+      "campaign_status": "UNVERIFIED",
+      "note": "ECDSA/ECDH standard anchor; not retrieved in Campaign A."
+    },
+    {
+      "id": "STD-RFC7748",
+      "url": "https://www.rfc-editor.org/info/rfc7748",
+      "campaign_status": "UNVERIFIED",
+      "note": "X25519/X448 standard anchor; not retrieved in Campaign A."
+    },
+    {
+      "id": "STD-RFC8017",
+      "url": "https://www.rfc-editor.org/info/rfc8017",
+      "campaign_status": "UNVERIFIED",
+      "note": "RSA PKCS#1 standard anchor; not retrieved in Campaign A."
+    },
+    {
+      "id": "COMMIT-b587a5704",
+      "url": "https://github.com/infinityabundance/openssl-rs/commit/b587a5704222755ecf44a7e106a2d56636fab939",
+      "campaign_status": "VERIFIED",
+      "note": "Local commit anchor, verified with `git log -1 b587a5704`: 'runtime: allocator routing is all-or-nothing, once, and never revised'. Not a Campaign A retrieval."
+    }
   ],
   "assumptions": [
     {
@@ -26,8 +102,19 @@
       "statement": "Recovering the secret short vector from a Module-LWE sample over the implemented ring is hard for the implemented parameter sets.",
       "scope": "ML-KEM key generation, encapsulation and decapsulation; ML-DSA key generation, signing and verification.",
       "health_state": "ASYMPTOTIC_WEAKENING",
-      "evidence_refs": ["CA-CIRG", "CA-README-LATTICES", "CA-PEIKERT-X", "src/ml_kem/arith.rs", "src/ml_kem/mod.rs", "src/ml_dsa/mod.rs"],
-      "non_claims": ["No concrete attack on an implemented parameter set is established by the cited sources.", "The asymptotic result is scoped to growing degree at fixed rank and is not a statement about the implemented fixed-degree sets.", "This node records no bit-security level and no NIST category."]
+      "evidence_refs": [
+        "CA-CIRG",
+        "CA-README-LATTICES",
+        "CA-PEIKERT-X",
+        "src/ml_kem/arith.rs",
+        "src/ml_kem/mod.rs",
+        "src/ml_dsa/mod.rs"
+      ],
+      "non_claims": [
+        "No concrete attack on an implemented parameter set is established by the cited sources.",
+        "The asymptotic result is scoped to growing degree at fixed rank and is not a statement about the implemented fixed-degree sets.",
+        "This node records no bit-security level and no NIST category."
+      ]
     },
     {
       "id": "MODULE_SIS",
@@ -35,8 +122,16 @@
       "statement": "Finding a short nonzero vector in the Module-SIS lattice associated with ML-DSA is hard for the implemented parameter sets.",
       "scope": "ML-DSA public-key and commitment binding underlying strong unforgeability.",
       "health_state": "ASYMPTOTIC_WEAKENING",
-      "evidence_refs": ["CA-CIRG", "CA-README-LATTICES", "src/ml_dsa/ntt.rs", "src/ml_dsa/mod.rs"],
-      "non_claims": ["No concrete attack on an implemented parameter set is established by the cited sources.", "This node records no bit-security level and no NIST category."]
+      "evidence_refs": [
+        "CA-CIRG",
+        "CA-README-LATTICES",
+        "src/ml_dsa/ntt.rs",
+        "src/ml_dsa/mod.rs"
+      ],
+      "non_claims": [
+        "No concrete attack on an implemented parameter set is established by the cited sources.",
+        "This node records no bit-security level and no NIST category."
+      ]
     },
     {
       "id": "HASH_COLLISION",
@@ -44,8 +139,19 @@
       "statement": "The SHA-2 and SHA-3/SHAKE digests used by the three families are collision resistant.",
       "scope": "Digest binding in ML-KEM, ML-DSA and SLH-DSA, and the SHA-2 digests used by ECDSA and RSA signatures.",
       "health_state": "ESTABLISHED",
-      "evidence_refs": ["CA-FIPS203", "CA-FIPS204", "CA-FIPS205", "src/digest/sha3.rs", "src/digest/sha2.rs", "src/ml_dsa/hash.rs", "src/slh_dsa/hash.rs"],
-      "non_claims": ["No collision attack on the implemented digest instantiations is known to this campaign.", "The src/digest implementations were not audited for correctness in this increment."]
+      "evidence_refs": [
+        "CA-FIPS203",
+        "CA-FIPS204",
+        "CA-FIPS205",
+        "src/digest/sha3.rs",
+        "src/digest/sha2.rs",
+        "src/ml_dsa/hash.rs",
+        "src/slh_dsa/hash.rs"
+      ],
+      "non_claims": [
+        "No collision attack on the implemented digest instantiations is known to this campaign.",
+        "The src/digest implementations were not audited for correctness in this increment."
+      ]
     },
     {
       "id": "HASH_PREIMAGE",
@@ -53,8 +159,15 @@
       "statement": "The digests used by SLH-DSA are preimage resistant.",
       "scope": "SLH-DSA WOTS, FORS and hypertree hashing.",
       "health_state": "ESTABLISHED",
-      "evidence_refs": ["CA-FIPS205", "src/slh_dsa/hash.rs", "src/digest/sha3.rs"],
-      "non_claims": ["Preimage resistance is assumed from the standard construction; it is not proven here.", "No numeric security margin is recorded."]
+      "evidence_refs": [
+        "CA-FIPS205",
+        "src/slh_dsa/hash.rs",
+        "src/digest/sha3.rs"
+      ],
+      "non_claims": [
+        "Preimage resistance is assumed from the standard construction; it is not proven here.",
+        "No numeric security margin is recorded."
+      ]
     },
     {
       "id": "HASH_SECOND_PREIMAGE",
@@ -62,8 +175,14 @@
       "statement": "The digests used by SLH-DSA are second-preimage resistant.",
       "scope": "SLH-DSA WOTS, FORS and hypertree hashing.",
       "health_state": "ESTABLISHED",
-      "evidence_refs": ["CA-FIPS205", "src/slh_dsa/hash.rs"],
-      "non_claims": ["Second-preimage resistance is assumed from the standard construction; it is not proven here.", "No numeric security margin is recorded."]
+      "evidence_refs": [
+        "CA-FIPS205",
+        "src/slh_dsa/hash.rs"
+      ],
+      "non_claims": [
+        "Second-preimage resistance is assumed from the standard construction; it is not proven here.",
+        "No numeric security margin is recorded."
+      ]
     },
     {
       "id": "PRF",
@@ -71,8 +190,17 @@
       "statement": "The hash-based pseudorandom functions used for derivation and secret generation behave as PRFs.",
       "scope": "ML-KEM FO transform, ML-DSA signing, SLH-DSA PRF and PRF_msg.",
       "health_state": "ESTABLISHED",
-      "evidence_refs": ["CA-FIPS203", "CA-FIPS204", "CA-FIPS205", "src/ml_kem/key.rs", "src/ml_dsa/hash.rs", "src/slh_dsa/hash.rs"],
-      "non_claims": ["PRF behaviour is assumed from the standard construction, not proven here."]
+      "evidence_refs": [
+        "CA-FIPS203",
+        "CA-FIPS204",
+        "CA-FIPS205",
+        "src/ml_kem/key.rs",
+        "src/ml_dsa/hash.rs",
+        "src/slh_dsa/hash.rs"
+      ],
+      "non_claims": [
+        "PRF behaviour is assumed from the standard construction, not proven here."
+      ]
     },
     {
       "id": "ROM",
@@ -80,8 +208,15 @@
       "statement": "The SHA-3/SHAKE and SHA-2 hashes are modelled as random oracles in the ML-DSA and SLH-DSA analyses.",
       "scope": "ML-DSA and SLH-DSA unforgeability reductions.",
       "health_state": "ESTABLISHED",
-      "evidence_refs": ["CA-FIPS204", "CA-FIPS205", "src/ml_dsa/hash.rs", "src/slh_dsa/hash.rs"],
-      "non_claims": ["A random-oracle model is a proof technique; it is not a property of the concrete digest."]
+      "evidence_refs": [
+        "CA-FIPS204",
+        "CA-FIPS205",
+        "src/ml_dsa/hash.rs",
+        "src/slh_dsa/hash.rs"
+      ],
+      "non_claims": [
+        "A random-oracle model is a proof technique; it is not a property of the concrete digest."
+      ]
     },
     {
       "id": "QROM",
@@ -89,8 +224,14 @@
       "statement": "ML-KEM security is analysed in the quantum random-oracle model for the Fujisaki-Okamoto transform.",
       "scope": "ML-KEM IND-CCA reduction.",
       "health_state": "ESTABLISHED",
-      "evidence_refs": ["CA-FIPS203", "src/ml_kem/mod.rs", "src/ml_kem/key.rs"],
-      "non_claims": ["Model choice only; it is not a concrete security statement."]
+      "evidence_refs": [
+        "CA-FIPS203",
+        "src/ml_kem/mod.rs",
+        "src/ml_kem/key.rs"
+      ],
+      "non_claims": [
+        "Model choice only; it is not a concrete security statement."
+      ]
     },
     {
       "id": "ENTROPY",
@@ -98,8 +239,17 @@
       "statement": "The operating-system randomness used to seed key generation and randomised signing provides sufficient unpredictable entropy.",
       "scope": "ML-KEM key generation, ML-DSA key generation and signing rnd, SLH-DSA key generation.",
       "health_state": "UNKNOWN",
-      "evidence_refs": ["src/rand/mod.rs", "src/ml_kem/key.rs", "src/slh_dsa/key.rs", "src/provider/ml_dsa_sig.rs", "src/provider/seed_src.rs"],
-      "non_claims": ["The RNG implementation and its platform entropy sources were not audited in this increment."]
+      "evidence_refs": [
+        "src/rand/mod.rs",
+        "src/ml_kem/key.rs",
+        "src/slh_dsa/key.rs",
+        "src/provider/ml_dsa_sig.rs",
+        "src/provider/seed_src.rs",
+        "docs/CAMPAIGN-A/01-RESEARCH-ADMISSION.md"
+      ],
+      "non_claims": [
+        "The RNG implementation and its platform entropy sources were not audited in this increment."
+      ]
     },
     {
       "id": "IMPL_CONSTANT_TIME",
@@ -107,8 +257,15 @@
       "statement": "The implementations of secret-dependent comparisons and selections in the three families avoid secret-dependent branching and memory access.",
       "scope": "ML-KEM decapsulation, ML-DSA signing, SLH-DSA authentication-path handling.",
       "health_state": "UNKNOWN",
-      "evidence_refs": ["src/runtime/constant_time.rs", "src/ml_kem/key.rs", "src/ml_dsa/sign.rs"],
-      "non_claims": ["Source-level use of constant-time helpers is not a timing proof; no generated-code review or leakage testing was performed.", "No constant-time helper usage was found in the SLH-DSA grep inventory, so this node is UNKNOWN for that family."]
+      "evidence_refs": [
+        "src/runtime/constant_time.rs",
+        "src/ml_kem/key.rs",
+        "src/ml_dsa/sign.rs"
+      ],
+      "non_claims": [
+        "Source-level use of constant-time helpers is not a timing proof; no generated-code review or leakage testing was performed.",
+        "No constant-time helper usage was found in the SLH-DSA grep inventory, so this node is UNKNOWN for that family."
+      ]
     },
     {
       "id": "MLKEM_INDCCA_REDUCTION",
@@ -116,8 +273,15 @@
       "statement": "ML-KEM is IND-CCA secure if Module-LWE is hard and the FO transform's PRF and quantum-oracle assumptions hold.",
       "scope": "ML-KEM-512, ML-KEM-768 and ML-KEM-1024.",
       "health_state": "ESTABLISHED",
-      "evidence_refs": ["CA-FIPS203", "src/ml_kem/mod.rs", "src/ml_kem/key.rs"],
-      "non_claims": ["The reduction is not re-verified in this campaign.", "The reduction_ref of the corresponding properties is UNVERIFIED."]
+      "evidence_refs": [
+        "CA-FIPS203",
+        "src/ml_kem/mod.rs",
+        "src/ml_kem/key.rs"
+      ],
+      "non_claims": [
+        "The reduction is not re-verified in this campaign.",
+        "The reduction_ref of the corresponding properties is UNVERIFIED."
+      ]
     },
     {
       "id": "MLDSA_EUFCMA_REDUCTION",
@@ -125,8 +289,16 @@
       "statement": "ML-DSA is EUF-CMA secure if Module-SIS and Module-LWE are hard and the hash and PRF assumptions hold.",
       "scope": "ML-DSA-44, ML-DSA-65 and ML-DSA-87.",
       "health_state": "ESTABLISHED",
-      "evidence_refs": ["CA-FIPS204", "src/ml_dsa/sign.rs", "src/ml_dsa/mod.rs", "src/ml_dsa/sample.rs"],
-      "non_claims": ["The reduction is not re-verified in this campaign.", "The reduction_ref of the corresponding properties is UNVERIFIED."]
+      "evidence_refs": [
+        "CA-FIPS204",
+        "src/ml_dsa/sign.rs",
+        "src/ml_dsa/mod.rs",
+        "src/ml_dsa/sample.rs"
+      ],
+      "non_claims": [
+        "The reduction is not re-verified in this campaign.",
+        "The reduction_ref of the corresponding properties is UNVERIFIED."
+      ]
     },
     {
       "id": "SLHDSA_EUFCMA_REDUCTION",
@@ -134,8 +306,16 @@
       "statement": "SLH-DSA is EUF-CMA secure if the underlying preimage, second-preimage and PRF assumptions hold.",
       "scope": "All twelve SLH-DSA parameter sets implemented in src/slh_dsa.",
       "health_state": "ESTABLISHED",
-      "evidence_refs": ["CA-FIPS205", "src/slh_dsa/dsa.rs", "src/slh_dsa/hash.rs", "src/slh_dsa/params.rs"],
-      "non_claims": ["The reduction is not re-verified in this campaign.", "The reduction_ref of the corresponding properties is UNVERIFIED."]
+      "evidence_refs": [
+        "CA-FIPS205",
+        "src/slh_dsa/dsa.rs",
+        "src/slh_dsa/hash.rs",
+        "src/slh_dsa/params.rs"
+      ],
+      "non_claims": [
+        "The reduction is not re-verified in this campaign.",
+        "The reduction_ref of the corresponding properties is UNVERIFIED."
+      ]
     },
     {
       "id": "EC_DLOG",
@@ -143,8 +323,19 @@
       "statement": "Computing discrete logarithms is hard in the Curve25519, Curve448 and NIST P-256/P-384 groups the implementation uses for ephemeral key exchange and ECDSA.",
       "scope": "X25519/X448 key agreement, NIST P-256/P-384 ECDHE, and NIST P-256 ECDSA.",
       "health_state": "ESTABLISHED",
-      "evidence_refs": ["src/ec/curve25519.rs", "src/ec/curve448.rs", "src/ec/p256.rs", "src/ec/p384.rs", "src/ec/ecdh_ossl.rs", "src/ec/ecdsa_ossl.rs"],
-      "non_claims": ["No concrete attack on an implemented group is established here.", "The src/ec implementations were not audited for correctness in this increment.", "This node records no numeric security level."]
+      "evidence_refs": [
+        "src/ec/curve25519.rs",
+        "src/ec/curve448.rs",
+        "src/ec/p256.rs",
+        "src/ec/p384.rs",
+        "src/ec/ecdh_ossl.rs",
+        "src/ec/ecdsa_ossl.rs"
+      ],
+      "non_claims": [
+        "No concrete attack on an implemented group is established here.",
+        "The src/ec implementations were not audited for correctness in this increment.",
+        "This node records no numeric security level."
+      ]
     },
     {
       "id": "EC_DH_CDH",
@@ -152,8 +343,19 @@
       "statement": "The computational Diffie-Hellman assumption holds in the Curve25519, Curve448 and NIST P-256/P-384 groups used for ephemeral key exchange.",
       "scope": "TLS 1.3 ECDHE using X25519/X448 and NIST P-256/P-384, including the classical half of the hybrid key exchanges.",
       "health_state": "ESTABLISHED",
-      "evidence_refs": ["src/ec/curve25519.rs", "src/ec/curve448.rs", "src/ec/p256.rs", "src/ec/ecdh_ossl.rs", "src/provider/ecx_exch.rs", "src/provider/ecdh_exch.rs"],
-      "non_claims": ["No reduction from CDH to DLOG is re-verified here.", "Public-key validation for the classical component is a separate obligation.", "This node records no numeric security level."]
+      "evidence_refs": [
+        "src/ec/curve25519.rs",
+        "src/ec/curve448.rs",
+        "src/ec/p256.rs",
+        "src/ec/ecdh_ossl.rs",
+        "src/provider/ecx_exch.rs",
+        "src/provider/ecdh_exch.rs"
+      ],
+      "non_claims": [
+        "No reduction from CDH to DLOG is re-verified here.",
+        "Public-key validation for the classical component is a separate obligation.",
+        "This node records no numeric security level."
+      ]
     },
     {
       "id": "AES_PRP",
@@ -161,8 +363,18 @@
       "statement": "AES with the implemented key sizes behaves as a pseudorandom permutation on 128-bit blocks.",
       "scope": "AES-128 and AES-256 as used by AES-GCM (and the wider AES mode surface).",
       "health_state": "ESTABLISHED",
-      "evidence_refs": ["src/aes.rs", "src/aes/reference.rs", "src/aes/portable.rs", "src/modes/gcm.rs", "STD-FIPS197"],
-      "non_claims": ["AES is assumed secure as a PRP from the standard; it is not proven here.", "The src/aes implementations were not audited for correctness in this increment.", "This node records no numeric security level."]
+      "evidence_refs": [
+        "src/aes.rs",
+        "src/aes/reference.rs",
+        "src/aes/portable.rs",
+        "src/modes/gcm.rs",
+        "STD-FIPS197"
+      ],
+      "non_claims": [
+        "AES is assumed secure as a PRP from the standard; it is not proven here.",
+        "The src/aes implementations were not audited for correctness in this increment.",
+        "This node records no numeric security level."
+      ]
     },
     {
       "id": "AES_GCM_INTEGRITY",
@@ -170,8 +382,15 @@
       "statement": "GCM authentication rejects any ciphertext/tag forgery not produced by the authenticated encryption operation.",
       "scope": "AES-GCM authenticated encryption and decryption.",
       "health_state": "ESTABLISHED",
-      "evidence_refs": ["src/modes/gcm.rs", "src/provider/cipher_gcm.rs"],
-      "non_claims": ["Integrity is conditional on per-key IV/nonce uniqueness, recorded as a separate obligation.", "Constant-time tag comparison is not established here.", "This node records no numeric security level."]
+      "evidence_refs": [
+        "src/modes/gcm.rs",
+        "src/provider/cipher_gcm.rs"
+      ],
+      "non_claims": [
+        "Integrity is conditional on per-key IV/nonce uniqueness, recorded as a separate obligation.",
+        "Constant-time tag comparison is not established here.",
+        "This node records no numeric security level."
+      ]
     },
     {
       "id": "RSA_INVERSION",
@@ -179,8 +398,18 @@
       "statement": "Inverting the RSA function without the private key is hard for the implemented RSA key sizes.",
       "scope": "RSA-2048 and RSA-3072 signatures (PKCS#1 v1.5, PSS) and encryption (OAEP).",
       "health_state": "ESTABLISHED",
-      "evidence_refs": ["src/rsa/ossl.rs", "src/rsa/sign.rs", "src/rsa/pss.rs", "src/rsa/schemes.rs", "src/bn/rsa_fips186_4.rs"],
-      "non_claims": ["No concrete attack on an implemented key size is established here.", "The src/rsa implementations were not audited for correctness in this increment.", "This node records no numeric security level."]
+      "evidence_refs": [
+        "src/rsa/ossl.rs",
+        "src/rsa/sign.rs",
+        "src/rsa/pss.rs",
+        "src/rsa/schemes.rs",
+        "src/bn/rsa_fips186_4.rs"
+      ],
+      "non_claims": [
+        "No concrete attack on an implemented key size is established here.",
+        "The src/rsa implementations were not audited for correctness in this increment.",
+        "This node records no numeric security level."
+      ]
     },
     {
       "id": "RSA_FACTORING",
@@ -188,8 +417,15 @@
       "statement": "Factoring the modulus of the implemented RSA key sizes is hard.",
       "scope": "RSA-2048 and RSA-3072 key generation and validation.",
       "health_state": "ESTABLISHED",
-      "evidence_refs": ["src/rsa/gen.rs", "src/rsa/check.rs", "src/bn/rsa_fips186_4.rs"],
-      "non_claims": ["Factoring hardness is assumed from the standard; it is not proven here.", "This node records no numeric security level."]
+      "evidence_refs": [
+        "src/rsa/gen.rs",
+        "src/rsa/check.rs",
+        "src/bn/rsa_fips186_4.rs"
+      ],
+      "non_claims": [
+        "Factoring hardness is assumed from the standard; it is not proven here.",
+        "This node records no numeric security level."
+      ]
     },
     {
       "id": "LWE",
@@ -197,8 +433,15 @@
       "statement": "Recovering the secret from Learning With Errors samples over unstructured (generic) lattices is hard.",
       "scope": "Candidate FrodoKEM only (unstructured / plain LWE). No implemented mechanism in this repository cites this assumption.",
       "health_state": "UNKNOWN",
-      "evidence_refs": ["docs/CAMPAIGN-D/FRODOKEM-ADMISSION.md", "docs/CAMPAIGN-D/ADMISSION-REGISTER.json"],
-      "non_claims": ["DIVERSIFICATION TARGET with NO implemented mechanism: FrodoKEM is NOT_IMPLEMENTED and NOT_ADMITTED, and no code under src/ binds this assumption.", "This is unstructured (plain) LWE and MUST NOT be conflated with MODULE_LWE, the structured module-lattice assumption the implemented ML-KEM relies on.", "No security reduction, numeric security level, NIST category or parameter-set claim is established; the normative FrodoKEM specification was not retrieved (ISO catalogue BLOCKED:http-403)."]
+      "evidence_refs": [
+        "docs/CAMPAIGN-D/FRODOKEM-ADMISSION.md",
+        "docs/CAMPAIGN-D/ADMISSION-REGISTER.json"
+      ],
+      "non_claims": [
+        "DIVERSIFICATION TARGET with NO implemented mechanism: FrodoKEM is NOT_IMPLEMENTED and NOT_ADMITTED, and no code under src/ binds this assumption.",
+        "This is unstructured (plain) LWE and MUST NOT be conflated with MODULE_LWE, the structured module-lattice assumption the implemented ML-KEM relies on.",
+        "No security reduction, numeric security level, NIST category or parameter-set claim is established; the normative FrodoKEM specification was not retrieved (ISO catalogue BLOCKED:http-403)."
+      ]
     },
     {
       "id": "RING_LWE",
@@ -206,8 +449,16 @@
       "statement": "Recovering the secret from Learning With Errors samples over polynomial rings is hard.",
       "scope": "Diversification-taxonomy node only. No implemented mechanism and no admitted candidate mechanism in this repository binds a ring-LWE assumption (implemented lattice schemes are module-LWE; FrodoKEM is unstructured LWE).",
       "health_state": "UNKNOWN",
-      "evidence_refs": ["docs/CAMPAIGN-D/FRODOKEM-ADMISSION.md", "docs/CAMPAIGN-D/HQC-ADMISSION.md", "docs/CAMPAIGN-D/ADMISSION-REGISTER.json"],
-      "non_claims": ["DIVERSIFICATION TARGET with NO implemented mechanism: the record exists so that the absent assumption id is auditable; nothing under src/ cites it.", "No reduction to or from LWE or MODULE_LWE is asserted; the relationship of ring-LWE to unstructured LWE and to module-LWE is recorded as an open mathematical question, not as an edge.", "No security reduction, numeric security level or NIST category is established."]
+      "evidence_refs": [
+        "docs/CAMPAIGN-D/FRODOKEM-ADMISSION.md",
+        "docs/CAMPAIGN-D/HQC-ADMISSION.md",
+        "docs/CAMPAIGN-D/ADMISSION-REGISTER.json"
+      ],
+      "non_claims": [
+        "DIVERSIFICATION TARGET with NO implemented mechanism: the record exists so that the absent assumption id is auditable; nothing under src/ cites it.",
+        "No reduction to or from LWE or MODULE_LWE is asserted; the relationship of ring-LWE to unstructured LWE and to module-LWE is recorded as an open mathematical question, not as an edge.",
+        "No security reduction, numeric security level or NIST category is established."
+      ]
     },
     {
       "id": "CODE_DECODING",
@@ -215,369 +466,1685 @@
       "statement": "Decoding a random linear code at the designed error weight, equivalently solving the Quasi-Cyclic Syndrome Decoding (QCSD) problem for the quasi-cyclic variant, is hard.",
       "scope": "Candidate HQC only (code-based KEM over QCSD). No implemented mechanism in this repository cites this assumption.",
       "health_state": "UNKNOWN",
-      "evidence_refs": ["docs/CAMPAIGN-D/HQC-ADMISSION.md", "docs/CAMPAIGN-D/ADMISSION-REGISTER.json"],
-      "non_claims": ["DIVERSIFICATION TARGET with NO implemented mechanism: HQC is NOT_IMPLEMENTED and NOT_ADMITTED, and no code under src/ binds this assumption.", "No final normative HQC standard is pinned (no draft identifier/version retrievable), so no NIST-standard compliance or parameter-set claim is established.", "This is a code-decoding assumption and is unrelated to the lattice assumptions MODULE_LWE / MODULE_SIS; no cross-assumption edge is asserted.", "No numeric security level or NIST category is recorded."]
+      "evidence_refs": [
+        "docs/CAMPAIGN-D/HQC-ADMISSION.md",
+        "docs/CAMPAIGN-D/ADMISSION-REGISTER.json"
+      ],
+      "non_claims": [
+        "DIVERSIFICATION TARGET with NO implemented mechanism: HQC is NOT_IMPLEMENTED and NOT_ADMITTED, and no code under src/ binds this assumption.",
+        "No final normative HQC standard is pinned (no draft identifier/version retrievable), so no NIST-standard compliance or parameter-set claim is established.",
+        "This is a code-decoding assumption and is unrelated to the lattice assumptions MODULE_LWE / MODULE_SIS; no cross-assumption edge is asserted.",
+        "No numeric security level or NIST category is recorded."
+      ]
+    },
+    {
+      "id": "ALLOC_ROUTING",
+      "kind": "IMPLEMENTATION",
+      "statement": "CRYPTO_malloc/realloc/free resolve to one consistent allocator across DSOs, all-or-nothing.",
+      "scope": "Cross-DSO runtime allocation: every CRYPTO_* allocation funnel in src/runtime/dso_shared.rs, for both the libcrypto and libssl artifacts.",
+      "health_state": "ESTABLISHED",
+      "evidence_refs": [
+        "COMMIT-b587a5704",
+        "src/runtime/dso_shared.rs",
+        "evidence/safe-compatible/BRIDGE-SOUNDNESS.md",
+        "docs/CAMPAIGN-A/00-STATE-SNAPSHOT.md"
+      ],
+      "non_claims": [
+        "ESTABLISHED means the all-or-nothing routing unit landed and was gate-verified at b587a5704; it is not a whole-runtime soundness claim.",
+        "It covers the allocator triple only; it does not establish single-owner DRBG, provider/lib-ctx registry, ex_data, method tables, or init/stopped state.",
+        "It does not assert that all-or-nothing routing survives every link configuration or a future refactor; that is this node's regression surface.",
+        "It records no security level and no timing property."
+      ]
+    },
+    {
+      "id": "DSO_STATE_OWNERSHIP",
+      "kind": "IMPLEMENTATION",
+      "statement": "No duplicated mutable runtime/provider state exists across artifacts; the runtime has a single owner.",
+      "scope": "libcrypto/libssl artifact pair: allocator table, DRBG, provider and lib-ctx registry, ex_data, method tables, and init/stopped state.",
+      "health_state": "ACTIVE_DEVELOPMENT",
+      "evidence_refs": [
+        "evidence/safe-compatible/LIBSSL-EMBEDDED-COPY.md",
+        "evidence/safe-compatible/STATE-CENSUS.md",
+        "docs/CHECKPOINT.json"
+      ],
+      "non_claims": [
+        "This node records a measured duplication and an open architecture task, not a fixed condition.",
+        "The LIBSSL-EMBEDDED-COPY STOP finding is bound to a specific measured candidate; it is not re-measured here.",
+        "Single-owner runtime is a prerequisite for a common-mode claim; this node does not assert it is delivered.",
+        "It records no security level and no timing property."
+      ]
     }
   ],
   "edges": [
-    {"from": "MLKEM_INDCCA_REDUCTION", "to": "MODULE_LWE", "relation": "REDUCES_TO"},
-    {"from": "MLKEM_INDCCA_REDUCTION", "to": "PRF", "relation": "REDUCES_TO"},
-    {"from": "MLKEM_INDCCA_REDUCTION", "to": "QROM", "relation": "ASSUMED_IN_MODEL"},
-    {"from": "MLKEM_INDCCA_REDUCTION", "to": "ENTROPY", "relation": "REQUIRES"},
-    {"from": "MLDSA_EUFCMA_REDUCTION", "to": "MODULE_SIS", "relation": "REDUCES_TO"},
-    {"from": "MLDSA_EUFCMA_REDUCTION", "to": "MODULE_LWE", "relation": "REDUCES_TO"},
-    {"from": "MLDSA_EUFCMA_REDUCTION", "to": "ROM", "relation": "ASSUMED_IN_MODEL"},
-    {"from": "MLDSA_EUFCMA_REDUCTION", "to": "PRF", "relation": "REQUIRES"},
-    {"from": "MLDSA_EUFCMA_REDUCTION", "to": "ENTROPY", "relation": "REQUIRES"},
-    {"from": "SLHDSA_EUFCMA_REDUCTION", "to": "HASH_PREIMAGE", "relation": "REDUCES_TO"},
-    {"from": "SLHDSA_EUFCMA_REDUCTION", "to": "HASH_SECOND_PREIMAGE", "relation": "REDUCES_TO"},
-    {"from": "SLHDSA_EUFCMA_REDUCTION", "to": "PRF", "relation": "REQUIRES"},
-    {"from": "SLHDSA_EUFCMA_REDUCTION", "to": "ROM", "relation": "ASSUMED_IN_MODEL"},
-    {"from": "SLHDSA_EUFCMA_REDUCTION", "to": "ENTROPY", "relation": "REQUIRES"},
-    {"from": "ROM", "to": "HASH_COLLISION", "relation": "REQUIRES"},
-    {"from": "QROM", "to": "HASH_COLLISION", "relation": "REQUIRES"},
-    {"from": "EC_DH_CDH", "to": "EC_DLOG", "relation": "REDUCES_TO"},
-    {"from": "RSA_INVERSION", "to": "RSA_FACTORING", "relation": "REDUCES_TO"},
-    {"from": "AES_GCM_INTEGRITY", "to": "AES_PRP", "relation": "REQUIRES"}
+    {
+      "from": "MLKEM_INDCCA_REDUCTION",
+      "to": "MODULE_LWE",
+      "relation": "REDUCES_TO"
+    },
+    {
+      "from": "MLKEM_INDCCA_REDUCTION",
+      "to": "PRF",
+      "relation": "REDUCES_TO"
+    },
+    {
+      "from": "MLKEM_INDCCA_REDUCTION",
+      "to": "QROM",
+      "relation": "ASSUMED_IN_MODEL"
+    },
+    {
+      "from": "MLKEM_INDCCA_REDUCTION",
+      "to": "ENTROPY",
+      "relation": "REQUIRES"
+    },
+    {
+      "from": "MLDSA_EUFCMA_REDUCTION",
+      "to": "MODULE_SIS",
+      "relation": "REDUCES_TO"
+    },
+    {
+      "from": "MLDSA_EUFCMA_REDUCTION",
+      "to": "MODULE_LWE",
+      "relation": "REDUCES_TO"
+    },
+    {
+      "from": "MLDSA_EUFCMA_REDUCTION",
+      "to": "ROM",
+      "relation": "ASSUMED_IN_MODEL"
+    },
+    {
+      "from": "MLDSA_EUFCMA_REDUCTION",
+      "to": "PRF",
+      "relation": "REQUIRES"
+    },
+    {
+      "from": "MLDSA_EUFCMA_REDUCTION",
+      "to": "ENTROPY",
+      "relation": "REQUIRES"
+    },
+    {
+      "from": "SLHDSA_EUFCMA_REDUCTION",
+      "to": "HASH_PREIMAGE",
+      "relation": "REDUCES_TO"
+    },
+    {
+      "from": "SLHDSA_EUFCMA_REDUCTION",
+      "to": "HASH_SECOND_PREIMAGE",
+      "relation": "REDUCES_TO"
+    },
+    {
+      "from": "SLHDSA_EUFCMA_REDUCTION",
+      "to": "PRF",
+      "relation": "REQUIRES"
+    },
+    {
+      "from": "SLHDSA_EUFCMA_REDUCTION",
+      "to": "ROM",
+      "relation": "ASSUMED_IN_MODEL"
+    },
+    {
+      "from": "SLHDSA_EUFCMA_REDUCTION",
+      "to": "ENTROPY",
+      "relation": "REQUIRES"
+    },
+    {
+      "from": "ROM",
+      "to": "HASH_COLLISION",
+      "relation": "REQUIRES"
+    },
+    {
+      "from": "QROM",
+      "to": "HASH_COLLISION",
+      "relation": "REQUIRES"
+    },
+    {
+      "from": "EC_DH_CDH",
+      "to": "EC_DLOG",
+      "relation": "REDUCES_TO"
+    },
+    {
+      "from": "RSA_INVERSION",
+      "to": "RSA_FACTORING",
+      "relation": "REDUCES_TO"
+    },
+    {
+      "from": "AES_GCM_INTEGRITY",
+      "to": "AES_PRP",
+      "relation": "REQUIRES"
+    }
   ],
   "mechanisms": [
     {
-      "id": "MLKEM_512", "family": "ML-KEM", "parameter_set": "ML-KEM-512", "standard_ref": "CA-FIPS203",
-      "evidence_refs": ["src/ml_kem/mod.rs", "src/provider/ml_kem_kem.rs", "src/provider/ml_kem_kmgmt.rs"],
-      "source_refs": ["src/ml_kem/mod.rs::ML_KEM_512_RANK", "src/provider/ml_kem_kem.rs::ML_KEM_ASYM_KEM_FUNCTIONS", "src/provider/ml_kem_kmgmt.rs::ML_KEM_512_KEYMGMT_FUNCTIONS"],
+      "id": "MLKEM_512",
+      "family": "ML-KEM",
+      "parameter_set": "ML-KEM-512",
+      "standard_ref": "CA-FIPS203",
+      "evidence_refs": [
+        "src/ml_kem/mod.rs",
+        "src/provider/ml_kem_kem.rs",
+        "src/provider/ml_kem_kmgmt.rs"
+      ],
+      "source_refs": [
+        "src/ml_kem/mod.rs::ML_KEM_512_RANK",
+        "src/provider/ml_kem_kem.rs::ML_KEM_ASYM_KEM_FUNCTIONS",
+        "src/provider/ml_kem_kmgmt.rs::ML_KEM_512_KEYMGMT_FUNCTIONS"
+      ],
       "properties": [
-        {"name": "IND_CCA_CONFIDENTIALITY", "assumptions": ["MLKEM_INDCCA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
-        {"name": "SIDE_CHANNEL_RESISTANCE", "assumptions": ["IMPL_CONSTANT_TIME"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
+        {
+          "name": "IND_CCA_CONFIDENTIALITY",
+          "assumptions": [
+            "MLKEM_INDCCA_REDUCTION"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "SIDE_CHANNEL_RESISTANCE",
+          "assumptions": [
+            "IMPL_CONSTANT_TIME"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
       ]
     },
     {
-      "id": "MLKEM_768", "family": "ML-KEM", "parameter_set": "ML-KEM-768", "standard_ref": "CA-FIPS203",
-      "evidence_refs": ["src/ml_kem/mod.rs", "src/provider/ml_kem_kem.rs", "src/provider/ml_kem_kmgmt.rs"],
-      "source_refs": ["src/ml_kem/mod.rs::ML_KEM_768_RANK", "src/provider/ml_kem_kem.rs::ML_KEM_ASYM_KEM_FUNCTIONS", "src/provider/ml_kem_kmgmt.rs::ML_KEM_768_KEYMGMT_FUNCTIONS"],
+      "id": "MLKEM_768",
+      "family": "ML-KEM",
+      "parameter_set": "ML-KEM-768",
+      "standard_ref": "CA-FIPS203",
+      "evidence_refs": [
+        "src/ml_kem/mod.rs",
+        "src/provider/ml_kem_kem.rs",
+        "src/provider/ml_kem_kmgmt.rs"
+      ],
+      "source_refs": [
+        "src/ml_kem/mod.rs::ML_KEM_768_RANK",
+        "src/provider/ml_kem_kem.rs::ML_KEM_ASYM_KEM_FUNCTIONS",
+        "src/provider/ml_kem_kmgmt.rs::ML_KEM_768_KEYMGMT_FUNCTIONS"
+      ],
       "properties": [
-        {"name": "IND_CCA_CONFIDENTIALITY", "assumptions": ["MLKEM_INDCCA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
-        {"name": "SIDE_CHANNEL_RESISTANCE", "assumptions": ["IMPL_CONSTANT_TIME"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
+        {
+          "name": "IND_CCA_CONFIDENTIALITY",
+          "assumptions": [
+            "MLKEM_INDCCA_REDUCTION"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "SIDE_CHANNEL_RESISTANCE",
+          "assumptions": [
+            "IMPL_CONSTANT_TIME"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
       ]
     },
     {
-      "id": "MLKEM_1024", "family": "ML-KEM", "parameter_set": "ML-KEM-1024", "standard_ref": "CA-FIPS203",
-      "evidence_refs": ["src/ml_kem/mod.rs", "src/provider/ml_kem_kem.rs", "src/provider/ml_kem_kmgmt.rs"],
-      "source_refs": ["src/ml_kem/mod.rs::ML_KEM_SHARED_SECRET_BYTES", "src/provider/ml_kem_kem.rs::ML_KEM_ASYM_KEM_FUNCTIONS", "src/provider/ml_kem_kmgmt.rs::ML_KEM_1024_KEYMGMT_FUNCTIONS"],
+      "id": "MLKEM_1024",
+      "family": "ML-KEM",
+      "parameter_set": "ML-KEM-1024",
+      "standard_ref": "CA-FIPS203",
+      "evidence_refs": [
+        "src/ml_kem/mod.rs",
+        "src/provider/ml_kem_kem.rs",
+        "src/provider/ml_kem_kmgmt.rs"
+      ],
+      "source_refs": [
+        "src/ml_kem/mod.rs::ML_KEM_SHARED_SECRET_BYTES",
+        "src/provider/ml_kem_kem.rs::ML_KEM_ASYM_KEM_FUNCTIONS",
+        "src/provider/ml_kem_kmgmt.rs::ML_KEM_1024_KEYMGMT_FUNCTIONS"
+      ],
       "properties": [
-        {"name": "IND_CCA_CONFIDENTIALITY", "assumptions": ["MLKEM_INDCCA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
-        {"name": "SIDE_CHANNEL_RESISTANCE", "assumptions": ["IMPL_CONSTANT_TIME"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
+        {
+          "name": "IND_CCA_CONFIDENTIALITY",
+          "assumptions": [
+            "MLKEM_INDCCA_REDUCTION"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "SIDE_CHANNEL_RESISTANCE",
+          "assumptions": [
+            "IMPL_CONSTANT_TIME"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
       ]
     },
     {
-      "id": "MLDSA_44", "family": "ML-DSA", "parameter_set": "ML-DSA-44", "standard_ref": "CA-FIPS204",
-      "evidence_refs": ["src/ml_dsa/mod.rs", "src/ml_dsa/sign.rs", "src/provider/ml_dsa_sig.rs", "src/provider/ml_dsa_kmgmt.rs"],
-      "source_refs": ["src/ml_dsa/mod.rs::ML_DSA_44_SIG_LEN", "src/ml_dsa/sign.rs::Scratch", "src/provider/ml_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_ML_DSA", "src/provider/ml_dsa_kmgmt.rs::ML_DSA_44_KEYMGMT_FUNCTIONS"],
+      "id": "MLDSA_44",
+      "family": "ML-DSA",
+      "parameter_set": "ML-DSA-44",
+      "standard_ref": "CA-FIPS204",
+      "evidence_refs": [
+        "src/ml_dsa/mod.rs",
+        "src/ml_dsa/sign.rs",
+        "src/provider/ml_dsa_sig.rs",
+        "src/provider/ml_dsa_kmgmt.rs"
+      ],
+      "source_refs": [
+        "src/ml_dsa/mod.rs::ML_DSA_44_SIG_LEN",
+        "src/ml_dsa/sign.rs::Scratch",
+        "src/provider/ml_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_ML_DSA",
+        "src/provider/ml_dsa_kmgmt.rs::ML_DSA_44_KEYMGMT_FUNCTIONS"
+      ],
       "properties": [
-        {"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["MLDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
-        {"name": "SIDE_CHANNEL_RESISTANCE", "assumptions": ["IMPL_CONSTANT_TIME"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
+        {
+          "name": "EUF_CMA_UNFORGEABILITY",
+          "assumptions": [
+            "MLDSA_EUFCMA_REDUCTION"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "SIDE_CHANNEL_RESISTANCE",
+          "assumptions": [
+            "IMPL_CONSTANT_TIME"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
       ]
     },
     {
-      "id": "MLDSA_65", "family": "ML-DSA", "parameter_set": "ML-DSA-65", "standard_ref": "CA-FIPS204",
-      "evidence_refs": ["src/ml_dsa/mod.rs", "src/ml_dsa/sign.rs", "src/provider/ml_dsa_sig.rs", "src/provider/ml_dsa_kmgmt.rs"],
-      "source_refs": ["src/ml_dsa/mod.rs::ML_DSA_65_SIG_LEN", "src/ml_dsa/sign.rs::Scratch", "src/provider/ml_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_ML_DSA", "src/provider/ml_dsa_kmgmt.rs::ML_DSA_65_KEYMGMT_FUNCTIONS"],
+      "id": "MLDSA_65",
+      "family": "ML-DSA",
+      "parameter_set": "ML-DSA-65",
+      "standard_ref": "CA-FIPS204",
+      "evidence_refs": [
+        "src/ml_dsa/mod.rs",
+        "src/ml_dsa/sign.rs",
+        "src/provider/ml_dsa_sig.rs",
+        "src/provider/ml_dsa_kmgmt.rs"
+      ],
+      "source_refs": [
+        "src/ml_dsa/mod.rs::ML_DSA_65_SIG_LEN",
+        "src/ml_dsa/sign.rs::Scratch",
+        "src/provider/ml_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_ML_DSA",
+        "src/provider/ml_dsa_kmgmt.rs::ML_DSA_65_KEYMGMT_FUNCTIONS"
+      ],
       "properties": [
-        {"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["MLDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
-        {"name": "SIDE_CHANNEL_RESISTANCE", "assumptions": ["IMPL_CONSTANT_TIME"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
+        {
+          "name": "EUF_CMA_UNFORGEABILITY",
+          "assumptions": [
+            "MLDSA_EUFCMA_REDUCTION"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "SIDE_CHANNEL_RESISTANCE",
+          "assumptions": [
+            "IMPL_CONSTANT_TIME"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
       ]
     },
     {
-      "id": "MLDSA_87", "family": "ML-DSA", "parameter_set": "ML-DSA-87", "standard_ref": "CA-FIPS204",
-      "evidence_refs": ["src/ml_dsa/mod.rs", "src/ml_dsa/sign.rs", "src/provider/ml_dsa_sig.rs", "src/provider/ml_dsa_kmgmt.rs"],
-      "source_refs": ["src/ml_dsa/mod.rs::ML_DSA_87_SIG_LEN", "src/ml_dsa/sign.rs::Scratch", "src/provider/ml_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_ML_DSA", "src/provider/ml_dsa_kmgmt.rs::ML_DSA_87_KEYMGMT_FUNCTIONS"],
+      "id": "MLDSA_87",
+      "family": "ML-DSA",
+      "parameter_set": "ML-DSA-87",
+      "standard_ref": "CA-FIPS204",
+      "evidence_refs": [
+        "src/ml_dsa/mod.rs",
+        "src/ml_dsa/sign.rs",
+        "src/provider/ml_dsa_sig.rs",
+        "src/provider/ml_dsa_kmgmt.rs"
+      ],
+      "source_refs": [
+        "src/ml_dsa/mod.rs::ML_DSA_87_SIG_LEN",
+        "src/ml_dsa/sign.rs::Scratch",
+        "src/provider/ml_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_ML_DSA",
+        "src/provider/ml_dsa_kmgmt.rs::ML_DSA_87_KEYMGMT_FUNCTIONS"
+      ],
       "properties": [
-        {"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["MLDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
-        {"name": "SIDE_CHANNEL_RESISTANCE", "assumptions": ["IMPL_CONSTANT_TIME"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
+        {
+          "name": "EUF_CMA_UNFORGEABILITY",
+          "assumptions": [
+            "MLDSA_EUFCMA_REDUCTION"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "SIDE_CHANNEL_RESISTANCE",
+          "assumptions": [
+            "IMPL_CONSTANT_TIME"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
       ]
     },
     {
-      "id": "SLHDSA_SHA2_128S", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHA2-128s", "standard_ref": "CA-FIPS205",
-      "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
-      "source_refs": ["src/slh_dsa/params.rs::SLH-DSA-SHA2-128s", "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn", "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"],
-      "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
-    },
-    {
-      "id": "SLHDSA_SHA2_128F", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHA2-128f", "standard_ref": "CA-FIPS205",
-      "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
-      "source_refs": ["src/slh_dsa/params.rs::SLH-DSA-SHA2-128f", "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn", "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"],
-      "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
-    },
-    {
-      "id": "SLHDSA_SHA2_192S", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHA2-192s", "standard_ref": "CA-FIPS205",
-      "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
-      "source_refs": ["src/slh_dsa/params.rs::SLH-DSA-SHA2-192s", "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn", "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"],
-      "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
-    },
-    {
-      "id": "SLHDSA_SHA2_192F", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHA2-192f", "standard_ref": "CA-FIPS205",
-      "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
-      "source_refs": ["src/slh_dsa/params.rs::SLH-DSA-SHA2-192f", "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn", "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"],
-      "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
-    },
-    {
-      "id": "SLHDSA_SHA2_256S", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHA2-256s", "standard_ref": "CA-FIPS205",
-      "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
-      "source_refs": ["src/slh_dsa/params.rs::SLH-DSA-SHA2-256s", "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn", "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"],
-      "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
-    },
-    {
-      "id": "SLHDSA_SHA2_256F", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHA2-256f", "standard_ref": "CA-FIPS205",
-      "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
-      "source_refs": ["src/slh_dsa/params.rs::SLH-DSA-SHA2-256f", "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn", "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"],
-      "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
-    },
-    {
-      "id": "SLHDSA_SHAKE_128S", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHAKE-128s", "standard_ref": "CA-FIPS205",
-      "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
-      "source_refs": ["src/slh_dsa/params.rs::SLH-DSA-SHAKE-128s", "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn", "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"],
-      "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
-    },
-    {
-      "id": "SLHDSA_SHAKE_128F", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHAKE-128f", "standard_ref": "CA-FIPS205",
-      "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
-      "source_refs": ["src/slh_dsa/params.rs::SLH-DSA-SHAKE-128f", "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn", "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"],
-      "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
-    },
-    {
-      "id": "SLHDSA_SHAKE_192S", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHAKE-192s", "standard_ref": "CA-FIPS205",
-      "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
-      "source_refs": ["src/slh_dsa/params.rs::SLH-DSA-SHAKE-192s", "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn", "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"],
-      "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
-    },
-    {
-      "id": "SLHDSA_SHAKE_192F", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHAKE-192f", "standard_ref": "CA-FIPS205",
-      "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
-      "source_refs": ["src/slh_dsa/params.rs::SLH-DSA-SHAKE-192f", "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn", "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"],
-      "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
-    },
-    {
-      "id": "SLHDSA_SHAKE_256S", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHAKE-256s", "standard_ref": "CA-FIPS205",
-      "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
-      "source_refs": ["src/slh_dsa/params.rs::SLH-DSA-SHAKE-256s", "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn", "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"],
-      "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
-    },
-    {
-      "id": "SLHDSA_SHAKE_256F", "family": "SLH-DSA", "parameter_set": "SLH-DSA-SHAKE-256f", "standard_ref": "CA-FIPS205",
-      "evidence_refs": ["src/slh_dsa/params.rs", "src/slh_dsa/hash.rs", "src/provider/slh_dsa_sig.rs"],
-      "source_refs": ["src/slh_dsa/params.rs::SLH-DSA-SHAKE-256f", "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn", "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"],
-      "properties": [{"name": "EUF_CMA_UNFORGEABILITY", "assumptions": ["SLHDSA_EUFCMA_REDUCTION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}]
-    },
-    {
-      "id": "AES_128_GCM", "family": "AES-GCM", "parameter_set": "AES-128-GCM", "standard_ref": "STD-SP800-38D",
-      "evidence_refs": ["src/provider/cipher_gcm.rs", "src/modes/gcm.rs", "src/evp/e_aes.rs"],
-      "source_refs": ["src/provider/cipher_gcm.rs::AES128GCM_FUNCTIONS", "src/modes/gcm.rs::CRYPTO_gcm128_new", "src/evp/e_aes.rs::EVP_CIPH_GCM_MODE"],
+      "id": "SLHDSA_SHA2_128S",
+      "family": "SLH-DSA",
+      "parameter_set": "SLH-DSA-SHA2-128s",
+      "standard_ref": "CA-FIPS205",
+      "evidence_refs": [
+        "src/slh_dsa/params.rs",
+        "src/slh_dsa/hash.rs",
+        "src/provider/slh_dsa_sig.rs"
+      ],
+      "source_refs": [
+        "src/slh_dsa/params.rs::SLH-DSA-SHA2-128s",
+        "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn",
+        "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"
+      ],
       "properties": [
-        {"name": "CONFIDENTIALITY", "assumptions": ["AES_PRP"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
-        {"name": "AUTHENTICATED_ENCRYPTION", "assumptions": ["AES_PRP", "AES_GCM_INTEGRITY"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
+        {
+          "name": "EUF_CMA_UNFORGEABILITY",
+          "assumptions": [
+            "SLHDSA_EUFCMA_REDUCTION"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
       ]
     },
     {
-      "id": "AES_256_GCM", "family": "AES-GCM", "parameter_set": "AES-256-GCM", "standard_ref": "STD-SP800-38D",
-      "evidence_refs": ["src/provider/cipher_gcm.rs", "src/modes/gcm.rs", "src/evp/e_aes.rs"],
-      "source_refs": ["src/provider/cipher_gcm.rs::AES256GCM_FUNCTIONS", "src/modes/gcm.rs::CRYPTO_gcm128_new", "src/evp/e_aes.rs::EVP_CIPH_GCM_MODE"],
+      "id": "SLHDSA_SHA2_128F",
+      "family": "SLH-DSA",
+      "parameter_set": "SLH-DSA-SHA2-128f",
+      "standard_ref": "CA-FIPS205",
+      "evidence_refs": [
+        "src/slh_dsa/params.rs",
+        "src/slh_dsa/hash.rs",
+        "src/provider/slh_dsa_sig.rs"
+      ],
+      "source_refs": [
+        "src/slh_dsa/params.rs::SLH-DSA-SHA2-128f",
+        "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn",
+        "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"
+      ],
       "properties": [
-        {"name": "CONFIDENTIALITY", "assumptions": ["AES_PRP"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
-        {"name": "AUTHENTICATED_ENCRYPTION", "assumptions": ["AES_PRP", "AES_GCM_INTEGRITY"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
+        {
+          "name": "EUF_CMA_UNFORGEABILITY",
+          "assumptions": [
+            "SLHDSA_EUFCMA_REDUCTION"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
       ]
     },
     {
-      "id": "X25519", "family": "ECDH", "parameter_set": "X25519", "standard_ref": "STD-RFC7748",
-      "evidence_refs": ["src/ec/curve25519.rs", "src/ec/ecdh_ossl.rs", "src/provider/ecx_exch.rs", "src/ssl/t1_lib.rs"],
-      "source_refs": ["src/ec/curve25519.rs::ossl_x25519", "src/ec/ecdh_ossl.rs::ossl_ecdh_compute_key", "src/provider/ecx_exch.rs::X25519_KEYEXCH_FUNCTIONS", "src/ssl/t1_lib.rs::DEFAULT_GROUPS"],
+      "id": "SLHDSA_SHA2_192S",
+      "family": "SLH-DSA",
+      "parameter_set": "SLH-DSA-SHA2-192s",
+      "standard_ref": "CA-FIPS205",
+      "evidence_refs": [
+        "src/slh_dsa/params.rs",
+        "src/slh_dsa/hash.rs",
+        "src/provider/slh_dsa_sig.rs"
+      ],
+      "source_refs": [
+        "src/slh_dsa/params.rs::SLH-DSA-SHA2-192s",
+        "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn",
+        "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"
+      ],
       "properties": [
-        {"name": "KEY_AGREEMENT", "assumptions": ["EC_DH_CDH"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
+        {
+          "name": "EUF_CMA_UNFORGEABILITY",
+          "assumptions": [
+            "SLHDSA_EUFCMA_REDUCTION"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
       ]
     },
     {
-      "id": "P256_ECDH", "family": "ECDH", "parameter_set": "NIST P-256", "standard_ref": "STD-FIPS186-5",
-      "evidence_refs": ["src/ec/p256.rs", "src/ec/ecdh_ossl.rs", "src/provider/ecdh_exch.rs"],
-      "source_refs": ["src/ec/p256.rs::P256Scalar", "src/ec/ecdh_ossl.rs::ossl_ecdh_simple_compute_key", "src/provider/ecdh_exch.rs::ECDH_KEYEXCH_FUNCTIONS"],
+      "id": "SLHDSA_SHA2_192F",
+      "family": "SLH-DSA",
+      "parameter_set": "SLH-DSA-SHA2-192f",
+      "standard_ref": "CA-FIPS205",
+      "evidence_refs": [
+        "src/slh_dsa/params.rs",
+        "src/slh_dsa/hash.rs",
+        "src/provider/slh_dsa_sig.rs"
+      ],
+      "source_refs": [
+        "src/slh_dsa/params.rs::SLH-DSA-SHA2-192f",
+        "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn",
+        "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"
+      ],
       "properties": [
-        {"name": "KEY_AGREEMENT", "assumptions": ["EC_DH_CDH"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
+        {
+          "name": "EUF_CMA_UNFORGEABILITY",
+          "assumptions": [
+            "SLHDSA_EUFCMA_REDUCTION"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
       ]
     },
     {
-      "id": "P256_ECDSA", "family": "ECDSA", "parameter_set": "NIST P-256", "standard_ref": "STD-FIPS186-5",
-      "evidence_refs": ["src/ec/p256.rs", "src/ec/ecdsa.rs", "src/ec/ecdsa_ossl.rs", "src/provider/ecdsa_sig.rs"],
-      "source_refs": ["src/ec/p256.rs::P256Scalar", "src/ec/ecdsa.rs::ECDSA_do_sign", "src/ec/ecdsa_ossl.rs::ossl_ecdsa_sign", "src/provider/ecdsa_sig.rs::ECDSA_SIGNATURE_FUNCTIONS"],
+      "id": "SLHDSA_SHA2_256S",
+      "family": "SLH-DSA",
+      "parameter_set": "SLH-DSA-SHA2-256s",
+      "standard_ref": "CA-FIPS205",
+      "evidence_refs": [
+        "src/slh_dsa/params.rs",
+        "src/slh_dsa/hash.rs",
+        "src/provider/slh_dsa_sig.rs"
+      ],
+      "source_refs": [
+        "src/slh_dsa/params.rs::SLH-DSA-SHA2-256s",
+        "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn",
+        "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"
+      ],
       "properties": [
-        {"name": "SIGNATURE_UNFORGEABILITY", "assumptions": ["EC_DLOG", "HASH_COLLISION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
+        {
+          "name": "EUF_CMA_UNFORGEABILITY",
+          "assumptions": [
+            "SLHDSA_EUFCMA_REDUCTION"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
       ]
     },
     {
-      "id": "RSA_2048", "family": "RSA", "parameter_set": "RSA-2048", "standard_ref": "STD-RFC8017",
-      "evidence_refs": ["src/rsa/sign.rs", "src/rsa/pss.rs", "src/rsa/gen.rs", "src/provider/rsa_sig.rs", "src/provider/rsa_enc.rs"],
-      "source_refs": ["src/rsa/sign.rs::RSA_sign", "src/rsa/pss.rs::RSA_verify_PKCS1_PSS", "src/rsa/gen.rs::RSA_DEFAULT_PRIME_NUM", "src/provider/rsa_sig.rs::RSA_SIGNATURE_FUNCTIONS", "src/provider/rsa_enc.rs::RSA_ASYM_CIPHER_FUNCTIONS"],
+      "id": "SLHDSA_SHA2_256F",
+      "family": "SLH-DSA",
+      "parameter_set": "SLH-DSA-SHA2-256f",
+      "standard_ref": "CA-FIPS205",
+      "evidence_refs": [
+        "src/slh_dsa/params.rs",
+        "src/slh_dsa/hash.rs",
+        "src/provider/slh_dsa_sig.rs"
+      ],
+      "source_refs": [
+        "src/slh_dsa/params.rs::SLH-DSA-SHA2-256f",
+        "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn",
+        "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"
+      ],
       "properties": [
-        {"name": "SIGNATURE_UNFORGEABILITY", "assumptions": ["RSA_INVERSION", "HASH_COLLISION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
-        {"name": "CONFIDENTIALITY", "assumptions": ["RSA_INVERSION", "HASH_COLLISION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
+        {
+          "name": "EUF_CMA_UNFORGEABILITY",
+          "assumptions": [
+            "SLHDSA_EUFCMA_REDUCTION"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
       ]
     },
     {
-      "id": "RSA_3072", "family": "RSA", "parameter_set": "RSA-3072", "standard_ref": "STD-RFC8017",
-      "evidence_refs": ["src/rsa/sign.rs", "src/rsa/pss.rs", "src/rsa/gen.rs", "src/provider/rsa_sig.rs", "src/provider/rsa_enc.rs"],
-      "source_refs": ["src/rsa/sign.rs::RSA_sign", "src/rsa/pss.rs::RSA_verify_PKCS1_PSS", "src/rsa/gen.rs::RSA_DEFAULT_PRIME_NUM", "src/provider/rsa_sig.rs::RSA_SIGNATURE_FUNCTIONS", "src/provider/rsa_enc.rs::RSA_ASYM_CIPHER_FUNCTIONS"],
+      "id": "SLHDSA_SHAKE_128S",
+      "family": "SLH-DSA",
+      "parameter_set": "SLH-DSA-SHAKE-128s",
+      "standard_ref": "CA-FIPS205",
+      "evidence_refs": [
+        "src/slh_dsa/params.rs",
+        "src/slh_dsa/hash.rs",
+        "src/provider/slh_dsa_sig.rs"
+      ],
+      "source_refs": [
+        "src/slh_dsa/params.rs::SLH-DSA-SHAKE-128s",
+        "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn",
+        "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"
+      ],
       "properties": [
-        {"name": "SIGNATURE_UNFORGEABILITY", "assumptions": ["RSA_INVERSION", "HASH_COLLISION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"},
-        {"name": "CONFIDENTIALITY", "assumptions": ["RSA_INVERSION", "HASH_COLLISION"], "reduction_ref": "UNVERIFIED", "status": "UNVERIFIED"}
+        {
+          "name": "EUF_CMA_UNFORGEABILITY",
+          "assumptions": [
+            "SLHDSA_EUFCMA_REDUCTION"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
       ]
     },
     {
-      "id": "X25519MLKEM768", "family": "HYBRID-KEM", "parameter_set": "X25519MLKEM768", "standard_ref": "CA-RFC9954",
-      "evidence_refs": ["src/provider/mlx_kem.rs", "src/provider/kem.rs", "src/provider/keymgmt.rs", "src/provider/capabilities.rs", "src/ssl/t1_lib.rs"],
-      "source_refs": ["src/provider/mlx_kem.rs::mlx_kem_encapsulate", "src/provider/kem.rs::MLX_ASYM_KEM_FUNCTIONS", "src/provider/keymgmt.rs::X25519MLKEM768", "src/provider/capabilities.rs::OSSL_TLS_GROUP_ID_X25519MLKEM768", "src/provider/mlx_kmgmt.rs::HYBRID_VTABLE"],
-      "absence_notes": ["TLS handshake consumption is ABSENT: no hybrid group id constant, key-share construction/acceptance, or EVP_PKEY_encapsulate call exists under src/ssl/ (docs/CAMPAIGN-C/HYBRID-TLS-INVENTORY.md section 1.1, 4.3; H-04, H-13). Provider-layer binding only; this is not a TLS wire path."],
-      "combiner": {"surviving": "AT_LEAST_ONE", "components": ["EC_DH_CDH"], "pq_components": ["MLKEM_INDCCA_REDUCTION"], "spec_ref": "CA-RFC9954"},
+      "id": "SLHDSA_SHAKE_128F",
+      "family": "SLH-DSA",
+      "parameter_set": "SLH-DSA-SHAKE-128f",
+      "standard_ref": "CA-FIPS205",
+      "evidence_refs": [
+        "src/slh_dsa/params.rs",
+        "src/slh_dsa/hash.rs",
+        "src/provider/slh_dsa_sig.rs"
+      ],
+      "source_refs": [
+        "src/slh_dsa/params.rs::SLH-DSA-SHAKE-128f",
+        "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn",
+        "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"
+      ],
       "properties": [
-        {"name": "HYBRID_KEX_SECURITY", "assumptions": ["EC_DH_CDH", "MLKEM_INDCCA_REDUCTION"], "reduction_ref": "CA-RFC10024", "status": "UNVERIFIED", "surviving_component_model": "The TLS 1.3 hybrid shared secret concatenates the classical (X25519) and ML-KEM-768 secrets before the key schedule, so the construction survives if at least one component survives (OR model). The model is stated, not verified; impact propagation conservatively flags the hybrid when either component weakens."}
+        {
+          "name": "EUF_CMA_UNFORGEABILITY",
+          "assumptions": [
+            "SLHDSA_EUFCMA_REDUCTION"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
       ]
     },
     {
-      "id": "X448MLKEM1024", "family": "HYBRID-KEM", "parameter_set": "X448MLKEM1024", "standard_ref": "CA-RFC10024",
-      "evidence_refs": ["src/provider/mlx_kem.rs", "src/provider/kem.rs", "src/provider/keymgmt.rs", "src/ec/curve448.rs"],
-      "source_refs": ["src/provider/mlx_kem.rs::mlx_kem_decapsulate", "src/provider/kem.rs::X448MLKEM1024", "src/provider/keymgmt.rs::X448MLKEM1024", "src/ec/curve448.rs::x448_int"],
-      "absence_notes": ["TLS handshake consumption is ABSENT and there is no TLS group id constant at all: no X448MLKEM1024 hit under src/ssl/ and no GROUP_LIST/PARAM_GROUP_LIST row (docs/CAMPAIGN-C/HYBRID-TLS-INVENTORY.md section 1, 4.2-4.3; H-10). Provider-layer binding only; this is not a TLS wire path."],
-      "combiner": {"surviving": "AT_LEAST_ONE", "components": ["EC_DH_CDH"], "pq_components": ["MLKEM_INDCCA_REDUCTION"], "spec_ref": "CA-RFC10024"},
+      "id": "SLHDSA_SHAKE_192S",
+      "family": "SLH-DSA",
+      "parameter_set": "SLH-DSA-SHAKE-192s",
+      "standard_ref": "CA-FIPS205",
+      "evidence_refs": [
+        "src/slh_dsa/params.rs",
+        "src/slh_dsa/hash.rs",
+        "src/provider/slh_dsa_sig.rs"
+      ],
+      "source_refs": [
+        "src/slh_dsa/params.rs::SLH-DSA-SHAKE-192s",
+        "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn",
+        "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"
+      ],
       "properties": [
-        {"name": "HYBRID_KEX_SECURITY", "assumptions": ["EC_DH_CDH", "MLKEM_INDCCA_REDUCTION"], "reduction_ref": "CA-RFC10024", "status": "UNVERIFIED", "surviving_component_model": "Concatenation combiner over X448 and ML-KEM-1024; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens."}
+        {
+          "name": "EUF_CMA_UNFORGEABILITY",
+          "assumptions": [
+            "SLHDSA_EUFCMA_REDUCTION"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
       ]
     },
     {
-      "id": "SecP256r1MLKEM768", "family": "HYBRID-KEM", "parameter_set": "SecP256r1MLKEM768", "standard_ref": "CA-RFC10024",
-      "evidence_refs": ["src/provider/mlx_kem.rs", "src/provider/kem.rs", "src/provider/keymgmt.rs", "src/ec/p256.rs"],
-      "source_refs": ["src/provider/mlx_kem.rs::mlx_kem_encapsulate", "src/provider/keymgmt.rs::SecP256r1MLKEM768", "src/provider/capabilities.rs::OSSL_TLS_GROUP_ID_SecP256r1MLKEM768", "src/ec/p256.rs::P256Scalar"],
-      "absence_notes": ["TLS handshake consumption is ABSENT: the group id exists only in provider capability metadata; the TLS stack cannot negotiate it (docs/CAMPAIGN-C/HYBRID-TLS-INVENTORY.md section 1.1, 4.2-4.3; H-05, H-06). Provider-layer binding only; this is not a TLS wire path."],
-      "combiner": {"surviving": "AT_LEAST_ONE", "components": ["EC_DH_CDH"], "pq_components": ["MLKEM_INDCCA_REDUCTION"], "spec_ref": "CA-RFC10024"},
+      "id": "SLHDSA_SHAKE_192F",
+      "family": "SLH-DSA",
+      "parameter_set": "SLH-DSA-SHAKE-192f",
+      "standard_ref": "CA-FIPS205",
+      "evidence_refs": [
+        "src/slh_dsa/params.rs",
+        "src/slh_dsa/hash.rs",
+        "src/provider/slh_dsa_sig.rs"
+      ],
+      "source_refs": [
+        "src/slh_dsa/params.rs::SLH-DSA-SHAKE-192f",
+        "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn",
+        "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"
+      ],
       "properties": [
-        {"name": "HYBRID_KEX_SECURITY", "assumptions": ["EC_DH_CDH", "MLKEM_INDCCA_REDUCTION"], "reduction_ref": "CA-RFC10024", "status": "UNVERIFIED", "surviving_component_model": "Concatenation combiner over NIST P-256 and ML-KEM-768; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens."}
+        {
+          "name": "EUF_CMA_UNFORGEABILITY",
+          "assumptions": [
+            "SLHDSA_EUFCMA_REDUCTION"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
       ]
     },
     {
-      "id": "SecP384r1MLKEM1024", "family": "HYBRID-KEM", "parameter_set": "SecP384r1MLKEM1024", "standard_ref": "CA-RFC10024",
-      "evidence_refs": ["src/provider/mlx_kem.rs", "src/provider/kem.rs", "src/provider/keymgmt.rs", "src/ec/p384.rs"],
-      "source_refs": ["src/provider/mlx_kem.rs::mlx_kem_decapsulate", "src/provider/keymgmt.rs::SecP384r1MLKEM1024", "src/provider/capabilities.rs::OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024", "src/ec/p384.rs::admits"],
-      "absence_notes": ["TLS handshake consumption is ABSENT: the group id exists only in provider capability metadata; the TLS stack cannot negotiate it (docs/CAMPAIGN-C/HYBRID-TLS-INVENTORY.md section 1.1, 4.2-4.3; H-07, H-08). Provider-layer binding only; this is not a TLS wire path."],
-      "combiner": {"surviving": "AT_LEAST_ONE", "components": ["EC_DH_CDH"], "pq_components": ["MLKEM_INDCCA_REDUCTION"], "spec_ref": "CA-RFC10024"},
+      "id": "SLHDSA_SHAKE_256S",
+      "family": "SLH-DSA",
+      "parameter_set": "SLH-DSA-SHAKE-256s",
+      "standard_ref": "CA-FIPS205",
+      "evidence_refs": [
+        "src/slh_dsa/params.rs",
+        "src/slh_dsa/hash.rs",
+        "src/provider/slh_dsa_sig.rs"
+      ],
+      "source_refs": [
+        "src/slh_dsa/params.rs::SLH-DSA-SHAKE-256s",
+        "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn",
+        "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"
+      ],
       "properties": [
-        {"name": "HYBRID_KEX_SECURITY", "assumptions": ["EC_DH_CDH", "MLKEM_INDCCA_REDUCTION"], "reduction_ref": "CA-RFC10024", "status": "UNVERIFIED", "surviving_component_model": "Concatenation combiner over NIST P-384 and ML-KEM-1024; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens."}
+        {
+          "name": "EUF_CMA_UNFORGEABILITY",
+          "assumptions": [
+            "SLHDSA_EUFCMA_REDUCTION"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
+      ]
+    },
+    {
+      "id": "SLHDSA_SHAKE_256F",
+      "family": "SLH-DSA",
+      "parameter_set": "SLH-DSA-SHAKE-256f",
+      "standard_ref": "CA-FIPS205",
+      "evidence_refs": [
+        "src/slh_dsa/params.rs",
+        "src/slh_dsa/hash.rs",
+        "src/provider/slh_dsa_sig.rs"
+      ],
+      "source_refs": [
+        "src/slh_dsa/params.rs::SLH-DSA-SHAKE-256f",
+        "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn",
+        "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"
+      ],
+      "properties": [
+        {
+          "name": "EUF_CMA_UNFORGEABILITY",
+          "assumptions": [
+            "SLHDSA_EUFCMA_REDUCTION"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
+      ]
+    },
+    {
+      "id": "AES_128_GCM",
+      "family": "AES-GCM",
+      "parameter_set": "AES-128-GCM",
+      "standard_ref": "STD-SP800-38D",
+      "evidence_refs": [
+        "src/provider/cipher_gcm.rs",
+        "src/modes/gcm.rs",
+        "src/evp/e_aes.rs"
+      ],
+      "source_refs": [
+        "src/provider/cipher_gcm.rs::AES128GCM_FUNCTIONS",
+        "src/modes/gcm.rs::CRYPTO_gcm128_new",
+        "src/evp/e_aes.rs::EVP_CIPH_GCM_MODE"
+      ],
+      "properties": [
+        {
+          "name": "CONFIDENTIALITY",
+          "assumptions": [
+            "AES_PRP"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "AUTHENTICATED_ENCRYPTION",
+          "assumptions": [
+            "AES_PRP",
+            "AES_GCM_INTEGRITY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
+      ]
+    },
+    {
+      "id": "AES_256_GCM",
+      "family": "AES-GCM",
+      "parameter_set": "AES-256-GCM",
+      "standard_ref": "STD-SP800-38D",
+      "evidence_refs": [
+        "src/provider/cipher_gcm.rs",
+        "src/modes/gcm.rs",
+        "src/evp/e_aes.rs"
+      ],
+      "source_refs": [
+        "src/provider/cipher_gcm.rs::AES256GCM_FUNCTIONS",
+        "src/modes/gcm.rs::CRYPTO_gcm128_new",
+        "src/evp/e_aes.rs::EVP_CIPH_GCM_MODE"
+      ],
+      "properties": [
+        {
+          "name": "CONFIDENTIALITY",
+          "assumptions": [
+            "AES_PRP"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "AUTHENTICATED_ENCRYPTION",
+          "assumptions": [
+            "AES_PRP",
+            "AES_GCM_INTEGRITY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
+      ]
+    },
+    {
+      "id": "X25519",
+      "family": "ECDH",
+      "parameter_set": "X25519",
+      "standard_ref": "STD-RFC7748",
+      "evidence_refs": [
+        "src/ec/curve25519.rs",
+        "src/ec/ecdh_ossl.rs",
+        "src/provider/ecx_exch.rs",
+        "src/ssl/t1_lib.rs"
+      ],
+      "source_refs": [
+        "src/ec/curve25519.rs::ossl_x25519",
+        "src/ec/ecdh_ossl.rs::ossl_ecdh_compute_key",
+        "src/provider/ecx_exch.rs::X25519_KEYEXCH_FUNCTIONS",
+        "src/ssl/t1_lib.rs::DEFAULT_GROUPS"
+      ],
+      "properties": [
+        {
+          "name": "KEY_AGREEMENT",
+          "assumptions": [
+            "EC_DH_CDH"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
+      ]
+    },
+    {
+      "id": "P256_ECDH",
+      "family": "ECDH",
+      "parameter_set": "NIST P-256",
+      "standard_ref": "STD-FIPS186-5",
+      "evidence_refs": [
+        "src/ec/p256.rs",
+        "src/ec/ecdh_ossl.rs",
+        "src/provider/ecdh_exch.rs"
+      ],
+      "source_refs": [
+        "src/ec/p256.rs::P256Scalar",
+        "src/ec/ecdh_ossl.rs::ossl_ecdh_simple_compute_key",
+        "src/provider/ecdh_exch.rs::ECDH_KEYEXCH_FUNCTIONS"
+      ],
+      "properties": [
+        {
+          "name": "KEY_AGREEMENT",
+          "assumptions": [
+            "EC_DH_CDH"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
+      ]
+    },
+    {
+      "id": "P256_ECDSA",
+      "family": "ECDSA",
+      "parameter_set": "NIST P-256",
+      "standard_ref": "STD-FIPS186-5",
+      "evidence_refs": [
+        "src/ec/p256.rs",
+        "src/ec/ecdsa.rs",
+        "src/ec/ecdsa_ossl.rs",
+        "src/provider/ecdsa_sig.rs"
+      ],
+      "source_refs": [
+        "src/ec/p256.rs::P256Scalar",
+        "src/ec/ecdsa.rs::ECDSA_do_sign",
+        "src/ec/ecdsa_ossl.rs::ossl_ecdsa_sign",
+        "src/provider/ecdsa_sig.rs::ECDSA_SIGNATURE_FUNCTIONS"
+      ],
+      "properties": [
+        {
+          "name": "SIGNATURE_UNFORGEABILITY",
+          "assumptions": [
+            "EC_DLOG",
+            "HASH_COLLISION"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
+      ]
+    },
+    {
+      "id": "RSA_2048",
+      "family": "RSA",
+      "parameter_set": "RSA-2048",
+      "standard_ref": "STD-RFC8017",
+      "evidence_refs": [
+        "src/rsa/sign.rs",
+        "src/rsa/pss.rs",
+        "src/rsa/gen.rs",
+        "src/provider/rsa_sig.rs",
+        "src/provider/rsa_enc.rs"
+      ],
+      "source_refs": [
+        "src/rsa/sign.rs::RSA_sign",
+        "src/rsa/pss.rs::RSA_verify_PKCS1_PSS",
+        "src/rsa/gen.rs::RSA_DEFAULT_PRIME_NUM",
+        "src/provider/rsa_sig.rs::RSA_SIGNATURE_FUNCTIONS",
+        "src/provider/rsa_enc.rs::RSA_ASYM_CIPHER_FUNCTIONS"
+      ],
+      "properties": [
+        {
+          "name": "SIGNATURE_UNFORGEABILITY",
+          "assumptions": [
+            "RSA_INVERSION",
+            "HASH_COLLISION"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "CONFIDENTIALITY",
+          "assumptions": [
+            "RSA_INVERSION",
+            "HASH_COLLISION"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
+      ]
+    },
+    {
+      "id": "RSA_3072",
+      "family": "RSA",
+      "parameter_set": "RSA-3072",
+      "standard_ref": "STD-RFC8017",
+      "evidence_refs": [
+        "src/rsa/sign.rs",
+        "src/rsa/pss.rs",
+        "src/rsa/gen.rs",
+        "src/provider/rsa_sig.rs",
+        "src/provider/rsa_enc.rs"
+      ],
+      "source_refs": [
+        "src/rsa/sign.rs::RSA_sign",
+        "src/rsa/pss.rs::RSA_verify_PKCS1_PSS",
+        "src/rsa/gen.rs::RSA_DEFAULT_PRIME_NUM",
+        "src/provider/rsa_sig.rs::RSA_SIGNATURE_FUNCTIONS",
+        "src/provider/rsa_enc.rs::RSA_ASYM_CIPHER_FUNCTIONS"
+      ],
+      "properties": [
+        {
+          "name": "SIGNATURE_UNFORGEABILITY",
+          "assumptions": [
+            "RSA_INVERSION",
+            "HASH_COLLISION"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "CONFIDENTIALITY",
+          "assumptions": [
+            "RSA_INVERSION",
+            "HASH_COLLISION"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
+      ]
+    },
+    {
+      "id": "X25519MLKEM768",
+      "family": "HYBRID-KEM",
+      "parameter_set": "X25519MLKEM768",
+      "standard_ref": "CA-RFC9954",
+      "evidence_refs": [
+        "src/provider/mlx_kem.rs",
+        "src/provider/kem.rs",
+        "src/provider/keymgmt.rs",
+        "src/provider/capabilities.rs",
+        "src/ssl/t1_lib.rs"
+      ],
+      "source_refs": [
+        "src/provider/mlx_kem.rs::mlx_kem_encapsulate",
+        "src/provider/kem.rs::MLX_ASYM_KEM_FUNCTIONS",
+        "src/provider/keymgmt.rs::X25519MLKEM768",
+        "src/provider/capabilities.rs::OSSL_TLS_GROUP_ID_X25519MLKEM768",
+        "src/provider/mlx_kmgmt.rs::HYBRID_VTABLE"
+      ],
+      "absence_notes": [
+        "TLS handshake consumption is ABSENT: no hybrid group id constant, key-share construction/acceptance, or EVP_PKEY_encapsulate call exists under src/ssl/ (docs/CAMPAIGN-C/HYBRID-TLS-INVENTORY.md section 1.1, 4.3; H-04, H-13). Provider-layer binding only; this is not a TLS wire path."
+      ],
+      "combiner": {
+        "surviving": "AT_LEAST_ONE",
+        "components": [
+          "EC_DH_CDH"
+        ],
+        "pq_components": [
+          "MLKEM_INDCCA_REDUCTION"
+        ],
+        "spec_ref": "CA-RFC9954"
+      },
+      "properties": [
+        {
+          "name": "HYBRID_KEX_SECURITY",
+          "assumptions": [
+            "EC_DH_CDH",
+            "MLKEM_INDCCA_REDUCTION"
+          ],
+          "reduction_ref": "CA-RFC10024",
+          "status": "UNVERIFIED",
+          "surviving_component_model": "The TLS 1.3 hybrid shared secret concatenates the classical (X25519) and ML-KEM-768 secrets before the key schedule, so the construction survives if at least one component survives (OR model). The model is stated, not verified; impact propagation conservatively flags the hybrid when either component weakens."
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
+      ]
+    },
+    {
+      "id": "X448MLKEM1024",
+      "family": "HYBRID-KEM",
+      "parameter_set": "X448MLKEM1024",
+      "standard_ref": "CA-RFC10024",
+      "evidence_refs": [
+        "src/provider/mlx_kem.rs",
+        "src/provider/kem.rs",
+        "src/provider/keymgmt.rs",
+        "src/ec/curve448.rs"
+      ],
+      "source_refs": [
+        "src/provider/mlx_kem.rs::mlx_kem_decapsulate",
+        "src/provider/kem.rs::X448MLKEM1024",
+        "src/provider/keymgmt.rs::X448MLKEM1024",
+        "src/ec/curve448.rs::x448_int"
+      ],
+      "absence_notes": [
+        "TLS handshake consumption is ABSENT and there is no TLS group id constant at all: no X448MLKEM1024 hit under src/ssl/ and no GROUP_LIST/PARAM_GROUP_LIST row (docs/CAMPAIGN-C/HYBRID-TLS-INVENTORY.md section 1, 4.2-4.3; H-10). Provider-layer binding only; this is not a TLS wire path."
+      ],
+      "combiner": {
+        "surviving": "AT_LEAST_ONE",
+        "components": [
+          "EC_DH_CDH"
+        ],
+        "pq_components": [
+          "MLKEM_INDCCA_REDUCTION"
+        ],
+        "spec_ref": "CA-RFC10024"
+      },
+      "properties": [
+        {
+          "name": "HYBRID_KEX_SECURITY",
+          "assumptions": [
+            "EC_DH_CDH",
+            "MLKEM_INDCCA_REDUCTION"
+          ],
+          "reduction_ref": "CA-RFC10024",
+          "status": "UNVERIFIED",
+          "surviving_component_model": "Concatenation combiner over X448 and ML-KEM-1024; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens."
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
+      ]
+    },
+    {
+      "id": "SecP256r1MLKEM768",
+      "family": "HYBRID-KEM",
+      "parameter_set": "SecP256r1MLKEM768",
+      "standard_ref": "CA-RFC10024",
+      "evidence_refs": [
+        "src/provider/mlx_kem.rs",
+        "src/provider/kem.rs",
+        "src/provider/keymgmt.rs",
+        "src/ec/p256.rs"
+      ],
+      "source_refs": [
+        "src/provider/mlx_kem.rs::mlx_kem_encapsulate",
+        "src/provider/keymgmt.rs::SecP256r1MLKEM768",
+        "src/provider/capabilities.rs::OSSL_TLS_GROUP_ID_SecP256r1MLKEM768",
+        "src/ec/p256.rs::P256Scalar"
+      ],
+      "absence_notes": [
+        "TLS handshake consumption is ABSENT: the group id exists only in provider capability metadata; the TLS stack cannot negotiate it (docs/CAMPAIGN-C/HYBRID-TLS-INVENTORY.md section 1.1, 4.2-4.3; H-05, H-06). Provider-layer binding only; this is not a TLS wire path."
+      ],
+      "combiner": {
+        "surviving": "AT_LEAST_ONE",
+        "components": [
+          "EC_DH_CDH"
+        ],
+        "pq_components": [
+          "MLKEM_INDCCA_REDUCTION"
+        ],
+        "spec_ref": "CA-RFC10024"
+      },
+      "properties": [
+        {
+          "name": "HYBRID_KEX_SECURITY",
+          "assumptions": [
+            "EC_DH_CDH",
+            "MLKEM_INDCCA_REDUCTION"
+          ],
+          "reduction_ref": "CA-RFC10024",
+          "status": "UNVERIFIED",
+          "surviving_component_model": "Concatenation combiner over NIST P-256 and ML-KEM-768; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens."
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
+      ]
+    },
+    {
+      "id": "SecP384r1MLKEM1024",
+      "family": "HYBRID-KEM",
+      "parameter_set": "SecP384r1MLKEM1024",
+      "standard_ref": "CA-RFC10024",
+      "evidence_refs": [
+        "src/provider/mlx_kem.rs",
+        "src/provider/kem.rs",
+        "src/provider/keymgmt.rs",
+        "src/ec/p384.rs"
+      ],
+      "source_refs": [
+        "src/provider/mlx_kem.rs::mlx_kem_decapsulate",
+        "src/provider/keymgmt.rs::SecP384r1MLKEM1024",
+        "src/provider/capabilities.rs::OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024",
+        "src/ec/p384.rs::admits"
+      ],
+      "absence_notes": [
+        "TLS handshake consumption is ABSENT: the group id exists only in provider capability metadata; the TLS stack cannot negotiate it (docs/CAMPAIGN-C/HYBRID-TLS-INVENTORY.md section 1.1, 4.2-4.3; H-07, H-08). Provider-layer binding only; this is not a TLS wire path."
+      ],
+      "combiner": {
+        "surviving": "AT_LEAST_ONE",
+        "components": [
+          "EC_DH_CDH"
+        ],
+        "pq_components": [
+          "MLKEM_INDCCA_REDUCTION"
+        ],
+        "spec_ref": "CA-RFC10024"
+      },
+      "properties": [
+        {
+          "name": "HYBRID_KEX_SECURITY",
+          "assumptions": [
+            "EC_DH_CDH",
+            "MLKEM_INDCCA_REDUCTION"
+          ],
+          "reduction_ref": "CA-RFC10024",
+          "status": "UNVERIFIED",
+          "surviving_component_model": "Concatenation combiner over NIST P-384 and ML-KEM-1024; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens."
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
       ]
     }
   ],
   "obligations": [
     {
       "id": "NTT_CORRECTNESS",
-      "mechanisms": ["MLKEM_512", "MLKEM_768", "MLKEM_1024", "MLDSA_44", "MLDSA_65", "MLDSA_87"],
+      "mechanisms": [
+        "MLKEM_512",
+        "MLKEM_768",
+        "MLKEM_1024",
+        "MLDSA_44",
+        "MLDSA_65",
+        "MLDSA_87"
+      ],
       "state": "UNVERIFIED",
-      "evidence_refs": ["src/ml_kem/arith.rs", "src/ml_kem/tables.rs", "src/ml_dsa/ntt.rs", "src/ml_dsa/tables.rs"]
+      "evidence_refs": [
+        "src/ml_kem/arith.rs",
+        "src/ml_kem/tables.rs",
+        "src/ml_dsa/ntt.rs",
+        "src/ml_dsa/tables.rs"
+      ]
     },
     {
       "id": "MLKEM_IMPLICIT_REJECTION_CT",
-      "mechanisms": ["MLKEM_512", "MLKEM_768", "MLKEM_1024"],
+      "mechanisms": [
+        "MLKEM_512",
+        "MLKEM_768",
+        "MLKEM_1024"
+      ],
       "state": "OPEN",
-      "evidence_refs": ["src/ml_kem/key.rs", "src/ml_kem/tests.rs", "src/runtime/constant_time.rs"]
+      "evidence_refs": [
+        "src/ml_kem/key.rs",
+        "src/ml_kem/tests.rs",
+        "src/runtime/constant_time.rs"
+      ]
     },
     {
       "id": "MLDSA_REJECTION_SAMPLING",
-      "mechanisms": ["MLDSA_44", "MLDSA_65", "MLDSA_87"],
+      "mechanisms": [
+        "MLDSA_44",
+        "MLDSA_65",
+        "MLDSA_87"
+      ],
       "state": "OPEN",
-      "evidence_refs": ["src/ml_dsa/sample.rs", "src/ml_dsa/sign.rs", "src/ml_dsa/poly.rs"]
+      "evidence_refs": [
+        "src/ml_dsa/sample.rs",
+        "src/ml_dsa/sign.rs",
+        "src/ml_dsa/poly.rs"
+      ]
     },
     {
       "id": "MLDSA_RANDOMIZED_SIGNING",
-      "mechanisms": ["MLDSA_44", "MLDSA_65", "MLDSA_87"],
+      "mechanisms": [
+        "MLDSA_44",
+        "MLDSA_65",
+        "MLDSA_87"
+      ],
       "state": "OPEN",
-      "evidence_refs": ["src/ml_dsa/sign.rs", "src/provider/ml_dsa_sig.rs"]
+      "evidence_refs": [
+        "src/ml_dsa/sign.rs",
+        "src/provider/ml_dsa_sig.rs"
+      ]
     },
     {
       "id": "SLHDSA_ADDRESS_DOMAIN",
-      "mechanisms": ["SLHDSA_SHA2_128S", "SLHDSA_SHA2_128F", "SLHDSA_SHA2_192S", "SLHDSA_SHA2_192F", "SLHDSA_SHA2_256S", "SLHDSA_SHA2_256F", "SLHDSA_SHAKE_128S", "SLHDSA_SHAKE_128F", "SLHDSA_SHAKE_192S", "SLHDSA_SHAKE_192F", "SLHDSA_SHAKE_256S", "SLHDSA_SHAKE_256F"],
+      "mechanisms": [
+        "SLHDSA_SHA2_128S",
+        "SLHDSA_SHA2_128F",
+        "SLHDSA_SHA2_192S",
+        "SLHDSA_SHA2_192F",
+        "SLHDSA_SHA2_256S",
+        "SLHDSA_SHA2_256F",
+        "SLHDSA_SHAKE_128S",
+        "SLHDSA_SHAKE_128F",
+        "SLHDSA_SHAKE_192S",
+        "SLHDSA_SHAKE_192F",
+        "SLHDSA_SHAKE_256S",
+        "SLHDSA_SHAKE_256F"
+      ],
       "state": "UNVERIFIED",
-      "evidence_refs": ["src/slh_dsa/adrs.rs", "src/slh_dsa/wots.rs", "src/slh_dsa/fors.rs", "src/slh_dsa/hypertree.rs", "src/slh_dsa/xmss.rs"]
+      "evidence_refs": [
+        "src/slh_dsa/adrs.rs",
+        "src/slh_dsa/wots.rs",
+        "src/slh_dsa/fors.rs",
+        "src/slh_dsa/hypertree.rs",
+        "src/slh_dsa/xmss.rs"
+      ]
     },
     {
       "id": "SLHDSA_HASH_DISPATCH",
-      "mechanisms": ["SLHDSA_SHA2_128S", "SLHDSA_SHA2_128F", "SLHDSA_SHA2_192S", "SLHDSA_SHA2_192F", "SLHDSA_SHA2_256S", "SLHDSA_SHA2_256F", "SLHDSA_SHAKE_128S", "SLHDSA_SHAKE_128F", "SLHDSA_SHAKE_192S", "SLHDSA_SHAKE_192F", "SLHDSA_SHAKE_256S", "SLHDSA_SHAKE_256F"],
+      "mechanisms": [
+        "SLHDSA_SHA2_128S",
+        "SLHDSA_SHA2_128F",
+        "SLHDSA_SHA2_192S",
+        "SLHDSA_SHA2_192F",
+        "SLHDSA_SHA2_256S",
+        "SLHDSA_SHA2_256F",
+        "SLHDSA_SHAKE_128S",
+        "SLHDSA_SHAKE_128F",
+        "SLHDSA_SHAKE_192S",
+        "SLHDSA_SHAKE_192F",
+        "SLHDSA_SHAKE_256S",
+        "SLHDSA_SHAKE_256F"
+      ],
       "state": "UNVERIFIED",
-      "evidence_refs": ["src/slh_dsa/hash.rs", "src/slh_dsa/hash_ctx.rs", "src/slh_dsa/params.rs"]
+      "evidence_refs": [
+        "src/slh_dsa/hash.rs",
+        "src/slh_dsa/hash_ctx.rs",
+        "src/slh_dsa/params.rs"
+      ]
     },
     {
       "id": "HASH_PRIMITIVE_BINDING",
-      "mechanisms": ["MLKEM_512", "MLKEM_768", "MLKEM_1024", "MLDSA_44", "MLDSA_65", "MLDSA_87", "SLHDSA_SHA2_128S", "SLHDSA_SHA2_128F", "SLHDSA_SHA2_192S", "SLHDSA_SHA2_192F", "SLHDSA_SHA2_256S", "SLHDSA_SHA2_256F", "SLHDSA_SHAKE_128S", "SLHDSA_SHAKE_128F", "SLHDSA_SHAKE_192S", "SLHDSA_SHAKE_192F", "SLHDSA_SHAKE_256S", "SLHDSA_SHAKE_256F"],
+      "mechanisms": [
+        "MLKEM_512",
+        "MLKEM_768",
+        "MLKEM_1024",
+        "MLDSA_44",
+        "MLDSA_65",
+        "MLDSA_87",
+        "SLHDSA_SHA2_128S",
+        "SLHDSA_SHA2_128F",
+        "SLHDSA_SHA2_192S",
+        "SLHDSA_SHA2_192F",
+        "SLHDSA_SHA2_256S",
+        "SLHDSA_SHA2_256F",
+        "SLHDSA_SHAKE_128S",
+        "SLHDSA_SHAKE_128F",
+        "SLHDSA_SHAKE_192S",
+        "SLHDSA_SHAKE_192F",
+        "SLHDSA_SHAKE_256S",
+        "SLHDSA_SHAKE_256F"
+      ],
       "state": "UNVERIFIED",
-      "evidence_refs": ["src/digest/sha3.rs", "src/ml_kem/key.rs", "src/ml_dsa/hash.rs", "src/slh_dsa/hash.rs"]
+      "evidence_refs": [
+        "src/digest/sha3.rs",
+        "src/ml_kem/key.rs",
+        "src/ml_dsa/hash.rs",
+        "src/slh_dsa/hash.rs"
+      ]
     },
     {
       "id": "ENTROPY_SOURCE_AUDIT",
-      "mechanisms": ["MLKEM_512", "MLKEM_768", "MLKEM_1024", "MLDSA_44", "MLDSA_65", "MLDSA_87", "SLHDSA_SHA2_128S", "SLHDSA_SHA2_128F", "SLHDSA_SHA2_192S", "SLHDSA_SHA2_192F", "SLHDSA_SHA2_256S", "SLHDSA_SHA2_256F", "SLHDSA_SHAKE_128S", "SLHDSA_SHAKE_128F", "SLHDSA_SHAKE_192S", "SLHDSA_SHAKE_192F", "SLHDSA_SHAKE_256S", "SLHDSA_SHAKE_256F"],
+      "mechanisms": [
+        "MLKEM_512",
+        "MLKEM_768",
+        "MLKEM_1024",
+        "MLDSA_44",
+        "MLDSA_65",
+        "MLDSA_87",
+        "SLHDSA_SHA2_128S",
+        "SLHDSA_SHA2_128F",
+        "SLHDSA_SHA2_192S",
+        "SLHDSA_SHA2_192F",
+        "SLHDSA_SHA2_256S",
+        "SLHDSA_SHA2_256F",
+        "SLHDSA_SHAKE_128S",
+        "SLHDSA_SHAKE_128F",
+        "SLHDSA_SHAKE_192S",
+        "SLHDSA_SHAKE_192F",
+        "SLHDSA_SHAKE_256S",
+        "SLHDSA_SHAKE_256F"
+      ],
       "state": "UNVERIFIED",
-      "evidence_refs": ["src/rand/mod.rs", "src/ml_kem/key.rs", "src/slh_dsa/key.rs", "src/provider/ml_dsa_sig.rs", "src/provider/seed_src.rs"]
+      "evidence_refs": [
+        "src/rand/mod.rs",
+        "src/ml_kem/key.rs",
+        "src/slh_dsa/key.rs",
+        "src/provider/ml_dsa_sig.rs",
+        "src/provider/seed_src.rs"
+      ]
     },
     {
       "id": "AES_GCM_IV_UNIQUENESS",
-      "mechanisms": ["AES_128_GCM", "AES_256_GCM"],
+      "mechanisms": [
+        "AES_128_GCM",
+        "AES_256_GCM"
+      ],
       "state": "OPEN",
-      "evidence_refs": ["src/modes/gcm.rs", "src/provider/cipher_gcm.rs"]
+      "evidence_refs": [
+        "src/modes/gcm.rs",
+        "src/provider/cipher_gcm.rs"
+      ]
     },
     {
       "id": "ECDH_PUBLIC_KEY_VALIDATION",
-      "mechanisms": ["X25519", "P256_ECDH", "X25519MLKEM768", "X448MLKEM1024", "SecP256r1MLKEM768", "SecP384r1MLKEM1024"],
+      "mechanisms": [
+        "X25519",
+        "P256_ECDH",
+        "X25519MLKEM768",
+        "X448MLKEM1024",
+        "SecP256r1MLKEM768",
+        "SecP384r1MLKEM1024"
+      ],
       "state": "UNVERIFIED",
-      "evidence_refs": ["src/ec/ecdh_ossl.rs", "src/ec/ecx_key.rs", "src/provider/ecdh_exch.rs", "src/provider/ecx_exch.rs"]
+      "evidence_refs": [
+        "src/ec/ecdh_ossl.rs",
+        "src/ec/ecx_key.rs",
+        "src/provider/ecdh_exch.rs",
+        "src/provider/ecx_exch.rs"
+      ]
     },
     {
       "id": "RSA_PADDING_CHECKS",
-      "mechanisms": ["RSA_2048", "RSA_3072"],
+      "mechanisms": [
+        "RSA_2048",
+        "RSA_3072"
+      ],
       "state": "UNVERIFIED",
-      "evidence_refs": ["src/rsa/ossl.rs", "src/rsa/pss.rs", "src/provider/rsa_sig.rs", "src/provider/rsa_enc.rs"]
+      "evidence_refs": [
+        "src/rsa/ossl.rs",
+        "src/rsa/pss.rs",
+        "src/provider/rsa_sig.rs",
+        "src/provider/rsa_enc.rs"
+      ]
     },
     {
       "id": "SHA2_PRIMITIVE_BINDING",
-      "mechanisms": ["P256_ECDSA", "RSA_2048", "RSA_3072"],
+      "mechanisms": [
+        "P256_ECDSA",
+        "RSA_2048",
+        "RSA_3072"
+      ],
       "state": "UNVERIFIED",
-      "evidence_refs": ["src/digest/sha2.rs", "src/ec/ecdsa_ossl.rs", "src/rsa/sign.rs"]
+      "evidence_refs": [
+        "src/digest/sha2.rs",
+        "src/ec/ecdsa_ossl.rs",
+        "src/rsa/sign.rs"
+      ]
     },
     {
       "id": "HYBRID_COMBINER_BINDING",
-      "mechanisms": ["X25519MLKEM768", "X448MLKEM1024", "SecP256r1MLKEM768", "SecP384r1MLKEM1024"],
+      "mechanisms": [
+        "X25519MLKEM768",
+        "X448MLKEM1024",
+        "SecP256r1MLKEM768",
+        "SecP384r1MLKEM1024"
+      ],
       "state": "UNVERIFIED",
-      "evidence_refs": ["src/provider/mlx_kem.rs", "src/ssl/t1_lib.rs", "CA-RFC9954", "CA-RFC10024"]
+      "evidence_refs": [
+        "src/provider/mlx_kem.rs",
+        "src/ssl/t1_lib.rs",
+        "CA-RFC9954",
+        "CA-RFC10024"
+      ]
     }
   ],
   "consumers": [
     {
       "id": "OPENSSH",
       "families_exposed": [],
-      "evidence_refs": ["docs/PHASE-17-DOWNSTREAM-SEAL.md"],
-      "non_claims": ["Named as a downstream consumer family in the downstream seal; no ML-KEM/ML-DSA/SLH-DSA negotiation for it was observed in the inspected atlas rows."]
+      "evidence_refs": [
+        "docs/PHASE-17-DOWNSTREAM-SEAL.md"
+      ],
+      "non_claims": [
+        "Named as a downstream consumer family in the downstream seal; no ML-KEM/ML-DSA/SLH-DSA negotiation for it was observed in the inspected atlas rows."
+      ]
     },
     {
       "id": "CURL",
       "families_exposed": [],
-      "evidence_refs": ["docs/PHASE-17-DOWNSTREAM-SEAL.md"],
-      "non_claims": ["Named as a downstream consumer family in the downstream seal; no PQC negotiation for it was observed in the inspected atlas rows."]
+      "evidence_refs": [
+        "docs/PHASE-17-DOWNSTREAM-SEAL.md"
+      ],
+      "non_claims": [
+        "Named as a downstream consumer family in the downstream seal; no PQC negotiation for it was observed in the inspected atlas rows."
+      ]
     },
     {
       "id": "NGINX",
-      "families_exposed": ["ML-KEM", "HYBRID-KEM"],
-      "evidence_refs": ["docs/PHASE-17-DOWNSTREAM-SEAL.md", "forensics/downstream/runtime-functional-atlas.json"],
-      "non_claims": ["The atlas records a negotiated X25519MLKEM768 group for an nginx TLS workload; that is HYBRID-KEM exposure, not a standalone ML-KEM key-establishment claim.", "No ML-DSA or SLH-DSA exposure was observed.", "No classical-only AES-GCM/ECDHE/ECDSA/RSA negotiation was recorded per connection in the inspected atlas rows."]
+      "families_exposed": [
+        "ML-KEM",
+        "HYBRID-KEM"
+      ],
+      "evidence_refs": [
+        "docs/PHASE-17-DOWNSTREAM-SEAL.md",
+        "forensics/downstream/runtime-functional-atlas.json"
+      ],
+      "non_claims": [
+        "The atlas records a negotiated X25519MLKEM768 group for an nginx TLS workload; that is HYBRID-KEM exposure, not a standalone ML-KEM key-establishment claim.",
+        "No ML-DSA or SLH-DSA exposure was observed.",
+        "No classical-only AES-GCM/ECDHE/ECDSA/RSA negotiation was recorded per connection in the inspected atlas rows."
+      ]
     },
     {
       "id": "HAPROXY",
-      "families_exposed": ["ML-KEM", "HYBRID-KEM"],
-      "evidence_refs": ["docs/PHASE-17-DOWNSTREAM-SEAL.md", "forensics/downstream/runtime-functional-atlas.json"],
-      "non_claims": ["The atlas records a negotiated X25519MLKEM768 group for a haproxy TLS workload; that is HYBRID-KEM exposure, not a standalone ML-KEM key-establishment claim.", "No ML-DSA or SLH-DSA exposure was observed.", "No classical-only AES-GCM/ECDHE/ECDSA/RSA negotiation was recorded per connection in the inspected atlas rows."]
+      "families_exposed": [
+        "ML-KEM",
+        "HYBRID-KEM"
+      ],
+      "evidence_refs": [
+        "docs/PHASE-17-DOWNSTREAM-SEAL.md",
+        "forensics/downstream/runtime-functional-atlas.json"
+      ],
+      "non_claims": [
+        "The atlas records a negotiated X25519MLKEM768 group for a haproxy TLS workload; that is HYBRID-KEM exposure, not a standalone ML-KEM key-establishment claim.",
+        "No ML-DSA or SLH-DSA exposure was observed.",
+        "No classical-only AES-GCM/ECDHE/ECDSA/RSA negotiation was recorded per connection in the inspected atlas rows."
+      ]
     },
     {
       "id": "REDIS",
-      "families_exposed": ["ML-KEM", "HYBRID-KEM"],
-      "evidence_refs": ["docs/SEAL-CENSUS.md", "forensics/downstream/runtime-functional-atlas.json"],
-      "non_claims": ["The atlas records a negotiated X25519MLKEM768 group for a redis TLS workload; that is HYBRID-KEM exposure, not a standalone ML-KEM key-establishment claim.", "No ML-DSA or SLH-DSA exposure was observed.", "No classical-only AES-GCM/ECDHE/ECDSA/RSA negotiation was recorded per connection in the inspected atlas rows."]
+      "families_exposed": [
+        "ML-KEM",
+        "HYBRID-KEM"
+      ],
+      "evidence_refs": [
+        "docs/SEAL-CENSUS.md",
+        "forensics/downstream/runtime-functional-atlas.json"
+      ],
+      "non_claims": [
+        "The atlas records a negotiated X25519MLKEM768 group for a redis TLS workload; that is HYBRID-KEM exposure, not a standalone ML-KEM key-establishment claim.",
+        "No ML-DSA or SLH-DSA exposure was observed.",
+        "No classical-only AES-GCM/ECDHE/ECDSA/RSA negotiation was recorded per connection in the inspected atlas rows."
+      ]
     }
   ]
 }

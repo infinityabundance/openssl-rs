@@ -66,12 +66,16 @@ Inventory used `git ls-files` + `grep -c` only, matching the Campaign A method.
 - `schema_version`, `generated_utc`, `description`, `edge_semantics` — metadata.
 - `sources[]` — Campaign A source ids (`id`, `campaign_index`, `url`,
   `campaign_status`). `campaign_index` is the 0-based index into
+  `campaign_index` is the 0-based index into
   `docs/CAMPAIGN-A/sources.json` `sources[]`. The classical/hybrid increment also
   declares local standard anchors (`STD-FIPS197`, `STD-SP800-38D`,
   `STD-FIPS186-5`, `STD-RFC7748`, `STD-RFC8017`) with `campaign_status:
   "UNVERIFIED"` and no `campaign_index`; they are `standard_ref` anchors, not
   Campaign A retreivals. `CA-RFC9954` and `CA-RFC10024` are Campaign A indices 11
-  and 12.
+  and 12. `COMMIT-b587a5704` is a local commit anchor, not a Campaign A
+  retrieval: it pins the allocator-routing fix verified with
+  `git log -1 b587a5704` ("runtime: allocator routing is all-or-nothing, once,
+  and never revised").
 - `assumptions[]` — nodes:
   - `id` (stable UPPER_SNAKE),
   - `kind` (one of the enumerated assumption kinds; the classical/hybrid
@@ -95,7 +99,9 @@ Inventory used `git ls-files` + `grep -c` only, matching the Campaign A method.
 ### Enum: `property.status` and `obligation.state`
 
 - property `status`: `ESTABLISHED`, `UNVERIFIED`, `ACTIVE_DEVELOPMENT`,
-  `INVALIDATED`.
+  `INVALIDATED`, and (additively) `OPEN` for an implementation-soundness
+  property whose reduction/audit has not been attempted. `OPEN` does not relax
+  any existing rule; it only widens the enum, and no prior property used it.
 - obligation `state`: `OPEN` (work not started), `ESTABLISHED` (evidence
   recorded), `UNVERIFIED` (existence noted, property not established).
 
@@ -256,7 +262,7 @@ three nodes are **candidate-only with no dependents**:
 - `impact.py --assumption CODE_DECODING` and `--assumption LWE` report
   `AFFECTED_MECHANISMS (0)`, `AFFECTED_OBLIGATIONS (0)`,
   `AFFECTED_CONSUMERS (0)` and enumerate the full unaffected set
-  (29 mechanisms / 13 obligations / 5 consumers / 21 assumptions). Captures:
+  (29 mechanisms / 13 obligations / 5 consumers / 23 assumptions). Captures:
   `impact-CODE_DECODING.log`, `impact-LWE.log`.
 - A weakening of any of them therefore implies **nothing** about the implemented
   schemes today. It is a statement about a candidate that does not exist in
@@ -266,9 +272,44 @@ three nodes are **candidate-only with no dependents**:
   cite the relevant node; only then does the node acquire dependents and an
   impact path.
 
-Updated graph counts: **22 assumptions / 19 edges / 29 mechanisms / 39
-properties / 13 obligations / 5 consumers / 14 sources**; `validate.py` exits
-0 with 0 violations.
+Updated graph counts (including §4.3): **24 assumptions / 19 edges / 29
+mechanisms / 68 properties / 13 obligations / 5 consumers / 15 sources**;
+`validate.py` exits 0 with 0 violations.
+
+---
+
+## 4.3 Implementation assumptions and common-mode binding (added 2026-12-01)
+
+Mathematical diversity bounds a *family-specific* failure; it does not bound a
+failure in the shared runtime that every family uses. Two implementation
+assumptions are added as nodes, and the existing `ENTROPY` node is reused as the
+RNG-entropy component (it is not duplicated):
+
+| id | kind | health_state | meaning |
+|----|------|--------------|---------|
+| `ALLOC_ROUTING` | `IMPLEMENTATION` | `ESTABLISHED` | `CRYPTO_malloc/realloc/free` resolve to one consistent allocator across DSOs, all-or-nothing. Evidence: `src/runtime/dso_shared.rs`, commit `b587a5704` (the monotone `AllocatorRouting` unit), `evidence/safe-compatible/BRIDGE-SOUNDNESS.md`. |
+| `DSO_STATE_OWNERSHIP` | `IMPLEMENTATION` | `ACTIVE_DEVELOPMENT` | No duplicated mutable runtime/provider state across artifacts (single-owner runtime). Evidence: the `LIBSSL-EMBEDDED-COPY` STOP finding, `STATE-CENSUS.md`, and the split-increment task in `docs/CHECKPOINT.json`. |
+| `ENTROPY` (existing) | `ENTROPY` | `UNKNOWN` | The shared OS entropy source; `RNG_ENTROPY_SOURCE` is bound to this node rather than duplicated. |
+
+Every mechanism carries a third property:
+
+```json
+{"name": "IMPLEMENTATION_SOUNDNESS",
+ "assumptions": ["ALLOC_ROUTING", "DSO_STATE_OWNERSHIP", "ENTROPY"],
+ "reduction_ref": "UNVERIFIED",
+ "status": "OPEN"}
+```
+
+`status: OPEN` means the implementation-level reduction/audit has not been
+attempted; `validate.py` accepts `OPEN` additively for this purpose. The binding
+is a *propagation model*, not a defect claim: it says that if a shared runtime
+assumption fails, every mechanism that runs on that runtime is affected. That is
+the common-mode premise; `docs/CAMPAIGN-B/COMMON-MODE.md` records the executable
+demonstration (29/29 versus a strict subset, plus the mutation control).
+
+No edge is added. The property citation is the dependency: `ALLOC_ROUTING` has
+no mathematical edge into any family, because there is no such reduction. Its
+reach is common-mode by construction, not by a family-to-family edge.
 
 ---
 
@@ -284,18 +325,25 @@ properties / 13 obligations / 5 consumers / 14 sources**; `validate.py` exits
 3. **Obligations.** An obligation is affected if any of its `mechanisms[]` has an
    affected property.
 4. **Consumers.** A consumer is affected if its `families_exposed[]` intersects
-   the families of affected mechanisms.
+   the families of affected mechanisms. If an event affects **every** implemented
+   mechanism, every named consumer is affected instead: a shared runtime defect
+   is not family-specific, and a consumer with empty `families_exposed` (no
+   observed PQC negotiation) is not exempt. The complete-coverage result remains
+   derived from the affected mechanism set, so dropping one mechanism reverts to
+   family exposure.
 
 The report prints sorted, stable sections and an explicit `UNAFFECTED_*` list for
 assumptions, mechanisms, obligations and consumers, plus a `SUMMARY:` line and
 `QUERY_STATUS: FOUND`. It is machine-checkable plaintext.
 
 Example (`MODULE_LWE`): closure reaches `MLKEM_INDCCA_REDUCTION` and
-`MLDSA_EUFCMA_REDUCTION`; six properties across ML-KEM and ML-DSA are
-transitively affected; SLH-DSA's twelve mechanisms and two SLH-DSA obligations
-are unaffected; consumers `HAPROXY`, `NGINX`, `REDIS` are affected through
-observed hybrid ML-KEM exposure, while `CURL` and `OPENSSH` are unaffected
-because no PQC negotiation was observed for them.
+`MLDSA_EUFCMA_REDUCTION`; ten properties across ML-KEM, ML-DSA and the four
+hybrids are transitively affected; SLH-DSA's twelve mechanisms and two SLH-DSA
+obligations are unaffected; consumers `HAPROXY`, `NGINX`, `REDIS` are affected
+through observed hybrid ML-KEM exposure, while `CURL` and `OPENSSH` are
+unaffected because no PQC negotiation was observed for them. In contrast,
+`ALLOC_ROUTING` reaches all 29 mechanisms and all five consumers, because every
+mechanism's `IMPLEMENTATION_SOUNDNESS` cites it (common-mode).
 
 ---
 
@@ -312,7 +360,9 @@ because no PQC negotiation was observed for them.
   and distribution properties are not established.
 - **`ENTROPY` and `IMPL_CONSTANT_TIME` are `UNKNOWN`.** No RNG audit and no
   timing/generated-code review were performed. SLH-DSA showed no constant-time
-  helper usage in the grep inventory.
+  helper usage in the grep inventory. `ENTROPY` is now cited by every mechanism's
+  `IMPLEMENTATION_SOUNDNESS` (the common-mode binding), so an entropy event is a
+  conservative full-cohort event rather than a family-local one.
 - **Consumer exposure is partial.** `forensics/downstream/runtime-functional-atlas.json`
   records a negotiated `X25519MLKEM768` group for nginx, haproxy and redis
   workloads. That is hybrid ML-KEM exposure. No ML-DSA or SLH-DSA downstream
@@ -371,6 +421,8 @@ None of those files were edited in this increment.
 python3 docs/CAMPAIGN-B/validate.py docs/CAMPAIGN-B/assumptions.json
 python3 docs/CAMPAIGN-B/validate.py --repo-root . /path/to/copy.json
 python3 docs/CAMPAIGN-B/impact.py --assumption MODULE_LWE
+python3 docs/CAMPAIGN-B/impact.py --assumption ALLOC_ROUTING
+python3 docs/CAMPAIGN-B/impact.py --assumption ALLOC_ROUTING --drop-common-mode MLKEM_512
 python3 docs/CAMPAIGN-B/impact.py --assumption EC_DLOG
 python3 docs/CAMPAIGN-B/impact.py --all
 ```
@@ -381,6 +433,7 @@ overrides it. Validating a copy of the graph elsewhere therefore no longer
 spuriously flags repo-relative references.
 
 Captured artefacts: `validate.log`, `impact-MODULE_LWE.log`,
+`impact-ALLOC_ROUTING.log`, `impact-common-mode-control.log`,
 `impact-EC_DLOG.log`, `impact-all.log`, `impact-CODE_DECODING.log` and
 `impact-LWE.log` (the two candidate-only nodes), and `validate-negative.log`
 (negative control with an injected dangling ref and a numeric `security_level`;

@@ -1,8 +1,17 @@
 [cbom-export] graph: /home/user/openssl-rs/docs/CAMPAIGN-B/assumptions.json
-[cbom-export] graph sha256: 5d31c56a1cbf740a5b65610375fa49d3f5e898701e786d44d5616fd44a369a21
+[cbom-export] graph sha256: 6b997dab12835e32acd0b2f8dda0c3bdecd78d9e7cfc9365d5b0635f9aef2328
 [cbom-export] mechanisms: 29
 [cbom-export] components: 29
-[cbom-export] serialNumber: urn:uuid:5d31c56a-1cbf-540a-9b65-610375fa49d3
+[cbom-export] serialNumber: urn:uuid:6b997dab-1283-5e32-acd0-b2f8dda0c3bd
 [cbom-export] validator: PASS
 [cbom-export] output: /home/user/openssl-rs/docs/CAMPAIGN-B/cbom.cdx.json
 [cbom-export] ok
+[cbom-export] graph: /home/user/openssl-rs/docs/CAMPAIGN-B/assumptions.json
+[cbom-export] graph sha256: 6b997dab12835e32acd0b2f8dda0c3bdecd78d9e7cfc9365d5b0635f9aef2328
+[cbom-export] mechanisms: 29
+[cbom-export] components: 29
+[cbom-export] serialNumber: urn:uuid:6b997dab-1283-5e32-acd0-b2f8dda0c3bd
+[cbom-export] validator: PASS
+[cbom-export] output: /tmp/cbom-second.json
+[cbom-export] ok
+cmp_exit=0

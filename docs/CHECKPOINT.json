@@ -32,6 +32,19 @@
     "unit_3_promotion_adjudication": "NOT_STARTED \u2014 blocked by context limit, not by any technical reason"
   },
   "parallel_campaigns": {
+    "campaign_b_common_mode": {
+      "documents": [
+        "docs/CAMPAIGN-B/COMMON-MODE.md",
+        "docs/CAMPAIGN-B/assumptions.json",
+        "docs/CAMPAIGN-B/impact-ALLOC_ROUTING.log",
+        "docs/CAMPAIGN-B/impact-MODULE_LWE.log",
+        "docs/CAMPAIGN-B/impact-common-mode-control.log",
+        "docs/CAMPAIGN-E/rehearsal.log"
+      ],
+      "written": "2026-12-01",
+      "source_commit_note": "docs/JSON-only model; src/ unmodified; no build, no commit",
+      "state": "build-free common-mode implementation-assumption model. ALLOC_ROUTING (IMPLEMENTATION, ESTABLISHED, commit b587a5704 + src/runtime/dso_shared.rs + BRIDGE-SOUNDNESS) and DSO_STATE_OWNERSHIP (IMPLEMENTATION, ACTIVE_DEVELOPMENT, LIBSSL-EMBEDDED-COPY STOP + split-increment) were added; RNG_ENTROPY_SOURCE is bound to the existing ENTROPY node, not duplicated; an IMPLEMENTATION_SOUNDNESS property (assumptions ALLOC_ROUTING/DSO_STATE_OWNERSHIP/ENTROPY, reduction_ref UNVERIFIED, status OPEN) was added to all 29 mechanisms. impact.py: ALLOC_ROUTING affects 29/29 mechanisms, 13/13 obligations and 5/5 consumers; MODULE_LWE affects 10/29, 8/13 and 3/5. Mutation control --drop-common-mode MLKEM_512 drops exactly one mechanism (28/29) and reverts consumer completeness, so propagation is dependency-driven, not blanket. SYN-2026-013/014 each reach all 29 mechanisms; canary SYN-2026-009 remains AFFECTED 0. CBOM re-export is reproducible. Models propagation only, not a live defect; the routing fix has its own evidence; no build was run."
+    },
     "campaign_b_slhdsa_reference_model": {
       "documents": [
         "forensics/reference/slhdsa_ref.py",
@@ -315,6 +328,7 @@
     }
   },
   "completed_claims": [
+    "campaign-b-common-mode: implementation assumptions ALLOC_ROUTING and DSO_STATE_OWNERSHIP added (RNG_ENTROPY_SOURCE bound to the existing ENTROPY node), and an IMPLEMENTATION_SOUNDNESS property bound to all 29 mechanisms. ALLOC_ROUTING reaches 29/29 mechanisms, 13/13 obligations and 5/5 consumers, versus MODULE_LWE at 10/29, 8/13 and 3/5. The --drop-common-mode MLKEM_512 control drops exactly one mechanism (28/29) and reverts consumer completeness, proving dependency-driven rather than blanket propagation; SYN-2026-013/014 are all-mechanism common-mode rehearsals and the canary remains AFFECTED 0; the CBOM re-export is reproducible. Models propagation only: no live defect is asserted, no build ran, and src/ is unmodified. Evidence: docs/CAMPAIGN-B/COMMON-MODE.md, impact-ALLOC_ROUTING.log, impact-common-mode-control.log, docs/CAMPAIGN-E/rehearsal.log.",
     "FRC-5 inventory re-derived and candidate-bound to libcrypto 2ec587d7: 99 sites, 0 DISCHARGED, 36 EXCLUDED, 63 BLOCKED; object 26 = 13 direct + 2 register-reaching-def + 11 rip-relative-memory-slot. Object sites bound to the frozen DSO; source sites bound to frozen commit d6b0c395. Evidence: evidence/frc5/CALL-SITES-2ec587d7.json, evidence/frc5/CANDIDATE-2ec587d7-INVENTORY.md.",
     "OpenSSH-reachable FRC-5 mechanism groups adjudicated at 2ec587d7: P256-MONT-REDUCE (13), P256-WIDE-MUL (2), GENERIC-MONT-MUL (5), GENERIC-MONT-LADDER (4), GENERIC-MODEXP-STAGED (2) are BLOCKED_TECHNICAL on FRC-1/FRC-2/FRC-4 PARTIAL and FRC-6 ABSENT; BN-CTX (0) and ECDSA-SIG-ASN1 (0) are EXCLUDED as empty sets. Discharged remains 0 of 99. Evidence: evidence/frc5/candidate-2ec587d7.json.",
     "Delta vs the superseded 642d3e74 inventory: 0 sites added, 0 removed, 0 reclassified; two symbol names changed only in their .llvm. module-hash suffix (codegen identity, not a vanished site).",

@@ -38,15 +38,19 @@ Each component carries:
 - `cryptoProperties.algorithmProperties.parameterSetIdentifier` — the graph's
   `parameter_set` verbatim;
 - `properties[]` — metadata (`family`, `parameter_set`, `standard_ref`), each
-  property's `status` and `reduction_ref`, and one entry per mathematical
-  assumption it depends on:
+  property's `status` and `reduction_ref`, and one entry per assumption
+  (mathematical or implementation) it depends on:
 
   ```
   { "name": "assumption:<ID>", "value": "<health_state>" }
   ```
 
   where `<health_state>` is read verbatim from `assumptions.json`
-  (`ESTABLISHED`, `ASYMPTOTIC_WEAKENING`, `UNKNOWN`, …).
+  (`ESTABLISHED`, `ASYMPTOTIC_WEAKENING`, `UNKNOWN`, …). Every mechanism also
+  carries an `IMPLEMENTATION_SOUNDNESS` property citing `ALLOC_ROUTING`,
+  `DSO_STATE_OWNERSHIP` and `ENTROPY`, so every component carries those three
+  assumption properties. That is the common-mode binding of `COMMON-MODE.md`, a
+  property of each component, not a mechanism-to-mechanism edge.
 
 ## 2. How the graph maps to cryptographic-asset components
 
@@ -95,12 +99,12 @@ The output is byte-identical across runs:
 - **Stable serialisation.** Components are emitted in graph order and the JSON is
   written with `sort_keys=True`, `indent=2`, and a trailing newline.
 
-Measured on the committed graph:
+Measured on the current graph:
 
 ```
-sha256(assumptions.json) = 5d31c56a1cbf740a5b65610375fa49d3f5e898701e786d44d5616fd44a369a21
-serialNumber             = urn:uuid:5d31c56a-1cbf-540a-9b65-610375fa49d3
-sha256(cbom.cdx.json)    = 1449e6027bd61c91507c6a7273a8943aa99ee7e55b2c13455ffa5bef939c1a0d
+sha256(assumptions.json) = 6b997dab12835e32acd0b2f8dda0c3bdecd78d9e7cfc9365d5b0635f9aef2328
+serialNumber             = urn:uuid:6b997dab-1283-5e32-acd0-b2f8dda0c3bd
+sha256(cbom.cdx.json)    = 112d26c66e06937be77bbf7fbb5dcce7214d9eae04819ca49b6a37fec75979c8
 ```
 
 A second export produced the identical file (`cmp` silent, equal SHA-256); the

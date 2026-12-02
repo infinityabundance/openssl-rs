@@ -55,7 +55,11 @@ ASSUMPTION_KINDS = {
     "ENTROPY", "SECURITY_REDUCTION", "IMPLEMENTATION",
 }
 
-PROPERTY_STATUS = {"ESTABLISHED", "UNVERIFIED", "ACTIVE_DEVELOPMENT", "INVALIDATED"}
+# `OPEN` is accepted additively for implementation-soundness properties whose
+# reduction/audit has not been attempted. It is distinct from UNVERIFIED (a
+# property whose evidence is absent but scoped) and does not relax any existing
+# rule: it only widens the enum, and no prior property used it.
+PROPERTY_STATUS = {"ESTABLISHED", "UNVERIFIED", "ACTIVE_DEVELOPMENT", "INVALIDATED", "OPEN"}
 OBLIGATION_STATES = {"OPEN", "ESTABLISHED", "UNVERIFIED"}
 FORBIDDEN_NUMERIC_KEYS = {
     "probability", "bits", "confidence", "security_level", "bit_security",
