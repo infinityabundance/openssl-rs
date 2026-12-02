@@ -18,15 +18,17 @@ Stages
  7. reference-mlkem                 -- unittest forensics.reference.test_mlkem_ref.
  8. reference-mldsa                 -- unittest forensics.reference.test_mldsa_ref.
  9. reference-slhdsa                -- unittest forensics.reference.test_slhdsa_ref.
-10. build-window-precondition       -- live /proc/meminfo vs the AGENTS.md 24.4 floor;
+10. reference-primitive-constants   -- unittest forensics.reference.test_primitive_constants.
+11. reference-ec-constants          -- unittest forensics.reference.test_ec_constants.
+12. build-window-precondition       -- live /proc/meminfo vs the AGENTS.md 24.4 floor;
                                        BLOCKED (never PASS) when no heavy command is
                                        admissible (available-8g >= 2g AND swap free > 0).
-11. pending-build-tasks             -- enumerates the build-gated backlog from
+13. pending-build-tasks             -- enumerates the build-gated backlog from
                                        docs/CHECKPOINT.json + docs/CAMPAIGN-C/DESIGN-TASKS.json.
-12. candidate-build-identity        -- NOT_RUN (no admissible build under AGENTS.md 24.4).
-13. standard-test-vectors           -- NOT_RUN (requires a built candidate).
-14. downstream-execution            -- NOT_RUN (requires a built candidate + runtime).
-15. final-adjudication              -- summary; counts PASS / FAIL / NOT_RUN / BLOCKED
+14. candidate-build-identity        -- NOT_RUN (no admissible build under AGENTS.md 24.4).
+15. standard-test-vectors           -- NOT_RUN (requires a built candidate).
+16. downstream-execution            -- NOT_RUN (requires a built candidate + runtime).
+17. final-adjudication              -- summary; counts PASS / FAIL / NOT_RUN / BLOCKED
                                        separately; exit 0 only if no RUN stage failed.
 
 A fourth stage status, BLOCKED, is used by build-window-precondition when the
@@ -35,8 +37,9 @@ PASS, FAIL and NOT_RUN**: a BLOCKED stage is never counted as passed, never make
 the exit code nonzero, and is displayed separately in the final-adjudication
 summary. A build that cannot establish its memory cap does not run (§6.1, §24.4).
 
-The three reference stages invoke the independent, stdlib-only FIPS 203/204/205
-reference-model suites as subprocesses (via sys.executable, cwd = repo root) and
+The five reference stages invoke the independent, stdlib-only reference-model
+suites (FIPS 203/204/205, the hash/cipher primitive constants and the EC/X25519
+domain parameters) as subprocesses (via sys.executable, cwd = repo root) and
 report PASS iff they exit 0. They are not reimplemented here. They establish
 spec-model and constant/geometry identity (mutation-sensitive) for the model
 itself; they do NOT validate Rust behaviour, constant-time operation, or a
@@ -95,6 +98,8 @@ REFERENCE_TESTS = {
     "reference-mlkem": "forensics.reference.test_mlkem_ref",
     "reference-mldsa": "forensics.reference.test_mldsa_ref",
     "reference-slhdsa": "forensics.reference.test_slhdsa_ref",
+    "reference-primitive-constants": "forensics.reference.test_primitive_constants",
+    "reference-ec-constants": "forensics.reference.test_ec_constants",
 }
 
 BUILD_REASON = ("AGENTS.md 24.4 memory floor: available cannot meet "
@@ -384,6 +389,8 @@ STAGES = [
     ("reference-mlkem", "reference-mlkem"),
     ("reference-mldsa", "reference-mldsa"),
     ("reference-slhdsa", "reference-slhdsa"),
+    ("reference-primitive-constants", "reference-primitive-constants"),
+    ("reference-ec-constants", "reference-ec-constants"),
     ("build-window-precondition", "build-window-precondition"),
     ("pending-build-tasks", "pending-build-tasks"),
     ("candidate-build-identity", "candidate-build-identity"),

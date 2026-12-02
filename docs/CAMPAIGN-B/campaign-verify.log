@@ -34,12 +34,12 @@
     {
       "id": "reference-mlkem",
       "status": "PASS",
-      "reason": "forensics.reference.test_mlkem_ref exit 0: Ran 13 tests in 0.772s OK"
+      "reason": "forensics.reference.test_mlkem_ref exit 0: Ran 13 tests in 0.774s OK"
     },
     {
       "id": "reference-mldsa",
       "status": "PASS",
-      "reason": "forensics.reference.test_mldsa_ref exit 0: Ran 11 tests in 2.294s OK"
+      "reason": "forensics.reference.test_mldsa_ref exit 0: Ran 11 tests in 2.293s OK"
     },
     {
       "id": "reference-slhdsa",
@@ -47,9 +47,19 @@
       "reason": "forensics.reference.test_slhdsa_ref exit 0: Ran 12 tests in 0.002s OK"
     },
     {
+      "id": "reference-primitive-constants",
+      "status": "PASS",
+      "reason": "forensics.reference.test_primitive_constants exit 0: Ran 11 tests in 0.012s OK"
+    },
+    {
+      "id": "reference-ec-constants",
+      "status": "PASS",
+      "reason": "forensics.reference.test_ec_constants exit 0: Ran 11 tests in 0.153s OK"
+    },
+    {
       "id": "build-window-precondition",
       "status": "BLOCKED",
-      "reason": "AGENTS.md 24.4: available=5.17 GiB, cap=min(4,5.17-8)=-2.83 GiB, floor(available-8>=2 GiB)=NOT met (-2.83 GiB), swap free=1776 kB (0.00 GiB), swap_free>0=True; no heavy command admissible (BLOCKED, not PASS)"
+      "reason": "AGENTS.md 24.4: available=3.92 GiB, cap=min(4,3.92-8)=-4.08 GiB, floor(available-8>=2 GiB)=NOT met (-4.08 GiB), swap free=1392 kB (0.00 GiB), swap_free>0=True; no heavy command admissible (BLOCKED, not PASS)"
     },
     {
       "id": "pending-build-tasks",
@@ -74,7 +84,7 @@
     {
       "id": "final-adjudication",
       "status": "PASS",
-      "reason": "10 PASS, 0 FAIL, 3 NOT_RUN (candidate-build-identity, standard-test-vectors, downstream-execution), 1 BLOCKED (build-window-precondition)"
+      "reason": "12 PASS, 0 FAIL, 3 NOT_RUN (candidate-build-identity, standard-test-vectors, downstream-execution), 1 BLOCKED (build-window-precondition)"
     }
   ]
 }

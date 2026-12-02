@@ -37,12 +37,14 @@ invoking cwd.
 | 7 | `reference-mlkem` | RUN | runs `python3 -m unittest forensics.reference.test_mlkem_ref`; independent FIPS 203 ML-KEM core-arithmetic spec model + zeta/NTT/Compress constant identity (mutation-sensitive) |
 | 8 | `reference-mldsa` | RUN | runs `python3 -m unittest forensics.reference.test_mldsa_ref`; independent FIPS 204 ML-DSA core-arithmetic spec model + Montgomery zeta constant identity (mutation-sensitive) |
 | 9 | `reference-slhdsa` | RUN | runs `python3 -m unittest forensics.reference.test_slhdsa_ref`; independent FIPS 205 SLH-DSA ADRS layout + parameter geometry identity (mutation-sensitive) |
-| 10 | `build-window-precondition` | RUN (`BLOCKED` when floor unmet) | reads live `/proc/meminfo`; computes `available_gib = MemAvailable/1048576`, `cap_gib = min(4, available_gib - 8)`, and admits a build only when `(available_gib - 8) >= 2` (the §24.4 floor) **and** `SwapFree > 0`; prints the real numbers and `PASS` only when admissible, else `BLOCKED` (never `PASS`) |
-| 11 | `pending-build-tasks` | RUN | enumerates the build-gated backlog: the 3 Campaign-B `build_window_obligation` obligations + the 21 Campaign-C design tasks in `docs/CAMPAIGN-C/DESIGN-TASKS.json`, each as `id`: one-line `blocked_by=…`; `PASS` iff the enumeration succeeded (count in the reason) |
-| 12 | `candidate-build-identity` | NOT_RUN | §24.4 memory floor: `available` cannot meet `cap + 12 GiB`; no build admissible |
-| 13 | `standard-test-vectors` | NOT_RUN | requires a built candidate for Wycheproof/ACVP replay |
-| 14 | `downstream-execution` | NOT_RUN | requires a built candidate + runtime (openssh/curl) |
-| 15 | `final-adjudication` | summary | counts PASS / FAIL / NOT_RUN / BLOCKED **separately**; `PASS` only if no RUN stage failed |
+| 10 | `reference-primitive-constants` | RUN | runs `python3 -m unittest forensics.reference.test_primitive_constants`; independent derivation of the SHA-2/SHA-3/AES primitive constants + table identity (mutation-sensitive) |
+| 11 | `reference-ec-constants` | RUN | runs `python3 -m unittest forensics.reference.test_ec_constants`; independent P-256/P-384 domain-parameter and X25519 constant/geometry identity plus the RFC 7748 X25519 functional vectors (mutation-sensitive) |
+| 12 | `build-window-precondition` | RUN (`BLOCKED` when floor unmet) | reads live `/proc/meminfo`; computes `available_gib = MemAvailable/1048576`, `cap_gib = min(4, available_gib - 8)`, and admits a build only when `(available_gib - 8) >= 2` (the §24.4 floor) **and** `SwapFree > 0`; prints the real numbers and `PASS` only when admissible, else `BLOCKED` (never `PASS`) |
+| 13 | `pending-build-tasks` | RUN | enumerates the build-gated backlog: the 3 Campaign-B `build_window_obligation` obligations + the 21 Campaign-C design tasks in `docs/CAMPAIGN-C/DESIGN-TASKS.json`, each as `id`: one-line `blocked_by=…`; `PASS` iff the enumeration succeeded (count in the reason) |
+| 14 | `candidate-build-identity` | NOT_RUN | §24.4 memory floor: `available` cannot meet `cap + 12 GiB`; no build admissible |
+| 15 | `standard-test-vectors` | NOT_RUN | requires a built candidate for Wycheproof/ACVP replay |
+| 16 | `downstream-execution` | NOT_RUN | requires a built candidate + runtime (openssh/curl) |
+| 17 | `final-adjudication` | summary | counts PASS / FAIL / NOT_RUN / BLOCKED **separately**; `PASS` only if no RUN stage failed |
 
 Rules enforced by the tool:
 
@@ -72,7 +74,7 @@ admissible    = floor_met AND swap_ok
 `admissible=True` → `PASS`; `admissible=False` → `BLOCKED`. The reason prints the
 live `available` GiB, the derived `cap` GiB, the `available-8` headroom, and the
 `SwapFree` (both kB and GiB) so the verdict is auditable from the log alone. This
-is the same floor that makes stages 12–14 `NOT_RUN`: a build that cannot establish
+is the same floor that makes stages 14–16 `NOT_RUN`: a build that cannot establish
 its memory cap does not run (AGENTS.md §6.1, §24.4). `BLOCKED` is not a build
 result and must not be cited as one.
 
@@ -85,9 +87,9 @@ lists each pending `id`, a one-line description, and its `blocked_by`, and repor
 `PASS` with the total count in the reason. It observes the queue; it executes
 nothing and closes no obligation.
 
-### 2.3 Reference-model stages (7–9)
+### 2.3 Reference-model stages (7–11)
 
-These stages invoke the three independent, stdlib-only reference suites as
+These stages invoke the five independent, stdlib-only reference suites as
 subprocesses (each PASS iff the suite exits 0). Each suite is **mutation-sensitive**:
 it derives the expected constants/geometry from first principles and asserts the
 committed Rust value/table equals the independent generation, with an in-memory
@@ -105,6 +107,17 @@ mutation control that must fire when the value is corrupted.
   semantics (domain isolation), plus the `len1`/`len2`/FORS/hypertree geometry
   across all 12 parameter sets and the declared `pk_len`/`sig_len`. Establishes
   **spec-model + geometry identity**.
+- `reference-primitive-constants` — SHA-2/SHA-3/AES: `H0`/round constants from
+  exact integer roots, the Keccak RC LFSR and rho offsets, and the AES S-box from
+  the GF(2^8) inverse plus affine transform, compared elementwise with the Rust
+  tables. Establishes **spec-model + primitive-constant identity**.
+- `reference-ec-constants` — P-256/P-384 domain parameters (FIPS 186-4 / SEC 2)
+  and X25519 (RFC 7748): the crate's byte arrays and little-endian limbs equal
+  the standards values, each generator satisfies `y^2 = x^3 + a*x + b` and has
+  order `n`, and the independent RFC 7748 ladder reproduces the §5.2 and §6.1
+  vectors and the scalar-1 identity / commutativity properties. Establishes
+  **spec-model + EC/X25519 constant and functional identity**; it does not touch
+  the Rust ladder or point arithmetic.
 
 **Non-claim.** These stages establish properties of the reference *model* and its
 identity with committed constants/geometry. They do **not** validate Rust
@@ -125,10 +138,12 @@ Each stage is `{id, status, reason}` where `status ∈ {PASS, FAIL, NOT_RUN, BLO
     {"id": "reference-mlkem", "status": "PASS", "reason": "forensics.reference.test_mlkem_ref exit 0: Ran 13 tests ... OK"},
     {"id": "reference-mldsa", "status": "PASS", "reason": "forensics.reference.test_mldsa_ref exit 0: Ran 11 tests ... OK"},
     {"id": "reference-slhdsa", "status": "PASS", "reason": "forensics.reference.test_slhdsa_ref exit 0: Ran 12 tests ... OK"},
-    {"id": "build-window-precondition", "status": "BLOCKED", "reason": "AGENTS.md 24.4: available=5.18 GiB, cap=min(4,5.18-8)=-2.82 GiB, floor(...)=NOT met, swap free=1776 kB (0.00 GiB), swap_free>0=True; no heavy command admissible (BLOCKED, not PASS)"},
+    {"id": "reference-primitive-constants", "status": "PASS", "reason": "forensics.reference.test_primitive_constants exit 0: Ran 11 tests ... OK"},
+    {"id": "reference-ec-constants", "status": "PASS", "reason": "forensics.reference.test_ec_constants exit 0: Ran 11 tests ... OK"},
+    {"id": "build-window-precondition", "status": "BLOCKED", "reason": "AGENTS.md 24.4: available=3.92 GiB, cap=min(4,3.92-8)=-4.08 GiB, floor(...)=NOT met, swap free=1392 kB (0.00 GiB), swap_free>0=True; no heavy command admissible (BLOCKED, not PASS)"},
     {"id": "pending-build-tasks", "status": "PASS", "reason": "24 pending build tasks (3 Campaign-B build-window obligations + 21 Campaign-C design tasks); ..."},
     {"id": "candidate-build-identity", "status": "NOT_RUN", "reason": "AGENTS.md 24.4 memory floor: ..."},
-    {"id": "final-adjudication", "status": "PASS", "reason": "10 PASS, 0 FAIL, 3 NOT_RUN (...), 1 BLOCKED (build-window-precondition)"}
+    {"id": "final-adjudication", "status": "PASS", "reason": "12 PASS, 0 FAIL, 3 NOT_RUN (...), 1 BLOCKED (build-window-precondition)"}
   ]
 }
 ```
@@ -137,13 +152,13 @@ Each stage is `{id, status, reason}` where `status ∈ {PASS, FAIL, NOT_RUN, BLO
 
 | capture | command | exit | result |
 |---|---|---|---|
-| `docs/CAMPAIGN-B/campaign-verify.log` | `--json` | 0 | `result: PASS`; 10 RUN PASS, 3 NOT_RUN, 1 BLOCKED |
-| `docs/CAMPAIGN-B/campaign-verify-human.log` | (default) | 0 | `RESULT: PASS (10 run passed, 0 run failed, 3 not-run, 1 blocked)` |
+| `docs/CAMPAIGN-B/campaign-verify.log` | `--json` | 0 | `result: PASS`; 12 RUN PASS, 3 NOT_RUN, 1 BLOCKED |
+| `docs/CAMPAIGN-B/campaign-verify-human.log` | (default) | 0 | `RESULT: PASS (12 run passed, 0 run failed, 3 not-run, 1 blocked)` |
 | `docs/CAMPAIGN-B/campaign-verify-negative.log` | `--inject-failure` | 1 | `RESULT: FAIL`; `assumption-dependency-validation` FAIL; 1 BLOCKED still displayed; final-adjudication FAIL |
 
 At the time of writing the precondition stage reported `BLOCKED` with the live
-`/proc/meminfo` values `available = 5.18 GiB`, `cap = min(4, 5.18 - 8) = -2.82 GiB`
-(floor not met), `SwapFree = 1776 kB` — so no build window is admissible. The
+`/proc/meminfo` values `available = 3.94 GiB`, `cap = min(4, 3.94 - 8) = -4.06 GiB`
+(floor not met), `SwapFree = 2000 kB` — so no build window is admissible. The
 pending-build-tasks stage enumerated 24 tasks (3 Campaign-B obligations + 21
 Campaign-C design tasks); the first three ids in the log are
 `MLKEM_IMPLICIT_REJECTION_CT`, `MLDSA_REJECTION_SAMPLING`, `SLHDSA_ADDRESS_DOMAIN`.
@@ -162,19 +177,20 @@ forced to fail, `result` is `FAIL` and the failing stage is named.
 - **Does:** a single command reproduces the deterministic, code-free evidence and
   states honestly which stages did not run and why, and whether a build window is
   currently admissible (stage 10, `PASS`/`BLOCKED`) and what build-gated work is
-  queued (stage 11). The three reference stages additionally confirm that the
-  independent FIPS 203/204/205 models agree with the committed constants and
-  geometry (mutation-sensitive), establishing spec-model identity for the model.
+  queued (stage 13). The reference stages additionally confirm that the
+  independent FIPS 203/204/205, primitive-constant and EC/X25519 models agree
+  with the committed constants and geometry (mutation-sensitive), establishing
+  spec-model identity for the model.
 - **Does not:** establish any build, Rust-behaviour, test-vector, timing, downstream
   or cryptographic result. The reference stages do not validate the Rust
   implementation, constant-time behaviour, or a Rust↔model differential. Stages
-  12–14 remain `NOT_RUN` until a measured build window exists (§6.1, §24.4);
+  14–16 remain `NOT_RUN` until a measured build window exists (§6.1, §24.4);
   `build-window-precondition` records *why* they are `NOT_RUN`, and `BLOCKED` there
   is a precondition result, not a build result. A green human run is *not* a safety
   or compatibility certificate (§7, §8).
 - The stages split into compatibility/structural checks over campaign artefacts
-  (1–6), model-identity checks over the reference suites (7–9), and build-window
-  observation (10: the live §24.4 `PASS`/`BLOCKED` verdict; 11: the enumerated
-  backlog). At the recorded run, 10 stages PASS (1–9 plus 11) and stage 10 is
+  (1–6), model-identity checks over the reference suites (7–11), and build-window
+  observation (12: the live §24.4 `PASS`/`BLOCKED` verdict; 13: the enumerated
+  backlog). At the recorded run, 12 stages PASS (1–11 plus 13) and stage 12 is
   `BLOCKED`. All are distinct from the safety and cryptography axes and do not
   substitute for them.
