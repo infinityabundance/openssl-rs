@@ -70,3 +70,27 @@ Observed at HEAD: `campaign-verify.py` exit 0 (9 RUN / 3 `NOT_RUN`; the
 reference-mlkem/mldsa/slhdsa stages run the independent FIPS 203/204/205 suites),
 `docs_consistency.py` exit 0, `validate.py` exit 0 with 0 violations, and
 `rehearse.py --all` byte-identical to the committed `rehearsal.log`.
+
+---
+
+## Campaign C — hybrid TLS design package (2026-12-01)
+
+Design-only, build-gated. Two designs and one executable task list:
+
+- `docs/CAMPAIGN-C/HYBRID-TLS-DESIGN.md` — how the handshake would consume
+  `X25519MLKEM768` / `SecP256r1MLKEM768` / `SecP384r1MLKEM1024`: current
+  `file:line` change sites, provider calls, provider-internal concatenation
+  order, transcript binding, key-schedule entry, failure paths, and a 13-row
+  acceptance matrix that requires a negotiated-group **and** execution witness
+  (HTTP 200 is not proof). Ordering/encoding `UNVERIFIED` (RFC 10024/9954 text
+  not read).
+- `docs/CAMPAIGN-C/POLICY-DESIGN.md` — provider-level policy separating
+  algorithm availability from admission, with eight migration operation classes
+  and fail-safe rules (no silent fallback, versioned/auditable/rollback-resistant
+  policy, decision separated from primitive execution, no network in core);
+  OpenSSL-compatible default unless an opt-in profile is selected.
+- `docs/CAMPAIGN-C/DESIGN-TASKS.json` — 21 build-window tasks, each with
+  `path:line` anchors, an `acceptance_test`, and `blocked_by: "build-window"`.
+
+No implementation, no build, no interoperability, no security proof. All work is
+`NOT_RUN`; every task is build-gated.
