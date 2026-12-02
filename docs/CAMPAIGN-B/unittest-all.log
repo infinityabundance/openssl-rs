@@ -26,6 +26,6 @@ test_unbound_is_not_a_failure (forensics.tools.tests.test_source_bind.SourceBind
 Removing source_refs lists the mechanism UNBOUND, exit stays 0. ... ok
 
 ----------------------------------------------------------------------
-Ran 15 tests in 0.569s
+Ran 15 tests in 0.536s
 
 OK

@@ -15,10 +15,20 @@ Stages
  5. incident-rehearsal              -- docs/CAMPAIGN-E/rehearse.py --all; canary must be
                                        AFFECTED: 0 with EVIDENCE_CROSSCHECK: MATCH.
  6. docs-consistency                -- forensics/tools/docs_consistency.py.
- 7. candidate-build-identity        -- NOT_RUN (no admissible build under AGENTS.md 24.4).
- 8. standard-test-vectors           -- NOT_RUN (requires a built candidate).
- 9. downstream-execution            -- NOT_RUN (requires a built candidate + runtime).
-10. final-adjudication              -- summary; exit 0 only if every RUN stage passed.
+ 7. reference-mlkem                 -- unittest forensics.reference.test_mlkem_ref.
+ 8. reference-mldsa                 -- unittest forensics.reference.test_mldsa_ref.
+ 9. reference-slhdsa                -- unittest forensics.reference.test_slhdsa_ref.
+10. candidate-build-identity        -- NOT_RUN (no admissible build under AGENTS.md 24.4).
+11. standard-test-vectors           -- NOT_RUN (requires a built candidate).
+12. downstream-execution            -- NOT_RUN (requires a built candidate + runtime).
+13. final-adjudication              -- summary; exit 0 only if every RUN stage passed.
+
+The three reference stages invoke the independent, stdlib-only FIPS 203/204/205
+reference-model suites as subprocesses (via sys.executable, cwd = repo root) and
+report PASS iff they exit 0. They are not reimplemented here. They establish
+spec-model and constant/geometry identity (mutation-sensitive) for the model
+itself; they do NOT validate Rust behaviour, constant-time operation, or a
+Rust<->model differential (that remains build-gated).
 
 A NOT_RUN stage does not make the exit nonzero. Only a FAIL among the stages that
 actually ran does. `--inject-failure` forces stage 2 to FAIL, which is the
@@ -61,6 +71,13 @@ INCIDENTS = "docs/CAMPAIGN-E/incidents.json"
 SOURCE_BIND = "forensics/tools/graph_source_bind.py"
 CBOM_CHECK = "forensics/tools/cbom_check.py"
 DOCS_CONSISTENCY = "forensics/tools/docs_consistency.py"
+
+# Independent reference-model unittest modules (spec-model identity only).
+REFERENCE_TESTS = {
+    "reference-mlkem": "forensics.reference.test_mlkem_ref",
+    "reference-mldsa": "forensics.reference.test_mldsa_ref",
+    "reference-slhdsa": "forensics.reference.test_slhdsa_ref",
+}
 
 BUILD_REASON = ("AGENTS.md 24.4 memory floor: available cannot meet "
                 "cap + 12 GiB headroom, so no build is admissible and no "
@@ -191,6 +208,17 @@ def stage_docs_consistency() -> tuple[str, str]:
     return status, f"docs_consistency exit {result.returncode}: {_tail(result, 6)}"
 
 
+def stage_reference_test(module: str) -> tuple[str, str]:
+    result = _run(["-m", "unittest", module])
+    status = PASS if result.returncode == 0 else FAIL
+    summary = " ".join(
+        line.strip()
+        for line in (result.stdout + result.stderr).splitlines()
+        if line.strip().startswith(("Ran ", "OK", "FAILED"))
+    )
+    return status, f"{module} exit {result.returncode}: {summary or _tail(result, 3)}"
+
+
 def not_run_build(stage: str) -> tuple[str, str]:
     if stage == "candidate-build-identity":
         return NOT_RUN, BUILD_REASON
@@ -209,6 +237,9 @@ STAGES = [
     ("cbom-export-check", "cbom-export-check"),
     ("incident-rehearsal", "incident-rehearsal"),
     ("docs-consistency", "docs-consistency"),
+    ("reference-mlkem", "reference-mlkem"),
+    ("reference-mldsa", "reference-mldsa"),
+    ("reference-slhdsa", "reference-slhdsa"),
     ("candidate-build-identity", "candidate-build-identity"),
     ("standard-test-vectors", "standard-test-vectors"),
     ("downstream-execution", "downstream-execution"),
@@ -229,6 +260,8 @@ def run_stage(stage: str, inject_failure: bool) -> tuple[str, str]:
         return stage_rehearsal()
     if stage == "docs-consistency":
         return stage_docs_consistency()
+    if stage in REFERENCE_TESTS:
+        return stage_reference_test(REFERENCE_TESTS[stage])
     return not_run_build(stage)
 
 
