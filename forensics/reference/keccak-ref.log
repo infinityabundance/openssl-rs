@@ -1,0 +1,27 @@
+test_mutation_control (forensics.reference.test_keccak_ref.KeccakReferenceTest.test_mutation_control)
+Flipping one derived round constant must break the KATs, then restore. ... ok
+test_nist_style_extra_vector_best_effort (forensics.reference.test_keccak_ref.KeccakReferenceTest.test_nist_style_extra_vector_best_effort)
+Best-effort extra KAT; UNVERIFIED (skipped) when not retrievable. ... ok
+test_rate_and_domain_separation (forensics.reference.test_keccak_ref.KeccakReferenceTest.test_rate_and_domain_separation) ... ok
+test_rho_offsets_match_fips202 (forensics.reference.test_keccak_ref.KeccakReferenceTest.test_rho_offsets_match_fips202) ... ok
+test_round_constants_are_lfsr_derived (forensics.reference.test_keccak_ref.KeccakReferenceTest.test_round_constants_are_lfsr_derived)
+The 24 RC values must equal an independent LFSR re-derivation. ... ok
+test_rust_domain_separation_bytes (forensics.reference.test_keccak_ref.KeccakReferenceTest.test_rust_domain_separation_bytes)
+The Rust constants must be 0x06 (SHA-3) and 0x1f (SHAKE). ... ok
+test_rust_rate_is_computed_not_literal (forensics.reference.test_keccak_ref.KeccakReferenceTest.test_rust_rate_is_computed_not_literal)
+The Rust rate is the ``(1600 - bitlen*2)/8`` expression, not a literal. ... ok
+test_sha3_256_abc_kat (forensics.reference.test_keccak_ref.KeccakReferenceTest.test_sha3_256_abc_kat) ... ok
+test_sha3_256_empty_kat (forensics.reference.test_keccak_ref.KeccakReferenceTest.test_sha3_256_empty_kat) ... ok
+test_sha3_384_abc_kat (forensics.reference.test_keccak_ref.KeccakReferenceTest.test_sha3_384_abc_kat) ... ok
+test_sha3_512_empty_kat (forensics.reference.test_keccak_ref.KeccakReferenceTest.test_sha3_512_empty_kat) ... ok
+test_shake128_empty_kat (forensics.reference.test_keccak_ref.KeccakReferenceTest.test_shake128_empty_kat) ... ok
+test_shake256_empty_kat (forensics.reference.test_keccak_ref.KeccakReferenceTest.test_shake256_empty_kat) ... ok
+test_shake_prefix_consistency (forensics.reference.test_keccak_ref.KeccakReferenceTest.test_shake_prefix_consistency)
+A short SHAKE output must prefix a longer one (both XOFs). ... ok
+test_shake_variable_length (forensics.reference.test_keccak_ref.KeccakReferenceTest.test_shake_variable_length)
+Outputs for several lengths are prefixes of one another. ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 0.231s
+
+OK

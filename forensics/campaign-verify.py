@@ -20,15 +20,16 @@ Stages
  9. reference-slhdsa                -- unittest forensics.reference.test_slhdsa_ref.
 10. reference-primitive-constants   -- unittest forensics.reference.test_primitive_constants.
 11. reference-ec-constants          -- unittest forensics.reference.test_ec_constants.
-12. build-window-precondition       -- live /proc/meminfo vs the AGENTS.md 24.4 floor;
+12. reference-keccak-shake          -- unittest forensics.reference.test_keccak_ref.
+13. build-window-precondition       -- live /proc/meminfo vs the AGENTS.md 24.4 floor;
                                        BLOCKED (never PASS) when no heavy command is
                                        admissible (available-8g >= 2g AND swap free > 0).
-13. pending-build-tasks             -- enumerates the build-gated backlog from
+14. pending-build-tasks             -- enumerates the build-gated backlog from
                                        docs/CHECKPOINT.json + docs/CAMPAIGN-C/DESIGN-TASKS.json.
-14. candidate-build-identity        -- NOT_RUN (no admissible build under AGENTS.md 24.4).
-15. standard-test-vectors           -- NOT_RUN (requires a built candidate).
-16. downstream-execution            -- NOT_RUN (requires a built candidate + runtime).
-17. final-adjudication              -- summary; counts PASS / FAIL / NOT_RUN / BLOCKED
+15. candidate-build-identity        -- NOT_RUN (no admissible build under AGENTS.md 24.4).
+16. standard-test-vectors           -- NOT_RUN (requires a built candidate).
+17. downstream-execution            -- NOT_RUN (requires a built candidate + runtime).
+18. final-adjudication              -- summary; counts PASS / FAIL / NOT_RUN / BLOCKED
                                        separately; exit 0 only if no RUN stage failed.
 
 A fourth stage status, BLOCKED, is used by build-window-precondition when the
@@ -37,13 +38,14 @@ PASS, FAIL and NOT_RUN**: a BLOCKED stage is never counted as passed, never make
 the exit code nonzero, and is displayed separately in the final-adjudication
 summary. A build that cannot establish its memory cap does not run (§6.1, §24.4).
 
-The five reference stages invoke the independent, stdlib-only reference-model
-suites (FIPS 203/204/205, the hash/cipher primitive constants and the EC/X25519
-domain parameters) as subprocesses (via sys.executable, cwd = repo root) and
-report PASS iff they exit 0. They are not reimplemented here. They establish
-spec-model and constant/geometry identity (mutation-sensitive) for the model
-itself; they do NOT validate Rust behaviour, constant-time operation, or a
-Rust<->model differential (that remains build-gated).
+The six reference stages invoke the independent, stdlib-only reference-model
+suites (FIPS 203/204/205, the hash/cipher primitive constants, the EC/X25519
+domain parameters and the Keccak-f[1600]/SHA-3/SHAKE sponge) as subprocesses (via
+sys.executable, cwd = repo root) and report PASS iff they exit 0. They are not
+reimplemented here. They establish spec-model, constant/geometry and KAT
+identity (mutation-sensitive) for the model itself; they do NOT validate Rust
+behaviour, constant-time operation, or a Rust<->model differential (that
+remains build-gated).
 
 A NOT_RUN stage does not make the exit nonzero. Only a FAIL among the stages that
 actually ran does. A BLOCKED stage (the live memory floor is not met) likewise
@@ -100,6 +102,7 @@ REFERENCE_TESTS = {
     "reference-slhdsa": "forensics.reference.test_slhdsa_ref",
     "reference-primitive-constants": "forensics.reference.test_primitive_constants",
     "reference-ec-constants": "forensics.reference.test_ec_constants",
+    "reference-keccak-shake": "forensics.reference.test_keccak_ref",
 }
 
 BUILD_REASON = ("AGENTS.md 24.4 memory floor: available cannot meet "
@@ -391,6 +394,7 @@ STAGES = [
     ("reference-slhdsa", "reference-slhdsa"),
     ("reference-primitive-constants", "reference-primitive-constants"),
     ("reference-ec-constants", "reference-ec-constants"),
+    ("reference-keccak-shake", "reference-keccak-shake"),
     ("build-window-precondition", "build-window-precondition"),
     ("pending-build-tasks", "pending-build-tasks"),
     ("candidate-build-identity", "candidate-build-identity"),

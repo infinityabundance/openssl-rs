@@ -34,12 +34,12 @@
     {
       "id": "reference-mlkem",
       "status": "PASS",
-      "reason": "forensics.reference.test_mlkem_ref exit 0: Ran 13 tests in 0.774s OK"
+      "reason": "forensics.reference.test_mlkem_ref exit 0: Ran 13 tests in 0.773s OK"
     },
     {
       "id": "reference-mldsa",
       "status": "PASS",
-      "reason": "forensics.reference.test_mldsa_ref exit 0: Ran 11 tests in 2.293s OK"
+      "reason": "forensics.reference.test_mldsa_ref exit 0: Ran 11 tests in 2.286s OK"
     },
     {
       "id": "reference-slhdsa",
@@ -49,17 +49,22 @@
     {
       "id": "reference-primitive-constants",
       "status": "PASS",
-      "reason": "forensics.reference.test_primitive_constants exit 0: Ran 11 tests in 0.012s OK"
+      "reason": "forensics.reference.test_primitive_constants exit 0: Ran 11 tests in 0.011s OK"
     },
     {
       "id": "reference-ec-constants",
       "status": "PASS",
-      "reason": "forensics.reference.test_ec_constants exit 0: Ran 11 tests in 0.153s OK"
+      "reason": "forensics.reference.test_ec_constants exit 0: Ran 11 tests in 0.152s OK"
+    },
+    {
+      "id": "reference-keccak-shake",
+      "status": "PASS",
+      "reason": "forensics.reference.test_keccak_ref exit 0: Ran 15 tests in 0.214s OK"
     },
     {
       "id": "build-window-precondition",
       "status": "BLOCKED",
-      "reason": "AGENTS.md 24.4: available=3.92 GiB, cap=min(4,3.92-8)=-4.08 GiB, floor(available-8>=2 GiB)=NOT met (-4.08 GiB), swap free=1392 kB (0.00 GiB), swap_free>0=True; no heavy command admissible (BLOCKED, not PASS)"
+      "reason": "AGENTS.md 24.4: available=3.68 GiB, cap=min(4,3.68-8)=-4.32 GiB, floor(available-8>=2 GiB)=NOT met (-4.32 GiB), swap free=52 kB (0.00 GiB), swap_free>0=True; no heavy command admissible (BLOCKED, not PASS)"
     },
     {
       "id": "pending-build-tasks",
@@ -84,7 +89,7 @@
     {
       "id": "final-adjudication",
       "status": "PASS",
-      "reason": "12 PASS, 0 FAIL, 3 NOT_RUN (candidate-build-identity, standard-test-vectors, downstream-execution), 1 BLOCKED (build-window-precondition)"
+      "reason": "13 PASS, 0 FAIL, 3 NOT_RUN (candidate-build-identity, standard-test-vectors, downstream-execution), 1 BLOCKED (build-window-precondition)"
     }
   ]
 }
