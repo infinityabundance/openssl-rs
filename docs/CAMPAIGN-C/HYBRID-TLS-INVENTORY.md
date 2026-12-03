@@ -10,6 +10,14 @@ Source identity `S`: `b480c49b9127cca29dd9c545ad85efafe7c2c8d0`
 (`git rev-parse HEAD`, recorded 2026-12-01). This document is evidence commit
 `E` about `S`; committing it does not change `S`.
 
+> **Superseded 2026-12-03 (handshake consumption).** This document records the
+> source at `S = b480c49b…` (2026-12-01) and must not be read as the current
+> state. The TLS 1.3 handshake now negotiates and consumes the three RFC 10024
+> groups that carry a TLS group id (ML-KEM-first for `X25519MLKEM768`,
+> ECDHE-first for the two SecP groups); see `forensics/tls-hybrid/ORDER-RFC10024.md`
+> and `forensics/tls-hybrid/INTEROP.md`. `X448MLKEM1024` still has no TLS group
+> id. The historical statements below are preserved as the record of `S`.
+
 ---
 
 ## 1. Identifier search — what actually exists in `src/`

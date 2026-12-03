@@ -144,8 +144,18 @@ court container (it needs the admitted authority and a built crate, exactly as t
 `courts` job has before its own re-derivation step):
 
 ```bash
-bash docker/openssl-rs-court.sh exec bash forensics/tools/regen_all.sh
+PATH=/usr/local/cargo/bin:$PATH sh docker/openssl-rs-court.sh exec bash forensics/tools/regen_all.sh
 ```
+
+**Two environment facts that cost the first command of a build window** (record
+them before starting anything):
+
+- the court needs `PATH=/usr/local/cargo/bin:$PATH`, because `cargo` is not on
+  the default container `PATH` and every build/test step fails with `cargo: not
+  found` otherwise;
+- `docker/openssl-rs-court.sh` is **not** executable. Invoke it through the
+  shell — `sh docker/openssl-rs-court.sh ...` — never as
+  `./docker/openssl-rs-court.sh`, which fails with `Permission denied`.
 
 It regenerates the authority-derived prerequisite atlases first — the four files the
 `courts` job's "Re-derive the prerequisite atlases" step compares with `git diff
@@ -225,7 +235,10 @@ this gate fail on the runner.
 Builds the court image, starts the container with its resource caps, verifies it
 has no `openssl` CLI, then acquires and builds the pinned authority **inside the
 container** (hash-checked against `forensics/authorities/AUTHORITIES.json`), and
-re-runs every court from scratch:
+re-runs every court from scratch. Inside the container the build and test steps
+need `PATH=/usr/local/cargo/bin:$PATH`; the stage script `docker/openssl-rs-
+court.sh` is not executable and must be invoked as `sh docker/openssl-rs-
+court.sh ...` (see the note above).
 
 1. `build_phase2.sh` — builds the crate, re-derives the implemented surface,
    regenerates the ABI shell, links `libcrypto.so.3`, `libssl.so.3`, both static

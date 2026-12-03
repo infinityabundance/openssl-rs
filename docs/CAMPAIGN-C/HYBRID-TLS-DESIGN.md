@@ -5,6 +5,14 @@ Status: **design only.** No file under `src/` was modified. No build, no
 for this document. Every statement is a citation to a repository path/line or an
 explicit `UNVERIFIED`/`NOT_RUN` marker.
 
+> **Implemented 2026-12-03 (except HRR).** This document is the design record at
+> its observed HEAD. The non-HRR hybrid consumption it specifies is now
+> implemented (`TLS-HYBRID-IMPL` DONE) and interoperates with OpenSSL 4.1.1
+> (`forensics/tls-hybrid/INTEROP.md`); the component order is pinned in
+> `forensics/tls-hybrid/ORDER-RFC10024.md`. The **HelloRetryRequest arm remains
+> not built**, so `TLS-HYBRID-INTEROP` (downgrade/resumption) is still OPEN.
+> The design text below is preserved as the record of its HEAD.
+
 Evidence axes: **Compatibility (structural)** and **Safety (contract review)**.
 No Cryptography-axis evidence is produced. §8 of `AGENTS.md`: a green structural
 design is not a safety result and not a cryptographic result.

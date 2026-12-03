@@ -1,9 +1,9 @@
 {
   "schema": "openssl-rs/checkpoint/v4",
-  "written": "2026-12-01T20:30:00Z",
-  "written_because": "Allocator-bridge soundness unit: adjudicated every state transition of the cross-DSO allocator routing in src/runtime/dso_shared.rs. Reproduced the pre-fix partial-resolution defect end to end (free-only interposer -> free(): invalid pointer, exit 134) and the trusted->poisoned / concurrent-first-use / reentrant hazards by code path; replaced the three independent per-symbol LazySymbol caches with one all-or-nothing, monotone, layout-independent allocator triple. Gate: fmt, clippy -D warnings, 2682/0/56 library tests, probe re-run. Not committed (subagent).",
-  "source_commit": "b587a5704222755ecf44a7e106a2d56636fab939",
-  "source_commit_note": "staging HEAD 28170f76d. The allocator-bridge batch (src/runtime/dso_shared.rs plus new evidence/safe-compatible/tools probe files) is UNCOMMITTED in the working tree; it was verified there. The orchestrator commits it on a stage branch. Pre-existing untracked artifacts/install-* directories are unrelated.",
+  "written": "2026-12-03T00:00:00Z",
+  "written_because": "Documentation-consistency session: applied the committed source batch (PQ-MLKEM-LEAKAGE CLOSED; TLS-HYBRID-IMPL, RT-SPLIT-0, TLS13-ECDHE-SECP and QUARANTINE-MLDSA-SIG DONE; R1 fixed) to the tracked docs. Regenerated 6 of 7 stale Phase-24 seal markers from committed JSON and withheld the false all-226 marker as NOT_RUN; refreshed the Campaign-B refinement chain and the hybrid-status docs; corrected the ledger summary and CI PATH note. No src/ change. Library floor 2725/0/56.",
+  "source_commit": "27aaabe1d",
+  "source_commit_note": "staging HEAD 27aaabe1d at the start of the documentation-consistency session. The handoff docs/HANDOFF-2026-12-03-SESSION-2.md and the doc fixes beside it are the evidence set about this source; the orchestrator commits them. candidate-freeze still names the published 0.0.54 candidate (source_commit d72c60d9c), a different identity.",
   "source_identity_note": "source_commit is the last commit that touched src/ (git log -1 --format=%H -- src) and is the frozen source candidate S. Every later commit up to HEAD abe2078d8 is a documentation/forensics evidence commit (E) that adds no build-relevant input and does not move S (AGENTS.md §22). The source_commit_note above is preserved as the historical record of an earlier checkpoint write (staging HEAD 28170f76d); it is not the current identity.",
   "ci_quarantine": {
     "manifest": "docs/CI-QUARANTINE.json",
@@ -1248,29 +1248,30 @@
     }
   },
   "next_task": {
-    "title": "Split Increment 0/1 \u2014 compile src/ssl/ssl_ciph_table.rs, then src/ssl/ssl_err_legacy.rs, under the cfg partition",
-    "note": "The manifest is complete: 510 production items, 299 already exported, 0 unresolved. Do not attempt the 27-file core yet. Increment 0 is a zero-external-surface leaf (ssl_ciph_table.rs, closure 1) that proves the two-artifact/cfg build without any ABI change. Increment 1 is ssl_err_legacy.rs (closure 1), which needs exactly one EXPORTABLE item (runtime::dso_shared::openssl_init_crypto) and emits one libssl export (ERR_load_SSL_strings). Provide no more than those two increments; record which of the 510 items remain unprovided.",
+    "title": "TLS-HYBRID-INTEROP — downgrade and resumption tests for the RFC 10024 hybrid groups",
+    "note": "The interop and negotiated-group-accessor work is done (6/6, 7/7 after R1, 5/5 secp; forensics/tls-hybrid/INTEROP.md). The item stays OPEN only for downgrade and resumption: a single-group configuration removes the negotiation choice, so downgrade resistance is untested, and the reduced TLS 1.3 handshake does not populate session->kex_group on resumption. Do not change DEFAULT_GROUPS.",
     "inputs": [
-      "evidence/safe-compatible/SPLIT-SURFACE.md",
-      "evidence/safe-compatible/SPLIT-SURFACE.json (query, do not dump)",
-      "src/ssl/ssl_ciph_table.rs",
-      "src/ssl/ssl_err_legacy.rs",
-      "src/runtime/dso_shared.rs",
-      "artifacts/phase2/libssl.ld"
+      "src/ssl/tls13_enc.rs",
+      "src/ssl/t1_lib.rs",
+      "src/ssl/statem/statem_clnt.rs",
+      "src/ssl/statem/statem_srvr.rs",
+      "forensics/tls-hybrid/INTEROP.md",
+      "forensics/tls-hybrid/ORDER-RFC10024.md"
     ],
     "acceptance_criteria": [
-      "the SSL artifact compiles under the new cfg with only ssl_ciph_table.rs (Increment 0), with the crypto tree absent; no libssl export names added or removed (Phase-2 shell stubs remain)",
-      "Increment 1 compiles ssl_err_legacy.rs, crosses exactly one boundary item (openssl_init_crypto as a C ABI entry, or a recorded redesign that calls the already-exported OPENSSL_init_crypto and preserves dso_shared provenance/poisoning), and exports only ERR_load_SSL_strings",
-      "the other 509 items are explicitly recorded as not yet provided; no claim that the split is complete",
-      "fmt, clippy -D warnings, library tests and the ABI-SYMBOL court run; the export set is unchanged",
-      "exact commands, memory cap, observed peak and cgroup peak recorded; one heavy command at a time"
+      "a TLS 1.3 test attempts an active downgrade across a mixed classical+hybrid group list and requires it to be refused",
+      "a hybrid session resumes, session->kex_group is populated by the reduced handshake, and the resumed connection reports the negotiated group",
+      "DEFAULT_GROUPS unchanged; hybrids remain selectable only when configured",
+      "fmt, clippy -D warnings, and library tests pass with no removed or newly ignored test",
+      "exact commands, memory cap, observed peak and cgroup peak recorded; one heavy command at a time; no constant-time or SAFE_COMPATIBLE claim"
     ],
     "read_only": false,
-    "context_budget": "one dispatch; read the prose manifest and the two increment files; do not dump SPLIT-SURFACE.json",
-    "memory_cap": "cap = min(4g, available-8g), floor 2g; all builds/tests in docker/openssl-rs-court.sh with CARGO_BUILD_JOBS=4; abort if available-8g < 2g",
-    "blocked_by": "A build/test run is required to execute the split increments and is NOT admissible now: host available ~9 GiB, swap free 0; \u00a724.4 cap = min(4g, available-8g) with floor 2g is not met (available-8g = 1g < 2g); measured debug-test peak is 4.0 GiB at a 4 GiB cap (\u00a76.1). Status NOT_RUN, not PASS."
+    "context_budget": "one dispatch; read the two TLS enc/group files and the resumption path; do not dump the full atlases",
+    "memory_cap": "cap = min(4g, available-8g), floor 2g; debug test build in docker/openssl-rs-court.sh with CARGO_BUILD_JOBS=4 and --test-threads=4; abort if available-8g < 2g",
+    "blocked_by": "none for a debug test build at the §24.4 4 GiB cap; a full P1000 re-run would need 8 GiB and is not admissible under that cap"
   },
   "then": [
+    "Split Increment 1: compile src/ssl/ssl_err_legacy.rs under the cfg partition — crosses exactly one boundary item (runtime::dso_shared::openssl_init_crypto) and emits only ERR_load_SSL_strings; Increment 0 is DONE (forensics/rt-split/INCREMENT-0.md).",
     "Split Increment 2: the 27-file core SCC (448 items: 270 ALREADY_EXPORTED, 131 EXPORTABLE, 37 opaque, 10 generic); it is not decomposable by imports",
     "Split Increment 3: the 17 singleton dependents, adding the remaining 62 distinct items one at a time",
     "FRC-5 non-kernel curl mechanisms (moved from the previous next_task): inventory AES-256-GCM/GHASH, HKDF-SHA384, ECDHE, RSA-2048 PKCS#1 verify and ASN.1/X.509 parse against libssl adc238f3; discharges nothing while FRC-1/2/4 are PARTIAL but converts unidentified executed code into a checkable inventory",

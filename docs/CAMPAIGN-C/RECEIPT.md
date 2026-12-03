@@ -3,6 +3,12 @@
 Template basis: `AGENTS.md` §14 (`forensics/memory-safety/campaign/safe-c33/RECEIPT.template.md`
 shape), adapted because this batch is **analysis-only**.
 
+> **Superseded 2026-12-03 (handshake consumption).** This receipt records
+> `S = b480c49b…` (2026-12-01). The TLS 1.3 handshake now negotiates and
+> consumes `X25519MLKEM768`, `SecP256r1MLKEM768` and `SecP384r1MLKEM1024`; see
+> `forensics/tls-hybrid/INTEROP.md`. The statements below about an absent TLS
+> path are preserved as the record of `S`.
+
 ## 1. Identity
 
 - **Source candidate `S`**: `b480c49b9127cca29dd9c545ad85efafe7c2c8d0`

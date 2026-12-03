@@ -175,8 +175,8 @@
     "model": {
       "path": ["forensics/reference/mldsa_ref.py"],
       "status": "PASS",
-      "scope": "Core arithmetic only: q, zeta, NTT, Montgomery reduction, Power2Round/Decompose/MakeHint/UseHint, 256-entry zeta-table identity. End-to-end mldsa_sig_ref.py is QUARANTINED and is not evidence.",
-      "evidence": ["forensics/reference/mldsa-ref.log (11 tests OK)"]
+      "scope": "Core arithmetic (q, zeta, NTT, Montgomery reduction, Power2Round/Decompose/MakeHint/UseHint, 256-entry zeta-table identity) plus an admitted end-to-end FIPS 204 model (KeyGen/Sign/Verify) after repairing a SHAKE position-reset defect; the ACVP subset reproduces 44/65/87.",
+      "evidence": ["forensics/reference/mldsa-ref.log (11 tests OK)", "forensics/reference/test_mldsa_sig_ref.py (6 OK, 1 skipped; ACVP keyGen 3/3, external sigGen 4/4)", "src/ml_dsa/tests_acvp.rs (Rust differential 5/5)"]
     },
     "theorem": {
       "status": "NONE",
@@ -211,10 +211,10 @@
       "status": "NOT_RUN",
       "reason": "Runtime-gated."
     },
-    "claim": "Spec-model core arithmetic plus Montgomery-zeta constant identity only. The quarantined signature module's ACVP/sign-verify docstring claims are not attached.",
+    "claim": "Spec-model core arithmetic plus Montgomery-zeta constant identity and an admitted end-to-end FIPS 204 ACVP replay (keyGen 3/3, external sigGen 4/4) in the independent model, matched by the Rust differential src/ml_dsa/tests_acvp.rs. No validation certificate, EUF-CMA, constant-time, full-ACVP or implementation result; the internal ACVP case is covered in Rust via msg_is_mu only.",
     "gaps": [
-      "No end-to-end signature model in admissible evidence.",
-      "mldsa_sig_ref.py is quarantined: no test module, no log, not wired.",
+      "The admitted model covers the external ACVP cases; the internal sigGen case is not runnable in the model and is covered in Rust via msg_is_mu only.",
+      "The ACVP subset is a retrieved sample, not a validation certificate or full coverage.",
       "MLDSA_REJECTION_SAMPLING and MLDSA_RANDOMIZED_SIGNING are OPEN.",
       "FINDING-1 (uncleansed rand_tmp) is source-audit-only.",
       "NTT_CORRECTNESS is UNVERIFIED.",
@@ -232,8 +232,8 @@
     "model": {
       "path": ["forensics/reference/mldsa_ref.py"],
       "status": "PASS",
-      "scope": "Core arithmetic only; same scope as MLDSA_44.",
-      "evidence": ["forensics/reference/mldsa-ref.log (11 tests OK)"]
+      "scope": "Core arithmetic plus admitted end-to-end FIPS 204 ACVP replay; same scope as MLDSA_44.",
+      "evidence": ["forensics/reference/mldsa-ref.log (11 tests OK)", "forensics/reference/test_mldsa_sig_ref.py (ACVP 44/65/87)", "src/ml_dsa/tests_acvp.rs (Rust differential 5/5)"]
     },
     "theorem": {
       "status": "NONE",
@@ -270,7 +270,7 @@
     },
     "claim": "Same scoped claim as MLDSA_44.",
     "gaps": [
-      "No end-to-end signature model in admissible evidence.",
+      "The admitted model covers the external ACVP cases (44/65/87); the internal sigGen case is covered in Rust via msg_is_mu only.",
       "MLDSA_REJECTION_SAMPLING and MLDSA_RANDOMIZED_SIGNING are OPEN.",
       "FINDING-1 is source-audit-only.",
       "NTT_CORRECTNESS is UNVERIFIED.",
@@ -288,8 +288,8 @@
     "model": {
       "path": ["forensics/reference/mldsa_ref.py"],
       "status": "PASS",
-      "scope": "Core arithmetic only; same scope as MLDSA_44.",
-      "evidence": ["forensics/reference/mldsa-ref.log (11 tests OK)"]
+      "scope": "Core arithmetic plus admitted end-to-end FIPS 204 ACVP replay; same scope as MLDSA_44.",
+      "evidence": ["forensics/reference/mldsa-ref.log (11 tests OK)", "forensics/reference/test_mldsa_sig_ref.py (ACVP 44/65/87)", "src/ml_dsa/tests_acvp.rs (Rust differential 5/5)"]
     },
     "theorem": {
       "status": "NONE",
@@ -326,7 +326,7 @@
     },
     "claim": "Same scoped claim as MLDSA_44.",
     "gaps": [
-      "No end-to-end signature model in admissible evidence.",
+      "The admitted model covers the external ACVP cases (44/65/87); the internal sigGen case is covered in Rust via msg_is_mu only.",
       "MLDSA_REJECTION_SAMPLING and MLDSA_RANDOMIZED_SIGNING are OPEN.",
       "FINDING-1 is source-audit-only.",
       "NTT_CORRECTNESS is UNVERIFIED.",
@@ -1330,13 +1330,13 @@
     },
     "consumer": {
       "status": "NOT_RUN",
-      "reason": "TLS key-share consumption is ABSENT at source (H-04/H-13); historical atlas hybrid rows are authority-only (CAMPAIGN-F 51-8)."
+      "reason": "TLS 1.3 key-share consumption is now implemented and interop-tested at source (forensics/tls-hybrid/INTEROP.md); no candidate artifact/consumer execution is recorded here. Historical atlas hybrid rows are authority-only (CAMPAIGN-F 51-8)."
     },
-    "claim": "Combiner OR model stated only; provider-layer source binding; not a TLS wire path and no cryptographic result.",
+    "claim": "Combiner OR model stated only; provider-layer source binding plus an implemented TLS 1.3 wire path (RFC 10024); no cryptographic result.",
     "gaps": [
       "No combiner model.",
       "HYBRID_COMBINER_BINDING and ECDH_PUBLIC_KEY_VALIDATION are UNVERIFIED.",
-      "TLS key-share generation/parsing/negotiation is ABSENT.",
+      "TLS 1.3 key-share consumption is implemented at source; no artifact/consumer execution or combiner proof.",
       "No artifact, consumer or theorem."
     ]
   },
@@ -1426,13 +1426,13 @@
     },
     "consumer": {
       "status": "NOT_RUN",
-      "reason": "Group id exists only in capability metadata; the TLS stack cannot negotiate it (H-05/H-06)."
+      "reason": "TLS 1.3 key-share consumption is now implemented and interop-tested at source (forensics/tls-hybrid/INTEROP.md); no candidate artifact/consumer execution is recorded here."
     },
-    "claim": "Combiner OR model stated only; provider-layer source binding; no TLS wire path and no cryptographic result.",
+    "claim": "Combiner OR model stated only; provider-layer source binding plus an implemented TLS 1.3 wire path (RFC 10024); no cryptographic result.",
     "gaps": [
       "No combiner model.",
       "HYBRID_COMBINER_BINDING and ECDH_PUBLIC_KEY_VALIDATION are UNVERIFIED.",
-      "TLS key-share generation/parsing/negotiation is ABSENT.",
+      "TLS 1.3 key-share consumption is implemented at source; no artifact/consumer execution or combiner proof.",
       "No artifact, consumer or theorem."
     ]
   },
@@ -1474,14 +1474,14 @@
     },
     "consumer": {
       "status": "NOT_RUN",
-      "reason": "Group id exists only in capability metadata; the TLS stack cannot negotiate it (H-07/H-08); documented SecretArray<64> size blocker."
+      "reason": "TLS 1.3 key-share consumption is now implemented and interop-tested at source (forensics/tls-hybrid/INTEROP.md); no candidate artifact/consumer execution is recorded here."
     },
-    "claim": "Combiner OR model stated only; provider-layer source binding; no TLS wire path and no cryptographic result.",
+    "claim": "Combiner OR model stated only; provider-layer source binding plus an implemented TLS 1.3 wire path (RFC 10024); no cryptographic result.",
     "gaps": [
       "No combiner model.",
       "HYBRID_COMBINER_BINDING and ECDH_PUBLIC_KEY_VALIDATION are UNVERIFIED.",
-      "TLS key-share generation/parsing/negotiation is ABSENT.",
-      "SecretArray<64> / SecP384r1MLKEM1024 size blocker.",
+      "TLS 1.3 key-share consumption is implemented at source; no artifact/consumer execution or combiner proof.",
+      "The literal SecretArray<64> bound is replaced by a table-derived bound (max 80).",
       "No artifact, consumer or theorem."
     ]
   }

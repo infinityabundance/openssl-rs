@@ -113,6 +113,12 @@ qualitative statements are grounded in committed documents and the
 `next_task` + `blocked_by` and the `then` queue are preserved unchanged; the
 new `parallel_campaigns` entries are additive.
 
+> **Superseded 2026-12-03 (Campaign C row).** The "Campaign C: TLS hybrid
+> handshake consumption — ABSENT" row records this handoff's source identity
+> (2026-12-01) and is preserved as history. TLS 1.3 now negotiates and consumes
+> `X25519MLKEM768`, `SecP256r1MLKEM768` and `SecP384r1MLKEM1024`
+> (`forensics/tls-hybrid/INTEROP.md`); `X448MLKEM1024` still has no TLS group id.
+
 ---
 
 ## The §24.4 cap derivation — why no build is admissible now
