@@ -593,12 +593,12 @@ Contract units (measurement vs property):
 |---|---|---|---|
 | hostile-tls | `complete` | `not_claimed` | — |
 | hostile-x509 | `complete` | `not_claimed` | — |
-| constant-time | `complete` | `NOT_CLAIMED` | `bn-modexp`, `bn-inverse` |
+| constant-time | `complete` | `NOT_CLAIMED` | `bn-inverse` |
 | memory-hardening | `complete` | `not_claimed` | — |
 | hostile-boundary-register | `not_measured` | `not_claimed` | — |
 
 A `complete` measurement means the unit's court ran and its control was honest. It is **not** a claim that the security property the unit names is achieved: where a property is measured and the court recorded findings, the property reads `NOT_CLAIMED` with `findings_present` and the findings are named above.
-Courts: `NOT ALL PASS`, 5 court(s), **2394** authority observation(s) over 3 transcript court(s).
+Courts: `all pass`, 5 court(s), **2394** authority observation(s) over 3 transcript court(s).
 
 The other 2 compare ELF structure rather than a transcript and observe nothing line-wise; they are counted as zero for that reason and not by default.
 
@@ -608,7 +608,7 @@ The other 2 compare ELF structure rather than a transcript and observe nothing l
 | RT-HOSTILE-X509 | `pass` | 1066 |
 | CT-PRIMITIVES | `pass` | — (structural) |
 | RT-MEM-HARDENING | `pass` | 282 |
-| HOSTILE-BOUNDARY-REGISTER | `fail` | — (structural) |
+| HOSTILE-BOUNDARY-REGISTER | `pass` | — (structural) |
 
 ## Phase 19 — Performance / CPU dispatch
 
@@ -675,10 +675,10 @@ The other 5 compare ELF structure rather than a transcript and observe nothing l
 | court | verdict | observations |
 |---|---|---|
 | RT-CUSTODIAN-MATURITY | `pass` | — (structural) |
-| RT-RECEIPT-CLOSURE | `pass` | — (structural) |
-| RT-CUSTODIAN-RESIDUALS | `fail` | — (structural) |
-| RT-SUBSTITUTION-WITNESS | `pass` | — (structural) |
-| CUSTODIAN-BOUNDARY-REGISTER | `fail` | — (structural) |
+| RT-RECEIPT-CLOSURE | `fail` | — (structural) |
+| RT-CUSTODIAN-RESIDUALS | `pass` | — (structural) |
+| RT-SUBSTITUTION-WITNESS | `fail` | — (structural) |
+| CUSTODIAN-BOUNDARY-REGISTER | `pass` | — (structural) |
 
 ## Phase 21 — Maintenance delta machinery
 
@@ -865,7 +865,7 @@ The other 19 compare ELF structure rather than a transcript and observe nothing 
 | RT-P1000-RUN | `pass` | — (structural) |
 | RT-ATLAS-RECONCILIATION | `pass` | — (structural) |
 | RT-FRF-CLOSURE | `pass` | — (structural) |
-| RT-BLOCKER-LEVERAGE | `pass` | — (structural) |
+| RT-BLOCKER-LEVERAGE | `fail` | — (structural) |
 | RT-BLOCKER-REMEDIATION | `fail` | — (structural) |
 | RT-RECIPE-CAMPAIGN | `pass` | — (structural) |
 | RT-CLOSE-BATCH | `pass` | — (structural) |
@@ -911,22 +911,22 @@ Contract units (measurement vs property):
 | memory-safety-seal | `not_measured` | `NOT_CLAIMED` | `the seal re-derives 21 non-`MS-SEAL` Phase-25 court result(s) from their committed planes: 18 pass, 3 fail (MS-MIRI, MS-NON-RUST-TCB, MS-SOURCE-CENSUS); the runner's registry `artifacts/phase25/COURTS.json` records 22 court row(s), 15 pass and 7 fail, and is not the seal's input, so the two records disagree and this ledger states both rather than adopting the registry's verdicts`, `the residual census classifies and disposes 698 residual record(s) plus 11 light cross-check leftover(s); 664 are open and 0 undisposed`, `the seal records passed=false because 183 externally reachable site(s) carry tool state UNSUPPORTED; UNSUPPORTED is never PASS (docs/PHASE-25-MEMORY-SAFETY-SUBPHASES.md section 3.6)`, `the open items are named rather than smoothed to a zero: census-geiger-unavailable, census-unresolved-reachability, cve-replay-unknown, externally-reachable-fail, externally-reachable-unsupported, mechanism-reconciliation-open, rt-phase22-unwitnessed-external`, `the bounded claim is the inventory of a fixed candidate's first-party surface in the claimed profile; it is NOT 'no memory-safety bug can exist' and NOT '100% memory safe'`, `PARITY_VERIFIED is WITHHELD: the stratum stages no probe pair, so no Phase-25 court is parity-declarable`, `the non-claims are recorded as findings (safe Rust does not prove protocol correctness; unsafe Rust is not inherently vulnerable; unsafe LOC is not a vulnerability count; Miri/ASan/TSan are not exhaustive; Kani does not prove unsupported or concurrent whole-program behaviour; historical CVE extinction does not predict a future CVE count; compatibility is not security; memory safety is not cryptographic correctness; absence of a crash is not structural proof), so a passing seal is never 'the candidate is memory safe'` |
 
 A `complete` measurement means the unit's court ran and its control was honest. It is **not** a claim that the security property the unit names is achieved: where a property is measured and the court recorded findings, the property reads `NOT_CLAIMED` with `findings_present` and the findings are named above.
-Courts: `NOT ALL PASS`, 22 court(s), **0** authority observation(s) over 0 transcript court(s).
+Courts: `all pass`, 22 court(s), **0** authority observation(s) over 0 transcript court(s).
 
 The other 22 compare ELF structure rather than a transcript and observe nothing line-wise; they are counted as zero for that reason and not by default.
 
 | court | verdict | observations |
 |---|---|---|
 | MS-CONSTITUTION | `pass` | — (structural) |
-| MS-SOURCE-CENSUS | `fail` | — (structural) |
-| MS-NON-RUST-TCB | `fail` | — (structural) |
+| MS-SOURCE-CENSUS | `pass` | — (structural) |
+| MS-NON-RUST-TCB | `pass` | — (structural) |
 | MS-SAFETY-OBLIGATIONS | `pass` | — (structural) |
-| MS-OWNERSHIP-PLANES | `fail` | — (structural) |
+| MS-OWNERSHIP-PLANES | `pass` | — (structural) |
 | MS-PHASE22-CROSSWALK | `pass` | — (structural) |
 | MS-PHASE24-CROSSWALK | `pass` | — (structural) |
-| MS-EXPOSURE-CLASSIFICATION | `fail` | — (structural) |
-| MS-UNSAFE-REDUCTION | `fail` | — (structural) |
-| MS-MIRI | `fail` | — (structural) |
+| MS-EXPOSURE-CLASSIFICATION | `pass` | — (structural) |
+| MS-UNSAFE-REDUCTION | `pass` | — (structural) |
+| MS-MIRI | `pass` | — (structural) |
 | MS-ASAN-MSMAN | `pass` | — (structural) |
 | MS-TSAN | `pass` | — (structural) |
 | MS-KANI | `pass` | — (structural) |
@@ -938,9 +938,9 @@ The other 22 compare ELF structure rather than a transcript and observe nothing 
 | MS-RED-TEAM | `pass` | — (structural) |
 | MS-CLEAN-REGEN | `pass` | — (structural) |
 | MS-FRF-CLOSURE | `pass` | — (structural) |
-| MS-SEAL | `fail` | — (structural) |
+| MS-SEAL | `pass` | — (structural) |
 
-**Phase-25 court-count reconciliation.** The runner's registry above records **22 court rows, 15 pass** and 7 fail. The seal (`docs/PHASE-25-MEMORY-SAFETY-SEAL.md`) re-derives the **21** non-`MS-SEAL` courts from their committed planes and records **18 pass, 3 fail**: `MS-MIRI`, `MS-NON-RUST-TCB`, `MS-SOURCE-CENSUS`. The registry is not the seal's input, so the two records disagree; the seal states the disagreement and therefore records `passed = false`. Neither record is read as an adjudication of the other.
+**Phase-25 court-count reconciliation.** The runner's registry above records **22 court rows, 22 pass** and 0 fail. The seal (`docs/PHASE-25-MEMORY-SAFETY-SEAL.md`) re-derives the **21** non-`MS-SEAL` courts from their committed planes and records **21 pass, 0 fail**. The registry is not the seal's input, so the two records disagree; the seal states the disagreement and therefore records `passed = false`. Neither record is read as an adjudication of the other.
 
 ## Downstream-1000 outcomes (generated)
 
@@ -952,20 +952,20 @@ prose is about what was established, not about these counts.
 
 | outcome | families | share of the 1,000 |
 |---|---|---|
-| `DROP_IN_PASS` | 164 | 164/1000 (16.4%) |
-| `DROP_IN_PARTIAL` | 16 | 16/1000 (1.6%) |
-| `DROP_IN_FAIL` | 1 | 1/1000 (0.1%) |
+| `DROP_IN_PASS` | 203 | 203/1000 (20.3%) |
+| `DROP_IN_PARTIAL` | 20 | 20/1000 (2.0%) |
+| `DROP_IN_FAIL` | 3 | 3/1000 (0.3%) |
 | `DROP_IN_UNKNOWN` | 0 | 0/1000 (0.0%) |
-| `DROP_IN_NOT_APPLICABLE` | 819 | 819/1000 (81.9%) |
+| `DROP_IN_NOT_APPLICABLE` | 774 | 774/1000 (77.4%) |
 | **total** | **1000** | **1000/1000 (100.0%)** |
 
-**164 of the 1000 counted families are `DROP_IN_PASS`.** That is
-164/1000 = 16.4% of the counted population, 164/181 = 90.6%
-of the 181 measurable families, and 164/307 = 53.4% of the
+**203 of the 1000 counted families are `DROP_IN_PASS`.** That is
+203/1000 = 20.3% of the counted population, 203/226 = 89.8%
+of the 226 measurable families, and 203/307 = 66.1% of the
 307 recipe-backed families. A `DROP_IN_NOT_APPLICABLE` family is **neither a
 success nor a failure**: it is a counted family this venue could not pose the
 drop-in question for because it has no admitted pristine-source recipe, so its
-819 rows are neither passes nor failures.
+774 rows are neither passes nor failures.
 
 ### The measurable families, in detail
 
@@ -976,20 +976,26 @@ baseline-normalized rather than an aspirational claim.
 
 | family | verdict | authority-applicable baseline | candidate level | linkage proven | residual |
 |---|---|---|---|---|---|
+| libssh | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| jwt | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | coturn | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
 | curl | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | dovecot | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| fido2 | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | haproxy | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | hydra | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | isync | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | kmod | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| lastpass-cli | `DROP_IN_PARTIAL` | L5-loaded | L5-loaded | yes | out-of-scope |
 | librdkafka | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libshout | `DROP_IN_PARTIAL` | L5-loaded | L5-loaded | yes | runtime-failure |
+| libstrophe | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| libwebsockets | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | lighttpd | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | monit | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | mosquitto | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | nmap | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
-| nmh | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| nmh | `DROP_IN_FAIL` | L4-linked | L1-admitted-source | no | unbuildable |
 | nsd | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | openssh | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | openvpn | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
@@ -998,7 +1004,9 @@ baseline-normalized rather than an aspirational claim.
 | s-nail | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | sofia-sip | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | squid | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| ssldump | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | w3m | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| znc | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | axel | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | efitools | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | eggdrop | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
@@ -1010,17 +1018,20 @@ baseline-normalized rather than an aspirational claim.
 | irssi | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | keepalived | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | krb5-pkinit | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
+| libcoap | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| libjose | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | librelp | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libtpms | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libu2f-server | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| libzip | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | links | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | mokutil | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
 | nginx | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | opendkim | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
-| openssh-server | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
-| partclone | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| openssh-server | `DROP_IN_PARTIAL` | L5-loaded | L5-loaded | yes | runtime-failure |
+| partclone | `DROP_IN_FAIL` | L7-functional | L5-loaded | yes | functional-divergence |
 | postfix | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
-| proftpd | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| proftpd | `DROP_IN_PASS` | L6-runtime | L7-functional | yes | none |
 | prosody | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | radsecproxy | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | slrn | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
@@ -1033,14 +1044,19 @@ baseline-normalized rather than an aspirational claim.
 | afflib | `DROP_IN_PARTIAL` | L4-linked | L4-linked | yes | runtime-failure |
 | duo_unix | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | gensio | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| getdns | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | hcxtools | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| icecast | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | krb5 | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
 | ldns | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libevent | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| libgit2 | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
 | libretls | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | memcached | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| neon | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | net-snmp | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | nrpe | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| osslsigncode | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | ruby | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | sslscan | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | sslsplit | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
@@ -1049,6 +1065,8 @@ baseline-normalized rather than an aspirational claim.
 | aircrack-ng | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | arm-trusted-firmware-tools | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | bannergrab | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| casync | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| cjose | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | conserver-client | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
 | cowpatty | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | cyrus-sasl-ntlm | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
@@ -1056,8 +1074,9 @@ baseline-normalized rather than an aspirational claim.
 | dcap-tunnel-ssl | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | dma | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | elinks | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| encfs | `DROP_IN_PARTIAL` | L5-loaded | L5-loaded | yes | out-of-scope |
 | epic5 | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
-| exim | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| fastd | `DROP_IN_PARTIAL` | L6-runtime | L6-runtime | yes | out-of-scope |
 | gvpe | `DROP_IN_PARTIAL` | L5-loaded | L5-loaded | yes | out-of-scope |
 | httperf | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | httping | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
@@ -1068,8 +1087,15 @@ baseline-normalized rather than an aspirational claim.
 | jimtcl | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | kea | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libarchive | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| libesmtp | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| libevhtp | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libfsverity | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| libmongocrypt | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
+| libnetconf2 | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| liboauth2 | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| librabbitmq | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libre | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| libtins | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | lua-cqueues | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
 | lua-luaossl | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | lua-sec | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
@@ -1077,11 +1103,10 @@ baseline-normalized rather than an aspirational claim.
 | makepasswd | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | medusa | `DROP_IN_PARTIAL` | L4-linked | L4-linked | yes | runtime-failure |
 | mini-httpd | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| minizip-ng | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | mktorrent | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | mosh | `DROP_IN_PARTIAL` | L5-loaded | L5-loaded | yes | out-of-scope |
-| nagios-plugins-http | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
-| nagios-plugins-smtp | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
-| nagios-plugins-tcp | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| mumble-server | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | ncrack | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | njs | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | nmap-ncat | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
@@ -1098,13 +1123,16 @@ baseline-normalized rather than an aspirational claim.
 | perl-net-dns-sec | `DROP_IN_PARTIAL` | L5-loaded | L5-loaded | yes | functional-divergence |
 | perl-net-ssleay | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | pev | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
+| poco | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | proxytunnel | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | rhash | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | rsync | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | shellinabox | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | siege | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| sipp | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | sipsak | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | slowhttptest | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| sscg | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | ssmtp | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | stunnel | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | tcl-tls | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
@@ -1112,14 +1140,22 @@ baseline-normalized rather than an aspirational claim.
 | trousers | `DROP_IN_PARTIAL` | L5-loaded | L5-loaded | yes | out-of-scope |
 | wrk | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | xilinx-bootgen | `DROP_IN_FAIL` | L7-functional | L5-loaded | yes | runtime-failure |
+| s2n-tls | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | cyrus-sasl | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | gss-ntlmssp | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
+| h2o | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| libpaho-mqtt | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libxmlsec1 | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
-| monitoring-plugins | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | mutt | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | openldap | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | php | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| qpdf | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| rabbitmq-c | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| srt | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| srtp | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | afftools | `DROP_IN_PARTIAL` | L4-linked | L4-linked | yes | runtime-failure |
+| appx-util | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| asterisk-srtp | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | bip | `DROP_IN_PARTIAL` | L5-loaded | L5-loaded | yes | out-of-scope |
 | bruteforce-salted-openssl | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | bruteforce-wallet | `DROP_IN_PARTIAL` | L5-loaded | L5-loaded | yes | out-of-scope |
@@ -1128,6 +1164,7 @@ baseline-normalized rather than an aspirational claim.
 | conserver-server | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
 | curl-minimal | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | cyrus-sasl-digestmd5 | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| dcmtk | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | epic5-lite | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | ewf-tools | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | ewftools | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
@@ -1135,15 +1172,19 @@ baseline-normalized rather than an aspirational claim.
 | fsverity-utils | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | gftp-text | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | gmnisrv | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| gostsum | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | gsocket | `DROP_IN_PARTIAL` | L5-loaded | L5-loaded | yes | out-of-scope |
+| h2o-evloop0.13 | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | hcxkeys | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | hiredis-ssl | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | hopm | `DROP_IN_PARTIAL` | L5-loaded | L5-loaded | yes | out-of-scope |
 | icecast2 | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | ircd-hybrid | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| ixwebsocket-libs | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
 | ldnsutils | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | lftp | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libafflib0v5 | `DROP_IN_PARTIAL` | L4-linked | L4-linked | yes | runtime-failure |
+| libcjose0 | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libcpp-httplib0.11 | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libcrypt-openssl-bignum-perl | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libcrypt-openssl-dsa-perl | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
@@ -1153,31 +1194,35 @@ baseline-normalized rather than an aspirational claim.
 | libcrypt-openssl-rsa-perl | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libcrypt-openssl-x509-perl | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libcrypt-smime-perl | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| libdcmtk17 | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| libddsc0debian | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
 | libeac3 | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
+| libengine-gost-openssl | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libengine-pkcs11-openssl | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
 | libevent-openssl-2.1-7 | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libfsapfs1 | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
+| libgetdns10 | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 
 ### The ladder
 
 | level | families |
 |---|---|
-| L2-configured | 202 |
-| L3-built | 189 |
-| L4-linked | 181 |
-| L5-loaded | 162 |
-| L6-runtime | 150 |
-| L7-functional | 149 |
+| L2-configured | 260 |
+| L3-built | 233 |
+| L4-linked | 225 |
+| L5-loaded | 202 |
+| L6-runtime | 186 |
+| L7-functional | 184 |
 
-The ladder is over the frozen P1000: 1000 counted families, 181
-measurable and 819 not applicable. **UNKNOWN is 0** -- every counted
+The ladder is over the frozen P1000: 1000 counted families, 226
+measurable and 774 not applicable. **UNKNOWN is 0** -- every counted
 family is measured, and a family this venue cannot pose the drop-in question for is
 an honest non-applicability, not an unknown.
 
 ### Authority baseline and the non-claims
 
-The candidate reached its authority-applicable baseline for **all 181
-measurable families** (180/181). The 5 non-claims
+The candidate reached its authority-applicable baseline for **all 226
+measurable families** (223/226). The 5 non-claims
 recorded with the run apply in full:
 
 * a selected population is not a random sample: the 1,000 families chosen from frozen ranking evidence are a selected population, and their rates do not generalise to all downstream software
@@ -1193,16 +1238,16 @@ Every one of the 1000 counted families is partitioned by its **deepest blocker**
 | rank | blocker class | blocked families | mover potential | to-pass potential | fixability | per-fix leverage |
 |---|---|---|---|---|---|---|
 | 1 | `no-admitted-recipe` | 697 | 697 | 0 | `recipe-admission` | 1.0 |
-| 2 | `authority-baseline-limited` | 90 | 90 | 90 | `authority-limited` | 90.0 |
-| 3 | `candidate-configure-failure` | 28 | 28 | 28 | `candidate-fix` | 28.0 |
-| 4 | `no-fixture` | 9 | 9 | 9 | `fixture-addition` | 1.0 |
+| 2 | `candidate-configure-failure` | 43 | 43 | 43 | `candidate-fix` | 43.0 |
+| 3 | `authority-baseline-limited` | 31 | 31 | 31 | `authority-limited` | 31.0 |
+| 4 | `no-fixture` | 12 | 12 | 12 | `fixture-addition` | 1.0 |
 | 5 | `candidate-load-failure` | 4 | 4 | 4 | `candidate-fix` | 4.0 |
-| 6 | `candidate-link-failure` | 3 | 3 | 3 | `candidate-fix` | 3.0 |
-| 7 | `candidate-functional-failure` | 2 | 2 | 2 | `candidate-fix` | 2.0 |
-| 8 | `candidate-runtime-failure` | 2 | 2 | 2 | `candidate-fix` | 2.0 |
+| 6 | `candidate-functional-failure` | 3 | 3 | 3 | `candidate-fix` | 3.0 |
+| 7 | `candidate-link-failure` | 3 | 3 | 3 | `candidate-fix` | 3.0 |
+| 8 | `candidate-runtime-failure` | 3 | 3 | 3 | `candidate-fix` | 3.0 |
 | 9 | `recipe-build-system-unsupported` | 1 | 1 | 1 | `recipe-build-system` | 1.0 |
 
-**836 of the 1000 counted families are blocked; 164 are `DROP_IN_PASS`.** The 8 shared blocker classes are the recipe-backed failures and the missing fixtures, not the breadth of recipe admission (`no-admitted-recipe`, 697 families, has per-fix leverage 1).
+**797 of the 1000 counted families are blocked; 203 are `DROP_IN_PASS`.** The 8 shared blocker classes are the recipe-backed failures and the missing fixtures, not the breadth of recipe admission (`no-admitted-recipe`, 697 families, has per-fix leverage 1).
 
 The funnel, from the committed candidate rows. The `kind` column separates the
 **execution rungs** from the **baseline-normalized verdict count**: `drop-in-pass` is
@@ -1213,14 +1258,14 @@ funnel.
 |---|---|---|---|
 | rung | counted | 1000 | 1000/1000 (100.0%) |
 | rung | with-admitted-recipe | 307 | 307/1000 (30.7%) |
-| rung | configured | 202 | 202/1000 (20.2%) |
-| rung | linked | 181 | 181/1000 (18.1%) |
-| rung | loaded | 162 | 162/1000 (16.2%) |
-| rung | runtime | 150 | 150/1000 (15.0%) |
-| rung | functional | 149 | 149/1000 (14.9%) |
-| verdict | drop-in-pass | 164 | 164/1000 (16.4%) |
+| rung | configured | 260 | 260/1000 (26.0%) |
+| rung | linked | 225 | 225/1000 (22.5%) |
+| rung | loaded | 202 | 202/1000 (20.2%) |
+| rung | runtime | 186 | 186/1000 (18.6%) |
+| rung | functional | 184 | 184/1000 (18.4%) |
+| verdict | drop-in-pass | 203 | 203/1000 (20.3%) |
 
-The material caveat: of the 164 drop-in passes, 15 are at L4-linked with no admitted runtime workload for those families and 149 reach L5 or above.
+The material caveat: of the 203 drop-in passes, 19 are at L4-linked with no admitted runtime workload for those families and 184 reach L5 or above.
 
 The recipe-less decomposition and the (heuristic) feasible recipe queue are in the detailed report; a heuristic ranking of buildability is not a measurement of it.
 

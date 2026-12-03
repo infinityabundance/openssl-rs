@@ -1,0 +1,620 @@
+[downstream-p1000-run] running the frozen P1000 (1000 families) against the frozen candidate artifacts/phase2/install (identity e7ca50c4686d2ccb..., version 0.0.54, commit d72c60d9cdf6)
+  [p1000    1] libssh       authority L7-functional    
+  [p1000    1] libssh       candidate L7-functional    
+  [p1000    2] jwt          authority L7-functional    
+  [p1000    2] jwt          candidate L7-functional    
+  [p1000    8] coturn       authority L4-linked        
+  [p1000    8] coturn       candidate L4-linked        
+  [p1000    9] curl         authority L7-functional    
+  [p1000    9] curl         candidate L7-functional    
+  [p1000   10] dnsdist      authority L1-admitted-source configure failed: Package 'libedit', required by 'virtual:wo
+  [p1000   10] dnsdist      candidate L1-admitted-source configure failed: Package 'libedit', required by 'virtual:wo
+  [p1000   11] dovecot      authority L7-functional    
+  [p1000   11] dovecot      candidate L7-functional    
+  [p1000   12] fido2        authority L7-functional    
+  [p1000   12] fido2        candidate L7-functional    
+  [p1000   14] haproxy      authority L7-functional    
+  [p1000   14] haproxy      candidate L7-functional    
+  [p1000   15] hydra        authority L7-functional    
+  [p1000   15] hydra        candidate L7-functional    
+  [p1000   16] isync        authority L7-functional    
+  [p1000   16] isync        candidate L7-functional    
+  [p1000   17] kmod         authority L7-functional    
+  [p1000   17] kmod         candidate L7-functional    
+  [p1000   18] lastpass-cli authority L5-loaded        no admitted deterministic local workload exists for this pro
+  [p1000   18] lastpass-cli candidate L5-loaded        no admitted deterministic local workload exists for this pro
+  [p1000   21] librdkafka   authority L7-functional    
+  [p1000   21] librdkafka   candidate L7-functional    
+  [p1000   22] libshout     authority L5-loaded        libshout did not stream over TLS
+  [p1000   22] libshout     candidate L5-loaded        libshout did not stream over TLS
+  [p1000   23] libstrophe   authority L7-functional    
+  [p1000   23] libstrophe   candidate L7-functional    
+  [p1000   24] libwebsockets authority L7-functional    
+  [p1000   24] libwebsockets candidate L7-functional    
+  [p1000   25] lighttpd     authority L7-functional    
+  [p1000   25] lighttpd     candidate L7-functional    
+  [p1000   27] monit        authority L7-functional    
+  [p1000   27] monit        candidate L7-functional    
+  [p1000   28] mosquitto    authority L7-functional    
+  [p1000   28] mosquitto    candidate L7-functional    
+  [p1000   31] nmap         authority L7-functional    
+  [p1000   31] nmap         candidate L7-functional    
+  [p1000   32] nmh          authority L4-linked        the run produced no source tree to load from
+  [p1000   32] nmh          candidate L1-admitted-source configure failed: checking for library containing opendir...
+  [p1000   33] nsd          authority L7-functional    
+  [p1000   33] nsd          candidate L7-functional    
+  [p1000   34] openssh      authority L7-functional    
+  [p1000   34] openssh      candidate L7-functional    
+  [p1000   35] openvpn      authority L7-functional    
+  [p1000   35] openvpn      candidate L7-functional    
+  [p1000   37] pdns         authority L1-admitted-source configure failed: checking whether strerror_r returns char *
+  [p1000   37] pdns         candidate L1-admitted-source configure failed: checking whether strerror_r returns char *
+  [p1000   39] pure-ftpd    authority L7-functional    
+  [p1000   39] pure-ftpd    candidate L7-functional    
+  [p1000   40] redis        authority L7-functional    
+  [p1000   40] redis        candidate L7-functional    
+  [p1000   42] s-nail       authority L7-functional    
+  [p1000   42] s-nail       candidate L7-functional    
+  [p1000   44] sofia-sip    authority L7-functional    
+  [p1000   44] sofia-sip    candidate L7-functional    
+  [p1000   45] squid        authority L7-functional    
+  [p1000   45] squid        candidate L7-functional    
+  [p1000   46] ssldump      authority L7-functional    
+  [p1000   46] ssldump      candidate L7-functional    
+  [p1000   50] unbound      authority L1-admitted-source configure failed: checking whether more special flags are re
+  [p1000   50] unbound      candidate L1-admitted-source configure failed: checking whether more special flags are re
+  [p1000   52] w3m          authority L7-functional    
+  [p1000   52] w3m          candidate L7-functional    
+  [p1000   53] znc          authority L7-functional    
+  [p1000   53] znc          candidate L7-functional    
+  [p1000   55] axel         authority L7-functional    
+  [p1000   55] axel         candidate L7-functional    
+  [p1000   58] dmg2img      authority L1-admitted-source the build failed: make: *** [Makefile:20: vfdecrypt] Error 1
+  [p1000   58] dmg2img      candidate L1-admitted-source the build failed: make: *** [Makefile:20: vfdecrypt] Error 1
+  [p1000   59] efitools     authority L7-functional    
+  [p1000   59] efitools     candidate L7-functional    
+  [p1000   60] eggdrop      authority L7-functional    
+  [p1000   60] eggdrop      candidate L7-functional    
+  [p1000   62] fetchmail    authority L7-functional    
+  [p1000   62] fetchmail    candidate L7-functional    
+  [p1000   63] fossil       authority L7-functional    
+  [p1000   63] fossil       candidate L7-functional    
+  [p1000   65] git-crypt    authority L7-functional    
+  [p1000   65] git-crypt    candidate L7-functional    
+  [p1000   68] hitch        authority L7-functional    
+  [p1000   68] hitch        candidate L7-functional    
+  [p1000   70] ima-evm-utils authority L7-functional    
+  [p1000   70] ima-evm-utils candidate L7-functional    
+  [p1000   71] ipmitool     authority L1-admitted-source configure failed: ** Unable to build Solaris 9 x86 IPMI inte
+  [p1000   71] ipmitool     candidate L1-admitted-source configure failed: ** Unable to build Solaris 9 x86 IPMI inte
+  [p1000   72] irssi        authority L7-functional    
+  [p1000   72] irssi        candidate L7-functional    
+  [p1000   73] keepalived   authority L7-functional    
+  [p1000   73] keepalived   candidate L7-functional    
+  [p1000   75] krb5-pkinit  authority L4-linked        
+  [p1000   75] krb5-pkinit  candidate L4-linked        
+  [p1000   76] libcoap      authority L7-functional    
+  [p1000   76] libcoap      candidate L7-functional    
+  [p1000   77] libjose      authority L7-functional    
+  [p1000   77] libjose      candidate L7-functional    
+  [p1000   79] librelp      authority L7-functional    
+  [p1000   79] librelp      candidate L7-functional    
+  [p1000   81] libtpms      authority L7-functional    
+  [p1000   81] libtpms      candidate L7-functional    
+  [p1000   82] libu2f-server authority L7-functional    
+  [p1000   82] libu2f-server candidate L7-functional    
+  [p1000   83] libzip       authority L7-functional    
+  [p1000   83] libzip       candidate L7-functional    
+  [p1000   84] links        authority L7-functional    
+  [p1000   84] links        candidate L7-functional    
+  [p1000   86] mokutil      authority L4-linked        
+  [p1000   86] mokutil      candidate L4-linked        
+  [p1000   88] nginx        authority L7-functional    
+  [p1000   88] nginx        candidate L7-functional    
+  [p1000   90] opendkim     authority L7-functional    
+  [p1000   90] opendkim     candidate L7-functional    
+  [p1000   92] openssh-server authority L5-loaded        sshd did not listen on its fixture port
+  [p1000   92] openssh-server candidate L5-loaded        sshd did not listen on its fixture port
+  [p1000   94] partclone    authority L7-functional    
+  [p1000   94] partclone    candidate L5-loaded        partclone did not produce the expected torrent SHA-1 and res
+  [p1000   95] pdns-recursor authority L1-admitted-source configure failed: checking for library containing clock_gett
+  [p1000   95] pdns-recursor candidate L1-admitted-source configure failed: checking for library containing clock_gett
+  [p1000   97] postfix      authority L7-functional    
+  [p1000   97] postfix      candidate L7-functional    
+  [p1000   98] proftpd      authority L6-runtime       LIST over the PROT P data connection did not list the fixtur
+  [p1000   98] proftpd      candidate L7-functional    
+  [p1000   99] prosody      authority L7-functional    
+  [p1000   99] prosody      candidate L7-functional    
+  [p1000  102] radsecproxy  authority L7-functional    
+  [p1000  102] radsecproxy  candidate L7-functional    
+  [p1000  103] slrn         authority L7-functional    
+  [p1000  103] slrn         candidate L7-functional    
+  [p1000  104] socat        authority L7-functional    
+  [p1000  104] socat        candidate L7-functional    
+  [p1000  105] swtpm        authority L7-functional    
+  [p1000  105] swtpm        candidate L7-functional    
+  [p1000  107] tcpdump      authority L7-functional    
+  [p1000  107] tcpdump      candidate L7-functional    
+  [p1000  108] tcpflow      authority L1-admitted-source cmake configure failed: -- Looking for include file python2.
+  [p1000  108] tcpflow      candidate L1-admitted-source cmake configure failed: -- Looking for include file python2.
+  [p1000  110] tinc         authority L7-functional    
+  [p1000  110] tinc         candidate L7-functional    
+  [p1000  115] vboot-utils  authority L3-built         the build produced no artifact matching 'build/futility/futi
+  [p1000  115] vboot-utils  candidate L3-built         the build produced no artifact matching 'build/futility/futi
+  [p1000  116] vsftpd       authority L7-functional    
+  [p1000  116] vsftpd       candidate L7-functional    
+  [p1000  119] xrdp         authority L1-admitted-source configure failed: checking whether C compiler accepts -Werro
+  [p1000  119] xrdp         candidate L1-admitted-source configure failed: checking whether C compiler accepts -Werro
+  [p1000  120] yadifa       authority L5-loaded        no admitted deterministic local workload exists for this pro
+  [p1000  120] yadifa       candidate L5-loaded        no admitted deterministic local workload exists for this pro
+  [p1000  122] afflib       authority L4-linked        the program did not start and report its version
+  [p1000  122] afflib       candidate L4-linked        the program did not start and report its version
+  [p1000  123] apr-util     authority L2-configured    the build failed: /bin/bash /usr/share/apr-1.0/build/libtool
+  [p1000  123] apr-util     candidate L2-configured    the build failed: /bin/bash /usr/share/apr-1.0/build/libtool
+  [p1000  126] dnsperf      authority L1-admitted-source configure failed: checking whether more special flags are re
+  [p1000  126] dnsperf      candidate L1-admitted-source configure failed: checking whether more special flags are re
+  [p1000  127] duo_unix     authority L7-functional    
+  [p1000  127] duo_unix     candidate L7-functional    
+  [p1000  132] gensio       authority L7-functional    
+  [p1000  132] gensio       candidate L7-functional    
+  [p1000  133] getdns       authority L7-functional    
+  [p1000  133] getdns       candidate L7-functional    
+  [p1000  137] hcxtools     authority L7-functional    
+  [p1000  137] hcxtools     candidate L7-functional    
+  [p1000  138] icecast      authority L7-functional    
+  [p1000  138] icecast      candidate L7-functional    
+  [p1000  139] krb5         authority L4-linked        
+  [p1000  139] krb5         candidate L4-linked        
+  [p1000  141] ldns         authority L7-functional    
+  [p1000  141] ldns         candidate L7-functional    
+  [p1000  143] libevent     authority L7-functional    
+  [p1000  143] libevent     candidate L7-functional    
+  [p1000  144] libgit2      authority L4-linked        
+  [p1000  144] libgit2      candidate L4-linked        
+  [p1000  145] libretls     authority L7-functional    
+  [p1000  145] libretls     candidate L7-functional    
+  [p1000  148] megatools    authority L1-admitted-source meson setup failed: Package 'libffi', required by 'gobject-2
+  [p1000  148] megatools    candidate L1-admitted-source meson setup failed: Package 'libffi', required by 'gobject-2
+  [p1000  149] memcached    authority L7-functional    
+  [p1000  149] memcached    candidate L7-functional    
+  [p1000  153] neon         authority L7-functional    
+  [p1000  153] neon         candidate L7-functional    
+  [p1000  154] net-snmp     authority L7-functional    
+  [p1000  154] net-snmp     candidate L7-functional    
+  [p1000  155] nrpe         authority L7-functional    
+  [p1000  155] nrpe         candidate L7-functional    
+  [p1000  156] openiked     authority L2-configured    the build failed: gmake: *** [Makefile:136: all] Error 2
+  [p1000  156] openiked     candidate L2-configured    the build failed: gmake: *** [Makefile:136: all] Error 2
+  [p1000  158] osslsigncode authority L7-functional    
+  [p1000  158] osslsigncode candidate L7-functional    
+  [p1000  163] ruby         authority L7-functional    
+  [p1000  163] ruby         candidate L7-functional    
+  [p1000  164] sslscan      authority L7-functional    
+  [p1000  164] sslscan      candidate L7-functional    
+  [p1000  165] sslsplit     authority L7-functional    
+  [p1000  165] sslsplit     candidate L7-functional    
+  [p1000  167] strongswan   authority L7-functional    
+  [p1000  167] strongswan   candidate L7-functional    
+  [p1000  170] u-boot-tools authority L0-catalogued    fetching the pristine source from https://ftp.denx.de/pub/u-
+  [p1000  170] u-boot-tools candidate L0-catalogued    fetching the pristine source from https://ftp.denx.de/pub/u-
+  [p1000  173] yara         authority L7-functional    
+  [p1000  173] yara         candidate L7-functional    
+  [p1000  175] aircrack-ng  authority L7-functional    
+  [p1000  175] aircrack-ng  candidate L7-functional    
+  [p1000  177] apache2-utils authority L1-admitted-source configure failed: configure: error: the --with-apr parameter
+  [p1000  177] apache2-utils candidate L1-admitted-source configure failed: configure: error: the --with-apr parameter
+  [p1000  180] arm-trusted-firmware-tools authority L7-functional    
+  [p1000  180] arm-trusted-firmware-tools candidate L7-functional    
+  [p1000  183] bannergrab   authority L7-functional    
+  [p1000  183] bannergrab   candidate L7-functional    
+  [p1000  185] bind9        authority L3-built         the built artifact declares no libssl/libcrypto dependency, 
+  [p1000  185] bind9        candidate L3-built         the built artifact declares no libssl/libcrypto dependency, 
+  [p1000  189] casync       authority L7-functional    
+  [p1000  189] casync       candidate L7-functional    
+  [p1000  193] cjose        authority L7-functional    
+  [p1000  193] cjose        candidate L7-functional    
+  [p1000  197] conserver-client authority L4-linked        
+  [p1000  197] conserver-client candidate L4-linked        
+  [p1000  199] cowpatty     authority L7-functional    
+  [p1000  199] cowpatty     candidate L7-functional    
+  [p1000  202] cyrus-sasl-ntlm authority L4-linked        
+  [p1000  202] cyrus-sasl-ntlm candidate L4-linked        
+  [p1000  203] cyrus-sasl-scram authority L7-functional    
+  [p1000  203] cyrus-sasl-scram candidate L7-functional    
+  [p1000  205] dcap-tunnel-ssl authority L7-functional    
+  [p1000  205] dcap-tunnel-ssl candidate L7-functional    
+  [p1000  208] dma          authority L7-functional    
+  [p1000  208] dma          candidate L7-functional    
+  [p1000  211] dsniff       authority L1-admitted-source configure failed: configure: error: Berkeley DB with 1.85 co
+  [p1000  211] dsniff       candidate L1-admitted-source configure failed: configure: error: Berkeley DB with 1.85 co
+  [p1000  216] elinks       authority L7-functional    
+  [p1000  216] elinks       candidate L7-functional    
+  [p1000  217] encfs        authority L5-loaded        no admitted deterministic local workload exists for this pro
+  [p1000  217] encfs        candidate L5-loaded        no admitted deterministic local workload exists for this pro
+  [p1000  218] epic5        authority L7-functional    
+  [p1000  218] epic5        candidate L7-functional    
+  [p1000  220] eurephia     authority L2-configured    the build failed: gmake: *** [Makefile:136: all] Error 2
+  [p1000  220] eurephia     candidate L2-configured    the build failed: gmake: *** [Makefile:136: all] Error 2
+  [p1000  221] exim         authority L0-catalogued    fetching the pristine source from https://ftp.exim.org/pub/e
+  [p1000  221] exim         candidate L0-catalogued    fetching the pristine source from https://ftp.exim.org/pub/e
+  [p1000  223] fastd        authority L6-runtime       fastd's data path requires a TUN interface; the court contai
+  [p1000  223] fastd        candidate L6-runtime       fastd's data path requires a TUN interface; the court contai
+  [p1000  239] gridsite-clients authority L1-admitted-source configure failed: [Errno 2] No such file or directory: './co
+  [p1000  239] gridsite-clients candidate L1-admitted-source configure failed: [Errno 2] No such file or directory: './co
+  [p1000  243] gvpe         authority L5-loaded        no admitted deterministic local workload exists for this pro
+  [p1000  243] gvpe         candidate L5-loaded        no admitted deterministic local workload exists for this pro
+  [p1000  244] httperf      authority L7-functional    
+  [p1000  244] httperf      candidate L7-functional    
+  [p1000  245] httping      authority L7-functional    
+  [p1000  245] httping      candidate L7-functional    
+  [p1000  246] i2pd         authority L1-admitted-source cmake configure failed: CMake Error: The source directory "/
+  [p1000  246] i2pd         candidate L1-admitted-source cmake configure failed: CMake Error: The source directory "/
+  [p1000  249] ike-scan     authority L5-loaded        no admitted deterministic local workload exists for this pro
+  [p1000  249] ike-scan     candidate L5-loaded        no admitted deterministic local workload exists for this pro
+  [p1000  250] imapfilter   authority L7-functional    
+  [p1000  250] imapfilter   candidate L7-functional    
+  [p1000  251] iperf3       authority L7-functional    
+  [p1000  251] iperf3       candidate L7-functional    
+  [p1000  252] ipmiutil     authority L2-configured    the build failed: make: *** [Makefile:357: all] Error 2
+  [p1000  252] ipmiutil     candidate L2-configured    the build failed: make: *** [Makefile:357: all] Error 2
+  [p1000  253] ircii        authority L7-functional    
+  [p1000  253] ircii        candidate L7-functional    
+  [p1000  254] jimtcl       authority L7-functional    
+  [p1000  254] jimtcl       candidate L7-functional    
+  [p1000  258] kea          authority L7-functional    
+  [p1000  258] kea          candidate L7-functional    
+  [p1000  263] libarchive   authority L7-functional    
+  [p1000  263] libarchive   candidate L7-functional    
+  [p1000  264] libesmtp     authority L7-functional    
+  [p1000  264] libesmtp     candidate L7-functional    
+  [p1000  265] libevhtp     authority L7-functional    
+  [p1000  265] libevhtp     candidate L7-functional    
+  [p1000  266] libfsverity  authority L7-functional    
+  [p1000  266] libfsverity  candidate L7-functional    
+  [p1000  269] libmongocrypt authority L4-linked        
+  [p1000  269] libmongocrypt candidate L4-linked        
+  [p1000  270] libnetconf2  authority L7-functional    
+  [p1000  270] libnetconf2  candidate L7-functional    
+  [p1000  271] liboauth2    authority L7-functional    
+  [p1000  271] liboauth2    candidate L7-functional    
+  [p1000  272] librabbitmq  authority L7-functional    
+  [p1000  272] librabbitmq  candidate L7-functional    
+  [p1000  275] libre        authority L7-functional    
+  [p1000  275] libre        candidate L7-functional    
+  [p1000  278] libtins      authority L7-functional    
+  [p1000  278] libtins      candidate L7-functional    
+  [p1000  280] lua-cqueues  authority L4-linked        
+  [p1000  280] lua-cqueues  candidate L4-linked        
+  [p1000  281] lua-luaossl  authority L7-functional    
+  [p1000  281] lua-luaossl  candidate L7-functional    
+  [p1000  282] lua-sec      authority L7-functional    
+  [p1000  282] lua-sec      candidate L7-functional    
+  [p1000  286] lynx         authority L7-functional    
+  [p1000  286] lynx         candidate L7-functional    
+  [p1000  287] makepasswd   authority L7-functional    
+  [p1000  287] makepasswd   candidate L7-functional    
+  [p1000  291] medusa       authority L4-linked        the program did not start and report its version
+  [p1000  291] medusa       candidate L4-linked        the program did not start and report its version
+  [p1000  292] mini-httpd   authority L7-functional    
+  [p1000  292] mini-httpd   candidate L7-functional    
+  [p1000  293] minizip-ng   authority L7-functional    
+  [p1000  293] minizip-ng   candidate L7-functional    
+  [p1000  294] mktorrent    authority L7-functional    
+  [p1000  294] mktorrent    candidate L7-functional    
+  [p1000  296] mosh         authority L5-loaded        no admitted deterministic local workload exists for this pro
+  [p1000  296] mosh         candidate L5-loaded        no admitted deterministic local workload exists for this pro
+  [p1000  299] mumble-server authority L7-functional    
+  [p1000  299] mumble-server candidate L7-functional    
+  [p1000  302] nagios-plugins-http authority L2-configured    the build failed: make: *** [Makefile:1785: all] Error 2
+  [p1000  302] nagios-plugins-http candidate L2-configured    the build failed: make: *** [Makefile:1785: all] Error 2
+  [p1000  303] nagios-plugins-ldap authority L2-configured    the build failed: make: *** [Makefile:1785: all] Error 2
+  [p1000  303] nagios-plugins-ldap candidate L2-configured    the build failed: make: *** [Makefile:1785: all] Error 2
+  [p1000  304] nagios-plugins-smtp authority L2-configured    the build failed: make: *** [Makefile:1785: all] Error 2
+  [p1000  304] nagios-plugins-smtp candidate L2-configured    the build failed: make: *** [Makefile:1785: all] Error 2
+  [p1000  306] nagios-plugins-tcp authority L2-configured    the build failed: make: *** [Makefile:1785: all] Error 2
+  [p1000  306] nagios-plugins-tcp candidate L2-configured    the build failed: make: *** [Makefile:1785: all] Error 2
+  [p1000  307] ncrack       authority L7-functional    
+  [p1000  307] ncrack       candidate L7-functional    
+  [p1000  312] nghttp2      authority L1-admitted-source configure failed: configure: Package 'jansson', required by 
+  [p1000  312] nghttp2      candidate L1-admitted-source configure failed: configure: Package 'jansson', required by 
+  [p1000  315] njs          authority L7-functional    
+  [p1000  315] njs          candidate L7-functional    
+  [p1000  316] nmap-ncat    authority L7-functional    
+  [p1000  316] nmap-ncat    candidate L7-functional    
+  [p1000  325] nsca-ng-client authority L4-linked        
+  [p1000  325] nsca-ng-client candidate L4-linked        
+  [p1000  326] nsca-ng-server authority L4-linked        
+  [p1000  326] nsca-ng-server candidate L4-linked        
+  [p1000  331] openfortivpn authority L2-configured    the build failed: make: *** [Makefile:582: src/openfortivpn-
+  [p1000  331] openfortivpn candidate L2-configured    the build failed: make: *** [Makefile:568: src/openfortivpn-
+  [p1000  334] openssh-client authority L7-functional    
+  [p1000  334] openssh-client candidate L7-functional    
+  [p1000  335] ophcrack     authority L1-admitted-source configure failed: configure: error: Cannot find ssl librarie
+  [p1000  335] ophcrack     candidate L1-admitted-source configure failed: configure: error: Cannot find ssl librarie
+  [p1000  341] partimage    authority L1-admitted-source configure failed: checking for strerror in -lcposix... no
+  [p1000  341] partimage    candidate L1-admitted-source configure failed: checking for strerror in -lcposix... no
+  [p1000  345] perdition    authority L2-configured    the build failed: make: *** [Makefile:396: all] Error 2
+  [p1000  345] perdition    candidate L2-configured    the build failed: make: *** [Makefile:396: all] Error 2
+  [p1000  347] perl-crypt-openssl-aes authority L7-functional    
+  [p1000  347] perl-crypt-openssl-aes candidate L7-functional    
+  [p1000  348] perl-crypt-openssl-bignum authority L7-functional    
+  [p1000  348] perl-crypt-openssl-bignum candidate L7-functional    
+  [p1000  349] perl-crypt-openssl-dsa authority L7-functional    
+  [p1000  349] perl-crypt-openssl-dsa candidate L7-functional    
+  [p1000  350] perl-crypt-openssl-random authority L7-functional    
+  [p1000  350] perl-crypt-openssl-random candidate L7-functional    
+  [p1000  351] perl-crypt-openssl-rsa authority L7-functional    
+  [p1000  351] perl-crypt-openssl-rsa candidate L7-functional    
+  [p1000  352] perl-crypt-openssl-x509 authority L7-functional    
+  [p1000  352] perl-crypt-openssl-x509 candidate L7-functional    
+  [p1000  353] perl-crypt-smime authority L7-functional    
+  [p1000  353] perl-crypt-smime candidate L7-functional    
+  [p1000  354] perl-crypt-ssleay authority L1-admitted-source the build failed: make: *** No targets specified and no make
+  [p1000  354] perl-crypt-ssleay candidate L1-admitted-source the build failed: make: *** No targets specified and no make
+  [p1000  355] perl-net-dns-sec authority L5-loaded        the workload did not report dnssec_sign=ok, dnssec_verify=ok
+  [p1000  355] perl-net-dns-sec candidate L5-loaded        the workload did not report dnssec_sign=ok, dnssec_verify=ok
+  [p1000  356] perl-net-ssleay authority L7-functional    
+  [p1000  356] perl-net-ssleay candidate L7-functional    
+  [p1000  357] pev          authority L4-linked        
+  [p1000  357] pev          candidate L4-linked        
+  [p1000  361] poco         authority L7-functional    
+  [p1000  361] poco         candidate L7-functional    
+  [p1000  364] proxytunnel  authority L7-functional    
+  [p1000  364] proxytunnel  candidate L7-functional    
+  [p1000  371] python3-m2crypto authority L1-admitted-source the pre-build step failed: ModuleNotFoundError: No module na
+  [p1000  371] python3-m2crypto candidate L1-admitted-source the pre-build step failed: ModuleNotFoundError: No module na
+  [p1000  372] python3-scrypt authority L1-admitted-source the pre-build step failed: ModuleNotFoundError: No module na
+  [p1000  372] python3-scrypt candidate L1-admitted-source the pre-build step failed: ModuleNotFoundError: No module na
+  [p1000  378] rhash        authority L7-functional    
+  [p1000  378] rhash        candidate L7-functional    
+  [p1000  380] rspamd       authority L1-admitted-source cmake configure failed: -- Configuring incomplete, errors oc
+  [p1000  380] rspamd       candidate L1-admitted-source cmake configure failed: -- Configuring incomplete, errors oc
+  [p1000  381] rsync        authority L7-functional    
+  [p1000  381] rsync        candidate L7-functional    
+  [p1000  386] sbsigntool   authority L1-admitted-source configure failed: configure: error: libuuid (from the uuid p
+  [p1000  386] sbsigntool   candidate L1-admitted-source configure failed: configure: error: libuuid (from the uuid p
+  [p1000  390] shellinabox  authority L7-functional    
+  [p1000  390] shellinabox  candidate L7-functional    
+  [p1000  391] siege        authority L7-functional    
+  [p1000  391] siege        candidate L7-functional    
+  [p1000  392] sipp         authority L7-functional    
+  [p1000  392] sipp         candidate L7-functional    
+  [p1000  393] sipsak       authority L7-functional    
+  [p1000  393] sipsak       candidate L7-functional    
+  [p1000  394] slowhttptest authority L7-functional    
+  [p1000  394] slowhttptest candidate L7-functional    
+  [p1000  397] sqlcipher    authority L2-configured    the build failed: make: *** [Makefile:839: sqlite3.c] Error 
+  [p1000  397] sqlcipher    candidate L2-configured    the build failed: make: *** [Makefile:839: sqlite3.c] Error 
+  [p1000  400] sscg         authority L7-functional    
+  [p1000  400] sscg         candidate L7-functional    
+  [p1000  401] ssmtp        authority L7-functional    
+  [p1000  401] ssmtp        candidate L7-functional    
+  [p1000  403] stunnel      authority L7-functional    
+  [p1000  403] stunnel      candidate L7-functional    
+  [p1000  408] tcl-tls      authority L7-functional    
+  [p1000  408] tcl-tls      candidate L7-functional    
+  [p1000  413] tnftp        authority L7-functional    
+  [p1000  413] tnftp        candidate L7-functional    
+  [p1000  417] tpm2-tools   authority L1-admitted-source the pre-build step failed: autoreconf: error: /work/court/ph
+  [p1000  417] tpm2-tools   candidate L1-admitted-source the pre-build step failed: autoreconf: error: /work/court/ph
+  [p1000  421] trousers     authority L5-loaded        no admitted deterministic local workload exists for this pro
+  [p1000  421] trousers     candidate L5-loaded        no admitted deterministic local workload exists for this pro
+  [p1000  423] unbound-anchor authority L1-admitted-source configure failed: checking whether more special flags are re
+  [p1000  423] unbound-anchor candidate L1-admitted-source configure failed: checking whether more special flags are re
+  [p1000  429] weex         authority L2-configured    the build failed: checking for strerror... yes
+  [p1000  429] weex         candidate L2-configured    the build failed: checking for strerror... yes
+  [p1000  432] wrk          authority L7-functional    
+  [p1000  432] wrk          candidate L7-functional    
+  [p1000  434] xar          authority L1-admitted-source the pre-build step failed: make: *** [lib/Makefile.inc:199: 
+  [p1000  434] xar          candidate L1-admitted-source the pre-build step failed: make: *** [lib/Makefile.inc:199: 
+  [p1000  435] xilinx-bootgen authority L7-functional    
+  [p1000  435] xilinx-bootgen candidate L5-loaded        the consumer did not sign the fixture
+  [p1000  436] yapet        authority L2-configured    the build failed: make: *** [Makefile:429: all] Error 2
+  [p1000  436] yapet        candidate L2-configured    the build failed: make: *** [Makefile:429: all] Error 2
+  [p1000  442] s2n-tls      authority L7-functional    
+  [p1000  442] s2n-tls      candidate L7-functional    
+  [p1000  444] bibtexconv   authority L2-configured    the build failed: gmake: *** [Makefile:156: all] Error 2
+  [p1000  444] bibtexconv   candidate L2-configured    the build failed: gmake: *** [Makefile:156: all] Error 2
+  [p1000  449] cyrus-sasl   authority L7-functional    
+  [p1000  449] cyrus-sasl   candidate L7-functional    
+  [p1000  450] davix        authority L2-configured    the build failed: Cannot regenerate version.cmake from git
+  [p1000  450] davix        candidate L2-configured    the build failed: Cannot regenerate version.cmake from git
+  [p1000  459] gss-ntlmssp  authority L4-linked        
+  [p1000  459] gss-ntlmssp  candidate L4-linked        
+  [p1000  460] h2o          authority L7-functional    
+  [p1000  460] h2o          candidate L7-functional    
+  [p1000  461] httpd        authority L1-admitted-source configure failed: configure: error: the --with-apr parameter
+  [p1000  461] httpd        candidate L1-admitted-source configure failed: configure: error: the --with-apr parameter
+  [p1000  463] libewf       authority L3-built         the built artifact declares no libssl/libcrypto dependency, 
+  [p1000  463] libewf       candidate L3-built         the built artifact declares no libssl/libcrypto dependency, 
+  [p1000  465] libpaho-mqtt authority L7-functional    
+  [p1000  465] libpaho-mqtt candidate L7-functional    
+  [p1000  466] libxmlsec1   authority L7-functional    
+  [p1000  466] libxmlsec1   candidate L7-functional    
+  [p1000  468] monitoring-plugins authority L2-configured    the build failed: make: *** [Makefile:1785: all] Error 2
+  [p1000  468] monitoring-plugins candidate L2-configured    the build failed: make: *** [Makefile:1785: all] Error 2
+  [p1000  469] mutt         authority L7-functional    
+  [p1000  469] mutt         candidate L7-functional    
+  [p1000  474] nzbget       authority L2-configured    the build failed: make: *** [Makefile:980: all] Error 2
+  [p1000  474] nzbget       candidate L2-configured    the build failed: make: *** [Makefile:980: all] Error 2
+  [p1000  476] openldap     authority L7-functional    
+  [p1000  476] openldap     candidate L7-functional    
+  [p1000  478] php          authority L7-functional    
+  [p1000  478] php          candidate L7-functional    
+  [p1000  484] qpdf         authority L7-functional    
+  [p1000  484] qpdf         candidate L7-functional    
+  [p1000  485] rabbitmq-c   authority L7-functional    
+  [p1000  485] rabbitmq-c   candidate L7-functional    
+  [p1000  494] srt          authority L7-functional    
+  [p1000  494] srt          candidate L7-functional    
+  [p1000  495] srtp         authority L7-functional    
+  [p1000  495] srtp         candidate L7-functional    
+  [p1000  496] stubby       authority L3-built         the build produced no artifact matching 'b/stubby'
+  [p1000  496] stubby       candidate L3-built         the build produced no artifact matching 'b/stubby'
+  [p1000  504] yafc         authority L3-built         the build produced no artifact matching 'src/yafc'
+  [p1000  504] yafc         candidate L3-built         the build produced no artifact matching 'src/yafc'
+  [p1000  516] afftools     authority L4-linked        the program did not start and report its version
+  [p1000  516] afftools     candidate L4-linked        the program did not start and report its version
+  [p1000  525] apache2-bin  authority L1-admitted-source configure failed: configure: error: the --with-apr parameter
+  [p1000  525] apache2-bin  candidate L1-admitted-source configure failed: configure: error: the --with-apr parameter
+  [p1000  527] apache2-http2 authority L1-admitted-source configure failed: configure: error: the --with-apr parameter
+  [p1000  527] apache2-http2 candidate L1-admitted-source configure failed: configure: error: the --with-apr parameter
+  [p1000  528] apache2-ssl  authority L1-admitted-source configure failed: configure: error: the --with-apr parameter
+  [p1000  528] apache2-ssl  candidate L1-admitted-source configure failed: configure: error: the --with-apr parameter
+  [p1000  529] apk-tools    authority L1-admitted-source the build failed: make: *** [Make.rules:337: src/] Error 2
+  [p1000  529] apk-tools    candidate L1-admitted-source the build failed: make: *** [Make.rules:337: src/] Error 2
+  [p1000  530] appx-util    authority L7-functional    
+  [p1000  530] appx-util    candidate L7-functional    
+  [p1000  536] asterisk-srtp authority L7-functional    
+  [p1000  536] asterisk-srtp candidate L7-functional    
+  [p1000  538] atheme-services authority L3-built         the build produced no artifact matching 'src/services/.libs/
+  [p1000  538] atheme-services candidate L3-built         the build produced no artifact matching 'src/services/.libs/
+  [p1000  554] bip          authority L5-loaded        no admitted deterministic local workload exists for this pro
+  [p1000  554] bip          candidate L5-loaded        no admitted deterministic local workload exists for this pro
+  [p1000  563] bruteforce-salted-openssl authority L7-functional    
+  [p1000  563] bruteforce-salted-openssl candidate L7-functional    
+  [p1000  564] bruteforce-wallet authority L5-loaded        no admitted deterministic local workload exists for this pro
+  [p1000  564] bruteforce-wallet candidate L5-loaded        no admitted deterministic local workload exists for this pro
+  [p1000  575] canl-c       authority L1-admitted-source the build failed: ./src/gen_err_codes.pl < ./src/canl_error_
+  [p1000  575] canl-c       candidate L1-admitted-source the build failed: ./src/gen_err_codes.pl < ./src/canl_error_
+  [p1000  576] canl-c-examples authority L1-admitted-source the build failed: ./src/gen_err_codes.pl < ./src/canl_error_
+  [p1000  576] canl-c-examples candidate L1-admitted-source the build failed: ./src/gen_err_codes.pl < ./src/canl_error_
+  [p1000  578] carbon-c-relay authority L7-functional    
+  [p1000  578] carbon-c-relay candidate L7-functional    
+  [p1000  604] charybdis    authority L7-functional    
+  [p1000  604] charybdis    candidate L7-functional    
+  [p1000  608] ckermit      authority L1-admitted-source extracting the pristine source failed: the step failed with 
+  [p1000  608] ckermit      candidate L1-admitted-source extracting the pristine source failed: the step failed with 
+  [p1000  623] conserver-server authority L4-linked        
+  [p1000  623] conserver-server candidate L4-linked        
+  [p1000  633] curl-minimal authority L7-functional    
+  [p1000  633] curl-minimal candidate L7-functional    
+  [p1000  640] cyrus-sasl-digestmd5 authority L7-functional    
+  [p1000  640] cyrus-sasl-digestmd5 candidate L7-functional    
+  [p1000  642] dcmtk        authority L7-functional    
+  [p1000  642] dcmtk        candidate L7-functional    
+  [p1000  694] epic4        authority L2-configured    the build failed: make: *** [Makefile:112: epic] Error 2
+  [p1000  694] epic4        candidate L2-configured    the build failed: make: *** [Makefile:135: wserv4] Error 2
+  [p1000  695] epic5-lite   authority L7-functional    
+  [p1000  695] epic5-lite   candidate L7-functional    
+  [p1000  707] ewf-tools    authority L7-functional    
+  [p1000  707] ewf-tools    candidate L7-functional    
+  [p1000  708] ewftools     authority L7-functional    
+  [p1000  708] ewftools     candidate L7-functional    
+  [p1000  712] fdm          authority L6-runtime       the unrelated CA did not abort the IMAPS fetch
+  [p1000  712] fdm          candidate L6-runtime       the unrelated CA did not abort the IMAPS fetch
+  [p1000  736] fsverity-utils authority L7-functional    
+  [p1000  736] fsverity-utils candidate L7-functional    
+  [p1000  737] ftp-ssl      authority L2-configured    the build failed: make: *** [Makefile:7: ftp.build] Error 2
+  [p1000  737] ftp-ssl      candidate L2-configured    the build failed: make: *** [Makefile:7: ftp.build] Error 2
+  [p1000  738] ftpd-ssl     authority L2-configured    the build failed: make: *** [Makefile:7: ftpd.build] Error 2
+  [p1000  738] ftpd-ssl     candidate L2-configured    the build failed: make: *** [Makefile:7: ftpd.build] Error 2
+  [p1000  741] galera-3     authority L1-admitted-source cmake configure failed: See also "/work/court/phase24-build-
+  [p1000  741] galera-3     candidate L1-admitted-source cmake configure failed: See also "/work/court/phase24-build-
+  [p1000  742] galera-4     authority L1-admitted-source cmake configure failed: See also "/work/court/phase24-build-
+  [p1000  742] galera-4     candidate L1-admitted-source cmake configure failed: See also "/work/court/phase24-build-
+  [p1000  751] gftp-text    authority L7-functional    
+  [p1000  751] gftp-text    candidate L7-functional    
+  [p1000  769] globus-gsi-cert-utils authority L1-admitted-source configure failed: checking for globus-common >= 14, globus-o
+  [p1000  769] globus-gsi-cert-utils candidate L1-admitted-source configure failed: checking for globus-common >= 14, globus-o
+  [p1000  787] gmnisrv      authority L7-functional    
+  [p1000  787] gmnisrv      candidate L7-functional    
+  [p1000  799] gostsum      authority L7-functional    
+  [p1000  799] gostsum      candidate L7-functional    
+  [p1000  812] gsocket      authority L5-loaded        no admitted deterministic local workload exists for this pro
+  [p1000  812] gsocket      candidate L5-loaded        no admitted deterministic local workload exists for this pro
+  [p1000  825] h2o-evloop0.13 authority L7-functional    
+  [p1000  825] h2o-evloop0.13 candidate L7-functional    
+  [p1000  828] hcxkeys      authority L7-functional    
+  [p1000  828] hcxkeys      candidate L7-functional    
+  [p1000  836] hiredis-ssl  authority L7-functional    
+  [p1000  836] hiredis-ssl  candidate L7-functional    
+  [p1000  837] hopm         authority L5-loaded        no admitted deterministic local workload exists for this pro
+  [p1000  837] hopm         candidate L5-loaded        no admitted deterministic local workload exists for this pro
+  [p1000  841] httest       authority L1-admitted-source configure failed: checking for library containing strerror..
+  [p1000  841] httest       candidate L1-admitted-source configure failed: checking for library containing strerror..
+  [p1000  844] httrack      authority L1-admitted-source the fetched httrack 3.49.2 archive from https://download.htt
+  [p1000  844] httrack      candidate L1-admitted-source the fetched httrack 3.49.2 archive from https://download.htt
+  [p1000  849] icecast2     authority L7-functional    
+  [p1000  849] icecast2     candidate L7-functional    
+  [p1000  858] imapproxy    authority L2-configured    the build failed: make: *** [Makefile:67: src/main.o] Error 
+  [p1000  858] imapproxy    candidate L2-configured    the build failed: make: *** [Makefile:67: src/main.o] Error 
+  [p1000  859] imx-code-signing-tool authority L1-admitted-source the build failed: make: *** [Makefile:59: rel_bin] Error 2
+  [p1000  859] imx-code-signing-tool candidate L1-admitted-source the build failed: make: *** [Makefile:59: rel_bin] Error 2
+  [p1000  869] ircd-hybrid  authority L7-functional    
+  [p1000  869] ircd-hybrid  candidate L7-functional    
+  [p1000  873] ixwebsocket-libs authority L4-linked        
+  [p1000  873] ixwebsocket-libs candidate L4-linked        
+  [p1000  875] jabberd2     authority L1-admitted-source configure failed: ./configure: line 13330: syntax error near
+  [p1000  875] jabberd2     candidate L1-admitted-source configure failed: ./configure: line 13330: syntax error near
+  [p1000  884] kannel       authority L2-configured    the build failed: make: *** [Makefile:219: wmlscript/wsgram.
+  [p1000  884] kannel       candidate L2-configured    the build failed: make: *** [Makefile:219: wmlscript/wsgram.
+  [p1000  901] kore         authority L1-admitted-source the build failed: cc -Wall -Wno-error -Wno-missing-prototype
+  [p1000  901] kore         candidate L1-admitted-source the build failed: cc -Wall -Wno-error -Wno-missing-prototype
+  [p1000  904] krb5-k5tls   authority L3-built         the build produced no artifact matching 'src/plugins/tls/k5t
+  [p1000  904] krb5-k5tls   candidate L3-built         the build produced no artifact matching 'src/plugins/tls/k5t
+  [p1000  914] lcmaps-plugins-verify-proxy authority L1-admitted-source the build failed: make: *** No targets specified and no make
+  [p1000  914] lcmaps-plugins-verify-proxy candidate L1-admitted-source the build failed: make: *** No targets specified and no make
+  [p1000  915] ldnsutils    authority L7-functional    
+  [p1000  915] ldnsutils    candidate L7-functional    
+  [p1000  916] lftp         authority L7-functional    
+  [p1000  916] lftp         candidate L7-functional    
+  [p1000  920] libafflib0v5 authority L4-linked        the program did not start and report its version
+  [p1000  920] libafflib0v5 candidate L4-linked        the program did not start and report its version
+  [p1000  927] libaprutil1  authority L2-configured    the build failed: /bin/bash /usr/share/apr-1.0/build/libtool
+  [p1000  927] libaprutil1  candidate L2-configured    the build failed: /bin/bash /usr/share/apr-1.0/build/libtool
+  [p1000  936] libcjose0    authority L7-functional    
+  [p1000  936] libcjose0    candidate L7-functional    
+  [p1000  939] libcpp-httplib0.11 authority L7-functional    
+  [p1000  939] libcpp-httplib0.11 candidate L7-functional    
+  [p1000  942] libcrypt-openssl-bignum-perl authority L7-functional    
+  [p1000  942] libcrypt-openssl-bignum-perl candidate L7-functional    
+  [p1000  943] libcrypt-openssl-dsa-perl authority L7-functional    
+  [p1000  943] libcrypt-openssl-dsa-perl candidate L7-functional    
+  [p1000  944] libcrypt-openssl-ec-perl authority L7-functional    
+  [p1000  944] libcrypt-openssl-ec-perl candidate L7-functional    
+  [p1000  946] libcrypt-openssl-pkcs10-perl authority L7-functional    
+  [p1000  946] libcrypt-openssl-pkcs10-perl candidate L7-functional    
+  [p1000  947] libcrypt-openssl-random-perl authority L7-functional    
+  [p1000  947] libcrypt-openssl-random-perl candidate L7-functional    
+  [p1000  948] libcrypt-openssl-rsa-perl authority L7-functional    
+  [p1000  948] libcrypt-openssl-rsa-perl candidate L7-functional    
+  [p1000  949] libcrypt-openssl-x509-perl authority L7-functional    
+  [p1000  949] libcrypt-openssl-x509-perl candidate L7-functional    
+  [p1000  950] libcrypt-smime-perl authority L7-functional    
+  [p1000  950] libcrypt-smime-perl candidate L7-functional    
+  [p1000  951] libcrypt-ssleay-perl authority L1-admitted-source the build failed: make: *** No targets specified and no make
+  [p1000  951] libcrypt-ssleay-perl candidate L1-admitted-source the build failed: make: *** No targets specified and no make
+  [p1000  954] libcxxtools10 authority L2-configured    the build failed: libtool: compile:  g++ -DHAVE_CONFIG_H -I.
+  [p1000  954] libcxxtools10 candidate L2-configured    the build failed: libtool: compile:  g++ -DHAVE_CONFIG_H -I.
+  [p1000  957] libdcmtk17   authority L7-functional    
+  [p1000  957] libdcmtk17   candidate L7-functional    
+  [p1000  958] libddsc0debian authority L4-linked        
+  [p1000  958] libddsc0debian candidate L4-linked        
+  [p1000  959] libdigidoc-tools authority L2-configured    the build failed: [ 12%] Building C object libdigidoc/CMakeF
+  [p1000  959] libdigidoc-tools candidate L2-configured    the build failed: [  4%] Building C object libdigidoc/CMakeF
+  [p1000  960] libdigidoc2  authority L2-configured    the build failed: [ 33%] Building C object libdigidoc/CMakeF
+  [p1000  960] libdigidoc2  candidate L2-configured    the build failed: [ 12%] Building C object libdigidoc/CMakeF
+  [p1000  962] libdkim1d    authority L1-admitted-source the build failed: make: *** [Makefile:36: dkimverify.o] Erro
+  [p1000  962] libdkim1d    candidate L1-admitted-source the build failed: make: *** [Makefile:36: dkimverify.o] Erro
+  [p1000  968] libeac3      authority L4-linked        
+  [p1000  968] libeac3      candidate L4-linked        
+  [p1000  974] libengine-gost-openssl authority L7-functional    
+  [p1000  974] libengine-gost-openssl candidate L7-functional    
+  [p1000  975] libengine-pkcs11-openssl authority L4-linked        
+  [p1000  975] libengine-pkcs11-openssl candidate L4-linked        
+  [p1000  976] libevent-openssl-2.1-7 authority L7-functional    
+  [p1000  976] libevent-openssl-2.1-7 candidate L7-functional    
+  [p1000  981] libfreefare0 authority L2-configured    the build failed: [ 12%] Building C object libfreefare/CMake
+  [p1000  981] libfreefare0 candidate L2-configured    the build failed: [ 12%] Building C object libfreefare/CMake
+  [p1000  984] libfsapfs-utils authority L3-built         the built artifact declares no libssl/libcrypto dependency, 
+  [p1000  984] libfsapfs-utils candidate L3-built         the built artifact declares no libssl/libcrypto dependency, 
+  [p1000  985] libfsapfs1   authority L4-linked        
+  [p1000  985] libfsapfs1   candidate L4-linked        
+  [p1000  992] libgetdns10  authority L7-functional    
+  [p1000  992] libgetdns10  candidate L7-functional    
+[downstream-p1000-run] families=1000 recipe_backed=307 measurable=226 not_applicable=774 reaches_baseline=223 patches=0
+  ladder: families=1000 levels={'L2-configured': 260, 'L3-built': 233, 'L4-linked': 225, 'L5-loaded': 202, 'L6-runtime': 186, 'L7-functional': 184}
+  verdicts: {'DROP_IN_PASS': 203, 'DROP_IN_FAIL': 3, 'DROP_IN_PARTIAL': 20, 'DROP_IN_UNKNOWN': 0, 'DROP_IN_NOT_APPLICABLE': 774}
+  identity_hash=e7ca50c4686d2ccb2408ebf84f76bbf0be9522d6de403cd538b4cf4d5fd8b3c1
+  -> forensics/downstream/p1000-run.json

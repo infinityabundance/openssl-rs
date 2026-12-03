@@ -1110,9 +1110,12 @@ def _mutations(inputs: dict, body: dict) -> list[tuple[str, str, dict]]:
     m4["rates"]["unweighted"]["PASS"]["count"] += 1
     out.append(("hostility_mixed_into_p1000_rate", "hostility", m4))
 
-    # (5) a typed rate that disagrees with the verdicts.
+    # (5) a typed rate that disagrees with the verdicts. The mutation is data-driven (the derived
+    #     count plus one) rather than a fixed literal: a literal that happens to equal the current
+    #     derived FAIL count makes the mutation a no-op and the control silently stops testing.
     m5 = copy.deepcopy(body)
-    m5["rates"]["unweighted"]["FAIL"]["count"] = 3
+    m5["rates"]["unweighted"]["FAIL"]["count"] = (
+        m5["rates"]["unweighted"]["FAIL"]["count"] + 1)
     out.append(("typed_rate_disagrees_with_verdicts", "rates", m5))
 
     # (6) a hostility failure recorded as not preserved.
