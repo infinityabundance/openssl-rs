@@ -42,6 +42,8 @@ GROUP_IDS = {
     "SecP384r1MLKEM1024": 4589,  # 0x11ED
     "secp256r1": 23,             # 0x0017
     "secp384r1": 24,             # 0x0018
+    "secp521r1": 25,             # 0x0019
+    "x448": 30,                  # 0x001E
 }
 DEFAULT_GROUPS = "X25519MLKEM768,SecP256r1MLKEM768,SecP384r1MLKEM1024"
 UNIMPLEMENTED_PEER_GROUP = "curveSM2MLKEM768"  # peer has it; candidate group table does not
@@ -105,6 +107,7 @@ PEER_CURVE_GROUP = {
     "prime256v1": "secp256r1",
     "secp384r1": "secp384r1",
     "secp521r1": "secp521r1",
+    "X448": "x448",
 }
 
 

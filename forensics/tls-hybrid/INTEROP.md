@@ -301,3 +301,20 @@ Candidate identity at the run: source `2f619eac2` plus the `TLS13-ECDHE-SECP`
 batch; rebuilt `libssl.so.3` sha256 `fadb2322f0879e494c07…`, `libcrypto.so.3`
 sha256 `897eaf95dd5841609768…`, `tls_peer` sha256 `0c2cb970c62520f4b810…`. Raw
 transcripts are under `court/hybrid-interop/results-ecdhe/` (gitignored).
+```
+
+## 9. x448 / secp521r1 harness support — NOT_RUN (2026-12-03)
+
+The driver now knows the remaining two classical codepoints reachable through
+`tls13_generate_key_share` (`x448` 0x001E, `secp521r1` 0x0019) and accepts
+OpenSSL's `Peer Temp Key: X448` witness, so a run is a single `--groups
+x448,secp521r1` invocation. It was **not run**: the only installed candidate at
+`artifacts/phase2/install/lib` is `libssl.so.3` sha256 `11ec3121…`, which
+predates the classical key-share batch. A rebuilt `tls_peer` linked against it
+sends an **X25519** share for a `secp256r1`-only or `x448`-only configuration,
+and the OpenSSL 4.1.1 peer rejects it (`extract_keyshares: bad key share`).
+Rebuilding the distribution would regenerate the root-owned
+`artifacts/phase2/**`, which this batch must not do. The in-crate x448 and
+secp521r1 end-to-end and accessor tests (2735-test gate) are the evidence that
+exists for these groups; the wire-interop claim for them is `NOT_RUN`, not
+`PASS`.

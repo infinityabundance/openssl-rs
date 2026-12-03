@@ -2387,6 +2387,10 @@ pub(crate) unsafe fn tls_process_client_hello(s: *mut Ssl, hs: &[u8]) -> c_int {
             unsafe { ossl_statem_fatal(s, SSL_AD_HANDSHAKE_FAILURE, SSL_R_NO_SUITABLE_KEY_SHARE) };
             return 0;
         }
+        // The groups overlap but the client predicted a share only for a group this server did
+        // not select. The authority answers that with a HelloRetryRequest; this reduction has no
+        // HRR, so the ServerHello construction fails closed for the missing share (recorded in
+        // `extensions_srvr.rs`). It never falls back to the overlapping classical group.
     }
 
     // `tls_early_post_process_client_hello`'s ClientHello callback (`statem_srvr.c:1881-1893`):
@@ -7921,6 +7925,136 @@ mod tls12_group_tests {
                 let (client_ok, server_ok) = drive(&p);
                 assert!(client_ok && server_ok, "TLS1.3 secp384r1 handshake failed");
                 assert_reports(&p, o::NID_secp384r1, c"secp384r1");
+                free_pair(p);
+            }
+        }
+
+        /// `x448` became reachable with the classical key-share completion; exercise the whole
+        /// handshake and both accessors, not just the key-exchange primitive.
+        #[test]
+        fn tls13_completed_connection_reports_x448() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                pin_both(&p, c"x448");
+                let (client_ok, server_ok) = drive(&p);
+                assert!(client_ok && server_ok, "TLS1.3 x448 handshake failed");
+                assert_reports(&p, o::NID_X448, c"x448");
+                free_pair(p);
+            }
+        }
+
+        /// `secp521r1` likewise: the 133-byte uncompressed point must survive the full handshake
+        /// and be reported by both accessors.
+        #[test]
+        fn tls13_completed_connection_reports_secp521r1() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                pin_both(&p, c"secp521r1");
+                let (client_ok, server_ok) = drive(&p);
+                assert!(client_ok && server_ok, "TLS1.3 secp521r1 handshake failed");
+                assert_reports(&p, o::NID_secp521r1, c"secp521r1");
+                free_pair(p);
+            }
+        }
+
+        /// Downgrade resistance: a client configured with **only** hybrid groups must not fall
+        /// back to a classical group when the server offers only classical groups. There is no
+        /// common group, so the server fails closed (no silent classical fallback).
+        #[test]
+        fn tls13_hybrid_only_client_never_falls_back_to_classical() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                for (s, list) in [(p.c, c"X25519MLKEM768"), (p.s, c"x25519")] {
+                    let ok = SSL_ctrl(
+                        s,
+                        SSL_CTRL_SET_GROUPS_LIST,
+                        0,
+                        list.as_ptr().cast_mut().cast::<c_void>(),
+                    );
+                    assert_eq!(ok, 1, "group list {list:?}");
+                }
+                let (client_ok, server_ok) = drive(&p);
+                let reasons = error_reasons();
+                assert!(
+                    !(client_ok && server_ok),
+                    "a hybrid-only client must not downgrade to the server's classical group"
+                );
+                assert!(
+                    reasons.contains(&101),
+                    "expected SSL_R_NO_SUITABLE_KEY_SHARE (101), got {reasons:?}"
+                );
+                free_pair(p);
+            }
+        }
+
+        /// Downgrade resistance is about the *offered* set, not a fallback: when the client
+        /// configures the classical group **first** it sends that share, so a classical-only
+        /// server completes. This is ordinary policy/negotiation and is recorded as such, not as
+        /// downgrade protection.
+        #[test]
+        fn tls13_classical_first_offer_negotiates_classical_as_policy() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                for (s, list) in [(p.c, c"x25519:X25519MLKEM768"), (p.s, c"x25519")] {
+                    let ok = SSL_ctrl(
+                        s,
+                        SSL_CTRL_SET_GROUPS_LIST,
+                        0,
+                        list.as_ptr().cast_mut().cast::<c_void>(),
+                    );
+                    assert_eq!(ok, 1, "group list {list:?}");
+                }
+                let (client_ok, server_ok) = drive(&p);
+                assert!(client_ok && server_ok, "the classical offer must complete");
+                assert_reports(&p, o::NID_X25519, c"x25519");
+                free_pair(p);
+            }
+        }
+
+        /// The hybrid-first variant cannot switch its single share without HelloRetryRequest, so
+        /// it fails closed instead of silently renegotiating to the server's classical group.
+        #[test]
+        fn tls13_hybrid_first_offer_does_not_silently_renegotiate() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                for (s, list) in [(p.c, c"X25519MLKEM768:x25519"), (p.s, c"x25519")] {
+                    let ok = SSL_ctrl(
+                        s,
+                        SSL_CTRL_SET_GROUPS_LIST,
+                        0,
+                        list.as_ptr().cast_mut().cast::<c_void>(),
+                    );
+                    assert_eq!(ok, 1, "group list {list:?}");
+                }
+                let (client_ok, server_ok) = drive(&p);
+                let reasons = error_reasons();
+                assert!(
+                    !(client_ok && server_ok),
+                    "no HRR means the single hybrid share cannot become a classical one"
+                );
+                // The reduced server has no HelloRetryRequest, so a ClientHello whose only share
+                // is for a group this server will not select reaches the ServerHello construction
+                // with no share and fails there (an internal error), not with reason 101. That is
+                // the fail-closed path this test records; the error *reason* is not the contract.
+                assert!(
+                    !reasons.is_empty(),
+                    "the refusal must leave an error on the queue, not succeed silently"
+                );
                 free_pair(p);
             }
         }

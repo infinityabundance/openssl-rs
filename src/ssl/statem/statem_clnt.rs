@@ -1423,6 +1423,12 @@ pub(crate) unsafe fn tls_process_server_hello(s: *mut Ssl, msg: &[u8]) -> c_int 
         },
         None => return 0,
     };
+    // Without HelloRetryRequest a client builds exactly one key share, so the ServerHello must
+    // select that group. `group_id` still holds the offered share's group here; it is overwritten
+    // with the negotiated group below. See `client_derive_and_install`, which derives with the one
+    // ephemeral this client owns.
+    // SAFETY: `s` is live.
+    let offered_share_group = unsafe { (*s).group_id };
     // SAFETY: `s` is live.
     unsafe {
         (*s).group_id = group;
@@ -1450,6 +1456,15 @@ pub(crate) unsafe fn tls_process_server_hello(s: *mut Ssl, msg: &[u8]) -> c_int 
     };
     // SAFETY: `s` is live; the list borrows the connection for this handshake step.
     if !unsafe { crate::ssl::t1_lib::tls1_get_supported_groups(s) }.contains(&group) {
+        // SAFETY: `s` is live.
+        unsafe { ossl_statem_fatal(s, SSL_AD_ILLEGAL_PARAMETER, SSL_R_BAD_KEY_SHARE) };
+        return 0;
+    }
+    // Being in `supported_groups` is not sufficient: the server may only select a group for which
+    // the client sent a `KeyShareEntry`, and without HRR that is exactly one group. A ServerHello
+    // naming any other group is a protocol violation (RFC 8446 §4.2.8), not a prompt to import a
+    // point this connection has no private key for.
+    if group != offered_share_group {
         // SAFETY: `s` is live.
         unsafe { ossl_statem_fatal(s, SSL_AD_ILLEGAL_PARAMETER, SSL_R_BAD_KEY_SHARE) };
         return 0;
@@ -4767,14 +4782,31 @@ mod server_hello_parse {
     #![allow(clippy::panic, clippy::expect_used)]
 
     use super::*;
+    use crate::runtime::err::{ERR_clear_error, ERR_get_error};
     use crate::runtime::mem::CRYPTO_free;
     use crate::ssl::ssl_lib::{SSL_CTX_free, SSL_CTX_new, SSL_free, SSL_new, SslCtx};
+    use core::ffi::c_void;
 
     /// The echoed TLS1.3 `legacy_session_id` used by the valid cases.
     const SID: &[u8] = &[0xA1, 0xB2, 0xC3, 0xD4];
     const TLS_AES_128_GCM_SHA256: u16 = 0x1301;
     const ECDHE_RSA_AES_128_GCM_SHA256: u16 = 0xC02F;
     const X25519: u16 = 0x001D;
+    /// `SSL_CTRL_SET_GROUPS_LIST` — `ssl.h.in:1306`.
+    const SSL_CTRL_SET_GROUPS_LIST: c_int = 92;
+
+    /// The queued error reasons, low 23 bits.
+    fn error_reasons() -> Vec<c_int> {
+        let mut out = Vec::new();
+        loop {
+            let e = ERR_get_error();
+            if e == 0 {
+                break;
+            }
+            out.push((e & 0x7f_ffff) as c_int);
+        }
+        out
+    }
 
     fn extension(etype: u16, body: &[u8]) -> Vec<u8> {
         let mut out = Vec::new();
@@ -4862,6 +4894,9 @@ mod server_hello_parse {
             );
             assert!(!client.is_null(), "a client X25519 key must be generated");
             (*s).pkey = client.cast();
+            // A real ClientHello construction records the group of the one share it sent; the
+            // ServerHello must name that group (no HelloRetryRequest in this reduction).
+            (*s).group_id = X25519;
 
             let server = evp_pkey_keygen(
                 core::ptr::null_mut(),
@@ -5002,6 +5037,97 @@ mod server_hello_parse {
                 0,
                 "a group this client did not offer cannot complete the exchange"
             );
+            SSL_free(s);
+            SSL_CTX_free(ctx);
+        }
+    }
+
+    /// The ServerHello may only select a group named in the client's `supported_groups`. The
+    /// default list contains `secp256r1`, so an explicit single-group list is used to make the
+    /// offered-list check (rather than the no-HRR check) the refusing gate.
+    #[test]
+    fn server_hello_group_outside_the_configured_offer_is_refused() {
+        let _g = crate::test_support::lock_global_state();
+        // SAFETY: the connection and context are this test's own objects; the group list is a
+        // NUL-terminated static string for the duration of the call.
+        unsafe {
+            let (ctx, s, _) = tls13_connection();
+            ERR_clear_error();
+            let ok = crate::ssl::ssl_lib::SSL_ctrl(
+                s,
+                SSL_CTRL_SET_GROUPS_LIST,
+                0,
+                c"x25519".as_ptr().cast_mut().cast::<c_void>(),
+            );
+            assert_eq!(ok, 1, "configure a single-group offer");
+            let mut share = [0u8; 65];
+            share[0] = 0x04;
+            let msg = server_hello(
+                SID,
+                TLS_AES_128_GCM_SHA256,
+                Some(&[
+                    key_share_ext(crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_secp256r1, &share),
+                    supported_versions_ext(0x0304),
+                ]),
+            );
+            assert_eq!(
+                tls_process_server_hello(s, &msg),
+                0,
+                "a group outside the configured supported_groups must be refused"
+            );
+            assert!(
+                error_reasons().contains(&SSL_R_BAD_KEY_SHARE),
+                "the refusal must be SSL_R_BAD_KEY_SHARE"
+            );
+            SSL_free(s);
+            SSL_CTX_free(ctx);
+        }
+    }
+
+    /// A ServerHello that carries a `key_share` for a group other than the one the client sent a
+    /// share for must be refused. Without HelloRetryRequest the client has a private key for
+    /// exactly one group, so accepting another would leave the key schedule with no shared secret
+    /// (or, worse, would look like a successful negotiation it cannot complete).
+    #[test]
+    fn server_hello_share_group_must_match_the_sent_share() {
+        let _g = crate::test_support::lock_global_state();
+        // SAFETY: the connection and context are this test's own objects; every generated key and
+        // its encoded point are released or frame-owned here.
+        unsafe {
+            let (ctx, s, _) = tls13_connection();
+            ERR_clear_error();
+            // Generate a *valid* P-256 point: the refusal must come from the group mismatch, not
+            // from an import that could not have succeeded anyway.
+            let mut point = [0u8; 133];
+            let (pkey, plen) = crate::ssl::tls13_enc::tls13_generate_key_share(
+                s,
+                crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_secp256r1,
+                point.as_mut_ptr(),
+                point.len(),
+            )
+            .expect("a P-256 share");
+            assert_eq!(plen, 65);
+            let msg = server_hello(
+                SID,
+                TLS_AES_128_GCM_SHA256,
+                Some(&[
+                    key_share_ext(
+                        crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_secp256r1,
+                        &point[..plen],
+                    ),
+                    supported_versions_ext(0x0304),
+                ]),
+            );
+            assert_eq!(
+                tls_process_server_hello(s, &msg),
+                0,
+                "the ServerHello must select the group the client sent a share for"
+            );
+            assert!(
+                error_reasons().contains(&SSL_R_BAD_KEY_SHARE),
+                "the refusal must be SSL_R_BAD_KEY_SHARE"
+            );
+            crate::evp::pkey::EVP_PKEY_free(pkey.cast());
             SSL_free(s);
             SSL_CTX_free(ctx);
         }

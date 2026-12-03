@@ -3131,8 +3131,11 @@ mod tls13_ecdhe_exchange {
                 tls13_generate_key_share(c, group, cshare.as_mut_ptr(), cshare.len())
                     .expect("client key share");
             assert_eq!(clen, info.client_share_len);
-            // TLS requires the uncompressed point encoding, never a compressed form.
-            assert_eq!(cshare[0], 0x04, "client share is an uncompressed point");
+            if info.keygen_alg == c"EC" {
+                // NIST-curve TLS1.3 shares are uncompressed points, never a compressed form. The
+                // raw X25519/X448 rows carry opaque bytes with no prefix byte of their own.
+                assert_eq!(cshare[0], 0x04, "client share is an uncompressed point");
+            }
             assert!(tls13_ec_share_is_uncompressed(group, &cshare[..clen]));
 
             let s_peer = crate::ssl::statem::statem_srvr::tls12_peer_key_from_point(
@@ -3147,7 +3150,9 @@ mod tls13_ecdhe_exchange {
                 tls13_generate_key_share(s, group, sshare.as_mut_ptr(), sshare.len())
                     .expect("server key share");
             assert_eq!(slen, info.server_share_len);
-            assert_eq!(sshare[0], 0x04, "server share is an uncompressed point");
+            if info.keygen_alg == c"EC" {
+                assert_eq!(sshare[0], 0x04, "server share is an uncompressed point");
+            }
 
             let c_peer = crate::ssl::statem::statem_srvr::tls12_peer_key_from_point(
                 c,
@@ -3213,6 +3218,66 @@ mod tls13_ecdhe_exchange {
     #[test]
     fn secp384r1_end_to_end_shared_secret() {
         exchange(OSSL_TLS_GROUP_ID_secp384r1, 48);
+    }
+
+    #[test]
+    fn x448_end_to_end_shared_secret() {
+        exchange(crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x448, 56);
+    }
+
+    #[test]
+    fn secp521r1_end_to_end_shared_secret() {
+        exchange(crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_secp521r1, 66);
+    }
+
+    /// The group table's wire lengths are not trusted blindly: the provider is asked for a fresh
+    /// key's encoded public key and its length must equal the row (1 + 2*66 = 133 for P-521, and
+    /// the raw 56-byte X448 key). The same lengths are also the share lengths the exchange needs.
+    #[test]
+    fn curve_share_lengths_match_the_provider() {
+        let _g = crate::test_support::lock_global_state();
+        // SAFETY: every key and block is created, read and released in this function.
+        unsafe {
+            for (group, expected) in [
+                (crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x448, 56usize),
+                (crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_secp521r1, 133usize),
+            ] {
+                let info = tls13_group_info(group).expect("registered group");
+                assert_eq!(info.client_share_len, expected, "group table length");
+                assert_eq!(info.server_share_len, expected);
+
+                let (alg, group_name) = crate::ssl::t1_lib::tls1_group_id2kex(group)
+                    .expect("provider key-management row");
+                let mut params = [crate::params::END; 2];
+                if alg == c"EC" {
+                    // SAFETY: a static NUL-terminated group name and a two-entry array.
+                    params[0] = crate::params::OSSL_PARAM_construct_utf8_string(
+                        c"group".as_ptr(),
+                        group_name.as_ptr().cast_mut(),
+                        0,
+                    );
+                }
+                // SAFETY: the names are static; `params` is terminated; the answer is a fresh key.
+                let key = crate::evp::pkey::evp_pkey_keygen(
+                    core::ptr::null_mut(),
+                    alg.as_ptr(),
+                    core::ptr::null(),
+                    params.as_mut_ptr(),
+                );
+                assert!(!key.is_null(), "{group:#06x}: provider keygen");
+                let mut raw: *mut u8 = core::ptr::null_mut();
+                // SAFETY: `key` is live; `raw` is this frame's writable slot.
+                let n = crate::evp::pkey::EVP_PKEY_get1_encoded_public_key(key, &mut raw);
+                assert_eq!(
+                    n, expected,
+                    "{group:#06x}: provider encoded public key length"
+                );
+                assert!(!raw.is_null());
+                // SAFETY: `raw` is the allocator's block from `get1`, owned here.
+                crate::runtime::mem::CRYPTO_free(raw.cast(), core::ptr::null(), 0);
+                crate::evp::pkey::EVP_PKEY_free(key);
+            }
+        }
     }
 
     /// Malformed NIST-curve shares fail closed: a wrong length, an off-curve point, the infinity
