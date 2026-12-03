@@ -1,0 +1,171 @@
+# RT-ALLOC — libssl still defines the allocator/init set; the import boundary is blocked
+
+Status: **NOT IMPLEMENTED — minimal coherent change does not exist at this increment.**
+No source, build-script, export or ledger-mechanism change was landed. `RT-ALLOC`
+moves `OPEN → BLOCKED` with the exact blocking dependency chain below. This is a
+report, not a promotion: §7 (`SAFETY_DISCHARGED`) is not claimed for anything.
+
+Inspected against `HEAD e28077f416` and the phase-2 pair
+`artifacts/phase2/libssl.so.3` / `libcrypto.so.3` (built 2026-12-03 09:36).
+
+## 1. Current fact (mechanical, from the artifacts)
+
+`nm --defined-only` on `artifacts/phase2/libssl.so.3` for the requested set:
+
+| symbol | `.dynsym` | `.symtab` | undefined |
+|---|---|---|---|
+| `CRYPTO_malloc` | absent | `t` (local) | no |
+| `CRYPTO_free` | absent | `t` | no |
+| `CRYPTO_zalloc` | absent | `t` | no |
+| `CRYPTO_realloc` | absent | `t` | no |
+| `CRYPTO_set_mem_functions` | absent | `t` | no |
+| `OPENSSL_cleanup` | absent | `t` | no |
+| `OPENSSL_init_crypto` | absent | `t` | no |
+
+All seven are **local definitions**, not imports. They are absent from `.dynsym`
+only because `artifacts/phase2/libssl.ld:629` has `local: *;`, not because they
+are absent from the object graph.
+
+The other direction:
+
+- `libcrypto.so.3` **exports all seven** (`nm -D --defined-only`).
+- `libssl.so.3` has **0** undefined `EVP_`/`ERR_`/`CRYPTO_`/`RAND_`/`OSSL_`
+  symbols in `.dynsym`.
+- `DT_NEEDED libcrypto.so.3` is present but **vestigial**: `readelf -V` lists no
+  `File: libcrypto.so.3` entry (the only version-requiring files are
+  `ld-linux`, `libgcc_s`, `libc`). So today libssl binds **nothing** to
+  libcrypto.
+- `libssl.so.3` defined dynsyms: **608** (unchanged from RT-SPLIT-0/1).
+
+## 2. How libssl is linked, and why a “narrower archive list” cannot work
+
+`forensics/tools/build_phase2.sh:87-116` links both DSOs from the **single**
+`target/release/libopenssl_rs.a`:
+
+```
+inputs   = -Wl,--whole-archive $CRATE -Wl,--no-whole-archive .../libssl.shell.o
+ldflags  = -Wl,--allow-multiple-definition
+depflags = -Wl,--no-as-needed -L$PWD -lcrypto -Wl,--as-needed
+```
+
+`--whole-archive` forces every CGU object into the DSO. The `-lcrypto` is
+`--no-as-needed` only to create `DT_NEEDED`; nothing in libssl references it.
+
+The seven symbols live in `cgu.00` (five allocator functions) and `cgu.15`
+(two init functions) of that archive. Those objects are **not** narrow leaf
+objects:
+
+| object | defined symbols | examples also defined in it |
+|---|---|---|
+| `...-cgu.00.rcgu.o` | **1,709** | `CRYPTO_*`, allocator helpers |
+| `...-cgu.15.rcgu.o` | **2,099** | `ASN1_*`, `BIO_*`, `CMAC_*`, `CONF_*`, … |
+
+Rust codegen units are not module-aligned. Omitting or excluding either object
+from a “narrower archive list” therefore removes hundreds of public crypto
+symbols and a large set of **private, non-exported Rust items** that other
+objects (and libcrypto is not able to provide) reference. A narrower archive
+list cannot leave the seven undefined: the objects that define them are not
+separable from the rest of the crate.
+
+## 3. Why a source-level `ossl_rs_artifact_ssl` gate on the seven is half-wiring
+
+The existing cfgs are *structural* and gate no runtime module today
+(`src/lib.rs:82-86`; `src/ssl/mod.rs:626,637`; no
+`ossl_rs_artifact_ssl` occurrence in `src/runtime/mem.rs` or `init.rs`).
+Minting `#[cfg(ossl_rs_artifact_ssl)]` imports for the seven and dropping the
+local definitions appears to satisfy the symbol test, but it does **not** move
+the state:
+
+- Allocator table state is crate-private: `src/runtime/mem.rs:158-160`
+  (`MALLOC_FN`/`REALLOC_FN`/`FREE_FN`) and `:194` (`ALLOW_CUSTOMIZE`).
+  `malloc_request`/`realloc_request`/`dealloc` consult these
+  (`src/runtime/mem.rs:295,300,315,348,374,504,537`).
+- The shared routing already inspects the *address* of the local definition:
+  `src/runtime/dso_shared.rs:905-916` (`p == local`) and
+  `:1024-1055` (`shared_crypto_malloc/realloc/free`). If the local definition is
+  replaced by an import, `p == local` is true and the routing returns **NULL**,
+  so the funnels fall back to the *local* table — reintroducing exactly the
+  foreign-free/allocator-blind defect fixed at `df7c6387e`.
+- Init/`stopped` state is likewise crate-private:
+  `src/runtime/init.rs:385-397,479` (`STOPPED`, `BASE_INITED`, `OPTSDONE`,
+  `ATEXIT_OK`, `IN_INIT_CONFIG_LOCAL`). `OPENSSL_cleanup` sets `STOPPED`
+  (`init.rs:1113`); `src/runtime/err.rs:1121` calls `init::stopped()`
+  (`init.rs:1165`). Importing `OPENSSL_cleanup` without routing that state
+  leaves libssl's `STOPPED` clear, so `ERR_*` would stop refusing after cleanup
+  — the second divergence `df7c6387e` fixed. `base_init` also passes
+  `OPENSSL_cleanup` to `atexit` (`init.rs:700`), a type/route coupling.
+- Decisively, `mem.rs` **cannot leave the SSL archive** even if the seven were
+  gated out, because crypto modules that stay in libssl call the private,
+  non-exported `runtime::mem::cleanse`:
+  `src/rsa/ossl.rs:166`, `src/rsa/mod.rs:1689`, `src/mac/hmac.rs:43`,
+  `src/mac/poly1305.rs:53`, `src/bn/mont.rs:175`, `src/ec/p256.rs:123`,
+  `src/hpke/mod.rs:929`, `src/rc2.rs:21`. `libcrypto.so.3` does not export
+  `cleanse`. So `mem.rs` must remain, and it is the module that defines the
+  five allocator symbols.
+
+A change that gated only the seven would make the `nm` test pass while leaving
+two allocator/init states — the definition of half-wiring and a new hidden
+obligation. Per AGENTS.md §7/§22 and the brief, it is not landed.
+
+## 4. Exact minimum module set / blocking chain
+
+The seven symbols and the state they govern are one unit. To make libssl
+**import** them, the owners must move to the crypto artifact and libssl must
+reach them through an exported ABI; equivalently, the SSL artifact must stop
+compiling the modules below. The minimum coherent set is:
+
+1. `src/runtime/mem.rs` — symbols + `MALLOC_FN`/`REALLOC_FN`/`FREE_FN`/
+   `ALLOW_CUSTOMIZE` + every funnel. **Forced by `mem::cleanse`** (crypto
+   callers above) unless those callers also move.
+2. `src/runtime/init.rs` — `OPENSSL_init_crypto`, `OPENSSL_cleanup`,
+   `STOPPED`/`BASE_INITED`/`OPTSDONE`/`ATEXIT_OK`/`IN_INIT_CONFIG_LOCAL`,
+   `base_init`, `ossl_config_int` call sites.
+3. `src/runtime/err.rs` + `src/runtime/err_state.rs` — `err.rs:1121`
+   (`init::stopped()`), and cleanup's `unload_strings` (`init.rs:1158`).
+4. `src/runtime/thread_events.rs`, `thread.rs`, `threads_common.rs` —
+   `OPENSSL_cleanup` calls their teardown (`init.rs:1122,1145`).
+5. `src/runtime/dso_shared.rs` — the existing bridge; becomes the boundary (or
+   is deleted once there is one owner).
+
+Because the residual crypto modules in the SSL artifact call `mem` privately,
+the **complete** `SPLIT-SINGLE-OWNER-ARCHIVE` increment also moves the crypto
+tree that `src/ssl` references directly: `crate::evp` (196 refs),
+`crate::x509` (120), `crate::asn1` (24), `crate::packet` (22), `crate::ffi`
+(19), `crate::params` (13), `crate::bn` (13), `crate::pem` (11), `crate::rsa`
+(10), `crate::rand` (10), `crate::ml_kem` (8), `crate::mac` (7), `crate::ec`
+(7), `crate::engine` (5), `crate::provider` (3), `crate::digest` (3),
+`crate::context` (3), `crate::store` (2), `crate::srp` (2), `crate::dh`,
+`crate::ct`, `crate::crypto_async`, plus `crate::runtime`. Examples:
+`src/ssl/statem/statem_srvr.rs:4469` (`mem::CRYPTO_malloc`),
+`src/ssl/statem/extensions_cust.rs:40` (`crate::x509::x_x509::X509`),
+`src/ssl/statem/extensions_clnt.rs:365` (`crate::evp::pkey::EVP_PKEY_free`).
+
+This is the long-run obligation, not a single coherent edit. It is blocked, not
+open-ended: the exact next step is to build a **crypto-artifact crate**
+(`--cfg ossl_rs_artifact_crypto`) that owns items 1–5 and exposes them, then
+gate the SSL artifact against it. Today that crypto build still fails with 19
+unresolved `crate::ssl::ssl_ciph_table` imports (RT-SPLIT-0/1 residual), so even
+step 0 of the split is not green.
+
+## 5. What was and was not run
+
+- Run (read-only, no heavy command): `nm`, `readelf`, `ar`/`nm` on the existing
+  archive and artifacts, and source inspection.
+- **NOT RUN**: build, `cargo fmt`, `clippy`, `cargo test --lib`, the
+  libssl-copy probe, the curl court and the TLS-hybrid probe. No source changed,
+  so the existing gate and the recorded floor (brief: 2743) are untouched and
+  were not re-exercised. Claiming them would be a §3 “deferred is not pass”
+  violation.
+- `free -g` before the work: 29 GiB available, 6 GiB swap free. No build was
+  attempted; no court was started.
+
+## 6. Obligations
+
+- **Eliminated:** none (nothing landed).
+- **Relocated:** none.
+- **Hidden introduced:** **0** (no code change).
+- **Retained:** the duplicate definition of the seven in `libssl.so.3`, and the
+  consumer-visible consequence that a `CRYPTO_set_mem_functions` hook installed
+  through libcrypto governs libssl's allocations only through the runtime
+  `dso_shared` bridge, not because there is one owner. The behavioural
+  divergences themselves were fixed at `df7c6387e`; the architecture is not.

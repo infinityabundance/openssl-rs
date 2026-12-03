@@ -4,8 +4,8 @@ Authority: this file and `TODO-LEDGER.json` are the single tracked backlog. Ever
 closed item names its evidence; every open item names its blocker and next action.
 Status ∈ {DONE, IN_PROGRESS, OPEN, BLOCKED, NOT_RUN, CLOSED}.
 
-Last updated: 2026-12-03. Integration head: `staging` @ `fefc23c26` (`DS-CURL-HYBRID`). Summary (counted from the JSON, not by hand): **DONE 22 / OPEN 18 / CLOSED 1 / NOT_RUN 3 / BLOCKED 2** (46 items). Current library test floor:
-**2738 passed / 0 failed / 56 ignored** (latest `RT-SPLIT-1`). The per-item counts
+Last updated: 2026-12-03. Integration head: `staging` @ `fefc23c26` (`DS-CURL-HYBRID`). Summary (counted from the JSON, not by hand): **DONE 23 / OPEN 16 / CLOSED 1 / NOT_RUN 3 / BLOCKED 3** (46 items). Current library test floor:
+**2743 passed / 0 failed / 56 ignored**. The per-item counts
 below are the gate at each item's own commit, not the current floor.
 
 ## A. Integration / CI (blocking promotion and SAFE_COMPATIBLE)
@@ -50,7 +50,7 @@ below are the gate at each item's own commit, not the current floor.
 | RT-SINGLE-OWNER | Single-owner runtime partition | OPEN | split increments + conservation |
 | RT-SPLIT-0 | Split increment 0 (`ssl_ciph_table.rs` under cfg) | DONE | `src/lib.rs` + `src/ssl/mod.rs` + `Cargo.toml`: mutually-exclusive cfgs `ossl_rs_artifact_{crypto,ssl}` (explicit `--cfg`, default monolithic unchanged); leaf gated to the SSL artifact (`#[cfg(not(ossl_rs_artifact_crypto))]`). Both buildable configs compile; crypto cfg excludes it (19 unresolved imports — structural only, no second DSO claimed). `libssl.so.3` defined dynsyms **608 = 608, diff empty**; Phase-2 courts 11/11; fmt/clippy clean; **2709 passed / 0 failed / 56 ignored** (+3 pinned table tests). Receipt `forensics/rt-split/INCREMENT-0.md`. Next: RT-SPLIT-1 |
 | RT-SPLIT-1 | Split increment 1 (`ssl_err_legacy.rs`, one boundary item) | DONE | Premise corrected: the export already existed (`ERR_load_SSL_strings@@OPENSSL_3.0.0`, mapped in `libssl.ld`), so `new_abi: 1` was false and no new symbol was manufactured. `ssl_err_legacy` is now cfg-gated to the SSL artifact, and the raw `openssl_init_crypto` dlsym/fallback sits behind one boundary with two entries: `openssl_init_crypto` stays `unsafe` with the ordering precondition documented, `openssl_init_crypto_default` is safe because the NULL-settings case is total. `libssl.so.3` **608 = 608, diff empty**, symbol defined once. fmt/clippy clean; **2738 passed / 0 failed / 56 ignored**. Receipt `forensics/rt-split/INCREMENT-1.md`. Residual: crypto-artifact build still unconstructible (19 unrelated unresolved imports), so crypto-side absence is structural only |
-| RT-ALLOC | Cross-DSO allocation/destruction conservation | OPEN | consumer-visible defect |
+| RT-ALLOC | Cross-DSO allocation/destruction conservation | BLOCKED | Behavioural divergence fixed at `df7c6387e`; **architecture unchanged**: `libssl.so.3` still defines the seven (`CRYPTO_malloc/free/zalloc/realloc/set_mem_functions`, `OPENSSL_cleanup/init_crypto`) as local `t`, with 0 undefined `CRYPTO_`/`EVP_`/… in `.dynsym` and zero versioned refs to libcrypto. A “narrower archive list” cannot leave them undefined: they live in `cgu.00`/`cgu.15`, which also define 1,709/2,099 symbols. A `#[cfg]` gate is half-wiring: the symbols and their crate-private state (`mem.rs:158-160,194`; `init.rs:385-397,479`) are one unit, and `mem.rs` is forced into the SSL archive by crypto callers of the non-exported `mem::cleanse` (`rsa/ossl.rs:166`, `mac/hmac.rs:43`, `bn/mont.rs:175`, …). Blocked on the crypto-artifact partition; receipt `forensics/rt-split/RT-ALLOC.md`. | Execute `SPLIT-SINGLE-OWNER-ARCHIVE`: build a green `ossl_rs_artifact_crypto` crate owning `runtime/{mem,init,err,err_state,thread,thread_events,threads_common,dso_shared}`, then gate the SSL artifact against it. Do **not** gate the seven in isolation. |
 
 ## E. TLS / PKI
 
