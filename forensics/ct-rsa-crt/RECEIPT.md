@@ -374,9 +374,99 @@ setup and parity/length checks are `PUBLIC_METADATA`. No class is `UNRESOLVED`.
 
 ### 10.5 Files and residual
 
-`forensics/ct-rsa-crt/run_recomb.sh`, `raw-recomb/` (summaries, logs, class
+* `forensics/ct-rsa-crt/run_recomb.sh`, `raw-recomb/` (summaries, logs, class
 tables, bench, callgrind, identity). The six classes §8 attributed to the
 recombination are gone; the non-carrier residue listed above is retained and
 not presented as clean. `mod_exp_core`/`BN_bn2binpad` in `crt_dec` are now
 recorded as secret-dependent, which is a stronger finding than the encrypt-only
 run could make.
+
+## 11. F-CT-RSA-CRT-TAIL — fixed-schedule tail verification (2026-12-03)
+
+**Status: MEASURED at one digest. The tail's result-derived base no longer
+reaches the variable-time core: RSA contexts fall 180 → 43 (exponent-only
+162 → 20), carrier 0, and `ct_release_gate.py` PASSes on the rebuilt pair. The
+staging's own length reads are new T8 residue and are not claimed clean.**
+
+### 11.1 Change
+
+* `bn::mont::bn_mod_exp_mont_public_exponent` — a `pub(crate)` entry used only by
+the RSA tail (`rsa_ossl_mod_exp`, the `is_mont_bn_mod_exp` arm). It runs the
+fixed-pattern ladder at `LadderWidth::PublicExponent` (the public limb count of
+`e`; one limb for 65537) and does **not** need a `BN_FLG_CONSTTIME` operand.
+`LadderWidth::PublicExponent` now selects the constant-time path itself; the
+three existing selectors (blinding refresh, SP 800-56B pairwise public step,
+new tail) already ran the ladder.
+* `bignum::zero_extend_storage` — zero-extends the base's storage to the
+modulus' public limb count in place, leaving value and normalised length
+unchanged; the entry then copies the base through
+`copy_magnitude_fixed_width`. Without this, routing the result-derived `r0`
+through `run_mont_ladder` made its `if ad.len() <= n` test (and the
+`pad_secret` copy length) a tainted branch — the first build of this batch
+produced exactly that carrier (`run_mont_ladder+0x4b`, static `0x56416b`).
+* `bn_mod_exp_mont_impl` gains a `stage_fixed_base` flag (internal only; the
+exported `BN_mod_exp_mont` signature is unchanged); every other caller passes
+`false` and keeps its previous path.
+
+### 11.2 Identity
+
+| item | value |
+|---|---|
+| source | `81c858d94` + working tree (`src` fingerprint `34b522b3…`, 5 dirty files) |
+| `bn/mont.rs` / `rsa/ossl.rs` | `96338e08…` / `ca60cb11…` |
+| **candidate libcrypto** | **`67b1a25ef085539a6431810210822e3a6b248cd30ce525901d1c7308a0bfd404`** (17,294,480 B) |
+| candidate libssl | `5185669486ca90d50dd6075b197ec01afe962931d7544437e8e1b9de41d59377` |
+| build-id | `ba214ca4b9e6a0d5ad853fec55fd2bac7f4dc103` |
+| before DSO (§10) | `75d1740c…` |
+| canary-B (memory) | `9905dc99…` |
+
+Venue: build in `openssl-rs-court:1`, run in `openssl-rs-court-tools:1`, both
+8 GiB; build `memory.peak` 5,851,033,600 B, run `memory.peak` 271,990,784 B,
+`oom=0 oom_kill=0`. Host `available` 26–27 GiB. The first `cargo test --lib`
+of this batch aborted with rustc `SIGABRT` at `RLIMIT_DATA` 4 GiB (`memory.events`
+shows no cgroup OOM); the direct rerun completed, so the suite result below is
+from the completed run.
+
+### 11.3 ctgrind, taints `p,q,d,dmp1,dmq1`
+
+| case | before (75d1740c) | after (67b1a25e) | carrier |
+|---|---:|---:|---:|
+| `crt` | 180 | **43** | 0 |
+| `crt_exp` | 162 | **20** | 0 |
+| `crt_primes` | 180 | **43** | 0 |
+| `crt_dec` | 180 | **43** | 0 |
+| `crt_ctl` / `crt_dec_ctl` | 0 | 0 | 0 |
+| `noncrt` | 9 | 9 | 0 |
+
+Controls: `cmpcmp` 0/0; `cmpnaive` 4,096/1. Top-frame classes at `crt`: the
+variable-time tail is gone (`divide_fallible` 42, `mul_fallible` 28, `memmove`
+24, `memset` 15, `finish_grow` 12, `mod_exp_core` 6, `malloc` 4 and the drop glue
+no longer appear). Remaining 43: `BN_bn2binpad` 9, `BN_sub` 8,
+`BN_mod_exp_mont_consttime` 6, `BN_MONT_CTX_set` 6,
+`mod_exp_core_consttime_from_parts_prepared` 4, `rsa_ossl_mod_exp` 3,
+`normalise_consttime` 2, `BN_to_montgomery` 2, `BN_from_montgomery` 2, and
+`bn_mod_exp_mont_public_exponent` 1. The last three are the **new** staging
+read of `r0`'s normalised length (the T8 channel); they are residue, not carrier,
+and are not claimed clean.
+
+### 11.4 Correctness, timing, gate
+
+* 161/161 authority lines identical, RSA 8/8; round-trip `CHECK rsa2048 verify=1`
+hex byte-identical before/after; digest `e6333307e55a0325` for `crt`,
+`crt_ctl`, `crt_dec` and `crt_dec_ctl`.
+* `bench_api` RSA-2048 CRT, 20 iters × 5 runs: **632.732 µs → 654.117 µs
+(+3.38 %)** median. Callgrind total Ir 21,140,262 → 22,362,894 (+5.78 %).
+* `forensics/tools/ct_release_gate.py`: **PASS, exit 0** on
+`67b1a25e` / libssl `51856694` / canary `9905dc99`; rsa rows 43/20/43/9,
+carrier 0 in every row; canary fired 2 `key::decap` contexts.
+* Local gate: `cargo fmt --check` clean, `cargo clippy --all-targets -- -D warnings`
+clean, **2746 passed / 0 failed / 56 ignored** (floor 2745).
+
+### 11.5 Files and residual
+
+`forensics/ct-rsa-crt/build_tail_candidate.sh`, `run_tail.sh`, `raw-tail/`.
+Residual: the T8 length channel is now touched at the staging entry (3 contexts);
+the other 40 contexts are the §10 residue (result encoding, `BN_sub`,
+`BN_MONT_CTX_set`, and the consttime pair exponentiation). No constant-time
+claim is made for the staging length reads, and no physical/dudect channel was
+measured.

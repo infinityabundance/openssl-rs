@@ -128,8 +128,8 @@ use crate::bn::blinding::{
 };
 use crate::bn::ctx::{BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new_ex, BN_CTX_start, BnCtx};
 use crate::bn::mont::{
-    BN_MONT_CTX_free, BN_MONT_CTX_set_locked, BN_from_montgomery, BN_mod_exp_mont,
-    BN_mod_exp_mont_consttime_x2, BN_to_montgomery,
+    bn_mod_exp_mont_public_exponent, BN_MONT_CTX_free, BN_MONT_CTX_set_locked, BN_from_montgomery,
+    BN_mod_exp_mont, BN_mod_exp_mont_consttime_x2, BN_to_montgomery,
 };
 use crate::digest::sha2::{SHA256, SHA256_DIGEST_LENGTH};
 use crate::evp::digest::{EVP_Digest, EVP_MD_fetch, EVP_MD_free, EvpMd};
@@ -2976,11 +2976,21 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                 if !(*rsa).e.is_null() && !(*rsa).n.is_null() {
                     // The authority's `rsa->meth->bn_mod_exp == BN_mod_exp_mont` branch, then the
                     // `bn_correct_top(r0)` the else arm makes — which is a no-op here, because this
-                    // crate's values are always normalised. See the doc comment.
-                    // SAFETY: `rsa` is live and its `meth` is the live table the object carries.
+                    // crate's values are always normalised. The base here is the CRT result, which
+                    // is a function of the private key, so the builtin hook runs the fixed-schedule
+                    // ladder at the public exponent's width instead of `BN_mod_exp_mont`'s
+                    // flag-driven variable-time dispatch (see the entry's contract).
+                    // SAFETY: `rsa` is live and its `meth` is the live table the object carries;
+                    // `vrfy`, `r0` are live `BN_CTX` temporaries, `e` and `n` are live, and
+                    // `_method_mod_n` is null or live and validated inside.
                     let vrfy_ok = if is_mont_bn_mod_exp((*rsa).meth) {
-                        BN_mod_exp_mont(vrfy, r0, (*rsa).e, (*rsa).n, ctx, (*rsa)._method_mod_n)
-                            != 0
+                        bn_mod_exp_mont_public_exponent(
+                            vrfy,
+                            r0,
+                            (*rsa).e,
+                            (*rsa).n,
+                            (*rsa)._method_mod_n,
+                        ) != 0
                     } else {
                         match (*(*rsa).meth).bn_mod_exp {
                             Some(bnexp) => {

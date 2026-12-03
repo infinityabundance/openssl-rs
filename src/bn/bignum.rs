@@ -479,6 +479,23 @@ pub(crate) unsafe fn copy_magnitude_fixed_width(
     true
 }
 
+/// Zero-extend a `BIGNUM`'s storage to `width` limbs in place, leaving its
+/// normalised length and value unchanged.
+///
+/// [`copy_magnitude_fixed_width`] may then read limbs `[0..width)` without
+/// branching on the magnitude's (possibly secret-derived) length. Returns
+/// `false` for a null destination or a magnitude already wider than `width`,
+/// which the caller's contract must exclude.
+pub(crate) fn zero_extend_storage(dst: Option<&mut BigNum>, width: usize) -> bool {
+    let Some(dst) = dst else {
+        return false;
+    };
+    if dst.d.len() > width {
+        return false;
+    }
+    limbs::normalise_consttime(&mut dst.d, width).is_some()
+}
+
 /// [`parts_fallible`] without the operand copy: magnitude borrowed in place, plus
 /// the sign.
 ///

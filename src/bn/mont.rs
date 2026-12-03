@@ -49,7 +49,8 @@ use crate::bn::arith::{
     mont_mul_fallible, pad_to, resolve_ladder_width, PreparedMontParams,
 };
 use crate::bn::bignum::{
-    as_mut, as_ref, magnitude, parts_fallible, store, store_consttime, BigNum,
+    as_mut, as_ref, copy_magnitude_fixed_width, magnitude, parts_fallible, store, store_consttime,
+    zero_extend_storage, BigNum,
 };
 use crate::bn::ctx::BnCtx;
 use crate::bn::limbs::{self, Limb};
@@ -1058,7 +1059,62 @@ pub unsafe extern "C" fn BN_mod_exp_mont(
     in_mont: *mut MontCtx,
 ) -> c_int {
     // SAFETY: the caller's contract, forwarded unchanged.
-    unsafe { bn_mod_exp_mont_impl(r, a, p, m, in_mont, LadderWidth::Modulus) }
+    unsafe { bn_mod_exp_mont_impl(r, a, p, m, in_mont, LadderWidth::Modulus, false) }
+}
+
+/// `BN_mod_exp_mont` for the RSA CRT tail verification: a **public** exponent
+/// (`e`) whose base is the CRT result, a function of the private key.
+///
+/// The authority reaches the same coordinates through `BN_mod_exp_mont`, whose
+/// dispatch is flag-driven: with no `BN_FLG_CONSTTIME` operand it takes the
+/// variable-time core, and the result-derived base then drives that core's
+/// division and multiplication. That is the residue `CT-RSA-CRT` attributes to
+/// the tail. This entry point instead always runs the fixed-pattern ladder, and
+/// sizes it from the exponent's whole-limb count — the one width that is public
+/// on this path (`bn_exp.c:633-637` uses `p->top * BN_BITS2` for the same
+/// reason). Selecting [`LadderWidth::PublicExponent`] is a declaration that the
+/// exponent's **length** is public, not that the base is; the base may be secret
+/// and the ladder never branches on it.
+///
+/// A secret exponent must not use this entry point, and it is `pub(crate)` so
+/// that no C caller can.
+///
+/// The base is staged at the modulus' public limb count before the ladder runs.
+/// That is not cosmetic: the ladder's base reduction compares the base's length
+/// with the modulus' (`arith::run_mont_ladder`), and here the base is the CRT
+/// result, whose normalised length is secret-derived (T8). Staging it at a
+/// public width first means the ladder's length test and its copy are geometry,
+/// not a digest of the private key. The staging copy is constant-time
+/// (`bignum::copy_magnitude_fixed_width`).
+///
+/// # Safety
+///
+/// `r` must be null or a live `BIGNUM`; `a` must be a **live** `BIGNUM` (a null
+/// base is refused) that no other reference observes for the duration of the
+/// call, because the staging step may reallocate its storage; `p` and `m` must
+/// each be null or live; `r` may alias `a`, `p` or `m`; `in_mont` must be null or
+/// a live `BN_MONT_CTX`.
+pub(crate) unsafe fn bn_mod_exp_mont_public_exponent(
+    r: *mut BigNum,
+    a: *mut BigNum,
+    p: *const BigNum,
+    m: *const BigNum,
+    in_mont: *mut MontCtx,
+) -> c_int {
+    // The modulus' limb count is public; the staging needs it before the body
+    // reads the operand.
+    // SAFETY: `m` is null-or-live per this function's `# Safety` section.
+    let z = unsafe { as_ref(m) };
+    let width = magnitude(z).len();
+    // SAFETY: `a` is live and unaliased per this function's `# Safety` section;
+    // the extension keeps the value and the normalised length, so it is not an
+    // observable change to the base.
+    if !unsafe { zero_extend_storage(as_mut(a), width) } {
+        return 0;
+    }
+    // SAFETY: the caller's contract, forwarded unchanged, plus the staging
+    // precondition `zero_extend_storage` just established.
+    unsafe { bn_mod_exp_mont_impl(r, a, p, m, in_mont, LadderWidth::PublicExponent, true) }
 }
 
 /// `BN_mod_exp_mont` with the constant-time ladder bounded by a **public policy
@@ -1107,6 +1163,7 @@ pub(crate) unsafe fn bn_mod_exp_mont_policy(
                 policy_limbs,
                 stored_exponent_limbs,
             },
+            false,
         )
     }
 }
@@ -1148,22 +1205,39 @@ pub(crate) enum LadderWidth {
     /// base (the blinding factor) is never branched on. **No constant-time claim
     /// is made about the exponent**: its length is observable by construction
     /// and is public on this path. A secret exponent must not select this arm.
+    ///
+    /// Selecting this arm **also selects the fixed-pattern ladder**; it does not
+    /// require a `BN_FLG_CONSTTIME` operand. Its callers are the RSA blinding
+    /// refresh, the SP 800-56B pairwise test's public step, and the RSA CRT tail
+    /// verification ([`bn_mod_exp_mont_public_exponent`]), all of which raise a
+    /// public exponent to a base that may be secret-derived.
     PublicExponent,
 }
 
 /// [`BN_mod_exp_mont`]'s body with an explicit public ladder-width policy.
 ///
 /// The `Policy` arm is consulted only on the constant-time path, exactly as
-/// `BN_FLG_CONSTTIME` is; the variable-time path is unchanged. Its
+/// `BN_FLG_CONSTTIME` is; the variable-time path is unchanged. The
+/// `PublicExponent` arm selects the constant-time path itself (see
+/// [`LadderWidth::PublicExponent`]). Its
 /// `stored_exponent_limbs` is the exponent's normalised limb count, captured once
 /// by the key object at ingestion (PFP-39), and is used to resolve the ladder width
 /// instead of reading `p`'s length per operation.
+///
+/// `stage_fixed_base` is set only by [`bn_mod_exp_mont_public_exponent`], whose
+/// base may be secret-derived: the ladder's base reduction branches on
+/// `ad.len()`, which is a function of the secret when the base is. Staging the
+/// base into a buffer of the modulus' public limb count makes that operand
+/// length public before the ladder reads it. Every other caller passes the
+/// operand through unchanged.
 ///
 /// # Safety
 ///
 /// As [`BN_mod_exp_mont`]: `r` is null or a live `BIGNUM`; `a`, `p` and `m` are each
 /// null or live; `r` may alias any of them; `in_mont` is null or a live
-/// `BN_MONT_CTX`.
+/// `BN_MONT_CTX`. With `stage_fixed_base`, `a` must additionally be a live
+/// `BIGNUM` whose storage was zero-extended to `m`'s limb count (see
+/// [`crate::bn::bignum::zero_extend_storage`]).
 pub(crate) unsafe fn bn_mod_exp_mont_impl(
     r: *mut BigNum,
     a: *const BigNum,
@@ -1171,13 +1245,11 @@ pub(crate) unsafe fn bn_mod_exp_mont_impl(
     m: *const BigNum,
     in_mont: *mut MontCtx,
     width: LadderWidth,
+    stage_fixed_base: bool,
 ) -> c_int {
     guard_ffi(0, || {
         // SAFETY: `a` is null-or-live per this function's `# Safety` section.
         let x = unsafe { as_ref(a) };
-        let Some((ad, _)) = parts_fallible(x) else {
-            return 0;
-        };
         // SAFETY: `p` is null-or-live per this function's `# Safety` section.
         let y = unsafe { as_ref(p) };
         // Secret on the constant-time path. Borrowed, not cloned: the staging
@@ -1193,6 +1265,26 @@ pub(crate) unsafe fn bn_mod_exp_mont_impl(
             unsafe { raise_site(&BN_EXP_327) };
             return 0;
         }
+        let (ad, _) = if stage_fixed_base {
+            // The modulus' limb count is public geometry, so this buffer's
+            // length — and every later branch on it — is public. The copy masks
+            // each limb against `i < len` in constant time.
+            let Some(mut buf) = crate::bn::alloc::try_zeroed(md.len(), 0u64) else {
+                return 0;
+            };
+            // SAFETY: `x` is null-or-live per this function's `# Safety` section,
+            // and `stage_fixed_base`'s contract says its storage is
+            // zero-extended to `md.len()` limbs.
+            if !unsafe { copy_magnitude_fixed_width(&mut buf, x, md.len()) } {
+                return 0;
+            }
+            (buf, false)
+        } else {
+            let Some((ad, neg)) = parts_fallible(x) else {
+                return 0;
+            };
+            (ad, neg)
+        };
         // A supplied context is validated before dispatch. Present-but-stale is
         // refused, never silently ignored: the authority would use it and return
         // a wrong answer.
@@ -1215,7 +1307,14 @@ pub(crate) unsafe fn bn_mod_exp_mont_impl(
         // base is what routes `dsa_sign_setup`'s `k` through the fixed-pattern
         // ladder in `dsa_mod_inverse_fermat`. Omitting `a` left the secret-base
         // Fermat inversion on the variable-time path.
-        let consttime = unsafe { gets_consttime(a) || gets_consttime(p) || gets_consttime(m) };
+        //
+        // `PublicExponent` selects the fixed schedule by itself. That arm already
+        // declares the exponent's length public and exists so a caller with an
+        // unmarked-but-public exponent can ask for the ladder; requiring the
+        // caller to set a flag as well would mean setting it on the *modulus*,
+        // whose flag semantics are the modulus-width arm's.
+        let consttime = matches!(&width, LadderWidth::PublicExponent)
+            || unsafe { gets_consttime(a) || gets_consttime(p) || gets_consttime(m) };
         let result = if consttime {
             // The authority's `BN_mod_exp` dispatches on the same flags. The
             // modulus is odd here (the refusal above), so the Montgomery-form
@@ -1226,12 +1325,14 @@ pub(crate) unsafe fn bn_mod_exp_mont_impl(
             // * `Policy` (the DH method) uses a declared public bound, widened to
             //   cover the exponent count captured at ingestion (PFP-43, PFP-39),
             //   and only *refuses* an exponent wider than the resolved width;
-            // * `PublicExponent` (the RSA blinding refresh) uses the exponent's own
+            // * `PublicExponent` (the RSA blinding refresh, the SP 800-56B
+            //   pairwise test's public step and the CRT tail verification) uses the
+            //   exponent's own
             //   normalised limb count because that length is public on this path —
             //   the authority's `bn_mod_exp_mont_fixed_top` uses `p->top * BN_BITS2`
             //   for the same reason (`bn_exp.c:633-637`). This is the only arm that
-            //   derives the loop width from the exponent, and only the blinding
-            //   refresh selects it. See [`LadderWidth::PublicExponent`] and
+            //   derives the loop width from the exponent, and every selector is a
+            //   public exponent. See [`LadderWidth::PublicExponent`] and
             //   [`mod_exp_core_consttime_policy`].
             match width {
                 LadderWidth::Policy {
@@ -2336,6 +2437,7 @@ mod tests {
                                     m,
                                     mont,
                                     LadderWidth::PublicExponent,
+                                    false,
                                 ),
                                 1,
                                 "public-exponent ladder m={m_limbs:?} e_width={e_width}"
@@ -2360,6 +2462,52 @@ mod tests {
             cases >= 100,
             "the population must be exercised, got {cases}"
         );
+    }
+
+    /// The RSA CRT tail entry point: a **public** exponent with no
+    /// `BN_FLG_CONSTTIME` anywhere still runs the fixed-pattern ladder, at the
+    /// exponent's whole-limb width, and answers the variable-time oracle. Plain
+    /// `BN_mod_exp_mont` is variable-time in exactly this shape, which is the
+    /// residue this entry point removes.
+    #[test]
+    fn the_public_exponent_entry_runs_the_ladder_without_a_flag() {
+        use crate::bn::arith::ladder_probe;
+
+        for m_limbs in adversarial_moduli() {
+            // SAFETY: every object is created, used and released inside this test.
+            unsafe {
+                let m = new_owned(m_limbs.clone(), 0);
+                let a = word(3);
+                let e = word(65537);
+                let r = BN_new();
+                ladder_probe::reset();
+                assert_eq!(
+                    bn_mod_exp_mont_public_exponent(r, a, e, m, core::ptr::null_mut()),
+                    1,
+                    "public-exponent entry m={m_limbs:?}"
+                );
+                assert_eq!(
+                    ladder_probe::ladder_bits(),
+                    vec![64],
+                    "a one-limb public exponent is a 64-bit fixed schedule"
+                );
+                assert_eq!(ladder_probe::vartime_bits(), Vec::<usize>::new());
+
+                let e_limbs = vec![65537u64];
+                let a_limbs = vec![3u64];
+                let Some(expected_limbs) = mod_exp_core(&a_limbs, &e_limbs, &m_limbs) else {
+                    unreachable!("the variable-time oracle answers every case")
+                };
+                let expected = new_owned(expected_limbs, 0);
+                assert_eq!(BN_ucmp(r, expected), 0, "entry vs variable-time oracle");
+
+                BN_free(expected);
+                BN_free(r);
+                BN_free(a);
+                BN_free(e);
+                BN_free(m);
+            }
+        }
     }
 
     /// The packed code `ERR_peek_error` reports for the local refusal site.
@@ -2561,7 +2709,7 @@ mod tests {
                 ladder_probe::reset();
                 let r = BN_new();
                 assert_eq!(
-                    bn_mod_exp_mont_impl(r, a, e, m, core::ptr::null_mut(), width),
+                    bn_mod_exp_mont_impl(r, a, e, m, core::ptr::null_mut(), width, false),
                     1
                 );
                 BN_free(r);
