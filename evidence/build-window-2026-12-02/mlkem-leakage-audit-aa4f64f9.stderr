@@ -1,0 +1,2 @@
+REFUSED target="Caller-supplied nonce-inverse limb staging (P-256)" symbol="stage_magnitude" reason=llvm-suffix-missing detail=no defined .text symbol has the exact form <...15stage_magnitude>.llvm.<digits>
+binary_branch_audit: FAIL-CLOSED: 1 of 32 expected targets were refused; this report is not a gate result.

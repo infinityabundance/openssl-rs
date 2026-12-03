@@ -32,7 +32,7 @@ Last updated: 2026-12-03. Integration head: `integrate/pq-repairs` @ `d72c60d9c`
 
 | ID | Item | Status | Blocker / next |
 |---|---|---|---|
-| PQ-MLKEM-LEAKAGE | Candidate-bound CT (ctgrind/dudect) on decapsulation | OPEN | needs harness + tools |
+| PQ-MLKEM-LEAKAGE | Candidate-bound CT on decapsulation | OPEN | release disasm of key.rs:633-638 is branchless, but the PFP-31 canary does NOT fire on the memory-borne mask (register-only taint model), so it cannot certify; needs BINSEC -checkct / ctgrind | run ctgrind or BINSEC on candidate + mask canary |
 | PQ-MLKEM-768-1024 | Rust↔reference vectors for 768/1024 | OPEN | extend existing vector test |
 | PQ-SLHDSA-RANDOM | Randomized/hedged signing (opt_rand) implementation+test | OPEN | obligation added, no test |
 | PQ-ACVP | Full ACVP/Wycheproof replay | NOT_RUN | needs build + vectors |

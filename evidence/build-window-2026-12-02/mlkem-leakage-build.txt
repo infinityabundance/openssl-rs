@@ -1,0 +1,99 @@
+ML-KEM LEAKAGE — BUILD RECORD (machine-code half attempt)
+=========================================================
+task        verify the release build is branchless at src/ml_kem/key.rs:633-638
+date        2026-12-03
+branch      campaign/b-mlkem-leakage
+verdict     machine-code half NOT CLOSED (see mlkem-leakage-audit.txt:
+            the site-specific negative control does not fire)
+
+SOURCE IDENTITY
+  head_commit            9e5b7df634b8bc76facfaa19e0a3ceffc93ad7b4
+  head_tree              78ac38d1a18d3fab15184e2fa023c70901a45ab9
+  working_tree           clean for build-relevant inputs; only untracked files
+                         (listed in the build log)
+  src_files              923 (build-input manifest)
+  src_root               2f939b545cbbec8909a4d75c17aa1848374abc5576df3811aadf6583d6e754e1
+  manifest_root          136868003a76d2e0b0c3881d117d181a749b1d73dbfe43d83559f5fb7a81fb50
+  src/ml_kem/key.rs      d6ddf75902b1fb7d7716e96e676cd51ccc82b039178f2748c238ea1c1fc27389
+                         (unchanged since c34cfe62f, the PFP-31 repair commit)
+  src/runtime/constant_time.rs
+                         8f075bbf44490b0c24d9a72ef988e2a65d9ba003db244fa003a943f9a42101a5
+                         (repair functions unchanged since c34cfe62f; only
+                         value_barrier made pub(crate) and a test path changed)
+
+BUILD PROFILE (the documented canonical build, debug = 2)
+  entry point            forensics/tools/frc_canonical_build.sh bwmlkem \
+                           /work/court/frc4/bw-mlkem /work/court/frc4/bw-mlkem-target
+  profile                release
+  debug                  CARGO_PROFILE_RELEASE_DEBUG=2
+  overflow_checks        true
+  panic                  unwind (crate default)
+  features / deps        none
+  rustflags              --remap-path-prefix=<root>=/build/src \
+                         --remap-path-prefix=<target>=/build/target
+  cc wrapper             exec cc -ffile-prefix-map=<root>=/build/src
+  ar wrapper             exec ar "${op}D"        (deterministic)
+  env                    LC_ALL=C.UTF-8 SOURCE_DATE_EPOCH=1609459200 \
+                         CARGO_BUILD_JOBS=4 --offline
+  rustc                  1.98.1 (48a229cea 2026-09-01)
+  cargo                  1.98.1 (797e8a9bc 2026-08-05)
+  cc                     cc (Debian 12.2.0-14+deb12u1) 12.2.0
+  ld                     GNU ld (GNU Binutils for Debian) 2.40
+  objdump                GNU objdump (GNU Binutils for Debian) 2.40
+
+ARTEFACTS (libcrypto)
+  unstripped             88b43671198fddc35d69797d3923dad4bd00c978a79a38f06c81d444bade815e
+                         70,432,528 B
+  detached debug         9765699ab65a62a83060145bcf3bc06e54fbc88de9fe8d21ade473821b69e3e6
+                         61,018,680 B
+  stripped (candidate)   aa4f64f9dd55972eb1484b8d37842b819b6e33b77c0ec9d25c1a93b59e8d9455
+                         12,420,104 B
+  build-id               7e285b704f387b644d3b4bcdb45d4e1d2bd8f9d6
+                         (identical in unstripped, debug and stripped)
+  split check            SPLIT_VERIFIED — every retained section byte-identical;
+                         only the 8 .debug_* sections removed; .text identical
+  libssl unstripped      cbdc5b268623f1b576adb822a9a79e9e9c2393a78cae125e2b12441f96104cec
+  libssl stripped        9c4e4e2faaad809b54550314a28015ffa848aeec4e13e0fdfba96ae953ed1b0c
+  libssl build-id        e8a42f71e5b9332f6ee9f4371158ab85be4154a6
+  receipt                court/frc4/bw-mlkem/CANDIDATE-aa4f64f9.{json,md}
+  cargo archive          5c2aa6983ae60d6bf2741823b56459d0b129cf9ed23b4eccaeedb227e1a48b4e
+
+NEGATIVE-CONTROL ARTEFACTS (test-only; built from a `git archive HEAD` copy,
+/ work/src never edited; source fingerprint identical before/after)
+  variant=mask           branch on constant_time_eq_int_8 result after the
+                         value barrier
+                         DSO 5c05e15d38d95da5d155cbe545c0389a5212c1f8dbf0e7cc35401a6d44f5a47b
+                         70,723,008 B, build-id 26204828f876f68b0ddc62a605f4444a5411ae52
+  variant=accum          branch on CRYPTO_memcmp accumulator (register-borne)
+                         DSO 72d0e2775a6611050f96416358c399dc019acbfc04d8d1cd18c3d6d7b34724c2
+                         70,691,440 B, build-id 4873555303b23d3d0b343b3e33d7d6df0ace1b89
+
+VENUE, MEMORY CAP AND PEAK (AGENTS.md §6.1 and §24.4)
+  court                  openssl-rs-court (existing container, idle)
+  cgroup memory.max      4,294,967,296 B = 4 GiB
+  cgroup memory.swap    4 GiB (swap pinned equal to memory)
+  cpus                   8
+  RLIMIT_DATA            4,194,304 KiB = 4 GiB per process
+  cap rule               cap = min(4g, available - 8g) = min(4g, 9g) = 4g
+  host available         17 GiB before the candidate build; 19 GiB before the
+                         mask canary; 26 GiB before the accum canary
+  one heavy command      yes (candidate build, then mask canary, then accum
+                         canary; no concurrency)
+  candidate build peak   sampled memory.current 3,317,723,136 B = 3.09 GiB
+                         (memory.peak not attributable: the court mounts
+                         /sys/fs/cgroup read-only, so the counter is a stale
+                         ceiling equal to the cap; the canonical build recorded
+                         attributable=no and peak_before=4,295,245,824)
+  mask canary peak       sampled 4,141,473,792 B = 3.857 GiB
+  accum canary peak      sampled 3,862,867,968 B = 3.598 GiB
+  OOM delta              memory.events oom=3 oom_kill=2 before AND after every
+                         run (delta 0); no RLIMIT_DATA abort; no kernel OOM line
+  sampling caveat        memory.current sampled every 0.5 s, aggregate cgroup
+                         usage including reclaimable page cache; a sampled
+                         high-water can miss a spike. All figures are below the
+                         4 GiB cap and the runs succeeded.
+
+NOT RUN
+  no test suite, fmt or clippy was run for this task (branch-audit batch only).
+  dudect: NOT_AVAILABLE (see the audit record and the report).
+  No commit or push was performed.
