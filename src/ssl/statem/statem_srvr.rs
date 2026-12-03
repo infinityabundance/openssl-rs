@@ -3477,15 +3477,20 @@ unsafe fn tls13_server_post_server_hello(s: *mut Ssl) -> c_int {
         // SAFETY: `s` is live.
         let stored = unsafe { (*s).tls13_kex_secret_len };
         if stored != info.shared_len {
+            // A mismatched length refuses the exchange; the secret must not stay available to a
+            // later attempt either.
+            // SAFETY: `s` is live.
+            unsafe { (*s).clear_tls13_kex_secret() };
             return 0;
         }
         // SAFETY: `s` is live; the stored prefix is `stored` initialised bytes.
         let src = unsafe { &(&(*s).tls13_kex_secret)[..stored] };
         pms.as_mut_slice()[..stored].copy_from_slice(src);
         pmslen = stored;
-        // Consumed; a later construct must not reuse it.
+        // Consumed; the block is wiped here, not at connection teardown, so the connection holds
+        // no copy of the shared secret once the schedule has derived from it.
         // SAFETY: `s` is live.
-        unsafe { (*s).tls13_kex_secret_len = 0 };
+        unsafe { (*s).clear_tls13_kex_secret() };
     } else {
         // SAFETY: `s` is live; the server ephemeral (`pkey`) and client share (`peer_tmp`) are set.
         if unsafe {
@@ -5643,6 +5648,11 @@ pub(crate) unsafe fn tls13_server_drive(s: *mut Ssl) -> c_int {
                 TLS_ST_SW_SRVR_HELLO => {
                     if write_server_hello(s) <= 0 || tls13_server_post_server_hello(s) == 0 {
                         ossl_statem_fatal(s, SSL_AD_INTERNAL_ERROR, ERR_R_INTERNAL_ERROR);
+                        // The ServerHello construction publishes the hybrid secret before the
+                        // record is written; if that write or the post-work fails, the secret is
+                        // live in a connection that will not consume it. Reclaim it here rather
+                        // than leave it readable until `SSL_free`.
+                        (*s).clear_tls13_kex_secret();
                         return -1;
                     }
                     // The read transition after the server Finished (`statem_srvr.c:100-142`): with
@@ -8196,6 +8206,37 @@ mod tls12_group_tests {
                     );
                     assert_eq!(session_kex_group(s), Some(want), "{side} session kex_group");
                 }
+                free_pair(p);
+            }
+        }
+
+        /// The responder's hybrid secret is wiped at the point the key schedule consumes it: after
+        /// a completed hybrid handshake the live connection holds no copy of it at all, not merely
+        /// a zero length over a still-populated block.
+        #[test]
+        fn tls13_hybrid_kex_secret_is_wiped_once_consumed() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                pin_both(&p, c"X25519MLKEM768");
+                let (client_ok, server_ok) = drive(&p);
+                assert!(
+                    client_ok && server_ok,
+                    "TLS1.3 X25519MLKEM768 handshake failed"
+                );
+                assert_eq!((*p.s).tls13_kex_secret_len, 0, "consumed secret length");
+                // The array is the connection's whole storage and is fully initialised, so the
+                // read below does not touch uninitialised memory.
+                let held = core::slice::from_raw_parts(
+                    (*p.s).tls13_kex_secret.as_ptr(),
+                    crate::ssl::t1_lib::TLS13_MAX_SHARED_SECRET,
+                );
+                assert!(
+                    held.iter().all(|&b| b == 0),
+                    "the consumed hybrid secret is still readable in the connection"
+                );
                 free_pair(p);
             }
         }

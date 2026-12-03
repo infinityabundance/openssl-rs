@@ -141,7 +141,9 @@ pub(crate) unsafe fn tls_construct_extensions(s: *mut Ssl, pkt: *mut Wpacket) ->
             return 0;
         };
         // A construction starts with no hybrid secret; the post-ServerHello block consumes it.
-        (*s).tls13_kex_secret_len = 0;
+        // Wiping (not just clearing the length) reclaims any secret a previous, abandoned
+        // construction published.
+        (*s).clear_tls13_kex_secret();
         // The classical ephemeral, published only after a successful commit. The hybrid arm needs
         // no long-lived `EVP_PKEY`: the provider's encapsulation borrows the peer's public key.
         let mut skey: *mut crate::evp::pkey::EvpPkey = ptr::null_mut();
@@ -198,7 +200,7 @@ pub(crate) unsafe fn tls_construct_extensions(s: *mut Ssl, pkt: *mut Wpacket) ->
             if !skey.is_null() {
                 EVP_PKEY_free(skey);
             }
-            (*s).tls13_kex_secret_len = 0;
+            (*s).clear_tls13_kex_secret();
             return 0;
         }
 
@@ -207,14 +209,14 @@ pub(crate) unsafe fn tls_construct_extensions(s: *mut Ssl, pkt: *mut Wpacket) ->
             if !skey.is_null() {
                 EVP_PKEY_free(skey);
             }
-            (*s).tls13_kex_secret_len = 0;
+            (*s).clear_tls13_kex_secret();
             return 0;
         };
         let Ok(body_len16) = u16::try_from(body_len) else {
             if !skey.is_null() {
                 EVP_PKEY_free(skey);
             }
-            (*s).tls13_kex_secret_len = 0;
+            (*s).clear_tls13_kex_secret();
             return 0;
         };
         buf[..2].copy_from_slice(&body_len16.to_be_bytes());
@@ -222,7 +224,7 @@ pub(crate) unsafe fn tls_construct_extensions(s: *mut Ssl, pkt: *mut Wpacket) ->
             if !skey.is_null() {
                 EVP_PKEY_free(skey);
             }
-            (*s).tls13_kex_secret_len = 0;
+            (*s).clear_tls13_kex_secret();
             return 0;
         }
 

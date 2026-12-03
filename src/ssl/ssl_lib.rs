@@ -2187,8 +2187,10 @@ pub struct Ssl {
     pub peer_tmp: *mut c_void,
     /// The TLS1.3 hybrid key-exchange shared secret produced by the responder's KEM
     /// encapsulation, consumed by the key schedule at `TLS_ST_SW_SRVR_HELLO`'s post-work. The
-    /// length is zero for a classical exchange (which derives the secret on demand). The block is
-    /// cleansed in [`CtxDestroy::destroy_body`].
+    /// length is zero for a classical exchange (which derives the secret on demand). Every
+    /// reclaim point (consumption, a refused construction, an abandoned handshake) wipes the
+    /// block through [`Self::clear_tls13_kex_secret`]; [`CtxDestroy::destroy_body`] wipes it
+    /// again as the backstop.
     pub(crate) tls13_kex_secret: [u8; crate::ssl::t1_lib::TLS13_MAX_SHARED_SECRET],
     /// `size_t` — the initialised prefix of [`Self::tls13_kex_secret`].
     pub(crate) tls13_kex_secret_len: usize,
@@ -2439,6 +2441,24 @@ impl Ssl {
     pub(crate) unsafe fn shared_sigalgs_slot(&mut self) -> SigalgsSlot<'_> {
         // SAFETY: `self` is live and its shared pair obeys the invariant.
         unsafe { SigalgsSlot::of(&mut self.shared_sigalgs, &mut self.shared_sigalgslen) }
+    }
+
+    /// Reclaim this connection's TLS1.3 hybrid shared secret: wipe the block and mark it empty.
+    ///
+    /// This is a reclaim rather than a length reset. Wiping the whole array means a shorter
+    /// replacement secret cannot inherit an earlier secret's tail bytes, and a secret that was
+    /// published but never consumed does not stay readable in the connection for the rest of its
+    /// life. The extent is the array's own, so no caller obligation remains.
+    pub(crate) fn clear_tls13_kex_secret(&mut self) {
+        // SAFETY: `self` is a live `Ssl`; the member is exactly `TLS13_MAX_SHARED_SECRET`
+        // initialised bytes, so the cleanse stays inside its extent.
+        unsafe {
+            crate::runtime::mem::OPENSSL_cleanse(
+                self.tls13_kex_secret.as_mut_ptr().cast(),
+                crate::ssl::t1_lib::TLS13_MAX_SHARED_SECRET,
+            );
+        }
+        self.tls13_kex_secret_len = 0;
     }
 
     /// The object-owned SNI name (NULL when unset) — the authoritative read of the `ext_hostname`
