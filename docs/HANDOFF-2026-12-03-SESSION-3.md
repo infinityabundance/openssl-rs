@@ -7,7 +7,7 @@ Resume from this file. Do not re-derive what is recorded here.
 - `staging` HEAD at the end of this session: see the commit that adds this
   file. Working tree clean apart from untracked derived outputs
   (`artifacts/install-*`, `evidence/build-window-2026-12-02/gate-out/`).
-- Library test floor: **2743 passed / 0 failed / 56 ignored**.
+- Library test floor: **2746 passed / 0 failed / 56 ignored**.
 - `main` is unchanged at `843c91c09` and **cannot be advanced** — see below.
 - `release/0.0.55` (tag `v0.0.55`) is published to crates.io. No verified-release
   claim is made.
@@ -131,7 +131,7 @@ python3 forensics/tools/phase24_courts.py
 
 ## Open work, in priority order
 
-0a. **`F-CT-RSA-CRT-RECOMB` — repaired, residue attributed, still OPEN.**
+0a. **`F-CT-RSA-CRT-RECOMB` — repaired in two steps, still OPEN.**
    The recombination at `src/rsa/ossl.rs:2580-2602` now uses fixed-width
    helpers (`mod_sub_fixed_top_into`, `mul_fixed_top_into`, untrimmed
    Montgomery conversion, `copy_magnitude_fixed_width`), and the borrow/T8
@@ -141,8 +141,16 @@ python3 forensics/tools/phase24_courts.py
    `BN_nnmod`, `BN_add`, `BN_mul`, `BN_mod_mul_montgomery` and `BN_free`
    gone as top frames; timing flat (−0.12%).
 
-   Attribution of the remaining 180: **none is on the CRT recombination
-   path**, and the private-exponent carrier contributes 0. They are the
+   Step 2 (DSO `67b1a25e`) then ran the tail verify on a fixed schedule via
+   `bn_mod_exp_mont_public_exponent` at `LadderWidth::PublicExponent`:
+   `crt` 180 to 43, `crt_exp` 162 to 20, `crt_dec` 180 to 43, carrier 0,
+   with `divide_fallible`/`mul_fallible`/`memmove`/`memset`/`finish_grow`
+   gone as top frames, at +3.38% RSA. Finding on the way: the ladder
+   branches on the derived length of `r0` until the base is zero-extended
+   to the modulus width.
+
+   Attribution of the then-remaining 180: **none was on the CRT
+   recombination path**, and the private-exponent carrier contributed 0. They are the
    tail verification (`rem_fallible` → `mod_exp_core` → `BN_mod_exp_mont`
    with the public `e`), plus public-boundary conversion of the result.
    `divide_fallible` 32 → 42 is not a pure relabel: `BN_nnmod`'s 10 left
@@ -151,12 +159,11 @@ python3 forensics/tools/phase24_courts.py
    unnormalised, zero-padded `r0`, exposing more of the same Algorithm-D
    sites.
 
-   The one remaining actionable option: run the tail verify through a
-   fixed-schedule reduction. Feasible — the consttime ladder replaces
-   division with fixed-width Montgomery REDC — but
-   `LadderWidth::Modulus` is ~4–5× RSA, and the `PublicExponent` width
-   (~+10–15%) needs a new `mont.rs` entry plus the `ossl.rs` tail change,
-   which is larger than one coherent edit. Not started, by decision.
+   Still open: 43 contexts (3 staging length reads plus public-boundary
+   conversion), and `crt_dec` reclassifies `mod_exp_core` and
+   `BN_bn2binpad` as SECRET_DEPENDENT, because in decryption the result is
+   secret plaintext rather than a public signature. That information-flow
+   boundary is the next obligation, not a residue note.
 
    `crt_dec` (driving `RSA_private_decrypt`) is now measured: its class
    table matches `crt`, but `mod_exp_core` and `BN_bn2binpad` move from
