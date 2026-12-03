@@ -248,10 +248,12 @@
 //! `TicketKeyEvpCb` type alias. The authority exposes no getter for it; the court drives the
 //! setter's return only, and the handshake path that would observe the callback is 14.7's.
 //!
-//! **The group table is 14.5's, so the two group-name accessors reduce to NULL.** `SSL_CTX_new_ex`
-//! does not run `ssl_load_groups`, so `ctx->group_list` is empty and every lookup misses; the
-//! court drives only the unknown-NID arms and names the known-NID arm `pending`. See
-//! `src/ssl/s3_lib.rs` for the full divergence record.
+//! **The group accessors resolve through the provider capability table (R1 repaired).**
+//! `SSL_get0_group_name`, `SSL_group_to_name` and `SSL_ctrl`'s `SSL_CTRL_GET_NEGOTIATED_GROUP` arm
+//! share one id resolution and read the preferred IANA names from the provider capability rows,
+//! because `SSL_CTX_new_ex` still does not build `ctx->group_list` (`ssl_load_groups` is 14.5's).
+//! Classical and RFC 10024 hybrid groups therefore report the negotiated group. See
+//! `src/ssl/s3_lib.rs` and `src/ssl/t1_lib.rs` (`negotiated_group_id`).
 //!
 //! ## 14.3: the cipher and configuration surface
 //!

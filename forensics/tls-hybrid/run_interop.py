@@ -200,13 +200,14 @@ def run_case(cand_peer, cand_env, bundle, cert, key, outdir, direction, group,
     d = kv(ctext)
     want = GROUP_IDS[group]
     # The interop claim is about what the two implementations negotiated on the wire,
-    # confirmed independently by the peer. The candidate's own group accessors are
-    # recorded separately: SSL_get_negotiated_group (SSL_ctrl id 134) and
-    # SSL_get0_group_name are reduced to 0/NULL in this build, so they cannot be used
-    # as a witness either way (see INTEROP.md, residual finding R1).
+    # confirmed independently by the peer. Since the R1 repair the candidate's own
+    # accessors (SSL_get_negotiated_group via SSL_ctrl id 134, and SSL_get0_group_name)
+    # are a second witness: a successful case must report the requested group name.
+    reports_group = d.get("handshake.group_name") == group
     checks = {
         "candidate_handshake": d.get("handshake.ret") == "1",
         "candidate_app_match": d.get("app.match") == "1",
+        "candidate_reports_group": reports_group,
         "peer_saw_same_group": peer_group_seen == (group, want),
         "peer_received_app": peer_received,
         "peer_finished": bool(peer_finished),
@@ -214,7 +215,7 @@ def run_case(cand_peer, cand_env, bundle, cert, key, outdir, direction, group,
     api = {
         "group_id": d.get("handshake.group_id"),
         "group_name": d.get("handshake.group_name"),
-        "reports_group": d.get("handshake.group_name") == group,
+        "reports_group": reports_group,
     }
     result = "PASS" if all(checks.values()) else "FAIL"
     return {"case": name, "result": result, "checks": checks,

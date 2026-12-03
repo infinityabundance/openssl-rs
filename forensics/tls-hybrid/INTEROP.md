@@ -3,12 +3,14 @@
 - **Ledger item:** `TLS-HYBRID-INTEROP` (interop increment; ordering was settled in
   `forensics/tls-hybrid/ORDER-RFC10024.md`).
 - **Date:** 2026-12-03.
-- **Candidate:** this repository at `b44f915441cfaace2ff25155f63c1c7ae969a723`.
+- **Candidate:** this repository at `b44f915441cfaace2ff25155f63c1c7ae969a723`;
+  the rerun in §4 was built from that commit plus the uncommitted R1 repair
+  (`src/ssl/{s3_lib,ssl_lib,t1_lib}.rs`, `src/provider/capabilities.rs`).
 - **Peer:** the host's distribution OpenSSL **4.1.1**, an implementation entirely
   independent of this crate.
-- **Verdict:** **interop DONE — 6/6** (three groups × two directions) plus a negative
-  control. The item stays `OPEN` for downgrade/resumption tests and one separate
-  API gap (R1 below).
+- **Verdict:** **interop DONE — 7/7** (three groups × two directions plus the
+  negative control). R1 is repaired; the item stays `OPEN` only for
+  downgrade/resumption tests.
 
 ## 1. Peer identity and independence check (Step 0)
 
@@ -139,18 +141,43 @@ peer:      TLS alert handshake failure, SSL alert number 40
 Clean failure, no application data, no silently negotiated group — not a silent
 success or fallback.
 
-### Note on the candidate's own group accessors (R1)
+### The candidate's own group accessors (R1 — repaired)
 
-In every successful run the candidate reports `handshake.group_id=0` and
-`handshake.group_name=` (empty). This is **not** a handshake failure: the peer
-independently confirms the hybrid group. It is a separate compatibility gap (R1):
-`SSL_get0_group_name` (`src/ssl/s3_lib.rs`) is reduced to
-`tls1_group_id2name((*s).ctx, 0)` — it always passes group id 0 — and
-`SSL_ctrl` has no arm for `SSL_CTRL_GET_NEGOTIATED_GROUP` (134), so
-`SSL_get_negotiated_group` returns 0. The connection does store the negotiated
-group (`(*s).group_id = group` in the statem), so the accessors under-report a
-value the handshake holds. This gap is broad (it affects classical groups too),
-not specific to hybrids, and is recorded rather than repaired here.
+The original run recorded `handshake.group_id=0` and an empty
+`handshake.group_name`. That was compatibility gap R1, not a handshake failure:
+`SSL_get0_group_name` was reduced to `tls1_group_id2name((*s).ctx, 0)` (always
+group id 0) and `SSL_ctrl` had no `SSL_CTRL_GET_NEGOTIATED_GROUP` (134) arm.
+
+R1 is now repaired at the root. One resolution,
+`src/ssl/t1_lib.rs::negotiated_group_id`, is shared by the `SSL_ctrl` arm and both
+name accessors. It follows the authority's `ssl/s3_lib.c` rule: a TLS 1.3
+connection reports its current `group_id` once key exchange has completed
+(`did_kex`, reduced to the installed handshake write key); a session's
+`kex_group` is preferred when present; otherwise the current connection's group
+is used. Names come from the provider capability rows that would populate the
+authority's group table, so they match the cached IANA group-name list. Ids
+without a NID are reported as `TLSEXT_nid_unknown | id`, as documented.
+
+The rebuild and rerun (`court/hybrid-interop/results-r1b`) is 7/7, with
+`candidate_reports_group` among the asserted checks. Every
+successful case now carries a self-witness that matches the peer's independent
+observation:
+
+| case | candidate `handshake.group_id` | candidate `handshake.group_name` |
+|---|---|---|
+| X25519MLKEM768 (client and server) | `16781804` (`0x010011EC`) | `X25519MLKEM768` |
+| SecP256r1MLKEM768 (both) | `16781803` (`0x010011EB`) | `SecP256r1MLKEM768` |
+| SecP384r1MLKEM1024 (both) | `16781805` (`0x010011ED`) | `SecP384r1MLKEM1024` |
+| negative `curveSM2MLKEM768` (no group negotiated) | `0` | (empty, NULL) |
+
+`run_interop.py`'s `candidate_negotiated_group_api.reports_group` is now `true`
+for all six successful cases and the negative control still reports 0/NULL.
+In-crate coverage: `tls13_completed_connection_reports_x25519`,
+`tls13_completed_connection_reports_x25519mlkem768`,
+`tls12_completed_connection_reports_secp256r1`,
+`no_handshake_returns_sentinel_and_null` and
+`group_table_ids_resolve_to_the_cached_names`, all under
+`ssl::statem::statem_srvr::tls12_group_tests::negotiated_group_accessors`.
 
 ## 5. What this establishes — and what it does not
 
@@ -227,11 +254,16 @@ Raw per-case transcripts (candidate and peer) are written under
 
 ## 7. Residual findings
 
-- **R1 — negotiated-group accessors return 0/NULL.** `SSL_get_negotiated_group`
-  (no `SSL_CTRL_GET_NEGOTIATED_GROUP` arm) and `SSL_get0_group_name`
-  (`tls1_group_id2name(ctx, 0)`) do not report the group the handshake negotiated,
-  for classical or hybrid groups. The connection stores it. Blocks applications
-  and tests that use these accessors as a witness; does not affect the handshake.
+- **R1 — REPAIRED.** `SSL_get_negotiated_group` (via the new
+  `SSL_CTRL_GET_NEGOTIATED_GROUP` arm) and `SSL_get0_group_name` now report the
+  negotiated group for classical and hybrid groups, through one shared
+  resolution (`negotiated_group_id`). The rerun above shows the candidate
+  witnessing its own group. Residual limits: the reduced TLS 1.3 key-share path
+  builds shares only for X25519 and the RFC 10024 hybrids (so secp256r1 is
+  covered by the TLS 1.2 test), and the handshake does not copy the group into
+  `session->kex_group`, so a resumed connection's `kex_group` is only populated
+  for a caller-installed/deserialised session; a zero session value falls back
+  to the connection's current group.
 - **R2 — downgrade/resumption tests still missing.** The item remains `OPEN` for
   a mixed-group-list downgrade test and hybrid resumption/HRR coverage.
 - **Scope.** One peer (OpenSSL 4.1.1), one topology, one cert type, one cipher,

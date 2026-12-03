@@ -1217,6 +1217,116 @@ pub(crate) fn tls1_nid2group_id(nid: c_int) -> u16 {
     }
 }
 
+/// `TLSEXT_nid_unknown` — `ssl_local.h`: the flag `tls1_group_id2nid` ORs into a code point that has
+/// no NID, and that `SSL_group_to_name` strips before the lookup.
+pub(crate) const TLSEXT_NID_UNKNOWN: c_int = 0x0100_0000;
+
+/// `int tls1_group_id2nid(uint16_t group_id, int include_unknown)` — `t1_lib.c:779-797`.
+///
+/// The NIDs come from the `nid_to_group` table the crate already transcribes for
+/// [`tls1_nid2group_id`]; a group this reduction does not know has no NID, so the caller's
+/// `include_unknown` decides between `TLSEXT_nid_unknown | group_id` and `NID_undef`. `group_id` 0
+/// is `NID_undef` before the table search, exactly as the authority checks it first.
+pub(crate) fn tls1_group_id2nid(group_id: u16, include_unknown: bool) -> c_int {
+    use crate::runtime::obj as o;
+    if group_id == 0 {
+        return o::NID_undef;
+    }
+    let nid = match group_id {
+        OSSL_TLS_GROUP_ID_x25519 => o::NID_X25519,
+        OSSL_TLS_GROUP_ID_x448 => o::NID_X448,
+        OSSL_TLS_GROUP_ID_secp256r1 => o::NID_X9_62_prime256v1,
+        OSSL_TLS_GROUP_ID_secp384r1 => o::NID_secp384r1,
+        OSSL_TLS_GROUP_ID_secp521r1 => o::NID_secp521r1,
+        22 => o::NID_secp256k1,
+        OSSL_TLS_GROUP_ID_ffdhe2048 => o::NID_ffdhe2048,
+        OSSL_TLS_GROUP_ID_ffdhe3072 => o::NID_ffdhe3072,
+        _ => o::NID_undef,
+    };
+    if nid != o::NID_undef {
+        return nid;
+    }
+    if include_unknown {
+        TLSEXT_NID_UNKNOWN | c_int::from(group_id)
+    } else {
+        o::NID_undef
+    }
+}
+
+/// `const char *tls1_group_id2name(SSL_CTX *ctx, uint16_t group_id)` — `t1_lib.c:769-777`.
+///
+/// The authority looks the id up in the context's loaded group table and answers its `tlsname`.
+/// This reduction has no loaded table, so it reads the same preferred IANA names from the provider
+/// capability rows ([`crate::provider::capabilities::tls_group_tls_name`]) that would populate one.
+/// An id the provider does not publish answers NULL, as the authority's failed lookup does.
+pub(crate) fn tls1_group_id2name(group_id: u16) -> *const c_char {
+    match crate::provider::capabilities::tls_group_tls_name(group_id) {
+        Some(name) => name.as_ptr(),
+        None => ptr::null(),
+    }
+}
+
+/// The group the current connection negotiated for its key exchange, or `None` when there is none.
+///
+/// This is the single resolution both group accessors use. It follows the authority's
+/// `SSL_CTRL_GET_NEGOTIATED_GROUP` / `SSL_get0_group_name` rules (`s3_lib.c:5643-5657`, `:4269-4277`):
+///
+/// * a TLS 1.3 connection reports its current `s3.group_id` once the key exchange has completed
+///   (`s3.did_kex`);
+/// * any connection with a session reports the session's `kex_group`, which is the group the
+///   initial handshake used even across resumption;
+/// * otherwise the current, non-resumption connection's group is used.
+///
+/// The reduced connection has no `did_kex` flag. The handshake-write key that
+/// `tls13_change_cipher_state` installs is set at the same point of the key schedule, so
+/// `enc_active` is its reduction: a TLS 1.3 connection that parsed a ServerHello but failed to
+/// derive the shared secret does not report the group.
+///
+/// The reduced handshake stores the negotiated group on the connection and does not copy it into
+/// the session's `kex_group`, which is only populated from a deserialised or caller-installed
+/// session. A non-zero session value is preferred, because that is the authority's resumption
+/// value; when it is zero the connection's own `group_id` is the current non-resumption group.
+///
+/// # Safety
+/// `s` must point to a live connection.
+pub(crate) unsafe fn negotiated_group_id(s: *const Ssl) -> Option<u16> {
+    use crate::ssl::ssl_lib::{
+        connection_is_tls13, DTLS_ANY_VERSION, TLS1_3_VERSION, TLS_ANY_VERSION,
+    };
+    // SAFETY: `s` is live per the caller's contract.
+    unsafe {
+        let method_version = if (*s).method.is_null() {
+            TLS_ANY_VERSION
+        } else {
+            (*(*s).method).version
+        };
+        // Before a version is negotiated the method is still the any-version one. Its `group_id`
+        // may already hold the client's *offered* key share (the client builds it while writing the
+        // ClientHello), which is not a negotiated group, so only a concrete method may fall back
+        // to it.
+        let concrete = method_version != TLS_ANY_VERSION && method_version != DTLS_ANY_VERSION;
+        let session_group = if (*s).session.is_null() {
+            0
+        } else {
+            (*(*s).session).kex_group as u16
+        };
+        let id = if concrete && connection_is_tls13(s) {
+            if (*s).enc_active != 0 && (*s).group_id != 0 {
+                (*s).group_id
+            } else {
+                session_group
+            }
+        } else if session_group != 0 {
+            session_group
+        } else if concrete && method_version != TLS1_3_VERSION {
+            (*s).group_id
+        } else {
+            0
+        };
+        (id != 0).then_some(id)
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // The peer and shared signature-algorithm list owners
 // ---------------------------------------------------------------------------------------------

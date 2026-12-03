@@ -448,6 +448,8 @@ const SSL_CTRL_GET_RI_SUPPORT: c_int = 76;
 const SSL_CTRL_GET_RAW_CIPHERLIST: c_int = 110;
 /// `SSL_CTRL_GET_EXTMS_SUPPORT` — `ssl.h:1376`.
 const SSL_CTRL_GET_EXTMS_SUPPORT: c_int = 122;
+/// `SSL_CTRL_GET_NEGOTIATED_GROUP` — `ssl.h:1499` (the `SSL_get_negotiated_group` macro).
+pub(crate) const SSL_CTRL_GET_NEGOTIATED_GROUP: c_int = 134;
 /// `SSL_CTRL_MODE` — `ssl.h:1302`.
 const SSL_CTRL_MODE: c_int = 33;
 /// `SSL_CTRL_GET_READ_AHEAD` — `ssl.h:1303`.
@@ -4842,6 +4844,14 @@ pub unsafe extern "C" fn SSL_ctrl(
                 }
             }
             SSL_CTRL_GET_EXTMS_SUPPORT => -1, // no session, so the authority answers -1.
+            // `ssl3_ctrl`'s `SSL_CTRL_GET_NEGOTIATED_GROUP` arm (`s3_lib.c:4269-4277`): the
+            // negotiated group's NID, or `TLSEXT_nid_unknown | id` for a group without one. Both
+            // accessors resolve the id through the same helper, so they cannot disagree.
+            SSL_CTRL_GET_NEGOTIATED_GROUP => {
+                // SAFETY: `s` is live for the whole dispatch.
+                let group_id = unsafe { crate::ssl::t1_lib::negotiated_group_id(s) }.unwrap_or(0);
+                c_long::from(crate::ssl::t1_lib::tls1_group_id2nid(group_id, true))
+            }
             // `ssl3_ctrl`'s `SSL_CTRL_SET_TLSEXT_HOSTNAME` arm (`s3_lib.c:4024-4054`), reached
             // because the authority's `SSL_ctrl` falls through to the method's control dispatcher.
             // This crate has no `ssl3_ctrl` pointer, so the one arm DANE needs is landed here.
@@ -7827,7 +7837,7 @@ pub unsafe extern "C" fn SSL_shutdown(s: *mut Ssl) -> c_int {
 ///
 /// # Safety
 /// `s` must point to a live connection.
-unsafe fn connection_is_tls13(s: *const Ssl) -> bool {
+pub(crate) unsafe fn connection_is_tls13(s: *const Ssl) -> bool {
     // SAFETY: `s` is live per the caller's contract.
     unsafe {
         if is_dtls(s) || (*s).method.is_null() {

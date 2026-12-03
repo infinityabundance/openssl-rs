@@ -7068,13 +7068,14 @@ mod tls12_group_tests {
     use crate::runtime::err::{ERR_clear_error, ERR_get_error, ERR_peek_error};
     use crate::runtime::obj as o;
     use crate::ssl::methods::TLS_method;
+    use crate::ssl::s3_lib::SSL_get0_group_name;
     use crate::ssl::ssl_ciph::{ssl3_get_cipher_by_id, SSL_CIPHER_get_name};
     use crate::ssl::ssl_lib::{
         SSL_CTX_callback_ctrl, SSL_CTX_ctrl, SSL_CTX_free, SSL_CTX_get_ciphers, SSL_CTX_new,
         SSL_CTX_set_cipher_list, SSL_CTX_set_verify, SSL_ctrl, SSL_do_handshake, SSL_free,
         SSL_get_ciphers, SSL_get_current_cipher, SSL_get_error, SSL_new, SSL_peek, SSL_pending,
         SSL_read, SSL_set_accept_state, SSL_set_bio, SSL_set_cipher_list, SSL_set_connect_state,
-        SSL_set_options, SSL_write, Ssl, SslCtx,
+        SSL_set_options, SSL_write, Ssl, SslCtx, SSL_CTRL_GET_NEGOTIATED_GROUP,
     };
     use crate::ssl::ssl_rsa::{SSL_CTX_use_PrivateKey, SSL_CTX_use_certificate};
     use crate::ssl::ssl_sess::{SSL_SESSION_get_compress_id, SSL_get_session};
@@ -7757,6 +7758,192 @@ mod tls12_group_tests {
     #[test]
     fn tls12_dhe_ecdhe_handshake_unchanged() {
         assert_group_handshake(o::NID_X25519);
+    }
+
+    /// The negotiated-group accessors (R1): `SSL_get_negotiated_group` and `SSL_get0_group_name`
+    /// must report the group a completed handshake negotiated, for classical and RFC 10024 hybrid
+    /// groups, and the documented sentinel / NULL before any group is negotiated.
+    #[cfg(test)]
+    mod negotiated_group_accessors {
+        use super::*;
+
+        const SSL_CTRL_SET_GROUPS_LIST: c_int = 92;
+
+        /// Pin both connections to one group, named as the authority's group list parser accepts.
+        ///
+        /// # Safety
+        /// `p` is a live pair; each connection is live for this call.
+        unsafe fn pin_both(p: &Pair, list: &CStr) {
+            for s in [p.c, p.s] {
+                // SAFETY: `s` is live; `list` is a NUL-terminated static string for this call.
+                let ok = unsafe {
+                    SSL_ctrl(
+                        s,
+                        SSL_CTRL_SET_GROUPS_LIST,
+                        0,
+                        list.as_ptr().cast_mut().cast::<c_void>(),
+                    )
+                };
+                assert_eq!(ok, 1, "group list {list:?}");
+            }
+        }
+
+        /// The value the `SSL_get_negotiated_group` macro reads.
+        ///
+        /// # Safety
+        /// `s` is live.
+        unsafe fn negotiated_nid(s: *mut Ssl) -> c_int {
+            // SAFETY: `s` is live; the command does not dereference `parg`.
+            unsafe { SSL_ctrl(s, SSL_CTRL_GET_NEGOTIATED_GROUP, 0, core::ptr::null_mut()) as c_int }
+        }
+
+        /// `SSL_get0_group_name` as an owned byte string, or `None` for NULL.
+        ///
+        /// # Safety
+        /// `s` is live.
+        unsafe fn group_name(s: *mut Ssl) -> Option<Vec<u8>> {
+            // SAFETY: `s` is live; a non-NULL answer is a `'static` literal.
+            let p = unsafe { SSL_get0_group_name(s) };
+            if p.is_null() {
+                None
+            } else {
+                // SAFETY: the accessor answers a NUL-terminated literal.
+                Some(unsafe { CStr::from_ptr(p) }.to_bytes().to_vec())
+            }
+        }
+
+        /// Both endpoints of a completed pair report `nid` and `name`.
+        ///
+        /// # Safety
+        /// `p` is a live, completed pair.
+        unsafe fn assert_reports(p: &Pair, nid: c_int, name: &CStr) {
+            for (side, s) in [("client", p.c), ("server", p.s)] {
+                // SAFETY: `s` is live for the duration of the pair.
+                unsafe {
+                    assert_eq!(negotiated_nid(s), nid, "{side} negotiated NID");
+                    assert_eq!(
+                        group_name(s).as_deref(),
+                        Some(name.to_bytes()),
+                        "{side} group name"
+                    );
+                }
+            }
+        }
+
+        #[test]
+        fn tls13_completed_connection_reports_x25519() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                pin_both(&p, c"x25519");
+                let (client_ok, server_ok) = drive(&p);
+                assert!(client_ok && server_ok, "TLS1.3 X25519 handshake failed");
+                assert_reports(&p, o::NID_X25519, c"x25519");
+                free_pair(p);
+            }
+        }
+
+        #[test]
+        fn tls13_completed_connection_reports_x25519mlkem768() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                pin_both(&p, c"X25519MLKEM768");
+                let (client_ok, server_ok) = drive(&p);
+                assert!(
+                    client_ok && server_ok,
+                    "TLS1.3 X25519MLKEM768 handshake failed"
+                );
+                assert_reports(
+                    &p,
+                    crate::ssl::t1_lib::TLSEXT_NID_UNKNOWN
+                        | c_int::from(crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_X25519MLKEM768),
+                    c"X25519MLKEM768",
+                );
+                free_pair(p);
+            }
+        }
+
+        #[test]
+        fn tls12_completed_connection_reports_secp256r1() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(
+                    c"ECDHE-RSA-AES128-GCM-SHA256",
+                    TLS1_2_VERSION,
+                    Some(o::NID_X9_62_prime256v1),
+                    Some(o::NID_X9_62_prime256v1),
+                );
+                let (client_ok, server_ok) = drive(&p);
+                assert!(client_ok && server_ok, "TLS1.2 secp256r1 handshake failed");
+                assert_reports(&p, o::NID_X9_62_prime256v1, c"secp256r1");
+                free_pair(p);
+            }
+        }
+
+        #[test]
+        fn no_handshake_returns_sentinel_and_null() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                // Fresh connections: no group is negotiated.
+                for (side, s) in [("client", p.c), ("server", p.s)] {
+                    assert_eq!(negotiated_nid(s), 0, "fresh {side} must answer NID_undef");
+                    assert!(group_name(s).is_none(), "fresh {side} must answer NULL");
+                }
+
+                // The client builds its offered key share while writing the ClientHello, so
+                // `group_id` is already set before the ServerHello. That offered group is not a
+                // negotiated group; until the version/method is installed the accessors must
+                // still answer the sentinel rather than the offered value.
+                assert_eq!(SSL_do_handshake(p.c), -1);
+                assert_ne!(
+                    (*p.c).group_id,
+                    0,
+                    "the client should have offered a key share"
+                );
+                assert_eq!(
+                    negotiated_nid(p.c),
+                    0,
+                    "an unfinished handshake must answer NID_undef"
+                );
+                assert!(
+                    group_name(p.c).is_none(),
+                    "an unfinished handshake must answer NULL"
+                );
+
+                free_pair(p);
+            }
+        }
+
+        /// The id/name mapping is shared by every group the TLS1.3 table can negotiate, and the
+        /// secp256r1 mapping the TLS1.2 test exercises is the same one the TLS1.3 path uses.
+        #[test]
+        fn group_table_ids_resolve_to_the_cached_names() {
+            for row in crate::ssl::t1_lib::TLS13_GROUPS {
+                let cached = crate::provider::capabilities::tls_group_tls_name(row.group_id)
+                    .unwrap_or_else(|| panic!("no cached name for {:#06x}", row.group_id));
+                // SAFETY: a group in the table resolves to a `'static` literal.
+                let direct =
+                    unsafe { CStr::from_ptr(crate::ssl::t1_lib::tls1_group_id2name(row.group_id)) };
+                assert_eq!(direct, cached, "name for {:#06x}", row.group_id);
+            }
+            assert_eq!(
+                crate::ssl::t1_lib::tls1_group_id2nid(
+                    crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_secp256r1,
+                    true
+                ),
+                o::NID_X9_62_prime256v1
+            );
+        }
     }
 
     /// charybdis sets `SSL_OP_NO_TLSv1` on a version-flexible `TLS_method()` context and leaves
