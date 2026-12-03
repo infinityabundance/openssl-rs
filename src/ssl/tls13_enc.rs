@@ -3077,3 +3077,300 @@ mod tls13_hybrid_exchange {
         }
     }
 }
+
+/// Pins the RFC 10024 component order **independently of the provider**.
+///
+/// `7a3e0b8f5` completed the hybrid exchange against the provider's `ECDH_VINFO`
+/// `ml_kem_slot` table. Both endpoints read the same table, so a wrong slot order would still
+/// round-trip: the existing exchange tests would pass while the wire format disagreed with
+/// RFC 10024. These tests do not round-trip the provider. They build the client `key_share`
+/// from a standalone ML-KEM keypair (`ossl_ml_kem_genkey`) and a standalone classical keypair,
+/// laid out exactly as RFC 10024 §4.1 says, then:
+///
+/// * run the responder's encapsulation and read the ML-KEM ciphertext from the §4.2 position;
+/// * decapsulate it with the standalone ML-KEM private key;
+/// * compare against the ML-KEM half read from the §4.3 position of the combined secret.
+///
+/// Equality pins the client-share, server-share and shared-secret positions at once. The
+/// reversed layout is the negative control: it must not reproduce the real ML-KEM secret.
+///
+/// Authority: RFC 10024 (August 2026), §4.1-§4.3 and §5, retrieved 2026-12-03 from
+/// <https://www.rfc-editor.org/rfc/rfc10024.txt>.
+#[cfg(test)]
+mod tls13_hybrid_order {
+    #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
+
+    use super::*;
+    use core::ffi::CStr;
+
+    use crate::evp::pkey::{EVP_PKEY_free, EVP_PKEY_get1_encoded_public_key, EvpPkey};
+    use crate::evp::pkey_ctx::{
+        EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_name, EVP_PKEY_CTX_set_group_name,
+    };
+    use crate::evp::pmeth_gn::{EVP_PKEY_keygen, EVP_PKEY_keygen_init};
+    use crate::ml_kem::key::{
+        ossl_ml_kem_decap, ossl_ml_kem_genkey, ossl_ml_kem_key_free, ossl_ml_kem_key_new,
+    };
+    use crate::ml_kem::{EVP_PKEY_ML_KEM_1024, EVP_PKEY_ML_KEM_768, ML_KEM_SHARED_SECRET_BYTES};
+    use crate::runtime::mem::CRYPTO_free;
+    use crate::ssl::methods::TLS_method;
+    use crate::ssl::ssl_lib::{SSL_CTX_free, SSL_CTX_new, SSL_free, SSL_new};
+    use crate::ssl::t1_lib::{
+        tls13_group_info, OSSL_TLS_GROUP_ID_SecP256r1MLKEM768,
+        OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024, OSSL_TLS_GROUP_ID_X25519MLKEM768,
+        TLS13_MAX_KEY_SHARE, TLS13_MAX_SHARED_SECRET,
+    };
+
+    /// The RFC 10024 geometry, transcribed from §4.1-§4.3 rather than read back from
+    /// `TLS13_GROUPS`, so that editing the table cannot silently move this pin.
+    struct RfcLayout {
+        group: u16,
+        classical_pub_len: usize,
+        mlkem_pub_len: usize,
+        mlkem_ctext_len: usize,
+        shared_len: usize,
+        /// §4.1 puts the ML-KEM encapsulation key first for X25519MLKEM768, and the ECDHE share
+        /// first for both SecP groups. §4.3 uses the same order for the shared secret; §5 states
+        /// the reason ("the ML-KEM shared secret is placed first in X25519MLKEM768, while the
+        /// ECDHE shared secret is placed first in SecP256r1MLKEM768 and SecP384r1MLKEM1024").
+        ml_kem_first: bool,
+        mlkem_variant: c_int,
+        classical_alg: &'static CStr,
+        classical_group: Option<&'static CStr>,
+    }
+
+    const RFC10024: [RfcLayout; 3] = [
+        RfcLayout {
+            group: OSSL_TLS_GROUP_ID_X25519MLKEM768,
+            classical_pub_len: 32,
+            mlkem_pub_len: 1184,
+            mlkem_ctext_len: 1088,
+            shared_len: 64,
+            ml_kem_first: true,
+            mlkem_variant: EVP_PKEY_ML_KEM_768,
+            classical_alg: c"X25519",
+            classical_group: None,
+        },
+        RfcLayout {
+            group: OSSL_TLS_GROUP_ID_SecP256r1MLKEM768,
+            classical_pub_len: 65,
+            mlkem_pub_len: 1184,
+            mlkem_ctext_len: 1088,
+            shared_len: 64,
+            ml_kem_first: false,
+            mlkem_variant: EVP_PKEY_ML_KEM_768,
+            classical_alg: c"EC",
+            classical_group: Some(c"P-256"),
+        },
+        RfcLayout {
+            group: OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024,
+            classical_pub_len: 97,
+            mlkem_pub_len: 1568,
+            mlkem_ctext_len: 1568,
+            shared_len: 80,
+            ml_kem_first: false,
+            mlkem_variant: EVP_PKEY_ML_KEM_1024,
+            classical_alg: c"EC",
+            classical_group: Some(c"P-384"),
+        },
+    ];
+
+    /// The encoded public half of a fresh standalone classical key.
+    fn classical_public(alg: &CStr, group: Option<&CStr>, expected_len: usize) -> Vec<u8> {
+        // SAFETY: every object is created, read and released in this function; `raw` is the
+        // helper's own allocation and is freed with the matching `CRYPTO_free`.
+        unsafe {
+            let ctx = EVP_PKEY_CTX_new_from_name(ptr::null_mut(), alg.as_ptr(), ptr::null());
+            assert!(!ctx.is_null(), "{alg:?}: keygen context");
+            assert!(EVP_PKEY_keygen_init(ctx) > 0, "{alg:?}: keygen init");
+            if let Some(g) = group {
+                assert!(
+                    EVP_PKEY_CTX_set_group_name(ctx, g.as_ptr()) > 0,
+                    "{alg:?}: group {g:?}"
+                );
+            }
+            let mut key: *mut EvpPkey = ptr::null_mut();
+            assert!(EVP_PKEY_keygen(ctx, &mut key) > 0, "{alg:?}: keygen");
+            EVP_PKEY_CTX_free(ctx);
+
+            let mut raw: *mut u8 = ptr::null_mut();
+            let n = EVP_PKEY_get1_encoded_public_key(key, &mut raw);
+            assert_eq!(n, expected_len, "{alg:?}: encoded public key length");
+            assert!(!raw.is_null());
+            let bytes = core::slice::from_raw_parts(raw, n).to_vec();
+            CRYPTO_free(raw.cast(), ptr::null(), 0);
+            EVP_PKEY_free(key);
+            bytes
+        }
+    }
+
+    /// Drive one hybrid exchange against a client share assembled from independent components.
+    fn pin_order(row: &RfcLayout) {
+        let _g = crate::test_support::lock_global_state();
+        // SAFETY: every object is created and released in this function; the buffers are this
+        // frame's and outlive every call that writes into them; `mlkem` is released exactly once
+        // with `ossl_ml_kem_key_free`.
+        unsafe {
+            let ctx = SSL_CTX_new(TLS_method());
+            assert!(!ctx.is_null());
+            let s = SSL_new(ctx);
+            assert!(!s.is_null());
+
+            // A standalone ML-KEM keypair: its public half goes into the share at the RFC
+            // position; its private half decapsulates the server's ciphertext.
+            let mlkem = ossl_ml_kem_key_new(ptr::null_mut(), ptr::null(), row.mlkem_variant);
+            assert!(!mlkem.is_null(), "standalone ML-KEM key");
+            let mut mlkem_pub = vec![0u8; row.mlkem_pub_len];
+            assert_eq!(
+                ossl_ml_kem_genkey(mlkem_pub.as_mut_ptr(), mlkem_pub.len(), mlkem),
+                1,
+                "standalone ML-KEM keygen"
+            );
+
+            let classical_pub = classical_public(
+                row.classical_alg,
+                row.classical_group,
+                row.classical_pub_len,
+            );
+
+            // RFC 10024 §4.1: classical part and ML-KEM encapsulation key in the stated order.
+            let mut share = vec![0u8; row.classical_pub_len + row.mlkem_pub_len];
+            let (first, second) = if row.ml_kem_first {
+                (mlkem_pub.as_slice(), classical_pub.as_slice())
+            } else {
+                (classical_pub.as_slice(), mlkem_pub.as_slice())
+            };
+            share[..first.len()].copy_from_slice(first);
+            share[first.len()..].copy_from_slice(second);
+
+            let peer = tls13_hybrid_peer_key(s, row.group, &share);
+            assert!(!peer.is_null(), "the RFC 10024 layout must import");
+
+            let mut sshare = [0u8; TLS13_MAX_KEY_SHARE];
+            let mut secret = SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
+            let (slen, seclen) = tls13_server_encapsulate(
+                s,
+                row.group,
+                peer,
+                sshare.as_mut_ptr(),
+                sshare.len(),
+                secret.as_mut_ptr(),
+                TLS13_MAX_SHARED_SECRET,
+            )
+            .expect("server encapsulation against the RFC 10024 layout");
+            assert_eq!(slen, row.classical_pub_len + row.mlkem_ctext_len);
+            assert_eq!(seclen, row.shared_len);
+
+            // RFC 10024 §4.2: the ML-KEM ciphertext is at the same side as the client's ML-KEM
+            // public key.
+            let ctext_start = if row.ml_kem_first {
+                0
+            } else {
+                row.classical_pub_len
+            };
+            let ctext = &sshare[ctext_start..ctext_start + row.mlkem_ctext_len];
+            let mut mlkem_secret = [0u8; ML_KEM_SHARED_SECRET_BYTES];
+            assert_eq!(
+                ossl_ml_kem_decap(
+                    mlkem_secret.as_mut_ptr(),
+                    mlkem_secret.len(),
+                    ctext.as_ptr(),
+                    ctext.len(),
+                    mlkem,
+                ),
+                1,
+                "the §4.2 position must hold the ciphertext for our key"
+            );
+
+            // RFC 10024 §4.3: the same side of the combined shared secret.
+            let secret_start = if row.ml_kem_first {
+                0
+            } else {
+                row.shared_len - ML_KEM_SHARED_SECRET_BYTES
+            };
+            assert_eq!(
+                &secret.as_slice()[secret_start..secret_start + ML_KEM_SHARED_SECRET_BYTES],
+                &mlkem_secret[..],
+                "the ML-KEM shared-secret half must occupy the RFC 10024 position; \
+                 a swapped component order fails here"
+            );
+
+            // Negative control: the reversed layout must not reproduce this ML-KEM secret. The
+            // provider may reject it outright (encapsulation-key check or ECDH point check).
+            let mut reversed = vec![0u8; share.len()];
+            reversed[..second.len()].copy_from_slice(second);
+            reversed[second.len()..].copy_from_slice(first);
+            let rpeer = tls13_hybrid_peer_key(s, row.group, &reversed);
+            if !rpeer.is_null() {
+                let mut rshare = [0u8; TLS13_MAX_KEY_SHARE];
+                let mut rsecret = SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
+                if let Some((_, rlen)) = tls13_server_encapsulate(
+                    s,
+                    row.group,
+                    rpeer,
+                    rshare.as_mut_ptr(),
+                    rshare.len(),
+                    rsecret.as_mut_ptr(),
+                    TLS13_MAX_SHARED_SECRET,
+                ) {
+                    assert_eq!(rlen, row.shared_len);
+                    assert_ne!(
+                        &rsecret.as_slice()
+                            [secret_start..secret_start + ML_KEM_SHARED_SECRET_BYTES],
+                        &mlkem_secret[..],
+                        "the reversed order must not reproduce the real ML-KEM secret"
+                    );
+                }
+                EVP_PKEY_free(rpeer.cast());
+            }
+
+            EVP_PKEY_free(peer.cast());
+            ossl_ml_kem_key_free(mlkem);
+            SSL_free(s);
+            SSL_CTX_free(ctx);
+        }
+    }
+
+    /// The table itself, against the §4.1-§4.3 lengths and the per-group order.
+    #[test]
+    fn rfc10024_geometry_and_order_match_the_normative_text() {
+        for row in RFC10024 {
+            let info = tls13_group_info(row.group).expect("the group is registered");
+            let h = info.hybrid.expect("the group is a hybrid row");
+            assert_eq!(
+                info.client_share_len,
+                row.classical_pub_len + row.mlkem_pub_len,
+                "§4.1 client share"
+            );
+            assert_eq!(
+                info.server_share_len,
+                row.classical_pub_len + row.mlkem_ctext_len,
+                "§4.2 server share"
+            );
+            assert_eq!(info.shared_len, row.shared_len, "§4.3 shared secret");
+            assert_eq!(h.ml_kem_first, row.ml_kem_first, "§4.1/§4.3 order");
+            assert_eq!(h.classical_pub_len, row.classical_pub_len);
+            assert_eq!(h.mlkem_pub_len, row.mlkem_pub_len);
+            assert_eq!(h.mlkem_ctext_len, row.mlkem_ctext_len);
+            assert_eq!(
+                h.classical_secret_len,
+                row.shared_len - ML_KEM_SHARED_SECRET_BYTES
+            );
+        }
+    }
+
+    #[test]
+    fn rfc10024_x25519mlkem768_places_ml_kem_first() {
+        pin_order(&RFC10024[0]);
+    }
+
+    #[test]
+    fn rfc10024_secp256r1mlkem768_places_ecdh_first() {
+        pin_order(&RFC10024[1]);
+    }
+
+    #[test]
+    fn rfc10024_secp384r1mlkem1024_places_ecdh_first() {
+        pin_order(&RFC10024[2]);
+    }
+}
