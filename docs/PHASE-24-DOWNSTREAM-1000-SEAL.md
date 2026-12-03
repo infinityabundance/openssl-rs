@@ -578,4 +578,29 @@ correction merged into the prose it corrects cannot be checked against what it r
    `L4-linked` 225 below the 226 measurable count — and on that withheld false marker; `all_pass`
    is not claimed.
 
+10. **The four gaps behind the three findings are named per family (2026-12-03 verification,
+    derived from the committed `p1000-run.json` rows, no plane regenerated).** The one measurable
+    family that is not `L4-linked` is `nmh` (authority `L4-linked`, candidate
+    `L1-admitted-source`, `DROP_IN_FAIL`/`unbuildable`). The three measurable families below their
+    authority baseline are `nmh`, `partclone` (authority `L7-functional`, candidate `L5-loaded`,
+    `functional-divergence`) and `xilinx-bootgen` (authority `L7-functional`, candidate
+    `L5-loaded`, `runtime-failure`). `nmh` and `partclone` are class (a), a measurement that exists
+    but is not linked into the aggregate: a later individual re-run at the same frozen candidate
+    identity (`libcrypto 836b3675…`, `libssl 11ec3121…`) recorded both at `L7-functional`
+    (`evidence/build-window-2026-12-02/phase24-clear-REPAIR.md`, `phase24-clear-diag-runtime.txt`),
+    so the committed full-run failures for those two are transient measurement events, not
+    candidate regressions. `xilinx-bootgen` is class (b), a genuine regression: it reproduces
+    `L5-loaded` in the re-run and is root-caused as consumer private-layout UB (the bundled
+    OpenSSL-1.1.0 `struct bignum_st` dereference), so it stays a real `DROP_IN_FAIL` and is not
+    laundered. Linking the two class-(a) rows requires regenerating the measured plane with
+    `downstream_p1000_run.py --measure` and then `downstream_reconciliation.py --measure`; the full
+    P1000 run is measured at `elapsed_seconds = 7758.632` (~2 h 9 m) and an 8 GiB cap it saturates
+    (`memory.peak = 8589934592`, `oom_kill = 0`), while the operative 4 GiB cap OOM-kills the same
+    workload. It is **`NOT_RUN`** in this session: host `available` was 27 GiB, below the required
+    `cap + 20 GiB = 28 GiB` for the 8 GiB cap. Even after linking `nmh` and `partclone`, the seal
+    still fails: `xilinx-bootgen` remains below its baseline (`225/226`, not `226/226`), so the
+    `223/226` shortfall and the withheld all-reach marker persist, while the
+    `L4-linked 225 < measurable 226` finding would clear (`225 → 226`). No count, hash or marker in
+    this document was hand-edited.
+
 SPDX-License-Identifier: Apache-2.0
