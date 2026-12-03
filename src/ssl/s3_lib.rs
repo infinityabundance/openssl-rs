@@ -19,17 +19,13 @@
 //! context's loaded group table; this reduction reads the same preferred IANA names from the
 //! provider capability rows that would populate that table
 //! ([`crate::ssl::t1_lib::tls1_group_id2name`]), so classical and RFC 10024 hybrid groups resolve
-//! consistently with the cached group-name list.
+//! consistently with the cached group-name list. The negotiated group is recorded on the session at
+//! handshake completion ([`crate::ssl::t1_lib::record_session_kex_group`]), so a session this crate
+//! creates reports the group its initial handshake used; a non-zero session value (from
+//! `SSL_set_session` or `d2i_SSL_SESSION`) is preferred, exactly as the authority prefers it.
 //!
 //! **Measured divergences, recorded rather than hidden.**
 //!
-//! * **The reduced handshake does not copy the group into `session->kex_group`, so a non-TLS 1.3
-//!   non-resumption connection reports its own `group_id`.** The authority reads
-//!   `sc->session->kex_group`, where the handshake stores the group the initial exchange used; this
-//!   reduction stores it only on the connection, so a zero session value falls back to the
-//!   connection's `group_id`, the equivalent current-connection value. A non-zero session value
-//!   (from `SSL_set_session` or `d2i_SSL_SESSION`) is still preferred, exactly as the authority
-//!   prefers it.
 //! * **`SSL_get0_group_name` answers NULL instead of dereferencing a NULL session.** The authority's
 //!   non-TLS 1.3 arm reads `sc->session->kex_group` without a session check before the handshake;
 //!   this crate answers the documented NULL/Sentinel instead of reproducing that fault.

@@ -1282,10 +1282,10 @@ pub(crate) fn tls1_group_id2name(group_id: u16) -> *const c_char {
 /// `enc_active` is its reduction: a TLS 1.3 connection that parsed a ServerHello but failed to
 /// derive the shared secret does not report the group.
 ///
-/// The reduced handshake stores the negotiated group on the connection and does not copy it into
-/// the session's `kex_group`, which is only populated from a deserialised or caller-installed
-/// session. A non-zero session value is preferred, because that is the authority's resumption
-/// value; when it is zero the connection's own `group_id` is the current non-resumption group.
+/// The handshake records the negotiated group in the session's `kex_group` once it completes (see
+/// [`record_session_kex_group`]), so a non-zero session value is the authority's resumption value
+/// and is preferred; when it is zero the connection's own `group_id` is the current
+/// non-resumption group.
 ///
 /// # Safety
 /// `s` must point to a live connection.
@@ -1324,6 +1324,33 @@ pub(crate) unsafe fn negotiated_group_id(s: *const Ssl) -> Option<u16> {
             0
         };
         (id != 0).then_some(id)
+    }
+}
+
+/// Copy the connection's negotiated key-exchange group into its session's `kex_group` once the
+/// handshake has completed and the group is final.
+///
+/// The authority stores the group the initial handshake used in `session->kex_group`, which is why
+/// `SSL_get_negotiated_group` reports the initial-handshake group on a resumed TLS <=1.2 connection.
+/// This is called at each handshake-completion point, client and server, TLS1.2 and TLS1.3.
+///
+/// The value is the connection's `group_id` — the same source [`negotiated_group_id`]'s connection
+/// arm reads; nothing is re-derived from the extensions. A session that already records a group
+/// (a resumed or caller-installed session) is left unchanged, so resumption keeps reporting the
+/// group from the connection that first established it.
+///
+/// # Safety
+/// `s` must point to a live connection.
+pub(crate) unsafe fn record_session_kex_group(s: *mut Ssl) {
+    // SAFETY: `s` is live per the caller's contract.
+    unsafe {
+        let session = (*s).session;
+        if session.is_null() {
+            return;
+        }
+        if (*session).kex_group == 0 && (*s).group_id != 0 {
+            (*session).kex_group = u32::from((*s).group_id);
+        }
     }
 }
 

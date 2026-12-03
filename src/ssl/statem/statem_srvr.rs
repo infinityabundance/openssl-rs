@@ -5549,7 +5549,9 @@ unsafe fn tls12_server_drive(s: *mut Ssl) -> c_int {
                         continue;
                     }
                     // `tls_finish_handshake` (`statem_lib.c:1483-1518`): cache the session and
-                    // count the good accept once the full handshake is complete.
+                    // count the good accept once the full handshake is complete. The negotiated
+                    // group is final here, so record it for a later resumption to report.
+                    crate::ssl::t1_lib::record_session_kex_group(s);
                     crate::ssl::ssl_sess::ssl_update_cache(
                         s,
                         crate::ssl::ssl_sess::SSL_SESS_CACHE_SERVER,
@@ -5766,6 +5768,9 @@ pub(crate) unsafe fn tls13_server_drive(s: *mut Ssl) -> c_int {
                             budget -= 1;
                         }
                     }
+                    // The handshake is complete and the group is final; record it for the
+                    // session (`SSL_get_negotiated_group` on a later resumption).
+                    crate::ssl::t1_lib::record_session_kex_group(s);
                     (*s).hand_state = TLS_ST_OK;
                     (*s).in_init = 0;
                     (*s).rwstate = 1; // SSL_NOTHING
@@ -7824,6 +7829,21 @@ mod tls12_group_tests {
             }
         }
 
+        /// The `kex_group` the connection's session records, or `None` when there is no session.
+        ///
+        /// # Safety
+        /// `s` is live.
+        unsafe fn session_kex_group(s: *mut Ssl) -> Option<c_uint> {
+            // SAFETY: `s` is live.
+            let sess = unsafe { SSL_get_session(s) };
+            if sess.is_null() {
+                None
+            } else {
+                // SAFETY: `sess` is live per the non-NULL check.
+                Some(unsafe { (*sess).kex_group })
+            }
+        }
+
         /// Both endpoints of a completed pair report `nid` and `name`.
         ///
         /// # Safety
@@ -8126,6 +8146,114 @@ mod tls12_group_tests {
                 );
 
                 free_pair(p);
+            }
+        }
+
+        /// A completed TLS1.3 handshake records the negotiated group in the session's
+        /// `kex_group`, so a later resumption reports the initial-handshake group.
+        #[test]
+        fn tls13_completed_handshake_records_session_kex_group_x25519() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                pin_both(&p, c"x25519");
+                let (client_ok, server_ok) = drive(&p);
+                assert!(client_ok && server_ok, "TLS1.3 X25519 handshake failed");
+                let want = u32::from(crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x25519);
+                for (side, s) in [("client", p.c), ("server", p.s)] {
+                    assert_eq!(
+                        crate::ssl::t1_lib::negotiated_group_id(s),
+                        Some(crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x25519)
+                    );
+                    assert_eq!((*s).group_id, crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x25519);
+                    assert_eq!(session_kex_group(s), Some(want), "{side} session kex_group");
+                }
+                free_pair(p);
+            }
+        }
+
+        /// A hybrid group is recorded the same way, so the session holds the RFC 10024 id.
+        #[test]
+        fn tls13_completed_handshake_records_session_kex_group_hybrid() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                pin_both(&p, c"X25519MLKEM768");
+                let (client_ok, server_ok) = drive(&p);
+                assert!(
+                    client_ok && server_ok,
+                    "TLS1.3 X25519MLKEM768 handshake failed"
+                );
+                let want = u32::from(crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_X25519MLKEM768);
+                for (side, s) in [("client", p.c), ("server", p.s)] {
+                    assert_eq!(
+                        (*s).group_id,
+                        crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_X25519MLKEM768
+                    );
+                    assert_eq!(session_kex_group(s), Some(want), "{side} session kex_group");
+                }
+                free_pair(p);
+            }
+        }
+
+        /// TLS1.2 records the group at completion too; the resolver then reads the session value.
+        #[test]
+        fn tls12_completed_handshake_records_session_kex_group() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(
+                    c"ECDHE-RSA-AES128-GCM-SHA256",
+                    TLS1_2_VERSION,
+                    Some(o::NID_X25519),
+                    Some(o::NID_X25519),
+                );
+                let (client_ok, server_ok) = drive(&p);
+                assert!(client_ok && server_ok, "TLS1.2 X25519 handshake failed");
+                let want = u32::from(crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x25519);
+                for (side, s) in [("client", p.c), ("server", p.s)] {
+                    assert_eq!((*s).group_id, crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x25519);
+                    assert_eq!(session_kex_group(s), Some(want), "{side} session kex_group");
+                }
+                free_pair(p);
+            }
+        }
+
+        /// An unfinished handshake leaves the session's `kex_group` unset: the client has offered a
+        /// share (`group_id`), but no session exists yet for it to be recorded on.
+        #[test]
+        fn no_completed_handshake_leaves_session_kex_group_unset() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: each pair is created and released in this frame.
+            unsafe {
+                for (cipher, version) in [
+                    (c"ECDHE-RSA-AES128-GCM-SHA256", TLS1_2_VERSION),
+                    (c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION),
+                ] {
+                    ERR_clear_error();
+                    let p = make_pair(cipher, version, None, None);
+                    for (side, s) in [("client", p.c), ("server", p.s)] {
+                        assert_eq!(session_kex_group(s), None, "fresh {side} {version:#06x}");
+                    }
+                    assert_eq!(SSL_do_handshake(p.c), -1);
+                    // The TLS1.3 client offers a share while writing its ClientHello (TLS1.2
+                    // selects its group later, from the ServerKeyExchange). Either way the
+                    // offered group is not recorded: there is no session yet.
+                    if version == TLS1_3_VERSION {
+                        assert_ne!((*p.c).group_id, 0, "client should have offered a share");
+                    }
+                    assert_eq!(
+                        session_kex_group(p.c),
+                        None,
+                        "an unfinished handshake must leave kex_group unset"
+                    );
+                    free_pair(p);
+                }
             }
         }
 

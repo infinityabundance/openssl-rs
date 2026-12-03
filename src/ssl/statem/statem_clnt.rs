@@ -2274,6 +2274,7 @@ unsafe fn tls13_client_create_session(s: *mut Ssl) -> c_int {
     // SAFETY: `s` is live.
     unsafe {
         if !(*s).session.is_null() {
+            crate::ssl::t1_lib::record_session_kex_group(s);
             return 1;
         }
         // The fresh session is owned here: its single release is the handle's `Drop` running
@@ -2305,6 +2306,8 @@ unsafe fn tls13_client_create_session(s: *mut Ssl) -> c_int {
         // Success hands the session to the field; the borrow ends and the field's release is the
         // session's only one.
         (*s).session = ss_owner.into_raw();
+        // The handshake is complete and the group is final; record it for the session.
+        crate::ssl::t1_lib::record_session_kex_group(s);
     }
     1
 }
@@ -3920,6 +3923,9 @@ const SSL3_RT_CHANGE_CIPHER_SPEC: u8 = 20;
 unsafe fn tls12_client_finish(s: *mut Ssl) {
     // SAFETY: `s` is live per the contract.
     unsafe {
+        // Record the group the handshake used before the session is cached, so a later
+        // resumption reports the initial-handshake group (`SSL_get_negotiated_group`).
+        crate::ssl::t1_lib::record_session_kex_group(s);
         crate::ssl::ssl_sess::ssl_update_cache(s, crate::ssl::ssl_sess::SSL_SESS_CACHE_CLIENT);
         let sc = (*s).session_ctx;
         if !sc.is_null() {
