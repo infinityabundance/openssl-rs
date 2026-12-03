@@ -1318,16 +1318,18 @@ mod adv_probe {
 /// buffer lives in a [`crate::bn::rand::CleanseOnDrop`], whose `Drop` cleanses on every exit —
 /// including this failure, any later operational failure and unwinding.
 ///
-/// The observation reads the just-popped callee frame through the pointer the callback recorded.
-/// That is a **test-only** inspection: the signing call has returned, no call intervenes before the
-/// volatile read, and the test asserts only whether a cleanse ran. It is not a claim about general
-/// memory safety, and it is deliberately outside Miri's model (which rejects the dangling read).
+/// The observation is made by a live observer: [`crate::bn::rand::cleanse_observer`] is armed
+/// before the call and [`crate::bn::rand::CleanseOnDrop::drop`] snapshots the buffer **after** it
+/// has cleansed it, while the guard still owns the storage. No pointer to the callee's frame is
+/// retained or read, so the test has no dangling-pointer access.
+///
+/// Mutation control: if the `Drop` cleanse is removed, the snapshot holds the callback's `0xA5`
+/// canary and the all-zero assertion fails.
 #[cfg(test)]
 mod tests {
     use super::*;
     use core::cell::Cell;
     use core::ptr::NonNull;
-    use core::sync::atomic::{AtomicPtr, AtomicUsize, Ordering};
     use std::sync::OnceLock;
 
     /// The canary the scripted callback writes before failing.
@@ -1338,11 +1340,6 @@ mod tests {
         /// other thread (a concurrent test) delegates to the real generator.
         static ARMED: Cell<bool> = const { Cell::new(false) };
     }
-
-    /// The buffer the callback wrote into and its length. Statics rather than thread-locals so the
-    /// post-call read is a plain atomic load, not a call that could reuse the popped frame.
-    static SEEN_PTR: AtomicPtr<u8> = AtomicPtr::new(ptr::null_mut());
-    static SEEN_LEN: AtomicUsize = AtomicUsize::new(0);
 
     static METHOD: OnceLock<crate::rand::rand_lib::RandMethod> = OnceLock::new();
 
@@ -1376,8 +1373,6 @@ mod tests {
         let len = num as usize;
         // SAFETY: the unsigned length was just checked non-negative and `buf` is writable for it.
         unsafe { core::ptr::write_bytes(buf, CANARY, len) };
-        SEEN_PTR.store(buf, Ordering::Relaxed);
-        SEEN_LEN.store(len, Ordering::Relaxed);
         0
     }
 
@@ -1433,42 +1428,25 @@ mod tests {
 
     fn arm() {
         ARMED.with(|armed| armed.set(true));
-        SEEN_PTR.store(ptr::null_mut(), Ordering::Relaxed);
-        SEEN_LEN.store(0, Ordering::Relaxed);
+        crate::bn::rand::cleanse_observer::arm();
     }
 
-    /// Snapshot the canary region exactly where it is invoked, before any call that could reuse
-    /// the popped frame, then assert the cleanse ran. A macro (not a function) so the `while` loop
-    /// over volatile reads expands inline in the test body and no frame is pushed between the
-    /// signing call's return and the read.
+    /// Assert the call failed and that the live observer recorded an all-zero snapshot taken after
+    /// [`CleanseOnDrop::drop`] cleansed the entropy buffer, while the guard still owned it.
+    ///
+    /// Mutation control: with the cleanse removed the snapshot retains the `0xA5` canary and the
+    /// all-zero assertion fails.
     macro_rules! assert_cleansed {
         ($ret:expr, $what:expr) => {{
-            let addr = SEEN_PTR.load(Ordering::Relaxed);
-            let len = SEEN_LEN.load(Ordering::Relaxed);
-            let mut seen = [0u8; ML_DSA_ENTROPY_LEN];
-            let copied = if len < seen.len() { len } else { seen.len() };
-            let mut i = 0;
-            while i < copied {
-                // SAFETY: test-only inspection of the just-popped callee frame; see the module
-                // note. `i < copied <= ML_DSA_ENTROPY_LEN` and the callback wrote `len` bytes at
-                // `addr`.
-                seen[i] = unsafe { core::ptr::read_volatile(addr.add(i)) };
-                i += 1;
-            }
             assert_eq!($ret, 0, "{}: an RNG failure must fail signing", $what);
-            assert!(!addr.is_null(), "{}: the RNG callback never ran", $what);
+            let (len, seen) = crate::bn::rand::cleanse_observer::take_snapshot()
+                .unwrap_or_else(|| panic!("{}: the cleanse observer never fired", $what));
             assert_eq!(len, ML_DSA_ENTROPY_LEN, "{}: unexpected draw length", $what);
             assert!(
-                seen.iter().all(|&b| b != CANARY),
-                "{}: the entropy buffer still holds the canary after the RNG failure: {:?}",
+                seen[..len].iter().all(|&b| b == 0),
+                "{}: the entropy buffer was not cleansed to zero, saw {:?}",
                 $what,
-                seen
-            );
-            assert!(
-                seen.iter().all(|&b| b == 0),
-                "{}: the owner must cleanse the buffer to zero, saw {:?}",
-                $what,
-                seen
+                &seen[..len]
             );
         }};
     }

@@ -1179,6 +1179,89 @@ impl<const N: usize> Drop for CleanseOnDrop<N> {
         // SAFETY: `self.buf` is this guard's own initialised storage and is live
         // for the whole of `drop`.
         unsafe { OPENSSL_cleanse(self.buf.as_mut_ptr().cast(), N) };
+        // Test-only: snapshot the just-cleansed bytes while `self.buf` is still
+        // live. Inert unless a test arms it, and never compiled into production.
+        #[cfg(test)]
+        cleanse_observer::record(&self.buf);
+    }
+}
+
+/// A test-only, thread-local one-shot observer of [`CleanseOnDrop`]'s post-cleanse state.
+///
+/// Arming the observer snapshots the buffer's bytes **after** `Drop` has cleansed it, while the
+/// storage is still live and owned by the guard. A test can therefore prove that a cleanse ran
+/// without retaining a pointer to storage whose frame has returned. The observer is inert unless
+/// armed and is never compiled into production.
+#[cfg(test)]
+pub(crate) mod cleanse_observer {
+    use core::cell::Cell;
+
+    /// The largest buffer the observer snapshots. The guards under observation here are 32 bytes;
+    /// larger buffers are ignored rather than truncated.
+    pub(crate) const MAX_SNAPSHOT: usize = 32;
+
+    /// Armed/fired flags together with the post-cleanse bytes.
+    #[derive(Clone, Copy)]
+    struct State {
+        armed: bool,
+        fired: bool,
+        len: usize,
+        bytes: [u8; MAX_SNAPSHOT],
+    }
+
+    const IDLE: State = State {
+        armed: false,
+        fired: false,
+        len: 0,
+        bytes: [0u8; MAX_SNAPSHOT],
+    };
+
+    std::thread_local! {
+        static STATE: Cell<State> = const { Cell::new(IDLE) };
+    }
+
+    /// Arm the observer for the next [`CleanseOnDrop`] drop on this thread, discarding any
+    /// previous snapshot.
+    pub(crate) fn arm() {
+        STATE.with(|s| {
+            s.set(State {
+                armed: true,
+                ..IDLE
+            })
+        });
+    }
+
+    /// Take the snapshot if the observer fired on this thread; `None` otherwise. Taking resets the
+    /// observer so the next drop is not observed without a fresh [`arm`].
+    pub(crate) fn take_snapshot() -> Option<(usize, [u8; MAX_SNAPSHOT])> {
+        STATE.with(|s| {
+            let state = s.get();
+            if state.fired {
+                s.set(IDLE);
+                Some((state.len, state.bytes))
+            } else {
+                None
+            }
+        })
+    }
+
+    /// Record `bytes` exactly as they stand after a cleanse. Called only from `Drop`, after the
+    /// cleanse, so the snapshot reflects the post-cleanse state.
+    pub(crate) fn record(bytes: &[u8]) {
+        if bytes.len() > MAX_SNAPSHOT {
+            return;
+        }
+        STATE.with(|s| {
+            let mut state = s.get();
+            if !state.armed {
+                return;
+            }
+            state.armed = false;
+            state.fired = true;
+            state.len = bytes.len();
+            state.bytes[..bytes.len()].copy_from_slice(bytes);
+            s.set(state);
+        });
     }
 }
 
