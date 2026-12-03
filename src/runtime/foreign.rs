@@ -132,6 +132,10 @@ unsafe impl FreeOnDrop for crate::evp::pkey::EvpPkey {
 // SAFETY: release holds: `free_on_drop` runs `SSL_SESSION_free`, the `*_free` matching the
 // `SSL_SESSION` constructor, exactly once on a live session this frame owns; it is the
 // object's single release. No zero-validity claim: the handle wraps a constructor answer.
+//
+// RT-SPLIT-0: `SslSession` is part of the SSL artifact; the crypto-artifact build
+// (`ossl_rs_artifact_crypto`) does not compile `crate::ssl` and must not carry its release.
+#[cfg(not(ossl_rs_artifact_crypto))]
 unsafe impl FreeOnDrop for crate::ssl::ssl_lib::SslSession {
     /// # Safety
     /// `ptr` is a live `SSL_SESSION` this frame owns and has not released.

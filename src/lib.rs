@@ -88,6 +88,11 @@ compile_error!(
 pub mod aes;
 // Phase 16.4's `apps/`: the `openssl` CLI dispatcher, its option parser and its
 // generated tables. The Phase-2 shell's `openssl` executable is built from it.
+//
+// RT-SPLIT-0: the CLI is a consumer of the `ssl` object model (`apps/ciphers.rs`
+// reads `ssl_ciph_table`), not part of either library artifact, so the
+// crypto-artifact build excludes it along with `ssl` below.
+#[cfg(not(ossl_rs_artifact_crypto))]
 pub mod apps;
 pub mod aria;
 pub mod asn1;
@@ -249,6 +254,14 @@ pub(crate) mod srp;
 // first slice lands `ssl_lib.c`'s object/accessor/control/callback/BIO surface and the one method
 // constructor that slice's court needs. See `src/ssl/mod.rs` for the slice record and the measured
 // divergences.
+//
+// RT-SPLIT-0: the whole `ssl` tree belongs to the SSL artifact. The crypto-artifact
+// build (`ossl_rs_artifact_crypto`) excludes it, so the SSL-owned
+// `ssl::ssl_ciph_table` (and every module that reads it) is never referenced by a
+// crypto DSO. The default monolithic build and the SSL-artifact build
+// (`ossl_rs_artifact_ssl`) both compile it unchanged; the leaf gate in
+// `src/ssl/mod.rs` remains as a second line of defence.
+#[cfg(not(ossl_rs_artifact_crypto))]
 pub mod ssl;
 #[forbid(unsafe_code)]
 pub mod status;

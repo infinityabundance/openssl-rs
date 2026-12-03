@@ -5,6 +5,12 @@ No source, build-script, export or ledger-mechanism change was landed. `RT-ALLOC
 moves `OPEN → BLOCKED` with the exact blocking dependency chain below. This is a
 report, not a promotion: §7 (`SAFETY_DISCHARGED`) is not claimed for anything.
 
+**Update (step 0):** the prerequisite crypto-artifact crate build is now green.
+The measured failure was **26** unresolved `crate::ssl::ssl_ciph_table`
+references, not 19 (14 `E0432` + 12 `E0433`; the earlier count omitted the
+path-expression class), all one mechanism. See §7. The architecture below is
+otherwise unchanged, so the item stays `BLOCKED`.
+
 Inspected against `HEAD e28077f416` and the phase-2 pair
 `artifacts/phase2/libssl.so.3` / `libcrypto.so.3` (built 2026-12-03 09:36).
 
@@ -143,9 +149,10 @@ tree that `src/ssl` references directly: `crate::evp` (196 refs),
 This is the long-run obligation, not a single coherent edit. It is blocked, not
 open-ended: the exact next step is to build a **crypto-artifact crate**
 (`--cfg ossl_rs_artifact_crypto`) that owns items 1–5 and exposes them, then
-gate the SSL artifact against it. Today that crypto build still fails with 19
-unresolved `crate::ssl::ssl_ciph_table` imports (RT-SPLIT-0/1 residual), so even
-step 0 of the split is not green.
+gate the SSL artifact against it. At the time of the original inspection that
+crypto build failed with 19 unresolved `crate::ssl::ssl_ciph_table` imports
+(RT-SPLIT-0/1 residual), so even step 0 of the split was not green. Step 0 is
+now green (§7): the measured set was 26 errors and they are resolved.
 
 ## 5. What was and was not run
 
@@ -169,3 +176,78 @@ step 0 of the split is not green.
   through libcrypto governs libssl's allocations only through the runtime
   `dso_shared` bridge, not because there is one owner. The behavioural
   divergences themselves were fixed at `df7c6387e`; the architecture is not.
+
+## 7. Step 0 — the crypto-artifact crate build is green (2026-12-03)
+
+Source identity: `HEAD f19bd42572` plus this uncommitted change (the orchestrator
+commits it; no commit or push was made here). Files: `src/lib.rs`,
+`src/runtime/foreign.rs`, and the two ledger files + this receipt.
+
+### 7.1 Measured failure, exactly
+
+`RUSTFLAGS="--cfg ossl_rs_artifact_crypto" cargo check --lib` failed with **26
+errors**, not the 19 previously recorded. All 26 are the one mechanism
+`crate::ssl::ssl_ciph_table`; there is no second class.
+
+- **14 `E0432` (unresolved import):** `src/apps/ciphers.rs:67`;
+  `src/ssl/record/rec_layer_s3.rs:60`; `src/ssl/ssl_ciph.rs:60,61`;
+  `src/ssl/ssl_conf.rs:89`; `src/ssl/ssl_lib.rs:101`;
+  `src/ssl/statem/statem_clnt.rs:70,71,3246`;
+  `src/ssl/statem/statem_srvr.rs:72,3732,5101`;
+  `src/ssl/statem/statem_lib.rs:27`; `src/ssl/t1_lib.rs:93`.
+- **12 `E0433` (path cannot find `ssl_ciph_table`):**
+  `src/ssl/ssl_lib.rs:2024,2647,2728,11225,11507,11536,11636`;
+  `src/ssl/ssl_sess.rs:1853,1870`; `src/ssl/statem/extensions_clnt.rs:360`;
+  `src/ssl/statem/statem_srvr.rs:2263`; `src/ssl/t1_lib.rs:1176`.
+
+The earlier “19” counted only the `E0432` imports (and one of those lists was
+short); the 12 `E0433` path expressions were omitted.
+
+### 7.2 Root fix
+
+One owner, no duplicated data. The crypto artifact does not compile the SSL
+tree, so the SSL-owned table is never referenced there:
+
+- `src/lib.rs`: `pub mod ssl;` and `pub mod apps;` are now
+  `#[cfg(not(ossl_rs_artifact_crypto))]` (the CLI is an SSL consumer, not part of
+  either library artifact). The SSL artifact and the monolithic default are
+  unchanged; the leaf gate in `src/ssl/mod.rs` remains as a second defence.
+- `src/runtime/foreign.rs`: the only non-test, non-SSL reference to an SSL type
+  — `unsafe impl FreeOnDrop for crate::ssl::ssl_lib::SslSession` — is gated to
+  the same condition. No unsafe op was added; the existing `SAFETY:` contract is
+  unchanged.
+- The 4,862-line `src/ssl/ssl_ciph_table.rs` is **not** copied, split or edited.
+
+Test-only references to `crate::ssl::adv_alloc` (in `cms`, `asn1`, `runtime` test
+modules) are not compiled by `cargo check --lib`; the crypto+`test` configuration
+is **not** claimed (see residuals).
+
+### 7.3 Verification (all in the court; one heavy command at a time)
+
+| command | result |
+|---|---|
+| `cargo check --lib` with `RUSTFLAGS="--cfg ossl_rs_artifact_crypto"` | **exit 0** (21 dead-code warnings: helpers used only by the excluded SSL/CLI modules) |
+| `cargo check --lib` (default) | **exit 0** |
+| `cargo check --lib` with `RUSTFLAGS="--cfg ossl_rs_artifact_ssl"` | **exit 0** |
+| `cargo fmt --all -- --check` | **exit 0** |
+| `cargo clippy --all-targets -- -D warnings` | **exit 0** |
+| `cargo test --lib -- --test-threads=4` | **2743 passed / 0 failed / 56 ignored** (floor 2743) |
+| release archive rebuilt, `libssl.so.3` relinked, `nm -D --defined-only` count | **608** (unchanged) |
+
+Resource accounting: host `available` ≈ 29 GiB before the runs; court
+`memory.max` = `memory.swap.max` = 8,589,934,592 B (8 GiB); cgroup `memory.peak`
+= 5,713,010,688 B (5.32 GiB); `memory.events` `oom 0`, `oom_kill 0`;
+`RLIMIT_DATA` 4 GiB. No incident.
+
+### 7.4 Residuals
+
+- `RT-ALLOC` remains `BLOCKED`: this proves step 0 (the crypto *crate* build),
+  not the archive split. The seven symbols and their state are still local in
+  `libssl.so.3`; `SPLIT-SINGLE-OWNER-ARCHIVE` is still the blocking work.
+- The crypto+`test` crate configuration is not claimed and would still fail on
+  test-only `crate::ssl::adv_alloc` references. No test was moved or gated; the
+  default gate is unaffected.
+- The crypto build emits 21 `dead_code` warnings for helpers reached only by the
+  excluded SSL/CLI modules. They are warnings, not errors; no `allow` was added.
+- Hidden obligations introduced: **0**; new unsafe assumptions: **0**; new
+exported symbols: **0**.
