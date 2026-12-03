@@ -24,15 +24,18 @@ Stages
 13. reference-mlkem-kem             -- unittest forensics.reference.test_mlkem_kem_ref
                                        (end-to-end FIPS 203 KeyGen/Encaps/Decaps incl.
                                        implicit rejection; sizes/determinism/ACVP KAT).
-14. build-window-precondition       -- live /proc/meminfo vs the AGENTS.md 24.4 floor;
+14. reference-mldsa-sig             -- unittest forensics.reference.test_mldsa_sig_ref
+                                       (end-to-end FIPS 204 KeyGen/Sign/Verify; NIST ACVP
+                                       keyGen/sigGen vectors replayed in the model).
+15. build-window-precondition       -- live /proc/meminfo vs the AGENTS.md 24.4 floor;
                                        BLOCKED (never PASS) when no heavy command is
                                        admissible (available-8g >= 2g AND swap free > 0).
-15. pending-build-tasks             -- enumerates the build-gated backlog from
+16. pending-build-tasks             -- enumerates the build-gated backlog from
                                        docs/CHECKPOINT.json + docs/CAMPAIGN-C/DESIGN-TASKS.json.
-16. candidate-build-identity        -- NOT_RUN (no admissible build under AGENTS.md 24.4).
-17. standard-test-vectors           -- NOT_RUN (requires a built candidate).
-18. downstream-execution            -- NOT_RUN (requires a built candidate + runtime).
-19. final-adjudication              -- summary; counts PASS / FAIL / NOT_RUN / BLOCKED
+17. candidate-build-identity        -- NOT_RUN (no admissible build under AGENTS.md 24.4).
+18. standard-test-vectors           -- NOT_RUN (requires a built candidate).
+19. downstream-execution            -- NOT_RUN (requires a built candidate + runtime).
+20. final-adjudication              -- summary; counts PASS / FAIL / NOT_RUN / BLOCKED
                                        separately; exit 0 only if no RUN stage failed.
 
 A fourth stage status, BLOCKED, is used by build-window-precondition when the
@@ -41,7 +44,7 @@ PASS, FAIL and NOT_RUN**: a BLOCKED stage is never counted as passed, never make
 the exit code nonzero, and is displayed separately in the final-adjudication
 summary. A build that cannot establish its memory cap does not run (§6.1, §24.4).
 
-The six reference stages invoke the independent, stdlib-only reference-model
+The seven reference stages invoke the independent, stdlib-only reference-model
 suites (FIPS 203/204/205, the hash/cipher primitive constants, the EC/X25519
 domain parameters and the Keccak-f[1600]/SHA-3/SHAKE sponge) as subprocesses (via
 sys.executable, cwd = repo root) and report PASS iff they exit 0. They are not
@@ -107,6 +110,7 @@ REFERENCE_TESTS = {
     "reference-ec-constants": "forensics.reference.test_ec_constants",
     "reference-keccak-shake": "forensics.reference.test_keccak_ref",
     "reference-mlkem-kem": "forensics.reference.test_mlkem_kem_ref",
+    "reference-mldsa-sig": "forensics.reference.test_mldsa_sig_ref",
 }
 
 BUILD_REASON = ("AGENTS.md 24.4 memory floor: available cannot meet "
@@ -400,6 +404,7 @@ STAGES = [
     ("reference-ec-constants", "reference-ec-constants"),
     ("reference-keccak-shake", "reference-keccak-shake"),
     ("reference-mlkem-kem", "reference-mlkem-kem"),
+    ("reference-mldsa-sig", "reference-mldsa-sig"),
     ("build-window-precondition", "build-window-precondition"),
     ("pending-build-tasks", "pending-build-tasks"),
     ("candidate-build-identity", "candidate-build-identity"),

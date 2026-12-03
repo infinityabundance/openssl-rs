@@ -82,7 +82,7 @@ Last updated: 2026-12-03. Integration head: `integrate/pq-repairs` @ `d72c60d9c`
 | FORMAL-ARITH | Machine-checked arithmetic proofs | OPEN | reference models exist; proofs not |
 | CBOM-SCHEMA | Validate CBOM against official CycloneDX schema | OPEN | schema fetch |
 | CBOM-DEPS | Hybrid component `dependsOn` | OPEN | graph mechanism edges |
-| QUARANTINE-MLDSA-SIG | Validate quarantined ML-DSA signature model | OPEN | write/run test |
+| QUARANTINE-MLDSA-SIG | Validate quarantined ML-DSA signature model | DONE | `test_mldsa_sig_ref.py` + `src/ml_dsa/tests_acvp.rs`; see `forensics/reference/QUARANTINE-MLDSA-SIG-DECISION.md` |
 
 ## I. Acceptance
 

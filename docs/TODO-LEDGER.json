@@ -47,7 +47,7 @@
     {"id": "FORMAL-ARITH", "area": "FORMAL", "item": "Machine-checked arithmetic proofs", "status": "OPEN", "evidence": "reference models exist; proofs not", "next": "small lemmas"},
     {"id": "CBOM-SCHEMA", "area": "CBOM", "item": "Validate CBOM against official CycloneDX schema", "status": "OPEN", "evidence": "structural checks only", "next": "fetch schema"},
     {"id": "CBOM-DEPS", "area": "CBOM", "item": "Hybrid component dependsOn", "status": "OPEN", "evidence": "empty dependsOn", "next": "graph mechanism edges"},
-    {"id": "QUARANTINE-MLDSA-SIG", "area": "QUARANTINE", "item": "Validate quarantined ML-DSA signature model", "status": "OPEN", "evidence": "untracked, unverified", "next": "write/run test"},
+    {"id": "QUARANTINE-MLDSA-SIG", "area": "QUARANTINE", "item": "Validate quarantined ML-DSA signature model", "status": "DONE", "evidence": "model defect fixed (_Xof._pos reset on regrow); ACVP keyGen 3/3 and external sigGen 4/4 replayed by the model (test_mldsa_sig_ref.py); Rust differential src/ml_dsa/tests_acvp.rs 5/5; full lib 2725 passed; decision forensics/reference/QUARANTINE-MLDSA-SIG-DECISION.md", "next": "internal ACVP case covered in Rust via msg_is_mu only; no constant-time or full-ACVP coverage claim"},
 
     {"id": "ACC-51", "area": "ACCEPTANCE", "item": "Section 51 minimum criteria", "status": "OPEN", "evidence": "3 demonstrated / 3 partial / 4 not run", "next": "close vertical chain"},
     {"id": "ACC-52", "area": "ACCEPTANCE", "item": "Section 52 frontier criteria", "status": "NOT_RUN", "evidence": "0 demonstrated", "next": "after 51"},
