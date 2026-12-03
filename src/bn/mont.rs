@@ -793,6 +793,61 @@ pub unsafe extern "C" fn BN_MONT_CTX_set_locked(
     })
 }
 
+/// Fixed-width Montgomery conversion for the RSA CRT recombination boundary.
+///
+/// The counterpart of [`BN_to_montgomery`] for a caller that must not let the
+/// result be trimmed before the next operation: the operand is zero-extended to
+/// the prepared modulus' limb count and returned at exactly that width, without
+/// the `store`/`normalise` step. The intermediate destination is secret-bearing
+/// on the RSA CRT reach, so it is held in a [`SecretBuf`].
+///
+/// # Safety
+///
+/// `mont` must be null or a live, immutable [`MontCtx`] for the duration of the
+/// call; `a` is an ordinary slice that the caller keeps valid and unmutated.
+pub(crate) unsafe fn to_montgomery_fixed_width(
+    mont: *const MontCtx,
+    a: &[Limb],
+) -> Option<Vec<Limb>> {
+    // SAFETY: the caller guarantees `mont` is null or a live, unmutated context.
+    let mc = unsafe { as_ref_mont(mont) }?;
+    fixed_mont_mul(mc, a, &mc.rr)
+}
+
+/// Fixed-width Montgomery multiplication for the RSA CRT recombination boundary.
+///
+/// As [`BN_mod_mul_montgomery`], but returning the operands' `n`-limb Montgomery
+/// product without a trim, so the caller can chain the CRT recombination at a
+/// fixed width. Both operands must already be below the modulus.
+///
+/// # Safety
+///
+/// `mont` must be null or a live, immutable [`MontCtx`] for the duration of the
+/// call; `a` and `b` are ordinary slices the caller keeps valid and unmutated.
+pub(crate) unsafe fn mod_mul_montgomery_fixed_width(
+    mont: *const MontCtx,
+    a: &[Limb],
+    b: &[Limb],
+) -> Option<Vec<Limb>> {
+    // SAFETY: the caller guarantees `mont` is null or a live, unmutated context.
+    let mc = unsafe { as_ref_mont(mont) }?;
+    fixed_mont_mul(mc, a, b)
+}
+
+/// The shared body of the two fixed-width Montgomery helpers.
+fn fixed_mont_mul(mc: &MontCtx, a: &[Limb], b: &[Limb]) -> Option<Vec<Limb>> {
+    let n = mc.n.len();
+    if n == 0 || a.len() > n || b.len() > n {
+        return None;
+    }
+    // `pad_to`'s length and copy count are the public modulus width. The padded
+    // operands are secret-derived, so they are held in secret storage rather than
+    // released intact on the failure path.
+    let pa = SecretBuf::from_vec(pad_to(a, n)?);
+    let pb = SecretBuf::from_vec(pad_to(b, n)?);
+    mont_mul_fallible(&pa, &pb, &mc.n, mc.n0[0])
+}
+
 /// `int BN_to_montgomery(BIGNUM *r, const BIGNUM *a, BN_MONT_CTX *mont, BN_CTX *ctx)`
 ///
 /// # Safety

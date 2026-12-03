@@ -14,6 +14,10 @@
  *   crt_exp     d, dmp1, dmq1         (carrier attribution: exponents only)
  *   crt_primes  p, q                  (residue attribution: primes only)
  *   crt_ctl     nothing               (arithmetic control; output must match)
+ *   crt_dec         p, q, d, dmp1, dmq1   (RSA_private_decrypt; result is secret)
+ *   crt_dec_exp     d, dmp1, dmq1         (decrypt, exponents only)
+ *   crt_dec_primes  p, q                  (decrypt, primes only)
+ *   crt_dec_ctl     nothing               (decrypt arithmetic control)
  *   noncrt      d                     (key rebuilt from n, e, d only)
  *   noncrt_ctl  nothing
  *
@@ -119,7 +123,8 @@ static void fill_message(unsigned char *msg, int size)
 
 /* CRT private operation on the DER key.  taint_exp / taint_primes select which
  * operands become secret, so a context can be attributed rather than guessed. */
-static int run_crt(const char *der_path, int taint_exp, int taint_primes)
+static int run_crt(const char *der_path, int taint_exp, int taint_primes,
+                   int decrypt)
 {
     long len = 0;
     unsigned char *der = read_file(der_path, &len);
@@ -171,7 +176,9 @@ static int run_crt(const char *der_path, int taint_exp, int taint_primes)
         mark_secret(q);
     }
 
-    rc = RSA_private_encrypt(size, msg, out, rsa, RSA_NO_PADDING) == size;
+    rc = decrypt
+             ? RSA_private_decrypt(size, msg, out, rsa, RSA_NO_PADDING) == size
+             : RSA_private_encrypt(size, msg, out, rsa, RSA_NO_PADDING) == size;
 
     if (taint_primes) {
         unmark_secret(p);
@@ -182,8 +189,8 @@ static int run_crt(const char *der_path, int taint_exp, int taint_primes)
         unmark_secret(dmp1);
         unmark_secret(d);
     }
-    /* The signature is the operation's public output; declassify it before the
-     * correctness digest so the harness's own printf is not counted as residue. */
+    /* For decrypt the result is the secret plaintext; declassify only after the
+     * operation has returned, so the digest is not counted as a taint report. */
     VALGRIND_MAKE_MEM_DEFINED(out, (size_t)size);
     h = fnv1a(out, (size_t)size);
 
@@ -277,20 +284,29 @@ int main(int argc, char **argv)
     }
 
     if (strcmp(mode, "crt") == 0)
-        ok = run_crt(der, 1, 1);
+        ok = run_crt(der, 1, 1, 0);
     else if (strcmp(mode, "crt_exp") == 0)
-        ok = run_crt(der, 1, 0);
+        ok = run_crt(der, 1, 0, 0);
     else if (strcmp(mode, "crt_primes") == 0)
-        ok = run_crt(der, 0, 1);
+        ok = run_crt(der, 0, 1, 0);
     else if (strcmp(mode, "crt_ctl") == 0)
-        ok = run_crt(der, 0, 0);
+        ok = run_crt(der, 0, 0, 0);
+    else if (strcmp(mode, "crt_dec") == 0)
+        ok = run_crt(der, 1, 1, 1);
+    else if (strcmp(mode, "crt_dec_exp") == 0)
+        ok = run_crt(der, 1, 0, 1);
+    else if (strcmp(mode, "crt_dec_primes") == 0)
+        ok = run_crt(der, 0, 1, 1);
+    else if (strcmp(mode, "crt_dec_ctl") == 0)
+        ok = run_crt(der, 0, 0, 1);
     else if (strcmp(mode, "noncrt") == 0)
         ok = run_noncrt(der, 1);
     else if (strcmp(mode, "noncrt_ctl") == 0)
         ok = run_noncrt(der, 0);
     else {
         fprintf(stderr,
-                "usage: %s crt|crt_exp|crt_primes|crt_ctl|noncrt|noncrt_ctl"
+                "usage: %s crt|crt_exp|crt_primes|crt_ctl|crt_dec|crt_dec_exp|"
+                "crt_dec_primes|crt_dec_ctl|noncrt|noncrt_ctl"
                 " [rsa2048.der]\n",
                 argv[0]);
         return 2;

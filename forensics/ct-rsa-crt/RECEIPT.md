@@ -286,3 +286,97 @@ limb loads feeding a comparison, or tainted lengths indexing `un`.
   `output-digests.txt`, `origins.txt`, `run-meta.txt`.
 * `docs/KERNEL-VERIFICATION.md` §3/§5.1, `docs/TODO-LEDGER.md`/`.json`
   (`CT-RSA-CRT-DSO`).
+
+## 10. F-CT-RSA-CRT-RECOMB — fixed-width recombination (2026-12-03)
+
+**Status: REPAIRED at the source and measured at one digest. The recombination's
+six variable-time classes are no longer top frames; the pre-existing non-carrier
+residue is not claimed clean.**
+
+### 10.1 Change
+
+`rsa_ossl_mod_exp`'s smooth tail now calls `rsa_crt_recombine_smooth`
+(`src/rsa/ossl.rs`), which computes the whole tail over fixed public widths and
+stores once through `store_consttime`:
+
+* `limbs::mod_sub_fixed_top_into` — `bn_mod_sub_fixed_top`'s masked subtraction
+  plus two conditional additions; no trim, no allocation.
+* `limbs::mul_fixed_top_into` — `bn_mul_fixed_top`'s fixed-pattern product at
+  `a.len() + b.len()`; the carry loop is bounded by the public width.
+* `arith::mod_add_reduced_ct_limbs` (existing fixed-width helper) —
+  `bn_mod_add_fixed_top`'s masked conditional subtraction.
+* `mont::to_montgomery_fixed_width` / `mod_mul_montgomery_fixed_width` — the
+  existing constant-time REDC without the intermediate `store`/`normalise`.
+* `bignum::copy_magnitude_fixed_width` — branch-free expansion of `r1`/`m1`
+  (whose stored lengths are secret-derived, T8) into public-width buffers.
+
+LLVM was observed lowering the two-round borrow select and the T8 mask select
+back to branches; the masks now pass through `value_barrier`. No private-key
+intermediate is normalised before the final store.
+
+### 10.2 Identity
+
+| item | before (`d848e173`) | after (`75d1740c`) |
+|---|---|---|
+| source commit | `0b79d849` | `a9cbd614` (working tree; `src` fingerprint `83d08614…`) |
+| DSO sha256 | `d848e17338b3e9d3684d87f8ac25d525091e00b644a0db95b80c10896497e69a` | `75d1740cbc34a52fa1c5d13576f2d02cd2be7504732eb5f6beb1db0be081ecd8` |
+| build-id | `3a4ce6e9…` | `2180b37ecc3b3dd54c7a90034c283e28ece96216` |
+| `rsa/ossl.rs` | `efaf986c…` | `54169a8a…` |
+| `bn/arith.rs` | `3ab8fee5…` | `071356ab…` |
+
+The after build is `cargo build --release --lib --offline`, `CARGO_BUILD_JOBS=4`,
+8 GiB cgroup, `RLIMIT_DATA` 8 GiB; build cgroup `memory.peak` 5,717,975,040 B
+(5.33 GiB), `oom=0 oom_kill=0`. Instrument run `memory.peak` 271,990,784 B.
+
+### 10.3 ctgrind, same driver, taints `p,q,d,dmp1,dmq1`
+
+| case | mode | before errors / contexts | after errors / contexts | carrier |
+|---|---|---:|---:|---:|
+| `crt` | `p,q,d,dmp1,dmq1` | 49,226 / 241 | **48,906 / 180** | 0 |
+| `crt_exp` | `d,dmp1,dmq1` | 49,203 / 220 | 48,883 / 162 | 0 |
+| `crt_primes` | `p,q` | 49,226 / 241 | 48,906 / 180 | 0 |
+| `crt_ctl` | none | 0 / 0 | 0 / 0 | 0 |
+| `crt_dec` | `p,q,d,dmp1,dmq1` | 49,226 / 241 | **48,906 / 180** | 0 |
+| `crt_dec_ctl` | none | — | 0 / 0 | 0 |
+| `noncrt` | `d` | 263 / 9 | 263 / 9 | 0 |
+
+Controls: `cmpcmp` 0 errors / 0 contexts; `cmpnaive` 4,096 / 1 (fires).
+
+**Per-class change at `crt` (top frames, §8 classes).** Removed entirely:
+`limbs::add_fallible` 9, `limbs::sub_fallible` 8, `BN_nnmod` 5, `BN_add` 4,
+`BN_mul` 1, `BN_mod_mul_montgomery` 1, `BN_free` 1. Fallen: `BN_sub` 22→6,
+`BN_to_montgomery` 7→2, `mul_fallible` 32→28, `memmove` 30→24, `memset` 23→15,
+`finish_grow` 14→12, `mod_exp_core` 8→6. No fixed-width helper appears as a top
+frame (the first builds showed `mod_sub_fixed_top_into` 4, `mod_add…` 3 and
+`copy_magnitude_fixed_width` 8; the barriers removed them). `divide_fallible`
+rose 32→42 through symbol/attribution shift, not new work; it is the same
+pre-existing result-length class.
+
+**`crt_dec` classification.** The class table is byte-identical to `crt`, but the
+verdicts change where the result is secret: `arith::mod_exp_core` (6) and
+`BN_bn2binpad` (9), `RESULT_DECISION` for the public signature in `crt`, are
+`SECRET_DEPENDENT` in `crt_dec` (secret plaintext). The remaining classes keep
+§8's verdicts: `divide_fallible`/`mul_fallible`/`memmove`/`memset`/`finish_grow`/
+`BN_sub` and the allocation/drop entries are `SECRET_DEPENDENT`; the Montgomery
+setup and parity/length checks are `PUBLIC_METADATA`. No class is `UNRESOLVED`.
+
+### 10.4 Correctness and timing
+
+* C ABI differential: **161/161 lines identical**, RSA **8/8**, authority vs
+  candidate (`raw-recomb/diff-*.txt`, `rsa-*.txt`). `bench_api` prints
+  `CHECK rsa2048 verify=1` for both libraries.
+* Output digest `e6333307e55a0325` for `crt` before and after, `crt_ctl`, and
+  `crt_dec`/`crt_dec_ctl`; taint is metadata, not arithmetic.
+* Wall clock, `bench_api` RSA-2048 CRT, 20 iters × 5 runs: before
+  **596.249 µs** median (546.392–597.155), after **595.513 µs** median
+  (545.613–596.641): **−0.12 %**, inside the 8.5 % spread. No regression.
+* Callgrind total Ir for `ct_rsa crt_ctl`: 21,168,479 → 21,138,707 (−0.14 %).
+
+### 10.5 Files and residual
+
+`forensics/ct-rsa-crt/run_recomb.sh`, `raw-recomb/` (summaries, logs, class
+tables, bench, callgrind, identity). The six classes §8 attributed to the
+recombination are gone; the non-carrier residue listed above is retained and
+not presented as clean. `mod_exp_core`/`BN_bn2binpad` in `crt_dec` are now
+recorded as secret-dependent, which is a stronger finding than the encrypt-only
+run could make.

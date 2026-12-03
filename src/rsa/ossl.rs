@@ -33,14 +33,17 @@
 //! the blinding store, and no more.
 //!
 //! **2. `bn_*_fixed_top` / `bn_correct_top` / `bn_get_words`.** These are `crypto/bn/bn_mont.c`'s,
-//! `bn_mod.c`'s, `bn_lib.c`'s and `bn_intern.c`'s internals, and this crate has no names for them:
-//! the authority's "fixed top" is a representation discipline — a `BIGNUM` whose `top` field is not
-//! reduced — and this crate's [`BigNum`] is a normalised limb vector, so a `_fixed_top` call and
-//! its public counterpart compute the same *value* and differ only in what they leave in the
-//! representation. Every such call is therefore replaced by the public entry point the authority's
-//! own wrapper calls, and each site says which. This is `src/bn/blinding.rs`'s established
-//! substitution for the same two names, and the four defining units are already in the
-//! prerequisite gate's sealed-stratum census for exactly that reason.
+//! `bn_mod.c`'s, `bn_lib.c`'s and `bn_intern.c`'s internals. The authority's "fixed top" is a
+//! representation discipline — a `BIGNUM` whose `top` field is not reduced — and this crate's
+//! [`BigNum`] is a normalised limb vector. A `_fixed_top` call and its public counterpart compute
+//! the same *value*, but they do **not** have the same timing: the public wrapper trims its result,
+//! and that trim reaches allocation sizes and copy lengths. Where the authority's fixed-top form is
+//! on a private-key path the substitution therefore uses a fixed-width limb routine instead; the
+//! smooth CRT recombination (`rsa_crt_recombine_smooth`) is the case that matters, and the public
+//! wrappers remain only where the operands are public. Elsewhere every such call is replaced by the
+//! public entry point the authority's own wrapper calls, and each site says which. This is
+//! `src/bn/blinding.rs`'s established substitution for the same two names, and the four defining
+//! units are already in the prerequisite gate's sealed-stratum census for exactly that reason.
 //!
 //! **3. `rsa->meth->bn_mod_exp` / `rsa->meth->rsa_mod_exp` are `Option`s and the authority's are
 //! bare pointers.** D284 models both as `Option` because the authority's own header marks them
@@ -113,9 +116,8 @@ use std::sync::{Condvar, Mutex, MutexGuard};
 use std::thread::ThreadId;
 use std::time::{Duration, Instant};
 
-use crate::bn::arith::{
-    BN_add, BN_cmp, BN_div, BN_mod_add, BN_mod_inverse, BN_mul, BN_sub, BN_ucmp,
-};
+use crate::bn::arith::{BN_add, BN_cmp, BN_div, BN_mod_inverse, BN_mul, BN_sub, BN_ucmp};
+use crate::bn::bignum::{as_mut, as_ref, magnitude, store_consttime};
 use crate::bn::bignum::{
     bn_num_bits_consttime, BN_bin2bn, BN_bn2binpad, BN_free, BN_is_negative, BN_is_zero, BN_new,
     BN_num_bits, BN_set_flags, BN_value_one, BN_with_flags, BigNum,
@@ -127,7 +129,7 @@ use crate::bn::blinding::{
 use crate::bn::ctx::{BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new_ex, BN_CTX_start, BnCtx};
 use crate::bn::mont::{
     BN_MONT_CTX_free, BN_MONT_CTX_set_locked, BN_from_montgomery, BN_mod_exp_mont,
-    BN_mod_exp_mont_consttime_x2, BN_mod_mul_montgomery, BN_to_montgomery,
+    BN_mod_exp_mont_consttime_x2, BN_to_montgomery,
 };
 use crate::digest::sha2::{SHA256, SHA256_DIGEST_LENGTH};
 use crate::evp::digest::{EVP_Digest, EVP_MD_fetch, EVP_MD_free, EvpMd};
@@ -2383,6 +2385,119 @@ unsafe extern "C" fn rsa_ossl_public_decrypt(
 // `crypto/rsa/rsa_ossl.c:802-1195` — the CRT exponentiation and the two lifecycle hooks
 // ---------------------------------------------------------------------------------------------
 
+/// The smooth CRT recombination, at a fixed limb width.
+///
+/// The authority's `bn_mod_sub_fixed_top`, `bn_mul_fixed_top` and
+/// `bn_mod_add_fixed_top` operate on unreduced tops so that no intermediate is
+/// trimmed between operations. This crate's `BIGNUM` is a normalised vector, so
+/// storing each step would run [`crate::bn::limbs::normalise`] on a private-key
+/// value — the variable-time trim this batch removes from the recombination.
+/// The whole tail is therefore computed over `p`'s and `n`'s public limb widths
+/// and stored once, through [`store_consttime`].
+///
+/// `r1` is overwritten in place conceptually; the value is read before `r0` is
+/// stored, so `r0` may alias `r1` or `m1`.
+///
+/// # Safety
+///
+/// `r0` must be null or a live, uniquely-owned `BIGNUM`; `r1`, `m1`, `rsa->p`,
+/// `rsa->q`, `rsa->iqmp`, `rsa->n` must each be null or live; `rsa` must be live
+/// and its `_method_mod_p` must be null or a live prepared Montgomery context.
+unsafe fn rsa_crt_recombine_smooth(
+    r0: *mut BigNum,
+    r1: *mut BigNum,
+    m1: *const BigNum,
+    rsa: *const Rsa,
+) -> bool {
+    // SAFETY: every pointer is null-or-live per this function's `# Safety` section.
+    // The shared reads below end at the limb operations; `r0` is borrowed only at
+    // the final store, and the owned intermediates do not borrow the operands.
+    let (pd, qd, iqmpd, nd) = unsafe {
+        (
+            magnitude(as_ref((*rsa).p)),
+            magnitude(as_ref((*rsa).q)),
+            magnitude(as_ref((*rsa).iqmp)),
+            magnitude(as_ref((*rsa).n)),
+        )
+    };
+    let (np, nq, nn) = (pd.len(), qd.len(), nd.len());
+    let Some(prod_len) = np.checked_add(nq) else {
+        return false;
+    };
+    // These are the public key components' stored lengths (loaded from the DER
+    // key), so the geometry tests are not on a secret-derived value. `nq == np`
+    // is the smooth path's equal-bit-length precondition at limb granularity.
+    if np == 0 || nq != np || nn == 0 || iqmpd.is_empty() || iqmpd.len() > np || nn > prod_len {
+        return false;
+    }
+
+    // `r1` and `m1` were written by `store_consttime`, so their stored lengths are
+    // secret-derived (T8), and reading `len()` normally would branch on a secret.
+    // Copy both into public-width buffers instead; `copy_magnitude_fixed_width`
+    // selects each limb with a mask and never reads past the initialised width.
+    let Some(mut r1_fixed) = SecretBuf::<u64>::try_zeroed(np) else {
+        return false;
+    };
+    // SAFETY: `r1` is live and its magnitude was produced by the constant-time
+    // exponentiation at `p`'s limb width immediately above.
+    if !unsafe { crate::bn::bignum::copy_magnitude_fixed_width(&mut r1_fixed, as_ref(r1), np) } {
+        return false;
+    }
+    let Some(mut m1_fixed) = SecretBuf::<u64>::try_zeroed(np) else {
+        return false;
+    };
+    // SAFETY: as above, at `q`'s limb width, which the `nq == np` check pins.
+    if !unsafe { crate::bn::bignum::copy_magnitude_fixed_width(&mut m1_fixed, as_ref(m1), np) } {
+        return false;
+    }
+
+    // r1 = (r1 - m1) mod p, tolerating a subtrahend wider than the modulus.
+    let Some(mut diff) = SecretBuf::<u64>::try_zeroed(np) else {
+        return false;
+    };
+    if !crate::bn::limbs::mod_sub_fixed_top_into(&mut diff, &r1_fixed, &m1_fixed, pd) {
+        return false;
+    }
+
+    // r1 = r1 * iqmp mod p, entirely in the Montgomery domain and at p's width.
+    // SAFETY: `rsa` is live and its cached context is prepared by the cache arm
+    // before the smooth path is selected; the helper reads the context only.
+    let Some(to) =
+        (unsafe { crate::bn::mont::to_montgomery_fixed_width((*rsa)._method_mod_p, &diff) })
+    else {
+        return false;
+    };
+    let to = SecretBuf::from_vec(to);
+    // SAFETY: as above; both operands are below the prepared modulus.
+    let Some(mp) = (unsafe {
+        crate::bn::mont::mod_mul_montgomery_fixed_width((*rsa)._method_mod_p, &to, iqmpd)
+    }) else {
+        return false;
+    };
+    let mp = SecretBuf::from_vec(mp);
+
+    // r0 = r1 * q, at the public product width; the product is below n, so any
+    // limb above n's width is zero (the authority's fixed-top form has the same
+    // property and its loop reads only n's top limbs).
+    let Some(mut prod) = SecretBuf::<u64>::try_zeroed(prod_len) else {
+        return false;
+    };
+    if !crate::bn::limbs::mul_fixed_top_into(&mut prod, &mp, qd) {
+        return false;
+    }
+
+    // r0 = (r0 + m1) mod n. `mod_add_reduced_ct_limbs` already implements the
+    // fixed-width masked conditional subtraction; both addends are below n, and
+    // `m1_fixed`'s length is public so the reduction's geometry tests do not
+    // branch on a secret-derived length.
+    let Some(sum) = crate::bn::arith::mod_add_reduced_ct_limbs(&prod[..nn], &m1_fixed, nd) else {
+        return false;
+    };
+    // SAFETY: `r0` is null-or-live per this function's `# Safety` section, and all
+    // shared borrows of the operands have ended.
+    store_consttime(unsafe { as_mut(r0) }, sum, false, nn)
+}
+
 /// `static int rsa_ossl_mod_exp(BIGNUM *r0, const BIGNUM *I, RSA *rsa, BN_CTX *ctx)` —
 /// `rsa_ossl.c:802-1171`.
 ///
@@ -2396,13 +2511,14 @@ unsafe extern "C" fn rsa_ossl_public_decrypt(
 /// * **The `smooth` path** maps `I` into each modulus through a Montgomery round trip, computes
 ///   both halves with the paired constant-time exponentiation, subtracts and multiplies back in
 ///   the Montgomery domain, and combines. **This is where the fixed-top internals below are
-///   reached**, and this is the substitution the module note records: `bn_from_mont_fixed_top` /
-///   `bn_to_mont_fixed_top` become `BN_from_montgomery` / `BN_to_montgomery`,
-///   `bn_mod_sub_fixed_top` becomes a signed subtraction with the authority's own two conditional
-///   additions (the comment on that function says "it takes up to two conditional additions"),
-///   `bn_mul_mont_fixed_top` becomes `BN_mod_mul_montgomery`, `bn_mul_fixed_top` becomes `BN_mul`
-///   and `bn_mod_add_fixed_top` becomes `BN_mod_add` — which is exactly the wrapper the authority
-///   itself puts around it.
+///   reached.** The initial `bn_from_mont_fixed_top` / `bn_to_mont_fixed_top` still use the
+///   public wrappers (`BN_from_montgomery` / `BN_to_montgomery`), whose inputs are the public
+///   message and whose single trim is outside the private recombination. The recombination
+///   itself is `rsa_crt_recombine_smooth`: `bn_mod_sub_fixed_top`, `bn_mul_fixed_top` and
+///   `bn_mod_add_fixed_top` become fixed-width limb routines (`mod_sub_fixed_top_into`,
+///   `mul_fixed_top_into`, `mod_add_reduced_ct_limbs`) and `bn_mul_mont_fixed_top` becomes the
+///   untrimmed Montgomery helper, so no private-key intermediate is normalised before the
+///   result is stored.
 /// * **The tail verifies the result** by re-exponentiating with the public exponent and comparing
 ///   congruently, and falls back to the unblinded `d` exponentiation when the CRT answer does not
 ///   check out. `bn_correct_top(r0)` appears three times and is a no-op in this crate's normalised
@@ -2576,29 +2692,15 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                 {
                     break 'smooth false;
                 }
-                /* r1 = (r1 - m1) mod p, tolerating a subtrahend wider than the modulus */
-                if BN_sub(r1, r1, m1) == 0 {
-                    break 'smooth false;
-                }
-                if BN_is_negative(r1) != 0 && BN_add(r1, r1, (*rsa).p) == 0 {
-                    break 'smooth false;
-                }
-                if BN_is_negative(r1) != 0 && BN_add(r1, r1, (*rsa).p) == 0 {
-                    break 'smooth false;
-                }
-
-                /* r1 = r1 * iqmp mod p */
-                if BN_to_montgomery(r1, r1, (*rsa)._method_mod_p, ctx) == 0 {
-                    break 'smooth false;
-                }
-                if BN_mod_mul_montgomery(r1, r1, (*rsa).iqmp, (*rsa)._method_mod_p, ctx) == 0 {
-                    break 'smooth false;
-                }
-                /* r0 = r1 * q + m1 */
-                if BN_mul(r0, r1, (*rsa).q, ctx) == 0 {
-                    break 'smooth false;
-                }
-                if BN_mod_add(r0, r0, m1, (*rsa).n, ctx) == 0 {
+                /* r1 = (r1 - m1) mod p, r1 = r1 * iqmp mod p, and
+                 * r0 = r1 * q + m1 mod n, all at fixed limb widths. The
+                 * authority reaches these through bn_mod_sub_fixed_top,
+                 * bn_mul_mont_fixed_top, bn_mul_fixed_top and
+                 * bn_mod_add_fixed_top; see rsa_crt_recombine_smooth. */
+                // SAFETY: `r0`, `r1`, `m1` are BN_CTX temporaries or the caller's
+                // output; `rsa` and every field the helper reads are live per this
+                // function's `# Safety` section.
+                if !rsa_crt_recombine_smooth(r0, r1, m1, rsa) {
                     break 'smooth false;
                 }
                 true

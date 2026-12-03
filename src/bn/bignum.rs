@@ -425,6 +425,60 @@ pub(crate) fn magnitude(b: Option<&BigNum>) -> &[Limb] {
     }
 }
 
+/// Copy `width` limbs of a secret magnitude into `out` without a branch on the
+/// magnitude's (possibly secret-derived) length.
+///
+/// [`store_consttime`] records a length computed from the result's limbs, so a
+/// later `d.len()` is tainted even though its bytes are defined. Every slice
+/// operation that tests that length (`get`, indexing, `ad.len() > n`) is then a
+/// secret-dependent branch. This helper instead loops over the **public** width
+/// and selects each limb with [`constant_time_lt_s`]: limbs at or beyond the
+/// stored length contribute zero.
+///
+/// It does not allocate and it never reads outside the source allocation.
+///
+/// # Safety
+///
+/// `b` must be null or a live `BigNum` whose magnitude was last produced by
+/// [`store_consttime`] at some width at least `width`, and whose storage has not
+/// been shrunk or replaced since. That call zero-extends the vector to its width,
+/// so limbs `[0..width)` are initialised and the allocation's capacity covers
+/// them. A magnitude produced any other way may have a shorter allocation; the
+/// `capacity` check refuses it rather than reading uninitialised spare storage.
+pub(crate) unsafe fn copy_magnitude_fixed_width(
+    out: &mut [Limb],
+    b: Option<&BigNum>,
+    width: usize,
+) -> bool {
+    use crate::runtime::constant_time::constant_time_lt_s;
+
+    let Some(b) = b else {
+        return false;
+    };
+    // `capacity` is allocated from public geometry, so this test is not on a
+    // secret-derived value; it establishes the extent the raw reads below use.
+    if out.len() != width || b.d.capacity() < width {
+        return false;
+    }
+    let src = b.d.as_ptr();
+    let len = b.d.len();
+    for (i, slot) in out.iter_mut().enumerate() {
+        // `i < len` is evaluated in constant time; `len` may be tainted, so an
+        // ordinary comparison here would be the branch this helper exists to
+        // avoid. The barriers keep LLVM from folding the mask expression back
+        // into a `cmp`/`jae` (which it did before they were added).
+        let present = constant_time_lt_s(
+            crate::runtime::constant_time::value_barrier(i),
+            crate::runtime::constant_time::value_barrier(len),
+        ) as Limb;
+        // SAFETY: `i < out.len() == width <= capacity`, and the contract says
+        // limbs `[0..width)` are initialised.
+        let limb = unsafe { *src.add(i) };
+        *slot = limb & present;
+    }
+    true
+}
+
 /// [`parts_fallible`] without the operand copy: magnitude borrowed in place, plus
 /// the sign.
 ///

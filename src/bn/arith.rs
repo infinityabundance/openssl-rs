@@ -667,7 +667,10 @@ pub(crate) fn mod_add_reduced_ct_limbs(ad: &[Limb], bd: &[Limb], md: &[Limb]) ->
     let underflow = ((top >> 127) & 1) as u64;
 
     // `underflow == 1` means `a + b < md`, so the unreduced sum is the answer.
-    let mask = underflow.wrapping_neg();
+    // The barrier stops LLVM from collapsing the mask select into a branch on
+    // `underflow` (the `js` ctgrind found after the top-limb subtraction).
+    let mask =
+        crate::runtime::constant_time::value_barrier(underflow.wrapping_neg() as usize) as u64;
     for i in 0..=n {
         sum[i] = (sum[i] & mask) | (reduced[i] & !mask);
     }

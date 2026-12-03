@@ -597,6 +597,102 @@ pub(crate) fn sub_fallible(a: &[Limb], b: &[Limb]) -> Option<Vec<Limb>> {
     Some(out)
 }
 
+/// Fixed-width modular subtraction `(a - b) mod m` for the RSA CRT recombination.
+///
+/// `out`, `m` and the result width are all `m.len()` limbs; `a` and `b` are
+/// zero-extended to that width. The arithmetic precondition is the authority's
+/// `bn_mod_sub_fixed_top` contract: `0 <= a < m`, `0 <= b < 2^w < 2*m`.
+///
+/// The routine is branch-free in the limb values: the borrow is a value, the two
+/// conditional additions are masked by it, and every loop bound is the public
+/// width. No limb is trimmed, so the output keeps the fixed width even when its
+/// high limbs are zero; normalisation is the caller's separate decision.
+///
+/// Answers `false` only for a geometry violation — an empty modulus, a narrower
+/// output, or an operand wider than the modulus — which is a caller error rather
+/// than a runtime outcome.
+pub(crate) fn mod_sub_fixed_top_into(
+    out: &mut [Limb],
+    ad: &[Limb],
+    bd: &[Limb],
+    md: &[Limb],
+) -> bool {
+    let n = md.len();
+    if n == 0 || out.len() != n || ad.len() > n || bd.len() > n {
+        return false;
+    }
+    // `out = a - b` at the fixed width, with the final borrow left in `borrow`
+    // (0 or 1) rather than in control position.
+    let mut borrow = 0u64;
+    for (i, slot) in out.iter_mut().enumerate() {
+        let ta = ad.get(i).copied().unwrap_or(0);
+        let tb = bd.get(i).copied().unwrap_or(0);
+        let (d1, b1) = ta.overflowing_sub(tb);
+        let (d2, b2) = d1.overflowing_sub(borrow);
+        *slot = d2;
+        borrow = u64::from(b1) | u64::from(b2);
+    }
+    // The authority's two conditional additions. `borrow` is 1 exactly while the
+    // running difference is negative; each round adds `m` under an all-ones mask
+    // and folds the carry back into `borrow`. At most two rounds are needed
+    // because `-2*m < a - b < m` under the precondition above.
+    for _ in 0..2 {
+        // The barrier stops LLVM from proving the mask is zero on the common
+        // path and lowering the second round to a branch on the borrow (the
+        // branch ctgrind found at `+0xaa` before it was added).
+        let mask =
+            crate::runtime::constant_time::value_barrier(borrow.wrapping_neg() as usize) as u64;
+        let mut carry = 0u64;
+        for (slot, &m) in out.iter_mut().zip(md.iter()) {
+            let add = m & mask;
+            let s = (*slot as u128) + (add as u128) + (carry as u128);
+            *slot = s as u64;
+            carry = (s >> 64) as u64;
+        }
+        borrow = borrow.wrapping_sub(carry);
+    }
+    true
+}
+
+/// Fixed-width `a * b` into `out`, which must be exactly `a.len() + b.len()`
+/// limbs.
+///
+/// This is the fixed-pattern counterpart of [`mul_fallible`]: every limb of both
+/// operands is visited, the carry is propagated over the public remaining width
+/// instead of a `while carry != 0` loop, and the product is never trimmed. The
+/// schoolbook bound is the same, so the result is exact and the output length is
+/// public geometry. Answers `false` for a geometry mismatch; no allocation is
+/// performed and no limb value selects a branch.
+pub(crate) fn mul_fixed_top_into(out: &mut [Limb], ad: &[Limb], bd: &[Limb]) -> bool {
+    let Some(len) = ad.len().checked_add(bd.len()) else {
+        return false;
+    };
+    if out.len() != len {
+        return false;
+    }
+    // The zero fill's length is public geometry; it is not a value-dependent copy.
+    out.fill(0);
+    for i in 0..ad.len() {
+        let x = ad[i];
+        let mut carry = 0u64;
+        for j in 0..bd.len() {
+            let t = (x as u128) * (bd[j] as u128) + (out[i + j] as u128) + (carry as u128);
+            out[i + j] = t as u64;
+            carry = (t >> 64) as u64;
+        }
+        // Fixed-count carry propagation: the bound is the output width, and a
+        // zero carry is added harmlessly. No limb value controls the trip count.
+        let mut k = i + bd.len();
+        while k < len {
+            let t = (out[k] as u128) + (carry as u128);
+            out[k] = t as u64;
+            carry = (t >> 64) as u64;
+            k += 1;
+        }
+    }
+    true
+}
+
 /// `a + w` for a single limb.
 ///
 /// Test-only convenience wrapper; the entry points use [`add_word_fallible`].
@@ -1537,6 +1633,67 @@ mod tests {
             "121fa00ad77d7422236d88fe5618cf"
         );
         assert!(mul(&Vec::new(), &[7]).is_empty());
+    }
+
+    /// The fixed-width modular subtraction agrees with the mathematical
+    /// `(a - b) mod m` for the authority's `bn_mod_sub_fixed_top` domain, and it
+    /// keeps the modulus' width even when the top limbs are zero.
+    #[test]
+    fn mod_sub_fixed_top_is_the_reduced_difference_at_a_fixed_width() {
+        let m = 0x8000_0000_0000_0001u64;
+        let b_values = [0u64, 1, 5, m - 1, m, m + 7, u64::MAX];
+        for &a in &[0u64, 1, 5, m - 1] {
+            for &b in &b_values {
+                let mut out = [0u64; 1];
+                assert!(mod_sub_fixed_top_into(&mut out, &[a], &[b], &[m]));
+                let want = ((a as i128) - (b as i128)).rem_euclid(m as i128) as u64;
+                assert_eq!(out, [want], "a={a:#x} b={b:#x}");
+            }
+        }
+
+        // Two limbs, with the modulus' top limb's high bit set. The subtrahend
+        // is wider than the modulus' value but still below `2^w`, which is the
+        // case the authority's comment singles out (`q > p`); two conditional
+        // additions resolve it and the result keeps both limbs.
+        let m2 = [0x0000_0000_0000_0001u64, 0x8000_0000_0000_0000];
+        let b2 = [7u64, 0x8000_0000_0000_0000];
+        let mut out = [0u64; 2];
+        assert!(mod_sub_fixed_top_into(&mut out, &[5, 0], &b2, &m2));
+        assert_eq!(out, [0, 0x8000_0000_0000_0000]);
+        assert!(!mod_sub_fixed_top_into(&mut [0u64; 1], &[5], &[1], &m2));
+        assert!(!mod_sub_fixed_top_into(
+            &mut [0u64; 2],
+            &[5, 0, 0],
+            &[],
+            &m2
+        ));
+    }
+
+    /// The fixed-width product is the same value as [`mul`] at the public
+    /// `a.len() + b.len()` width, and it keeps that width with zero high limbs.
+    #[test]
+    fn mul_fixed_top_is_the_product_at_the_public_width() {
+        let cases: &[(&[u64], &[u64])] = &[
+            (&[0], &[0]),
+            (&[1], &[1]),
+            (&[u64::MAX], &[u64::MAX]),
+            (&[0x0123_4567_89ab_cdef, 0x0fed_cba9_8765_4321], &[0]),
+            (
+                &[0x0123_4567_89ab_cdef, 0x0fed_cba9_8765_4321],
+                &[0x1111_2222_3333_4444, 0x5555_6666_7777_8888],
+            ),
+        ];
+        for (a, b) in cases {
+            let mut out = vec![0u64; a.len() + b.len()];
+            assert!(mul_fixed_top_into(&mut out, a, b));
+            let mut want = match mul_fallible(a, b) {
+                Some(v) => v,
+                None => unreachable!("the test values multiply"),
+            };
+            want.resize(a.len() + b.len(), 0);
+            assert_eq!(out, want, "a={a:x?} b={b:x?}");
+        }
+        assert!(!mul_fixed_top_into(&mut [0u64; 2], &[1, 2], &[3]));
     }
 
     /// `significant_len` answers the value's limb count regardless of stored
