@@ -1,0 +1,121 @@
+{
+  "item": "DS-CURL-HYBRID",
+  "date": "2026-12-03",
+  "verdict": "PASS",
+  "scope": "wire interoperability only; no safety, SAFE_COMPATIBLE or downgrade-resistance claim",
+  "candidate": {
+    "source_commit": "fefc23c26c86200bacb2901664f14594dd6b68e5",
+    "branch": "staging",
+    "install_prefix": "court/curl-hybrid/install (untracked)",
+    "libssl_so_3_sha256": "f70b032a2d856f7a373cdb0843daed1e6aefab08f37d7b2aa96df5aefdf6894f",
+    "libcrypto_so_3_sha256": "708eea8c300d826b5797617f88dbd3004e03ab928b4b4b053527d13aa807aa3c",
+    "artifacts_phase2_touched": false
+  },
+  "client": {
+    "program": "curl",
+    "version": "8.22.0",
+    "source_url": "https://curl.se/download/curl-8.22.0.tar.gz",
+    "source_sha256": "d54dd598bf05927a726deb38df31c6a255ba83ff1de57c5d1464dac3ed8f44a1",
+    "binary_sha256": "06e787f568b360ccc6cffdb08d8aa7cf6b531980c5a6167ca722a89c4b2519e9",
+    "tls_backend": "OpenSSL 3.6.4 (candidate libssl.so.3 / libcrypto.so.3)",
+    "build_recipe": "courts/phase17/downstream/curl/build.sh",
+    "unmodified_upstream": true
+  },
+  "peer": {
+    "implementation": "OpenSSL",
+    "version": "4.1.1",
+    "date": "1 Dec 2026",
+    "mode": "host distribution binary run inside the court under its bundled loader",
+    "bundle": "court/hybrid-interop/peer-bundle",
+    "openssl_binary_sha256": "e999531cdf47ccc3ff0b690626dada1ce7db55aebea304f4e70fa3cdb4c47cb1",
+    "libssl_so_4_sha256": "e5f2c573776d3edb5a5315a8aba58b5f6a940da7e7d21089848d5f0627ddecab",
+    "libcrypto_so_4_sha256": "0948ce82b3096e9eaa070d02db18a306844c520e96f90d6d269bc9cf1d5c12df",
+    "independence": "different SONAME, resolves only its own bundle; established in forensics/tls-hybrid/INTEROP.md section 1"
+  },
+  "court": {
+    "container": "openssl-rs-court",
+    "image": "openssl-rs-court:1",
+    "cgroup_memory_cap_bytes": 8589934592,
+    "rlimit_data_bytes": 4294967296,
+    "host_available_gib_before_build": 31,
+    "cgroup_memory_peak_bytes": 4636114944,
+    "oom": 0,
+    "oom_kill": 0
+  },
+  "groups": [
+    {
+      "group": "X25519MLKEM768",
+      "codepoint": "0x11EC",
+      "curl_exit": 0,
+      "http_code": 200,
+      "ssl_verify_result": 0,
+      "size_download": 4874,
+      "body_bytes": 4874,
+      "body_start_marker": true,
+      "body_end_marker": true,
+      "curl_reported_group": "X25519MLKEM768",
+      "peer_serverhello_namedgroup": "X25519MLKEM768 (4588)",
+      "pass": true
+    },
+    {
+      "group": "SecP256r1MLKEM768",
+      "codepoint": "0x11EB",
+      "curl_exit": 0,
+      "http_code": 200,
+      "ssl_verify_result": 0,
+      "size_download": 4886,
+      "body_bytes": 4886,
+      "body_start_marker": true,
+      "body_end_marker": true,
+      "curl_reported_group": "SecP256r1MLKEM768",
+      "peer_serverhello_namedgroup": "SecP256r1MLKEM768 (4587)",
+      "pass": true
+    },
+    {
+      "group": "SecP384r1MLKEM1024",
+      "codepoint": "0x11ED",
+      "curl_exit": 0,
+      "http_code": 200,
+      "ssl_verify_result": 0,
+      "size_download": 4890,
+      "body_bytes": 4890,
+      "body_start_marker": true,
+      "body_end_marker": true,
+      "curl_reported_group": "SecP384r1MLKEM1024",
+      "peer_serverhello_namedgroup": "SecP384r1MLKEM1024 (4589)",
+      "pass": true
+    }
+  ],
+  "negative_control": {
+    "peer_groups": "curveSM2MLKEM768",
+    "curl_curves": "X25519MLKEM768",
+    "curl_exit": 35,
+    "http_code": "000",
+    "body_bytes": 0,
+    "curl_sent_keyshare": "NamedGroup: X25519MLKEM768 (4588)",
+    "peer_error": "error:0A000065:SSL routines:final_key_share:no suitable key share:ssl/statem/extensions.c:1814",
+    "curl_error": "TLS connect error: error:0A000410:SSL routines::ssl/tls alert handshake failure",
+    "clean_failure": true,
+    "pass": true
+  },
+  "summary": {
+    "total": 4,
+    "pass": 4,
+    "fail": 0
+  },
+  "established": [
+    "unmodified curl 8.22.0 linked against the candidate completes TLS 1.3 for all three RFC 10024 hybrid groups with certificate verification",
+    "the negotiated group is the requested hybrid, witnessed by curl's own accessor and the peer ServerHello, with no classical fallback",
+    "the HTTP response body is intact (size_download == body bytes, start and end markers present)",
+    "a peer offering only curveSM2MLKEM768 is refused with no suitable key share, exit 35, zero application bytes"
+  ],
+  "not_established": [
+    "any memory-safety, cryptographic-security, FIPS or constant-time property",
+    "SAFE_COMPATIBLE for curl (DS-SAFECOMPAT-CURL closure unchanged)",
+    "downgrade resistance (single group per endpoint, no mixed list, no active attacker)",
+    "resumption, HRR, 0-RTT, client auth, ALPN, large/streaming bodies, other peers or cert types",
+    "that hybrids are enabled by default (DEFAULT_GROUPS unchanged)"
+  ],
+  "receipt": "forensics/downstream/curl-hybrid/DS-CURL-HYBRID.md",
+  "transcript": "forensics/downstream/curl-hybrid/transcript.txt"
+}
