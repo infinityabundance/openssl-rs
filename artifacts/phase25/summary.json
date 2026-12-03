@@ -9,8 +9,8 @@
     },
     "counts": {
       "courts": 21,
-      "courts_fail": 0,
-      "courts_pass": 21,
+      "courts_fail": 1,
+      "courts_pass": 20,
       "externally_reachable": 178404,
       "externally_reachable_fail": 9,
       "externally_reachable_unsupported": 196,
@@ -18,8 +18,8 @@
       "geiger_status": "unavailable",
       "ledger": {
         "contract_units": 22,
-        "implemented": 15,
-        "open_in_this_stratum": 7,
+        "implemented": 22,
+        "open_in_this_stratum": 0,
         "owned": 22
       },
       "mechanisms_eliminated": 4,
@@ -77,12 +77,12 @@
       {
         "artefact": "artifacts/phase25/source-census.json",
         "artefact_sha256": "7c685624146fab4877bcad2093e2882ad6458e31261f49ba9ca90ce2736dc529",
-        "control_honest": true,
-        "control_specificity": true,
+        "control_honest": false,
+        "control_specificity": false,
         "court": "MS-SOURCE-CENSUS",
         "findings": 3,
         "unit": "source-census",
-        "verdict": "pass"
+        "verdict": "fail"
       },
       {
         "artefact": "artifacts/phase25/non-rust-tcb.json",
@@ -106,7 +106,7 @@
       },
       {
         "artefact": "artifacts/phase25/ownership-planes.json",
-        "artefact_sha256": "48e766f24d9163058326211ecf073f20f81c28f20050f23355febb89941227af",
+        "artefact_sha256": "d9ca0c85319c464ca59ece94260d2a1dbe6361acdc5388e20e95ce7bc0bc12c9",
         "control_honest": true,
         "control_specificity": true,
         "court": "MS-OWNERSHIP-PLANES",
@@ -136,7 +136,7 @@
       },
       {
         "artefact": "artifacts/phase25/exposure.json",
-        "artefact_sha256": "8fb10fe596c862dd3b73851078cc04daf2a2eb02c50663d4c64e3b3894029d2d",
+        "artefact_sha256": "1cb748cb9c73fb6e4a2530795e34cfc0fe15fab77c7a494680a212ea175a76b2",
         "control_honest": true,
         "control_specificity": true,
         "court": "MS-EXPOSURE-CLASSIFICATION",
@@ -146,7 +146,7 @@
       },
       {
         "artefact": "artifacts/phase25/unsafe-reduction.json",
-        "artefact_sha256": "d513298cea026a34ecc04e04cb9f1842d8f636ddf0cfe69215a490feb1ef2ef5",
+        "artefact_sha256": "8533775cf2c514166528fd49aa184be053e28b492b7de0b998a6ac09f8cdba1f",
         "control_honest": true,
         "control_specificity": true,
         "court": "MS-UNSAFE-REDUCTION",
@@ -206,7 +206,7 @@
       },
       {
         "artefact": "artifacts/phase25/phase24-safety-coverage.json",
-        "artefact_sha256": "247ab9d9963bd9140c4c5a55a6d7a834bc309e11a6f77feab4e1e32241e23bee",
+        "artefact_sha256": "8687b671638c93d30f2dce99ca31cab44cf34e38df19bc830dfb2421e988d5d1",
         "control_honest": true,
         "control_specificity": true,
         "court": "MS-PHASE24-SAFETY-COVERAGE",
@@ -266,7 +266,7 @@
       },
       {
         "artefact": "forensics/atlas/phase25/frf-closure.json",
-        "artefact_sha256": "ae0503bbfe607f7d1b682380d98bb8a9359a4a54908ccb0c91cfd0a46cd2674e",
+        "artefact_sha256": "c75f648cc808ac9aa60943d0dd26e5bca4152aa3530b47bbc594ecce5a3f78aa",
         "control_honest": true,
         "control_specificity": true,
         "court": "MS-FRF-CLOSURE",
@@ -305,8 +305,8 @@
       "artefact": "forensics/phase25-obligations.json",
       "counts": {
         "contract_units": 22,
-        "implemented": 15,
-        "open_in_this_stratum": 7,
+        "implemented": 22,
+        "open_in_this_stratum": 0,
         "owned": 22
       }
     },
@@ -419,7 +419,7 @@
     "passed": false,
     "profile": "openssl-rs-court:1 · cargo-profile dev",
     "property_findings": [
-      "the seal re-derives 21 non-`MS-SEAL` Phase-25 court result(s) from their committed planes: 21 pass, 0 fail; the runner's registry artifacts/phase25/COURTS.json records 22 court row(s), 22 pass and 0 fail, and is not this seal's input, so the two records disagree and the seal states the disagreement rather than adopting the registry's verdicts",
+      "the seal re-derives 21 non-`MS-SEAL` Phase-25 court result(s) from their committed planes: 20 pass, 1 fail (MS-SOURCE-CENSUS); the runner's registry artifacts/phase25/COURTS.json records 22 court row(s), 22 pass and 0 fail, and is not this seal's input, so the two records disagree and the seal states the disagreement rather than adopting the registry's verdicts",
       "the residual census classifies and disposes 660 residual record(s) plus 11 light cross-check leftover(s); 625 are open and 0 undisposed",
       "the seal records passed=false because 196 externally reachable site(s) carry tool state UNSUPPORTED; UNSUPPORTED is never PASS (docs/PHASE-25-MEMORY-SAFETY-SUBPHASES.md section 3.6)",
       "the open items are named rather than smoothed to a zero: census-geiger-unavailable, census-unresolved-reachability, cve-replay-unknown, externally-reachable-fail, externally-reachable-unsupported, mechanism-reconciliation-open, res-tsan-default-libctx-race, rt-phase22-unwitnessed-external",
@@ -1236,7 +1236,7 @@
     },
     "what_this_is": "Phase 25.21's memory-safety seal: the courts (the twenty-one landed Phase-25 courts, each re-derived from the committed planes and joined to its committed artefact and digest), the residual census (every residual classified and disposed, the open ones named), the bounded claim (stated verbatim), the withheld parity claim and the non-claims. It is an instrument plus an observation record, and it records passed=false because externally reachable unsafe sites carry tool state UNSUPPORTED; it is never read as 'the candidate is memory safe'."
   },
-  "body_hash": "bdbf530f62c36e801eb8ce0e859a04bd7177acf74f54d80d2c9aa0d3202baf39",
+  "body_hash": "5606b4c154802cce4d44464ffb7ee2114b79c45d74e6bf0edabf4abbbb7a019b",
   "generator": "forensics/tools/ms_seal.py",
   "inputs": [
     {
@@ -1287,7 +1287,7 @@
     {
       "name": "ownership-planes",
       "path": "artifacts/phase25/ownership-planes.json",
-      "sha256": "374ce9906408bc01c0cee4c21750882039fd4457ccec52a07f891bfe2039aeb8"
+      "sha256": "b25662a14373646b480b397d803ab382486859adc696b2ab805ce4a9951aeefb"
     },
     {
       "name": "phase22-crosswalk",
@@ -1297,17 +1297,17 @@
     {
       "name": "phase24-crosswalk",
       "path": "artifacts/phase25/phase24-crosswalk.json",
-      "sha256": "1585edfcff7be5f64b2ca9530112da2068459e698c010d40a9400946f927bae7"
+      "sha256": "44382cb9d4776ae7c41c74cbfd0f53a47f63b812837de07b0012398e85d87676"
     },
     {
       "name": "exposure-classification",
       "path": "artifacts/phase25/exposure.json",
-      "sha256": "2897939e82fc9e56e1fa4202c577522f95f32bf37b9055dae311e43d2b085d5a"
+      "sha256": "8c9208d1e3a5dc5e7a43839c908f758065ba7794abbd24f539655bfac8658986"
     },
     {
       "name": "unsafe-reduction",
       "path": "artifacts/phase25/unsafe-reduction.json",
-      "sha256": "b986b65ffa72780dd20ea9f82c859896e32a815d9d4448a64b9b17106d791e1d"
+      "sha256": "727ff7b227a3e1fc78177ddb8b8779d6297ce060e91c1750fb0e61bdd67e9b21"
     },
     {
       "name": "miri",
@@ -1332,17 +1332,17 @@
     {
       "name": "phase18-fuzz-crosswalk",
       "path": "artifacts/phase25/phase18-fuzz-crosswalk.json",
-      "sha256": "4f844db19f385a72470e14f4380ca0fd5753baf0c3289ec5ebf04d0871a7bad4"
+      "sha256": "4ddc481dff750220e3b9988a00785d7590b3177ee3fbf0f0c940567786bfaf59"
     },
     {
       "name": "phase24-safety-coverage",
       "path": "artifacts/phase25/phase24-safety-coverage.json",
-      "sha256": "d5d95fddf0d18666509e41073f00f17788797cfb4c9aeb7b2932c979f50c9118"
+      "sha256": "90f63c71eeb6432e3fc1d5a01721ca6446013f0970bc70cc03beb3eb9be604a3"
     },
     {
       "name": "historical-cve-census",
       "path": "artifacts/phase25/historical-cves.json",
-      "sha256": "8afd57e7fd6506452294652a1b8f8a90b88ebc03e1795002c02f24cb758a605e"
+      "sha256": "8053753b5fe6e52f5137cb5ff1072b404c35b65ab7512e1e334a7e775a569f63"
     },
     {
       "name": "cve-replay",
@@ -1352,12 +1352,12 @@
     {
       "name": "mechanism-reconciliation",
       "path": "artifacts/phase25/mechanisms.json",
-      "sha256": "df7fc30e857323ed075a2b5531cc8e8127d35e20ac5f49957f5531cb63d74270"
+      "sha256": "605201ce967f3fc164e5eb6c25df75872eae306efade2f04fb9b1fb2027149a5"
     },
     {
       "name": "red-team",
       "path": "artifacts/phase25/red-team.json",
-      "sha256": "22a40315f7244d44a62b588cc1ca77c33d0302f530f4c3dff27605a8f10d3257"
+      "sha256": "29573ef42f37d03f2b39a2d56813855f692d6b90d18ca97b87938cec0791085b"
     },
     {
       "name": "clean-regeneration",
@@ -1367,7 +1367,7 @@
     {
       "name": "frf-gemel-closure",
       "path": "forensics/atlas/phase25/frf-closure.json",
-      "sha256": "75478f2d09472d77a1d4eb911cbff88b6ffc9f3acf337a236d61a857d0c25c8c"
+      "sha256": "a71e13a83ee64a7e99286009c6788a1c24792cf64787b66f8eb03e7676124f9c"
     }
   ],
   "kind": "phase25-summary",

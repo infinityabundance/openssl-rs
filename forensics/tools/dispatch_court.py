@@ -375,6 +375,20 @@ CMP_LOCAL_TYPEDEF = ("not a provider dispatch: a callback typedef declared in "
                      "no typedef for it")
 
 
+# Test-only function-pointer shapes for calling an authority export through a pointer. The
+# authority declares these functions directly (`int BN_add_word(BIGNUM *, BN_ULONG)`,
+# `int BN_mod_add(...)`, `const ASN1_ITEM *ASN1_INTEGER_it(void)`) rather than through a
+# typedef, so the atlas records no function-pointer type for the convention rule to join on.
+# The aliases live in `#[cfg(test)]` code only (the whole of `src/bn/invariance.rs`, and one
+# test in `src/x509/v3_prn.rs`) and name no dispatch identity: they exist to call an export
+# through a pointer while comparing two implementations.
+TEST_ONLY_EXPORT_SHAPE = (
+    "not a provider dispatch: a test-only function-pointer shape for calling an authority "
+    "export through a pointer; the authority declares that function directly and has no "
+    "function-pointer typedef, and the alias lives in `#[cfg(test)]` code that names no "
+    "dispatch identity")
+
+
 def _inline(fn: str, spelling: str) -> str:
     return (f"not a provider dispatch: the type of a parameter of `{fn}`, spelled `{spelling}` "
             f"inline in the header rather than as a typedef")
@@ -476,6 +490,10 @@ NOT_A_DISPATCH: dict[str, str] = {
     "GetFn@src/runtime/dso_shared.rs": DLSYM_PROTOTYPE,
     "GetCmdFn@src/runtime/dso_shared.rs": DLSYM_PROTOTYPE,
     "InitCryptoFn@src/runtime/dso_shared.rs": DLSYM_PROTOTYPE,
+    "LibCtxGet0GlobalDefaultFn@src/runtime/dso_shared.rs": DLSYM_PROTOTYPE,
+    "LibCtxGetDataFn@src/runtime/dso_shared.rs": DLSYM_PROTOTYPE,
+    "LibCtxGetConfDiagnosticsFn@src/runtime/dso_shared.rs": DLSYM_PROTOTYPE,
+    "LibCtxSetConfDiagnosticsFn@src/runtime/dso_shared.rs": DLSYM_PROTOTYPE,
     # --- Phase 14: the libssl application callbacks (`ssl.h`/`tls1.h`/`tls_depr.h`) ----------
     "SrpUsernameCb@src/ssl/ssl_lib.rs": SSL_CALLBACK,
     "SrpVerifyParamCb@src/ssl/ssl_lib.rs": SSL_CALLBACK,
@@ -702,6 +720,14 @@ NOT_A_DISPATCH: dict[str, str] = {
         "BN_BLINDING_create_param",
         "int (*bn_mod_exp)(BIGNUM *r, const BIGNUM *a, const BIGNUM *p, const BIGNUM *m, "
         "BN_CTX *ctx, BN_MONT_CTX *m_ctx)"),
+    # The bare spelling of that same parameter (`pub(crate) type BnModExpFn`), which the
+    # default-hook test names so it can compare `BN_mod_exp_mont` through a pointer without
+    # repeating the function-pointer type at the call site. Test-only, so it is exempted on
+    # the same grounds as `BnModExp` above.
+    "BnModExpFn@src/bn/blinding.rs": _inline(
+        "BN_BLINDING_create_param",
+        "int (*bn_mod_exp)(BIGNUM *r, const BIGNUM *a, const BIGNUM *p, const BIGNUM *m, "
+        "BN_CTX *ctx, BN_MONT_CTX *m_ctx)"),
     "ObjNameHashFn": OBJ_INT,
     "ObjNameCmpFn": OBJ_INT,
     "ObjNameFreeFn": OBJ_INT,
@@ -833,6 +859,11 @@ NOT_A_DISPATCH: dict[str, str] = {
     "RecipientInfoPushFn@src/cms/cms_env.rs": SK_PUSH_PROTOTYPE,
     "CharIo": CRATE_LOCAL,
     "NistReduce": CRATE_LOCAL,
+    # The test-only BN/ASN.1 export shapes over on `TEST_ONLY_EXPORT_SHAPE`.
+    "WordOp": TEST_ONLY_EXPORT_SHAPE,
+    "ModBinOp": TEST_ONLY_EXPORT_SHAPE,
+    "NistFn": TEST_ONLY_EXPORT_SHAPE,
+    "It@src/x509/v3_prn.rs": TEST_ONLY_EXPORT_SHAPE,
 }
 
 

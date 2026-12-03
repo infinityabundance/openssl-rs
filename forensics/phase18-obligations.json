@@ -56,10 +56,10 @@
         "closure": "the `HOSTILE-BOUNDARY-REGISTER` court passes",
         "findings": [],
         "findings_present": false,
-        "measurement_state": "not_measured",
-        "observation": "HOSTILE-BOUNDARY-REGISTER is fail",
+        "measurement_state": "complete",
+        "observation": "HOSTILE-BOUNDARY-REGISTER is pass",
         "property_status": "not_claimed",
-        "state": "open",
+        "state": "implemented",
         "surface": "artifacts/phase18/COURTS.json",
         "unit": "hostile-boundary-register",
         "what": "the register that records what is hardened, what is measured and what is explicitly not claimed, and that fails the stratum if a recorded boundary drifts from its evidence"
@@ -70,8 +70,8 @@
       "contract_units": 5,
       "deferrals_received": 0,
       "deferred_to_later_phase": 0,
-      "implemented": 4,
-      "open_in_this_stratum": 1,
+      "implemented": 5,
+      "open_in_this_stratum": 0,
       "owned": 5,
       "provider_rows_open": 0,
       "provider_rows_owned": 0,
@@ -112,7 +112,7 @@
     {
       "name": "phase-18-courts",
       "path": "artifacts/phase18/COURTS.json",
-      "sha256": "16463651384dbd8e0b108421e53d4050c4cddbeae99db899d7c8f213b9f0ae3a"
+      "sha256": "b45628d44309e777d96b2b5a01e4d60c3a7cf2c7fa70f5a5b8a569dcdadaab57"
     }
   ],
   "kind": "phase18-obligations",

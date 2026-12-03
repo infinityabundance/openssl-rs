@@ -460,7 +460,7 @@
       {
         "artefact": "artifacts/phase25/exposure.json",
         "artefact_present": true,
-        "artefact_sha256": "8fb10fe596c862dd3b73851078cc04daf2a2eb02c50663d4c64e3b3894029d2d",
+        "artefact_sha256": "1cb748cb9c73fb6e4a2530795e34cfc0fe15fab77c7a494680a212ea175a76b2",
         "court": "MS-EXPOSURE-CLASSIFICATION",
         "generator": "forensics/tools/ms_exposure.py",
         "generator_present": true,
@@ -589,7 +589,7 @@
       {
         "artefact": "artifacts/phase25/ownership-planes.json",
         "artefact_present": true,
-        "artefact_sha256": "48e766f24d9163058326211ecf073f20f81c28f20050f23355febb89941227af",
+        "artefact_sha256": "d9ca0c85319c464ca59ece94260d2a1dbe6361acdc5388e20e95ce7bc0bc12c9",
         "court": "MS-OWNERSHIP-PLANES",
         "generator": "forensics/tools/ms_ownership_planes.py",
         "generator_present": true,
@@ -658,7 +658,7 @@
       {
         "artefact": "artifacts/phase25/phase24-safety-coverage.json",
         "artefact_present": true,
-        "artefact_sha256": "247ab9d9963bd9140c4c5a55a6d7a834bc309e11a6f77feab4e1e32241e23bee",
+        "artefact_sha256": "8687b671638c93d30f2dce99ca31cab44cf34e38df19bc830dfb2421e988d5d1",
         "court": "MS-PHASE24-SAFETY-COVERAGE",
         "generator": "forensics/tools/ms_phase24_safety_coverage.py",
         "generator_present": true,
@@ -740,7 +740,7 @@
       {
         "artefact": "artifacts/phase25/unsafe-reduction.json",
         "artefact_present": true,
-        "artefact_sha256": "d513298cea026a34ecc04e04cb9f1842d8f636ddf0cfe69215a490feb1ef2ef5",
+        "artefact_sha256": "8533775cf2c514166528fd49aa184be053e28b492b7de0b998a6ac09f8cdba1f",
         "court": "MS-UNSAFE-REDUCTION",
         "generator": "forensics/tools/ms_reduction.py",
         "generator_present": true,
@@ -1094,7 +1094,7 @@
     "sort_key": "records by unit; obligations by unit; receipts/challenges/claims by court id; residual_census planes/by_class/by_disposition by key with every list sorted; chain.declared_courts and chain.probe_pairs sorted; gemel so the current checkpoint and the naming sets are derived from the committed projection; every list sorted",
     "what_this_is": "Phase 25.20's FRF/Gemel closure: the record set (every Phase-25 contract unit joined to its committed evidence and its committed generator), the obligation and receipt joins (no unit and no receipt orphaned), the residual census (every residual classified and disposed, the open ones named), the FRF chain staging (why no Phase-25 court is declarable, and the harness challenge that stands in its place) and the Gemel checkpoint projection (the state of the committed forensics/GEMEL_TRAJECTORY.md, never the store). It is an instrument plus an observation record, not a claim that the stratum has a declarable court."
   },
-  "body_hash": "ae0503bbfe607f7d1b682380d98bb8a9359a4a54908ccb0c91cfd0a46cd2674e",
+  "body_hash": "c75f648cc808ac9aa60943d0dd26e5bca4152aa3530b47bbc594ecce5a3f78aa",
   "generator": "forensics/tools/ms_frf_closure.py",
   "inputs": [
     {
@@ -1150,7 +1150,7 @@
     {
       "name": "ownership-planes",
       "path": "artifacts/phase25/ownership-planes.json",
-      "sha256": "374ce9906408bc01c0cee4c21750882039fd4457ccec52a07f891bfe2039aeb8"
+      "sha256": "b25662a14373646b480b397d803ab382486859adc696b2ab805ce4a9951aeefb"
     },
     {
       "name": "phase22-crosswalk",
@@ -1160,17 +1160,17 @@
     {
       "name": "phase24-crosswalk",
       "path": "artifacts/phase25/phase24-crosswalk.json",
-      "sha256": "1585edfcff7be5f64b2ca9530112da2068459e698c010d40a9400946f927bae7"
+      "sha256": "44382cb9d4776ae7c41c74cbfd0f53a47f63b812837de07b0012398e85d87676"
     },
     {
       "name": "exposure-classification",
       "path": "artifacts/phase25/exposure.json",
-      "sha256": "2897939e82fc9e56e1fa4202c577522f95f32bf37b9055dae311e43d2b085d5a"
+      "sha256": "8c9208d1e3a5dc5e7a43839c908f758065ba7794abbd24f539655bfac8658986"
     },
     {
       "name": "unsafe-reduction",
       "path": "artifacts/phase25/unsafe-reduction.json",
-      "sha256": "796c1b38dafb71d058e20a4a0c1a36c1e0c673a53a59cc8bdb1859da907a2734"
+      "sha256": "727ff7b227a3e1fc78177ddb8b8779d6297ce060e91c1750fb0e61bdd67e9b21"
     },
     {
       "name": "miri",
@@ -1195,17 +1195,17 @@
     {
       "name": "phase18-fuzz-crosswalk",
       "path": "artifacts/phase25/phase18-fuzz-crosswalk.json",
-      "sha256": "4f844db19f385a72470e14f4380ca0fd5753baf0c3289ec5ebf04d0871a7bad4"
+      "sha256": "4ddc481dff750220e3b9988a00785d7590b3177ee3fbf0f0c940567786bfaf59"
     },
     {
       "name": "phase24-safety-coverage",
       "path": "artifacts/phase25/phase24-safety-coverage.json",
-      "sha256": "d5d95fddf0d18666509e41073f00f17788797cfb4c9aeb7b2932c979f50c9118"
+      "sha256": "90f63c71eeb6432e3fc1d5a01721ca6446013f0970bc70cc03beb3eb9be604a3"
     },
     {
       "name": "historical-cve-census",
       "path": "artifacts/phase25/historical-cves.json",
-      "sha256": "8afd57e7fd6506452294652a1b8f8a90b88ebc03e1795002c02f24cb758a605e"
+      "sha256": "8053753b5fe6e52f5137cb5ff1072b404c35b65ab7512e1e334a7e775a569f63"
     },
     {
       "name": "cve-replay",
@@ -1215,12 +1215,12 @@
     {
       "name": "mechanism-reconciliation",
       "path": "artifacts/phase25/mechanisms.json",
-      "sha256": "df7fc30e857323ed075a2b5531cc8e8127d35e20ac5f49957f5531cb63d74270"
+      "sha256": "605201ce967f3fc164e5eb6c25df75872eae306efade2f04fb9b1fb2027149a5"
     },
     {
       "name": "red-team",
       "path": "artifacts/phase25/red-team.json",
-      "sha256": "22a40315f7244d44a62b588cc1ca77c33d0302f530f4c3dff27605a8f10d3257"
+      "sha256": "29573ef42f37d03f2b39a2d56813855f692d6b90d18ca97b87938cec0791085b"
     },
     {
       "name": "clean-regeneration",
@@ -1270,7 +1270,7 @@
     {
       "name": "tool:memory-safety-seal",
       "path": "forensics/tools/ms_seal.py",
-      "sha256": "902125693de67d964e06356d060331b5b05c05a527686405706d5c616352fd67"
+      "sha256": "1766e7757e6b6d2b7e330bdfbff364096bacaec4f044f19e5c1e7e5e6f806642"
     },
     {
       "name": "tool:miri",
@@ -1330,7 +1330,7 @@
     {
       "name": "tool:unsafe-reduction",
       "path": "forensics/tools/ms_reduction.py",
-      "sha256": "69cfc8681e6ec146e5d3919f1792ae975a8be02e1093f6f9c9a4b811fc1d4dd9"
+      "sha256": "507f753d1c94a17dcc0692a7d8d0d9a58c2244c091f5642a7bb5ff320082bc67"
     }
   ],
   "kind": "phase25-frf-closure",

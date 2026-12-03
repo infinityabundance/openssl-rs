@@ -1,0 +1,12 @@
+[prototype-court] authority=openssl-3.6.4-production
+  implemented=5896 checked=5834 mismatches=0 unclassified=0 generated=0 in-c=11 c-mismatches=0 not-found=0 no-prototype=26 unreadable=0
+  type plane: checked=5859 mismatches=0 unmapped=0
+  C implementations: checked=11 mismatches=0
+  sensitivity: 6 control(s), all_detected=True
+    macro-plane: detected (a `macro_rules!` return type perturbed from `c_int` to `c_long`, plus a body that fills a type position and must be refused rather than read)
+    c-definition-plane: detected (a C definition's parameter perturbed from `int` to `long`)
+    generic-argument-trailing-comma: detected (`cargo fmt`'s multi-line `Option<...,>` and its unwrapped spelling must canonicalise identically, while a pointee-constness change inside the same text must still differ)
+    named-fn-pointer-argument: detected (a function-pointer argument that carries a binding name must canonicalise identically to the unnamed form, while a pointee-constness change must still differ)
+    function-pointer-declarator-depth: detected (`int (*)(...)` and `int (**)(...)` must canonicalise to one and two pointer levels, and the Rust `*mut Option<fn ...>` spelling must read the same two)
+    variadic-reading: detected (`...` must be part of the authority's own canonical signature)
+  -> forensics/atlas/prototype-court.json

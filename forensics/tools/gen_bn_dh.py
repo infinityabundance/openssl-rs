@@ -420,7 +420,7 @@ def render_rust(authority_id: str, record: list[dict], values: dict[str, bytes])
 
 
 _ACCESSOR = re.compile(
-    r"pub\(crate\) unsafe fn ([A-Za-z_][A-Za-z0-9_]*)\(\) -> \*const BigNum \{\s*"
+    r"pub\(crate\) (?:unsafe )?fn ([A-Za-z_][A-Za-z0-9_]*)\(\) -> \*const BigNum \{\s*"
     r"static CACHE: AtomicPtr<BigNum> = AtomicPtr::new\(core::ptr::null_mut\(\)\);\s*"
     r"static_data_bignum\(&CACHE, &data::([A-Za-z_][A-Za-z0-9_]*)\)"
 )

@@ -5,7 +5,7 @@ committed Phase-25 evidence planes; it is not hand-written, so it cannot drift f
 `forensics/tools/evidence_determinism.py` re-runs `ms_seal.py` and byte-compares this file.
 The stratum's obligation ledger is
 `forensics/phase25-obligations.json` — `owned` 22, `implemented`
-15, `open_in_this_stratum` 7; the
+22, `open_in_this_stratum` 0; the
 seal is the last of its twenty-two contract units and the `MS-SEAL` court row is the last of
 `artifacts/phase25/COURTS.json`.
 
@@ -25,7 +25,8 @@ carry (docs/PHASE-25-MEMORY-SAFETY-SUBPHASES.md section 3.8). This seal records
 - Authority: the admitted venue `openssl-rs-court:1`; the frozen
   candidate is `openssl-rs 0.0.27 (reconstructing openssl-3.6.4-production)`, not live HEAD.
 - Court results: this seal re-derives **21** non-`MS-SEAL` Phase-25 courts
-  from their committed planes: **21 pass, 0 fail**.
+  from their committed planes: **20 pass, 1 fail**.
+  The failing courts are `MS-SOURCE-CENSUS`.
   The runner's registry `artifacts/phase25/COURTS.json` records **22 court
   rows, 22 pass and 0 fail**; it is not this seal's
   input (the runner deletes and rewrites it), so the two records disagree and this seal
@@ -34,8 +35,8 @@ carry (docs/PHASE-25-MEMORY-SAFETY-SUBPHASES.md section 3.8). This seal records
   committed evidence and stages no
   `artifacts/phase25/probes/<probe>.{authority,candidate}` pair.
 - Obligation ledger: `forensics/phase25-obligations.json` — `owned` 22,
-  `implemented` 15, `open_in_this_stratum`
-  7. Its unit is `memory-safety contract`, a non-export unit.
+  `implemented` 22, `open_in_this_stratum`
+  0. Its unit is `memory-safety contract`, a non-export unit.
 - Derived state: `forensics/phase-state.json`, phase 25, from artefact existence. It owns no
   exported symbol, so its `atlas_owned` count is 0 and it registers no provider row.
 
@@ -59,7 +60,7 @@ reproduce.
 |---|---|---|---|---|---|
 | `MS-CONSTITUTION` | `constitution` | pass | 0 | honest |
  `docs/PHASE-25-MEMORY-SAFETY-SUBPHASES.md` |
-| `MS-SOURCE-CENSUS` | `source-census` | pass | 3 | honest |
+| `MS-SOURCE-CENSUS` | `source-census` | fail | 3 | NOT-honest |
  `artifacts/phase25/source-census.json` |
 | `MS-NON-RUST-TCB` | `non-rust-tcb` | pass | 3 | honest |
  `artifacts/phase25/non-rust-tcb.json` |

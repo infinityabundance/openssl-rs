@@ -1,0 +1,6 @@
+[dispatch-court] authority=openssl-3.6.4-production
+  identities: checked=238 mismatches=0 authority-only=39
+  signatures: checked=357 mismatches=0 unmapped=0 unlinked=0 exempted=276 authority-only=285
+  links: explicit=23 documented=25 convention=302
+  problems=0 sensitivity_ok=True
+  -> forensics/atlas/dispatch-court.json

@@ -183,6 +183,12 @@ def scan_rust(text: str, *, strings: bool) -> tuple[list[tuple[int, int]], list[
     """
     spans: list[tuple[int, int]] = []
     problems: list[str] = []
+    # A raw string's extent is lexical and exact -- no escape processing, and the terminator is
+    # the closing quote followed by exactly the declared hashes -- so "contains code" is not
+    # evidence of a mis-paired delimiter for one. The dangerous raw-string case is an *unterminated*
+    # literal, which would blank the rest of the file; it is reported where it is detected below
+    # rather than inferred from the marker heuristic.
+    raw_starts: set[int] = set()
     i, n = 0, len(text)
     while i < n:
         c = text[i]
@@ -210,7 +216,15 @@ def scan_rust(text: str, *, strings: bool) -> tuple[list[tuple[int, int]], list[
             m = re.match(r'r(#*)"', text[i:])
             hashes = m.group(1)
             end = text.find('"' + hashes, i + len(m.group(0)))
-            j = n if end < 0 else end + len(hashes) + 1
+            if end < 0:
+                problems.append(
+                    f"an unterminated raw string at offset {i}; the cleaner would blank the "
+                    f"rest of the file: {text[i:i + 80]!r}"
+                )
+                j = n
+            else:
+                j = end + len(hashes) + 1
+            raw_starts.add(i)
             spans.append((i, j))
             i = j
         elif strings and c == '"':
@@ -244,6 +258,8 @@ def scan_rust(text: str, *, strings: bool) -> tuple[list[tuple[int, int]], list[
             i += 1
 
     for start, end in spans:
+        if start in raw_starts:
+            continue
         body = text[start:end]
         if any(marker in body for marker in _CODE_MARKERS):
             problems.append(
