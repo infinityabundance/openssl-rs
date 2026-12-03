@@ -1,0 +1,180 @@
+   Compiling openssl-rs v0.0.55 (/work/court/release-pkg-unpacked/openssl-rs-0.0.55)
+error: couldn't read `src/mac/../../courts/phase8/ssl3_cbc_expectations.txt`: No such file or directory (os error 2)
+   --> src/mac/ssl3_cbc.rs:688:32
+    |
+688 |     const EXPECTATIONS: &str = include_str!("../../courts/phase8/ssl3_cbc_expectations.txt");
+    |                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: there is a file with the same name in a different directory
+    |
+688 |     const EXPECTATIONS: &str = include_str!("../../../../../courts/phase8/ssl3_cbc_expectations.txt");
+    |                                                    +++++++++
+
+error: couldn't read `src/ml_kem/../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_512_keygen.txt`: No such file or directory (os error 2)
+  --> src/ml_kem/tests.rs:60:9
+   |
+60 | /         include_str!(
+61 | |             "../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_512_keygen.txt"
+62 | |         ),
+   | |_________^
+   |
+help: there is a file with the same name in a different directory
+   |
+61 |             "../../../../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_512_keygen.txt"
+   |                    +++++++++
+
+error: couldn't read `src/ml_kem/../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_768_keygen.txt`: No such file or directory (os error 2)
+  --> src/ml_kem/tests.rs:66:9
+   |
+66 | /         include_str!(
+67 | |             "../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_768_keygen.txt"
+68 | |         ),
+   | |_________^
+   |
+help: there is a file with the same name in a different directory
+   |
+67 |             "../../../../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_768_keygen.txt"
+   |                    +++++++++
+
+error: couldn't read `src/ml_kem/../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_1024_keygen.txt`: No such file or directory (os error 2)
+  --> src/ml_kem/tests.rs:72:9
+   |
+72 | /         include_str!(
+73 | |             "../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_1024_keygen.txt"
+74 | |         ),
+   | |_________^
+   |
+help: there is a file with the same name in a different directory
+   |
+73 |             "../../../../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_1024_keygen.txt"
+   |                    +++++++++
+
+error: couldn't read `src/ml_kem/../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_512_encap.txt`: No such file or directory (os error 2)
+  --> src/ml_kem/tests.rs:81:9
+   |
+81 | /         include_str!(
+82 | |             "../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_512_encap.txt"
+83 | |         ),
+   | |_________^
+   |
+help: there is a file with the same name in a different directory
+   |
+82 |             "../../../../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_512_encap.txt"
+   |                    +++++++++
+
+error: couldn't read `src/ml_kem/../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_768_encap.txt`: No such file or directory (os error 2)
+  --> src/ml_kem/tests.rs:87:9
+   |
+87 | /         include_str!(
+88 | |             "../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_768_encap.txt"
+89 | |         ),
+   | |_________^
+   |
+help: there is a file with the same name in a different directory
+   |
+88 |             "../../../../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_768_encap.txt"
+   |                    +++++++++
+
+error: couldn't read `src/ml_kem/../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_1024_encap.txt`: No such file or directory (os error 2)
+  --> src/ml_kem/tests.rs:93:9
+   |
+93 | /         include_str!(
+94 | |             "../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_1024_encap.txt"
+95 | |         ),
+   | |_________^
+   |
+help: there is a file with the same name in a different directory
+   |
+94 |             "../../../../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_1024_encap.txt"
+   |                    +++++++++
+
+error: couldn't read `src/ml_kem/../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_512_decap.txt`: No such file or directory (os error 2)
+   --> src/ml_kem/tests.rs:102:9
+    |
+102 | /         include_str!(
+103 | |             "../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_512_decap.txt"
+104 | |         ),
+    | |_________^
+    |
+help: there is a file with the same name in a different directory
+    |
+103 |             "../../../../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_512_decap.txt"
+    |                    +++++++++
+
+error: couldn't read `src/ml_kem/../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_768_decap.txt`: No such file or directory (os error 2)
+   --> src/ml_kem/tests.rs:108:9
+    |
+108 | /         include_str!(
+109 | |             "../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_768_decap.txt"
+110 | |         ),
+    | |_________^
+    |
+help: there is a file with the same name in a different directory
+    |
+109 |             "../../../../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_768_decap.txt"
+    |                    +++++++++
+
+error: couldn't read `src/ml_kem/../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_1024_decap.txt`: No such file or directory (os error 2)
+   --> src/ml_kem/tests.rs:114:9
+    |
+114 | /         include_str!(
+115 | |             "../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_1024_decap.txt"
+116 | |         ),
+    | |_________^
+    |
+help: there is a file with the same name in a different directory
+    |
+115 |             "../../../../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_1024_decap.txt"
+    |                    +++++++++
+
+error: couldn't read `src/ml_kem/../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_encap_decap.txt`: No such file or directory (os error 2)
+   --> src/ml_kem/tests.rs:121:32
+    |
+121 |   const ACVP_ENCAP_DECAP: &str = include_str!(
+    |  ________________________________^
+122 | |     "../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_encap_decap.txt"
+123 | | );
+    | |_^
+    |
+help: there is a file with the same name in a different directory
+    |
+122 |     "../../../../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_encap_decap.txt"
+    |            +++++++++
+
+error: couldn't read `src/provider/../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evpkdf_argon2.txt`: No such file or directory (os error 2)
+     --> src/provider/kdf.rs:13284:34
+      |
+13284 |       const ARGON2_VECTORS: &str = include_str!(
+      |  __________________________________^
+13285 | |         "../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evpkdf_argon2.txt"
+13286 | |     );
+      | |_____^
+      |
+help: there is a file with the same name in a different directory
+      |
+13285 |         "../../../../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evpkdf_argon2.txt"
+      |                +++++++++
+
+error: couldn't read `src/runtime/../../courts/phase8/ct_expectations.txt`: No such file or directory (os error 2)
+   --> src/runtime/constant_time.rs:285:32
+    |
+285 |     const EXPECTATIONS: &str = include_str!("../../courts/phase8/ct_expectations.txt");
+    |                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: there is a file with the same name in a different directory
+    |
+285 |     const EXPECTATIONS: &str = include_str!("../../../../../courts/phase8/ct_expectations.txt");
+    |                                                    +++++++++
+
+error: couldn't read `src/slh_dsa/../../forensics/authorities/src/openssl-3.6.4/test/slh_dsa.inc`: No such file or directory (os error 2)
+  --> src/slh_dsa/tests.rs:46:5
+   |
+46 |     include_str!("../../forensics/authorities/src/openssl-3.6.4/test/slh_dsa.inc");
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: there is a file with the same name in a different directory
+   |
+46 |     include_str!("../../../../../forensics/authorities/src/openssl-3.6.4/test/slh_dsa.inc");
+   |                         +++++++++
+
+error: could not compile `openssl-rs` (lib test) due to 14 previous errors

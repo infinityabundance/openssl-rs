@@ -955,8 +955,7 @@ fn valid_roundtrip_unchanged() {
 /// file also records the exact invocation. This is the Rust↔model link that
 /// `docs/CAMPAIGN-B/REFINEMENT-CHAIN.md` records as NOT_RUN: an *external* implementation's
 /// ciphertext decapsulated by the converted crate.
-const REFERENCE_VECTOR: &str =
-    include_str!("../../evidence/build-window-2026-12-02/mlkem-reference-vector.json");
+const REFERENCE_VECTOR: &str = include_str!("testdata/mlkem-reference-vector.json");
 
 /// The hex value of a top-level `"name": "<hex>"` field in the embedded reference vector.
 /// The vector is our own generator's output, so a missing field is a test-setup failure.
@@ -975,7 +974,7 @@ fn reference_field(name: &str) -> Vec<u8> {
 
 /// **Rust decapsulation reproduces the independent reference model's shared secret.**
 ///
-/// The vector in `evidence/build-window-2026-12-02/mlkem-reference-vector.json` is produced by the
+/// The vector in `src/ml_kem/testdata/mlkem-reference-vector.json` is produced by the
 /// Python specification model (`forensics/reference/mlkem_kem_ref.py`) from fixed `(d, z)` and a
 /// fixed encapsulation message `m`. This test imports that *external* material through the crate's
 /// public parsers and never regenerates it:

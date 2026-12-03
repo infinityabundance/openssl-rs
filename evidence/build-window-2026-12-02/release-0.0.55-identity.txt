@@ -1,0 +1,18 @@
+date: 2026-12-03T09:30:17Z
+branch: release/0.0.55
+HEAD: 1f72e518397e1575ef23f44c8681a3157a22a2b5
+HEAD subject: closure: re-derive b88 at 9e5b7df63 so the PR callback gate passes; no base edit
+--- status (release paths)
+ M Cargo.lock
+ M Cargo.toml
+ D evidence/build-window-2026-12-02/mlkem-reference-vector.json
+ M src/ml_kem/tests.rs
+?? src/ml_kem/testdata/
+--- diffstat
+ Cargo.lock                                         |  2 +-
+ Cargo.toml                                         |  2 +-
+ .../mlkem-reference-vector.json                    | 30 ----------------------
+ src/ml_kem/tests.rs                                |  5 ++--
+ 4 files changed, 4 insertions(+), 35 deletions(-)
+--- sha256
+e3f0fbc97e4ff47e5a3565e0c94089433daff4fd377c1dc582143f1208789c13  src/ml_kem/testdata/mlkem-reference-vector.json

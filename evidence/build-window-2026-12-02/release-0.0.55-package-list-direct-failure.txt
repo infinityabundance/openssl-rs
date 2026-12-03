@@ -1,0 +1,7 @@
+error: failed to begin git status for repo /work/.git
+
+Caused by:
+  An error occurred when trying to resolve an object a reference points to
+
+Caused by:
+  The slotmap turned out to be too small with 32 entries, would need 2086 more
