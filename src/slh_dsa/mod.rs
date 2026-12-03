@@ -43,7 +43,7 @@ pub(crate) mod wots;
 pub(crate) mod xmss;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use core::ffi::{c_char, c_int, c_void};
 

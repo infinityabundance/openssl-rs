@@ -42,7 +42,10 @@ use super::key::{
 };
 
 /// The authority's own vector file, embedded at compile time.
-const SLH_DSA_INC: &str =
+///
+/// Reused by the provider signature unit's roundtrip tests, so both levels read the same admitted
+/// vectors rather than a second transcription.
+pub(crate) const SLH_DSA_INC: &str =
     include_str!("../../forensics/authorities/src/openssl-3.6.4/test/slh_dsa.inc");
 
 /// A NUL-terminated copy of a Rust string, for the C-ABI algorithm-name argument.
@@ -53,7 +56,7 @@ fn cstr_bytes(s: &str) -> Vec<u8> {
 }
 
 /// Every `static const uint8_t <name>[] = { ... };` in a translation unit, in file order.
-fn parse_arrays(text: &str) -> BTreeMap<String, Vec<u8>> {
+pub(crate) fn parse_arrays(text: &str) -> BTreeMap<String, Vec<u8>> {
     const PREFIX: &str = "static const uint8_t ";
     let mut out = BTreeMap::new();
     let mut rest = text;
