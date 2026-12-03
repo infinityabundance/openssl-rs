@@ -1,0 +1,42 @@
+openssh-10.5p1.tar.gz: OK
+build.sh: sha256 ok for openssh-10.5p1.tar.gz
+build.sh: configured; OpenSSL line(s) from configure:
+checking whether OpenSSL will be used for cryptography... yes
+checking for openssl... /work/artifacts/phase2/install/bin/openssl
+checking for openssl/opensslv.h... yes
+checking OpenSSL header version... 30600040 (OpenSSL 3.6.4 25 Aug 2026)
+checking for OpenSSL_version... yes
+checking for OpenSSL_version_num... yes
+checking OpenSSL library version... 30600040 (OpenSSL 3.6.4 25 Aug 2026)
+checking whether OpenSSL's headers match the library... yes
+checking if programs using OpenSSL functions will link... yes
+checking whether OPENSSL_IS_AWSLC is declared... no
+checking whether OPENSSL_IS_BORINGSSL is declared... no
+checking OpenSSL implementation... openssl
+checking whether OpenSSL has ECC support... yes
+checking whether OpenSSL has ED25519 support... yes
+checking whether OpenSSL's PRNG is internally seeded... yes
+              Random number source: OpenSSL internal ONLY
+Preprocessor flags: -I/work/artifacts/phase2/install/include  -D_XOPEN_SOURCE=600 -D_BSD_SOURCE -D_DEFAULT_SOURCE -D_GNU_SOURCE -DOPENSSL_API_COMPAT=0x10100000L
+      Linker flags: -L/work/artifacts/phase2/install/lib -Wl,-rpath,/work/artifacts/phase2/install/lib  -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -fstack-protector-strong -pie 
+build.sh: built /court/openssh/openssh-10.5p1/{ssh,sshd,ssh-keygen,ssh-agent,ssh-add}
+build.sh: installed to /court/openssh/install (sbin/sshd, bin/ssh, libexec/sshd-session)
+build.sh: --- ssh -V (must report OpenSSL 3.6.4, the candidate) ---
+OpenSSH_10.5p1, OpenSSL 3.6.4 25 Aug 2026
+build.sh: --- ldd (libcrypto MUST resolve from the candidate prefix; no libssl) ---
+### ssh
+	libcrypto.so.3 => /work/artifacts/phase2/install/lib/libcrypto.so.3 (0x00007fa5a4600000)
+	libz.so.1 => /lib/x86_64-linux-gnu/libz.so.1 (0x00007fa5a5021000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007fa5a441e000)
+### sshd
+	libcrypto.so.3 => /work/artifacts/phase2/install/lib/libcrypto.so.3 (0x00007f0865c00000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007f0865a1e000)
+### ssh-keygen
+	libcrypto.so.3 => /work/artifacts/phase2/install/lib/libcrypto.so.3 (0x00007fcdfea00000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007fcdfe81e000)
+### ssh-agent
+	libcrypto.so.3 => /work/artifacts/phase2/install/lib/libcrypto.so.3 (0x00007fa7bf600000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007fa7bf41e000)
+### ssh-add
+	libcrypto.so.3 => /work/artifacts/phase2/install/lib/libcrypto.so.3 (0x00007f574f800000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007f574f61e000)
