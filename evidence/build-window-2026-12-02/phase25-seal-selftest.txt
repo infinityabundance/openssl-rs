@@ -1,0 +1,4 @@
+[ms-seal] self-test ok: the guard admits it as metadata-only; the synthetic seal is clean (courts=21 pass=21, residuals_open=1, unsupported=1, passed=False); and all 6 seeded mutations (a dropped court, a dropped residual, a claim of completeness, a granted parity, a typed count and a removed non-claim) are caught with specificity holding
+seal_selftest=0
+[ms-seal] courts=21 pass=21 residuals_open=625 unsupported=196 parity=WITHHELD passed=False findings=0 control honest=True
+seal_check=0

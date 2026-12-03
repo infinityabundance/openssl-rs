@@ -14,7 +14,7 @@ Last updated: 2026-12-02. Integration head: `integrate/pq-repairs` @ `ff9687996`
 | CI-STRATUM-PHASE18 | HOSTILE-BOUNDARY-REGISTER | OPEN | ssl unsafe growth fixed on branch (3739→3668); evidence not regenerated at head | regenerate at `ff9687996` |
 | CI-STRATUM-PHASE20 | CUSTODIAN-BOUNDARY-REGISTER | OPEN | residuals 63962 vs 63960; control finding | re-derive/fix and regenerate |
 | CI-STRATUM-PHASE24 | candidate-freeze / atlas / tier / failure-min | OPEN | identity-hash mismatch; histogram drift; carried-row disagreement; 819/1000 N/A | re-freeze evidence, fix real drift |
-| CI-STRATUM-PHASE25 | phase25 courts | OPEN | `phase25_courts.py` exits 1, writes no COURTS.json; census 565 sha mismatch | diagnose and fix |
+| CI-STRATUM-PHASE25 | phase25 courts | DONE | `4b1ebbf5c`; 22/22 pass, `run_courts.py --phase 25` exit 0; census/Miri/18 planes regenerated at head; absent-registry seal bug + 4 GiB re-hash `MemoryError` fixed; 3 stale quarantine entries removed | — |
 | CI-PROMOTE | Promote integration to main | OPEN | PR #104 (staging) red; `integrate/pq-repairs` not in staging/main | after courts green, PR/merge |
 | CI-PATH | Court PATH (cargo) | OPEN | `cargo: not found` without explicit PATH | fix in image/profile |
 | CI-GUARD | Profile-aware resource cap | OPEN | 4 GiB RLIMIT_DATA failed; closure needed 8 GiB | unified resource-contained court |

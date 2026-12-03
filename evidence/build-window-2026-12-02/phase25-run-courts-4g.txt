@@ -1,0 +1,39 @@
+Traceback (most recent call last):
+  File "/work/forensics/tools/phase25_courts.py", line 3050, in <module>
+    raise SystemExit(main(sys.argv[1:]))
+                     ^^^^^^^^^^^^^^^^^^
+  File "/work/forensics/tools/phase25_courts.py", line 2810, in main
+    records.append(fn(name))
+                   ^^^^^^^^
+  File "/work/forensics/tools/phase25_courts.py", line 2718, in _ms_seal_court
+    problems = ms_seal.seal_findings(body, evidence)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/work/forensics/tools/ms_seal.py", line 978, in seal_findings
+    d = derive(evidence)
+        ^^^^^^^^^^^^^^^^
+  File "/work/forensics/tools/ms_seal.py", line 774, in derive
+    "property_findings": derive_property_findings(counts, census, open_items, courts),
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/work/forensics/tools/ms_seal.py", line 706, in derive_property_findings
+    registry = registry_counts()
+               ^^^^^^^^^^^^^^^^^
+  File "/work/forensics/tools/ms_seal.py", line 145, in registry_counts
+    body = _body(_load(REGISTRY))
+                 ^^^^^^^^^^^^^^^
+  File "/work/forensics/tools/ms_seal.py", line 259, in _load
+    raise NotDriven(f"committed artefact missing: {rel(path)}")
+ms_seal.NotDriven: committed artefact missing: artifacts/phase25/COURTS.json
+=== phase 25 (in-progress): python3 forensics/tools/phase25_courts.py
+run-courts: SKIPPED q-courts-phase20-rt-receipt-closure (run_courts/phase20/RT-RECEIPT-CLOSURE): not evaluated by this subset run
+run-courts: SKIPPED q-courts-phase20-rt-substitution-witness (run_courts/phase20/RT-SUBSTITUTION-WITNESS): not evaluated by this subset run
+run-courts: SKIPPED q-courts-phase24-rt-failure-minimization (run_courts/phase24/RT-FAILURE-MINIMIZATION): not evaluated by this subset run
+run-courts: SKIPPED q-courts-phase24-rt-high-value-tier (run_courts/phase24/RT-HIGH-VALUE-TIER): not evaluated by this subset run
+run-courts: SKIPPED q-courts-phase24-rt-candidate-freeze (run_courts/phase24/RT-CANDIDATE-FREEZE): not evaluated by this subset run
+run-courts: SKIPPED q-courts-phase24-rt-atlas-reconciliation (run_courts/phase24/RT-ATLAS-RECONCILIATION): not evaluated by this subset run
+run-courts: SKIPPED q-courts-phase24-downstream-1000-seal (run_courts/phase24/DOWNSTREAM-1000-SEAL): not evaluated by this subset run
+run-courts: SKIPPED q-courts-phase25-ms-source-census (run_courts/phase25/MS-SOURCE-CENSUS): not evaluated by this subset run
+run-courts: SKIPPED q-courts-phase25-ms-non-rust-tcb (run_courts/phase25/MS-NON-RUST-TCB): not evaluated by this subset run
+run-courts: SKIPPED q-courts-phase25-ms-miri (run_courts/phase25/MS-MIRI): not evaluated by this subset run
+run-courts: BLOCKING run_courts/phase25/records
+  phase 25: `python3 forensics/tools/phase25_courts.py` exited 1 and did not write artifacts/phase25/COURTS.json, so the removal above would have left the stratum with no court evidence at all
+run-courts: FAIL

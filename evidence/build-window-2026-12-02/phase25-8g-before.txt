@@ -1,0 +1,8 @@
+  MS-CONSTITUTION                  pass   (no probe, ledger_units=22, planned_units=22, registered_or_pending_courts=22, schema_kinds=22; 0 finding(s); control honest=True specificity=True)
+  MS-KANI                          pass   (no probe, crate_ran=1, fail=0, findings=0, harnesses=4, not_reachable=0, pass=2, residuals=6, results=4, runs=4, unsupported=2; 0 finding(s); control honest=True specificity=True)
+  MS-CVE-REPLAY                    pass   (no probe, control_fired=3, memory_safety_cves=7, positive=3, replayed=3, replays=7, residuals=4, unknown=4; 4 finding(s); control honest=True specificity=True)
+  MS-CLEAN-REGEN                   pass   (no probe, all_reproduced=False, planes=7, re_measured=7, reproduced=6, residuals=1, superseded_bindings=0, unmeasured=0; 14 finding(s); control honest=True specificity=True)
+  schema inventory: 22 record kind(s)
+  unsafe-operation kinds: 17; obligation dimensions: 17; exposure classes: 12; tool states: 4
+  CVE taxonomy: 21 class(es); CVE replay states: 8; risk tiers: 6; panic/unwind classes: 4
+  -> artifacts/phase25/COURTS.json all_pass=False over 22 court(s)

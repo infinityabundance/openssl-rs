@@ -1,0 +1,4 @@
+[ms-non-rust-tcb] 7 C adapter(s) (725 loc), 8 generated scaffold(s); 12 asm site(s), 2 arch intrinsic(s)
+  FFI: exported=6592 (6566 census FFI_EXPORT + 26 C-adapter), imported=253 over 79 extern block(s); variadic boundaries=23
+  strict compile: 5 diagnostic(s) recorded; residuals=6
+  -> artifacts/phase25/non-rust-tcb.json all_pass=True
