@@ -184,7 +184,9 @@ secret branch, not a regression in the schedule (same squarings, same multiplies
 * Physical/microarchitectural channels — not modelled by memcheck.
 * Artefact-level RSA CRT ctgrind — `NOT_RUN`; no DSO-level RSA harness exists.
   The shared selector is clean here, but the release RSA path is not itself
-  measured.
+  measured. **Superseded (2026-12-03):** `forensics/ct-rsa-crt/RECEIPT.md` adds
+  the DSO harness; at `d848e173…` the carrier is clean and the selector is
+  confirmed on the RSA path.
 * The non-carrier RSA contexts (117) remain the pre-existing
   `limbs`/`mont_set`/result-check residue PFP-7 records.
 * `value_barrier` is `black_box`: a best-effort optimisation barrier, not a

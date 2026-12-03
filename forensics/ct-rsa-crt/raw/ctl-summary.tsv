@@ -1,0 +1,3 @@
+case	mode	errors	contexts
+neg	cmpcmp	0	0
+pos	cmpnaive	4096	1
