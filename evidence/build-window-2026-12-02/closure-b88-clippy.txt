@@ -1,0 +1,6 @@
+CLIPPY_EXIT=0
+lines=141707
+bytes=281681240
+sha256=8c96d4890b57ef917bb7144cb7eb0e1eb0bf2e9777a3bb8391380110cd02ca9b
+source_head=9e5b7df634b8bc76facfaa19e0a3ceffc93ad7b4
+command=cargo clippy --lib --tests --message-format=json -- --cap-lints warn -W unsafe_code -W clippy::undocumented_unsafe_blocks -W clippy::missing_safety_doc

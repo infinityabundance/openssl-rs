@@ -1,0 +1,11 @@
+# RECONSTRUCTED from evidence/closure-ssh-b88.json
+# The original --summary stdout was lost when the foreground `exec` client
+# timed out at 40 min and closed the pipe; the analysis itself completed and
+# wrote the receipt. Counts below are read from that receipt, not invented.
+[consumer-closure] wrote /work/evidence/closure-ssh-b88.json
+[consumer-closure] family=openssh verdict=REFUSED
+  repository/inventory source head=9e5b7df634b8bc76facfaa19e0a3ceffc93ad7b4 artifact_sha256=c7fe11e19137dc1f17670c72867c54477fa36ac538e44524840305d94f165032
+  reachable files=645 obligations=288 DISCHARGED=247 BLOCKED=41 UNKNOWN=0
+  carried_forward=281 removed=2 removed_by_reason={"enumerated by the previous applied closure, but the current inventory's per-site enumeration contains no production operation at this stable identity (file, kind, enclosing item); the operation no longer exists as a source unsafe operation": 2} stale_discharge_rejections=0
+  carry-forward receipt=evidence/closure-ssh-b85c.json (previous_obligation_count=290, carried=281, removed=2)
+  refusals=["BLOCKED_OBLIGATIONS"]
