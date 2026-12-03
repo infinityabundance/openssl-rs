@@ -158,6 +158,14 @@ crate-type = ["rlib", "staticlib"]
 # No dependencies. Everything the product does must be implemented here.
 [dependencies]
 
+[features]
+# Release-gate only. Enables the call-site machine-code probe, which builds the
+# release staticlib from the current source and checks that the select family is
+# branch-free where it is actually inlined (`run_mont_ladder`, P-256 `table_mul`).
+# Never enabled by a normal build or test run: see
+# `src/runtime/constant_time.rs` and `docs/TODO-LEDGER.md` (SRC-BN-SELECT-CT).
+ct-call-site-probe = []
+
 [build-dependencies]
 
 # Loom model-checking harness for the refcount protocol's independent check.

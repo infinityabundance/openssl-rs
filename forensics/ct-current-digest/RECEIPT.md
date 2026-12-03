@@ -211,3 +211,63 @@ secret branch, not a regression in the schedule (same squarings, same multiplies
   `origins.txt`.
 * `docs/TODO-LEDGER.md` / `.json` (`SRC-BN-SELECT-CT` → DONE),
   `docs/KERNEL-VERIFICATION.md` §3/§5.1.
+
+## 11. Call-site compiled-form check (2026-12-03)
+
+The finding above was a call-site lowering: `select_window_digit` compiled
+branch-free on its own but became a branch when inlined. The fast unit test
+`the_select_family_is_branchless_in_optimised_machine_code` compiles the
+helpers in isolation and could not see it. A second test now checks the
+inlined sites:
+
+```
+CARGO_PROFILE_TEST_DEBUG=0 cargo test --lib --features ct-call-site-probe -- \
+  --exact runtime::constant_time::tests::\
+  the_select_call_sites_are_branchless_in_the_optimised_crate
+```
+
+`CARGO_PROFILE_TEST_DEBUG=0` affects only the harness build (an opt-level-3
+harness exhausts rustc's allocator at a 4 GiB court); the audited staticlib is
+still `[profile.release]`.
+
+**What it does.** It builds the crate's release staticlib from the current
+source into `target/ct-call-site-probe-build` (a separate target directory, so
+it is valid under `cargo test`), disassembles it with `objdump -d --demangle`,
+and requires the branch-free equality-mask idiom (`sete` immediately followed
+by `neg`) in the symbols that carry the inlined sites. That staticlib is the
+input the shipped DSO is linked from (`build_phase2.sh` uses `cc -shared` with
+no LTO), so its codegen is the shipped codegen.
+
+**Covered.**
+
+* `openssl_rs::bn::arith::run_mont_ladder` — `select_window_digit` and
+  `run_mont_ladder_window` are inlined into it; the mask is `cmp; sete; neg`
+  and the row combine is unconditional.
+* `openssl_rs::ec::p256::fixed_base::table_mul::<Mont<..>>` — `select_point`
+  and `fselect` are inlined into it; the comb's `ct_eq_u64` mask is
+  `cmp; sete; neg` and the fold is unconditional.
+
+**Falsifiability.** Removing `value_barrier` from `select_window_digit` removes
+the `sete; neg` from `run_mont_ladder` and the test fails with
+`run_mont_ladder has no \`sete; neg\` branch-free equality mask`; restoring the
+barrier makes it pass. Both runs are at the exact source described here.
+
+**NOT covered.** The linked DSO itself (the staticlib is audited before the
+link, and the link adds no optimisation); the bit-at-a-time ladder fallback and
+the CIOS conditional-subtraction select; a P-256 mutation (only its current
+compiled form is asserted); and any taint claim — this is a toolchain-bound
+(`rustc 1.98.1`, x86-64) signature check, not secret-dependence analysis. The
+dynamic ctgrind reading above remains the authority.
+
+**Runtime.** About 30 s warm; the first run builds the release staticlib
+(~2-4 min). The full-archive disassembly is ~1.3 M lines, which is why the test
+is feature-gated out of the debug suite (which stays at 2743 passed / 56
+ignored). A release *test harness* build at opt-level 3 exhausted the 4 GiB
+court; the gate runs the harness in the default test profile with
+`CARGO_PROFILE_TEST_DEBUG=0` and only the audited staticlib in release.
+
+## 12. Files added for §11
+
+* `src/runtime/constant_time.rs` — the call-site test and its helpers (feature
+  `ct-call-site-probe`).
+* `Cargo.toml` — the `ct-call-site-probe` feature (empty; gate switch only).

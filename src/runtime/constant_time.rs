@@ -35,9 +35,15 @@
 //! The compiled form is therefore **checked, not assumed**: the test
 //! `the_select_family_is_branchless_in_optimised_machine_code` compiles this file at
 //! `-C opt-level=3` with `overflow-checks=on` and rejects a conditional jump (or a call) in a wrapper
-//! around each select helper. That evidence is bound to the pinned toolchain (`rustc 1.98.1`) and
-//! x86-64; a compiler change, a different target or LTO invalidates it and requires `T14`/`T15` to
-//! re-run the check.
+//! around each select helper. That test sees the helpers **in isolation**, which is not sufficient:
+//! the window selector derives its mask from `constant_time_eq_s` through [`value_barrier`] inside
+//! another module, and its bad lowering appears only when it is inlined into a caller. The
+//! feature-gated release-gate test
+//! `the_select_call_sites_are_branchless_in_the_optimised_crate` therefore builds the release
+//! staticlib and reads the inlined sites out of `run_mont_ladder` and the P-256 comb's
+//! `table_mul`. That evidence is bound to the pinned toolchain (`rustc 1.98.1`) and x86-64; a
+//! compiler change, a different target or LTO invalidates it and requires `T14`/`T15` to re-run the
+//! check.
 //!
 //! **Every mask is all-ones or all-zeros, never 1 or 0.** `constant_time_ge_s` is written
 //! `!constant_time_lt_s(a, b)` and `constant_time_msb_s(a)` is `0 - (a >> 63)`, so the arithmetic is
@@ -777,6 +783,211 @@ fn main() {}
                 "the disassembly has no checked body for {name}:\n{disassembly}"
             );
         }
+    }
+
+    /// **Call-site machine-code check (T13/T14/T15).** The test above checks the
+    /// select helpers in isolation. The window selector is not one of those
+    /// helpers: `select_window_digit` derives its mask from `constant_time_eq_s`
+    /// through `value_barrier`, and the lowering that mattered — a `cmp/jne` on
+    /// the secret digit that skips the row combine — appeared only when it was
+    /// inlined into its caller (`forensics/ct-current-digest/RECEIPT.md`). A
+    /// function-level probe of the helper cannot see that, so this test reads the
+    /// **call sites in the optimised build**:
+    ///
+    /// * `select_window_digit` and `run_mont_ladder_window`, both inlined into
+    ///   `bn::arith::run_mont_ladder`;
+    /// * the P-256 comb's `select_point`/`fselect`, inlined into
+    ///   `ec::p256::fixed_base::table_mul::<Mont<..>>`.
+    ///
+    /// It builds the crate's **release** staticlib from this exact source. That
+    /// artefact is what the shipped DSO is linked from (`build_phase2.sh` links it
+    /// with `cc -shared` and no LTO, so the codegen the optimiser chose is the
+    /// codegen that ships). In the branch-free lowering the equality mask is
+    /// materialised by a conditional set and two's-complement negation
+    /// (`sete; neg`) and then ANDed/ORed into every row; when the barrier is
+    /// removed the optimiser sinks the combine into the equality arm, the
+    /// `sete; neg` disappears and a conditional jump on the digit takes its place.
+    /// The test therefore requires the `sete; neg` idiom in each call-site symbol.
+    ///
+    /// **Scope and limits.** This is a toolchain-bound signature check
+    /// (`rustc 1.98.1`, x86-64, `[profile.release]`), not taint analysis: it proves
+    /// that this specific branch lowering is absent, and the dynamic ctgrind
+    /// reading remains the authority on secret-dependence. It does not cover the
+    /// bit-at-a-time ladder fallback or the CIOS conditional subtraction, and it
+    /// does not inspect the linked DSO.
+    ///
+    /// Runtime: builds a release staticlib into
+    /// `target/ct-call-site-probe-build` (cargo-incremental; cold ~2-4 min). It is
+    /// therefore feature-gated out of the debug suite and runs at the release
+    /// gate with:
+    ///
+    /// ```text
+    /// CARGO_PROFILE_TEST_DEBUG=0 cargo test --lib --features ct-call-site-probe -- \
+    ///   --exact runtime::constant_time::tests::\
+    ///   the_select_call_sites_are_branchless_in_the_optimised_crate
+    /// ```
+    ///
+    /// `CARGO_PROFILE_TEST_DEBUG=0` is a memory measure only: the harness profile
+    /// does not affect the audited release staticlib, and an opt-level-3 harness
+    /// build at a 4 GiB court exhausts rustc's allocator.
+    #[cfg(feature = "ct-call-site-probe")]
+    #[test]
+    fn the_select_call_sites_are_branchless_in_the_optimised_crate() {
+        let archive = release_staticlib_for_call_sites();
+        let disassembly = disassemble_call_sites(&archive);
+
+        let ladder = "openssl_rs::bn::arith::run_mont_ladder";
+        let comb = "openssl_rs::ec::p256::fixed_base::table_mul";
+        let has = |needle: &str, mont: bool| {
+            disassembly
+                .keys()
+                .any(|name| name.contains(needle) && (!mont || name.contains("Mont")))
+        };
+        assert!(
+            has(ladder, false),
+            "the release staticlib has no `{ladder}` symbol, so the inlined window selector cannot be checked"
+        );
+        assert!(
+            has(comb, true),
+            "the release staticlib has no `{comb}::<Mont<..>>` symbol, so the inlined P-256 comb select cannot be checked"
+        );
+
+        for (name, body) in &disassembly {
+            let mut previous_was_sete = false;
+            let mut mask_idiom = false;
+            for line in body {
+                let Some(mnemonic) = instruction_mnemonic(line) else {
+                    previous_was_sete = false;
+                    continue;
+                };
+                if previous_was_sete && mnemonic == "neg" {
+                    mask_idiom = true;
+                }
+                previous_was_sete = mnemonic == "sete";
+            }
+            assert!(
+                mask_idiom,
+                "{name} has no `sete; neg` branch-free equality mask in the optimised build, so a \
+                 select was lowered to a branch. First 80 instructions:\n{}",
+                body.iter().take(80).cloned().collect::<Vec<_>>().join("\n")
+            );
+        }
+    }
+
+    /// Build the release staticlib named by the call-site check and return its path.
+    ///
+    /// The target directory is derived from `OUT_DIR` so a custom `CARGO_TARGET_DIR`
+    /// is honoured, and the build uses a **separate** directory: the release gate may
+    /// run this from under `cargo test`, and a nested cargo on the same target
+    /// directory would block on its lock. `RUSTFLAGS` is cleared so the artefact is
+    /// the profile's codegen and not a caller's instrumentation.
+    #[cfg(feature = "ct-call-site-probe")]
+    fn release_staticlib_for_call_sites() -> std::path::PathBuf {
+        let manifest = crate::test_support::manifest_dir();
+        let out_dir = std::path::PathBuf::from(env!("OUT_DIR"));
+        let target_dir = out_dir
+            .ancestors()
+            .nth(4)
+            .map(std::path::Path::to_path_buf)
+            .unwrap_or_else(|| manifest.join("target"));
+        let probe_target = target_dir.join("ct-call-site-probe-build");
+        let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+
+        let built = std::process::Command::new(cargo)
+            .current_dir(&manifest)
+            .args(["build", "--release", "--lib", "--offline", "--locked"])
+            .arg("--target-dir")
+            .arg(&probe_target)
+            .env("CARGO_BUILD_JOBS", "4")
+            .env_remove("RUSTFLAGS")
+            .env_remove("CARGO_ENCODED_RUSTFLAGS")
+            .output();
+        assert!(
+            built.is_ok(),
+            "run cargo for the release call-site probe: {built:?}"
+        );
+        let Ok(built) = built else {
+            return probe_target.join("release").join("libopenssl_rs.a");
+        };
+        assert!(
+            built.status.success(),
+            "cargo build --release --lib for the call-site probe failed:\n{}",
+            String::from_utf8_lossy(&built.stderr)
+        );
+
+        let archive = probe_target.join("release").join("libopenssl_rs.a");
+        assert!(
+            archive.is_file(),
+            "the release staticlib was not produced at {}",
+            archive.display()
+        );
+        archive
+    }
+
+    /// Disassembly of every call-site symbol, keyed by demangled name. The
+    /// archive is disassembled once and filtered while it is read; only the target
+    /// bodies are retained.
+    #[cfg(feature = "ct-call-site-probe")]
+    fn disassemble_call_sites(
+        archive: &std::path::Path,
+    ) -> std::collections::BTreeMap<String, Vec<String>> {
+        let dumped = std::process::Command::new("objdump")
+            .args(["-d", "--demangle", "--no-show-raw-insn"])
+            .arg(archive)
+            .output();
+        assert!(
+            dumped.is_ok(),
+            "run objdump for the call-site probe: {dumped:?}"
+        );
+        let Ok(dumped) = dumped else {
+            return std::collections::BTreeMap::new();
+        };
+        assert!(
+            dumped.status.success(),
+            "objdump failed on the call-site probe:\n{}",
+            String::from_utf8_lossy(&dumped.stderr)
+        );
+        let disassembly = String::from_utf8_lossy(&dumped.stdout);
+
+        let mut bodies: std::collections::BTreeMap<String, Vec<String>> =
+            std::collections::BTreeMap::new();
+        let mut current: Option<String> = None;
+        for line in disassembly.lines() {
+            if let Some(name) = symbol_name(line) {
+                if is_call_site_symbol(name) {
+                    bodies.entry(name.to_string()).or_default();
+                    current = Some(name.to_string());
+                } else {
+                    current = None;
+                }
+                continue;
+            }
+            if let Some(name) = current.as_deref() {
+                if let Some(body) = bodies.get_mut(name) {
+                    body.push(line.to_string());
+                }
+            }
+        }
+        bodies
+    }
+
+    /// The symbols the optimiser leaves for the two reachable inlined select
+    /// call sites. `run_mont_ladder` survives; `run_mont_ladder_window` and
+    /// `select_window_digit` do not, and `select_point`/`fselect` do not, so the
+    /// carriers are the only way to see their compiled form.
+    #[cfg(feature = "ct-call-site-probe")]
+    fn is_call_site_symbol(name: &str) -> bool {
+        name == "openssl_rs::bn::arith::run_mont_ladder"
+            || (name.contains("openssl_rs::ec::p256::fixed_base::table_mul")
+                && name.contains("Mont"))
+    }
+
+    /// The instruction mnemonic on an objdump line (the first token after the
+    /// address colon), or `None` for a non-instruction line.
+    #[cfg(feature = "ct-call-site-probe")]
+    fn instruction_mnemonic(line: &str) -> Option<&str> {
+        let (_, rest) = line.split_once(':')?;
+        rest.split_whitespace().next()
     }
 
     /// `0000 <probe_select>:` → `probe_select`; anything else is not a symbol header.
