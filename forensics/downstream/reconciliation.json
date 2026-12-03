@@ -161,18 +161,18 @@
       "coverage_symbols": 600,
       "distinct_stressors": 3,
       "failures_hostility": 2,
-      "failures_p1000": 3094,
-      "failures_p1000_preserved": 3094,
-      "failures_preserved": 3096,
+      "failures_p1000": 3225,
+      "failures_p1000_preserved": 3225,
+      "failures_preserved": 3227,
       "families": 1000,
       "marginal_consumers": 6,
       "measurable_families": 181,
       "not_applicable_families": 819,
       "phase22_reachable_entities": 35432,
-      "residuals_total": 10539,
+      "residuals_total": 10670,
       "residuals_unclassified": 0,
       "residuals_unknown": 0,
-      "residuals_unresolved": 9095,
+      "residuals_unresolved": 9357,
       "status": {
         "FAIL": 1,
         "NOT_APPLICABLE": 819,
@@ -265,33 +265,33 @@
           "runtime-functional-atlas"
         ],
         "by_disposition": {
-          "candidate-specific": 2,
-          "out-of-scope": 62,
-          "venue-limited": 3030
+          "candidate-specific": 1,
+          "out-of-scope": 56,
+          "venue-limited": 3168
         },
         "by_failure_class": {
-          "acquire-failure": 2774,
+          "acquire-failure": 2780,
           "authority-build-failure": 35,
           "candidate-build-failure": 35,
           "configure-failure": 44,
           "functional-failure": 4,
-          "harness-failure": 62,
+          "harness-failure": 56,
           "link-failure": 132,
-          "load-failure": 5,
-          "runtime-failure": 3
+          "load-failure": 134,
+          "runtime-failure": 5
         },
         "by_residual_class": {
           "functional-divergence": 4,
-          "out-of-scope": 62,
-          "runtime-failure": 8,
-          "unavailable": 2772,
+          "out-of-scope": 56,
+          "runtime-failure": 139,
+          "unavailable": 2778,
           "unbuildable": 116,
           "unlinked": 132
         },
-        "candidate_specific": 2,
+        "candidate_specific": 1,
         "divergences": 35,
-        "minimized": 2,
-        "preserved": 3094,
+        "minimized": 1,
+        "preserved": 3225,
         "sample": [
           {
             "class": "acquire-failure",
@@ -349,7 +349,7 @@
           }
         ],
         "source": "forensics/downstream/failures.json",
-        "total": 3094
+        "total": 3225
       },
       "taxonomy": [
         "acquire-failure",
@@ -449,8 +449,8 @@
     "property_findings": [
       "819/1000 counted families are DROP_IN_NOT_APPLICABLE: the frozen venue admitted a pristine-source recipe and an authority-applicable baseline for only 181 of 1000, so the drop-in rate is measured over 181 families and is not a population-wide rate",
       "the measured set exercised 600/6499 exported symbols, 42/81 public headers and 39/152 API families, so the atlas speaks for a thin slice of the authority's public surface",
-      "3094 counted leftovers are classified and preserved (2 candidate-specific, so 2 minimized reproducer(s)); the separate hostility corpus adds 2 preserved candidate failures excluded from every P1000 rate",
-      "9095 unresolved residual(s) remain classified in the closed vocabulary (unknown is 0), so the residual set is accounted for but not empty"
+      "3225 counted leftovers are classified and preserved (1 candidate-specific, so 1 minimized reproducer(s)); the separate hostility corpus adds 2 preserved candidate failures excluded from every P1000 rate",
+      "9357 unresolved residual(s) remain classified in the closed vocabulary (unknown is 0), so the residual set is accounted for but not empty"
     ],
     "property_status": "NOT_CLAIMED",
     "rates": {
@@ -596,9 +596,9 @@
         },
         "failures": {
           "functional-divergence": 4,
-          "out-of-scope": 62,
-          "runtime-failure": 8,
-          "unavailable": 2772,
+          "out-of-scope": 56,
+          "runtime-failure": 139,
+          "unavailable": 2778,
           "unbuildable": 116,
           "unlinked": 132
         },
@@ -621,10 +621,10 @@
         },
         "runtime-functional-atlas": {
           "functional-divergence": 4,
-          "none": 416,
-          "out-of-scope": 62,
-          "runtime-failure": 8,
-          "unavailable": 1386,
+          "none": 285,
+          "out-of-scope": 56,
+          "runtime-failure": 139,
+          "unavailable": 1392,
           "unlinked": 124
         }
       },
@@ -644,10 +644,10 @@
         "authority-unsupported": 0,
         "candidate-patch-required": 0,
         "functional-divergence": 15,
-        "none": 1444,
-        "out-of-scope": 151,
-        "runtime-failure": 33,
-        "unavailable": 8030,
+        "none": 1313,
+        "out-of-scope": 139,
+        "runtime-failure": 295,
+        "unavailable": 8042,
         "unbuildable": 592,
         "unknown": 0,
         "unlinked": 274
@@ -655,16 +655,16 @@
       "records": [
         {
           "class": "functional-divergence",
-          "detail": "the unrelated CA did not abort the IMAPS fetch",
+          "detail": "the workload did not report dnssec_sign=ok, dnssec_verify=ok, dnssec_tamper=rejected",
           "disposition": "classified",
           "evidence": [
-            "family:family:fdm",
-            "recipe:recipe:fdm:1.9+git20181219",
-            "artifact:fdm",
+            "family:family:perl-net-dns-sec",
+            "recipe:recipe:perl-net-dns-sec:1.20",
+            "artifact:.l7-perl-harness",
             "local_only:loopback"
           ],
           "residual_id": "residual:runtime-functional-atlas:run:functional-divergence",
-          "run_id": "run:runtime:authority:fdm"
+          "run_id": "run:runtime:authority:perl-net-dns-sec"
         },
         {
           "class": "none",
@@ -694,16 +694,16 @@
         },
         {
           "class": "runtime-failure",
-          "detail": "the rebuilt pristine tree holds no program at ewftools/.libs/ewfverify",
+          "detail": "the program did not start and report its version",
           "disposition": "classified",
           "evidence": [
-            "family:family:ewftools",
-            "recipe:recipe:ewftools:20140813",
-            "artifact:ewftools/.libs/ewfverify",
+            "family:family:afflib",
+            "recipe:recipe:afflib:3.7.20",
+            "artifact:tools/.libs/affsign",
             "local_only:loopback"
           ],
           "residual_id": "residual:runtime-functional-atlas:run:runtime-failure",
-          "run_id": "run:runtime:candidate:ewftools"
+          "run_id": "run:runtime:authority:afflib"
         },
         {
           "class": "unavailable",
@@ -741,11 +741,11 @@
           "run_id": "run:build-link:authority:bind9"
         }
       ],
-      "resolved": 1444,
-      "total": 10539,
+      "resolved": 1313,
+      "total": 10670,
       "unclassified": 0,
       "unknown": 0,
-      "unresolved": 9095
+      "unresolved": 9357
     },
     "rule": {
       "clusters": "the marginal-consumer and usage-cluster analysis over the measured set, so the counted families are not read as that many independent stressors (the brief's sections 36 and 37)",
@@ -14775,7 +14775,7 @@
       }
     ]
   },
-  "body_hash": "3a8e7c9d059a50314765e9055c5441b5e86943fe90006bb80951dd5a4d644a21",
+  "body_hash": "42da2107f842d9a65e00fde045a27d78dfc3efdedc501c85b001f1a93c57c616",
   "generator": "forensics/tools/downstream_reconciliation.py",
   "inputs": [
     {
@@ -14791,22 +14791,22 @@
     {
       "name": "build-link-atlas",
       "path": "forensics/downstream/build-link-atlas.json",
-      "sha256": "d2f93a4244ac02712cceac8c65efe67af7e28924e01d18fb2d26ce4b14cdb81c"
+      "sha256": "400aaf6a41919f7d4d0014940ec903fe9d30d4e3965b00efd820614ff1ffbbca"
     },
     {
       "name": "runtime-functional-atlas",
       "path": "forensics/downstream/runtime-functional-atlas.json",
-      "sha256": "608f984a6fef1163f51c6ba338db4ede4ad80e4a2305d07b7601a0f07ef19374"
+      "sha256": "0fd121f89d4d32f4e066f7cbeeeb95131cd9a2f6e77c0188575fd5cd5e478811"
     },
     {
       "name": "failures",
       "path": "forensics/downstream/failures.json",
-      "sha256": "048b09d3ac8a78edeb8e2f15bb432958416df2372e533a5a937a93361f940d43"
+      "sha256": "5a9a629fdd457b0cd42aa3d56b2bf5daeb9e971ade752a26bd9b62a2f488f161"
     },
     {
       "name": "high-value-tier",
       "path": "forensics/downstream/high-value-tier.json",
-      "sha256": "3a7dba0ed1f5b41f9057707e05794527504de1c472c0a9c499c59aa54a6d155d"
+      "sha256": "7b8c061cdb103e68c91cec53114970923a1abba7da87e7459dae3f7ea3ec9acd"
     },
     {
       "name": "hostility-corpus",
@@ -14841,7 +14841,7 @@
     {
       "name": "implemented-surface",
       "path": "forensics/atlas/implemented-surface.json",
-      "sha256": "dcdfd203d40d862a0f22b3ae3e7d4a9a6cdd314a3e6285e45eaa6e593d06320c"
+      "sha256": "ff5b3076b4494a64eeccc5e28224ccef94c41821f7a404e07d215a71830fac17"
     },
     {
       "name": "symbol-ownership",

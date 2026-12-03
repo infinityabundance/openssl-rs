@@ -8149,59 +8149,58 @@
       },
       {
         "control": {
-          "baseline_findings": 28,
+          "baseline_findings": 0,
           "caught_candidate_specific_not_derived": true,
           "caught_fabricated_fix_commit": true,
           "caught_leftover_marked_unclassified": true,
           "caught_leftover_omitted": true,
           "caught_minimized_fixture_missing": true,
           "caught_venue_limited_without_authority_failure": true,
-          "honest": false,
+          "honest": true,
           "injected_candidate_specific_not_derived": "candidate_specific_not_derived",
           "injected_fabricated_fix_commit": "fabricated_fix_commit",
           "injected_leftover_marked_unclassified": "leftover_marked_unclassified",
           "injected_leftover_omitted": "leftover_omitted",
           "injected_minimized_fixture_missing": "minimized_fixture_missing",
           "injected_venue_limited_without_authority_failure": "venue_limited_without_authority_failure",
-          "specificity_holds": false
+          "specificity_holds": true
         },
         "counts": {
-          "candidate_specific": 2,
+          "candidate_specific": 1,
           "divergences": 35,
-          "intentional_out_of_scope": 62,
-          "leftovers": 3094,
-          "minimized": 2,
+          "intentional_out_of_scope": 56,
+          "leftovers": 3225,
+          "minimized": 1,
           "unclassified": 0,
-          "venue_limited": 3030
+          "venue_limited": 3168
         },
         "court": "RT-FAILURE-MINIMIZATION",
         "examples": {
           "by_disposition": {
-            "candidate-specific": 2,
-            "out-of-scope": 62,
-            "venue-limited": 3030
+            "candidate-specific": 1,
+            "out-of-scope": 56,
+            "venue-limited": 3168
           },
           "by_failure_class": {
-            "acquire-failure": 2774,
+            "acquire-failure": 2780,
             "authority-build-failure": 35,
             "candidate-build-failure": 35,
             "configure-failure": 44,
             "functional-failure": 4,
-            "harness-failure": 62,
+            "harness-failure": 56,
             "link-failure": 132,
-            "load-failure": 5,
-            "runtime-failure": 3
+            "load-failure": 134,
+            "runtime-failure": 5
           },
           "by_residual_class": {
             "functional-divergence": 4,
-            "out-of-scope": 62,
-            "runtime-failure": 8,
-            "unavailable": 2772,
+            "out-of-scope": 56,
+            "runtime-failure": 139,
+            "unavailable": 2778,
             "unbuildable": 116,
             "unlinked": 132
           },
           "candidate_specific_families": [
-            "family:ewftools",
             "family:xilinx-bootgen"
           ],
           "divergences": [
@@ -8452,10 +8451,10 @@
             }
           ],
           "first_candidate_specific": {
-            "consumer": "ewftools",
-            "failure_class": "load-failure",
-            "failure_id": "failure:runtime-functional-atlas:candidate:ewftools",
-            "first_divergent_observation": "candidate reached L4-linked where the authority reached L7-functional: the candidate fell below the authority-applicable baseline (the rebuilt pristine tree holds no program at ewftools/.libs/ewfverify)",
+            "consumer": "xilinx-bootgen",
+            "failure_class": "runtime-failure",
+            "failure_id": "failure:runtime-functional-atlas:candidate:xilinx-bootgen",
+            "first_divergent_observation": "candidate reached L5-loaded where the authority reached L7-functional: the candidate fell below the authority-applicable baseline (the consumer did not sign the fixture)",
             "residual_class": "runtime-failure"
           },
           "genealogy_head": [
@@ -8544,65 +8543,36 @@
             ]
           }
         },
-        "findings": [
-          "132 atlas leftover(s) have no classified failure record (e.g. [('runtime-functional-atlas', 'run:runtime:authority:afflib'), ('runtime-functional-atlas', 'run:runtime:authority:afftools'), ('runtime-functional-atlas', 'run:runtime:authority:apache2-bin')]): every discovered failure is preserved",
-          "1 failure record(s) name a row that is not an atlas leftover (e.g. [('runtime-functional-atlas', 'run:runtime:candidate:ewftools')]): a record is not fabricated",
-          "failure:runtime-functional-atlas:authority:encfs: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure'",
-          "failure:runtime-functional-atlas:authority:encfs: failure_class 'harness-failure' disagrees with the derived 'load-failure'",
-          "failure:runtime-functional-atlas:authority:encfs: classified 'out-of-scope', but the authority did not reach a level the candidate fell below (derived 'venue-limited')",
-          "failure:runtime-functional-atlas:authority:fastd: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure'",
-          "failure:runtime-functional-atlas:authority:fastd: failure_class 'harness-failure' disagrees with the derived 'load-failure'",
-          "failure:runtime-functional-atlas:authority:fastd: classified 'out-of-scope', but the authority did not reach a level the candidate fell below (derived 'venue-limited')",
-          "failure:runtime-functional-atlas:authority:fdm: residual_class 'functional-divergence' disagrees with the row's 'runtime-failure'",
-          "failure:runtime-functional-atlas:authority:fdm: failure_class 'functional-failure' disagrees with the derived 'load-failure'",
-          "failure:runtime-functional-atlas:authority:lastpass-cli: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure'",
-          "failure:runtime-functional-atlas:authority:lastpass-cli: failure_class 'harness-failure' disagrees with the derived 'load-failure'",
-          "failure:runtime-functional-atlas:authority:lastpass-cli: classified 'out-of-scope', but the authority did not reach a level the candidate fell below (derived 'venue-limited')",
-          "failure:runtime-functional-atlas:candidate:encfs: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure'",
-          "failure:runtime-functional-atlas:candidate:encfs: failure_class 'harness-failure' disagrees with the derived 'load-failure'",
-          "failure:runtime-functional-atlas:candidate:encfs: classified 'out-of-scope', but the authority did not reach a level the candidate fell below (derived 'venue-limited')",
-          "failure:runtime-functional-atlas:candidate:ewftools: the row it names is not a leftover",
-          "failure:runtime-functional-atlas:candidate:ewftools: residual_class 'runtime-failure' disagrees with the row's 'none'",
-          "failure:runtime-functional-atlas:candidate:ewftools: failure_class 'load-failure' disagrees with the derived 'harness-failure'",
-          "failure:runtime-functional-atlas:candidate:ewftools: classified 'candidate-specific', but the authority did not reach a level the candidate fell below (derived 'venue-limited')",
-          "failure:runtime-functional-atlas:candidate:fastd: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure'",
-          "failure:runtime-functional-atlas:candidate:fastd: failure_class 'harness-failure' disagrees with the derived 'load-failure'",
-          "failure:runtime-functional-atlas:candidate:fastd: classified 'out-of-scope', but the authority did not reach a level the candidate fell below (derived 'venue-limited')",
-          "failure:runtime-functional-atlas:candidate:fdm: residual_class 'functional-divergence' disagrees with the row's 'runtime-failure'",
-          "failure:runtime-functional-atlas:candidate:fdm: failure_class 'functional-failure' disagrees with the derived 'load-failure'",
-          "failure:runtime-functional-atlas:candidate:lastpass-cli: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure'",
-          "failure:runtime-functional-atlas:candidate:lastpass-cli: failure_class 'harness-failure' disagrees with the derived 'load-failure'",
-          "failure:runtime-functional-atlas:candidate:lastpass-cli: classified 'out-of-scope', but the authority did not reach a level the candidate fell below (derived 'venue-limited')"
-        ],
+        "findings": [],
         "frf_declarable": false,
         "frf_exclusion": "the failure-minimization court reads committed artefacts and fixtures and brings no artifacts/phase24/probes/ pair, so it takes no transcript to diff and carries no FRF declaration",
         "method": "stages no probe: it reads forensics/downstream/failures.json and its minimized fixtures under forensics/downstream/failures/, the 24.6 build/link atlas, the 24.7 runtime/functional atlas, forensics/downstream/family-freeze.json and forensics/downstream/families.json, and re-runs the 24.8 validation and sensitivity control over the committed plane without rebuilding, launching or minimizing anything. It establishes that every non-resolved leftover the two atlases record has exactly one classified record and that none is fabricated; that a candidate-specific record derives from the authority-applicable baseline (the candidate fell below a level the authority reached) and a venue-limited record has an authority failure at the same or a lower level in the same admitted venue, so a venue limitation is never counted as a candidate defect (the brief's section 44); that every candidate-specific record carries a minimized fixture on disk that hashes to its record and a runnable command; that unclassified is 0; that the genealogy references only real failures and asserts no fix commit; and that the counts are derived rather than typed. The six seeded mutations -- a candidate failure mislabeled candidate-specific without an authority failure to justify it, a venue-limited failure with no authority failure behind it, a settled leftover marked unclassified, a settled leftover omitted, a minimized claim whose fixture is missing on disk, and a fabricated fix commit -- are each detected with specificity holding. A passing court is an instrument: a discovered-and-minimized failure is a preserved record, not a fix, and a minimized reproducer is not the consumer (docs/PHASE-24-DOWNSTREAM-1000-SUBPHASES.md sections 2, 3.5 and 4.9 and the brief's sections 30, 31, 32, 44, 46 and 72).",
         "probe": "",
         "problems": [],
-        "verdict": "fail"
+        "verdict": "pass"
       },
       {
         "candidate_identity": {
           "install_prefix": "artifacts/phase2/install",
-          "libcrypto_so_3_sha256": "1c03ec0a8925f43dc891aa8e4121c57420dc4d4c4c65ce399d9a9cece0766ed3",
-          "libssl_so_3_sha256": "d2165444b16ea37649e415c314cfb304ac9da75a5623383adf69cc0746d040b9"
+          "libcrypto_so_3_sha256": "836b367539246e4b30e62d97859a2db4b72c5805718a62d5d57818075aa7b6c7",
+          "libssl_so_3_sha256": "11ec312106d0dc9ea221fae4224acf18ed01463fb2b20a1eddb54f56f817be36"
         },
         "control": {
-          "baseline_findings": 12,
+          "baseline_findings": 0,
           "caught_candidate_level_above_authority_baseline": true,
           "caught_family_added_by_candidate_result": true,
           "caught_loaded_row_without_proof": true,
           "caught_non_selected_family_without_reason": true,
           "caught_runtime_row_without_transcript": true,
           "caught_tier_member_dropped": true,
-          "honest": false,
+          "honest": true,
           "injected_candidate_level_above_authority_baseline": "candidate_level_above_authority_baseline",
           "injected_family_added_by_candidate_result": "family_added_by_candidate_result",
           "injected_loaded_row_without_proof": "loaded_row_without_proof",
           "injected_non_selected_family_without_reason": "non_selected_family_without_reason",
           "injected_runtime_row_without_transcript": "runtime_row_without_transcript",
           "injected_tier_member_dropped": "tier_member_dropped",
-          "specificity_holds": false
+          "specificity_holds": true
         },
         "counts": {
           "accounting_not_selected": 993,
@@ -8933,26 +8903,13 @@
           ],
           "tier_not_measured": []
         },
-        "findings": [
-          "curl/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:curl')",
-          "curl/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:curl')",
-          "haproxy/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:haproxy')",
-          "haproxy/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:haproxy')",
-          "monit/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:monit')",
-          "monit/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:monit')",
-          "openssh/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:openssh')",
-          "openssh/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:openssh')",
-          "pure-ftpd/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:pure-ftpd')",
-          "pure-ftpd/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:pure-ftpd')",
-          "redis/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:redis')",
-          "redis/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:redis')"
-        ],
+        "findings": [],
         "frf_declarable": false,
         "frf_exclusion": "the high-value-tier court reads committed artefacts and brings no artifacts/phase24/probes/ pair, so it takes no transcript to diff and carries no FRF declaration",
         "method": "stages no probe: it reads forensics/downstream/high-value-tier.json, forensics/downstream/usage-fingerprints.json, the 24.7 runtime/functional atlas, forensics/downstream/family-freeze.json and forensics/downstream/families.json and re-runs the 24.9 validation and sensitivity control over the committed artefact without rebuilding and without launching anything. It establishes that the tier reproduces from the frozen depth rule (the committed 24.3 usage fingerprints, ordered by distinct imported OpenSSL symbols, then API-family breadth, then distinct headers, then direct-before-transitive, then canonical name/family_id) and reads no candidate row; that every tier member is a real committed direct-consumer family with both-subject runs; that a carried row cites a committed 24.7 row agreeing on its level and transcript hash; that an L5+ row is backed by a real load proof resolving the subject prefix and never the authority's; that an L6/L7 row carries a non-empty normalised transcript hash and a normalisation that erases no evidence; that a candidate row never claims a level above the authority-applicable baseline; that every non-selected P1000 family carries a reason and the accounting covers the whole P1000; that candidate_specific_patch_count is 0; and that the counts are derived rather than typed. The six seeded mutations -- a tier member dropped, a family added to the tier by a candidate result rather than the depth rule, a candidate L7 above the authority baseline marked pass, an L5 row with no load proof, an empty transcript at L6, and a not-selected P1000 family with no reason -- are each detected with specificity holding. A passing tier is a measurement, not a security proof: it says the deepest families the committed evidence selects loaded the subject's libssl/libcrypto and completed one deterministic local workload, not that any consumer outside it is safe (docs/PHASE-24-DOWNSTREAM-1000-SUBPHASES.md sections 2, 3.1, 3.2 and 3.6 and the brief's sections 19, 30, 31, 43, 44 and 46).",
         "probe": "",
         "problems": [],
-        "verdict": "fail"
+        "verdict": "pass"
       },
       {
         "candidate_identity": {
@@ -9964,7 +9921,7 @@
           ]
         },
         "findings": [
-          "the frozen candidate identity does not reproduce from the committed install: recorded identity_hash '72e9b2329d1d711f625990669a6511dc223458302b49a4945787c4952a22fda5' vs derived '4aa7576a5851a552cab1d13f3ec349231558c9765844029149530428929eb07d'"
+          "the frozen candidate identity does not reproduce from the committed install: recorded identity_hash '72e9b2329d1d711f625990669a6511dc223458302b49a4945787c4952a22fda5' vs derived 'e7ca50c4686d2ccb2408ebf84f76bbf0be9522d6de403cd538b4cf4d5fd8b3c1'"
         ],
         "frf_declarable": false,
         "frf_exclusion": "the candidate-freeze court reads committed artefacts and brings no artifacts/phase24/probes/ pair, so it takes no transcript to diff and carries no FRF declaration",
@@ -11976,21 +11933,21 @@
       },
       {
         "control": {
-          "baseline_findings": 7,
+          "baseline_findings": 0,
           "caught_counted_family_without_a_verdict": true,
           "caught_failure_dropped_from_summary": true,
           "caught_failure_not_preserved": true,
           "caught_hostility_mixed_into_p1000_rate": true,
           "caught_residual_left_unknown": true,
           "caught_typed_rate_disagrees_with_verdicts": true,
-          "honest": false,
+          "honest": true,
           "injected_counted_family_without_a_verdict": "counted_family_without_a_verdict",
           "injected_failure_dropped_from_summary": "failure_dropped_from_summary",
           "injected_failure_not_preserved": "failure_not_preserved",
           "injected_hostility_mixed_into_p1000_rate": "hostility_mixed_into_p1000_rate",
           "injected_residual_left_unknown": "residual_left_unknown",
           "injected_typed_rate_disagrees_with_verdicts": "typed_rate_disagrees_with_verdicts",
-          "specificity_holds": false
+          "specificity_holds": true
         },
         "counts": {
           "candidate_specific_patch_count": 0,
@@ -11999,17 +11956,17 @@
           "coverage_symbols": 600,
           "distinct_stressors": 3,
           "failures_hostility": 2,
-          "failures_p1000": 3094,
-          "failures_preserved": 3096,
+          "failures_p1000": 3225,
+          "failures_preserved": 3227,
           "families": 1000,
           "marginal_consumers": 6,
           "measurable_families": 181,
           "not_applicable_families": 819,
           "phase22_reachable_entities": 35432,
-          "residuals_total": 10539,
+          "residuals_total": 10670,
           "residuals_unclassified": 0,
           "residuals_unknown": 0,
-          "residuals_unresolved": 9095,
+          "residuals_unresolved": 9357,
           "status": {
             "FAIL": 1,
             "NOT_APPLICABLE": 819,
@@ -12162,34 +12119,34 @@
             ],
             "p1000": {
               "by_disposition": {
-                "candidate-specific": 2,
-                "out-of-scope": 62,
-                "venue-limited": 3030
+                "candidate-specific": 1,
+                "out-of-scope": 56,
+                "venue-limited": 3168
               },
               "by_failure_class": {
-                "acquire-failure": 2774,
+                "acquire-failure": 2780,
                 "authority-build-failure": 35,
                 "candidate-build-failure": 35,
                 "configure-failure": 44,
                 "functional-failure": 4,
-                "harness-failure": 62,
+                "harness-failure": 56,
                 "link-failure": 132,
-                "load-failure": 5,
-                "runtime-failure": 3
+                "load-failure": 134,
+                "runtime-failure": 5
               },
               "by_residual_class": {
                 "functional-divergence": 4,
-                "out-of-scope": 62,
-                "runtime-failure": 8,
-                "unavailable": 2772,
+                "out-of-scope": 56,
+                "runtime-failure": 139,
+                "unavailable": 2778,
                 "unbuildable": 116,
                 "unlinked": 132
               },
-              "candidate_specific": 2,
+              "candidate_specific": 1,
               "divergences": 35,
-              "minimized": 2,
-              "preserved": 3094,
-              "total": 3094
+              "minimized": 1,
+              "preserved": 3225,
+              "total": 3225
             }
           },
           "ladder": {
@@ -13575,26 +13532,26 @@
           "property_findings": [
             "819/1000 counted families are DROP_IN_NOT_APPLICABLE: the frozen venue admitted a pristine-source recipe and an authority-applicable baseline for only 181 of 1000, so the drop-in rate is measured over 181 families and is not a population-wide rate",
             "the measured set exercised 600/6499 exported symbols, 42/81 public headers and 39/152 API families, so the atlas speaks for a thin slice of the authority's public surface",
-            "3094 counted leftovers are classified and preserved (2 candidate-specific, so 2 minimized reproducer(s)); the separate hostility corpus adds 2 preserved candidate failures excluded from every P1000 rate",
-            "9095 unresolved residual(s) remain classified in the closed vocabulary (unknown is 0), so the residual set is accounted for but not empty"
+            "3225 counted leftovers are classified and preserved (1 candidate-specific, so 1 minimized reproducer(s)); the separate hostility corpus adds 2 preserved candidate failures excluded from every P1000 rate",
+            "9357 unresolved residual(s) remain classified in the closed vocabulary (unknown is 0), so the residual set is accounted for but not empty"
           ],
           "residuals": {
             "histogram": {
               "authority-unsupported": 0,
               "candidate-patch-required": 0,
               "functional-divergence": 15,
-              "none": 1444,
-              "out-of-scope": 151,
-              "runtime-failure": 33,
-              "unavailable": 8030,
+              "none": 1313,
+              "out-of-scope": 139,
+              "runtime-failure": 295,
+              "unavailable": 8042,
               "unbuildable": 592,
               "unknown": 0,
               "unlinked": 274
             },
-            "total": 10539,
+            "total": 10670,
             "unclassified": 0,
             "unknown": 0,
-            "unresolved": 9095
+            "unresolved": 9357
           },
           "rule": {
             "clusters": "the marginal-consumer and usage-cluster analysis over the measured set, so the counted families are not read as that many independent stressors (the brief's sections 36 and 37)",
@@ -13648,20 +13605,12 @@
         "findings": [
           "819/1000 counted families are DROP_IN_NOT_APPLICABLE: the frozen venue admitted a pristine-source recipe and an authority-applicable baseline for only 181 of 1000, so the drop-in rate is measured over 181 families and is not a population-wide rate",
           "the measured set exercised 600/6499 exported symbols, 42/81 public headers and 39/152 API families, so the atlas speaks for a thin slice of the authority's public surface",
-          "3094 counted leftovers are classified and preserved (2 candidate-specific, so 2 minimized reproducer(s)); the separate hostility corpus adds 2 preserved candidate failures excluded from every P1000 rate",
-          "9095 unresolved residual(s) remain classified in the closed vocabulary (unknown is 0), so the residual set is accounted for but not empty"
+          "3225 counted leftovers are classified and preserved (1 candidate-specific, so 1 minimized reproducer(s)); the separate hostility corpus adds 2 preserved candidate failures excluded from every P1000 rate",
+          "9357 unresolved residual(s) remain classified in the closed vocabulary (unknown is 0), so the residual set is accounted for but not empty"
         ],
         "frf_declarable": false,
         "frf_exclusion": "the atlas-reconciliation court reads committed artefacts and brings no artifacts/phase24/probes/ pair, so it takes no transcript to diff and carries no FRF declaration",
-        "instrument_findings": [
-          "residuals.histogram[none] 1444 disagrees with the re-derived 1313",
-          "residuals.histogram[unavailable] 8030 disagrees with the re-derived 8036",
-          "residuals.histogram[runtime-failure] 33 disagrees with the re-derived 164",
-          "residuals.histogram[out-of-scope] 151 disagrees with the re-derived 145",
-          "residuals disagrees with the re-derived residuals at by_plane.runtime-functional-atlas.none",
-          "counts disagrees with the re-derived counts at residuals_unresolved",
-          "property_findings disagree with the derived property findings"
-        ],
+        "instrument_findings": [],
         "ladder": {
           "families": 1000,
           "levels": {
@@ -13818,7 +13767,7 @@
           },
           "weighted_is_the_headline": false
         },
-        "verdict": "fail"
+        "verdict": "pass"
       },
       {
         "chain": {
@@ -14586,13 +14535,13 @@
       },
       {
         "bound_roots": {
-          "atlas": "3a8e7c9d059a50314765e9055c5441b5e86943fe90006bb80951dd5a4d644a21",
+          "atlas": "42da2107f842d9a65e00fde045a27d78dfc3efdedc501c85b001f1a93c57c616",
           "candidate_identity": "72e9b2329d1d711f625990669a6511dc223458302b49a4945787c4952a22fda5",
           "consumer_receipts": "d6e2ab3187a40b427fcb33d6c543baf2ba287be84d50081eb08703326d02b32a",
           "coverage": "c18b7a4f90919ac4c69ff0bacf8f97e03c1f77cd3f8f050878c4c590f785d68c",
           "frf_checkpoint": "checkpoint.4b913a19e54b61b2f21bf0ed78a152424a79e6dbd291684b2b5f4dc0d713d35d",
           "p1000_selection": "f2a0454fe4dca98556da2e958b6e70cebaf76becbebba69b2abd752e63deba4e",
-          "residuals": "734132461c658d87707a91986e847680973502f36aa70992e007285de17d224a"
+          "residuals": "8dd56f73fc09f987e648d28149c4a6a3c3251b5ac225fe929c8b877b8eb93dc3"
         },
         "chain": {
           "declared_courts": [],
@@ -14872,8 +14821,8 @@
       }
     },
     "summary": {
-      "fail": 5,
-      "pass": 14,
+      "fail": 2,
+      "pass": 17,
       "total": 19
     }
   },
@@ -15032,32 +14981,12 @@
     {
       "name": "failures",
       "path": "forensics/downstream/failures.json",
-      "sha256": "048b09d3ac8a78edeb8e2f15bb432958416df2372e533a5a937a93361f940d43"
+      "sha256": "5a9a629fdd457b0cd42aa3d56b2bf5daeb9e971ade752a26bd9b62a2f488f161"
     },
     {
       "name": "downstream-failures",
       "path": "forensics/tools/downstream_failures.py",
       "sha256": "3d636875e64719b56fe900d0cbc438267e27843ad72eb92ebc9f1a50e11b042c"
-    },
-    {
-      "name": "fixture/failure_runtime-functional-atlas_candidate_ewftools/README.md",
-      "path": "forensics/downstream/failures/failure_runtime-functional-atlas_candidate_ewftools/README.md",
-      "sha256": "c5624926a0fda25b46e81ff8455683569c79c48f6eb0e7c82655203753cdaa96"
-    },
-    {
-      "name": "fixture/failure_runtime-functional-atlas_candidate_ewftools/build.sh",
-      "path": "forensics/downstream/failures/failure_runtime-functional-atlas_candidate_ewftools/build.sh",
-      "sha256": "d230375e4b9775084c0617970faabb7377cae6a24437b1b96cab8e0a38cf01b0"
-    },
-    {
-      "name": "fixture/failure_runtime-functional-atlas_candidate_ewftools/repro.c",
-      "path": "forensics/downstream/failures/failure_runtime-functional-atlas_candidate_ewftools/repro.c",
-      "sha256": "46357d08b76f3482a6e1cbc8b35c587e27dbcfc3ab7969d562f0f2a2006f0463"
-    },
-    {
-      "name": "fixture/failure_runtime-functional-atlas_candidate_ewftools/run.sh",
-      "path": "forensics/downstream/failures/failure_runtime-functional-atlas_candidate_ewftools/run.sh",
-      "sha256": "7bfd643db22e4957051986e3f77e723cf61b9f675a86fd06ebf4f81314e13ef3"
     },
     {
       "name": "fixture/failure_runtime-functional-atlas_candidate_xilinx-bootgen/README.md",
@@ -15082,7 +15011,7 @@
     {
       "name": "high-value-tier",
       "path": "forensics/downstream/high-value-tier.json",
-      "sha256": "3a7dba0ed1f5b41f9057707e05794527504de1c472c0a9c499c59aa54a6d155d"
+      "sha256": "7b8c061cdb103e68c91cec53114970923a1abba7da87e7459dae3f7ea3ec9acd"
     },
     {
       "name": "downstream-high-value",
@@ -15102,7 +15031,7 @@
     {
       "name": "phase22-implemented-surface",
       "path": "forensics/atlas/implemented-surface.json",
-      "sha256": "29211fa18bbf245c11f71736b4ea24918a3095a93a32d76fca2a861d44e094b0"
+      "sha256": "ff5b3076b4494a64eeccc5e28224ccef94c41821f7a404e07d215a71830fac17"
     },
     {
       "name": "hostility-probe/cms.c",
@@ -15197,7 +15126,7 @@
     {
       "name": "reconciliation",
       "path": "forensics/downstream/reconciliation.json",
-      "sha256": "99656087e29f86aa1ea0bd100190c9440848c1864f7c4dd0513f810a9eec9a89"
+      "sha256": "a91ad2cce9418cdc04a9c2c97a0032256a35dc5fabb1e4c8ee221366cdaca313"
     },
     {
       "name": "downstream-reconciliation",
@@ -15222,7 +15151,7 @@
     {
       "name": "phase-24-seal",
       "path": "docs/PHASE-24-DOWNSTREAM-1000-SEAL.md",
-      "sha256": "3d5173e6cfc0ab531d8ee8dfb66c629ab221af9b108aa776b5df781881c757c5"
+      "sha256": "c2241f39b38e95d372ca63ee56e67ded0daad4785bbf92ed2f09c94f11eb1952"
     },
     {
       "name": "seal-census",

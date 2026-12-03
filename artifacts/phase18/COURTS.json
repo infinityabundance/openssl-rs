@@ -1895,18 +1895,18 @@
             "sha256": "7a30623106c35b70f11b0580237ef73edb736677c87dce4702308a23aa8ac0eb"
           },
           "measured": {
-            "boundary_shipped_unsafe_sites": 5699,
-            "boundary_unsafe_sites": 6707,
-            "core_extern_c_fns": 9960,
-            "core_shipped_unsafe_sites": 52449,
-            "core_test_only_unsafe_sites": 4226,
-            "core_unsafe_sites": 56675,
-            "extern_c_fns": 11147,
+            "boundary_shipped_unsafe_sites": 5705,
+            "boundary_unsafe_sites": 6713,
+            "core_extern_c_fns": 9961,
+            "core_shipped_unsafe_sites": 52382,
+            "core_test_only_unsafe_sites": 4245,
+            "core_unsafe_sites": 56627,
+            "extern_c_fns": 11148,
             "shipped_extern_c_fns": 10736,
-            "shipped_unsafe_sites": 58148,
-            "test_only_extern_c_fns": 411,
-            "test_only_unsafe_sites": 5234,
-            "unsafe_sites": 63382
+            "shipped_unsafe_sites": 58087,
+            "test_only_extern_c_fns": 412,
+            "test_only_unsafe_sites": 5253,
+            "unsafe_sites": 63340
           }
         },
         "verdict": "pass"

@@ -4,7 +4,7 @@
   "pre_existence_baseline": {
     "commit": "e9c1317cb7513c3a772c303f78da878e208dd566",
     "date": "2026-12-01",
-    "why": "e9c1317cb is the last promotion (main fast-forwarded to 843c91c09) and therefore the base of the current change set. Each entry cites the committed court record at that commit that contains the identical failure signature. Resolved since that commit (entry removed, record regenerated): phase 6 RT-LIBCTX, phase 14 RT-SSL-OBJECT, phase 21 RT-AFFECTED-COURT-SELECTION and MAINTENANCE-BOUNDARY-REGISTER. phase 20 RT-CUSTODIAN-MATURITY's committed record was stale at f9c722d39 -- it still showed the stratum-6 RT-LIBCTX failure -- and the regenerated derivation passes (L8, the L9 gap as a finding, honest control), so it blocks nothing. Entries removed as stale after this batch's required regeneration, now blocking on a changed signature: phase 20 RT-CUSTODIAN-RESIDUALS and CUSTODIAN-BOUNDARY-REGISTER (the Phase-18 residual census moved 18 -> 21 recorded divergences when df7c6387e wired CRYPTO_set_mem_functions across both DSOs, and the CT bn-modexp finding became independent after 1f1655ef1), so no entry's signature describes the current record. Campaign-attributed, not quarantined: phase 18 HOSTILE-BOUNDARY-REGISTER."
+    "why": "e9c1317cb is the last promotion (main fast-forwarded to 843c91c09) and therefore the base of the current change set. Each entry cites the committed court record at that commit that contains the identical failure signature. Resolved since that commit (entry removed, record regenerated): phase 6 RT-LIBCTX, phase 14 RT-SSL-OBJECT, phase 21 RT-AFFECTED-COURT-SELECTION and MAINTENANCE-BOUNDARY-REGISTER. phase 20 RT-CUSTODIAN-MATURITY's committed record was stale at f9c722d39 -- it still showed the stratum-6 RT-LIBCTX failure -- and the regenerated derivation passes (L8, the L9 gap as a finding, honest control), so it blocks nothing. Entries removed as stale after this batch's required regeneration, now blocking on a changed signature: phase 20 RT-CUSTODIAN-RESIDUALS and CUSTODIAN-BOUNDARY-REGISTER (the Phase-18 residual census moved 18 -> 21 recorded divergences when df7c6387e wired CRYPTO_set_mem_functions across both DSOs, and the CT bn-modexp finding became independent after 1f1655ef1), so no entry's signature describes the current record. Campaign-attributed, not quarantined: phase 18 HOSTILE-BOUNDARY-REGISTER. 2026-12-02 (integrate/pq-repairs cdbb6f820): the three phase-24 entries RT-FAILURE-MINIMIZATION, RT-HIGH-VALUE-TIER and RT-ATLAS-RECONCILIATION were removed after their documented exit conditions were met -- `downstream_failures.py --measure`, `downstream_high_value.py --measure` and `downstream_reconciliation.py --measure` were re-run at the current head and each court now passes. RT-CANDIDATE-FREEZE is retained: the recorded identity 72e9b232... does not reproduce from the current committed install (derived e7ca50c4...), the freeze re-measurement succeeded but its P1000 companion run was OOM-killed at the 4 GiB court, so the rebind is not yet complete and the entry's signature has changed, which still blocks."
   },
   "entries": [
     {
@@ -44,42 +44,6 @@
       "review_date": "2026-12-15"
     },
     {
-      "id": "q-courts-phase24-rt-failure-minimization",
-      "gate_item": "run_courts/phase24/RT-FAILURE-MINIMIZATION",
-      "owner": "downstream-1000 stratum custodian",
-      "pre_existence": {
-        "commit": "e9c1317cb7513c3a772c303f78da878e208dd566",
-        "date": "2026-12-01",
-        "artifact": "artifacts/phase24/COURTS.json",
-        "court": "RT-FAILURE-MINIMIZATION",
-        "verdict": "fail",
-        "signature_sha256": "b8fee6bad96f5ace485b71fd1956c4fbe6a995b653a9ce4d4cf0ecced17c4e93"
-      },
-      "signature": "findings: 132 atlas leftover(s) have no classified failure record (e.g. [('runtime-functional-atlas', 'run:runtime:authority:afflib'), ('runtime-functional-atlas', 'run:runtime:authority:afftools'), ('runtime-functional-atlas', 'run:runtime:authority:apache2-bin')]): every discovered failure is preserved | 1 failure record(s) name a row that is not an atlas leftover (e.g. [('runtime-functional-atlas', 'run:runtime:candidate:ewftools')]): a record is not fabricated | failure:runtime-functional-atlas:authority:encfs: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure' | failure:runtime-functional-atlas:authority:encfs: failure_class 'harness-failure' disagrees with the derived 'load-failure' | failure:runtime-functional-atlas:authority:encfs: classified 'out-of-scope', but the authority did not reach a level the candidate fell below (derived 'venue-limited') | failure:runtime-functional-atlas:authority:fastd: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure' | failure:runtime-functional-atlas:authority:fastd: failure_class 'harness-failure' disagrees with the derived 'load-failure' | failure:runtime-functional-atlas:authority:fastd: classified 'out-of-scope', but the authority did not reach a level the candidate fell below (derived 'venue-limited') | failure:runtime-functional-atlas:authority:fdm: residual_class 'functional-divergence' disagrees with the row's 'runtime-failure' | failure:runtime-functional-atlas:authority:fdm: failure_class 'functional-failure' disagrees with the derived 'load-failure' | failure:runtime-functional-atlas:authority:lastpass-cli: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure' | failure:runtime-functional-atlas:authority:lastpass-cli: failure_class 'harness-failure' disagrees with the derived 'load-failure' | failure:runtime-functional-atlas:authority:lastpass-cli: classified 'out-of-scope', but the authority did not reach a level the candidate fell below (derived 'venue-limited') | failure:runtime-functional-atlas:candidate:encfs: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure' | failure:runtime-functional-atlas:candidate:encfs: failure_class 'harness-failure' disagrees with the derived 'load-failure' | failure:runtime-functional-atlas:candidate:encfs: classified 'out-of-scope', but the authority did not reach a level the candidate fell below (derived 'venue-limited') | failure:runtime-functional-atlas:candidate:ewftools: the row it names is not a leftover | failure:runtime-functional-atlas:candidate:ewftools: residual_class 'runtime-failure' disagrees with the row's 'none' | failure:runtime-functional-atlas:candidate:ewftools: failure_class 'load-failure' disagrees with the derived 'harness-failure' | failure:runtime-functional-atlas:candidate:ewftools: classified 'candidate-specific', but the authority did not reach a level the candidate fell below (derived 'venue-limited') | failure:runtime-functional-atlas:candidate:fastd: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure' | failure:runtime-functional-atlas:candidate:fastd: failure_class 'harness-failure' disagrees with the derived 'load-failure' | failure:runtime-functional-atlas:candidate:fastd: classified 'out-of-scope', but the authority did not reach a level the candidate fell below (derived 'venue-limited') | failure:runtime-functional-atlas:candidate:fdm: residual_class 'functional-divergence' disagrees with the row's 'runtime-failure' | failure:runtime-functional-atlas:candidate:fdm: failure_class 'functional-failure' disagrees with the derived 'load-failure' | failure:runtime-functional-atlas:candidate:lastpass-cli: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure' | failure:runtime-functional-atlas:candidate:lastpass-cli: failure_class 'harness-failure' disagrees with the derived 'load-failure' | failure:runtime-functional-atlas:candidate:lastpass-cli: classified 'out-of-scope', but the authority did not reach a level the candidate fell below (derived 'venue-limited')",
-      "signature_sha256": "b8fee6bad96f5ace485b71fd1956c4fbe6a995b653a9ce4d4cf0ecced17c4e93",
-      "summary": "findings: 132 atlas leftover(s) have no classified failure record (e.g. [('runtime-functional-atlas', 'run:runtime:authority:afflib'), ('runtime-functional-atlas', 'run:runtime:authority:afftools'), ('runtime-functional-atlas', 'run:runtime:authority:apache2-bin')]): every discovered failure is preserved | 1 failure record(s) name a row that is not an atlas leftover (e.g. [('runtime-functional-atlas', 'run:runtime:candidate:ewftools')]): a record is not fabricated | failure:runtime-functional-atlas:authority:encfs: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure' | fail [truncated]",
-      "exit_condition": "the 132 unclassified atlas leftovers and the encfs classification disagreements are classified and preserved consistently; the court passes and artifacts/phase24/COURTS.json is regenerated.",
-      "review_date": "2026-12-15"
-    },
-    {
-      "id": "q-courts-phase24-rt-high-value-tier",
-      "gate_item": "run_courts/phase24/RT-HIGH-VALUE-TIER",
-      "owner": "downstream-1000 stratum custodian",
-      "pre_existence": {
-        "commit": "e9c1317cb7513c3a772c303f78da878e208dd566",
-        "date": "2026-12-01",
-        "artifact": "artifacts/phase24/COURTS.json",
-        "court": "RT-HIGH-VALUE-TIER",
-        "verdict": "fail",
-        "signature_sha256": "dddfc1ac038b071cd82cfbb0a1a69af4fb7e07858d3e505bc092637dc6d5fe80"
-      },
-      "signature": "findings: curl/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:curl') | curl/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:curl') | haproxy/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:haproxy') | haproxy/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:haproxy') | monit/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:monit') | monit/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:monit') | openssh/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:openssh') | openssh/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:openssh') | pure-ftpd/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:pure-ftpd') | pure-ftpd/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:pure-ftpd') | redis/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:redis') | redis/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:redis')",
-      "signature_sha256": "dddfc1ac038b071cd82cfbb0a1a69af4fb7e07858d3e505bc092637dc6d5fe80",
-      "summary": "findings: curl/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:curl') | curl/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:curl') | haproxy/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:haproxy') | haproxy/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:haproxy') | monit/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:monit') | monit/candidate: [truncated]",
-      "exit_condition": "the carried tier rows agree with the committed 24.7 rows they cite (today eight families disagree on both arms); the court passes and the record is regenerated.",
-      "review_date": "2026-12-15"
-    },
-    {
       "id": "q-courts-phase24-rt-candidate-freeze",
       "gate_item": "run_courts/phase24/RT-CANDIDATE-FREEZE",
       "owner": "downstream-1000 stratum custodian",
@@ -95,24 +59,6 @@
       "signature_sha256": "b9e57edc8f221b1519f69d637a092e7d53ca5bbdb651cf784363aedb852a6f7e",
       "summary": "findings: the frozen candidate identity does not reproduce from the committed install: recorded identity_hash '72e9b2329d1d711f625990669a6511dc223458302b49a4945787c4952a22fda5' vs derived '4aa7576a5851a552cab1d13f3ec349231558c9765844029149530428929eb07d' ; counts={\"measurable_families\":1}",
       "exit_condition": "the frozen candidate identity reproduces from the committed install (recorded 72e9b232..., derived 4aa7576a...); re-run the freeze to rebind and remove this entry.",
-      "review_date": "2026-12-15"
-    },
-    {
-      "id": "q-courts-phase24-rt-atlas-reconciliation",
-      "gate_item": "run_courts/phase24/RT-ATLAS-RECONCILIATION",
-      "owner": "downstream-1000 stratum custodian",
-      "pre_existence": {
-        "commit": "e9c1317cb7513c3a772c303f78da878e208dd566",
-        "date": "2026-12-01",
-        "artifact": "artifacts/phase24/COURTS.json",
-        "court": "RT-ATLAS-RECONCILIATION",
-        "verdict": "fail",
-        "signature_sha256": "4fd11b093b61a4b16aa0a4d786f56f01c583db6903a9baedc871eb1a40fe8b7a"
-      },
-      "signature": "instrument_findings: residuals.histogram[none] 1444 disagrees with the re-derived 1313 | residuals.histogram[unavailable] 8030 disagrees with the re-derived 8036 | residuals.histogram[runtime-failure] 33 disagrees with the re-derived 164 | residuals.histogram[out-of-scope] 151 disagrees with the re-derived 145 | residuals disagrees with the re-derived residuals at by_plane.runtime-functional-atlas.none | counts disagrees with the re-derived counts at residuals_unresolved | property_findings disagree with the derived property findings ; counts={\"failures_p1000\":3094,\"measurable_families\":181,\"not_applicable_families\":819,\"residuals_unresolved\":9095}",
-      "signature_sha256": "4fd11b093b61a4b16aa0a4d786f56f01c583db6903a9baedc871eb1a40fe8b7a",
-      "summary": "instrument_findings: residuals.histogram[none] 1444 disagrees with the re-derived 1313 | residuals.histogram[unavailable] 8030 disagrees with the re-derived 8036 | residuals.histogram[runtime-failure] 33 disagrees with the re-derived 164 | residuals.histogram[out-of-scope] 151 disagrees with the re-derived 145 | residuals disagrees with the re-derived residuals at by_plane.runtime-functional-atlas.none | counts disagrees with the re-derived counts at residuals_unresolved | property_findings disagree with the derived property findings ; counts={\"failures_p1000\":3094,\"measurable_families\":181,\"n [truncated]",
-      "exit_condition": "the ledger histogram and residual counts reproduce from the atlas (today seven instrument_findings and residuals_unresolved=9095); reconcile the ledger by decision and remove this entry.",
       "review_date": "2026-12-15"
     },
     {

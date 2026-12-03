@@ -4,16 +4,16 @@ Authority: this file and `TODO-LEDGER.json` are the single tracked backlog. Ever
 closed item names its evidence; every open item names its blocker and next action.
 Status ∈ {DONE, IN_PROGRESS, OPEN, BLOCKED, NOT_RUN}.
 
-Last updated: 2026-12-02. Integration head: `integrate/pq-repairs` @ `ff9687996`.
+Last updated: 2026-12-02. Integration head: `integrate/pq-repairs` @ `cdbb6f820`.
 
 ## A. Integration / CI (blocking promotion and SAFE_COMPATIBLE)
 
 | ID | Item | Status | Evidence / blocker | Next action |
 |---|---|---|---|---|
 | CI-CALLBACK | Callback inventory rebound to head | DONE | `ff9687996`; gate pass, `SOURCE_UNCHANGED`, unresolved 0 | — |
-| CI-STRATUM-PHASE18 | HOSTILE-BOUNDARY-REGISTER | OPEN | ssl unsafe growth fixed on branch (3739→3668); evidence not regenerated at head | regenerate at `ff9687996` |
-| CI-STRATUM-PHASE20 | CUSTODIAN-BOUNDARY-REGISTER | OPEN | residuals 63962 vs 63960; control finding | re-derive/fix and regenerate |
-| CI-STRATUM-PHASE24 | candidate-freeze / atlas / tier / failure-min | OPEN | identity-hash mismatch; histogram drift; carried-row disagreement; 819/1000 N/A | re-freeze evidence, fix real drift |
+| CI-STRATUM-PHASE18 | HOSTILE-BOUNDARY-REGISTER | DONE | `cdbb6f820`; `artifacts/phase18/COURTS.json` regenerated at head (ssl shipped unsafe 3668 < 3735 bound, no drift); `run_courts.py --phase 18 --phase 20` exit 0; record reproduces in every field | — |
+| CI-STRATUM-PHASE20 | CUSTODIAN-BOUNDARY-REGISTER | DONE | `cdbb6f820`; record regenerated: CUSTODIAN-BOUNDARY-REGISTER and RT-CUSTODIAN-RESIDUALS pass (63962 live residuals, 0 findings); only the two pre-existing quarantined items remain with matching signatures; `run_courts.py --phase 18 --phase 20` exit 0 | — |
+| CI-STRATUM-PHASE24 | candidate-freeze / atlas / tier / failure-min | OPEN | `cdbb6f820`; failure-min, high-value-tier and atlas-reconciliation regenerated (pure derivations) and now pass, 3 stale quarantine entries removed, 17/19 courts pass. Blocker: RT-CANDIDATE-FREEZE recorded identity `72e9b232…` (0.0.46) does not reproduce from the current install (`e7ca50c4…`, 0.0.54); the freeze `--measure` succeeded but its P1000 companion `--measure` OOM-killed the 4 GiB court (`oom_kill=2`, rank ~391), so the rebind is incomplete. DOWNSTREAM-1000-SEAL is the documented genuine 180/181-baseline + non-claims finding (quarantined signature matches). See `evidence/build-window-2026-12-02/strata-18-20-24-REPAIR.md` | SEAL-tier: re-run 24.11 `--measure` + 24.12 `--measure` at the current candidate in an 8 GiB-capped court (not on the incident day), regenerate 24.8/24.9/24.13 and seal roots, then remove the RT-CANDIDATE-FREEZE entry |
 | CI-STRATUM-PHASE25 | phase25 courts | DONE | `4b1ebbf5c`; 22/22 pass, `run_courts.py --phase 25` exit 0; census/Miri/18 planes regenerated at head; absent-registry seal bug + 4 GiB re-hash `MemoryError` fixed; 3 stale quarantine entries removed | — |
 | CI-PROMOTE | Promote integration to main | OPEN | PR #104 (staging) red; `integrate/pq-repairs` not in staging/main | after courts green, PR/merge |
 | CI-PATH | Court PATH (cargo) | OPEN | `cargo: not found` without explicit PATH | fix in image/profile |

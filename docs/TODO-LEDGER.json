@@ -1,13 +1,13 @@
 {
   "schema": "openssl-rs.todo-ledger.v1",
   "updated": "2026-12-02",
-  "integration_head": "integrate/pq-repairs@ff9687996",
+  "integration_head": "integrate/pq-repairs@cdbb6f820",
   "statuses": ["DONE", "IN_PROGRESS", "OPEN", "BLOCKED", "NOT_RUN"],
   "items": [
     {"id": "CI-CALLBACK", "area": "CI", "item": "Callback inventory rebound to head", "status": "DONE", "evidence": "ff9687996; gate pass, SOURCE_UNCHANGED, unresolved 0", "next": "none"},
-    {"id": "CI-STRATUM-PHASE18", "area": "CI", "item": "HOSTILE-BOUNDARY-REGISTER", "status": "OPEN", "evidence": "ssl unsafe growth fixed (3739->3668) on branch; evidence not regenerated at head", "next": "regenerate at ff9687996"},
-    {"id": "CI-STRATUM-PHASE20", "area": "CI", "item": "CUSTODIAN-BOUNDARY-REGISTER", "status": "OPEN", "evidence": "residuals 63962 vs 63960; control finding", "next": "re-derive/fix and regenerate"},
-    {"id": "CI-STRATUM-PHASE24", "area": "CI", "item": "candidate-freeze / atlas / tier / failure-min", "status": "OPEN", "evidence": "identity-hash mismatch; histogram drift; carried-row disagreement; 819/1000 N/A", "next": "re-freeze evidence, fix real drift"},
+    {"id": "CI-STRATUM-PHASE18", "area": "CI", "item": "HOSTILE-BOUNDARY-REGISTER", "status": "DONE", "evidence": "cdbb6f820; artifacts/phase18/COURTS.json regenerated at head (ssl shipped unsafe 3668 < 3735 bound, no drift); run_courts.py --phase 18 --phase 20 exit 0; record reproduces in every field", "next": "none"},
+    {"id": "CI-STRATUM-PHASE20", "area": "CI", "item": "CUSTODIAN-BOUNDARY-REGISTER", "status": "DONE", "evidence": "cdbb6f820; record regenerated: CUSTODIAN-BOUNDARY-REGISTER and RT-CUSTODIAN-RESIDUALS pass (63962 live residuals, 0 findings); only the two pre-existing quarantined items remain with matching signatures; run_courts.py --phase 18 --phase 20 exit 0", "next": "none"},
+    {"id": "CI-STRATUM-PHASE24", "area": "CI", "item": "candidate-freeze / atlas / tier / failure-min", "status": "OPEN", "evidence": "cdbb6f820; failure-min, high-value-tier and atlas-reconciliation regenerated (pure derivations) and now pass, 3 stale quarantine entries removed, 17/19 courts pass. Blocker: RT-CANDIDATE-FREEZE recorded identity 72e9b232... (0.0.46) does not reproduce from the current install (e7ca50c4..., 0.0.54); the freeze --measure succeeded but its P1000 companion --measure OOM-killed the 4 GiB court (oom_kill=2, rank ~391), so the rebind is incomplete. DOWNSTREAM-1000-SEAL is the documented genuine 180/181-baseline + non-claims finding (quarantined signature matches). See evidence/build-window-2026-12-02/strata-18-20-24-REPAIR.md", "next": "SEAL-tier: re-run 24.11 --measure + 24.12 --measure at the current candidate in an 8 GiB-capped court (not on the incident day), regenerate 24.8/24.9/24.13 and seal roots, then remove the RT-CANDIDATE-FREEZE entry"},
     {"id": "CI-STRATUM-PHASE25", "area": "CI", "item": "phase25 courts", "status": "DONE", "evidence": "4b1ebbf5c; 22/22 pass; run_courts.py --phase 25 exit 0; census/Miri/18 planes regenerated; absent-registry seal + 4GiB re-hash fixed; 3 stale quarantine entries removed", "next": "none"},
     {"id": "CI-PROMOTE", "area": "CI", "item": "Promote integration to main", "status": "OPEN", "evidence": "PR #104 (staging) red; integrate/pq-repairs not in staging/main", "next": "after courts green, PR/merge"},
     {"id": "CI-PATH", "area": "CI", "item": "Court PATH (cargo)", "status": "OPEN", "evidence": "cargo: not found without explicit PATH", "next": "fix in image/profile"},

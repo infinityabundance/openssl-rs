@@ -421,9 +421,9 @@ is the measured surface hash, and the candidate identity is the frozen install's
 | bound root | value |
 |---|---|
 | P1000 selection root | `f2a0454fe4dca98556da2e958b6e70cebaf76becbebba69b2abd752e63deba4e` |
-| atlas root (reconciliation body) | `3a8e7c9d059a50314765e9055c5441b5e86943fe90006bb80951dd5a4d644a21` |
+| atlas root (reconciliation body) | `42da2107f842d9a65e00fde045a27d78dfc3efdedc501c85b001f1a93c57c616` |
 | consumer-receipt root | `d6e2ab3187a40b427fcb33d6c543baf2ba287be84d50081eb08703326d02b32a` |
-| residual root | `734132461c658d87707a91986e847680973502f36aa70992e007285de17d224a` |
+| residual root | `8dd56f73fc09f987e648d28149c4a6a3c3251b5ac225fe929c8b877b8eb93dc3` |
 | coverage root (measured surface) | `c18b7a4f90919ac4c69ff0bacf8f97e03c1f77cd3f8f050878c4c590f785d68c` |
 | candidate identity | `72e9b2329d1d711f625990669a6511dc223458302b49a4945787c4952a22fda5` |
 
