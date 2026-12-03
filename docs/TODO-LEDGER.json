@@ -18,7 +18,7 @@
     {"id": "SRC-MLKEM-IMPLICIT", "area": "SRC", "item": "Rust implicit rejection = J(z||c) + cross-language vector", "status": "DONE", "evidence": "66df67e98; K and J(z||c') byte-for-byte", "next": "none"},
     {"id": "SRC-SEMANTICS", "area": "SRC", "item": "Assumption-graph semantics corrected", "status": "DONE", "evidence": "c42d5e82f; validator 0, tests 10/10", "next": "none"},
 
-    {"id": "PQ-MLKEM-LEAKAGE", "area": "PQ", "item": "Candidate-bound CT (ctgrind/dudect) on decapsulation", "status": "OPEN", "evidence": "source audit only", "next": "harness + tools"},
+    {"id": "PQ-MLKEM-LEAKAGE", "area": "PQ", "item": "Candidate-bound CT on decapsulation", "status": "OPEN", "evidence": "release disasm branchless at key.rs:633-638; PFP-31 canary does not fire on the memory-borne mask (register-only taint) so cannot certify", "next": "run ctgrind or BINSEC -checkct on candidate + mask canary"},
     {"id": "PQ-MLKEM-768-1024", "area": "PQ", "item": "Rust<->reference vectors for 768/1024", "status": "OPEN", "evidence": "512 done", "next": "extend vector test"},
     {"id": "PQ-SLHDSA-RANDOM", "area": "PQ", "item": "Randomized/hedged signing (opt_rand) implementation+test", "status": "OPEN", "evidence": "obligation added, no test", "next": "implement + test"},
     {"id": "PQ-ACVP", "area": "PQ", "item": "Full ACVP/Wycheproof replay", "status": "NOT_RUN", "evidence": "requires build + vectors", "next": "run in build window"},

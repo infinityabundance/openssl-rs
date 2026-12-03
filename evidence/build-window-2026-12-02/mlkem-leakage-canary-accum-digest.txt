@@ -1,0 +1,9 @@
+canary_variant accum
+canary_dso_sha256 72d0e2775a6611050f96416358c399dc019acbfc04d8d1cd18c3d6d7b34724c2
+canary_dso_size 70691440
+canary_build_id 4873555303b23d3d0b343b3e33d7d6df0ace1b89
+canary_edit src/ml_kem/key.rs:633-638 select replaced by a branch on the CRYPTO_memcmp accumulator before any value barrier (test-only)
+canary_audit_exit 1
+canary_audit_result FIRED reason=secret-derived-conditional-jump detail=0x34c144 je 34c15a, condition from 0x34c142: test %dl,%dl
+canary_src /work/court/frc4/bw-mlkem-canary-accum/src
+built_from HEAD 9e5b7df634b8bc76facfaa19e0a3ceffc93ad7b4 (git archive copy; /work/src untouched)
