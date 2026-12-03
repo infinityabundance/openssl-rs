@@ -158,7 +158,10 @@ and smaller entries. Attribution by mode:
 
 This is larger than PFP-7's ~117 contexts (different DSO, tainting the primes
 before the first cache-building operation, release inlining). It is reported as
-residue, not as a pass; `rsa-crt` is **not** presented as a clean result.
+residue, not as a pass; `rsa-crt` is **not** presented as a clean result. §8
+resolves the residue class by class: the "PFP-7 class" is not public metadata —
+six classes are `SECRET_DEPENDENT` — and it records the CRT-recombination
+mechanism as a separate finding.
 
 ## 6. Correctness — the DSO does the right arithmetic
 
@@ -196,7 +199,81 @@ residue, not as a pass; `rsa-crt` is **not** presented as a clean result.
 * Physical/microarchitectural channels — not modelled by memcheck.
 * These readings transfer to `d848e173…` and the recorded toolchain/target only.
 
-## 8. Files
+## 8. Non-carrier residue — per-class classification (241 contexts)
+
+**Method.** Every context in `raw/ct-after_crt.log` was grouped by top frame and
+caller chain, and each reported instruction address was resolved against the
+*same* candidate DSO (`d848e173…`; run address − `0x4852000` = file vaddr) and
+disassembled with `objdump`. No rebuild was needed. Verdicts: `SECRET_DEPENDENT`
+(the branch/address depends on a secret *value*, or on a length derived from
+one); `PUBLIC_METADATA` (it depends only on representation geometry the caller
+already knows — a normalised top limb, odd parity, limb counts);
+`RESULT_DECISION` (it depends on the private operation's *result*, which in this
+`rsa_ossl_private_encrypt` run is the public signature — the declassification
+boundary); `UNRESOLVED`.
+
+| class | n | branch/address condition (assembly or source) | verdict |
+|---|---:|---|---|
+| `limbs::mul_fallible` | 32 | `x == 0` skip (`0x27066b je`), carry-propagation `while carry != 0` (`0x2706b1 je`), `normalise` top-limb zero (`0x2706e4`/`0x2706fc cmpq $0` + `0x2706ed`/`0x270705 jcc`); 4 via `BN_mul` (operands `r1`, prime `q`), 28 via `mod_exp_core` (base = result) | **SECRET_DEPENDENT** (4 key-bearing; 28 result-derived) |
+| `limbs::divide_fallible` | 32 | `significant_len`/`cmp(a,b)` on secret (`0x2710b9`, `0x2710f6`, `0x2710fa`), D1 `shift = leading_zeros(top divisor)`, qhat-correction loop, `t < 0` add-back; tainted length used as an **address/index** (`0x2714ac`, `0x271987`); 10 via `BN_nnmod`, 22 via `mod_exp_core` | **SECRET_DEPENDENT** |
+| `memmove` | 30 | length argument is a normalised `Vec::len`; `normalise` (`src/bn/limbs.rs:41`) pops while `v.last()==0`, so the copy length depends on secret top limbs | **SECRET_DEPENDENT** (length-from-secret) |
+| `memset` | 23 | same: `try_zeroed(a.len())` → `memset(ptr,0,a.len()*8)` with tainted `a.len()` (`sub_fallible+0xdd`, `0x270e86`) | **SECRET_DEPENDENT** (length-from-secret) |
+| `BN_sub` | 22 | `significant_len` scans (`0x446bf7`, `0x446c17`), full magnitude `cmp` (`0x446c3a`/`0x446c3e`/`0x446c42`), `normalise` (`0x446cab`/`0x446cb6`); operands are secret CRT residues / `p` | **SECRET_DEPENDENT** |
+| `RawVecInner::finish_grow` | 14 | allocation size = tainted `a.len()`; overflow test `mul %rcx; je` (`0x162798`). Outcome is fixed for feasible lengths, but the size operand is secret-derived | **SECRET_DEPENDENT** (length-from-secret; branch outcome fixed) |
+| `limbs::add_fallible` | 9 | top-limb/carry test (`0x163321 test %rdx,%rdx; jne`, `carry` = top limb of a secret sum) then `normalise` scan (`0x163339 je`); via `BN_mod_add` on secret residues | **SECRET_DEPENDENT** |
+| `BN_bn2binpad` | 9 | reads the result's limbs/top (`0x290db1`/`0x290db5`, `bsr` at `0x290e0b`) to emit bytes; output conversion, no accept/reject | **RESULT_DECISION** |
+| `limbs::sub_fallible` | 8 | borrow is branchless (`sbb`/`shr` at `0x270eda`/`0x270eed`); `normalise` (`0x270f01 cmpq $0; je 0x270f11`) and length checks (`0x270dc1`, `0x270e6a`) | **SECRET_DEPENDENT** |
+| `arith::mod_exp_core` | 8 | `Option` discriminant / `Vec`-len checks after `mul`/`rem` (`0x455134`, `0x45524d`, `0x455280`, `0x455328 je`; `0x4552a7`/`0x455382`/`0x4553a5 test len; je`) — length of result-derived buffers. The exponent-bit branch (`0x45521c bt`) is on public `e` and is **not** reported | **RESULT_DECISION** (result-length) |
+| `BN_MONT_CTX_set` | 6 | `significant_len` top-limb-zero scan (`0x43cf0f`/`0x43cf4e je`), parity `test $1,%al; je` (`0x43cf5a`), length range (`0x43cf63 jne`) — on a normalised, odd modulus, so each outcome is a public invariant | **PUBLIC_METADATA** |
+| `BN_mod_exp_mont_consttime` | 6 | parity (`0x441810 je`), `significant_len` (`0x44184b je`), full-modulus context-equality test (`0x441a5b je`) | **PUBLIC_METADATA** |
+| `mod_exp_core_consttime_from_parts_prepared` | 4 | `significant_len` (`0x45a24b je`) and parity (`0x45a27e jne`) of the modulus — `ladder_geometry` (`src/bn/arith.rs:2384`) | **PUBLIC_METADATA** |
+
+Remainder (38): `BN_to_montgomery` 7 and `BN_nnmod` 5 are the same mix
+(length-from-secret plus `normalise` on secret residues → `SECRET_DEPENDENT`);
+`rsa_ossl_mod_exp` 3, `bn_mod_exp_mont_impl` 3, `BN_from_montgomery` 2,
+`BN_mod_mul_montgomery` 1, `BN_mul` 1, `store` 1, `SecretBuf` drop 3,
+`alloc`/`malloc` 6, `BN_free` 1 are downstream length/geometry checks of the same
+two mechanisms. No class is `UNRESOLVED` for this run.
+
+**The path behind the non-limb classes.** `limbs::normalise` trims trailing
+zero limbs with a loop whose trip count depends on the secret value, so the
+resulting `Vec::len` carries that dependence into every later size: allocation
+(`finish_grow`), bulk fill/copy (`memset`/`memmove`), `Option<Vec>`'s
+`usize::MAX` niche, loop bounds, and — at `divide_fallible+0x43c` (`0x2714ac`)
+and `+0x917` (`0x271987`) — the *address* of `un[a.len()]`. Tainting operand
+*contents only* therefore reaches lengths and addresses through `normalise`, not
+through `mark_secret` directly. The leak is low-entropy (it reveals the
+significant-limb count, i.e. a 64-bit bit-length bucket of an intermediate) but
+it is real, and no report is an invalid access: the `size 8` messages are tainted
+limb loads feeding a comparison, or tainted lengths indexing `un`.
+
+**Status and finding.**
+
+* The carrier conclusion of `CT-RSA-CRT-DSO` is unchanged: no top frame is
+  `run_mont_ladder`, `select_window_digit` or `mont_mul_*`; the ladder is
+  carrier-clean at `d848e173`. The item stays DONE for the claim it makes.
+* The residue must **not** be read as public metadata or result conversion. Six
+  classes are `SECRET_DEPENDENT`, and in the smooth CRT path the operands are
+  private-key material: `BN_sub`/`BN_add`/`BN_mod_add`/`BN_mul` are the
+  recombination of `m1`, `r1` with the primes `p`/`q` and `iqmp`
+  (`src/rsa/ossl.rs:2580-2602`). The module note (`src/rsa/ossl.rs:35-43`)
+  replaces the authority's `BN_mod_sub_fixed_top` with public `BN_sub` +
+  conditional `BN_add` because `_fixed_top` differs "only in representation";
+  that is true of the *value* and false of the *timing* — `BN_sub` is the
+  crate's own documented variable-time path (`src/bn/limbs.rs:578-585`). This is
+  a **new finding**, not merely PFP-7 residue, and should be opened as its own
+  item: *F-CT-RSA-CRT-RECOMB — variable-time CRT recombination over private-key
+  limbs, plus `normalise`-derived lengths reaching allocation sizes and
+  addresses.*
+* `mod_exp_core` is `RESULT_DECISION` only because this harness signs
+  (`rsa_ossl_private_encrypt`, result = public signature). The same tail
+  verification runs inside `rsa_ossl_private_decrypt`, where the result is the
+  plaintext (secret); that path is **not measured** and is retained. Resolving
+  it needs one new driver mode, `crt_dec`, tainting `p,q,d,dmp1,dmq1` and
+  driving `RSA_private_decrypt` with the same `ct_rsa.c` mirror, then re-reading
+  the `mod_exp_core` / `BN_bn2binpad` / length contexts.
+
+## 9. Files
 
 * `courts/phase18/timing/ct_rsa.c` — new sibling driver (six modes).
 * `forensics/ct-rsa-crt/build_candidate.sh`, `run_ctrsa.sh` — build + run,
