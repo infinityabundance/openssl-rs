@@ -1,0 +1,95 @@
+FRF re-freeze venue probe — 2026-12-03
+======================================
+Repo: /home/user/openssl-rs   Branch: staging   HEAD: c8e772948b83f85eedb495955242fcdd3401a926
+Cargo.toml version: 0.0.54
+
+== Host memory at the start of the work ==
+free -m: total 46958 MiB, used 20451 MiB, available 26506 MiB (26 GiB)
+free -g: available 26 GiB
+
+== Cap derivation (both formulas recorded; §24.4 is the operative one) ==
+§6.1 upper bound:  cap = min(8g, available-16g) = min(8g, 10g) = 8g, floor 2g -> 8g
+§24.4 tightened:   cap = min(4g, available-8g)  = min(4g, 18g) = 4g, floor 2g -> 4g
+Court used:        openssl-rs-court (pre-existing, 4 GiB cap), reused.
+
+docker inspect openssl-rs-court:
+  Memory=4294967296  MemoryReservation=4294967296  MemorySwap=4294967296
+  OomScoreAdj=500  PidsLimit=2048  NanoCpus=8000000000 (8 CPU)
+cgroup before:
+  memory.current=38481920   memory.max=4294967296   memory.peak=4295245824
+  memory.events: oom=3, oom_kill=2
+cgroup after the two runs:
+  memory.peak=4295245824 (UNCHANGED; historical peak, not from these runs)
+  memory.events: oom=3, oom_kill=2 (UNCHANGED; no new OOM)
+
+== FRF tooling venue ==
+Documented path: docker/openssl-rs-frf-court.sh  (Debian trixie container; the
+FRF/Gemel binaries are host-built against glibc 2.39 and copied in at start).
+Expected binaries:
+  /mnt/1tb_kingston/frf/target/release/frf
+  /mnt/1tb_kingston/gemel/target/debug/gemel
+
+Probe results:
+  ls /mnt -> empty; /mnt/1tb_kingston: No such file or directory
+  find / -xdev -name frf|gemel (type f) -> no matches
+  find / -xdev -type d -name frf|gemel outside the repo -> no matches
+  lsblk -> sda 128G (/boot, /home), sr0 3G, zram0 swap. No 1TB Kingston volume,
+            mounted or unmounted (the device is absent, not merely unmounted).
+  command -v frf / gemel in every local image (openssl-rs-court-tools:1,
+            openssl-rs-court:1, openssl-rs-court-altbase:1,
+            openssl-rs-court-indep:2, debian:bookworm-slim) -> "none"
+  No tracked frf/gemel binary or source in the repository; the external FRF
+            compiler is not vendored and its repository/tag is not recorded.
+
+Note: `openssl-rs-court-tools:1` is the timing-instrument image (valgrind,
+perf, dudect, BINSPEC, TIMECOP), not an FRF compiler image; it carries no frf.
+
+== Documented container start attempt ==
+OPENSSL_RS_FRF_MEM=4g OPENSSL_RS_FRF_MEMSWAP=4g OPENSSL_RS_FRF_MEMRES=4g \
+  bash docker/openssl-rs-frf-court.sh up
+  -> pulled debian:trixie-slim (digest sha256:8aa5a7bf...),
+     started container f7707bd4ea93,
+     then "lstat /mnt/1tb_kingston: no such file or directory"
+  -> UP_EXIT=1
+  -> `bash docker/openssl-rs-frf-court.sh down` removed the container.
+
+== Claim identity ==
+Covering claim (file .frf/claims/d12f64cf....json):
+  id              d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b
+  policy          sensitivity-backed
+  schema_version  frf-claim-v13
+  blockers        []  (0)
+  candidate.name            openssl-rs
+  candidate.version_or_commit  0.0.46      <-- stale
+  candidate.identity_hash   e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685  <-- MATCHES
+Current candidate: 0.0.54 (Cargo.toml), identity_hash e4f60d8b...
+A second sensitivity-backed claim e04f704720be... also records 0.0.46.
+No claim records 0.0.54.  New claim produced by this attempt: NONE.
+
+== Gate results at HEAD ==
+prerequisite_gate.py: exit 1
+  unwired_function_in_the_current_stratum: 846
+  sealed_stratum_census: 0
+  census covered_by_a_divergence: 201 (not a failure)
+  census language_surface_not_modelled_by_name: 11808 (not a failure)
+  blocking_dependencies: 1 (OSSL_provider_init -> phase 13)
+  by owner_phase: {3: 5, 4: 1, 5: 53, 14: 674, 16: 2, 17: 111}
+
+evidence_determinism.py: exit 1
+  stops at prerequisite_gate.py with the same 846 findings.
+
+== Strata state ==
+HEAD^ (0982cf7b8): complete = 19 (phases 0-17 and 22); in-progress = 7.
+HEAD  (c8e772948): complete = 3 (phases 0,1,2); in-progress = 23.
+The six strata that own the 846 names are all `in-progress` and their recorded
+blocking reason is FRF-only (deferred/evidence_absent empty, except phase 3
+which has 43 recorded deferrals that are not blocking):
+  3, 4, 5, 14, 16, 17  -> FRF-only = True, evidence_absent = 0.
+If the covering claim recorded 0.0.54, these strata would derive `complete`
+again and the same 846 names would move to the non-failing sealed census.
+
+== Measured run cost ==
+helper: evidence/build-window-2026-12-02/measure_peak.py (ru_maxrss of child)
+prerequisite_gate.py    exit=1  peak_rss_kb=114276   (111.6 MiB)  elapsed_s=10.042
+evidence_determinism.py exit=1  peak_rss_kb=3462960  (3.30 GiB)   elapsed_s=904.884
+No tracked file changed on either run (git status: only new untracked logs).
