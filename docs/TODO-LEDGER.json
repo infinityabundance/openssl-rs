@@ -25,7 +25,7 @@
     {"id": "PQ-ACVP", "area": "PQ", "item": "Full ACVP/Wycheproof replay", "status": "NOT_RUN", "evidence": "requires build + vectors", "next": "run in build window"},
 
     {"id": "RT-SINGLE-OWNER", "area": "RUNTIME", "item": "Single-owner runtime partition", "status": "OPEN", "evidence": "split increments + conservation outstanding", "next": "start split increment 0"},
-    {"id": "RT-SPLIT-0", "area": "RUNTIME", "item": "Split increment 0 (ssl_ciph_table.rs under cfg)", "status": "OPEN", "evidence": "none", "next": "build window"},
+    {"id": "RT-SPLIT-0", "area": "RUNTIME", "item": "Split increment 0 (ssl_ciph_table.rs under cfg)", "status": "DONE", "evidence": "src/lib.rs + src/ssl/mod.rs + Cargo.toml: mutually-exclusive cfgs ossl_rs_artifact_{crypto,ssl} (explicit --cfg; default monolithic unchanged); leaf gated to the SSL artifact via #[cfg(not(ossl_rs_artifact_crypto))]. Both buildable configs compile; crypto cfg excludes it (19 unresolved imports; structural only, no second DSO claimed). libssl.so.3 defined dynsyms 608 = 608, diff empty; Phase-2 courts 11/11; fmt/clippy clean; 2709 passed / 0 failed / 56 ignored (+3 pinned table tests). Receipt forensics/rt-split/INCREMENT-0.md", "next": "RT-SPLIT-1"},
     {"id": "RT-SPLIT-1", "area": "RUNTIME", "item": "Split increment 1 (ssl_err_legacy.rs, one boundary item)", "status": "OPEN", "evidence": "none", "next": "after 0"},
     {"id": "RT-ALLOC", "area": "RUNTIME", "item": "Cross-DSO allocation/destruction conservation", "status": "OPEN", "evidence": "consumer-visible defect", "next": "repair + test"},
 

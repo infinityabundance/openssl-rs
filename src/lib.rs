@@ -59,6 +59,32 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
 
+// ---------------------------------------------------------------------------
+// Artifact partition (RT-SPLIT-0).
+//
+// The long-run obligation SPLIT-SINGLE-OWNER-ARCHIVE removes libssl's embedded
+// crypto copy by compiling *this one crate* under two configurations and
+// linking a crypto artifact and an SSL artifact from the result. The mechanism
+// is a pair of explicit cfgs, set by `RUSTFLAGS`, and never by a normal build:
+//
+//   * `ossl_rs_artifact_crypto` — the crypto artifact's crate build.
+//   * `ossl_rs_artifact_ssl`    — the SSL artifact's crate build.
+//
+// With neither cfg set the build is the existing monolithic crate, byte-for-byte
+// unchanged in behaviour and exports. The two flags are mutually exclusive: a
+// single crate build belongs to exactly one artifact.
+//
+// This is a *structural* partition, not a two-DSO runtime. RT-SPLIT-0 places one
+// zero-surface leaf (`src/ssl/ssl_ciph_table.rs`) behind the mechanism; the
+// second artifact, the internal crypto boundary and the cross-DSO runtime it
+// will need are the remaining increments of the long-run obligation, and are
+// not claimed here.
+#[cfg(all(ossl_rs_artifact_crypto, ossl_rs_artifact_ssl))]
+compile_error!(
+    "ossl_rs_artifact_crypto and ossl_rs_artifact_ssl are mutually exclusive: \
+     the crate is compiled once per artifact configuration"
+);
+
 pub mod aes;
 // Phase 16.4's `apps/`: the `openssl` CLI dispatcher, its option parser and its
 // generated tables. The Phase-2 shell's `openssl` executable is built from it.

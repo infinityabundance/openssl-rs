@@ -44,7 +44,7 @@ Last updated: 2026-12-03. Integration head: `integrate/pq-repairs` @ `d72c60d9c`
 | ID | Item | Status | Blocker / next |
 |---|---|---|---|
 | RT-SINGLE-OWNER | Single-owner runtime partition | OPEN | split increments + conservation |
-| RT-SPLIT-0 | Split increment 0 (`ssl_ciph_table.rs` under cfg) | OPEN | build window |
+| RT-SPLIT-0 | Split increment 0 (`ssl_ciph_table.rs` under cfg) | DONE | `src/lib.rs` + `src/ssl/mod.rs` + `Cargo.toml`: mutually-exclusive cfgs `ossl_rs_artifact_{crypto,ssl}` (explicit `--cfg`, default monolithic unchanged); leaf gated to the SSL artifact (`#[cfg(not(ossl_rs_artifact_crypto))]`). Both buildable configs compile; crypto cfg excludes it (19 unresolved imports — structural only, no second DSO claimed). `libssl.so.3` defined dynsyms **608 = 608, diff empty**; Phase-2 courts 11/11; fmt/clippy clean; **2709 passed / 0 failed / 56 ignored** (+3 pinned table tests). Receipt `forensics/rt-split/INCREMENT-0.md`. Next: RT-SPLIT-1 |
 | RT-SPLIT-1 | Split increment 1 (`ssl_err_legacy.rs`, one boundary item) | OPEN | after 0 |
 | RT-ALLOC | Cross-DSO allocation/destruction conservation | OPEN | consumer-visible defect |
 

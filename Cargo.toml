@@ -174,7 +174,11 @@ loom = "0.7"
 unsafe_op_in_unsafe_fn = "deny"
 missing_docs = "deny"
 unreachable_pub = "warn"
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(loom)"] }
+# The two artifact-selection cfgs are set only by an explicit `--cfg`
+# (`RUSTFLAGS`), never by a normal build. `ossl_rs_artifact_crypto` and
+# `ossl_rs_artifact_ssl` are mutually exclusive and are the compile-time
+# split mechanism described in `src/lib.rs` and `src/ssl/mod.rs` (RT-SPLIT-0).
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(loom)", "cfg(ossl_rs_artifact_crypto)", "cfg(ossl_rs_artifact_ssl)"] }
 
 [lints.clippy]
 undocumented_unsafe_blocks = "deny"
