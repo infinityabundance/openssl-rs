@@ -131,6 +131,18 @@ python3 forensics/tools/phase24_courts.py
 
 ## Open work, in priority order
 
+0a. **`F-CT-RSA-CRT-RECOMB` (next thread's first task).** The RSA CRT
+   recombination at `src/rsa/ossl.rs:2580-2602` uses variable-time
+   `BN_sub`/`BN_add`/`BN_mod_add`/`BN_mul` on private `m1,r1,p,q,iqmp`
+   instead of the authority's `BN_mod_sub_fixed_top`, and `normalise`
+   then carries the secret length into `memmove`/`memset` lengths and
+   `finish_grow` sizes. Six classes are classified SECRET_DEPENDENT in
+   `forensics/ct-rsa-crt/RECEIPT.md` §8, with addresses. Make the
+   recombination fixed-width, prove per-class contexts fall at one digest,
+   keep 161/161 authority lines, and add a `crt_dec` mode driving
+   `RSA_private_decrypt` (where the result is secret plaintext).
+   Verbatim brief is already in `docs/TODO-LEDGER.md` next-action column.
+
 0. **Re-scope or re-run the register-borne branch audits** — see the new
    `docs/CT-AUDIT-SCOPE.md`. The ML-KEM canaries showed the branch
    classifier misses a branch on a memory-borne secret mask (0 jcc;
@@ -186,6 +198,12 @@ python3 forensics/tools/phase24_courts.py
   thread (§25). Resume in a **fresh thread**; the subagents inherit the
   thread's accumulated history, so this ceiling arrives sooner in a long
   session than in a short one. Persist, do not retry at the same size.
+- Dispatch failed intermittently at the end of this session with clearly
+  irregular accounting: the same-size brief was refused at 4.0M, 17.8M and
+  4.4M tokens requested against a 1,048,576 limit, and one refusal at a
+  plausible 1,052,486 (668,486 messages + 384,000 completion). Short briefs
+  succeeded where longer ones failed. Treat it as a §25 incident: rotate the
+  thread rather than retrying, and keep briefs small.
 - A `spawn_agent` call failed earlier at 14.4 M tokens requested; that was
   the same class of failure, not a bad brief. Reducing the unit of work
   restored dispatch for four more units before the ceiling returned.
