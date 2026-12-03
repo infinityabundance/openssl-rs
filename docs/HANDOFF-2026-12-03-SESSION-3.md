@@ -125,6 +125,14 @@ python3 forensics/tools/phase24_courts.py
 
 ## Open work, in priority order
 
+0. **Re-scope or re-run the register-borne branch audits** — see the new
+   `docs/CT-AUDIT-SCOPE.md`. The ML-KEM canaries showed the branch
+   classifier misses a branch on a memory-borne secret mask (0 jcc;
+   ctgrind sees 2 per parameter set). Any kernel verdict resting on the
+   audit alone is "register-borne branches only". For each affected
+   kernel at the current digest: run ctgrind with a memory canary, or
+   re-scope the receipt. Pairing audit + ctgrind at one digest is
+   sufficient; an audit-only verdict is not.
 1. `RT-ALLOC` — cross-DSO allocation/destruction conservation, recorded as a
    consumer-visible defect. Not yet diagnosed: find the observed evidence
    first (grep `docs/`, `forensics/` for `RT-ALLOC`, `cross-DSO`, the
