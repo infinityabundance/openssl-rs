@@ -143,7 +143,17 @@ python3 forensics/tools/phase24_courts.py
    resumption exists, because the client never builds
    `pre_shared_key`/`cookie` (`extensions_clnt.rs:29-31`,
    `ssl_sess.rs:92-94`). The resumption *value* is therefore untested.
-3. `TLS13-HRR` — assessed at ~500–900 lines across five files. Do not start
+3. `TLS-HYBRID-SECRET-LIFETIME` — `tls13_kex_secret`
+   (`src/ssl/ssl_lib.rs`) is cleansed in `CtxDestroy`, i.e. at destruction.
+   Destruction-time cleansing should be the net, not the boundary: check
+   that it is also erased immediately after the key schedule consumes it,
+   and on every reset and failure path after it is populated. Needs a code
+   audit plus a test with an observer, not a documentation edit.
+4. `DS-CURL-HYBRID` — run curl's actual hybrid TLS handshake against the
+   candidate, so the PQ work is demonstrated downstream rather than only in
+   the dedicated harness. Note that `artifacts/phase2` is stale (below), so
+   this needs a fresh build first.
+5. `TLS13-HRR` — assessed at ~500–900 lines across five files. Do not start
    it as a side task.
 4. `artifacts/phase2/**` is stale relative to source (`libssl 11ec3121…`
    predates the classical key-share batch), so the `fadb2322…` interop
