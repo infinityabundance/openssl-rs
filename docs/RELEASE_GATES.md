@@ -183,6 +183,13 @@ HEAD)" --require-clean --package <etp6-unpacked>` in the court venue. A refusal
 stops the sequence; the output is retained. The later steps make the candidate
 green on its own account; they do not substitute for the gate.
 
+Step 0b is the constant-time artefact gate (§8a). It takes the **built**
+`libcrypto.so.3`/`libssl.so.3` pair and their digests, runs the existing
+ctgrind drivers in the tools court, and refuses if a ladder/masked-select
+carrier appears or if the memory-borne canary does not fire. It is separate
+from the ETP-7 gate because it measures object code, not source or claims.
+Its output table and logs are retained with the release record.
+
 1. Land the stratum on `main` with the pipeline green (`court/pipeline.sh`, or the
    two CI jobs, which run the same steps).
 2. Bump `version` in `Cargo.toml` **and** regenerate `Cargo.lock`, which records the
@@ -352,6 +359,95 @@ workflow that (a) runs `release_gate.py` in the qualified court image, (b)
 requires the ETP-6 package as an uploaded artefact, and (c) protects the release
 tag on the gate's check. That is CI/infrastructure work with its own
 justification, and it is recorded here rather than implied to exist.
+
+## 8a. Constant-time artefact gate (`ct_release_gate.py`)
+
+`forensics/tools/ct_release_gate.py` is a second fail-closed release gate. It
+exists because the 2026-12-03 ctgrind catch — a secret-dependent transfer in
+`run_mont_ladder` (`cmp %rcx,%rbx; jne`) — appeared **only in the optimised
+DSO**, so no source test could have covered it. The measurement has to bind to
+the released object code.
+
+### Interface and refusal
+
+The gate takes an **already-built** pair and the digests it is told to expect:
+
+```bash
+python3 forensics/tools/ct_release_gate.py \
+  --libcrypto artifacts/phase2/install/lib/libcrypto.so.3 \
+  --libcrypto-sha256 <sha256> \
+  --libssl    artifacts/phase2/install/lib/libssl.so.3 \
+  --libssl-sha256 <sha256> \
+  --canary-dso <canary-B libcrypto.so.3> \
+  --canary-sha256 <sha256> \
+  [--json <report.json>]
+```
+
+There is **no implicit current build**: every digest is required, and a
+mismatch is `RG_CT_LIBCRYPTO_DIGEST` / `RG_CT_LIBSSL_DIGEST` /
+`RG_CT_CANARY_DIGEST` with exit **2**. It also refuses outside the court
+(`RG_CT_NOT_IN_COURT`) and without `valgrind`, `cc` or `ldd`; the runners must
+be the `openssl-rs-court-tools:1` image. Refusal is never a pass.
+
+### Drivers reused (nothing new)
+
+| entry point | existing driver | taint |
+|---|---|---|
+| BN exponentiation | `courts/phase18/timing/ct_bn.c` (`modexp`) | exponent contents |
+| RSA CRT | `courts/phase18/timing/ct_rsa.c` (`crt`, `crt_exp`, `crt_primes`, `noncrt`) | the four taint modes |
+| ML-KEM decapsulation | `evidence/performance-frontier/campaigns/PFP-31/pfp31_mlkem.c` (`--mode taint`) | FIPS 203 seed |
+| ECDSA signing | `courts/phase18/timing/ecdsa_ct.c` (`ecdsa`) | message digest |
+
+The gate also runs the drivers' own controls (`cmpcmp` must be silent,
+`cmpnaive` must fire, `modexp_len` must fire without a carrier) and the
+**memory-borne canary** from `forensics/mlkem-ct/build_canary.sh NAME memory`.
+A run in which the canary does not produce a `key::decap` context is a
+**failure**, not a pass: without a firing memory-borne control, a zero on the
+candidate establishes nothing about the class that was missed before.
+
+### Fatal class and exit codes
+
+The gate fails when a memcheck error's **top frame** is one of the BN ladder or
+masked-selection carriers (`run_mont_ladder`, `select_window_digit`,
+`mont_mul_*`) or the ML-KEM implicit-rejection carrier (`ml_kem::key::decap`).
+
+| code | meaning |
+|---|---|
+| `0` | PASS — every entry point ran, zero carrier contexts, canary fired, controls behaved |
+| `1` | FAIL — a carrier context appeared, the canary did not fire, a control misbehaved, or a driver did not complete |
+| `2` | REFUSED — missing path, digest not supplied/mismatched, no court/tooling |
+
+Other tainted contexts are printed as **residue** and are **not** certified
+clean. In particular the ECDSA signing driver reports residue in nonce setup
+and `fixed_base::typed_base_mul_x`, and the RSA/ML-KEM runs report the known
+non-carrier residue; the gate surfaces them so they cannot be mistaken for a
+clean result, but its positive claim is deliberately narrow: the ladder /
+masked-select carrier class is absent at the named digests. The canary makes
+that claim about a live instrument, not an assumed one.
+
+### Negative control (recorded)
+
+The same gate was run against the two recorded artefacts:
+
+* post-fix DSO `d848e173…`: **PASS**, exit 0; `modexp` 0/0, every RSA taint
+  mode and ML-KEM 0 carriers, ECDSA 0 carriers, canary 2 `key::decap`
+  contexts;
+* pre-fix DSO `708eea8c…`: **FAIL**, exit 1; carriers in `bn-modexp`,
+  `rsa-crt`, `rsa-crt-exp`, `rsa-noncrt` and the length-taint control, with
+  the canary still firing.
+
+The pre-fix failure is the gate's own negative control: it proves the gate
+detects the class it exists for, on an artefact from this repository, without
+a source rebuild.
+
+### CI
+
+The gate is **not** wired into `.github/workflows/ci.yml`. It needs the tools
+image (valgrind is absent from the minimal court image), an already-linked
+distribution pair, and a canary DSO; the existing court job has neither the
+tools image nor a built candidate DSO. That is a separate heavy job, not a
+cheap step in the existing court job, so CI is deliberately unchanged. See
+`docs/CI.md`.
 
 ## 9. Definition of success
 

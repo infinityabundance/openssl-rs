@@ -260,6 +260,26 @@ Step 3 is what makes the gate behavioural rather than a claim about a file: the
 committed numbers are not trusted, they are reproduced. If a court passes on a
 developer's machine and fails in CI, CI is right and the commit is not.
 
+### The constant-time artefact release gate is not wired into CI
+
+`forensics/tools/ct_release_gate.py` (documented in
+`docs/RELEASE_GATES.md` §8a) is a **release step, not a CI job**. It takes an
+already-built `libcrypto.so.3`/`libssl.so.3` pair and their SHA-256 digests,
+reuses the existing ctgrind drivers over BN exponentiation, the four RSA CRT
+taint modes, ML-KEM decapsulation and ECDSA signing, and requires the
+memory-borne canary to fire. It exits 0 only when no ladder/masked-select
+carrier context appears; exit 1 is a carrier or control failure, exit 2 is a
+refusal (missing/mismatched digest, wrong venue).
+
+It cannot run cheaply in the existing `courts` step. That job uses the minimal
+`openssl-rs-court:1` image, which has no `valgrind`; it builds the authority,
+not a distribution pair; and the gate needs a canary DSO as an explicit input.
+Wiring it would mean a separate job with the `openssl-rs-court-tools:1` image,
+a distribution build, and the valgrind runs. That is a heavy job with its own
+justification, so `.github/workflows/ci.yml` is deliberately unchanged; the
+gate is invoked by hand in the release sequence in the tools court, and its
+table, JSON report and logs are retained with the release record.
+
 ## What this gate does not prove
 
 - It does not prove parity. A court that passes means the candidate matched the
