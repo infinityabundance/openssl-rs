@@ -5,6 +5,13 @@ turns the 2026-12-03 `run_mont_ladder` catch into a release step. It passed on
 the post-fix DSO `d848e173…` (exit 0) and failed on the pre-fix DSO `708eea8c…`
 (exit 1) with the canary firing in both runs. No source changed in this batch.
 
+**Current-digest re-run (2026-12-03, HEAD `dc301132…`, §7):** a fresh pair and
+memory-borne canary rebuilt after the RSA CRT fixed-width change give a
+**PASS** at `libcrypto` `75d1740c…` / `libssl` `80018665…` / canary `9905dc99…`
+with **0 carriers** and the canary firing 2 `key::decap` contexts. That binding
+supersedes the earlier one; the `708eea8c…` binding is superseded as a candidate
+and remains only the historical negative control.
+
 ## 1. Interface
 
 ```
@@ -110,3 +117,50 @@ separate release step in `docs/RELEASE_GATES.md` §8a and `docs/CI.md`.
 * `docs/CI.md` (why CI is unchanged)
 * logs and JSON reports from the two runs: `court/tmp/ctgate-post/`,
   `court/tmp/ctgate-pre/` (court scratch; not committed)
+
+## 7. Current-digest re-run (2026-12-03, HEAD `dc301132`)
+
+Fresh rebuild after the RSA CRT fixed-width change
+(`dc30113231754b0b5a9743e0fcefd37c08639d49`, *"rsa: make CRT recombination
+fixed-width so private values stop shaping control flow"*). Both DSOs and the
+memory-borne canary were rebuilt from that digest, and the gate ran against the
+same pair the curl hybrid court used. `artifacts/phase2/**` was not written.
+
+| identity | value |
+|---|---|
+| source / HEAD | `dc30113231754b0b5a9743e0fcefd37c08639d49` |
+| `libcrypto.so.3` | `75d1740cbc34a52fa1c5d13576f2d02cd2be7504732eb5f6beb1db0be081ecd8` (17,299,856 B) |
+| `libssl.so.3` | `800186650c7c8f4645e1daa524661742949b3439bf359f891bde5872c5404542` (17,012,928 B) |
+| canary-B (memory) | `9905dc99f9bb77720a09440463474fa2367ba98e46b94024f292451b202e8b86` (17,292,696 B); source `dc301132`; `ml_kem/key.rs` `178e2420…` |
+| include | `court/curl-hybrid/install/include` (authority 3.6.4 headers) |
+| RSA fixture | `e21dc604…` (default; unchanged) |
+| venue | `openssl-rs-court-tools:1`, container `openssl-rs-ctgate`; cgroup cap **4 GiB**, `RLIMIT_DATA` 4 GiB, `memory.peak` 4,294,967,296 B, `memory.events` `oom=0 oom_kill=0`; host `available` 28 GiB |
+| workdir | `court/ctgate-dc301132/gate` (untracked) |
+
+**Verdict: PASS, exit 0 — 0 carrier contexts in every entry point.**
+
+| entry point | errors | ctx | carrier | decap | residue | verdict |
+|---|---:|---:|---:|---:|---:|---|
+| bn-modexp | 0 | 0 | 0 | 0 | 0 | PASS |
+| rsa-crt | 48,906 | 180 | 0 | 0 | 180 | PASS |
+| rsa-crt-exp | 48,883 | 162 | 0 | 0 | 162 | PASS |
+| rsa-crt-primes | 48,906 | 180 | 0 | 0 | 180 | PASS |
+| rsa-noncrt | 263 | 9 | 0 | 0 | 9 | PASS |
+| ecdsa-sign | 9 | 6 | 0 | 0 | 6 | PASS |
+| mlkem-decap | 1,271 | 3 | 0 | 0 | 3 | PASS |
+| control-bn-cmpcmp | 0 | 0 | 0 | 0 | 0 | PASS |
+| control-bn-cmpnaive | 4,096 | 1 | 0 | 0 | 1 | FIRED |
+| control-length-taint | 5 | 5 | 0 | 0 | 5 | PASS |
+| control-canary-B | 1,273 | 5 | **2** | **2** | 3 | FIRED |
+
+The canary produced **2 `key::decap` contexts** (5 contexts total), so the
+instrument was live. The RSA rows carry fewer contexts than at `d848e173…`
+(180/162 vs 241/220) because the fixed-width CRT recombination changed the
+residue; the carrier count, which is the gate's claim, is 0. Non-carrier
+residue is reported above and is not certified clean.
+
+**Identity supersession.** This run supersedes the earlier candidate binding:
+`d848e173…` is no longer the current subject, and the earlier `708eea8c…`
+binding is superseded as a candidate by `75d1740c…`. The `708eea8c…` FAIL table
+in §4 is retained only as the historical negative control (the gate must still
+fail on that DSO); it is not a statement about `dc301132`.

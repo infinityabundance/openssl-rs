@@ -4,11 +4,12 @@
   "verdict": "PASS",
   "scope": "wire interoperability only; no safety, SAFE_COMPATIBLE or downgrade-resistance claim",
   "candidate": {
-    "source_commit": "fefc23c26c86200bacb2901664f14594dd6b68e5",
-    "branch": "staging",
+    "source_commit": "dc30113231754b0b5a9743e0fcefd37c08639d49",
+    "commit_subject": "rsa: make CRT recombination fixed-width so private values stop shaping control flow",
     "install_prefix": "court/curl-hybrid/install (untracked)",
-    "libssl_so_3_sha256": "f70b032a2d856f7a373cdb0843daed1e6aefab08f37d7b2aa96df5aefdf6894f",
-    "libcrypto_so_3_sha256": "708eea8c300d826b5797617f88dbd3004e03ab928b4b4b053527d13aa807aa3c",
+    "libssl_so_3_sha256": "800186650c7c8f4645e1daa524661742949b3439bf359f891bde5872c5404542",
+    "libcrypto_so_3_sha256": "75d1740cbc34a52fa1c5d13576f2d02cd2be7504732eb5f6beb1db0be081ecd8",
+    "supersedes": "libssl f70b032a… / libcrypto 708eea8c… (earlier candidate binding)",
     "artifacts_phase2_touched": false
   },
   "client": {
@@ -33,14 +34,15 @@
     "independence": "different SONAME, resolves only its own bundle; established in forensics/tls-hybrid/INTEROP.md section 1"
   },
   "court": {
-    "container": "openssl-rs-court",
-    "image": "openssl-rs-court:1",
-    "cgroup_memory_cap_bytes": 8589934592,
+    "container": "openssl-rs-ctgate",
+    "image": "openssl-rs-court-tools:1",
+    "cgroup_memory_cap_bytes": 4294967296,
     "rlimit_data_bytes": 4294967296,
-    "host_available_gib_before_build": 31,
-    "cgroup_memory_peak_bytes": 4636114944,
+    "host_available_gib_before_build": 28,
+    "cgroup_memory_peak_bytes": 4294967296,
     "oom": 0,
-    "oom_kill": 0
+    "oom_kill": 0,
+    "note": "8 GiB court not created; collective container budget already fully declared by sibling courts"
   },
   "groups": [
     {

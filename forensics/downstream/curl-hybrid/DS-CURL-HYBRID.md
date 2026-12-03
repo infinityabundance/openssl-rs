@@ -2,8 +2,10 @@
 
 - **Ledger item:** `DS-CURL-HYBRID`.
 - **Date:** 2026-12-03.
-- **Candidate:** this repository at `fefc23c26c86200bacb2901664f14594dd6b68e5`
-  (`staging`), built into the untracked prefix `court/curl-hybrid/install/`.
+- **Candidate:** this repository at `dc30113231754b0b5a9743e0fcefd37c08639d49`
+  (HEAD, *"rsa: make CRT recombination fixed-width so private values stop
+  shaping control flow"*), built into the untracked prefix
+  `court/curl-hybrid/install/`.
 - **Verdict:** **wire-interoperability PASS — 3/3 groups + 1/1 negative control.**
   This is a compatibility result only: it is **not** a safety result, not a
   `SAFE_COMPATIBLE` graduation, and not a downgrade-resistance proof. The
@@ -29,15 +31,25 @@ only its own libraries; independence is the same one established in `INTEROP.md`
 
 ## Candidate and client build identity
 
-Built at HEAD inside the court (8 GiB cgroup cap, default 4 GiB `RLIMIT_DATA`;
-host `available` = 31 GiB before the build; cgroup `memory.peak` observed after the
-runs = 4,636,114,944 B (4.32 GiB), `oom=0 oom_kill=0`):
+Built at HEAD inside the court (`openssl-rs-court-tools:1`, container
+`openssl-rs-ctgate`; cgroup cap **4 GiB**, `RLIMIT_DATA` 4 GiB; host
+`available` = 28 GiB before the build; cgroup `memory.peak` after the runs =
+4,294,967,296 B (4.00 GiB), `memory.events` `oom=0 oom_kill=0`; an 8 GiB court
+was not created because the collective container budget was already fully
+declared by sibling courts):
 
 | artifact | sha256 |
 |---|---|
-| `install/lib/libssl.so.3` | `f70b032a2d856f7a373cdb0843daed1e6aefab08f37d7b2aa96df5aefdf6894f` |
-| `install/lib/libcrypto.so.3` | `708eea8c300d826b5797617f88dbd3004e03ab928b4b4b053527d13aa807aa3c` |
+| `install/lib/libssl.so.3` | `800186650c7c8f4645e1daa524661742949b3439bf359f891bde5872c5404542` |
+| `install/lib/libcrypto.so.3` | `75d1740cbc34a52fa1c5d13576f2d02cd2be7504732eb5f6beb1db0be081ecd8` |
 | curl `src/curl` | `06e787f568b360ccc6cffdb08d8aa7cf6b531980c5a6167ca722a89c4b2519e9` |
+
+**Identity supersession.** This run supersedes the earlier candidate binding:
+the previous `libssl` `f70b032a…` / `libcrypto` `708eea8c…` binding is
+superseded by `80018665…` / `75d1740c…`. `708eea8c…` is no longer the curl
+hybrid candidate; it is retained only as the pre-fix DSO in the constant-time
+receipts. The 4 GiB cap here is lower than the 8 GiB used previously, so the
+container `memory.peak` figures are not directly comparable.
 
 - **curl 8.22.0**, unmodified upstream tarball
   `https://curl.se/download/curl-8.22.0.tar.gz`,
@@ -130,7 +142,9 @@ Clean failure: no group negotiated, no application data, no silent fallback.
 ## Reproduction
 
 Run from the repository root with the court up (`sh docker/openssl-rs-court.sh
-exec ...`, `CARGO_BUILD_JOBS=4`; host `available` ≥ 28 GiB for the 8 GiB cap):
+exec ...`, `CARGO_BUILD_JOBS=4`; the recorded re-run used the 4 GiB tools court
+because no larger court could be created within the collective budget; host
+`available` was 28 GiB):
 
 ```sh
 # 1. candidate DSOs at HEAD into the untracked prefix court/curl-hybrid/install
