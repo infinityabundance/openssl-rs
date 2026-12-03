@@ -135,21 +135,20 @@ ACTIONS: tuple[dict, ...] = (
         "evidence": "forensics/tools/downstream_build_link.py:_RECIPE_OVERRIDES + _measure_subject",
     },
     {
-        "action_id": "still-blocked:libssh",
+        "action_id": "recipe-fix:libssh",
         "blocker_class": "recipe-build-system-unsupported",
-        "families": ["libssh"], "fix_kind": "recipe-build-system", "still_blocked": True,
-        "missing_tool": "cmake",
-        "change": ("libssh 0.10.6 ships only CMakeLists.txt and the venue still admits no cmake, so "
-                   "both the authority and the candidate stop at L1-admitted-source with `cmake "
-                   "configure failed: [Errno 2] No such file or directory: 'cmake'`. The "
-                   "re-measurement re-labels the family `authority-baseline-limited` because the "
-                   "authority fails identically at the same rung; that is a class transition, not a "
-                   "repair, and the family is still blocked below L4-linked and is recorded "
-                   "still-blocked rather than faked"),
+        "families": ["libssh"], "fix_kind": "recipe-build-system", "still_blocked": False,
+        "change": ("libssh 0.10.6 ships only CMakeLists.txt, so the earlier venue recorded it "
+                   "still-blocked for an absent cmake and both subjects stopped at "
+                   "L1-admitted-source. The venue now admits a pinned cmake through "
+                   "`_VENUE_CMAKE_AUX` (commit 29a5816d8, 2026-12-01) and `_LATE_RECIPE_OVERRIDES` "
+                   "configures libssh against the subject OpenSSL, so the re-measured verdict is "
+                   "DROP_IN_PASS at L7-functional for both subjects and the family is no longer "
+                   "blocked"),
         "evidence": ("forensics/downstream/p1000-run.json verdict:p1000:libssh (authority and "
-                     "candidate both L1-admitted-source, DROP_IN_NOT_APPLICABLE, configure fails for "
-                     "the absent cmake); tarball inspection: libssh-0.10.6.tar.xz root has "
-                     "CMakeLists.txt and no configure"),
+                     "candidate both L7-functional, DROP_IN_PASS, residual none); "
+                     "forensics/tools/downstream_build_link.py:_VENUE_CMAKE_AUX + "
+                     "_LATE_RECIPE_OVERRIDES (pinned-cmake admission, commit 29a5816d8)"),
     },
     {
         "action_id": "recipe-fix:lighttpd",
@@ -233,10 +232,11 @@ NON_CLAIMS: list[str] = [
     "is the subset this subphase built and measured, and it makes no claim about the rest",
     "a build/link is not a functional proof: a newly-admitted family that reached L4-linked has "
     "compiled and linked, not behaved, and one with no admitted local workload is `no-fixture`",
-    "a still-blocked class is a measurement of the fixed venue, not of the project: libssh needs "
-    "cmake, which this venue does not admit (its authority and candidate both stop at "
-    "L1-admitted-source); lighttpd's absent generated configure is a recipe gap the pinned-toolchain "
-    "recipe closes, so its L7-functional/DROP_IN_PASS is a recipe fix and not a project claim",
+    "a class the earlier venue recorded still-blocked is a measurement of the fixed venue, not of "
+    "the project: libssh's L1-admitted-source was the then-absent cmake, and its "
+    "L7-functional/DROP_IN_PASS is the later pinned-cmake admission (commit 29a5816d8), not a "
+    "project claim; lighttpd's absent generated configure is likewise a recipe gap the "
+    "pinned-toolchain recipe closes",
     "the before figures are a preserved measurement of the pre-remediation planes, recorded once and "
     "carried forward like 24.11's holdout first_run, not re-derived from planes that no longer exist",
     "a deterministic local fixture is one exercise of the program's OpenSSL path on loopback, not a "
@@ -544,12 +544,23 @@ def remediation_sensitivity_control(inputs: dict, body: dict) -> dict:
         if a.get("action_id") == "admission-batch:24.17":
             a["families_moved"] = 999
 
-    # 2. A still-blocked class marked resolved: clear a still-blocked flag.
+    # 2. A still-blocked class marked resolved: clear a still-blocked flag.  When every earlier
+    #    still-blocked class has since been resolved (libssh, by the pinned-cmake admission), the
+    #    meaningful dual is to mark a resolving action still-blocked: the detector must reject it
+    #    because that action's families reached the resolving class in the re-measured planes.
     m2 = copy.deepcopy(body)
-    for a in m2.get("actions") or []:
-        if a.get("still_blocked"):
+    targets = [a for a in m2.get("actions") or [] if a.get("still_blocked")]
+    if targets:
+        for a in targets:
             a["still_blocked"] = False
             a["missing_tool"] = None
+    else:
+        resolving = [a for a in m2.get("actions") or []
+                     if a.get("action_id") != "admission-batch:24.17"
+                     and any(o.get("after") == "none" for o in a.get("observed") or [])]
+        if resolving:
+            resolving[0]["still_blocked"] = True
+            resolving[0]["missing_tool"] = "mutation-control"
 
     # 3. A movement figure that disagrees with the planes.
     m3 = copy.deepcopy(body)

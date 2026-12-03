@@ -14949,48 +14949,43 @@
       {
         "baseline": "forensics/downstream/blocker-remediation-baseline.json",
         "control": {
-          "baseline_findings": 3,
-          "caught_before_count_mutated": 5,
-          "caught_claimed_fix_no_movement": 4,
-          "caught_fabricated_new_recipe": 4,
-          "caught_movement_disagrees": 5,
-          "caught_still_blocked_marked_resolved": 4,
-          "honest": false,
-          "specificity_holds": false
+          "baseline_findings": 0,
+          "caught_before_count_mutated": 3,
+          "caught_claimed_fix_no_movement": 1,
+          "caught_fabricated_new_recipe": 1,
+          "caught_movement_disagrees": 3,
+          "caught_still_blocked_marked_resolved": 1,
+          "honest": true,
+          "specificity_holds": true
         },
         "counts": {
           "actions": 8,
           "families_moved": 297,
-          "fix_actions": 6,
+          "fix_actions": 7,
           "new_recipes": 8,
           "new_recipes_linked": 8,
-          "still_blocked_actions": 1
+          "still_blocked_actions": 0
         },
         "court": "RT-BLOCKER-REMEDIATION",
-        "findings": [
-          "the committed remediation record does not reproduce from the planes",
-          "the recorded `after` does not reproduce from the committed planes",
-          "the recorded `movement` does not reproduce from before/after",
-          "the recorded `family_movement` does not reproduce from the partitions"
-        ],
+        "findings": [],
         "frf_declarable": false,
         "frf_exclusion": "the remediation court reads committed evidence and the record derived from it and stages no artifacts/phase24/probes/<probe>.{authority,candidate} pair, so it takes no transcript to diff and carries no FRF declaration",
         "method": "stages no probe: it reads forensics/downstream/blocker-remediation.json and its preserved baseline and re-derives the whole before/after record from the committed Phase-24 planes (the 24.16 analysis, the build/link and runtime/functional atlases, the final P1000 run and the frozen P1000) through forensics/tools/downstream_remediation.py, re-running its findings and sensitivity control, without rebuilding and without launching anything. It establishes that the preserved `before` partition is the 24.16 partition (1,000 families, content-addressed); that the `after` partition and the movement reproduce from the re-measured planes; that every action's observed family transitions match the two partitions; that a still-blocked action reaches no resolving class, cites the measured rung it stopped at and names its missing tool; that a resolving action shows its families reached the resolving class; and that the admitted recipes are exactly the catalogue families outside the 24.16 baseline. A claimed fix with no measured progress, a still-blocked class marked resolved, a movement figure that disagrees with the planes, a fabricated new recipe and a mutated before count are each detected with specificity holding (docs/PHASE-24-DOWNSTREAM-1000-SUBPHASES.md sections 2, 4.13 and 3.8).",
         "movement": {
           "authority-baseline-limited": {
-            "after": 90,
+            "after": 31,
             "before": 0,
-            "delta": 90
+            "delta": 31
           },
           "candidate-configure-failure": {
-            "after": 28,
+            "after": 43,
             "before": 0,
-            "delta": 28
+            "delta": 43
           },
           "candidate-functional-failure": {
-            "after": 2,
+            "after": 3,
             "before": 0,
-            "delta": 2
+            "delta": 3
           },
           "candidate-link-failure": {
             "after": 3,
@@ -15003,9 +14998,9 @@
             "delta": 4
           },
           "candidate-runtime-failure": {
-            "after": 2,
+            "after": 3,
             "before": 0,
-            "delta": 2
+            "delta": 3
           },
           "no-admitted-recipe": {
             "after": 697,
@@ -15013,14 +15008,14 @@
             "delta": -291
           },
           "no-fixture": {
-            "after": 9,
+            "after": 12,
             "before": 2,
-            "delta": 7
+            "delta": 10
           },
           "none": {
-            "after": 164,
+            "after": 203,
             "before": 6,
-            "delta": 158
+            "delta": 197
           },
           "out-of-scope": {
             "after": 0,
@@ -15052,7 +15047,7 @@
         "probe": "",
         "problems": [],
         "record": "forensics/downstream/blocker-remediation.json",
-        "verdict": "fail"
+        "verdict": "pass"
       },
       {
         "admitted_families": [
@@ -15516,8 +15511,8 @@
       }
     },
     "summary": {
-      "fail": 2,
-      "pass": 17,
+      "fail": 1,
+      "pass": 18,
       "total": 19
     }
   },
@@ -15896,7 +15891,7 @@
     {
       "name": "blocker-remediation",
       "path": "forensics/downstream/blocker-remediation.json",
-      "sha256": "6c7749a7a120eabfcd808f04246466986345426df9ce18ae3359451df2c0b377"
+      "sha256": "b39e02700336a25215a285a454b1062ad54437752ce146f5547b1f12ccce9d45"
     },
     {
       "name": "blocker-remediation-baseline",
@@ -15906,7 +15901,7 @@
     {
       "name": "downstream-remediation",
       "path": "forensics/tools/downstream_remediation.py",
-      "sha256": "237e43ca1696708b0130840d0ccce2d0ee121c85bd0e0b1280e93472c91d5649"
+      "sha256": "2ec25c4bdc3c9a8d0b91d5a2d61cfd2e834dfb5b71643ec88dca74ec52c4c298"
     },
     {
       "name": "close-batch",

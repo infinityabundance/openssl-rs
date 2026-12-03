@@ -1,0 +1,37 @@
+af1d494e30f357b46868ad4580f78bef7c660b5a32a10308c3bc8ae452a9eaba  src.tar.gz
+build exit=0
+-rwxr-xr-x 1 root root 1629336 Dec  3 07:08 bootgen
+the_ROM_image:
+{
+ [pskfile] /work/court/xl-diag/sign/psk.pem
+ [sskfile] /work/court/xl-diag/sign/ssk.pem
+ [bootloader, authentication=rsa] /work/court/xl-diag/sign/payload.elf
+}
+== candidate libcrypto ==
+
+
+****** Xilinx Bootgen v2022.2
+  **** Build date : Dec  3 2026-07:08:26
+    ** Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
+
+exit=139
+Segmentation fault (core dumped)
+ls: cannot access 'signed-cand.bin': No such file or directory
+== authority libcrypto, same binary ==
+
+
+****** Xilinx Bootgen v2022.2
+  **** Build date : Dec  3 2026-07:08:26
+    ** Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
+
+[WARNING]: Authentication padding scheme will be as per silicon 2.0(ES2) and above. The image generated will NOT work for 1.0(ES1). 
+	   Use '-zynqmpes1' to generate image for 1.0(ES1)
+
+[INFO]   : Bootimage generated successfully
+
+exit=0
+-rw-r--r-- 1 root root 29632 Dec  3 07:08 signed-auth.bin
+== ldd under candidate ==
+	libcrypto.so.3 => /work/artifacts/phase2/install/lib/libcrypto.so.3 (0x00007f4b74000000)
+== ldd under authority ==
+	libcrypto.so.3 => /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3 (0x00007fbaa9e00000)
