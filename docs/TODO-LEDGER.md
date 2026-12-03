@@ -33,7 +33,7 @@ Last updated: 2026-12-03. Integration head: `integrate/pq-repairs` @ `d72c60d9c`
 
 | ID | Item | Status | Blocker / next |
 |---|---|---|---|
-| PQ-MLKEM-LEAKAGE | Candidate-bound CT on decapsulation | OPEN | release disasm of key.rs:633-638 is branchless, but the PFP-31 canary does NOT fire on the memory-borne mask (register-only taint model), so it cannot certify; needs BINSEC -checkct / ctgrind | run ctgrind or BINSEC on candidate + mask canary |
+| PQ-MLKEM-LEAKAGE | Candidate-bound CT on decapsulation | CLOSED | `3752284f1` DSO `b46e4642…`: ML-KEM-scoped release disasm 19/19 exit 0, `key::decap` **0 secret-derived conditional jumps**; the memory-borne canary (A `e8ef51c8…` `cmpl 0xa4(%rsp); je`, B `1d919706…` `cmpb CANARY_MASK; je`) is **MISSED** by the register-only classifier (0 secret-derived jcc) and **CAUGHT** by ctgrind (2 `key::decap` contexts per param); candidate ctgrind **0 decap contexts** on 512/768/1024. BINSEC `-checkct` is **NOT_RUN** (DSO dynamic-call queries unsolved; `unknown`, 0 completed paths) and is not claimed. Receipt `forensics/mlkem-ct/RECEIPT.md` | none for this item; residuals (BINSEC static-executable verdict, non-decap taint classification, dudect) listed in the receipt |
 | PQ-MLKEM-768-1024 | Rust↔reference vectors for 768/1024 | DONE | 768 and 1024 reproduce K and J(z||c') byte-for-byte; src/ml_kem/testdata/mlkem-reference-vector-{768,1024}.json; evidence mlkem-vectors-tests.txt | — |
 | PQ-SLHDSA-RANDOM | Randomized/hedged signing | DONE | opt_rand existed; fixed RNG-failure cleansing in src/provider/slh_dsa_sig.rs; deterministic/randomized/RNG-failure tests pass (13 slh_dsa); evidence slhdsa-random-tests.txt | — |
 | PQ-ACVP | Full ACVP/Wycheproof replay | NOT_RUN | needs build + vectors |
