@@ -1596,11 +1596,13 @@
         "file": "src/ssl/ssl_err_legacy.rs",
         "closure_files": 1,
         "external_items": 1,
-        "new_abi": 1,
+        "new_abi": 0,
         "item": "crate::runtime::dso_shared::openssl_init_crypto",
         "class": "EXPORTABLE",
         "export": "ERR_load_SSL_strings",
-        "purpose": "smallest functional increment that crosses the boundary and emits one libssl export"
+        "status": "DONE",
+        "premise_correction": "The original entry said new_abi:1, exporting ERR_load_SSL_strings. That is false: the symbol was already exported (T ERR_load_SSL_strings@@OPENSSL_3.0.0), mapped in libssl.ld, defined once, and absent from libcrypto. See forensics/rt-split/INCREMENT-1.md.",
+        "purpose": "gate the existing single emitter to the SSL artifact so a crypto artifact cannot duplicate it, and route openssl_init_crypto through an explicit documented boundary; prove at-most-once rather than a new symbol"
       }
     },
     "not_covered": [
