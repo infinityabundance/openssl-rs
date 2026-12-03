@@ -94,7 +94,9 @@ use crate::bn::bignum::{
 use crate::bn::ctx::BnCtx;
 use crate::bn::limbs::{self, Limb};
 use crate::ffi::guard_ffi;
-use crate::runtime::constant_time::{constant_time_eq_s, constant_time_lt_s, constant_time_select};
+use crate::runtime::constant_time::{
+    constant_time_eq_s, constant_time_lt_s, constant_time_select, value_barrier,
+};
 use crate::runtime::err::err_sites::{
     BN_ADD_142, BN_DIV_217, BN_EXP_1324, BN_GCD_532, BN_MOD_194, BN_MOD_22, BN_MOD_307,
     BN_SQRT_352, BN_SQRT_43,
@@ -2919,17 +2921,25 @@ fn run_mont_ladder_window(
 /// addresses and combining them with bitwise AND/OR is the intent, but this
 /// project has observed the optimiser lower a comparison-derived mask or a
 /// masked select into a branch (PFP-2's REDC borrow, PFP-31's ML-KEM rejection
-/// mask). What was established for `digit` is artefact-level: at DSO
-/// `842efa27` (rustc 1.98.1, x86-64, release) the binary branch audit found no
-/// secret-derived transfer in `run_mont_ladder`, and ctgrind with the secret
-/// exponent tainted reported 0 contexts. A source, toolchain or target change
-/// invalidates that result and requires the audit to be re-run.
+/// mask). The mask is therefore derived through [`value_barrier`]: at DSO
+/// `708eea8c` the optimiser proved `v & mask == 0` for `j != digit`, sank the
+/// load and OR into the equality arm and emitted `cmp %rcx,%rbx; jne` on the
+/// secret digit (DSO ctgrind: 1 context / 1024 errors). With the barrier the
+/// loop compiles branch-free (`cmp; sete; neg`) and DSO-bound ctgrind with the
+/// exponent tainted reports 0 contexts; the exact digest and output are recorded
+/// in `forensics/ct-current-digest/RECEIPT.md`. A source, toolchain or target
+/// change invalidates that result and requires the audit to be re-run.
 fn select_window_digit(table: &[Limb], n: usize, entries: usize, digit: u64, out: &mut [Limb]) {
     for slot in out.iter_mut() {
         *slot = 0;
     }
     for j in 0..entries {
-        let mask = constant_time_eq_s(digit as usize, j) as Limb;
+        // The barrier is load-bearing, exactly as in `constant_time_select`: without
+        // it the optimiser proves `v & mask == 0` for `j != digit`, sinks the load
+        // and OR into the equality arm and emits `cmp/jne` on the secret digit
+        // (measured at DSO `708eea8c…`). A source/toolchain/target change still
+        // invalidates the reading that the barrier holds.
+        let mask = value_barrier(constant_time_eq_s(digit as usize, j)) as Limb;
         let row = &table[j * n..j * n + n];
         for (slot, &v) in out.iter_mut().zip(row.iter()) {
             *slot |= v & mask;

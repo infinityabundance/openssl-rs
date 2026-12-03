@@ -1,24 +1,15 @@
-==329== Memcheck, a memory error detector
-==329== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
-==329== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
-==329== Command: /work/court/tmp/ctcd/instrument/ct_bn modexp
-==329== Parent PID: 291
-==329== 
-==329== Conditional jump or move depends on uninitialised value(s)
-==329==    at 0x4DAD216: openssl_rs::bn::arith::run_mont_ladder (in /work/court/tmp/ctcd/candidate/distribution/libcrypto.so.3)
-==329==    by 0x4DB0DA3: openssl_rs::bn::arith::mod_exp_core_consttime_staged (in /work/court/tmp/ctcd/candidate/distribution/libcrypto.so.3)
-==329==    by 0x4DB14D6: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/court/tmp/ctcd/candidate/distribution/libcrypto.so.3)
-==329==    by 0x4D960D4: BN_mod_exp_mont_consttime (in /work/court/tmp/ctcd/candidate/distribution/libcrypto.so.3)
-==329==    by 0x1095EB: do_modexp (ct_bn.c:100)
-==329==    by 0x1097B0: main (ct_bn.c:212)
-==329== 
-==329== 
-==329== HEAP SUMMARY:
-==329==     in use at exit: 0 bytes in 0 blocks
-==329==   total heap usage: 33 allocs, 33 frees, 1,784 bytes allocated
-==329== 
-==329== For a detailed leak analysis, rerun with: --leak-check=full
-==329== 
-==329== Use --track-origins=yes to see where uninitialised values come from
-==329== For lists of detected and suppressed errors, rerun with: -s
-==329== ERROR SUMMARY: 1024 errors from 1 contexts (suppressed: 0 from 0)
+==2723== Memcheck, a memory error detector
+==2723== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==2723== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==2723== Command: /work/court/tmp/ctcd/instrument/ct_bn modexp
+==2723== Parent PID: 2685
+==2723== 
+==2723== 
+==2723== HEAP SUMMARY:
+==2723==     in use at exit: 0 bytes in 0 blocks
+==2723==   total heap usage: 33 allocs, 33 frees, 1,784 bytes allocated
+==2723== 
+==2723== For a detailed leak analysis, rerun with: --leak-check=full
+==2723== 
+==2723== For lists of detected and suppressed errors, rerun with: -s
+==2723== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)

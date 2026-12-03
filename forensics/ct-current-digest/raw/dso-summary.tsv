@@ -1,5 +1,5 @@
 case	errors	contexts	carrier_contexts	valgrind_exit
-modexp	1024	1	1	99
-modexp_len	1029	6	1	99
+modexp	0	0	0	0
+modexp_len	5	5	0	99
 cmpcmp	0	0	0	0
 cmpnaive	4096	1	0	99

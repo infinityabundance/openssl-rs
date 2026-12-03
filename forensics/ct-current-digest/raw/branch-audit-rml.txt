@@ -1,8 +1,8 @@
 # Binary branch audit — review aid, not a proof
 
-- DSO: `court/tmp/ctcd/candidate/distribution/libcrypto.so.3`
-- SHA-256: `708eea8c300d826b5797617f88dbd3004e03ab928b4b4b053527d13aa807aa3c`
-- `.text` SHA-256: `4efd666fc0706dc2a22e09ceb17ce7cacd16e4c5c51b031db7cbd7c90f1e484c`
+- DSO: `/work/court/tmp/ctcd/candidate/distribution/libcrypto.so.3`
+- SHA-256: `d848e17338b3e9d3684d87f8ac25d525091e00b644a0db95b80c10896497e69a`
+- `.text` SHA-256: `dd7df391f6c967b144a692d02f261747e13022b3c1f79053eb0a7e034bbe33ba`
 - objdump: `GNU objdump (GNU Binutils for Debian) 2.40`
 - Secret-dependence is NOT established here. A conditional jump is
   listed because the compiler emitted it in the named function; the
@@ -15,8 +15,8 @@
 
 | function | symbol @ offset | bytes | insns | jcc | div/idiv | cmov | setcc | jo/jno | loop | calls | cpuid |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Montgomery ladder carrier (window/scan inlined) | `_RNvNtNtCsl3RRw3JrgbE_10openssl_rs2bn5arith15run_mont_ladder` @ 0x55a1a0 | 5608 | 1174 | 97 | 2 | 3 | 18 | 5 | 0 | 76 | 0 |
-| Montgomery multiply (ladder-fused) | `_RNvNtNtCsl3RRw3JrgbE_10openssl_rs2bn5arith20mont_mul_ladder_into` @ 0x55c430 | 9266 | 2193 | 39 | 0 | 0 | 64 | 0 | 0 | 5 | 0 |
+| Montgomery ladder carrier (window/scan inlined) | `_RNvNtNtCsl3RRw3JrgbE_10openssl_rs2bn5arith15run_mont_ladder` @ 0x455590 | 5374 | 1152 | 95 | 2 | 3 | 19 | 5 | 0 | 77 | 0 |
+| Montgomery multiply (ladder-fused) | `_RNvNtNtCsl3RRw3JrgbE_10openssl_rs2bn5arith20mont_mul_ladder_into` @ 0x457730 | 9266 | 2193 | 39 | 0 | 0 | 64 | 0 | 0 | 5 | 0 |
 
 ## Coverage
 
@@ -26,8 +26,8 @@
 
 ## Divisions
 
-- **Montgomery ladder carrier (window/scan inlined)** `+0xdeb` (0x55af8b): `divq 0x80(%rsp)`
-- **Montgomery ladder carrier (window/scan inlined)** `+0xdfa` (0x55af9a): `divl 0x80(%rsp)`
+- **Montgomery ladder carrier (window/scan inlined)** `+0xd4d` (0x4562dd): `divq 0x78(%rsp)`
+- **Montgomery ladder carrier (window/scan inlined)** `+0xd59` (0x4562e9): `divl 0x78(%rsp)`
 
 ## Dispatch-looking direct calls in the audited ranges
 
@@ -39,14 +39,14 @@ Operand and address class only. `fixed` means a register or a stack/rip-based ad
 
 | function | cmov | register | memory | fixed | register-based | setcc |
 |---|---:|---:|---:|---:|---:|---:|
-| Montgomery ladder carrier (window/scan inlined) | 3 | 3 | 0 | 3 | 0 | 18 |
+| Montgomery ladder carrier (window/scan inlined) | 3 | 3 | 0 | 3 | 0 | 19 |
 | Montgomery multiply (ladder-fused) | 0 | 0 | 0 | 0 | 0 | 64 |
 
 ## Whole-DSO cpuid scan
 
 - `cpuid` instructions in the DSO: **16**
 - of those inside the audited ranges: **0**
-- first addresses: 0x16ac58, 0x16ac79, 0x16ac9a, 0x16acb1, 0x16ad03, 0x16ad1a, 0x16aea5, 0x16afb3, 0x16b059, 0x16b218, 0x662545, 0x66256b, 0x66258d, 0x6625a1, 0x6625cc, 0x6625df
+- first addresses: 0x16ac68, 0x16ac89, 0x16acaa, 0x16acc1, 0x16ad13, 0x16ad2a, 0x16aeb5, 0x16afc3, 0x16b069, 0x16b228, 0x662665, 0x66268b, 0x6626ad, 0x6626c1, 0x6626ec, 0x6626ff
 
 ## Conditional jumps, per branch
 
@@ -54,140 +54,138 @@ Operand and address class only. `fixed` means a register or a stack/rip-based ad
 
 | function | offset | jcc | src | setter | guarded | target | dir |
 |---|---:|---|---|---|---|---:|---|
-| Montgomery ladder carrier (window/scan inlined) | +0x2b | jne | reg/arith | `0x55a1c7: shr $0x3a,%rax` | memory | 0x55a248 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x83 | jbe | reg/arith | `0x55a200: cmp %rbx,%rdx` | call+memory | 0x55a2ee | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0xa2 | jne | reg/arith | `0x55a23e: cmp $0xffffffffffffffff,%rbp` | memory | 0x55a352 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0xd3 | jne | reg/arith | `0x55a271: or %cl,%dl` | memory | 0x55a2b3 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x10e | jne | reg/arith | `0x55a2ab: cmp %rdx,%rax` | memory | 0x55a280 | back |
-| Montgomery ladder carrier (window/scan inlined) | +0x116 | je | reg/arith | `0x55a2b3: test %rsi,%rsi` | memory | 0x55a2dc | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x17e | je | mem | `0x55a319: cmpb $0x0,0x30(%rsp)` | call | 0x55a445 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x18f | jne | mem | `0x55a32b: cmpq $0x0,(%rax)` | call+memory | 0x55a248 | back |
-| Montgomery ladder carrier (window/scan inlined) | +0x1eb | je | mem | `0x55a386: cmpb $0x0,0x30(%rsp)` | call | 0x55a49c | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x1fc | jne | mem | `0x55a398: cmpq $0x0,(%rax)` | call+memory | 0x55a3b6 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x242 | jne | reg/arith | `0x55a3e0: or %al,%cl` | memory | 0x55a429 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x287 | jne | reg/arith | `0x55a424: cmp %rax,%rsi` | arithmetic/control | 0x55a3f0 | back |
-| Montgomery ladder carrier (window/scan inlined) | +0x28c | je | reg/arith | `0x55a429: test %rbp,%rbp` | memory | 0x55a250 | back |
-| Montgomery ladder carrier (window/scan inlined) | +0x2be | je | reg/arith | `0x55a45a: cmp $0x1,%rbp` | memory | 0x55a47b | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x30d | je | reg/arith | `0x55a4a9: cmp $0x1,%rbx` | memory | 0x55a4ca | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x372 | jne | reg/arith | `0x55a510: or %al,%cl` | memory | 0x55a559 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x3b7 | jne | reg/arith | `0x55a554: cmp %rax,%rsi` | arithmetic/control | 0x55a520 | back |
-| Montgomery ladder carrier (window/scan inlined) | +0x3bc | je | reg/arith | `0x55a559: test %rbp,%rbp` | memory | 0x55a56c | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x405 | jne | reg/arith | `0x55a5a1: cmp $0xffffffffffffffff,%rbp` | memory | 0x55a613 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x456 | jne | reg/arith | `0x55a5f3: cmp %rax,%r13` | memory | 0x55a5c0 | back |
-| Montgomery ladder carrier (window/scan inlined) | +0x4a2 | je | mem | `0x55a63d: cmpb $0x0,0x30(%rsp)` | call | 0x55a6f1 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x4b3 | jne | mem | `0x55a64f: cmpq $0x0,(%rax)` | call+memory | 0x55a66d | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x4f9 | jne | reg/arith | `0x55a697: or %al,%cl` | memory | 0x55a6d5 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x533 | jne | reg/arith | `0x55a6d0: cmp %rax,%rsi` | arithmetic/control | 0x55a69d | back |
-| Montgomery ladder carrier (window/scan inlined) | +0x538 | je | reg/arith | `0x55a6d5: test %rbp,%rbp` | memory | 0x55a5b3 | back |
-| Montgomery ladder carrier (window/scan inlined) | +0x55f | je | reg/arith | `0x55a6fb: cmp $0x1,%r13` | memory | 0x55a721 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x5ad | je | mem | `0x55a748: cmpb $0x0,0x30(%rsp)` | call | 0x55a79d | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x5ba | jne | mem | `0x55a756: cmpq $0x0,(%rax)` | call+memory | 0x55a774 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x62b | je | reg/arith | `0x55a7c7: cmp $0x1,%r13` | memory | 0x55a7ed | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x67b | je | mem | `0x55a816: cmpb $0x0,0x30(%rsp)` | call | 0x55a8c1 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x68c | jne | mem | `0x55a828: cmpq $0x0,(%rax)` | call+memory | 0x55a846 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x6f7 | jne | reg/arith | `0x55a894: cmp %rax,%rsi` | memory | 0x55a861 | back |
-| Montgomery ladder carrier (window/scan inlined) | +0x77e | je | mem | `0x55a919: cmpb $0x0,0x30(%rsp)` | call | 0x55aa55 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x78f | jne | mem | `0x55a92b: cmpq $0x0,(%rax)` | call+memory | 0x55a949 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x809 | jne | mem | `0x55a9a1: cmp %rax,0x108(%rsp)` | memory | 0x55a976 | back |
-| Montgomery ladder carrier (window/scan inlined) | +0x843 | jne | reg/arith | `0x55a9e1: or %al,%cl` | memory | 0x55aa1f | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x87d | jne | reg/arith | `0x55aa1a: cmp %rax,%rsi` | arithmetic/control | 0x55a9e7 | back |
-| Montgomery ladder carrier (window/scan inlined) | +0x882 | je | reg/arith | `0x55aa1f: test %r15,%r15` | memory | 0x55aa32 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x8aa | je | reg/arith | `0x55aa32: test %r13b,%r13b` | arithmetic/control | 0x55a679 | back |
-| Montgomery ladder carrier (window/scan inlined) | +0x8c5 | je | mem | `0x55aa5f: cmpq $0x1,0x8(%rsp)` | memory | 0x55aa8f | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x91d | je | mem | `0x55aab8: cmpb $0x0,0x30(%rsp)` | call | 0x55ab0a | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x92a | jne | mem | `0x55aac6: cmpq $0x0,(%rax)` | call+memory | 0x55aae4 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x97d | je | mem | `0x55ab17: cmpq $0x1,0x8(%rsp)` | memory | 0x55ab4a | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x9c5 | ja | mem | `0x55ab60: cmpl $0x3f,0x28(%rsp)` | memory | 0x55adaa | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x9eb | je | reg/arith | `0x55ab89: test %esi,%esi` | memory | 0x55adaa | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x9fe | jo | mem | `0x55ab99: mulq 0x8(%rsp)` | call+memory | 0x55adaa | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0xa2b | je | reg/arith | `0x55abc7: cmp $0xffffffffffffffff,%rax` | call+memory | 0x55adaa | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0xa6e | je | reg/arith | `0x55ac0a: cmp $0xffffffffffffffff,%rax` | memory | 0x55ae70 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0xa83 | ja | mem | `0x55ac1e: cmp %rax,0x8(%rsp)` | memory | 0x55b50f | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0xa9f | ja | mem | `0x55ac3a: cmp %rax,0x8(%rsp)` | memory | 0x55b522 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0xae9 | ja | mem | `0x55ac84: cmp 0x60(%rsp),%r15` | memory | 0x55b542 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0xaf4 | jne | mem | `0x55ac8f: cmp %rbx,0x8(%rsp)` | memory | 0x55b556 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0xb5e | jb | reg/arith | `0x55acfa: sub $0x1,%r13` | memory | 0x55ae7a | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0xb6c | jo | mem | `0x55ad07: mulq 0x8(%rsp)` | memory | 0x55b5a9 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0xb7d | jb | reg/arith | `0x55ad1a: sub %rax,%rcx` | memory | 0x55b381 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0xb8c | jo | mem | `0x55ad27: mulq 0x8(%rsp)` | arithmetic/control | 0x55b59a | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0xb98 | jb | reg/arith | `0x55ad35: sub %rax,%rsi` | memory | 0x55b3ae | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0xba3 | ja | mem | `0x55ad3e: cmp %rcx,0x8(%rsp)` | memory | 0x55b3b5 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0xbfa | jne | reg/arith | `0x55ad98: test %al,%al` | memory | 0x55acfa | back |
-| Montgomery ladder carrier (window/scan inlined) | +0xc58 | jae | reg/arith | `0x55adf4: cmp $0x7,%rcx` | arithmetic/control | 0x55adfe | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0xc9c | jne | reg/arith | `0x55ae39: cmp %rcx,%rdx` | arithmetic/control | 0x55ae0e | back |
-| Montgomery ladder carrier (window/scan inlined) | +0xca1 | je | reg/arith | `0x55ae3e: test %rax,%rax` | memory | 0x55ae56 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0xcb4 | jne | reg/arith | `0x55ae51: cmp %rdx,%rax` | memory | 0x55ae4a | back |
-| Montgomery ladder carrier (window/scan inlined) | +0xcf4 | jb | reg/arith | `0x55ae91: cmp %rax,%r15` | memory | 0x55ada0 | back |
-| Montgomery ladder carrier (window/scan inlined) | +0xd07 | jne | mem | `0x55aea2: cmp 0x8(%rsp),%rax` | memory | 0x55b56c | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0xd2d | jae | mem | `0x55aec5: cmp 0x80(%rsp),%r15` | memory | 0x55af7d | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0xd93 | je | reg/arith | `0x55af31: test %al,%al` | call+memory | 0x55b3fa | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0xde4 | je | reg/arith | `0x55af80: shr $0x20,%rax` | division | 0x55af95 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0xee7 | jo | mem | `0x55b07f: mulq 0x80(%rsp)` | arithmetic/control | 0x55b3fa | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0xf06 | je | mem | `0x55b09e: cmp %rcx,0x80(%rsp)` | arithmetic/control | 0x55b0ea | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0xf0e | jb | reg/arith | `0x55b0ab: add %rax,%rsi` | memory | 0x55b3fa | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0xf1c | jae | mem | `0x55b0b4: cmp 0xf8(%rsp),%rsi` | memory | 0x55b093 | back |
-| Montgomery ladder carrier (window/scan inlined) | +0xf2d | jae | mem | `0x55b0c5: cmp 0x110(%rsp),%rdi` | memory | 0x55b5c8 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0xfc4 | je | reg/arith | `0x55b162: test %al,%al` | memory | 0x55b3fa | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0xff0 | jne | reg/arith | `0x55b18d: dec %r13` | memory | 0x55b106 | back |
-| Montgomery ladder carrier (window/scan inlined) | +0xfff | je | mem | `0x55b196: cmpq $0x0,0xe8(%rsp)` | memory | 0x55b1b4 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x103b | je | mem | `0x55b1d3: cmp 0xf0(%rsp),%rcx` | memory | 0x55b2f4 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x1049 | jo | mem | `0x55b1e4: mulq 0x8(%rsp)` | memory | 0x55b5e9 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x1057 | jb | mem | `0x55b1f2: add 0x8(%rsp),%rsi` | memory | 0x55b5f8 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x1062 | ja | mem | `0x55b1fd: cmp 0x60(%rsp),%rsi` | memory | 0x55b4f5 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x1071 | je | mem | `0x55b208: cmpq $0x0,0xe8(%rsp)` | arithmetic/control | 0x55b1c5 | back |
-| Montgomery ladder carrier (window/scan inlined) | +0x1076 | jne | reg/arith | `0x55b213: cmp %rcx,%rbx` | memory | 0x55b1c5 | back |
-| Montgomery ladder carrier (window/scan inlined) | +0x108a | je | reg/arith | `0x55b228: test $0x1,%al` | arithmetic/control | 0x55b230 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x10c3 | jne | mem | `0x55b25b: cmp %rax,0xa8(%rsp)` | memory | 0x55b232 | back |
-| Montgomery ladder carrier (window/scan inlined) | +0x10d8 | je | mem | `0x55b270: cmp %rax,0x88(%rsp)` | memory | 0x55b1c5 | back |
-| Montgomery ladder carrier (window/scan inlined) | +0x10ea | je | mem | `0x55b281: cmpq $0x0,0x100(%rsp)` | memory | 0x55b2a8 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x1106 | jne | reg/arith | `0x55b2a3: dec %rsi` | memory | 0x55b297 | back |
-| Montgomery ladder carrier (window/scan inlined) | +0x1114 | ja | reg/arith | `0x55b2b0: cmp $0xfffffffffffffffc,%rdx` | memory | 0x55b1c5 | back |
-| Montgomery ladder carrier (window/scan inlined) | +0x114d | jne | mem | `0x55b2e5: cmp %rax,0x88(%rsp)` | arithmetic/control | 0x55b2ba | back |
-| Montgomery ladder carrier (window/scan inlined) | +0x11a0 | je | reg/arith | `0x55b33e: test %al,%al` | memory | 0x55b3f0 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x11d6 | jne | mem | `0x55b36d: cmpq $0x0,0xd0(%rsp)` | arithmetic/control | 0x55b06c | back |
-| Montgomery ladder carrier (window/scan inlined) | +0x1282 | jne | reg/arith | `0x55b420: or %al,%cl` | memory | 0x55b457 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x12b5 | jne | reg/arith | `0x55b452: cmp %rax,%rsi` | memory | 0x55b426 | back |
-| Montgomery ladder carrier (window/scan inlined) | +0x12c0 | je | mem | `0x55b457: cmpq $0x0,0xd8(%rsp)` | memory | 0x55b470 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x12f8 | jne | reg/arith | `0x55b496: or %al,%cl` | memory | 0x55b4d1 | fwd |
-| Montgomery ladder carrier (window/scan inlined) | +0x132f | jne | reg/arith | `0x55b4cc: cmp %rax,%rsi` | memory | 0x55b4a1 | back |
-| Montgomery ladder carrier (window/scan inlined) | +0x133a | je | mem | `0x55b4d1: cmpq $0x0,0xe0(%rsp)` | memory | 0x55adaf | back |
-| Montgomery multiply (ladder-fused) | +0x3b | jne | reg/arith | `0x55c468: or %r9,%rax` | memory | 0x55c999 | fwd |
-| Montgomery multiply (ladder-fused) | +0x51 | jne | mem | `0x55c479: cmp %rax,0x1f0(%rsp)` | memory | 0x55c999 | fwd |
-| Montgomery multiply (ladder-fused) | +0x84 | ja | reg/arith | `0x55c4ab: cmp $0x3c,%rax` | memory | 0x55c9ad | fwd |
-| Montgomery multiply (ladder-fused) | +0x584 | jne | reg/arith | `0x55c9ad: cmp $0x80,%rsi` | memory | 0x55cafe | fwd |binary_branch_audit: 2 expected targets resolved uniquely with complete disassembly; candidate sha256=708eea8c300d826b5797617f88dbd3004e03ab928b4b4b053527d13aa807aa3c
-
-| Montgomery multiply (ladder-fused) | +0x5eb | je | reg/arith | `0x55ca14: cmp $0x400,%r15` | memory | 0x55e744 | fwd |
-| Montgomery multiply (ladder-fused) | +0x646 | jne | reg/arith | `0x55ca6f: cmp $0x81,%rsi` | memory | 0x55ca30 | back |
-| Montgomery multiply (ladder-fused) | +0x6a6 | je | reg/arith | `0x55cacf: cmp $0x80,%r9` | memory | 0x55c9f0 | back |
-| Montgomery multiply (ladder-fused) | +0x774 | je | mem | `0x55cb9f: cmp 0x18(%rsp),%r13` | memory | 0x55ccd8 | fwd |
-| Montgomery multiply (ladder-fused) | +0x78c | je | reg/arith | `0x55cbb9: test %rax,%rax` | memory | 0x55cc09 | fwd |
-| Montgomery multiply (ladder-fused) | +0x7d1 | jne | reg/arith | `0x55cbfe: cmp %rsi,%r14` | arithmetic/control | 0x55cbc0 | back |
-| Montgomery multiply (ladder-fused) | +0x7d7 | je | reg/arith | `0x55cc03: test $0x1,%dil` | memory | 0x55cc26 | fwd |
-| Montgomery multiply (ladder-fused) | +0x82f | je | reg/arith | `0x55cc5b: cmp $0x1,%rdi` | arithmetic/control | 0x55cb88 | back |
-| Montgomery multiply (ladder-fused) | +0x83f | je | reg/arith | `0x55cc6b: cmp $0x2,%rdi` | memory | 0x55cb60 | back |
-| Montgomery multiply (ladder-fused) | +0x895 | jne | reg/arith | `0x55ccc1: cmp $0x1,%rax` | memory | 0x55cc80 | back |
-| Montgomery multiply (ladder-fused) | +0x89d | jne | reg/arith | `0x55cccb: test $0x1,%al` | arithmetic/control | 0x55cb60 | back |
-| Montgomery multiply (ladder-fused) | +0x8b4 | je | reg/arith | `0x55ccdc: test %rax,%rax` | memory | 0x55e7e7 | fwd |
-| Montgomery multiply (ladder-fused) | +0x908 | jne | reg/arith | `0x55cd35: cmp %rdx,%r14` | arithmetic/control | 0x55cd00 | back |
-| Montgomery multiply (ladder-fused) | +0x90e | jne | reg/arith | `0x55cd3a: test $0x1,%dil` | arithmetic/control | 0x55e7f3 | fwd |
-| Montgomery multiply (ladder-fused) | +0x97b | je | reg/arith | `0x55cda4: cmp $0x200,%r15` | memory | 0x55ce8b | fwd |
-| Montgomery multiply (ladder-fused) | +0x9d3 | jne | reg/arith | `0x55cdff: cmp $0x41,%rsi` | memory | 0x55cdc0 | back |
-| Montgomery multiply (ladder-fused) | +0xa33 | je | reg/arith | `0x55ce5f: cmp $0x40,%r9` | memory | 0x55cd80 | back |
-| Montgomery multiply (ladder-fused) | +0xa9a | jne | reg/arith | `0x55cec6: cmp $0x40,%rdx` | memory | 0x55ce90 | back |
-| Montgomery multiply (ladder-fused) | +0xaed | jne | reg/arith | `0x55cf19: cmp $0x40,%rdi` | arithmetic/control | 0x55cef0 | back |
-| Montgomery multiply (ladder-fused) | +0xe68 | jne | reg/arith | `0x55d294: cmp $0x48,%rdx` | memory | 0x55d020 | back |
-| Montgomery multiply (ladder-fused) | +0x1776 | jne | reg/arith | `0x55db9f: cmp $0x80,%rdx` | memory | 0x55d720 | back |
-| Montgomery multiply (ladder-fused) | +0x1dfe | jne | reg/arith | `0x55e22a: cmp $0x30,%r15` | memory | 0x55e0a0 | back |
-| Montgomery multiply (ladder-fused) | +0x1fbb | je | reg/arith | `0x55e3e4: cmp $0x100,%r15` | memory | 0x55e4cb | fwd |
-| Montgomery multiply (ladder-fused) | +0x2013 | jne | reg/arith | `0x55e43f: cmp $0x21,%rsi` | memory | 0x55e400 | back |
-| Montgomery multiply (ladder-fused) | +0x2073 | je | reg/arith | `0x55e49f: cmp $0x20,%r9` | memory | 0x55e3c0 | back |
-| Montgomery multiply (ladder-fused) | +0x20da | jne | reg/arith | `0x55e506: cmp $0x20,%rdx` | memory | 0x55e4d0 | back |
-| Montgomery multiply (ladder-fused) | +0x212d | jne | reg/arith | `0x55e559: cmp $0x20,%rdi` | arithmetic/control | 0x55e530 | back |
-| Montgomery multiply (ladder-fused) | +0x218b | je | reg/arith | `0x55e5b4: cmp $0x180,%r15` | memory | 0x55e69b | fwd |
-| Montgomery multiply (ladder-fused) | +0x21e3 | jne | reg/arith | `0x55e60f: cmp $0x31,%rsi` | memory | 0x55e5d0 | back |
-| Montgomery multiply (ladder-fused) | +0x2243 | je | reg/arith | `0x55e66f: cmp $0x30,%r9` | memory | 0x55e590 | back |
-| Montgomery multiply (ladder-fused) | +0x22ba | jne | reg/arith | `0x55e6e6: cmp $0x31,%rdx` | memory | 0x55e6b0 | back |
-| Montgomery multiply (ladder-fused) | +0x230d | jne | reg/arith | `0x55e739: cmp $0x30,%rdi` | arithmetic/control | 0x55e710 | back |
-| Montgomery multiply (ladder-fused) | +0x235d | jne | reg/arith | `0x55e786: cmp $0x80,%rdx` | memory | 0x55e750 | back |
-| Montgomery multiply (ladder-fused) | +0x23b0 | jne | reg/arith | `0x55e7d9: cmp $0x80,%rdi` | arithmetic/control | 0x55e7b0 | back |
-| Montgomery multiply (ladder-fused) | +0x2429 | jne | reg/arith | `0x55e856: cmp %r8,%rdi` | arithmetic/control | 0x55e830 | back |
+| Montgomery ladder carrier (window/scan inlined) | +0x2b | jne | reg/arith | `0x4555b7: shr $0x3a,%rax` | memory | 0x455600 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x4b | jbe | reg/arith | `0x4555c8: cmp %rbx,%rdx` | call+memory | 0x45569d | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x6a | jne | reg/arith | `0x4555f6: cmp $0xffffffffffffffff,%r15` | memory | 0x45570b | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x9b | jne | reg/arith | `0x455629: or %cl,%dl` | memory | 0x455673 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xde | jne | reg/arith | `0x45566b: cmp %rdx,%rax` | memory | 0x455640 | back |
+| Montgomery ladder carrier (window/scan inlined) | +0xe6 | je | reg/arith | `0x455673: test %rsi,%rsi` | memory | 0x45568b | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x143 | je | mem | `0x4556ce: cmpb $0x0,0x20(%rsp)` | call | 0x455804 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x154 | jne | mem | `0x4556e0: cmpq $0x0,(%rax)` | call+memory | 0x4556fe | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x1b7 | je | mem | `0x455742: cmpb $0x0,0x20(%rsp)` | call | 0x45584f | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x1c8 | jne | mem | `0x455754: cmpq $0x0,(%rax)` | call+memory | 0x455772 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x20e | jne | reg/arith | `0x45579c: or %al,%cl` | memory | 0x4557e8 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x256 | jne | reg/arith | `0x4557e3: cmp %rax,%rsi` | arithmetic/control | 0x4557b0 | back |
+| Montgomery ladder carrier (window/scan inlined) | +0x25b | je | reg/arith | `0x4557e8: test %r15,%r15` | memory | 0x455608 | back |
+| Montgomery ladder carrier (window/scan inlined) | +0x280 | je | reg/arith | `0x45580c: cmp $0x1,%rbx` | memory | 0x45582d | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x2cb | je | reg/arith | `0x455857: cmp $0x1,%rbx` | memory | 0x455878 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x329 | jne | reg/arith | `0x4558b7: or %al,%cl` | memory | 0x4558f8 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x366 | jne | reg/arith | `0x4558f3: cmp %rax,%rsi` | arithmetic/control | 0x4558c0 | back |
+| Montgomery ladder carrier (window/scan inlined) | +0x36b | je | reg/arith | `0x4558f8: test %r15,%r15` | memory | 0x45590b | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x3bd | jne | reg/arith | `0x455949: cmp $0xffffffffffffffff,%r15` | memory | 0x4559b6 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x406 | jne | reg/arith | `0x455993: cmp %rax,%rbx` | memory | 0x455960 | back |
+| Montgomery ladder carrier (window/scan inlined) | +0x45a | je | mem | `0x4559e5: cmpb $0x0,0x20(%rsp)` | call | 0x455a99 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x46b | jne | mem | `0x4559f7: cmpq $0x0,(%rax)` | call+memory | 0x455a15 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x4b1 | jne | reg/arith | `0x455a3f: or %al,%cl` | memory | 0x455a7d | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x4eb | jne | reg/arith | `0x455a78: cmp %rax,%rsi` | arithmetic/control | 0x455a45 | back |
+| Montgomery ladder carrier (window/scan inlined) | +0x4f0 | je | reg/arith | `0x455a7d: test %r15,%r15` | memory | 0x455957 | back |
+| Montgomery ladder carrier (window/scan inlined) | +0x51f | je | reg/arith | `0x455aab: cmp $0x1,%rbx` | memory | 0x455ad7 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x573 | je | mem | `0x455afe: cmpb $0x0,0x20(%rsp)` | call | 0x455b56 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x580 | jne | mem | `0x455b0c: cmpq $0x0,(%rax)` | call+memory | 0x455b2a | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x5f4 | je | reg/arith | `0x455b80: cmp $0x1,%rbx` | memory | 0x455ba6 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x647 | je | mem | `0x455bd2: cmpb $0x0,0x20(%rsp)` | call | 0x455c6d | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x658 | jne | mem | `0x455be4: cmpq $0x0,(%rax)` | call+memory | 0x455c02 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x6bb | jne | reg/arith | `0x455c48: cmp %rax,%rsi` | memory | 0x455c1d | back |
+| Montgomery ladder carrier (window/scan inlined) | +0x72c | je | mem | `0x455cb7: cmpb $0x0,0x20(%rsp)` | call | 0x455dec | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x73d | jne | mem | `0x455cc9: cmpq $0x0,(%rax)` | call+memory | 0x455ce7 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x7b8 | jne | mem | `0x455d40: cmp %rax,0xe8(%rsp)` | memory | 0x455d0d | back |
+| Montgomery ladder carrier (window/scan inlined) | +0x7f0 | jne | reg/arith | `0x455d7e: or %al,%cl` | memory | 0x455db9 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x827 | jne | reg/arith | `0x455db4: cmp %rax,%rsi` | arithmetic/control | 0x455d89 | back |
+| Montgomery ladder carrier (window/scan inlined) | +0x82c | je | reg/arith | `0x455db9: test %r12,%r12` | memory | 0x455dce | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x851 | je | reg/arith | `0x455dce: test %bpl,%bpl` | arithmetic/control | 0x455a21 | back |
+| Montgomery ladder carrier (window/scan inlined) | +0x86a | je | reg/arith | `0x455df6: cmp $0x1,%rbx` | memory | 0x455e1c | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x8b8 | je | mem | `0x455e43: cmpb $0x0,0x20(%rsp)` | call | 0x455e96 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x8c5 | jne | mem | `0x455e51: cmpq $0x0,(%rax)` | call+memory | 0x455e6f | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x91f | je | reg/arith | `0x455eab: cmp $0x1,%rbx` | memory | 0x455ed4 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x95e | ja | reg/arith | `0x455eea: cmp $0x3f,%r13d` | memory | 0x45611e | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x97f | je | reg/arith | `0x455f0c: test %r13d,%r13d` | memory | 0x45611e | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x990 | jo | reg/arith | `0x455f1d: mul %rbx` | call+memory | 0x45611e | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x9bd | je | reg/arith | `0x455f49: cmp $0xffffffffffffffff,%rax` | call+memory | 0x45611e | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x9fe | je | reg/arith | `0x455f8a: cmp $0xffffffffffffffff,%rax` | memory | 0x4561ec | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xa13 | ja | mem | `0x455f9e: cmp 0x58(%rsp),%rbx` | memory | 0x456858 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xa2d | ja | reg/arith | `0x455fba: cmp %rax,%rbx` | memory | 0x45686e | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xa73 | ja | mem | `0x455ffe: cmp 0x58(%rsp),%r12` | memory | 0x45688e | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xa7e | jne | mem | `0x456009: cmp 0x68(%rsp),%rbx` | memory | 0x4568a5 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xaea | jb | reg/arith | `0x456076: sub $0x1,%r12` | memory | 0x4561f4 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xaf8 | jo | reg/arith | `0x456085: mul %rbx` | memory | 0x4568ee | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xb09 | jb | reg/arith | `0x456096: sub %rax,%rcx` | memory | 0x4566bd | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xb1a | jo | reg/arith | `0x4560a7: mul %rbx` | arithmetic/control | 0x4568df | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xb26 | jb | reg/arith | `0x4560b3: sub %rax,%rsi` | arithmetic/control | 0x4566e9 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xb2f | ja | reg/arith | `0x4560bc: cmp %rcx,%rbx` | memory | 0x4566f0 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xb80 | jne | reg/arith | `0x45610e: test %al,%al` | arithmetic/control | 0x456076 | back |
+| Montgomery ladder carrier (window/scan inlined) | +0xbde | jae | reg/arith | `0x45616a: cmp $0x7,%rcx` | arithmetic/control | 0x456174 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xc25 | jne | reg/arith | `0x4561b2: cmp %rcx,%rdx` | arithmetic/control | 0x456187 | back |
+| Montgomery ladder carrier (window/scan inlined) | +0xc2a | je | reg/arith | `0x4561b7: test %rax,%rax` | memory | 0x4561cf | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xc3d | jne | reg/arith | `0x4561ca: cmp %rdx,%rax` | memory | 0x4561c3 | back |
+| Montgomery ladder carrier (window/scan inlined) | +0xc73 | jb | reg/arith | `0x456200: cmp %rbp,%r12` | memory | 0x456116 | back |
+| Montgomery ladder carrier (window/scan inlined) | +0xc7e | jne | mem | `0x456209: cmp %rbx,0x48(%rsp)` | memory | 0x4568b3 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xc9f | jae | mem | `0x45622a: cmp 0x78(%rsp),%r12` | memory | 0x4562cf | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xcf6 | je | reg/arith | `0x456284: test %al,%al` | call+memory | 0x45673d | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xd46 | je | reg/arith | `0x4562d2: shr $0x20,%rax` | division | 0x4562e4 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xe2a | jo | mem | `0x4563b5: mulq 0x78(%rsp)` | memory | 0x45673d | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xe4f | je | mem | `0x4563da: cmp %rcx,0x78(%rsp)` | arithmetic/control | 0x45641e | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xe57 | jb | reg/arith | `0x4563e4: add %rax,%rsi` | arithmetic/control | 0x45673d | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xe60 | jae | reg/arith | `0x4563ed: cmp %rbp,%rsi` | memory | 0x4563cd | back |
+| Montgomery ladder carrier (window/scan inlined) | +0xe71 | jae | mem | `0x4563f9: cmp 0xf0(%rsp),%rdi` | memory | 0x45690c | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xf03 | je | reg/arith | `0x456491: test %al,%al` | memory | 0x45673d | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xf2f | jne | mem | `0x4564b7: decq 0xc8(%rsp)` | memory | 0x456442 | back |
+| Montgomery ladder carrier (window/scan inlined) | +0xf3a | je | mem | `0x4564c1: cmpq $0x0,0xd0(%rsp)` | memory | 0x4564e1 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xf7b | je | mem | `0x456503: cmp 0xd8(%rsp),%rcx` | memory | 0x45663f | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xf9e | jo | reg/arith | `0x45652b: mul %rbx` | arithmetic/control | 0x456931 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xfaa | jb | reg/arith | `0x456537: add %rbx,%rsi` | memory | 0x456940 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xfb5 | ja | mem | `0x456540: cmp 0x58(%rsp),%rsi` | memory | 0x45683e | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0xfc4 | je | mem | `0x45654b: cmpq $0x0,0xd0(%rsp)` | memory | 0x4564f2 | back |
+| Montgomery ladder carrier (window/scan inlined) | +0xfde | je | reg/arith | `0x45656a: test $0x1,%sil` | arithmetic/control | 0x456574 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x1035 | jne | mem | `0x4565c0: cmp %rsi,0x68(%rsp)` | memory | 0x456580 | back |
+| Montgomery ladder carrier (window/scan inlined) | +0x1047 | je | mem | `0x4565d2: cmp %r9,0x48(%rsp)` | memory | 0x4564f2 | back |
+| Montgomery ladder carrier (window/scan inlined) | +0x1059 | je | mem | `0x4565e4: testb $0x1,0x48(%rsp)` | memory | 0x456607 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x107c | je | mem | `0x456607: cmp %r9,0x48(%rsp)` | memory | 0x4564f2 | back |
+| Montgomery ladder carrier (window/scan inlined) | +0x10a8 | jne | mem | `0x456633: cmp %rsi,0x48(%rsp)` | arithmetic/control | 0x456612 | back |
+| Montgomery ladder carrier (window/scan inlined) | +0x10f7 | je | reg/arith | `0x456685: test %al,%al` | memory | 0x45672f | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x1122 | jne | mem | `0x4566a9: cmpq $0x0,0xb0(%rsp)` | arithmetic/control | 0x4563a2 | back |
+| Montgomery ladder carrier (window/scan inlined) | +0x11d5 | jne | reg/arith | `0x456763: or %al,%cl` | memory | 0x45679e | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x120c | jne | reg/arith | `0x456799: cmp %rax,%rsi` | memory | 0x45676e | back |
+| Montgomery ladder carrier (window/scan inlined) | +0x1217 | je | mem | `0x45679e: cmpq $0x0,0xb8(%rsp)` | memory | 0x4567b9 | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x1251 | jne | reg/arith | `0x4567df: or %al,%cl` | memory | 0x45681a | fwd |
+| Montgomery ladder carrier (window/scan inlined) | +0x1288 | jne | reg/arith | `0x456815: cmp %rax,%rsi` | memory | 0x4567ea | back |
+| Montgomery ladder carrier (window/scan inlined) | +0x1293 | je | mem | `0x45681a: cmpq $0x0,0xc0(%rsp)` | memory | 0x456121 | back |
+| Montgomery multiply (ladder-fused) | +0x3b | jne | reg/arith | `0x457768: or %r9,%rax` | memory | 0x457c99 | fwd |
+| Montgomery multiply (ladder-fused) | +0x51 | jne | mem | `0x457779: cmp %rax,0x1f0(%rsp)` | memory | 0x457c99 | fwd |
+| Montgomery multiply (ladder-fused) | +0x84 | ja | reg/arith | `0x4577ab: cmp $0x3c,%rax` | memory | 0x457cad | fwd |
+| Montgomery multiply (ladder-fused) | +0x584 | jne | reg/arith | `0x457cad: cmp $0x80,%rsi` | memory | 0x457dfe | fwd |
+| Montgomery multiply (ladder-fused) | +0x5eb | je | reg/arith | `0x457d14: cmp $0x400,%r15` | memory | 0x459a44 | fwd |
+| Montgomery multiply (ladder-fused) | +0x646 | jne | reg/arith | `0x457d6f: cmp $0x81,%rsi` | memory | 0x457d30 | back |
+binary_branch_audit: 2 expected targets resolved uniquely with complete disassembly; candidate sha256=d848e17338b3e9d3684d87f8ac25d525091e00b644a0db95b80c10896497e69a
+| Montgomery multiply (ladder-fused) | +0x6a6 | je | reg/arith | `0x457dcf: cmp $0x80,%r9` | memory | 0x457cf0 | back |
+| Montgomery multiply (ladder-fused) | +0x774 | je | mem | `0x457e9f: cmp 0x18(%rsp),%r13` | memory | 0x457fd8 | fwd |
+| Montgomery multiply (ladder-fused) | +0x78c | je | reg/arith | `0x457eb9: test %rax,%rax` | memory | 0x457f09 | fwd |
+| Montgomery multiply (ladder-fused) | +0x7d1 | jne | reg/arith | `0x457efe: cmp %rsi,%r14` | arithmetic/control | 0x457ec0 | back |
+| Montgomery multiply (ladder-fused) | +0x7d7 | je | reg/arith | `0x457f03: test $0x1,%dil` | memory | 0x457f26 | fwd |
+| Montgomery multiply (ladder-fused) | +0x82f | je | reg/arith | `0x457f5b: cmp $0x1,%rdi` | arithmetic/control | 0x457e88 | back |
+| Montgomery multiply (ladder-fused) | +0x83f | je | reg/arith | `0x457f6b: cmp $0x2,%rdi` | memory | 0x457e60 | back |
+| Montgomery multiply (ladder-fused) | +0x895 | jne | reg/arith | `0x457fc1: cmp $0x1,%rax` | memory | 0x457f80 | back |
+| Montgomery multiply (ladder-fused) | +0x89d | jne | reg/arith | `0x457fcb: test $0x1,%al` | arithmetic/control | 0x457e60 | back |
+| Montgomery multiply (ladder-fused) | +0x8b4 | je | reg/arith | `0x457fdc: test %rax,%rax` | memory | 0x459ae7 | fwd |
+| Montgomery multiply (ladder-fused) | +0x908 | jne | reg/arith | `0x458035: cmp %rdx,%r14` | arithmetic/control | 0x458000 | back |
+| Montgomery multiply (ladder-fused) | +0x90e | jne | reg/arith | `0x45803a: test $0x1,%dil` | arithmetic/control | 0x459af3 | fwd |
+| Montgomery multiply (ladder-fused) | +0x97b | je | reg/arith | `0x4580a4: cmp $0x200,%r15` | memory | 0x45818b | fwd |
+| Montgomery multiply (ladder-fused) | +0x9d3 | jne | reg/arith | `0x4580ff: cmp $0x41,%rsi` | memory | 0x4580c0 | back |
+| Montgomery multiply (ladder-fused) | +0xa33 | je | reg/arith | `0x45815f: cmp $0x40,%r9` | memory | 0x458080 | back |
+| Montgomery multiply (ladder-fused) | +0xa9a | jne | reg/arith | `0x4581c6: cmp $0x40,%rdx` | memory | 0x458190 | back |
+| Montgomery multiply (ladder-fused) | +0xaed | jne | reg/arith | `0x458219: cmp $0x40,%rdi` | arithmetic/control | 0x4581f0 | back |
+| Montgomery multiply (ladder-fused) | +0xe68 | jne | reg/arith | `0x458594: cmp $0x48,%rdx` | memory | 0x458320 | back |
+| Montgomery multiply (ladder-fused) | +0x1776 | jne | reg/arith | `0x458e9f: cmp $0x80,%rdx` | memory | 0x458a20 | back |
+| Montgomery multiply (ladder-fused) | +0x1dfe | jne | reg/arith | `0x45952a: cmp $0x30,%r15` | memory | 0x4593a0 | back |
+| Montgomery multiply (ladder-fused) | +0x1fbb | je | reg/arith | `0x4596e4: cmp $0x100,%r15` | memory | 0x4597cb | fwd |
+| Montgomery multiply (ladder-fused) | +0x2013 | jne | reg/arith | `0x45973f: cmp $0x21,%rsi` | memory | 0x459700 | back |
+| Montgomery multiply (ladder-fused) | +0x2073 | je | reg/arith | `0x45979f: cmp $0x20,%r9` | memory | 0x4596c0 | back |
+| Montgomery multiply (ladder-fused) | +0x20da | jne | reg/arith | `0x459806: cmp $0x20,%rdx` | memory | 0x4597d0 | back |
+| Montgomery multiply (ladder-fused) | +0x212d | jne | reg/arith | `0x459859: cmp $0x20,%rdi` | arithmetic/control | 0x459830 | back |
+| Montgomery multiply (ladder-fused) | +0x218b | je | reg/arith | `0x4598b4: cmp $0x180,%r15` | memory | 0x45999b | fwd |
+| Montgomery multiply (ladder-fused) | +0x21e3 | jne | reg/arith | `0x45990f: cmp $0x31,%rsi` | memory | 0x4598d0 | back |
+| Montgomery multiply (ladder-fused) | +0x2243 | je | reg/arith | `0x45996f: cmp $0x30,%r9` | memory | 0x459890 | back |
+| Montgomery multiply (ladder-fused) | +0x22ba | jne | reg/arith | `0x4599e6: cmp $0x31,%rdx` | memory | 0x4599b0 | back |
+| Montgomery multiply (ladder-fused) | +0x230d | jne | reg/arith | `0x459a39: cmp $0x30,%rdi` | arithmetic/control | 0x459a10 | back |
+| Montgomery multiply (ladder-fused) | +0x235d | jne | reg/arith | `0x459a86: cmp $0x80,%rdx` | memory | 0x459a50 | back |
+| Montgomery multiply (ladder-fused) | +0x23b0 | jne | reg/arith | `0x459ad9: cmp $0x80,%rdi` | arithmetic/control | 0x459ab0 | back |
+| Montgomery multiply (ladder-fused) | +0x2429 | jne | reg/arith | `0x459b56: cmp %r8,%rdi` | arithmetic/control | 0x459b30 | back |

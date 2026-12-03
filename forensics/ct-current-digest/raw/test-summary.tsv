@@ -3,5 +3,5 @@ window_taint	bn::arith::tests::ctgrind_secret_exponent_window	0	0	0	0
 window_control	bn::arith::tests::ctgrind_secret_exponent_window	4	1	0	99
 policy_taint	bn::arith::tests::ctgrind_secret_exponent_policy_width	0	0	0	0
 policy_control	bn::arith::tests::ctgrind_secret_exponent_policy_width	4	1	0	99
-rsa_exp_taint	rsa::ossl::tests::ctgrind_rsa_crt_secret_exponents	96056	117	0	99
-rsa_exp_control	rsa::ossl::tests::ctgrind_rsa_crt_secret_exponents	97051	111	0	99
+rsa_exp_taint	rsa::ossl::tests::ctgrind_rsa_crt_secret_exponents	96338	117	0	99
+rsa_exp_control	rsa::ossl::tests::ctgrind_rsa_crt_secret_exponents	95935	111	0	99
