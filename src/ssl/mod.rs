@@ -626,6 +626,15 @@ pub mod ssl_ciph;
 #[cfg(not(ossl_rs_artifact_crypto))]
 pub mod ssl_ciph_table;
 pub mod ssl_conf;
+// RT-SPLIT-1: `ssl_err_legacy.rs` is the crate's only emitter of
+// `ERR_load_SSL_strings` (one `#[no_mangle]` definition) and belongs to the SSL
+// artifact, like `ssl_ciph_table` above. It is compiled in the SSL-artifact
+// build (`ossl_rs_artifact_ssl`) and in the monolithic default build; the
+// crypto-artifact build (`ossl_rs_artifact_crypto`) excludes it so a crypto DSO
+// can never carry a second definition of that symbol. See the artifact-partition
+// note in `src/lib.rs`. This is a structural partition: no second DSO is built
+// here.
+#[cfg(not(ossl_rs_artifact_crypto))]
 pub mod ssl_err_legacy;
 pub mod ssl_init;
 pub mod ssl_lib;
@@ -679,5 +688,45 @@ mod cipher_table_partition_tests {
         assert_eq!(CIPHER_ALIASES.len(), 79);
         assert_eq!(CIPHER_ALIASES[0].name, &b"ALL\0"[..]);
         assert_eq!(CIPHER_ALIASES[0].valid, 0);
+    }
+}
+
+// RT-SPLIT-1 regression guard for the legacy error loader's artifact partition.
+// `ssl_err_legacy.rs` holds the crate's only definition of
+// `ERR_load_SSL_strings`; it must belong to the SSL artifact and be excluded
+// from the crypto artifact. The gate on this test mirrors the gate on the
+// module, so a crypto-artifact build compiles neither the module nor this
+// reference to it. The external, link-level half of the invariant (the
+// monolithic `libssl.so.3` defines the symbol exactly once) is checked with
+// `nm -D --defined-only`; the checks here pin the in-crate side.
+#[cfg(all(test, not(ossl_rs_artifact_crypto)))]
+mod legacy_error_partition_tests {
+    use core::ffi::c_int;
+
+    /// The module is compiled in this artifact and exposes the authority's
+    /// `int ERR_load_SSL_strings(void)` as an unmangled C symbol. The test is a
+    /// type-level assertion: it fails to compile if the module is absent from
+    /// this artifact or the exported signature changes.
+    #[test]
+    fn legacy_error_module_is_compiled_into_the_ssl_artifact() {
+        let _: extern "C" fn() -> c_int = crate::ssl::ssl_err_legacy::ERR_load_SSL_strings;
+    }
+
+    /// The declaration in `src/ssl/mod.rs` carries the SSL-artifact gate, and
+    /// the module defines the exported symbol exactly once. Both are pinned in
+    /// the source text because neither is expressible as a Rust type.
+    #[test]
+    fn legacy_error_module_is_gated_and_defined_once() {
+        let ssl_mod = include_str!("mod.rs");
+        assert!(
+            ssl_mod.contains("#[cfg(not(ossl_rs_artifact_crypto))]\npub mod ssl_err_legacy;"),
+            "ssl_err_legacy must be gated to the SSL artifact"
+        );
+        let legacy = include_str!("ssl_err_legacy.rs");
+        assert_eq!(
+            legacy.matches("fn ERR_load_SSL_strings(").count(),
+            1,
+            "ssl_err_legacy must define ERR_load_SSL_strings exactly once"
+        );
     }
 }
