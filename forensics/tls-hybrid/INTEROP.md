@@ -259,8 +259,9 @@ Raw per-case transcripts (candidate and peer) are written under
   negotiated group for classical and hybrid groups, through one shared
   resolution (`negotiated_group_id`). The rerun above shows the candidate
   witnessing its own group. Residual limits: the reduced TLS 1.3 key-share path
-  builds shares only for X25519 and the RFC 10024 hybrids (so secp256r1 is
-  covered by the TLS 1.2 test), and the handshake does not copy the group into
+  now also builds shares for `secp256r1`/`secp384r1` (see §8 and
+  `TLS13-ECDHE-SECP`), so those groups are covered over TLS 1.3 as well as TLS
+  1.2; and the handshake does not copy the group into
   `session->kex_group`, so a resumed connection's `kex_group` is only populated
   for a caller-installed/deserialised session; a zero session value falls back
   to the connection's current group.
@@ -268,3 +269,35 @@ Raw per-case transcripts (candidate and peer) are written under
   a mixed-group-list downgrade test and hybrid resumption/HRR coverage.
 - **Scope.** One peer (OpenSSL 4.1.1), one topology, one cert type, one cipher,
   small application record, no client auth, no timing/safety claims.
+
+## 8. Classical ECDHE TLS 1.3 interop (2026-12-03)
+
+After `TLS13-ECDHE-SECP` extended the TLS 1.3 key-share path to `secp256r1`
+(0x0017) and `secp384r1` (0x0018), the same driver was run with
+`--groups secp256r1,secp384r1` against the same bundled OpenSSL 4.1.1 peer, from
+a candidate rebuilt at the converted source (steps [1/4]-[3/4] of
+`build_phase2.sh`, no Phase-2 courts; `tls_peer` relinked against the fresh
+`install/lib`).
+
+```
+SUMMARY total=5 pass=5 fail=0
+```
+
+- `client-secp256r1`, `server-secp256r1`, `client-secp384r1`, `server-secp384r1`:
+  TLS 1.3 handshake and 15-byte application round-trip complete in both
+  directions; the candidate's accessors report `secp256r1` / `secp384r1`; the
+  peer independently witnesses the group (ServerHello `NamedGroup: secp256r1
+  (P-256) (23)`; `Peer Temp Key: ECDH, prime256v1, 256 bits` / `secp384r1`).
+- `server-negative-curveSM2`: unchanged negative control, clean failure.
+
+Harness change: `GROUP_IDS` now includes the two classical codepoints and the
+`--groups` option defaults to the previous hybrid list, so the recorded 7/7
+hybrid run is unchanged; the client-direction parser tolerates OpenSSL's
+`NamedGroup: <name> (<alias>) (<id>)` form and the server direction accepts the
+peer's `Peer Temp Key: ECDH, <curve>` witness for classical groups. These are
+wire-interoperability results, not downgrade-resistance or timing claims.
+
+Candidate identity at the run: source `2f619eac2` plus the `TLS13-ECDHE-SECP`
+batch; rebuilt `libssl.so.3` sha256 `fadb2322f0879e494c07…`, `libcrypto.so.3`
+sha256 `897eaf95dd5841609768…`, `tls_peer` sha256 `0c2cb970c62520f4b810…`. Raw
+transcripts are under `court/hybrid-interop/results-ecdhe/` (gitignored).

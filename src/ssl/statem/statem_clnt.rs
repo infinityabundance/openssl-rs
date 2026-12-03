@@ -1459,22 +1459,29 @@ pub(crate) unsafe fn tls_process_server_hello(s: *mut Ssl, msg: &[u8]) -> c_int 
         unsafe { ossl_statem_fatal(s, SSL_AD_DECODE_ERROR, SSL_R_BAD_KEY_SHARE) };
         return 0;
     }
+    // A NIST-curve share must be an uncompressed point; a compressed/hybrid/infinity form is a
+    // wire violation even when its length happens to fit.
+    if !crate::ssl::tls13_enc::tls13_ec_share_is_uncompressed(group, share) {
+        // SAFETY: `s` is live.
+        unsafe { ossl_statem_fatal(s, SSL_AD_ILLEGAL_PARAMETER, SSL_R_BAD_KEY_SHARE) };
+        return 0;
+    }
     if info.hybrid.is_none() {
-        // Only X25519 has a TLS1.3 client side in this reduction; the other classical rows are
-        // configured for TLS1.2. The server cannot select a group the client did not offer, and
-        // the client never offers these, so reaching here is an internal violation.
-        if group != crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x25519 {
-            // SAFETY: `s` is live.
-            unsafe { ossl_statem_fatal(s, SSL_AD_ILLEGAL_PARAMETER, SSL_R_BAD_KEY_SHARE) };
-            return 0;
-        }
-        // SAFETY: `s` is live; `share` is `info.server_share_len` (32) readable bytes.
-        let peer = unsafe { k::tls13_pkey_from_share(s, share.as_ptr(), share.len()) };
+        // A classical ECDHE share: X25519/X448 decode as a raw public key and the NIST curves as
+        // an encoded point. `tls12_peer_key_from_point` imports both through the provider, which
+        // refuses an off-curve point, point at infinity or wrong-length encoding, so a malformed
+        // share fails closed before any derivation.
+        // SAFETY: `s` is live; `share` is `info.server_share_len` readable bytes.
+        let peer =
+            unsafe { crate::ssl::statem::statem_srvr::tls12_peer_key_from_point(s, group, share) };
         if peer.is_null() {
             return 0;
         }
-        // SAFETY: `s` is live.
-        unsafe { (*s).peer_tmp = peer };
+        // SAFETY: `s` is live; the slot's previous owner, if any, is released first.
+        unsafe {
+            crate::evp::pkey::EVP_PKEY_free((*s).peer_tmp.cast());
+            (*s).peer_tmp = peer.cast();
+        }
     }
     // SAFETY: `s` is live; `share` is readable for its length.
     unsafe { client_derive_and_install(s, share) }

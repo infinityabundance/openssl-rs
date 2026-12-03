@@ -40,7 +40,10 @@ GROUP_IDS = {
     "X25519MLKEM768": 4588,      # 0x11EC
     "SecP256r1MLKEM768": 4587,   # 0x11EB
     "SecP384r1MLKEM1024": 4589,  # 0x11ED
+    "secp256r1": 23,             # 0x0017
+    "secp384r1": 24,             # 0x0018
 }
+DEFAULT_GROUPS = "X25519MLKEM768,SecP256r1MLKEM768,SecP384r1MLKEM1024"
 UNIMPLEMENTED_PEER_GROUP = "curveSM2MLKEM768"  # peer has it; candidate group table does not
 
 
@@ -81,15 +84,28 @@ def kv(text):
 
 
 def server_hello_group(trace_text):
-    """The NamedGroup in the ServerHello's key_share, from `s_server -trace`."""
+    """The NamedGroup in the ServerHello's key_share, from `s_server -trace`.
+
+    The NIST curves print an alias before the codepoint
+    (`NamedGroup: secp256r1 (P-256) (23)`), which the optional group tolerates.
+    """
     idx = trace_text.find("ServerHello")
     if idx < 0:
         return None
-    m = re.search(r"NamedGroup:\s*([A-Za-z0-9]+)\s*\((\d+)\)",
+    m = re.search(r"NamedGroup:\s*([A-Za-z0-9]+)(?:\s*\([^)]*\))?\s*\((\d+)\)",
                   trace_text[idx:])
     if not m:
         return None
     return (m.group(1), int(m.group(2)))
+
+
+# OpenSSL's `s_client` names the derived ephemeral curve in `Peer Temp Key` for classical
+# groups; map the curve name back to the TLS group name.
+PEER_CURVE_GROUP = {
+    "prime256v1": "secp256r1",
+    "secp384r1": "secp384r1",
+    "secp521r1": "secp521r1",
+}
 
 
 def stop(p):
@@ -186,9 +202,17 @@ def run_case(cand_peer, cand_env, bundle, cert, key, outdir, direction, group,
             with open(peer_path, "r", errors="replace") as f:
                 ptext = f.read()
             m = re.search(r"Negotiated TLS1\.3 group:\s*([A-Za-z0-9]+)", ptext)
-            peer_group_seen = (m.group(1), GROUP_IDS.get(m.group(1))) if m else None
+            if m:
+                peer_group_seen = (m.group(1), GROUP_IDS.get(m.group(1)))
+            else:
+                # OpenSSL prints ``Peer Temp Key: ECDH, prime256v1, 256 bits`` for the
+                # classical curves instead of a ``Negotiated TLS1.3 group`` line.
+                mt = re.search(r"Peer Temp Key: ECDH,\s*([A-Za-z0-9]+),", ptext)
+                if mt:
+                    name = PEER_CURVE_GROUP.get(mt.group(1), mt.group(1))
+                    peer_group_seen = (name, GROUP_IDS.get(name))
             peer_received = APP.decode() in ptext
-            peer_finished = peer_group_seen is not None
+            peer_finished = "New, TLSv1.3, Cipher is" in ptext
     finally:
         stop(srv)
         if lsock is not None:
@@ -299,6 +323,12 @@ def main():
     ap.add_argument("--cert", required=True)
     ap.add_argument("--key", required=True)
     ap.add_argument("--outdir", required=True)
+    ap.add_argument(
+        "--groups",
+        default=DEFAULT_GROUPS,
+        help="comma-separated group names to exercise in both directions "
+        "(default: the RFC 10024 hybrids)",
+    )
     args = ap.parse_args()
 
     os.makedirs(args.outdir, exist_ok=True)
@@ -307,7 +337,10 @@ def main():
     cand_env.pop("OPENSSL_MODULES", None)
 
     results = []
-    for group in ("X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024"):
+    for group in [g.strip() for g in args.groups.split(",") if g.strip()]:
+        if group not in GROUP_IDS:
+            raise SystemExit("unknown group %r (known: %s)"
+                             % (group, ", ".join(sorted(GROUP_IDS))))
         for direction in ("client", "server"):
             results.append(run_case(args.candidate_peer, cand_env, args.peer_bundle,
                                     args.cert, args.key, args.outdir, direction, group))

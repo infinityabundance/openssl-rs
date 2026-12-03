@@ -1800,13 +1800,14 @@ fn parse_client_hello_extensions<'a>(
                         .ok_or(HelloReject::DECODE_LENGTH_MISMATCH)?;
                     if p.keyshare_group == 0 {
                         if let Some(info) = crate::ssl::t1_lib::tls13_group_info(group) {
-                            // Only X25519 and the hybrid KEMs have a server path in this
-                            // reduction, and the share must be for a group the server also
-                            // offers. Keeping the first *offered* share (rather than the first
+                            // A group has a server path when it is a hybrid KEM or a classical
+                            // ECDHE row `tls1_group_id2kex` can generate. The share must be for a
+                            // group the server also offers, and its length must match the group
+                            // table. Keeping the first *offered* share (rather than the first
                             // usable one) preserves the authority's selection when a peer sends
                             // several shares and the server does not enable the first.
                             let usable = info.hybrid.is_some()
-                                || group == crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x25519;
+                                || crate::ssl::t1_lib::tls1_group_id2kex(group).is_some();
                             if usable
                                 && preferred_groups.contains(&group)
                                 && klen == info.client_share_len
@@ -2360,8 +2361,8 @@ pub(crate) unsafe fn tls_process_client_hello(s: *mut Ssl, hs: &[u8]) -> c_int {
     // authority (`tls_parse_ctos_key_share`, `extensions_srvr.c:965-997`) fails with
     // `SSL_R_NO_SUITABLE_KEY_SHARE` when the client's `supported_groups` and the server's list do
     // not intersect, or when the offered key share is for a group the server did not select.
-    // A TLS1.3 exchange here can be completed for X25519 and the RFC 10024 hybrids; the other
-    // classical rows are TLS1.2-only.
+    // A TLS1.3 exchange here can be completed for every classical ECDHE group `tls1_group_id2kex`
+    // supports (X25519, X448 and the NIST curves) and the RFC 10024 hybrids.
     if session_version == TLS1_3_VERSION && parsed.group_cnt > 0 {
         // SAFETY: `s` is live; `parsed.groups[..parsed.group_cnt]` is readable.
         let client_groups = &parsed.groups[..parsed.group_cnt];
@@ -2370,7 +2371,7 @@ pub(crate) unsafe fn tls_process_client_hello(s: *mut Ssl, hs: &[u8]) -> c_int {
         let overlap = client_groups.iter().any(|g| {
             server_groups.contains(g)
                 && crate::ssl::t1_lib::tls13_group_info(*g).is_some_and(|info| {
-                    info.hybrid.is_some() || *g == crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x25519
+                    info.hybrid.is_some() || crate::ssl::t1_lib::tls1_group_id2kex(*g).is_some()
                 })
         });
         // A key share that was offered must name a group the server also offers. A ClientHello
@@ -2662,20 +2663,27 @@ pub(crate) unsafe fn tls_process_client_hello(s: *mut Ssl, hs: &[u8]) -> c_int {
         if parsed.client_share.len() != info.client_share_len {
             return 0;
         }
+        // A NIST-curve share must be an uncompressed point; a malformed form is refused before
+        // the provider import.
+        if !crate::ssl::tls13_enc::tls13_ec_share_is_uncompressed(group, parsed.client_share) {
+            return 0;
+        }
         let peer = if info.hybrid.is_some() {
             // SAFETY: `s` is live; `parsed.client_share` is `info.client_share_len` readable bytes.
             unsafe { crate::ssl::tls13_enc::tls13_hybrid_peer_key(s, group, parsed.client_share) }
-        } else if group == crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x25519 {
-            // SAFETY: `s` is live; `parsed.client_share` is 32 readable bytes.
-            unsafe {
-                crate::ssl::tls13_enc::tls13_pkey_from_share(
-                    s,
-                    parsed.client_share.as_ptr(),
-                    parsed.client_share.len(),
-                )
-            }
         } else {
-            ptr::null_mut()
+            // Classical ECDHE: X25519/X448 import as a raw key and the NIST curves as an encoded
+            // point. The provider import validates the point, so a malformed share is refused
+            // here before any derivation.
+            // SAFETY: `s` is live; `parsed.client_share` is `info.client_share_len` readable bytes.
+            unsafe {
+                crate::ssl::statem::statem_srvr::tls12_peer_key_from_point(
+                    s,
+                    group,
+                    parsed.client_share,
+                )
+                .cast()
+            }
         };
         if peer.is_null() {
             return 0;
@@ -7883,6 +7891,69 @@ mod tls12_group_tests {
                 let (client_ok, server_ok) = drive(&p);
                 assert!(client_ok && server_ok, "TLS1.2 secp256r1 handshake failed");
                 assert_reports(&p, o::NID_X9_62_prime256v1, c"secp256r1");
+                free_pair(p);
+            }
+        }
+
+        #[test]
+        fn tls13_completed_connection_reports_secp256r1() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                pin_both(&p, c"secp256r1");
+                let (client_ok, server_ok) = drive(&p);
+                assert!(client_ok && server_ok, "TLS1.3 secp256r1 handshake failed");
+                assert_reports(&p, o::NID_X9_62_prime256v1, c"secp256r1");
+                free_pair(p);
+            }
+        }
+
+        #[test]
+        fn tls13_completed_connection_reports_secp384r1() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                pin_both(&p, c"secp384r1");
+                let (client_ok, server_ok) = drive(&p);
+                assert!(client_ok && server_ok, "TLS1.3 secp384r1 handshake failed");
+                assert_reports(&p, o::NID_secp384r1, c"secp384r1");
+                free_pair(p);
+            }
+        }
+
+        /// A ClientHello whose only key share names a group the server does not offer is refused:
+        /// the server's `supported_groups` and the client's do not intersect.
+        #[test]
+        fn tls13_share_for_a_group_the_server_does_not_offer_is_refused() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                for (s, list) in [(p.c, c"secp256r1"), (p.s, c"x25519")] {
+                    let ok = SSL_ctrl(
+                        s,
+                        SSL_CTRL_SET_GROUPS_LIST,
+                        0,
+                        list.as_ptr().cast_mut().cast::<c_void>(),
+                    );
+                    assert_eq!(ok, 1, "group list {list:?}");
+                }
+                let (client_ok, server_ok) = drive(&p);
+                assert!(
+                    !(client_ok && server_ok),
+                    "a share for a group the server never offered must not complete"
+                );
+                // SAFETY: `p.s` is live.
+                assert_ne!(
+                    crate::ssl::statem::statem::ossl_statem_in_error(p.s),
+                    0,
+                    "the server must fail closed"
+                );
                 free_pair(p);
             }
         }

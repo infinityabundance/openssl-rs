@@ -1307,21 +1307,15 @@ pub(crate) unsafe fn tls13_setup_cipher(s: *mut Ssl, cipher_id: u16) -> c_int {
     }
 }
 
-/// `EVP_PKEY_new_raw_public_key_ex` for an X25519 key share (`tls1_set_peer_legacy_sigalg`/
-/// `tls_parse_stoc_key_share`): wrap the peer's 32 encoded bytes in an `EVP_PKEY`.
-///
-/// # Safety
-/// `s` is live; `bytes` readable for `len`.
-pub(crate) unsafe fn tls13_pkey_from_share(
-    s: *mut Ssl,
-    bytes: *const u8,
-    len: usize,
-) -> *mut c_void {
-    // SAFETY: `s` is live.
-    unsafe {
-        let libctx = (*(*s).ctx).libctx;
-        let propq = (*(*s).ctx).propq();
-        EVP_PKEY_new_raw_public_key_ex(libctx, c"X25519".as_ptr(), propq, bytes, len).cast()
+/// TLS1.3 NIST-curve key shares use the uncompressed point form (`0x04 || X || Y`). The
+/// provider's point import also accepts compressed and hybrid encodings, and a bare `0x00` is its
+/// point-at-infinity encoding, so the wire boundary pins the form here. The length is separately
+/// fixed by the group table. Raw curves (`X25519`/`X448`) and the KEM hybrids carry opaque bytes
+/// and are not constrained.
+pub(crate) fn tls13_ec_share_is_uncompressed(group: u16, share: &[u8]) -> bool {
+    match crate::ssl::t1_lib::tls1_group_id2kex(group) {
+        Some((alg, _)) if alg == c"EC" => share.first() == Some(&0x04),
+        _ => true,
     }
 }
 
@@ -1329,9 +1323,10 @@ pub(crate) unsafe fn tls13_pkey_from_share(
 /// `out`. Returns the generated key (owned by the caller) and the share length, or `None` on
 /// failure.
 ///
-/// Only the groups this reduction implements a TLS1.3 key share for are accepted: X25519 and the
-/// RFC 10024 hybrid KEMs. A generated share whose length disagrees with the group table fails
-/// closed rather than being written.
+/// Every group in [`crate::ssl::t1_lib::TLS13_GROUPS`] is accepted: the classical ECDHE rows
+/// (`X25519`, `X448`, `secp256r1`, `secp384r1`, `secp521r1`) and the RFC 10024 hybrid KEMs. A
+/// generated share whose length disagrees with the group table fails closed rather than being
+/// written.
 ///
 /// # Safety
 /// `s` is live; `out` is writable for `out_cap` bytes.
@@ -1345,16 +1340,32 @@ pub(crate) unsafe fn tls13_generate_key_share(
     use crate::runtime::mem::CRYPTO_free;
 
     let info = crate::ssl::t1_lib::tls13_group_info(group)?;
-    // The other classical rows are TLS1.2 groups with no TLS1.3 key-share path in this reduction.
-    if info.hybrid.is_none() && group != crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x25519 {
-        return None;
-    }
     if out.is_null() || out_cap < info.client_share_len {
         return None;
     }
     // SAFETY: `s` is live per the contract.
     let (libctx, propq) = unsafe { ((*(*s).ctx).libctx, (*(*s).ctx).propq()) };
-    let mut params = [crate::params::END; 1];
+    // A classical NIST-curve row needs its named group supplied to the provider keygen; the
+    // raw-curve (`X25519`/`X448`) rows and the KEM hybrids take no group parameter.
+    // `tls1_group_id2kex` is the authority's own table, so the curve name cannot drift from the
+    // TLS1.2 ECDHE path.
+    let mut params = [crate::params::END; 2];
+    if info.hybrid.is_none() {
+        let (alg, group_name) = crate::ssl::t1_lib::tls1_group_id2kex(group)?;
+        if alg != info.keygen_alg {
+            return None;
+        }
+        if alg == c"EC" {
+            // SAFETY: `group_name` is a `'static` NUL-terminated string; `params` has room.
+            params[0] = unsafe {
+                crate::params::OSSL_PARAM_construct_utf8_string(
+                    c"group".as_ptr(),
+                    group_name.as_ptr().cast_mut(),
+                    0,
+                )
+            };
+        }
+    }
     // SAFETY: `libctx`/`propq` are the context's; `info.keygen_alg` is a static NUL-terminated
     // name; `params` is a terminated array. The answer is a fresh, owned key.
     let key =
@@ -3052,7 +3063,12 @@ mod tls13_hybrid_exchange {
             assert_eq!(n, 32);
 
             let zero = [0u8; 32];
-            let peer = tls13_pkey_from_share(s, zero.as_ptr(), zero.len());
+            let peer: *mut c_void = crate::ssl::statem::statem_srvr::tls12_peer_key_from_point(
+                s,
+                OSSL_TLS_GROUP_ID_x25519,
+                &zero,
+            )
+            .cast();
             assert!(!peer.is_null(), "a raw public key still constructs");
 
             let mut out = SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
@@ -3072,6 +3088,177 @@ mod tls13_hybrid_exchange {
 
             EVP_PKEY_free(peer.cast());
             EVP_PKEY_free(own_key.cast());
+            SSL_free(s);
+            SSL_CTX_free(ctx);
+        }
+    }
+}
+
+/// End-to-end exercises of the classical TLS1.3 ECDHE exchange for the NIST curves, through the
+/// exact helpers the handshake calls: per-side key-share generation, peer-point import and the
+/// ECDH derive that feeds the key schedule. No network or external tool is needed, and both sides
+/// must derive byte-identical secrets.
+#[cfg(test)]
+mod tls13_ecdhe_exchange {
+    #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
+
+    use super::*;
+    use crate::evp::pkey::EVP_PKEY_free;
+    use crate::ssl::methods::TLS_method;
+    use crate::ssl::ssl_lib::{SSL_CTX_free, SSL_CTX_new, SSL_free, SSL_new};
+    use crate::ssl::t1_lib::{
+        tls13_group_info, OSSL_TLS_GROUP_ID_secp256r1, OSSL_TLS_GROUP_ID_secp384r1,
+        TLS13_MAX_KEY_SHARE, TLS13_MAX_SHARED_SECRET,
+    };
+
+    /// Drive one full ECDHE exchange and assert both sides derive the same `expected`-byte secret.
+    fn exchange(group: u16, expected: usize) {
+        let _g = crate::test_support::lock_global_state();
+        // SAFETY: every object is created and released in this function; the buffers are this
+        // frame's and outlive the calls that write into them.
+        unsafe {
+            let cctx = SSL_CTX_new(TLS_method());
+            let sctx = SSL_CTX_new(TLS_method());
+            assert!(!cctx.is_null() && !sctx.is_null());
+            let c = SSL_new(cctx);
+            let s = SSL_new(sctx);
+            assert!(!c.is_null() && !s.is_null());
+
+            let info = tls13_group_info(group).expect("registered ECDHE group");
+
+            let mut cshare = [0u8; TLS13_MAX_KEY_SHARE];
+            let (cpriv, clen) =
+                tls13_generate_key_share(c, group, cshare.as_mut_ptr(), cshare.len())
+                    .expect("client key share");
+            assert_eq!(clen, info.client_share_len);
+            // TLS requires the uncompressed point encoding, never a compressed form.
+            assert_eq!(cshare[0], 0x04, "client share is an uncompressed point");
+            assert!(tls13_ec_share_is_uncompressed(group, &cshare[..clen]));
+
+            let s_peer = crate::ssl::statem::statem_srvr::tls12_peer_key_from_point(
+                s,
+                group,
+                &cshare[..clen],
+            );
+            assert!(!s_peer.is_null(), "the client share imports on the server");
+
+            let mut sshare = [0u8; TLS13_MAX_KEY_SHARE];
+            let (spriv, slen) =
+                tls13_generate_key_share(s, group, sshare.as_mut_ptr(), sshare.len())
+                    .expect("server key share");
+            assert_eq!(slen, info.server_share_len);
+            assert_eq!(sshare[0], 0x04, "server share is an uncompressed point");
+
+            let c_peer = crate::ssl::statem::statem_srvr::tls12_peer_key_from_point(
+                c,
+                group,
+                &sshare[..slen],
+            );
+            assert!(!c_peer.is_null(), "the server share imports on the client");
+
+            let mut ssecret = SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
+            let mut sl = 0usize;
+            assert_eq!(
+                tls13_derive_shared(
+                    s,
+                    spriv,
+                    s_peer.cast(),
+                    ssecret.as_mut_ptr(),
+                    TLS13_MAX_SHARED_SECRET,
+                    &mut sl,
+                ),
+                1,
+                "server derives"
+            );
+            assert_eq!(sl, expected);
+            assert_eq!(sl, info.shared_len);
+
+            let mut csecret = SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
+            let mut cl = 0usize;
+            assert_eq!(
+                tls13_derive_shared(
+                    c,
+                    cpriv,
+                    c_peer.cast(),
+                    csecret.as_mut_ptr(),
+                    TLS13_MAX_SHARED_SECRET,
+                    &mut cl,
+                ),
+                1,
+                "client derives"
+            );
+            assert_eq!(cl, expected);
+            assert_eq!(
+                &csecret.as_slice()[..cl],
+                &ssecret.as_slice()[..sl],
+                "both sides must derive byte-identical shared secrets"
+            );
+
+            EVP_PKEY_free(s_peer.cast());
+            EVP_PKEY_free(c_peer.cast());
+            EVP_PKEY_free(spriv.cast());
+            EVP_PKEY_free(cpriv.cast());
+            SSL_free(c);
+            SSL_free(s);
+            SSL_CTX_free(cctx);
+            SSL_CTX_free(sctx);
+        }
+    }
+
+    #[test]
+    fn secp256r1_end_to_end_shared_secret() {
+        exchange(OSSL_TLS_GROUP_ID_secp256r1, 32);
+    }
+
+    #[test]
+    fn secp384r1_end_to_end_shared_secret() {
+        exchange(OSSL_TLS_GROUP_ID_secp384r1, 48);
+    }
+
+    /// Malformed NIST-curve shares fail closed: a wrong length, an off-curve point, the infinity
+    /// form and a compressed/hybrid form are all refused before any derivation.
+    #[test]
+    fn malformed_ec_points_are_refused() {
+        let _g = crate::test_support::lock_global_state();
+        // SAFETY: every object is created and released in this function.
+        unsafe {
+            let ctx = SSL_CTX_new(TLS_method());
+            assert!(!ctx.is_null());
+            let s = SSL_new(ctx);
+            assert!(!s.is_null());
+            let group = OSSL_TLS_GROUP_ID_secp256r1;
+            let info = tls13_group_info(group).unwrap();
+
+            // One byte short of the group's 65-byte share.
+            let short = vec![0x04u8; info.client_share_len - 1];
+            assert!(
+                crate::ssl::statem::statem_srvr::tls12_peer_key_from_point(s, group, &short)
+                    .is_null(),
+                "a wrong-length share must be refused"
+            );
+
+            // Off-curve: uncompressed form with x = y = 0, which is not on P-256.
+            let mut off = vec![0u8; info.client_share_len];
+            off[0] = 0x04;
+            assert!(
+                crate::ssl::statem::statem_srvr::tls12_peer_key_from_point(s, group, &off)
+                    .is_null(),
+                "an off-curve point must be refused"
+            );
+
+            // Point at infinity: the canonical encoding is the single 0x00 octet, which is not the
+            // uncompressed form and not the group's length, so both gates refuse it.
+            assert!(
+                !tls13_ec_share_is_uncompressed(group, &[0x00]),
+                "the infinity form is not an uncompressed point"
+            );
+            assert_ne!(1usize, info.client_share_len);
+
+            // A compressed/hybrid form is not the TLS1.3 uncompressed encoding.
+            let mut hybrid = vec![0x02u8; info.client_share_len];
+            hybrid[0] = 0x06;
+            assert!(!tls13_ec_share_is_uncompressed(group, &hybrid));
+
             SSL_free(s);
             SSL_CTX_free(ctx);
         }

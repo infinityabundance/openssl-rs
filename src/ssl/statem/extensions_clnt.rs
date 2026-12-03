@@ -41,7 +41,7 @@ use crate::runtime::owned_buf::OwnedBuf;
 use crate::ssl::ssl_lib::{Ssl, TLS1_3_VERSION, TLSEXT_STATUSTYPE_OCSP};
 use crate::ssl::statem::statem_lib::ssl_get_min_max_version;
 use crate::ssl::statem::statem_srvr::BytesWriter;
-use crate::ssl::t1_lib::{tls1_get_supported_groups, OSSL_TLS_GROUP_ID_x25519};
+use crate::ssl::t1_lib::tls1_get_supported_groups;
 
 /// `TLSEXT_TYPE_renegotiate` — `tls1.h:110`.
 const TLSEXT_TYPE_RENEGOTIATE: u16 = 0xff01;
@@ -366,12 +366,13 @@ pub(crate) unsafe fn tls_construct_extensions(s: *mut Ssl, pkt: *mut Wpacket) ->
 
             // The key share is built for the first configured group this reduction can complete.
             // The default list still begins with X25519, so the default policy is unchanged; a
-            // connection that configures an RFC 10024 hybrid gets that hybrid's share.
+            // connection that configures a classical ECDHE curve or an RFC 10024 hybrid gets that
+            // group's share.
             let groups = tls1_get_supported_groups(s);
-            let chosen = groups.iter().copied().find(|g| {
-                crate::ssl::t1_lib::tls13_group_info(*g)
-                    .is_some_and(|info| info.hybrid.is_some() || *g == OSSL_TLS_GROUP_ID_x25519)
-            });
+            let chosen = groups
+                .iter()
+                .copied()
+                .find(|g| crate::ssl::t1_lib::tls13_group_info(*g).is_some());
             let Some(group) = chosen else {
                 return 0;
             };

@@ -39,6 +39,7 @@ use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::ssl::ssl_lib::Ssl;
 use crate::ssl::statem::statem_srvr::BytesWriter;
+#[cfg(test)]
 use crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x25519;
 
 /// `TLSEXT_TYPE_supported_versions` — `tls1.h:151`.
@@ -111,8 +112,7 @@ fn write_psk_selected_identity(w: &mut BytesWriter<'_>) -> bool {
 /// # Safety
 /// `s` must be a live connection and `pkt` a live packet.
 pub(crate) unsafe fn tls_construct_extensions(s: *mut Ssl, pkt: *mut Wpacket) -> c_int {
-    use crate::evp::pkey::{evp_pkey_keygen, EVP_PKEY_free, EVP_PKEY_get1_encoded_public_key};
-    use crate::runtime::mem::CRYPTO_free;
+    use crate::evp::pkey::EVP_PKEY_free;
 
     let Some(block) = OwnedBuf::new(EXT_SCRATCH, SeamFile::NULL, 0) else {
         return 0;
@@ -133,8 +133,9 @@ pub(crate) unsafe fn tls_construct_extensions(s: *mut Ssl, pkt: *mut Wpacket) ->
         }
 
         // `key_share` (`extensions.c:334`). The group the ClientHello selected decides the
-        // exchange: X25519 keeps the classical arm, a hybrid group runs the provider's KEM
-        // encapsulation and stashes the combined secret for the key schedule.
+        // exchange: a hybrid group runs the provider's KEM encapsulation and stashes the combined
+        // secret for the key schedule; a classical ECDHE row generates its ephemeral through the
+        // same `tls13_generate_key_share` the client uses.
         let group = (*s).group_id;
         let Some(info) = crate::ssl::t1_lib::tls13_group_info(group) else {
             return 0;
@@ -172,29 +173,24 @@ pub(crate) unsafe fn tls_construct_extensions(s: *mut Ssl, pkt: *mut Wpacket) ->
             let dst = &mut (*s).tls13_kex_secret;
             dst[..secret_len].copy_from_slice(&secret.as_slice()[..secret_len]);
             (*s).tls13_kex_secret_len = secret_len;
-        } else if group == OSSL_TLS_GROUP_ID_x25519 {
-            let (libctx, propq) = ((*(*s).ctx).libctx, (*(*s).ctx).propq());
-            let mut params = [crate::params::END; 1];
-            let key = evp_pkey_keygen(libctx, c"X25519".as_ptr(), propq, params.as_mut_ptr());
-            if key.is_null() {
-                return 0;
-            }
-            let mut pub_ = ptr::null_mut::<u8>();
-            let publen = EVP_PKEY_get1_encoded_public_key(key, &mut pub_);
-            if publen == 0 {
-                EVP_PKEY_free(key);
-                return 0;
-            }
-            let pub_key = core::slice::from_raw_parts(pub_, publen);
-            let wrote_share = write_key_share(&mut w, group, pub_key);
-            CRYPTO_free(pub_.cast(), ptr::null(), 0);
-            if !wrote_share {
-                EVP_PKEY_free(key);
-                return 0;
-            }
-            skey = key;
         } else {
-            return 0;
+            // Classical ECDHE (X25519, X448, secp256r1, secp384r1, secp521r1): the generator
+            // supplies the named curve for the NIST rows and the raw key otherwise.
+            let mut share = [0u8; MAX_KEY_SHARE];
+            let Some((key, share_len)) = crate::ssl::tls13_enc::tls13_generate_key_share(
+                s,
+                group,
+                share.as_mut_ptr(),
+                share.len(),
+            ) else {
+                return 0;
+            };
+            if !write_key_share(&mut w, group, &share[..share_len]) {
+                // `key` is the fresh key this frame owns.
+                EVP_PKEY_free(key.cast());
+                return 0;
+            }
+            skey = key.cast();
         }
 
         // `pre_shared_key` (`extensions.c:335`), sent only on a resumed connection.
