@@ -7,7 +7,7 @@ Resume from this file. Do not re-derive what is recorded here.
 - `staging` HEAD at the end of this session: see the commit that adds this
   file. Working tree clean apart from untracked derived outputs
   (`artifacts/install-*`, `evidence/build-window-2026-12-02/gate-out/`).
-- Library test floor: **2735 passed / 0 failed / 56 ignored**.
+- Library test floor: **2742 passed / 0 failed / 56 ignored**.
 - `main` is unchanged at `843c91c09` and **cannot be advanced** — see below.
 - `release/0.0.55` (tag `v0.0.55`) is published to crates.io. No verified-release
   claim is made.
@@ -28,6 +28,10 @@ Resume from this file. Do not re-derive what is recorded here.
 | Phase-24 gap classification | `1c05191a6` | `docs/PHASE-24-DOWNSTREAM-1000-SEAL.md` §13.9 |
 | Group negotiation surface + honest findings | `bb66dd5b0` | `INTEROP.md` §9 |
 | RT-SPLIT-1 premise falsified | `79fd44425` | `forensics/rt-split/INCREMENT-1.md` |
+| `RT-SPLIT-1` (a) artifact gate | `8b2a8a76b` | `INCREMENT-1.md` |
+| `RT-SPLIT-1` (b) explicit boundary | `f4f794900` | `INCREMENT-1.md` |
+| Ledger/checkpoint premise correction | `a9a0dfee0` | — |
+| `TLS13-RESUMPTION-GROUP` part 1 (`session.kex_group`) | `10ce9bc68` | ledger |
 
 Notable results worth not re-litigating:
 
@@ -121,19 +125,16 @@ python3 forensics/tools/phase24_courts.py
 
 ## Open work, in priority order
 
-1. `RT-SPLIT-1` under its **corrected** scope (the re-scoped brief is in
-   the session transcript, and the corrected acceptance criteria are in
-   `forensics/rt-split/INCREMENT-1.md`): gate the existing single emitter
-   of `ERR_load_SSL_strings` to the SSL artifact, route
-   `openssl_init_crypto` through an explicit boundary that also serves
-   `ssl_init.rs:76`, and prove at-most-once. Latent defect to close:
-   `pub mod ssl_err_legacy;` (`src/ssl/mod.rs:629`) is unconditional, so a
-   crypto-artifact build would emit a duplicate.
-2. `TLS13-RESUMPTION-GROUP` — no in-crate TLS 1.3 resumption exists: the
-   client never builds `pre_shared_key`/`cookie`
-   (`extensions_clnt.rs:29-31`, `ssl_sess.rs:92-94`) and the handshake
-   never copies the negotiated group into `session.kex_group`
-   (`t1_lib.rs:1285-1288`).
+1. `RT-ALLOC` — cross-DSO allocation/destruction conservation, recorded as a
+   consumer-visible defect. Not yet diagnosed: find the observed evidence
+   first (grep `docs/`, `forensics/` for `RT-ALLOC`, `cross-DSO`, the
+   `LIBSSL-EMBEDDED-COPY` finding) and say plainly whether it is an observed
+   failure or a modelled risk. Do not invent a repro.
+2. `TLS13-RESUMPTION-GROUP` — part 1 landed (`session.kex_group` is now
+   recorded at completion, `10ce9bc68`). Still open: no in-crate TLS 1.3
+   resumption exists, because the client never builds
+   `pre_shared_key`/`cookie` (`extensions_clnt.rs:29-31`,
+   `ssl_sess.rs:92-94`). The resumption *value* is therefore untested.
 3. `TLS13-HRR` — assessed at ~500–900 lines across five files. Do not start
    it as a side task.
 4. `artifacts/phase2/**` is stale relative to source (`libssl 11ec3121…`
@@ -155,10 +156,15 @@ python3 forensics/tools/phase24_courts.py
 - Root-owned `artifacts/phase2/**` and some `forensics/` outputs cannot be
   restored with `git checkout` as the user. Restore them as root in the
   court image, or leave them and say so.
-- A `spawn_agent` call failed with a context-length error
-  (14.4 M tokens requested against a 1,048,576 limit) after thirteen
-  successful dispatches. That is a §25 context incident: persist state,
-  start a fresh thread, do not retry at the same size.
+- A `spawn_agent` call failed with a context-length error at the end of
+  this session: 677,793 tokens in messages plus a 384,000-token completion
+  reservation, against a 1,048,576 limit. Dispatch then stopped for this
+  thread (§25). Resume in a **fresh thread**; the subagents inherit the
+  thread's accumulated history, so this ceiling arrives sooner in a long
+  session than in a short one. Persist, do not retry at the same size.
+- A `spawn_agent` call failed earlier at 14.4 M tokens requested; that was
+  the same class of failure, not a bad brief. Reducing the unit of work
+  restored dispatch for four more units before the ceiling returned.
 
 ## Verbatim next brief
 
