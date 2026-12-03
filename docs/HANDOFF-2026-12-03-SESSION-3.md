@@ -131,17 +131,37 @@ python3 forensics/tools/phase24_courts.py
 
 ## Open work, in priority order
 
-0a. **`F-CT-RSA-CRT-RECOMB` (next thread's first task).** The RSA CRT
-   recombination at `src/rsa/ossl.rs:2580-2602` uses variable-time
-   `BN_sub`/`BN_add`/`BN_mod_add`/`BN_mul` on private `m1,r1,p,q,iqmp`
-   instead of the authority's `BN_mod_sub_fixed_top`, and `normalise`
-   then carries the secret length into `memmove`/`memset` lengths and
-   `finish_grow` sizes. Six classes are classified SECRET_DEPENDENT in
-   `forensics/ct-rsa-crt/RECEIPT.md` §8, with addresses. Make the
-   recombination fixed-width, prove per-class contexts fall at one digest,
-   keep 161/161 authority lines, and add a `crt_dec` mode driving
-   `RSA_private_decrypt` (where the result is secret plaintext).
-   Verbatim brief is already in `docs/TODO-LEDGER.md` next-action column.
+0a. **`F-CT-RSA-CRT-RECOMB` — repaired, residue attributed, still OPEN.**
+   The recombination at `src/rsa/ossl.rs:2580-2602` now uses fixed-width
+   helpers (`mod_sub_fixed_top_into`, `mul_fixed_top_into`, untrimmed
+   Montgomery conversion, `copy_magnitude_fixed_width`), and the borrow/T8
+   masks pass through `value_barrier` because LLVM was re-branching them.
+   Measured at `75d1740c` (gate PASS, 0 carriers; curl 3/3 at `dc301132`):
+   contexts 241 → 180 and 220 → 162, with `add_fallible`, `sub_fallible`,
+   `BN_nnmod`, `BN_add`, `BN_mul`, `BN_mod_mul_montgomery` and `BN_free`
+   gone as top frames; timing flat (−0.12%).
+
+   Attribution of the remaining 180: **none is on the CRT recombination
+   path**, and the private-exponent carrier contributes 0. They are the
+   tail verification (`rem_fallible` → `mod_exp_core` → `BN_mod_exp_mont`
+   with the public `e`), plus public-boundary conversion of the result.
+   `divide_fallible` 32 → 42 is not a pure relabel: `BN_nnmod`'s 10 left
+   with the recombination, but the tail's `rem_fallible` went 22 → 42
+   because fixed-width `store_consttime` now hands the tail an
+   unnormalised, zero-padded `r0`, exposing more of the same Algorithm-D
+   sites.
+
+   The one remaining actionable option: run the tail verify through a
+   fixed-schedule reduction. Feasible — the consttime ladder replaces
+   division with fixed-width Montgomery REDC — but
+   `LadderWidth::Modulus` is ~4–5× RSA, and the `PublicExponent` width
+   (~+10–15%) needs a new `mont.rs` entry plus the `ossl.rs` tail change,
+   which is larger than one coherent edit. Not started, by decision.
+
+   `crt_dec` (driving `RSA_private_decrypt`) is now measured: its class
+   table matches `crt`, but `mod_exp_core` and `BN_bn2binpad` move from
+   RESULT_DECISION to SECRET_DEPENDENT, because the result is secret
+   plaintext.
 
 0. **Re-scope or re-run the register-borne branch audits** — see the new
    `docs/CT-AUDIT-SCOPE.md`. The ML-KEM canaries showed the branch
