@@ -7,7 +7,7 @@ Resume from this file. Do not re-derive what is recorded here.
 - `staging` HEAD at the end of this session: see the commit that adds this
   file. Working tree clean apart from untracked derived outputs
   (`artifacts/install-*`, `evidence/build-window-2026-12-02/gate-out/`).
-- Library test floor: **2742 passed / 0 failed / 56 ignored**.
+- Library test floor: **2743 passed / 0 failed / 56 ignored**.
 - `main` is unchanged at `843c91c09` and **cannot be advanced** — see below.
 - `release/0.0.55` (tag `v0.0.55`) is published to crates.io. No verified-release
   claim is made.
@@ -32,6 +32,12 @@ Resume from this file. Do not re-derive what is recorded here.
 | `RT-SPLIT-1` (b) explicit boundary | `f4f794900` | `INCREMENT-1.md` |
 | Ledger/checkpoint premise correction | `a9a0dfee0` | — |
 | `TLS13-RESUMPTION-GROUP` part 1 (`session.kex_group`) | `10ce9bc68` | ledger |
+| CT audit scope re-written (register-borne) | `5607b1aea` | `docs/CT-AUDIT-SCOPE.md` |
+| `TLS-HYBRID-SECRET-LIFETIME` — secret lived for the whole connection | `fefc23c26` | ledger |
+| `DS-CURL-HYBRID` — curl 3/3 hybrid, control refuses | `1decab43e` | `forensics/downstream/curl-hybrid/` |
+| Current-digest ctgrind **finds a secret branch** | `876a72179` | `forensics/ct-current-digest/` |
+| `SRC-BN-SELECT-CT` fixed with `value_barrier` (+2.5%) | `0b79d8496` | same receipt |
+| `CT-RSA-CRT-DSO` artefact-level ctgrind, 0 carrier | `b74ef0245` | `forensics/ct-rsa-crt/` |
 
 Notable results worth not re-litigating:
 
