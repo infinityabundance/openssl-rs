@@ -52,9 +52,11 @@ fn ossl_init_ssl_base() {
 /// function forwards the pointer there unchanged: its `filename` and `appname` fields must
 /// each be NULL or NUL-terminated C strings that stay live until this function returns,
 /// and the object itself must not be moved, freed, or concurrently written for the
-/// duration of this call. Stating the full contract here matters: a caller that satisfies only "NULL or
-/// a live settings object" could still drive the callee's data race or read past a
-/// non-terminated `filename`.
+/// duration of this call. A non-NULL `settings` call must also happen before any
+/// other thread uses the library, the authority's ordering requirement for a
+/// settings-bearing initialisation. Stating the full contract here matters: a caller
+/// that satisfies only "NULL or a live settings object" could still drive the callee's
+/// data race or read past a non-terminated `filename`.
 #[no_mangle]
 pub unsafe extern "C" fn OPENSSL_init_ssl(
     opts: u64,
@@ -68,11 +70,12 @@ pub unsafe extern "C" fn OPENSSL_init_ssl(
         if opts & OPENSSL_INIT_NO_LOAD_CONFIG == 0 {
             opts |= OPENSSL_INIT_LOAD_CONFIG;
         }
-        // SAFETY: `settings` is NULL or a live `OPENSSL_INIT_SETTINGS` whose `filename`
-        // and `appname` fields are NUL-terminated and stay live for this call, per this
-        // function's contract, which restates the callee's requirement because the
-        // pointer is forwarded unchanged. Routing through `dso_shared` makes the `stopped`
-        // refusal libcrypto's, so both DSOs observe one init state.
+        // SAFETY: this function's contract is the non-NULL-settings case of the boundary
+        // `dso_shared::openssl_init_crypto`: `settings` is NULL or a live `OPENSSL_INIT_SETTINGS`
+        // whose `filename`/`appname` are NUL or NUL-terminated C strings that stay live for this
+        // call and are not concurrently written, and a non-NULL call precedes any other thread's
+        // use of the library. The pointer is forwarded unchanged. Routing through `dso_shared`
+        // makes the `stopped` refusal libcrypto's, so both DSOs observe one init state.
         if unsafe { crate::runtime::dso_shared::openssl_init_crypto(opts, settings) } == 0 {
             return 0;
         }

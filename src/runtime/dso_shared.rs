@@ -405,23 +405,71 @@ pub(crate) fn err_state_ptr() -> *mut ErrState {
     }
 }
 
-/// `int OPENSSL_init_crypto(uint64_t opts, const OPENSSL_INIT_SETTINGS *settings)`, routed through
-/// libcrypto's exported owner.
+// ---------------------------------------------------------------------------
+// The `OPENSSL_init_crypto` boundary
+// ---------------------------------------------------------------------------
+//
+// Both libssl init entry points — `OPENSSL_init_ssl` (`ssl/ssl_init.rs`) and
+// `ERR_load_SSL_strings` (`ssl/ssl_err_legacy.rs`) — reach the *authority's*
+// `OPENSSL_init_crypto` only through the two entries below, so after libcrypto's
+// `OPENSSL_cleanup` they observe the same `stopped` flag and refuse instead of
+// consulting (and resurrecting through) this DSO's private copy. The raw
+// `dlsym`/fallback is the private `init_crypto_impl`; the two documented entries
+// are the whole dependency the SSL side has on the runtime.
+
+/// `int OPENSSL_init_crypto(uint64_t opts, const OPENSSL_INIT_SETTINGS *settings)`,
+/// routed through libcrypto's exported owner.
 ///
 /// This is the one init/`stopped` state both DSOs observe. libssl's `OPENSSL_init_ssl`
-/// (`ssl/ssl_init.rs`) and `ERR_load_SSL_strings` (`ssl/ssl_err_legacy.rs`) call it, so after
-/// libcrypto's `OPENSSL_cleanup` they see the same `stopped` flag the authority's import sees
-/// and refuse, instead of consulting this DSO's private copy. It also reaches the crypto string
-/// table that `ERR_reason_error_string` reads through libcrypto. `SSL_CTX_new_ex`
-/// (`ssl_lib.c:4005`) and `CRYPTO_set_mem_functions`'s async arm were the first callers.
+/// (`ssl/ssl_init.rs`) calls it, so after libcrypto's `OPENSSL_cleanup` it sees the same
+/// `stopped` flag the authority's import sees and refuses, instead of consulting this DSO's
+/// private copy. It also reaches the crypto string table that `ERR_reason_error_string` reads
+/// through libcrypto. `SSL_CTX_new_ex` (`ssl_lib.c:4005`) and
+/// `CRYPTO_set_mem_functions`'s async arm were the first callers.
+///
+/// A caller that passes a null settings object should use
+/// [`openssl_init_crypto_default`], which states that total case in a safe signature.
 ///
 /// # Safety
-/// `settings` must be NULL or a live `OPENSSL_INIT_SETTINGS` satisfying
-/// [`crate::runtime::init::OPENSSL_init_crypto`]'s settings contract: its `filename` and
-/// `appname` fields each NULL or NUL-terminated C strings that stay live until this call
-/// returns, and the object itself not moved, freed, or concurrently written for the duration.
-/// The pointer is forwarded unchanged.
+/// The obligation is entirely about `settings`; `opts` is a plain value.
+///
+/// * `settings == NULL`: **no precondition.** The initialiser reads no caller memory and its
+///   `RUN_ONCE`/`stopped` state handles ordering and concurrency, so the call is total and safe
+///   from any thread at any time.
+/// * `settings != NULL`: `settings` must be a live, properly aligned
+///   `OPENSSL_INIT_SETTINGS` satisfying
+///   [`crate::runtime::init::OPENSSL_init_crypto`]'s settings contract — its `filename` and
+///   `appname` fields each NULL or NUL-terminated C strings that stay live until this call
+///   returns, and the object itself not moved, freed, or concurrently written for the duration —
+///   **and** the call must happen before any other thread uses the library, as the authority
+///   requires of a non-NULL-settings initialisation. The pointer is forwarded unchanged;
+///   ownership is not taken and the object is not released here.
 pub(crate) unsafe fn openssl_init_crypto(opts: u64, settings: *const OpenSslInitSettings) -> c_int {
+    // SAFETY: `settings` is forwarded per this function's contract.
+    unsafe { init_crypto_impl(opts, settings) }
+}
+
+/// `openssl_init_crypto(opts, NULL)` as a **safe** operation.
+///
+/// A null settings object is the authority's "default settings" and is the
+/// precondition-free case of [`openssl_init_crypto`]: no caller memory is read, and the
+/// initialiser's own `RUN_ONCE`/`stopped` state handles ordering and concurrency. This is the
+/// boundary `ERR_load_SSL_strings` (`ssl/ssl_err_legacy.rs`) uses, so that its null-settings
+/// call is expressed by a safe signature instead of an `unsafe` block justified only by a null
+/// literal.
+pub(crate) fn openssl_init_crypto_default(opts: u64) -> c_int {
+    // SAFETY: `settings` is null, which is the total (precondition-free) case of
+    // `openssl_init_crypto`; no caller memory is read and no ordering obligation is imposed.
+    unsafe { init_crypto_impl(opts, ptr::null()) }
+}
+
+/// Resolve libcrypto's exported `OPENSSL_init_crypto` and call it, or call this DSO's local
+/// owner when no sibling exports it. The one raw mechanism both entries above share.
+///
+/// # Safety
+/// `settings` must be null or satisfy the settings contract of [`openssl_init_crypto`]; the
+/// pointer is forwarded unchanged.
+unsafe fn init_crypto_impl(opts: u64, settings: *const OpenSslInitSettings) -> c_int {
     let p = OPENSSL_INIT_CRYPTO.resolve(c"OPENSSL_init_crypto");
     if p.is_null() {
         // SAFETY: forwarded per this function's contract.
