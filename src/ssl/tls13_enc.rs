@@ -1325,6 +1325,207 @@ pub(crate) unsafe fn tls13_pkey_from_share(
     }
 }
 
+/// Generate this side's TLS1.3 ephemeral for `group` and write its encoded `KeyShareEntry` into
+/// `out`. Returns the generated key (owned by the caller) and the share length, or `None` on
+/// failure.
+///
+/// Only the groups this reduction implements a TLS1.3 key share for are accepted: X25519 and the
+/// RFC 10024 hybrid KEMs. A generated share whose length disagrees with the group table fails
+/// closed rather than being written.
+///
+/// # Safety
+/// `s` is live; `out` is writable for `out_cap` bytes.
+pub(crate) unsafe fn tls13_generate_key_share(
+    s: *mut Ssl,
+    group: u16,
+    out: *mut u8,
+    out_cap: usize,
+) -> Option<(*mut c_void, usize)> {
+    use crate::evp::pkey::{evp_pkey_keygen, EVP_PKEY_free, EVP_PKEY_get1_encoded_public_key};
+    use crate::runtime::mem::CRYPTO_free;
+
+    let info = crate::ssl::t1_lib::tls13_group_info(group)?;
+    // The other classical rows are TLS1.2 groups with no TLS1.3 key-share path in this reduction.
+    if info.hybrid.is_none() && group != crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x25519 {
+        return None;
+    }
+    if out.is_null() || out_cap < info.client_share_len {
+        return None;
+    }
+    // SAFETY: `s` is live per the contract.
+    let (libctx, propq) = unsafe { ((*(*s).ctx).libctx, (*(*s).ctx).propq()) };
+    let mut params = [crate::params::END; 1];
+    // SAFETY: `libctx`/`propq` are the context's; `info.keygen_alg` is a static NUL-terminated
+    // name; `params` is a terminated array. The answer is a fresh, owned key.
+    let key =
+        unsafe { evp_pkey_keygen(libctx, info.keygen_alg.as_ptr(), propq, params.as_mut_ptr()) };
+    if key.is_null() {
+        return None;
+    }
+    let mut pub_ = ptr::null_mut::<u8>();
+    // SAFETY: `key` is live; `pub_` is this frame's writable slot.
+    let len = unsafe { EVP_PKEY_get1_encoded_public_key(key, &mut pub_) };
+    if len != info.client_share_len || len > out_cap {
+        // SAFETY: a non-NULL `pub_` is the allocator's block owned here; `key` is this frame's.
+        unsafe {
+            if !pub_.is_null() {
+                CRYPTO_free(pub_.cast(), ptr::null(), 0);
+            }
+            EVP_PKEY_free(key);
+        }
+        return None;
+    }
+    // SAFETY: `pub_` is readable for `len`; `out` is writable for `out_cap >= len`; the ranges do
+    // not overlap (one is a fresh allocation, the other the caller's).
+    unsafe {
+        ptr::copy_nonoverlapping(pub_, out, len);
+        CRYPTO_free(pub_.cast(), ptr::null(), 0);
+    }
+    Some((key.cast(), len))
+}
+
+/// Wrap a peer's hybrid `KeyShareEntry` as the public key the KEM encapsulate/decapsulate path
+/// expects. The bytes are the provider's own encoded hybrid public key, so the length is the
+/// group's client-share length.
+///
+/// # Safety
+/// `s` is live; `share` is readable for its length.
+pub(crate) unsafe fn tls13_hybrid_peer_key(s: *mut Ssl, group: u16, share: &[u8]) -> *mut c_void {
+    let Some(info) = crate::ssl::t1_lib::tls13_group_info(group) else {
+        return ptr::null_mut();
+    };
+    if info.hybrid.is_none() || share.len() != info.client_share_len {
+        return ptr::null_mut();
+    }
+    // SAFETY: `s` is live.
+    let (libctx, propq) = unsafe { ((*(*s).ctx).libctx, (*(*s).ctx).propq()) };
+    // SAFETY: the algorithm name is a static NUL-terminated string; `share` is readable for its
+    // length; the constructor answers a fresh key owned by the caller.
+    unsafe {
+        EVP_PKEY_new_raw_public_key_ex(
+            libctx,
+            info.keygen_alg.as_ptr(),
+            propq,
+            share.as_ptr(),
+            share.len(),
+        )
+        .cast()
+    }
+}
+
+/// The responder's half of a hybrid TLS1.3 exchange: encapsulate to the client's hybrid public
+/// key, writing the server's `KeyShareEntry` into `out_share` and the combined shared secret into
+/// `out_secret` (classical ‖ ML-KEM in the authority's per-group order).
+///
+/// A length that disagrees with the group table is a refusal, and the secret buffer is cleansed
+/// before returning so no partial secret survives.
+///
+/// # Safety
+/// `s` is live; `peer_key` is a live hybrid `EVP_PKEY`; the output buffers are writable for
+/// their stated capacities.
+pub(crate) unsafe fn tls13_server_encapsulate(
+    s: *mut Ssl,
+    group: u16,
+    peer_key: *mut c_void,
+    out_share: *mut u8,
+    out_share_cap: usize,
+    out_secret: *mut u8,
+    out_secret_cap: usize,
+) -> Option<(usize, usize)> {
+    use crate::evp::kem::{EVP_PKEY_encapsulate, EVP_PKEY_encapsulate_init};
+
+    let info = crate::ssl::t1_lib::tls13_group_info(group)?;
+    if info.hybrid.is_none()
+        || peer_key.is_null()
+        || out_share.is_null()
+        || out_secret.is_null()
+        || out_share_cap < info.server_share_len
+        || out_secret_cap < info.shared_len
+    {
+        return None;
+    }
+    // SAFETY: `s` is live.
+    let (libctx, propq) = unsafe { ((*(*s).ctx).libctx, (*(*s).ctx).propq()) };
+    // SAFETY: `peer_key` is a live key; the context borrows it for this call only.
+    let ctx = unsafe { EVP_PKEY_CTX_new_from_pkey(libctx, peer_key.cast::<EvpPkey>(), propq) };
+    if ctx.is_null() {
+        return None;
+    }
+    let mut clen = out_share_cap;
+    let mut slen = out_secret_cap;
+    // SAFETY: `ctx` is live; the output buffers are writable for their capacities; the lengths are
+    // this frame's locals.
+    let ok = unsafe {
+        EVP_PKEY_encapsulate_init(ctx, ptr::null()) > 0
+            && EVP_PKEY_encapsulate(ctx, out_share, &mut clen, out_secret, &mut slen) > 0
+    };
+    // SAFETY: `ctx` is this frame's own context.
+    unsafe { EVP_PKEY_CTX_free(ctx) };
+    if !ok || clen != info.server_share_len || slen != info.shared_len {
+        // SAFETY: `out_secret` is writable for `out_secret_cap` bytes.
+        unsafe { crate::runtime::mem::OPENSSL_cleanse(out_secret.cast(), out_secret_cap) };
+        return None;
+    }
+    Some((clen, slen))
+}
+
+/// The initiator's half of a hybrid TLS1.3 exchange: decapsulate the server's `KeyShareEntry`
+/// with the client's hybrid private key. A wrong-length share is refused before any KEM call
+/// (a decode error), distinct from a correct-length ciphertext the KEM rejects or implicitly
+/// rejects.
+///
+/// # Safety
+/// `s` is live; `client_key` is a live hybrid `EVP_PKEY`; `server_share` is readable for its
+/// length; `out_secret` is writable for `out_secret_cap` bytes.
+pub(crate) unsafe fn tls13_client_decapsulate(
+    s: *mut Ssl,
+    group: u16,
+    client_key: *mut c_void,
+    server_share: &[u8],
+    out_secret: *mut u8,
+    out_secret_cap: usize,
+) -> Option<usize> {
+    use crate::evp::kem::{EVP_PKEY_decapsulate, EVP_PKEY_decapsulate_init};
+
+    let info = crate::ssl::t1_lib::tls13_group_info(group)?;
+    if info.hybrid.is_none()
+        || client_key.is_null()
+        || out_secret.is_null()
+        || server_share.len() != info.server_share_len
+        || out_secret_cap < info.shared_len
+    {
+        return None;
+    }
+    // SAFETY: `s` is live.
+    let (libctx, propq) = unsafe { ((*(*s).ctx).libctx, (*(*s).ctx).propq()) };
+    // SAFETY: `client_key` is a live key; the context borrows it for this call only.
+    let ctx = unsafe { EVP_PKEY_CTX_new_from_pkey(libctx, client_key.cast::<EvpPkey>(), propq) };
+    if ctx.is_null() {
+        return None;
+    }
+    let mut slen = out_secret_cap;
+    // SAFETY: `ctx` is live; `out_secret` is writable for `out_secret_cap`; `server_share` is
+    // readable for its length.
+    let ok = unsafe {
+        EVP_PKEY_decapsulate_init(ctx, ptr::null()) > 0
+            && EVP_PKEY_decapsulate(
+                ctx,
+                out_secret,
+                &mut slen,
+                server_share.as_ptr(),
+                server_share.len(),
+            ) > 0
+    };
+    // SAFETY: `ctx` is this frame's own context.
+    unsafe { EVP_PKEY_CTX_free(ctx) };
+    if !ok || slen != info.shared_len {
+        // SAFETY: `out_secret` is writable for `out_secret_cap` bytes.
+        unsafe { crate::runtime::mem::OPENSSL_cleanse(out_secret.cast(), out_secret_cap) };
+        return None;
+    }
+    Some(slen)
+}
+
 /// `int ssl_derive(...)` — `s3_lib.c:5474-5528`, the ECDH half: `shared = derive(privkey,
 /// pubkey)`.
 ///
@@ -2610,5 +2811,269 @@ mod tests {
             "tls13_enc canary: pre-fix binder compare read {hashsize} bytes from a {short}-byte \
              input (out of bounds); post-fix refuses before any read"
         );
+    }
+}
+
+/// End-to-end exercises of the RFC 10024 hybrid key exchange through the exact helpers the
+/// handshake calls: client key-share generation, responder encapsulation, initiator decapsulation.
+/// They need no network and no external tool, and they assert byte-identical secrets on both
+/// sides as well as the group's own geometry.
+#[cfg(test)]
+mod tls13_hybrid_exchange {
+    #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
+
+    use super::*;
+    use crate::evp::pkey::EVP_PKEY_free;
+    use crate::ssl::methods::TLS_method;
+    use crate::ssl::ssl_lib::{SSL_CTX_free, SSL_CTX_new, SSL_free, SSL_new};
+    use crate::ssl::t1_lib::{
+        tls13_group_info, OSSL_TLS_GROUP_ID_x25519, TLS13_MAX_KEY_SHARE, TLS13_MAX_SHARED_SECRET,
+    };
+
+    /// Drive one full hybrid exchange and assert both sides derive the same `expected`-byte secret.
+    fn exchange(group: u16, expected: usize) {
+        let _g = crate::test_support::lock_global_state();
+        // SAFETY: every object is created and released in this function; the buffers are this
+        // frame's and outlive the calls that write into them.
+        unsafe {
+            let cctx = SSL_CTX_new(TLS_method());
+            let sctx = SSL_CTX_new(TLS_method());
+            assert!(!cctx.is_null() && !sctx.is_null());
+            let c = SSL_new(cctx);
+            let s = SSL_new(sctx);
+            assert!(!c.is_null() && !s.is_null());
+
+            let info = tls13_group_info(group).expect("registered hybrid group");
+            let mut cshare = [0u8; TLS13_MAX_KEY_SHARE];
+            let (cpriv, clen) =
+                tls13_generate_key_share(c, group, cshare.as_mut_ptr(), cshare.len())
+                    .expect("client key share");
+            assert_eq!(clen, info.client_share_len);
+
+            let peer = tls13_hybrid_peer_key(s, group, &cshare[..clen]);
+            assert!(
+                !peer.is_null(),
+                "the client share imports as a hybrid public key"
+            );
+
+            let mut sshare = [0u8; TLS13_MAX_KEY_SHARE];
+            let mut ssecret = SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
+            let (slen, sseclen) = tls13_server_encapsulate(
+                s,
+                group,
+                peer,
+                sshare.as_mut_ptr(),
+                sshare.len(),
+                ssecret.as_mut_ptr(),
+                TLS13_MAX_SHARED_SECRET,
+            )
+            .expect("server encapsulation");
+            assert_eq!(slen, info.server_share_len);
+            assert_eq!(sseclen, expected);
+            assert_eq!(sseclen, info.shared_len);
+
+            let mut csecret = SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
+            let cseclen = tls13_client_decapsulate(
+                c,
+                group,
+                cpriv,
+                &sshare[..slen],
+                csecret.as_mut_ptr(),
+                TLS13_MAX_SHARED_SECRET,
+            )
+            .expect("client decapsulation");
+            assert_eq!(cseclen, expected);
+            assert_eq!(
+                &csecret.as_slice()[..cseclen],
+                &ssecret.as_slice()[..sseclen],
+                "both sides must derive byte-identical shared secrets"
+            );
+
+            EVP_PKEY_free(peer.cast());
+            EVP_PKEY_free(cpriv.cast());
+            SSL_free(c);
+            SSL_free(s);
+            SSL_CTX_free(cctx);
+            SSL_CTX_free(sctx);
+        }
+    }
+
+    #[test]
+    fn x25519mlkem768_end_to_end_shared_secret() {
+        exchange(crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_X25519MLKEM768, 64);
+    }
+
+    #[test]
+    fn secp256r1mlkem768_end_to_end_shared_secret() {
+        exchange(crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_SecP256r1MLKEM768, 64);
+    }
+
+    #[test]
+    fn secp384r1mlkem1024_end_to_end_shared_secret() {
+        exchange(crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024, 80);
+    }
+
+    /// A truncated or over-long server share is refused before any KEM call, and an over-long
+    /// client share is not importable.
+    #[test]
+    fn wrong_length_shares_are_refused() {
+        let _g = crate::test_support::lock_global_state();
+        // SAFETY: every object is created and released in this function.
+        unsafe {
+            let ctx = SSL_CTX_new(TLS_method());
+            assert!(!ctx.is_null());
+            let s = SSL_new(ctx);
+            assert!(!s.is_null());
+            let group = crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_X25519MLKEM768;
+            let info = tls13_group_info(group).unwrap();
+            let mut share = [0u8; TLS13_MAX_KEY_SHARE];
+            let (cpriv, n) = tls13_generate_key_share(s, group, share.as_mut_ptr(), share.len())
+                .expect("client share");
+            assert_eq!(n, info.client_share_len);
+
+            let mut out = SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
+            let short = [0u8; 1];
+            assert!(tls13_client_decapsulate(
+                s,
+                group,
+                cpriv,
+                &short,
+                out.as_mut_ptr(),
+                TLS13_MAX_SHARED_SECRET
+            )
+            .is_none());
+
+            let long = vec![0u8; info.server_share_len + 1];
+            assert!(tls13_client_decapsulate(
+                s,
+                group,
+                cpriv,
+                &long,
+                out.as_mut_ptr(),
+                TLS13_MAX_SHARED_SECRET
+            )
+            .is_none());
+
+            let overlong = vec![0u8; info.client_share_len + 1];
+            assert!(tls13_hybrid_peer_key(s, group, &overlong).is_null());
+
+            EVP_PKEY_free(cpriv.cast());
+            SSL_free(s);
+            SSL_CTX_free(ctx);
+        }
+    }
+
+    /// A correct-length ciphertext whose ML-KEM half is zeroed must never reproduce the legitimate
+    /// secret. ML-KEM defines *implicit rejection* rather than a failure, so the honest assertion
+    /// is "not accepted as the real secret" — either an explicit refusal or a different secret.
+    #[test]
+    fn zeroed_ml_kem_ciphertext_never_yields_the_real_secret() {
+        let _g = crate::test_support::lock_global_state();
+        // SAFETY: every object is created and released in this function.
+        unsafe {
+            let cctx = SSL_CTX_new(TLS_method());
+            let sctx = SSL_CTX_new(TLS_method());
+            assert!(!cctx.is_null() && !sctx.is_null());
+            let c = SSL_new(cctx);
+            let s = SSL_new(sctx);
+            assert!(!c.is_null() && !s.is_null());
+
+            let group = crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024;
+            let info = tls13_group_info(group).unwrap();
+            let h = info.hybrid.unwrap();
+            let mut cshare = [0u8; TLS13_MAX_KEY_SHARE];
+            let (cpriv, clen) =
+                tls13_generate_key_share(c, group, cshare.as_mut_ptr(), cshare.len()).unwrap();
+            let peer = tls13_hybrid_peer_key(s, group, &cshare[..clen]);
+            assert!(!peer.is_null());
+
+            let mut sshare = [0u8; TLS13_MAX_KEY_SHARE];
+            let mut real = SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
+            let (slen, real_len) = tls13_server_encapsulate(
+                s,
+                group,
+                peer,
+                sshare.as_mut_ptr(),
+                sshare.len(),
+                real.as_mut_ptr(),
+                TLS13_MAX_SHARED_SECRET,
+            )
+            .unwrap();
+
+            let mut tampered = sshare[..slen].to_vec();
+            let start = if h.ml_kem_first {
+                0
+            } else {
+                h.classical_pub_len
+            };
+            tampered[start..start + h.mlkem_ctext_len].fill(0);
+
+            let mut got = SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
+            match tls13_client_decapsulate(
+                c,
+                group,
+                cpriv,
+                &tampered,
+                got.as_mut_ptr(),
+                TLS13_MAX_SHARED_SECRET,
+            ) {
+                None => {}
+                Some(n) => assert_ne!(
+                    &got.as_slice()[..n],
+                    &real.as_slice()[..real_len],
+                    "implicit rejection must not reproduce the legitimate secret"
+                ),
+            }
+
+            EVP_PKEY_free(peer.cast());
+            EVP_PKEY_free(cpriv.cast());
+            SSL_free(c);
+            SSL_free(s);
+            SSL_CTX_free(cctx);
+            SSL_CTX_free(sctx);
+        }
+    }
+
+    /// A low-order (all-zero) X25519 public key must not produce a shared secret.
+    #[test]
+    fn low_order_x25519_share_is_refused() {
+        let _g = crate::test_support::lock_global_state();
+        // SAFETY: every object is created and released in this function.
+        unsafe {
+            let ctx = SSL_CTX_new(TLS_method());
+            assert!(!ctx.is_null());
+            let s = SSL_new(ctx);
+            assert!(!s.is_null());
+
+            let mut own = [0u8; TLS13_MAX_KEY_SHARE];
+            let (own_key, n) =
+                tls13_generate_key_share(s, OSSL_TLS_GROUP_ID_x25519, own.as_mut_ptr(), own.len())
+                    .expect("client X25519 share");
+            assert_eq!(n, 32);
+
+            let zero = [0u8; 32];
+            let peer = tls13_pkey_from_share(s, zero.as_ptr(), zero.len());
+            assert!(!peer.is_null(), "a raw public key still constructs");
+
+            let mut out = SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
+            let mut len = 0usize;
+            let r = tls13_derive_shared(
+                s,
+                own_key,
+                peer,
+                out.as_mut_ptr(),
+                TLS13_MAX_SHARED_SECRET,
+                &mut len,
+            );
+            assert_eq!(
+                r, 0,
+                "an all-zero X25519 peer point must be rejected, not hashed into a secret"
+            );
+
+            EVP_PKEY_free(peer.cast());
+            EVP_PKEY_free(own_key.cast());
+            SSL_free(s);
+            SSL_CTX_free(ctx);
+        }
     }
 }

@@ -30,7 +30,7 @@
     {"id": "RT-ALLOC", "area": "RUNTIME", "item": "Cross-DSO allocation/destruction conservation", "status": "OPEN", "evidence": "consumer-visible defect", "next": "repair + test"},
 
     {"id": "TLS-HYBRID-DESIGN", "area": "TLS", "item": "Hybrid TLS consumption design (21 tasks)", "status": "DONE", "evidence": "docs/CAMPAIGN-C/DESIGN-TASKS.json", "next": "none"},
-    {"id": "TLS-HYBRID-IMPL", "area": "TLS", "item": "Consume groups in handshake; SecretArray<64> -> >=80", "status": "OPEN", "evidence": "provider layer only", "next": "implement + build"},
+    {"id": "TLS-HYBRID-IMPL", "area": "TLS", "item": "Consume RFC 10024 hybrid groups in the TLS1.3 handshake; shared-secret geometry derived from the group table (max 80)", "status": "DONE", "evidence": "src/ssl/t1_lib.rs TLS13_GROUPS + const geometry checks; src/ssl/tls13_enc.rs client/server hybrid helpers; client/server statem wiring; 6 tls13_hybrid_exchange tests + 2 geometry tests; 2702 lib tests pass", "next": "TLS-HYBRID-INTEROP. Default policy unchanged: hybrids are selectable only when configured; DEFAULT_GROUPS still has no hybrid"},
     {"id": "TLS-HYBRID-INTEROP", "area": "TLS", "item": "Interop + downgrade/resumption tests", "status": "OPEN", "evidence": "none", "next": "after impl"},
     {"id": "PKI-PQ", "area": "PKI", "item": "PQ cert encoders present; composite/chain/policy absent", "status": "OPEN", "evidence": "Campaign C inventory", "next": "implement per RFC"},
 

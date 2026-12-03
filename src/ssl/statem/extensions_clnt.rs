@@ -97,8 +97,10 @@ const SSL_OP_NO_TICKET: u64 = 16_384;
 const EXT_SCRATCH: usize = 4096;
 /// The reduced group table bound the fixed body buffer can encode.
 const MAX_GROUPS: usize = 255;
-/// The reduced X25519 public key bound the fixed key-share body can encode.
-const MAX_KEY_SHARE: usize = 128;
+/// The largest encoded key share any registered TLS1.3 group produces, derived from the group
+/// table (`src/ssl/t1_lib.rs`) rather than a hand-written bound: a hybrid client share is 1216,
+/// 1249 or 1665 bytes, never the 128 a classical X25519 share needs.
+const MAX_KEY_SHARE: usize = crate::ssl::t1_lib::TLS13_MAX_KEY_SHARE;
 
 /// `type || length(2) || body`, the authority's `WPACKET_put_bytes_u16` +
 /// `WPACKET_start_sub_packet_u16` + payload + `WPACKET_close` shape.
@@ -360,35 +362,41 @@ pub(crate) unsafe fn tls_construct_extensions(s: *mut Ssl, pkt: *mut Wpacket) ->
                 return 0;
             }
 
-            use crate::evp::pkey::{
-                evp_pkey_keygen, EVP_PKEY_free, EVP_PKEY_get1_encoded_public_key,
-            };
-            use crate::runtime::mem::CRYPTO_free;
+            use crate::evp::pkey::EVP_PKEY_free;
 
-            let (libctx, propq) = ((*(*s).ctx).libctx, (*(*s).ctx).propq());
-            let mut params = [crate::params::END; 1];
-            let pkey = evp_pkey_keygen(libctx, c"X25519".as_ptr(), propq, params.as_mut_ptr());
-            if pkey.is_null() {
+            // The key share is built for the first configured group this reduction can complete.
+            // The default list still begins with X25519, so the default policy is unchanged; a
+            // connection that configures an RFC 10024 hybrid gets that hybrid's share.
+            let groups = tls1_get_supported_groups(s);
+            let chosen = groups.iter().copied().find(|g| {
+                crate::ssl::t1_lib::tls13_group_info(*g)
+                    .is_some_and(|info| info.hybrid.is_some() || *g == OSSL_TLS_GROUP_ID_x25519)
+            });
+            let Some(group) = chosen else {
                 return 0;
-            }
-            let mut pub_ = ptr::null_mut::<u8>();
-            let publen = EVP_PKEY_get1_encoded_public_key(pkey, &mut pub_);
-            if publen == 0 {
-                EVP_PKEY_free(pkey);
+            };
+            let mut share = [0u8; MAX_KEY_SHARE];
+            let Some((pkey, share_len)) = crate::ssl::tls13_enc::tls13_generate_key_share(
+                s,
+                group,
+                share.as_mut_ptr(),
+                share.len(),
+            ) else {
                 return 0;
-            }
-            let key = core::slice::from_raw_parts(pub_, publen);
-            let written = write_key_share(&mut w, OSSL_TLS_GROUP_ID_x25519, key);
-            CRYPTO_free(pub_.cast(), ptr::null(), 0);
+            };
+            let written = write_key_share(&mut w, group, &share[..share_len]);
             if !written {
-                EVP_PKEY_free(pkey);
+                // `pkey` is the fresh key this frame owns.
+                EVP_PKEY_free(pkey.cast());
                 return 0;
             }
             // The slot owns the previous ephemeral, if any.
             if !(*s).pkey.is_null() {
+                // `pkey` is the connection's prior ephemeral, owned here.
                 EVP_PKEY_free((*s).pkey.cast());
             }
-            (*s).pkey = pkey.cast();
+            (*s).pkey = pkey;
+            (*s).group_id = group;
         }
 
         // `post_handshake_auth` (`extensions.c:280`).

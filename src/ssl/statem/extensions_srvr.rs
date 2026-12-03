@@ -54,11 +54,12 @@ const TLSEXT_TYPE_PSK: u16 = 41;
 pub(crate) const SSL_EXT_TLS1_3_SERVER_HELLO: c_int = 0x80;
 
 /// The extension block scratch bound. A ServerHello block is three rows
-/// (`supported_versions` 6 bytes, `key_share` at most 4 + 128, `pre_shared_key` 6), so 4 KiB is
-/// the same generous bound the client's constructor uses.
+/// (`supported_versions` 6 bytes, `key_share` at most 4 + [`TLS13_MAX_KEY_SHARE`], `pre_shared_key`
+/// 6), so 4 KiB is the same generous bound the client's constructor uses.
 const EXT_SCRATCH: usize = 4096;
-/// `MAX_KEY_SHARE` (the client's bound, `extensions_clnt.rs`): an X25519 share is 32 bytes.
-const MAX_KEY_SHARE: usize = 128;
+/// The largest encoded key share any registered TLS1.3 group produces (1665 for
+/// SecP384r1MLKEM1024), derived from the group table rather than a classical-only 128.
+const MAX_KEY_SHARE: usize = crate::ssl::t1_lib::TLS13_MAX_KEY_SHARE;
 
 /// `supported_versions` (`extensions_srvr.c:1924-1942`):
 /// `type(2) || length(2) || selected_version(2)`.
@@ -131,58 +132,113 @@ pub(crate) unsafe fn tls_construct_extensions(s: *mut Ssl, pkt: *mut Wpacket) ->
             return 0;
         }
 
-        // `key_share` (`extensions.c:334`). The reduced path generates only an X25519 share.
+        // `key_share` (`extensions.c:334`). The group the ClientHello selected decides the
+        // exchange: X25519 keeps the classical arm, a hybrid group runs the provider's KEM
+        // encapsulation and stashes the combined secret for the key schedule.
         let group = (*s).group_id;
-        if group != OSSL_TLS_GROUP_ID_x25519 {
+        let Some(info) = crate::ssl::t1_lib::tls13_group_info(group) else {
             return 0;
-        }
-        let (libctx, propq) = ((*(*s).ctx).libctx, (*(*s).ctx).propq());
-        let mut params = [crate::params::END; 1];
-        let skey = evp_pkey_keygen(libctx, c"X25519".as_ptr(), propq, params.as_mut_ptr());
-        if skey.is_null() {
-            return 0;
-        }
-        let mut pub_ = ptr::null_mut::<u8>();
-        let publen = EVP_PKEY_get1_encoded_public_key(skey, &mut pub_);
-        if publen == 0 {
-            EVP_PKEY_free(skey);
-            return 0;
-        }
-        let key = core::slice::from_raw_parts(pub_, publen);
-        let wrote_share = write_key_share(&mut w, group, key);
-        CRYPTO_free(pub_.cast(), ptr::null(), 0);
-        if !wrote_share {
-            EVP_PKEY_free(skey);
+        };
+        // A construction starts with no hybrid secret; the post-ServerHello block consumes it.
+        (*s).tls13_kex_secret_len = 0;
+        // The classical ephemeral, published only after a successful commit. The hybrid arm needs
+        // no long-lived `EVP_PKEY`: the provider's encapsulation borrows the peer's public key.
+        let mut skey: *mut crate::evp::pkey::EvpPkey = ptr::null_mut();
+        if info.hybrid.is_some() {
+            let peer = (*s).peer_tmp;
+            if peer.is_null() {
+                return 0;
+            }
+            let mut share = [0u8; MAX_KEY_SHARE];
+            let mut secret = crate::runtime::secret::SecretArray::<
+                { crate::ssl::t1_lib::TLS13_MAX_SHARED_SECRET },
+            >::new();
+            let Some((share_len, secret_len)) = crate::ssl::tls13_enc::tls13_server_encapsulate(
+                s,
+                group,
+                peer,
+                share.as_mut_ptr(),
+                share.len(),
+                secret.as_mut_ptr(),
+                crate::ssl::t1_lib::TLS13_MAX_SHARED_SECRET,
+            ) else {
+                return 0;
+            };
+            if !write_key_share(&mut w, group, &share[..share_len]) {
+                return 0;
+            }
+            // Publish the secret only after the share is in the scratch block, so a refused
+            // construction leaves no secret for the schedule to consume.
+            let dst = &mut (*s).tls13_kex_secret;
+            dst[..secret_len].copy_from_slice(&secret.as_slice()[..secret_len]);
+            (*s).tls13_kex_secret_len = secret_len;
+        } else if group == OSSL_TLS_GROUP_ID_x25519 {
+            let (libctx, propq) = ((*(*s).ctx).libctx, (*(*s).ctx).propq());
+            let mut params = [crate::params::END; 1];
+            let key = evp_pkey_keygen(libctx, c"X25519".as_ptr(), propq, params.as_mut_ptr());
+            if key.is_null() {
+                return 0;
+            }
+            let mut pub_ = ptr::null_mut::<u8>();
+            let publen = EVP_PKEY_get1_encoded_public_key(key, &mut pub_);
+            if publen == 0 {
+                EVP_PKEY_free(key);
+                return 0;
+            }
+            let pub_key = core::slice::from_raw_parts(pub_, publen);
+            let wrote_share = write_key_share(&mut w, group, pub_key);
+            CRYPTO_free(pub_.cast(), ptr::null(), 0);
+            if !wrote_share {
+                EVP_PKEY_free(key);
+                return 0;
+            }
+            skey = key;
+        } else {
             return 0;
         }
 
         // `pre_shared_key` (`extensions.c:335`), sent only on a resumed connection.
         if (*s).hit != 0 && !write_psk_selected_identity(&mut w) {
-            EVP_PKEY_free(skey);
+            if !skey.is_null() {
+                EVP_PKEY_free(skey);
+            }
+            (*s).tls13_kex_secret_len = 0;
             return 0;
         }
 
         let body_len = w.written();
         let Some(total) = body_len.checked_add(2) else {
-            EVP_PKEY_free(skey);
+            if !skey.is_null() {
+                EVP_PKEY_free(skey);
+            }
+            (*s).tls13_kex_secret_len = 0;
             return 0;
         };
         let Ok(body_len16) = u16::try_from(body_len) else {
-            EVP_PKEY_free(skey);
+            if !skey.is_null() {
+                EVP_PKEY_free(skey);
+            }
+            (*s).tls13_kex_secret_len = 0;
             return 0;
         };
         buf[..2].copy_from_slice(&body_len16.to_be_bytes());
         if WPACKET_memcpy(pkt, buf.as_ptr().cast(), total) == 0 {
-            EVP_PKEY_free(skey);
+            if !skey.is_null() {
+                EVP_PKEY_free(skey);
+            }
+            (*s).tls13_kex_secret_len = 0;
             return 0;
         }
 
-        // Commit boundary: the packet carries the share and the connection now owns the key.
-        // A previous ephemeral is released exactly once, as the client's constructor does.
-        if !(*s).pkey.is_null() {
-            EVP_PKEY_free((*s).pkey.cast());
+        // Commit boundary: the packet carries the share and the connection now owns the key. A
+        // previous ephemeral is released exactly once, as the client's constructor does. The
+        // hybrid arm leaves `pkey` untouched: it has no long-lived ephemeral here.
+        if !skey.is_null() {
+            if !(*s).pkey.is_null() {
+                EVP_PKEY_free((*s).pkey.cast());
+            }
+            (*s).pkey = skey.cast();
         }
-        (*s).pkey = skey.cast();
     }
     1
 }
@@ -196,9 +252,11 @@ mod tests {
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_lib::{SSL_CTX_free, SSL_CTX_new, SSL_free, SSL_new, TLS1_3_VERSION};
 
-    /// Run one writer over a fresh 256-byte buffer and return the bytes it produced.
+    /// Run one writer over a fresh scratch buffer and return the bytes it produced. The buffer is
+    /// sized for the largest registered key share (a hybrid share is 1665 bytes), so the
+    /// bound test can encode the maximum rather than tripping over the writer.
     fn body(f: impl FnOnce(&mut BytesWriter<'_>) -> bool) -> Option<Vec<u8>> {
-        let mut buf = [0u8; 256];
+        let mut buf = vec![0u8; crate::ssl::t1_lib::TLS13_MAX_KEY_SHARE + 16];
         let mut w = BytesWriter::new(&mut buf);
         if !f(&mut w) {
             return None;

@@ -1617,6 +1617,7 @@ fn extension_was_seen(seen: u64, etype: u16) -> bool {
 fn parse_client_hello_extensions<'a>(
     exts: &'a [u8],
     exts_at: usize,
+    preferred_groups: &[u16],
 ) -> Result<ParsedExtensions<'a>, HelloReject> {
     // Collection pass (`tls_collect_extensions`): every header must frame a body inside the block,
     // no recognised type may repeat, and `pre_shared_key` must be the last extension. This runs
@@ -1797,12 +1798,23 @@ fn parse_client_hello_extensions<'a>(
                     let key = shares
                         .take(klen)
                         .ok_or(HelloReject::DECODE_LENGTH_MISMATCH)?;
-                    if p.keyshare_group == 0
-                        && group == crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x25519
-                        && klen == 32
-                    {
-                        p.keyshare_group = group;
-                        p.client_share = key;
+                    if p.keyshare_group == 0 {
+                        if let Some(info) = crate::ssl::t1_lib::tls13_group_info(group) {
+                            // Only X25519 and the hybrid KEMs have a server path in this
+                            // reduction, and the share must be for a group the server also
+                            // offers. Keeping the first *offered* share (rather than the first
+                            // usable one) preserves the authority's selection when a peer sends
+                            // several shares and the server does not enable the first.
+                            let usable = info.hybrid.is_some()
+                                || group == crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x25519;
+                            if usable
+                                && preferred_groups.contains(&group)
+                                && klen == info.client_share_len
+                            {
+                                p.keyshare_group = group;
+                                p.client_share = key;
+                            }
+                        }
                     }
                 }
             }
@@ -2125,7 +2137,11 @@ pub(crate) unsafe fn tls_process_client_hello(s: *mut Ssl, hs: &[u8]) -> c_int {
 
     // Parse the complete block into plain values. Nothing is published until the whole block has
     // been accepted *and* the application's callback has succeeded (see `commit_client_hello`).
-    let parsed = match parse_client_hello_extensions(exts, exts_at) {
+    // The configured group list is passed so the `key_share` walk keeps a share the server can
+    // actually complete.
+    // SAFETY: `s` is live; the returned slice is used only for this handshake step.
+    let server_groups = unsafe { crate::ssl::t1_lib::tls1_get_supported_groups(s) };
+    let parsed = match parse_client_hello_extensions(exts, exts_at, server_groups) {
         Ok(p) => p,
         Err(r) => return reject(r),
     };
@@ -2343,16 +2359,33 @@ pub(crate) unsafe fn tls_process_client_hello(s: *mut Ssl, hs: &[u8]) -> c_int {
     // Phase 17 ecdh-curve fix: the TLS1.3 server honors its own configured group list. The
     // authority (`tls_parse_ctos_key_share`, `extensions_srvr.c:965-997`) fails with
     // `SSL_R_NO_SUITABLE_KEY_SHARE` when the client's `supported_groups` and the server's list do
-    // not intersect (a group overlap with no matching key share would send a HelloRetryRequest; the
-    // reduced server accepts the client's X25519 share instead, a named boundary).
-    if session_version == TLS1_3_VERSION
-        && parsed.group_cnt > 0
+    // not intersect, or when the offered key share is for a group the server did not select.
+    // A TLS1.3 exchange here can be completed for X25519 and the RFC 10024 hybrids; the other
+    // classical rows are TLS1.2-only.
+    if session_version == TLS1_3_VERSION && parsed.group_cnt > 0 {
         // SAFETY: `s` is live; `parsed.groups[..parsed.group_cnt]` is readable.
-        && unsafe { tls12_choose_group(s, &parsed.groups[..parsed.group_cnt]) } == 0
-    {
-        // SAFETY: `s` is live.
-        unsafe { ossl_statem_fatal(s, SSL_AD_HANDSHAKE_FAILURE, SSL_R_NO_SUITABLE_KEY_SHARE) };
-        return 0;
+        let client_groups = &parsed.groups[..parsed.group_cnt];
+        // SAFETY: `s` is live; the returned slice is used only for this handshake step.
+        let server_groups = unsafe { crate::ssl::t1_lib::tls1_get_supported_groups(s) };
+        let overlap = client_groups.iter().any(|g| {
+            server_groups.contains(g)
+                && crate::ssl::t1_lib::tls13_group_info(*g).is_some_and(|info| {
+                    info.hybrid.is_some() || *g == crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x25519
+                })
+        });
+        // A key share that was offered must name a group the server also offers. A ClientHello
+        // with no usable key share is accepted at parse time by the reduced server (the key-share
+        // construction later reports it), preserving the authority's parse/selection split.
+        if parsed.keyshare_group != 0 && !server_groups.contains(&parsed.keyshare_group) {
+            // SAFETY: `s` is live.
+            unsafe { ossl_statem_fatal(s, SSL_AD_HANDSHAKE_FAILURE, SSL_R_NO_SUITABLE_KEY_SHARE) };
+            return 0;
+        }
+        if !overlap {
+            // SAFETY: `s` is live.
+            unsafe { ossl_statem_fatal(s, SSL_AD_HANDSHAKE_FAILURE, SSL_R_NO_SUITABLE_KEY_SHARE) };
+            return 0;
+        }
     }
 
     // `tls_early_post_process_client_hello`'s ClientHello callback (`statem_srvr.c:1881-1893`):
@@ -2621,16 +2654,28 @@ pub(crate) unsafe fn tls_process_client_hello(s: *mut Ssl, hs: &[u8]) -> c_int {
             return 0;
         }
     }
-    if parsed.keyshare_group == crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x25519
-        && parsed.client_share.len() == 32
-    {
-        // SAFETY: `s` is live; `parsed.client_share` is 32 readable bytes.
-        let peer = unsafe {
-            crate::ssl::tls13_enc::tls13_pkey_from_share(
-                s,
-                parsed.client_share.as_ptr(),
-                parsed.client_share.len(),
-            )
+    if parsed.keyshare_group != 0 {
+        let group = parsed.keyshare_group;
+        let Some(info) = crate::ssl::t1_lib::tls13_group_info(group) else {
+            return 0;
+        };
+        if parsed.client_share.len() != info.client_share_len {
+            return 0;
+        }
+        let peer = if info.hybrid.is_some() {
+            // SAFETY: `s` is live; `parsed.client_share` is `info.client_share_len` readable bytes.
+            unsafe { crate::ssl::tls13_enc::tls13_hybrid_peer_key(s, group, parsed.client_share) }
+        } else if group == crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x25519 {
+            // SAFETY: `s` is live; `parsed.client_share` is 32 readable bytes.
+            unsafe {
+                crate::ssl::tls13_enc::tls13_pkey_from_share(
+                    s,
+                    parsed.client_share.as_ptr(),
+                    parsed.client_share.len(),
+                )
+            }
+        } else {
+            ptr::null_mut()
         };
         if peer.is_null() {
             return 0;
@@ -3405,22 +3450,48 @@ unsafe fn tls13_server_finish_flight(s: *mut Ssl) -> c_int {
 /// # Safety
 /// `s` is live.
 unsafe fn tls13_server_post_server_hello(s: *mut Ssl) -> c_int {
+    use crate::ssl::t1_lib::{tls13_group_info, TLS13_MAX_SHARED_SECRET};
     use crate::ssl::tls13_enc as k;
-    let mut pms = crate::runtime::secret::SecretArray::<64>::new();
-    let mut pmslen = 0usize;
-    // SAFETY: `s` is live; the server ephemeral (`pkey`) and client share (`peer_tmp`) are set.
-    if unsafe {
-        k::tls13_derive_shared(
-            s,
-            (*s).pkey,
-            (*s).peer_tmp,
-            pms.as_mut_ptr(),
-            64,
-            &mut pmslen,
-        )
-    } == 0
-    {
+    // SAFETY: `s` is live.
+    let group = unsafe { (*s).group_id };
+    let Some(info) = tls13_group_info(group) else {
         return 0;
+    };
+    let mut pms = crate::runtime::secret::SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
+    let mut pmslen = 0usize;
+    if info.hybrid.is_some() {
+        // The responder already encapsulated while building the ServerHello; the secret is the
+        // one whose ciphertext went on the wire, so it cannot be recomputed here.
+        // SAFETY: `s` is live.
+        let stored = unsafe { (*s).tls13_kex_secret_len };
+        if stored != info.shared_len {
+            return 0;
+        }
+        // SAFETY: `s` is live; the stored prefix is `stored` initialised bytes.
+        let src = unsafe { &(&(*s).tls13_kex_secret)[..stored] };
+        pms.as_mut_slice()[..stored].copy_from_slice(src);
+        pmslen = stored;
+        // Consumed; a later construct must not reuse it.
+        // SAFETY: `s` is live.
+        unsafe { (*s).tls13_kex_secret_len = 0 };
+    } else {
+        // SAFETY: `s` is live; the server ephemeral (`pkey`) and client share (`peer_tmp`) are set.
+        if unsafe {
+            k::tls13_derive_shared(
+                s,
+                (*s).pkey,
+                (*s).peer_tmp,
+                pms.as_mut_ptr(),
+                TLS13_MAX_SHARED_SECRET,
+                &mut pmslen,
+            )
+        } == 0
+        {
+            return 0;
+        }
+        if pmslen != info.shared_len {
+            return 0;
+        }
     }
     // SAFETY: `s` is live; `pms` is `pmslen` initialised bytes.
     if unsafe { k::tls13_generate_handshake_secret(s, &pms.as_slice()[..pmslen]) } == 0 {

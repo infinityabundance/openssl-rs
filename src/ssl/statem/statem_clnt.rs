@@ -1114,24 +1114,56 @@ const MSG_FLOW_ERROR_13: c_int = 1;
 /// derive the shared secret — the `ssl_derive` + `tls13_change_cipher_state` tail of
 /// `tls_process_server_hello` (`statem_clnt.c:1800-1828`).
 ///
+/// `server_share` is the raw `key_share` body the ServerHello carried. A classical group derives
+/// the secret from the wrapped peer key; a hybrid group decapsulates it with this side's KEM
+/// private key. The scratch bound is derived from the group table, and a secret whose length
+/// disagrees with that group fails closed rather than being truncated.
+///
 /// # Safety
-/// `s` is live.
-unsafe fn client_derive_and_install(s: *mut Ssl) -> c_int {
+/// `s` is live; `server_share` is readable for its length.
+unsafe fn client_derive_and_install(s: *mut Ssl, server_share: &[u8]) -> c_int {
+    use crate::ssl::t1_lib::{tls13_group_info, TLS13_MAX_SHARED_SECRET};
     use crate::ssl::tls13_enc as k;
-    let mut pms = crate::runtime::secret::SecretArray::<64>::new();
+    // SAFETY: `s` is live; `group_id` was just set from the ServerHello.
+    let group = unsafe { (*s).group_id };
+    let Some(info) = tls13_group_info(group) else {
+        return 0;
+    };
+    let mut pms = crate::runtime::secret::SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
     let mut pmslen = 0usize;
-    // SAFETY: `s` is live; the keys are the connection's ephemerals.
-    if unsafe {
-        k::tls13_derive_shared(
-            s,
-            (*s).pkey,
-            (*s).peer_tmp,
-            pms.as_mut_ptr(),
-            64,
-            &mut pmslen,
-        )
-    } == 0
-    {
+    if info.hybrid.is_some() {
+        // SAFETY: `s` is live; `pkey` is this side's hybrid private key and `server_share` is the
+        // server's ciphertext (its length was checked against the group table by the caller).
+        let Some(written) = (unsafe {
+            k::tls13_client_decapsulate(
+                s,
+                group,
+                (*s).pkey,
+                server_share,
+                pms.as_mut_ptr(),
+                TLS13_MAX_SHARED_SECRET,
+            )
+        }) else {
+            return 0;
+        };
+        pmslen = written;
+    } else {
+        // SAFETY: `s` is live; the keys are the connection's ephemerals.
+        if unsafe {
+            k::tls13_derive_shared(
+                s,
+                (*s).pkey,
+                (*s).peer_tmp,
+                pms.as_mut_ptr(),
+                TLS13_MAX_SHARED_SECRET,
+                &mut pmslen,
+            )
+        } == 0
+        {
+            return 0;
+        }
+    }
+    if pmslen != info.shared_len {
         return 0;
     }
     // SAFETY: `s` is live; `pms[..pmslen]` is the shared secret.
@@ -1408,8 +1440,35 @@ pub(crate) unsafe fn tls_process_server_hello(s: *mut Ssl, msg: &[u8]) -> c_int 
     if unsafe { k::transcript_update(s, msg.as_ptr(), msg.len()) } == 0 {
         return 0;
     }
-    if group == crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x25519 && share.len() == 32 {
-        // SAFETY: `s` is live; `share` is 32 readable bytes.
+    // The server selected one group: it must be one this client offered and one this reduction
+    // can complete, and the share length must match that group's wire geometry. A wrong length is
+    // a decode error here, before any KEM call.
+    let Some(info) = crate::ssl::t1_lib::tls13_group_info(group) else {
+        // SAFETY: `s` is live.
+        unsafe { ossl_statem_fatal(s, SSL_AD_ILLEGAL_PARAMETER, SSL_R_BAD_KEY_SHARE) };
+        return 0;
+    };
+    // SAFETY: `s` is live; the list borrows the connection for this handshake step.
+    if !unsafe { crate::ssl::t1_lib::tls1_get_supported_groups(s) }.contains(&group) {
+        // SAFETY: `s` is live.
+        unsafe { ossl_statem_fatal(s, SSL_AD_ILLEGAL_PARAMETER, SSL_R_BAD_KEY_SHARE) };
+        return 0;
+    }
+    if share.len() != info.server_share_len {
+        // SAFETY: `s` is live.
+        unsafe { ossl_statem_fatal(s, SSL_AD_DECODE_ERROR, SSL_R_BAD_KEY_SHARE) };
+        return 0;
+    }
+    if info.hybrid.is_none() {
+        // Only X25519 has a TLS1.3 client side in this reduction; the other classical rows are
+        // configured for TLS1.2. The server cannot select a group the client did not offer, and
+        // the client never offers these, so reaching here is an internal violation.
+        if group != crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x25519 {
+            // SAFETY: `s` is live.
+            unsafe { ossl_statem_fatal(s, SSL_AD_ILLEGAL_PARAMETER, SSL_R_BAD_KEY_SHARE) };
+            return 0;
+        }
+        // SAFETY: `s` is live; `share` is `info.server_share_len` (32) readable bytes.
         let peer = unsafe { k::tls13_pkey_from_share(s, share.as_ptr(), share.len()) };
         if peer.is_null() {
             return 0;
@@ -1417,8 +1476,8 @@ pub(crate) unsafe fn tls_process_server_hello(s: *mut Ssl, msg: &[u8]) -> c_int 
         // SAFETY: `s` is live.
         unsafe { (*s).peer_tmp = peer };
     }
-    // SAFETY: `s` is live.
-    unsafe { client_derive_and_install(s) }
+    // SAFETY: `s` is live; `share` is readable for its length.
+    unsafe { client_derive_and_install(s, share) }
 }
 
 /// Read one three-byte big-endian length (`u24`) through the bounds-checked cursor.

@@ -2183,6 +2183,13 @@ pub struct Ssl {
     pub pkey: *mut c_void,
     /// `EVP_PKEY *s3.peer_tmp` — the peer's ephemeral key share.
     pub peer_tmp: *mut c_void,
+    /// The TLS1.3 hybrid key-exchange shared secret produced by the responder's KEM
+    /// encapsulation, consumed by the key schedule at `TLS_ST_SW_SRVR_HELLO`'s post-work. The
+    /// length is zero for a classical exchange (which derives the secret on demand). The block is
+    /// cleansed in [`CtxDestroy::destroy_body`].
+    pub(crate) tls13_kex_secret: [u8; crate::ssl::t1_lib::TLS13_MAX_SHARED_SECRET],
+    /// `size_t` — the initialised prefix of [`Self::tls13_kex_secret`].
+    pub(crate) tls13_kex_secret_len: usize,
     /// `unsigned char early_secret[EVP_MAX_MD_SIZE]` (`tls13_generate_secret`, `tls13_enc.c:5461`).
     pub early_secret: [u8; EVP_MAX_MD_SIZE],
     /// `unsigned char handshake_secret[EVP_MAX_MD_SIZE]` (`tls13_enc.c:236`).
@@ -3767,6 +3774,12 @@ unsafe impl CtxDestroy for Ssl {
             crate::evp::cipher::EVP_CIPHER_free((*s).tls13_cipher.cast());
             crate::evp::pkey::EVP_PKEY_free((*s).pkey.cast());
             crate::evp::pkey::EVP_PKEY_free((*s).peer_tmp.cast());
+            // The TLS1.3 hybrid shared secret is secret-bearing and is wiped before the connection
+            // block is released; a classical exchange leaves the array zeroed.
+            crate::runtime::mem::OPENSSL_cleanse(
+                core::ptr::addr_of_mut!((*s).tls13_kex_secret).cast::<c_void>(),
+                crate::ssl::t1_lib::TLS13_MAX_SHARED_SECRET,
+            );
             X509_free((*s).peer_cert.cast());
             // The presented chain and its verified copy own their own references: the authority
             // pushes one cert per `CertificateEntry` (`statem_clnt.c:2072`) and frees

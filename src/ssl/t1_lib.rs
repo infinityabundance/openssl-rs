@@ -943,6 +943,224 @@ pub(crate) fn tls1_group_id2kex(group_id: u16) -> Option<(&'static CStr, &'stati
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// TLS1.3 key-exchange group geometry
+// ---------------------------------------------------------------------------------------------
+
+/// `OSSL_TLS_GROUP_ID_SecP256r1MLKEM768` — `tlsgroups.h:62` (`0x11EB`).
+pub(crate) const OSSL_TLS_GROUP_ID_SecP256r1MLKEM768: u16 = 0x11EB;
+/// `OSSL_TLS_GROUP_ID_X25519MLKEM768` — `tlsgroups.h:63` (`0x11EC`).
+pub(crate) const OSSL_TLS_GROUP_ID_X25519MLKEM768: u16 = 0x11EC;
+/// `OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024` — `tlsgroups.h:64` (`0x11ED`).
+pub(crate) const OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024: u16 = 0x11ED;
+
+/// The two halves of a hybrid TLS1.3 group, in the order the provider's `ECDH_VINFO` encodes
+/// them (`put_many`/`load_slot`, `mlx_kmgmt`).
+#[derive(Clone, Copy)]
+pub(crate) struct Tls13HybridParts {
+    /// The classical (ECDHE) public-key length.
+    pub(crate) classical_pub_len: usize,
+    /// The ML-KEM encapsulation-key length (the client's half).
+    pub(crate) mlkem_pub_len: usize,
+    /// The ML-KEM ciphertext length (the server's half).
+    pub(crate) mlkem_ctext_len: usize,
+    /// The classical ECDHE shared-secret length.
+    pub(crate) classical_secret_len: usize,
+    /// `true` when the provider places the ML-KEM half **first** on the wire
+    /// (`ml_kem_slot == 0` in the authority's `ECDH_VINFO`). This is load-bearing: it is the
+    /// authority's encoding, not a free choice, and it differs by group.
+    pub(crate) ml_kem_first: bool,
+}
+
+/// One TLS1.3 group the key share can be built for, with its wire geometry. The lengths are the
+/// authority's own: ML-KEM public keys/ciphertexts come from [`crate::ml_kem::MlKemVinfo`], and
+/// the classical halves from [`tls1_group_id2kex`]'s provider rows.
+#[derive(Clone, Copy)]
+pub(crate) struct Tls13GroupInfo {
+    /// The `supported_groups` code point.
+    pub(crate) group_id: u16,
+    /// The provider algorithm name for `EVP_PKEY_keygen` (`"X25519"`, `"X25519MLKEM768"`, ...).
+    pub(crate) keygen_alg: &'static CStr,
+    /// The bytes an initiator puts in its `KeyShareEntry`.
+    pub(crate) client_share_len: usize,
+    /// The bytes a responder puts in its `KeyShareEntry`.
+    pub(crate) server_share_len: usize,
+    /// The shared secret the exchange produces.
+    pub(crate) shared_len: usize,
+    /// `Some` for a hybrid KEM group, `None` for a classical ECDHE group.
+    pub(crate) hybrid: Option<Tls13HybridParts>,
+}
+
+/// The TLS1.3 groups this reduction can build a key share for. The classical rows are the ECDHE
+/// groups `tls1_group_id2kex` already implements; the hybrid rows are RFC 10024's three codepoints
+/// whose provider KEM/keymgmt rows are landed (`src/provider/{kem,keymgmt,mlx_kem,mlx_kmgmt}.rs`).
+///
+/// The hybrid geometry is checked against the provider's own ML-KEM table in this module's tests,
+/// and the maximum shared-secret / share lengths are derived from this table below rather than
+/// written as literals. `ml_kem_first` records the authority's per-group wire order.
+#[rustfmt::skip]
+pub(crate) const TLS13_GROUPS: [Tls13GroupInfo; 8] = [
+    Tls13GroupInfo { group_id: OSSL_TLS_GROUP_ID_x25519, keygen_alg: c"X25519", client_share_len: 32, server_share_len: 32, shared_len: 32, hybrid: None },
+    Tls13GroupInfo { group_id: OSSL_TLS_GROUP_ID_x448, keygen_alg: c"X448", client_share_len: 56, server_share_len: 56, shared_len: 56, hybrid: None },
+    Tls13GroupInfo { group_id: OSSL_TLS_GROUP_ID_secp256r1, keygen_alg: c"EC", client_share_len: 65, server_share_len: 65, shared_len: 32, hybrid: None },
+    Tls13GroupInfo { group_id: OSSL_TLS_GROUP_ID_secp384r1, keygen_alg: c"EC", client_share_len: 97, server_share_len: 97, shared_len: 48, hybrid: None },
+    Tls13GroupInfo { group_id: OSSL_TLS_GROUP_ID_secp521r1, keygen_alg: c"EC", client_share_len: 133, server_share_len: 133, shared_len: 66, hybrid: None },
+    Tls13GroupInfo {
+        group_id: OSSL_TLS_GROUP_ID_X25519MLKEM768,
+        keygen_alg: c"X25519MLKEM768",
+        client_share_len: 1216,
+        server_share_len: 1120,
+        shared_len: 64,
+        hybrid: Some(Tls13HybridParts { classical_pub_len: 32, mlkem_pub_len: 1184, mlkem_ctext_len: 1088, classical_secret_len: 32, ml_kem_first: true }),
+    },
+    Tls13GroupInfo {
+        group_id: OSSL_TLS_GROUP_ID_SecP256r1MLKEM768,
+        keygen_alg: c"SecP256r1MLKEM768",
+        client_share_len: 1249,
+        server_share_len: 1153,
+        shared_len: 64,
+        hybrid: Some(Tls13HybridParts { classical_pub_len: 65, mlkem_pub_len: 1184, mlkem_ctext_len: 1088, classical_secret_len: 32, ml_kem_first: false }),
+    },
+    Tls13GroupInfo {
+        group_id: OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024,
+        keygen_alg: c"SecP384r1MLKEM1024",
+        client_share_len: 1665,
+        server_share_len: 1665,
+        shared_len: 80,
+        hybrid: Some(Tls13HybridParts { classical_pub_len: 97, mlkem_pub_len: 1568, mlkem_ctext_len: 1568, classical_secret_len: 48, ml_kem_first: false }),
+    },
+];
+
+/// The geometry of `group_id`, or `None` when this reduction cannot build its key share.
+pub(crate) const fn tls13_group_info(group_id: u16) -> Option<Tls13GroupInfo> {
+    let mut i = 0;
+    while i < TLS13_GROUPS.len() {
+        if TLS13_GROUPS[i].group_id == group_id {
+            return Some(TLS13_GROUPS[i]);
+        }
+        i += 1;
+    }
+    None
+}
+
+/// The largest shared secret any group in [`TLS13_GROUPS`] produces, derived at compile time.
+const fn tls13_max_shared_len() -> usize {
+    let mut max = 0;
+    let mut i = 0;
+    while i < TLS13_GROUPS.len() {
+        if TLS13_GROUPS[i].shared_len > max {
+            max = TLS13_GROUPS[i].shared_len;
+        }
+        i += 1;
+    }
+    max
+}
+
+/// The largest `KeyShareEntry` any group in [`TLS13_GROUPS`] produces, derived at compile time.
+const fn tls13_max_share_len() -> usize {
+    let mut max = 0;
+    let mut i = 0;
+    while i < TLS13_GROUPS.len() {
+        let row = TLS13_GROUPS[i];
+        if row.client_share_len > max {
+            max = row.client_share_len;
+        }
+        if row.server_share_len > max {
+            max = row.server_share_len;
+        }
+        i += 1;
+    }
+    max
+}
+
+/// The TLS1.3 key-exchange scratch bound: the largest secret any registered group can produce.
+/// A derivation that would exceed it fails closed instead of truncating.
+pub(crate) const TLS13_MAX_SHARED_SECRET: usize = tls13_max_shared_len();
+/// The TLS1.3 key-share scratch bound: the largest encoded share any registered group can produce.
+pub(crate) const TLS13_MAX_KEY_SHARE: usize = tls13_max_share_len();
+
+// The RFC 10024/SecP384r1MLKEM1024 secret is 80 bytes; the largest share is that group's 1665.
+const _: () = assert!(TLS13_MAX_SHARED_SECRET == 80);
+const _: () = assert!(TLS13_MAX_KEY_SHARE == 1665);
+
+// Every hybrid row's combined lengths must be exactly its two halves, and its wire order must be
+// the authority's per-group order. This is a compile-time check, so an inconsistent row cannot
+// build.
+const _: () = {
+    let mut i = 0;
+    while i < TLS13_GROUPS.len() {
+        let row = TLS13_GROUPS[i];
+        if let Some(h) = row.hybrid {
+            assert!(row.client_share_len == h.classical_pub_len + h.mlkem_pub_len);
+            assert!(row.server_share_len == h.classical_pub_len + h.mlkem_ctext_len);
+            assert!(
+                row.shared_len
+                    == h.classical_secret_len + crate::ml_kem::ML_KEM_SHARED_SECRET_BYTES
+            );
+            match row.group_id {
+                OSSL_TLS_GROUP_ID_X25519MLKEM768 => assert!(h.ml_kem_first),
+                OSSL_TLS_GROUP_ID_SecP256r1MLKEM768 | OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024 => {
+                    assert!(!h.ml_kem_first)
+                }
+                _ => panic!("hybrid row with an unknown group id"),
+            }
+        }
+        i += 1;
+    }
+};
+
+#[cfg(test)]
+mod tls13_group_geometry {
+    #![allow(clippy::panic)]
+    use super::*;
+
+    #[test]
+    fn hybrid_geometry_matches_the_provider_tables() {
+        for row in TLS13_GROUPS {
+            let Some(h) = row.hybrid else { continue };
+            assert_eq!(
+                row.client_share_len,
+                h.classical_pub_len + h.mlkem_pub_len,
+                "client share = classical pub || ML-KEM pub"
+            );
+            assert_eq!(
+                row.server_share_len,
+                h.classical_pub_len + h.mlkem_ctext_len,
+                "server share = classical pub || ML-KEM ciphertext"
+            );
+            assert_eq!(
+                row.shared_len,
+                h.classical_secret_len + crate::ml_kem::ML_KEM_SHARED_SECRET_BYTES,
+                "shared = classical secret || ML-KEM secret"
+            );
+
+            let vinfo = crate::ml_kem::key::ossl_ml_kem_get_vinfo(match row.group_id {
+                OSSL_TLS_GROUP_ID_X25519MLKEM768 | OSSL_TLS_GROUP_ID_SecP256r1MLKEM768 => {
+                    crate::ml_kem::EVP_PKEY_ML_KEM_768
+                }
+                OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024 => crate::ml_kem::EVP_PKEY_ML_KEM_1024,
+                _ => panic!("hybrid row with no ML-KEM variant"),
+            });
+            assert!(!vinfo.is_null());
+            // SAFETY: `vinfo` is a live row of the static `VINFO_MAP`.
+            let vinfo = unsafe { &*vinfo };
+            assert_eq!(h.mlkem_pub_len, vinfo.pubkey_bytes);
+            assert_eq!(h.mlkem_ctext_len, vinfo.ctext_bytes);
+        }
+    }
+
+    #[test]
+    fn group_ids_are_the_rfc_codepoints() {
+        assert_eq!(OSSL_TLS_GROUP_ID_SecP256r1MLKEM768, 0x11EB);
+        assert_eq!(OSSL_TLS_GROUP_ID_X25519MLKEM768, 0x11EC);
+        assert_eq!(OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024, 0x11ED);
+        for row in TLS13_GROUPS {
+            assert!(tls13_group_info(row.group_id).is_some());
+        }
+        assert!(tls13_group_info(0xFFFF).is_none());
+    }
+}
+
 /// `tls_use_ticket` (`t1_lib.c:2921-2926`), reduced to the `SSL_OP_NO_TICKET` arm.
 ///
 /// The authority also consults the certificate security callback (`SSL_SECOP_TICKET`); this
@@ -1360,8 +1578,8 @@ pub(crate) unsafe fn tls1_process_sigalgs(s: *mut Ssl) -> c_int {
 ///
 /// The authority compares the string case-insensitively against both the TLS name and the
 /// provider-internal name, which is why `secp256r1`, `prime256v1` and `P-256` all resolve to the
-/// same group. Names outside this reduced table (the deprecated curves and the hybrid KEMs) are
-/// unknown here, so an unprefixed use of one fails and a `?`-prefixed one is ignored.
+/// same group. The three RFC 10024 hybrid names are accepted here so a configured group list can
+/// select them; names outside this reduced table (the deprecated curves) remain unknown.
 fn tls1_group_name2id(name: &[u8]) -> u16 {
     const NAMES: &[(&[u8], u16)] = &[
         (b"x25519", OSSL_TLS_GROUP_ID_x25519),
@@ -1376,6 +1594,9 @@ fn tls1_group_name2id(name: &[u8]) -> u16 {
         (b"secp256k1", 22),
         (b"ffdhe2048", OSSL_TLS_GROUP_ID_ffdhe2048),
         (b"ffdhe3072", OSSL_TLS_GROUP_ID_ffdhe3072),
+        (b"x25519mlkem768", OSSL_TLS_GROUP_ID_X25519MLKEM768),
+        (b"secp256r1mlkem768", OSSL_TLS_GROUP_ID_SecP256r1MLKEM768),
+        (b"secp384r1mlkem1024", OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024),
     ];
     for (n, id) in NAMES {
         if name.eq_ignore_ascii_case(n) {

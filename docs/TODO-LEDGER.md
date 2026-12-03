@@ -53,7 +53,7 @@ Last updated: 2026-12-03. Integration head: `integrate/pq-repairs` @ `d72c60d9c`
 | ID | Item | Status | Blocker / next |
 |---|---|---|---|
 | TLS-HYBRID-DESIGN | Hybrid TLS consumption design (21 tasks) | DONE | `docs/CAMPAIGN-C/DESIGN-TASKS.json` |
-| TLS-HYBRID-IMPL | Consume groups in handshake; `SecretArray<64>`→≥80 | OPEN | implement + build |
+| TLS-HYBRID-IMPL | Consume RFC 10024 hybrid groups in the TLS1.3 handshake; shared-secret geometry from the group table (max 80) | DONE | `src/ssl/t1_lib.rs` `TLS13_GROUPS` + `src/ssl/tls13_enc.rs` helpers; 2702 lib tests. Hybrids are selectable only when configured; `DEFAULT_GROUPS` unchanged. Next: `TLS-HYBRID-INTEROP` |
 | TLS-HYBRID-INTEROP | Interop + downgrade/resumption tests | OPEN | after impl |
 | PKI-PQ | PQ cert encoders present; composite/chain/policy absent | OPEN | implement per RFC |
 
