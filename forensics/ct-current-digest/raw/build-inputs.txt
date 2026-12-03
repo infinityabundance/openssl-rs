@@ -1,0 +1,24 @@
+source_commit 1decab43ee3833329edfef027a61a1e7a850adfa
+source_tree_fingerprint 650116e46bfa6e685527df768147efdee4f0205f3dd9f3b385a356aafa5ba643
+source_files 901
+src_diff_sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+tracked_dirty_lines 0
+arith_rs_sha256 d4a575cbc854e2c8debbc0c5a5216c3c9871a360366663d6e93fc4e3eea695e0
+dh_key_rs_sha256 567f119c8ee0ba3f5290f0385e7030f1f7dab9b32fd314fac8e8ca030e74de11
+rsa_ossl_rs_sha256 efaf986c308494d2aa6153eb6814dba47dab30b36a1b3f0289c52ee58cceeeac
+constant_time_sha256 8f075bbf44490b0c24d9a72ef988e2a65d9ba003db244fa003a943f9a42101a5
+cargo_lock_sha256 5a9e8b9d2cfd1fd815306789df15cc55fa0d7b7abb95d97734c80306462a708e
+rustc rustc 1.98.1 (48a229cea 2026-09-01)
+cargo cargo 1.98.1 (797e8a9bc 2026-08-05)
+cc cc (Debian 12.2.0-14+deb12u1) 12.2.0
+target_triple x86_64-unknown-linux-gnu
+profile release (overflow-checks=true, panic=unwind; Cargo.toml [profile.release])
+flags cargo build --release --lib --offline; CARGO_BUILD_JOBS=4
+archive_sha256 e86161f943a9c7408e270eb406ef023c701274e131b4ddda470c781f7ef92620
+dso_sha256 708eea8c300d826b5797617f88dbd3004e03ab928b4b4b053527d13aa807aa3c
+dso_size 17269952
+build_id e4f905633ffe97a6c41c49af874a1388818cd95b
+court_image unknown
+court_mem_max 8589934592
+court_mem_peak_after_build 4636114944
+rlmit_data_kib 6291456

@@ -3,7 +3,7 @@
   "updated": "2026-12-03",
   "integration_head": "staging@fefc23c26",
   "statuses": ["DONE", "IN_PROGRESS", "OPEN", "BLOCKED", "NOT_RUN", "CLOSED"],
-  "summary": {"total": 44, "DONE": 21, "OPEN": 17, "CLOSED": 1, "NOT_RUN": 3, "BLOCKED": 2},
+  "summary": {"total": 45, "DONE": 21, "OPEN": 18, "CLOSED": 1, "NOT_RUN": 3, "BLOCKED": 2},
   "current_test_floor": "2735 passed / 0 failed / 56 ignored",
   "items": [
     {"id": "CI-CALLBACK", "area": "CI", "item": "Callback inventory rebound to head", "status": "DONE", "evidence": "ff9687996; gate pass, SOURCE_UNCHANGED, unresolved 0", "next": "none"},
@@ -20,6 +20,7 @@
     {"id": "SRC-SSL-UNSAFE", "area": "SRC", "item": "Remove 4 shipped unsafe sites (bound unchanged)", "status": "DONE", "evidence": "6b071baa9; ssl 3739->3668; 2689 pass", "next": "none"},
     {"id": "SRC-MLKEM-IMPLICIT", "area": "SRC", "item": "Rust implicit rejection = J(z||c) + cross-language vector", "status": "DONE", "evidence": "66df67e98; K and J(z||c') byte-for-byte", "next": "none"},
     {"id": "SRC-SEMANTICS", "area": "SRC", "item": "Assumption-graph semantics corrected", "status": "DONE", "evidence": "c42d5e82f; validator 0, tests 10/10", "next": "none"},
+    {"id": "SRC-BN-SELECT-CT", "area": "SRC", "item": "Window-digit select is lowered to a secret branch in the release DSO", "status": "OPEN", "evidence": "2026-12-03 current candidate DSO 708eea8c (source 1decab43): DSO-bound ctgrind (courts/phase18/timing/ct_bn.c) with the exponent tainted reports 1 context / 1024 errors in run_mont_ladder+0x1076 (cmp %rcx,%rbx; jne), the optimiser lowering select_window_digit's constant_time_eq_s(digit, j) mask to a branch on j == digit; origin = the marked exponent; controls fire (cmpcmp 0/0, cmpnaive 4096/1) and the memory-borne canary-B fires (2 key::decap contexts). Source-bound debug tests read 0/0 and do not transfer. Affects bn-window-ladder, bn-cias-mont, bn-cias-fixed, bn-mont-sos and dh-width-policy; rsa-crt artefact-level NOT_RUN. Receipt forensics/ct-current-digest/RECEIPT.md", "next": "make the digit select branch-free in the release artefact (or establish an equivalent artefact-bound constant-time select), then re-run DSO ctgrind and the branch audit at the new digest; do not inherit the 842efa27 / 6302e05a / 6d002db2 readings"},
 
     {"id": "PQ-MLKEM-LEAKAGE", "area": "PQ", "item": "Candidate-bound CT on decapsulation", "status": "CLOSED", "evidence": "3752284f1 DSO b46e4642: ML-KEM-scoped release disasm 19/19 exit 0, key::decap 0 secret-derived conditional jumps; memory-borne canary A e8ef51c8 (cmpl 0xa4(%rsp); je) and B 1d919706 (cmpb CANARY_MASK; je) MISSED by register-only classifier (0 secret-derived jcc) and CAUGHT by ctgrind (2 key::decap contexts per param); candidate ctgrind 0 decap contexts on 512/768/1024; BINSEC -checkct NOT_RUN (DSO dynamic-call queries unsolved), not claimed; receipt forensics/mlkem-ct/RECEIPT.md", "next": "none for this item; residuals (BINSEC static-executable verdict, non-decap taint classification, dudect) in the receipt"},
     {"id": "PQ-MLKEM-768-1024", "area": "PQ", "item": "Rust<->reference vectors for 768/1024", "status": "DONE", "evidence": "768 and 1024 reproduce K and J(z||c') byte-for-byte; src/ml_kem/testdata/mlkem-reference-vector-{768,1024}.json; evidence mlkem-vectors-tests.txt", "next": "none"},

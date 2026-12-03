@@ -4,7 +4,7 @@ Authority: this file and `TODO-LEDGER.json` are the single tracked backlog. Ever
 closed item names its evidence; every open item names its blocker and next action.
 Status ∈ {DONE, IN_PROGRESS, OPEN, BLOCKED, NOT_RUN, CLOSED}.
 
-Last updated: 2026-12-03. Integration head: `staging` @ `fefc23c26` (`DS-CURL-HYBRID`). Summary (counted from the JSON, not by hand): **DONE 21 / OPEN 17 / CLOSED 1 / NOT_RUN 3 / BLOCKED 2** (44 items). Current library test floor:
+Last updated: 2026-12-03. Integration head: `staging` @ `fefc23c26` (`DS-CURL-HYBRID`). Summary (counted from the JSON, not by hand): **DONE 21 / OPEN 18 / CLOSED 1 / NOT_RUN 3 / BLOCKED 2** (45 items). Current library test floor:
 **2738 passed / 0 failed / 56 ignored** (latest `RT-SPLIT-1`). The per-item counts
 below are the gate at each item's own commit, not the current floor.
 
@@ -30,6 +30,7 @@ below are the gate at each item's own commit, not the current floor.
 | SRC-SSL-UNSAFE | Remove 4 shipped unsafe sites (bound unchanged) | DONE | `6b071baa9`; ssl 3739→3668; 2689 pass |
 | SRC-MLKEM-IMPLICIT | Rust implicit rejection = `J(z‖c)` + cross-language vector | DONE | `66df67e98`; K and `J(z‖c')` byte-for-byte |
 | SRC-SEMANTICS | Assumption-graph semantics corrected | DONE | `c42d5e82f`; validator 0, tests 10/10 |
+| SRC-BN-SELECT-CT | Window-digit select lowered to a secret branch in the release DSO | OPEN | 2026-12-03 current candidate DSO `708eea8c` (source `1decab43`): DSO-bound ctgrind with the exponent tainted reports **1 context / 1024 errors** in `run_mont_ladder+0x1076` (`cmp %rcx,%rbx; jne`), the optimiser lowering `select_window_digit`'s `constant_time_eq_s(digit, j)` mask to a branch on `j == digit`; origin = the marked exponent; controls fire (`cmpcmp` 0/0, `cmpnaive` 4096/1) and the memory-borne canary-B fires (2 `key::decap` contexts). Source-bound debug tests read 0/0 and do not transfer. Affects `bn-window-ladder`, `bn-cias-mont`/`fixed`, `bn-mont-sos`, `dh-width-policy`; `rsa-crt` artefact-level `NOT_RUN`. Receipt `forensics/ct-current-digest/RECEIPT.md` | make the select branch-free in the release artefact (or establish an equivalent artefact-bound CT select), then re-run DSO ctgrind and the branch audit at the new digest; do not inherit `842efa27` / `6302e05a` / `6d002db2` |
 
 ## C. Post-quantum assurance
 

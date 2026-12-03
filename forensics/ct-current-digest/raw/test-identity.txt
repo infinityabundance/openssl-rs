@@ -1,0 +1,3 @@
+test_binary da9a385e9c50dbaea8a3354983d91ef216c78e41a52d08d9ccc97a5a1172d323
+test_profile debug, CARGO_PROFILE_TEST_DEBUG=0, CARGO_INCREMENTAL=0
+binding SOURCE (test binary, not the release DSO)
