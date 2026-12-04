@@ -74,6 +74,7 @@ use crate::asn1::string::{
 use crate::asn1::typ::{i2d_ASN1_INTEGER, i2d_ASN1_OCTET_STRING};
 use crate::asn1::x_sig::{i2d_X509_SIG, X509Sig, X509_SIG_free};
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{CRYPTO_memdup, OPENSSL_cleanse};
 use crate::dh::asn1::{i2d_DHparams, i2d_DHxparams, DH_FLAG_TYPE_DHX};
 use crate::dh::object::{DH_get0_priv_key, DH_get0_pub_key, DH_test_flags};
 use crate::dh::Dh;
@@ -137,7 +138,6 @@ use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::bio::print::BIO_snprintf;
 use crate::runtime::bio::{BIO_free, BIO_write, Bio};
 use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-use crate::runtime::mem::{CRYPTO_memdup, OPENSSL_cleanse};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{Asn1Object, NID_undef, OBJ_length, OBJ_nid2obj};
 use crate::runtime::owned_buf::OwnedBuf;

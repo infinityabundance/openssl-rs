@@ -27,11 +27,11 @@ use core::ffi::{c_char, c_int, c_long, c_uchar, c_void};
 use core::ptr;
 
 use crate::asn1::layout::D2iOfVoid;
+use crate::crypto_abi::CRYPTO_free;
 use crate::evp::pem_bridge::PemPasswordCb;
 use crate::pem::pem_lib::PEM_bytes_read_bio;
 use crate::runtime::bio::Bio;
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::CRYPTO_free;
 
 /// `OPENSSL_FILE` at `PEM_ASN1_read_bio`'s `OPENSSL_free(data)` (`pem_oth.c:34`).
 const FILE: *const c_char = c"../../src/openssl-3.6.4/crypto/pem/pem_oth.c".as_ptr();

@@ -30,6 +30,7 @@ use core::ffi::{c_char, c_int, c_void};
 use core::ptr::{self, NonNull};
 
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::evp::cipher::EVP_CIPHER_get0_name;
 use crate::evp::mac::{
     EVP_MAC_CTX_dup, EVP_MAC_CTX_free, EVP_MAC_CTX_new, EVP_MAC_CTX_set_params, EVP_MAC_fetch,
@@ -48,7 +49,6 @@ use crate::provider::mac_legacy_kmgmt::{ossl_mac_key_free, ossl_mac_key_up_ref, 
 use crate::provider::util::ossl_prov_set_macctx;
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc};
 
 /// The unit's own `__FILE__`. `mac_legacy_sig.c` is a plain `.c`, so it carries the source-tree
 /// prefix.

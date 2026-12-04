@@ -1258,7 +1258,7 @@ mod tests {
         // SAFETY: `p` is this frame's slot and `c` is NUL-terminated and live.
         unsafe {
             assert!(BN_hex2bn(&mut p, c) > 0);
-            crate::runtime::mem::CRYPTO_free(c.cast(), core::ptr::null(), 0);
+            crate::crypto_abi::CRYPTO_free(c.cast(), core::ptr::null(), 0);
         }
         p
     }

@@ -53,6 +53,7 @@ use crate::asn1::owned::OwnedBlock;
 use crate::asn1::p8_pkey::{d2i_PKCS8_PRIV_KEY_INFO, PKCS8_PRIV_KEY_INFO_free};
 use crate::asn1::x_algor::X509Algor;
 use crate::asn1::x_sig::{d2i_X509_SIG, X509_SIG_free, X509_SIG_get0};
+use crate::crypto_abi::{CRYPTO_strdup, OPENSSL_cleanse};
 use crate::decoder_lib::{ossl_decoder_ctx_get_harderr, OSSL_DECODER_from_data};
 use crate::decoder_meth::OSSL_DECODER_CTX_free;
 use crate::decoder_pkey::{OSSL_DECODER_CTX_new_for_pkey, OSSL_DECODER_CTX_set_passphrase_cb};
@@ -88,7 +89,6 @@ use crate::runtime::bio::print::BIO_snprintf;
 use crate::runtime::err::{
     err_sites, raise_site, raise_site_data, ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark,
 };
-use crate::runtime::mem::{CRYPTO_strdup, OPENSSL_cleanse};
 use crate::runtime::stack::{
     OPENSSL_sk_new_null, OPENSSL_sk_num, OPENSSL_sk_pop_free, OPENSSL_sk_push, OPENSSL_sk_shift,
     OPENSSL_sk_value, OpenSslStack,

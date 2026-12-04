@@ -24,6 +24,7 @@ use crate::bn::bignum::{
 };
 use crate::bn::ctx::{BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new, BN_CTX_start, BnCtx};
 use crate::bn::intern::bn_compute_wNAF;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, CRYPTO_malloc_array};
 use crate::ec::field::ScalarLadderWorkspace;
 use crate::ec::lib::{
     ossl_ec_point_blind_coordinates, EC_GROUP_get0_generator, EC_GROUP_get0_order, EC_POINT_add,
@@ -41,7 +42,6 @@ use crate::ec::{EcFieldMulFn, EcGroup, EcLadderFn, EcPoint, Pct};
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_malloc_array};
 
 /// The `crypto/ec/ec_mult.c` translation unit, as the allocator reports it. It is a source-tree
 /// file, so its `__FILE__` carries the admitted build record's prefix.

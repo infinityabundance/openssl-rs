@@ -83,6 +83,8 @@ use crate::asn1::a_type::{d2i_ASN1_TYPE, i2d_ASN1_TYPE};
 use crate::asn1::layout::Asn1Type;
 use crate::bn::bignum::{BN_bn2nativepad, BN_free, BN_num_bits, BigNum};
 use crate::bn::ctx::{BN_CTX_free, BN_CTX_get, BN_CTX_new_ex};
+use crate::crypto_abi::CRYPTO_malloc;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::dh::group_params::DH_get_nid;
 use crate::dh::key::ossl_dh_key2buf;
 use crate::dh::object::{DH_get0_g, DH_get0_p, DH_get0_priv_key, DH_get0_pub_key, DH_get0_q};
@@ -150,8 +152,6 @@ use crate::runtime::bio::sys::{strcmp, strlen, strtol};
 use crate::runtime::err::raise_site_data;
 use crate::runtime::err::{err_sites, raise_site};
 use crate::runtime::err::{ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark};
-use crate::runtime::mem::CRYPTO_malloc;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
     NID_X9_62_id_ecPublicKey, NID_dhKeyAgreement, NID_dhpublicnumber, NID_dsa, NID_rsaEncryption,

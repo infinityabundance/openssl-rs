@@ -74,6 +74,7 @@ use crate::asn1::string::ASN1_INTEGER_free;
 use crate::asn1::typ::ASN1_NULL_new;
 use crate::bn::arith::BN_add_word;
 use crate::bn::bignum::{BN_free, BN_new, BigNum};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup};
 use crate::runtime::bio::print::BIO_printf;
 use crate::runtime::bio::sys::strcmp;
 use crate::runtime::conf::types::ConfValue;
@@ -82,7 +83,6 @@ use crate::runtime::err::err_reasons::{
     X509V3_R_INVALID_ASRANGE, X509V3_R_INVALID_INHERITANCE,
 };
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::NID_sbgp_autonomousSysNum;
 use crate::runtime::owned_str::OwnedStr;

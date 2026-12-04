@@ -50,6 +50,7 @@
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc};
 use crate::evp::keymgmt::{
     evp_keymgmt_dup, evp_keymgmt_export, evp_keymgmt_freedata, evp_keymgmt_gen,
     evp_keymgmt_get_params, evp_keymgmt_has, evp_keymgmt_import, evp_keymgmt_match,
@@ -59,7 +60,6 @@ use crate::evp::keymgmt::{
 use crate::evp::pkey::{EVP_PKEY_set_type_by_keymgmt, EvpPkey};
 use crate::params::OsslParam;
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
 use crate::runtime::stack::{
     OPENSSL_sk_new_null, OPENSSL_sk_num, OPENSSL_sk_pop_free, OPENSSL_sk_push, OPENSSL_sk_value,
 };

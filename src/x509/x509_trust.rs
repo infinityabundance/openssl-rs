@@ -51,11 +51,11 @@ use core::mem::size_of;
 use core::ptr;
 use core::sync::atomic::{AtomicPtr, Ordering};
 
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup};
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::err::err_reasons::X509_R_INVALID_TRUST;
 use crate::runtime::err::err_sites::ErrSite;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
     Asn1Object, NID_OCSP_sign, NID_ad_OCSP, NID_anyExtendedKeyUsage, NID_client_auth,

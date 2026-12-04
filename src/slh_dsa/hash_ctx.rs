@@ -20,9 +20,9 @@
 use core::ffi::{c_char, c_int};
 use core::ptr::NonNull;
 
+use crate::crypto_abi::{CRYPTO_clear_free, CRYPTO_zalloc};
 use crate::evp::digest::{EVP_DigestInit_ex2, EVP_MD_CTX_dup, EVP_MD_CTX_free, EVP_MD_CTX_new};
 use crate::evp::mac::{EVP_MAC_CTX_dup, EVP_MAC_CTX_free, EVP_MAC_CTX_new};
-use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_zalloc};
 
 use super::adrs::ossl_slh_get_adrs_fn;
 use super::hash::ossl_slh_get_hash_fn;

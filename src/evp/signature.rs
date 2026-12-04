@@ -63,6 +63,7 @@ use core::ptr;
 use core::sync::atomic::AtomicI32;
 
 use crate::context::dispatch::{entry_function, OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::CRYPTO_free;
 use crate::evp::algorithm::ossl_algorithm_get1_first_name;
 use crate::evp::fetch::{
     evp_generic_do_all, evp_generic_fetch, evp_generic_fetch_from_prov, evp_is_a, evp_names_do_all,
@@ -89,7 +90,6 @@ use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
 use crate::runtime::err::raise_site_data;
 use crate::runtime::err::{ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark};
-use crate::runtime::mem::CRYPTO_free;
 
 /// `OSSL_OP_SIGNATURE` — `include/openssl/core_dispatch.h`.
 pub(crate) const OSSL_OP_SIGNATURE: c_int = 12;

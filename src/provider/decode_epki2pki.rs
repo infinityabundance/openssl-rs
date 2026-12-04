@@ -40,6 +40,7 @@ use crate::asn1::p8_pkey::{d2i_PKCS8_PRIV_KEY_INFO, PKCS8_PRIV_KEY_INFO_free, PK
 use crate::asn1::x_algor::X509Algor;
 use crate::asn1::x_sig::{d2i_X509_SIG, X509_SIG_free, X509_SIG_get0};
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::OPENSSL_cleanse;
 use crate::decoder_meth::{
     OSSL_FUNC_DECODER_DECODE, OSSL_FUNC_DECODER_FREECTX, OSSL_FUNC_DECODER_NEWCTX,
     OSSL_FUNC_DECODER_SETTABLE_CTX_PARAMS, OSSL_FUNC_DECODER_SET_CTX_PARAMS,
@@ -59,7 +60,6 @@ use crate::runtime::buffer::BufMem;
 use crate::runtime::err::{
     err_sites, raise_site, ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark,
 };
-use crate::runtime::mem::OPENSSL_cleanse;
 use crate::runtime::obj::OBJ_obj2txt;
 use crate::selftest::OsslCallback;
 

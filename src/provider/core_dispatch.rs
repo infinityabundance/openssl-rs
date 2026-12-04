@@ -54,6 +54,10 @@ use core::ffi::{c_char, c_int, c_uchar, c_uint, c_void};
 use core::ptr;
 
 use crate::context::dispatch::OsslDispatch;
+use crate::crypto_abi::{
+    CRYPTO_clear_free, CRYPTO_clear_realloc, CRYPTO_free, CRYPTO_malloc, CRYPTO_realloc,
+    CRYPTO_zalloc, OPENSSL_cleanse,
+};
 use crate::params::{OsslParam, OSSL_PARAM_UNMODIFIED, OSSL_PARAM_UTF8_PTR};
 use crate::provider::activate::{provider_free_intern, provider_up_ref_intern};
 use crate::provider::{
@@ -64,10 +68,6 @@ use crate::runtime::err::{
     ERR_clear_last_mark, ERR_count_to_mark, ERR_new, ERR_pop_to_mark, ERR_set_debug, ERR_set_mark,
 };
 use crate::runtime::init::VERSION_STRING;
-use crate::runtime::mem::{
-    CRYPTO_clear_free, CRYPTO_clear_realloc, CRYPTO_free, CRYPTO_malloc, CRYPTO_realloc,
-    CRYPTO_zalloc, OPENSSL_cleanse,
-};
 use crate::runtime::obj::{OBJ_add_sigid, OBJ_create, OBJ_find_sigid_algs, OBJ_txt2nid};
 use crate::runtime::secure::{
     CRYPTO_secure_allocated, CRYPTO_secure_clear_free, CRYPTO_secure_free, CRYPTO_secure_malloc,

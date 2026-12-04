@@ -29,6 +29,7 @@ use core::ffi::{c_char, c_int, c_void};
 use core::ptr::{self, NonNull};
 
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_zalloc};
 use crate::ec::ecx_key::{
     ossl_ecx_compute_key, ossl_ecx_key_free, ossl_ecx_key_up_ref, EcxKey, X25519_KEYLEN,
     X448_KEYLEN,
@@ -41,7 +42,6 @@ use crate::evp::exchange::{
 use crate::params::{OsslParam, END};
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
 
 /// The generated unit's own `__FILE__`. `ecx_exch.c.in` is `.c.in`-generated, so it is the bare
 /// build-relative path, exactly as `dh_exch.c.in`'s `FILE_DH_EXCH` is.

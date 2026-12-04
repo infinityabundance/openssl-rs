@@ -35,6 +35,7 @@ use core::ptr;
 use core::sync::atomic::AtomicI32;
 
 use crate::asn1::layout::Asn1Type;
+use crate::crypto_abi::OPENSSL_cleanse;
 use crate::evp::cipher::{
     CipherLegacyAsn1Fn, CipherLegacyDoFn, CipherLegacyInitFn, EVP_CIPHER_get_mode, EvpCipher,
 };
@@ -47,7 +48,6 @@ use crate::idea::{
     IDEA_cbc_encrypt, IDEA_cfb64_encrypt, IDEA_ecb_encrypt, IDEA_ofb64_encrypt,
     IDEA_set_decrypt_key, IDEA_set_encrypt_key, IdeaKeySchedule,
 };
-use crate::runtime::mem::OPENSSL_cleanse;
 use crate::runtime::obj::{NID_idea_cbc, NID_idea_cfb64, NID_idea_ecb, NID_idea_ofb64};
 
 use core::ffi::c_void as CVoid;

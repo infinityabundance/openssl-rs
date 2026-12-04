@@ -45,6 +45,9 @@
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 
+use crate::crypto_abi::{
+    CRYPTO_free, CRYPTO_memcmp, CRYPTO_strdup, CRYPTO_zalloc, OPENSSL_cleanse,
+};
 use crate::encoder_lib::ossl_bio_print_labeled_buf;
 use crate::evp::digest::{EVP_MD_free, EVP_MD_up_ref};
 use crate::evp::mac::{EVP_MAC_free, EVP_MAC_up_ref};
@@ -54,9 +57,6 @@ use crate::rand::rand_lib::{RAND_bytes_ex, RAND_priv_bytes_ex};
 use crate::runtime::bio::print::BIO_printf;
 use crate::runtime::bio::Bio;
 use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-use crate::runtime::mem::{
-    CRYPTO_free, CRYPTO_memcmp, CRYPTO_strdup, CRYPTO_zalloc, OPENSSL_cleanse,
-};
 use crate::runtime::owned_str::OwnedStr;
 use crate::runtime::str::OPENSSL_strcasecmp;
 

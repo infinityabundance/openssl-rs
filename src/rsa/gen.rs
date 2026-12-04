@@ -42,6 +42,7 @@ use crate::bn::ctx::{
     BN_GENCB_new, BN_GENCB_set_old, BnCtx, BnGencb,
 };
 use crate::bn::primes::BN_generate_prime_ex2;
+use crate::crypto_abi::CRYPTO_calloc;
 use crate::rsa::check::ossl_rsa_check_public_exponent;
 use crate::rsa::mp::{
     multip_info_free_thunk, ossl_rsa_multip_cap, ossl_rsa_multip_info_new, RSA_MAX_PRIME_NUM,
@@ -58,7 +59,6 @@ use crate::runtime::err::err_sites::{
 use crate::runtime::err::{
     peek_last_lib, peek_last_reason, raise_site, ERR_pop_to_mark, ERR_set_mark,
 };
-use crate::runtime::mem::CRYPTO_calloc;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::stack::{

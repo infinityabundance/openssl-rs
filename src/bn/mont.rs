@@ -185,7 +185,7 @@ fn cleanse_n0(n0: &mut [Limb; 2]) {
     let bytes = core::mem::size_of_val(n0);
     // SAFETY: `n0` is a live, uniquely borrowed array of `bytes` writable bytes;
     // `cleanse` only stores zeros through it.
-    unsafe { crate::runtime::mem::cleanse(n0.as_mut_ptr().cast::<u8>(), bytes) };
+    unsafe { crate::crypto_abi::cleanse(n0.as_mut_ptr().cast::<u8>(), bytes) };
 }
 
 impl Drop for MontCtx {

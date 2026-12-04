@@ -50,6 +50,7 @@ use core::ptr;
 
 use crate::bn::rand::CleanseOnDrop;
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_memdup, CRYPTO_zalloc, OPENSSL_cleanse};
 use crate::evp::digest::{EVP_MD_CTX_dup, EVP_MD_CTX_free, EvpMdCtx};
 use crate::evp::pkey_ctx::{EVP_PKEY_OP_SIGN, EVP_PKEY_OP_SIGNMSG, EVP_PKEY_OP_VERIFYMSG};
 use crate::evp::signature::{
@@ -86,7 +87,6 @@ use crate::provider::ctx::prov_libctx_of;
 use crate::provider::der_ml_dsa_key::ossl_DER_w_algorithmIdentifier_ML_DSA;
 use crate::rand::rand_lib::RAND_priv_bytes_ex;
 use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup, CRYPTO_zalloc, OPENSSL_cleanse};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 

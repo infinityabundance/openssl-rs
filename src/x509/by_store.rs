@@ -36,9 +36,9 @@
 use core::ffi::{c_char, c_int, c_long, c_void, CStr};
 use core::ptr;
 
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_strdup};
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::err::{ERR_pop_to_mark, ERR_set_mark};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::member_slot::{CStrSlot, EmptyCStrSlot};
 use crate::runtime::owned_str::OwnedCStr;

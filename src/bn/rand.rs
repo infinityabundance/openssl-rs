@@ -84,6 +84,8 @@ use crate::bn::bignum::{
     BN_FLG_CONSTTIME,
 };
 use crate::bn::ctx::BnCtx;
+use crate::crypto_abi::OPENSSL_cleanse;
+use crate::crypto_abi::{CRYPTO_clear_free, CRYPTO_malloc};
 use crate::ffi::guard_ffi;
 use crate::rand::rand_lib::{RAND_bytes_ex, RAND_priv_bytes_ex};
 use crate::runtime::err::err_sites::{
@@ -91,8 +93,6 @@ use crate::runtime::err::err_sites::{
     BN_RAND_332, BN_RAND_338, BN_RAND_385, BN_RAND_98,
 };
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::OPENSSL_cleanse;
-use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_malloc};
 
 /// The authority translation unit, for the `CRYPTO_malloc`/`CRYPTO_clear_free`
 /// records `bnrand` makes.

@@ -14,9 +14,9 @@
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr::null_mut;
 
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_zalloc};
 use crate::ffi::guard_ffi;
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
 
 /// The authority's `OPENSSL_FILE` for this unit.

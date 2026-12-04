@@ -129,6 +129,7 @@ use core::sync::atomic::{AtomicI32, Ordering};
 
 use crate::asn1::layout::Asn1String;
 use crate::context::dispatch::{entry_function, OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{cleanse, CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
 use crate::evp::algorithm::{ossl_algorithm_get1_first_name, OSSL_OP_DIGEST};
 use crate::evp::fetch::{
     evp_generic_do_all, evp_generic_fetch, GenericDoAllFn, MethodFromAlgorithmFn,
@@ -170,7 +171,6 @@ use crate::runtime::err::{
     err_sites, raise_site, ERR_clear_last_mark, ERR_count_to_mark, ERR_pop_to_mark, ERR_set_mark,
 };
 use crate::runtime::init::{OPENSSL_init_crypto, OPENSSL_INIT_ADD_ALL_DIGESTS};
-use crate::runtime::mem::{cleanse, CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::NID_undef;
 use crate::runtime::obj::{
@@ -7061,7 +7061,7 @@ mod tests {
         assert!(!md.is_null());
         // SAFETY: `md` is this test's own method, and `dup` is returned with its own ownership.
         unsafe {
-            let name = crate::runtime::mem::CRYPTO_strdup(c"hand-built".as_ptr(), ptr::null(), 0);
+            let name = crate::crypto_abi::CRYPTO_strdup(c"hand-built".as_ptr(), ptr::null(), 0);
             assert!(!name.is_null());
             (*md).type_name = name;
             let desc = c"a hand-built method".as_ptr();

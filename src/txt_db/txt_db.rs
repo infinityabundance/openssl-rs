@@ -62,6 +62,7 @@ use core::ffi::{c_char, c_int, c_long, c_ulong, c_void};
 use core::mem::size_of;
 use core::ptr;
 
+use crate::crypto_abi::{CRYPTO_malloc, CRYPTO_malloc_array};
 use crate::ffi::guard_ffi;
 use crate::runtime::bio::iolib::{BIO_gets, BIO_write};
 use crate::runtime::bio::sys::strlen;
@@ -71,7 +72,6 @@ use crate::runtime::lhash::{
     OPENSSL_LH_delete, OPENSSL_LH_free, OPENSSL_LH_insert, OPENSSL_LH_new, OPENSSL_LH_retrieve,
     OpenSslLhash,
 };
-use crate::runtime::mem::{CRYPTO_malloc, CRYPTO_malloc_array};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::stack::{

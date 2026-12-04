@@ -17,10 +17,10 @@ use crate::cmp::cmp_util::{
     OSSL_CMP_print_errors_cb, OSSL_CMP_LOG_DEBUG, OSSL_CMP_LOG_ERR, OSSL_CMP_LOG_INFO,
     OSSL_CMP_LOG_MAX,
 };
+use crate::crypto_abi::{CRYPTO_strdup, OPENSSL_cleanse};
 use crate::evp::digest::{EVP_MD_fetch, EVP_MD_free, EVP_MD_get_type, EvpMd};
 use crate::evp::pkey::{EVP_PKEY_free, EVP_PKEY_up_ref, EvpPkey};
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
-use crate::runtime::mem::{CRYPTO_strdup, OPENSSL_cleanse};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{NID_hmac_sha1, NID_sha256, NID_subject_alt_name, OBJ_nid2sn};
 use crate::runtime::owned_str::OwnedStr;

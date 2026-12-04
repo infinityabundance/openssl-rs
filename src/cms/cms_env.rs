@@ -3402,10 +3402,10 @@ const ERR_CMS_R_NOT_KEK: c_int = crate::runtime::err::err_reasons::CMS_R_NOT_KEK
 #[allow(clippy::panic, clippy::unwrap_used)]
 mod tests {
     use super::*;
+    use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc};
     use crate::evp::cipher::{EVP_CIPHER_meth_free, EVP_CIPHER_meth_new};
     use crate::evp::pkey::EVP_PKEY_new;
     use crate::evp::pkey_ctx::EVP_PKEY_CTX_new_from_name;
-    use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
     use core::sync::atomic::{AtomicBool, Ordering};
 
     /// A KEK wrap key length the authority accepts: `NID_id_aes192_wrap` is exactly 24 bytes.

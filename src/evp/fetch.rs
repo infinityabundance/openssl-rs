@@ -63,6 +63,7 @@ use crate::context::namemap::{
 use crate::context::{
     lib_ctx_get_data, lib_ctx_is_global_default, OSSL_LIB_CTX_EVP_METHOD_STORE_INDEX,
 };
+use crate::crypto_abi::CRYPTO_strdup;
 use crate::evp::method_store::{
     ossl_method_construct, McmConstructFn, McmDestructFn, McmGetFn, McmGetTmpStoreFn,
     McmLockStoreFn, McmPutFn, McmUnlockStoreFn, OsslMethodConstructMethod,
@@ -84,7 +85,6 @@ use crate::provider::{ossl_provider_libctx, OsslProvider};
 use crate::runtime::bio::print::BIO_snprintf;
 use crate::runtime::err::{err_sites, raise_site};
 use crate::runtime::err::{raise_site_data, raise_site_dynamic_data};
-use crate::runtime::mem::CRYPTO_strdup;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use core::ptr;
@@ -1466,7 +1466,7 @@ mod tests {
         // SAFETY: `p` is a NUL-terminated string this call owns, per the function's contract.
         let bytes = unsafe { CStr::from_ptr(p) }.to_bytes().to_vec();
         // SAFETY: `p` is this call's own allocation, from `CRYPTO_strdup` or `CRYPTO_malloc`.
-        unsafe { crate::runtime::mem::CRYPTO_free(p.cast::<c_void>(), ptr::null(), 0) };
+        unsafe { crate::crypto_abi::CRYPTO_free(p.cast::<c_void>(), ptr::null(), 0) };
         bytes
     }
 

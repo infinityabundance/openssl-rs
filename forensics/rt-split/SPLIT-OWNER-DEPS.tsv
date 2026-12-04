@@ -29,36 +29,31 @@ crypto	err	src/asn1/a_sign.rs	71	use crate::runtime::err::err_sites;
 crypto	err	src/asn1/a_sign.rs	72	use crate::runtime::err::raise_site;
 crypto	err	src/asn1/a_strex.rs	72	use crate::runtime::err::err_sites;
 crypto	err	src/asn1/a_strex.rs	73	use crate::runtime::err::raise_site;
-crypto	err	src/asn1/a_strnid.rs	49	use crate::runtime::err::err_sites;
-crypto	err	src/asn1/a_strnid.rs	50	use crate::runtime::err::raise_site;
-crypto	init	src/asn1/a_strnid.rs	51	use crate::runtime::init::{OPENSSL_init_crypto, OPENSSL_INIT_LOAD_CONFIG};
-crypto	mem	src/asn1/a_strnid.rs	52	use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
+crypto	err	src/asn1/a_strnid.rs	50	use crate::runtime::err::err_sites;
+crypto	err	src/asn1/a_strnid.rs	51	use crate::runtime::err::raise_site;
+crypto	init	src/asn1/a_strnid.rs	52	use crate::runtime::init::{OPENSSL_init_crypto, OPENSSL_INIT_LOAD_CONFIG};
 crypto	err	src/asn1/a_verify.rs	40	//! constant `A_VERIFY_*` in [`crate::runtime::err::err_sites`], because
 crypto	err	src/asn1/a_verify.rs	65	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
 crypto	err	src/asn1/asn1_gen.rs	67	use crate::runtime::err::err_reasons::*;
 crypto	err	src/asn1/asn1_gen.rs	68	use crate::runtime::err::err_sites;
 crypto	err	src/asn1/asn1_gen.rs	69	use crate::runtime::err::{
 crypto	err	src/asn1/asn1_gen.rs	1330	use crate::runtime::err::{peek_last_lib, peek_last_reason, ERR_clear_error};
-crypto	err	src/asn1/asn_mime.rs	82	use crate::runtime::err::err_sites;
-crypto	err	src/asn1/asn_mime.rs	83	use crate::runtime::err::{raise_site, raise_site_data};
-crypto	mem	src/asn1/asn_mime.rs	84	use crate::runtime::mem::CRYPTO_strdup;
+crypto	err	src/asn1/asn_mime.rs	83	use crate::runtime::err::err_sites;
+crypto	err	src/asn1/asn_mime.rs	84	use crate::runtime::err::{raise_site, raise_site_data};
 crypto	err	src/asn1/asn_mstbl.rs	41	use crate::runtime::err::err_sites::{
 crypto	err	src/asn1/asn_mstbl.rs	44	use crate::runtime::err::{raise_site, raise_site_data};
 crypto	err	src/asn1/asn_pack.rs	30	use crate::runtime::err::err_sites;
 crypto	err	src/asn1/asn_pack.rs	31	use crate::runtime::err::raise_site;
 crypto	err	src/asn1/bio_asn1.rs	66	use crate::runtime::err::err_sites;
 crypto	err	src/asn1/bio_asn1.rs	67	use crate::runtime::err::raise_site;
-crypto	err	src/asn1/bitstr.rs	51	use crate::runtime::err::err_reasons;
-crypto	err	src/asn1/bitstr.rs	52	use crate::runtime::err::err_sites;
-crypto	err	src/asn1/bitstr.rs	53	use crate::runtime::err::raise_site_dynamic;
-crypto	mem	src/asn1/bitstr.rs	54	use crate::runtime::mem::CRYPTO_clear_realloc;
-crypto	err	src/asn1/d2i.rs	113	use crate::runtime::err::err_sites;
-crypto	err	src/asn1/d2i.rs	114	use crate::runtime::err::raise_site;
-crypto	mem	src/asn1/d2i.rs	115	use crate::runtime::mem::{CRYPTO_free, CRYPTO_realloc};
+crypto	err	src/asn1/bitstr.rs	52	use crate::runtime::err::err_reasons;
+crypto	err	src/asn1/bitstr.rs	53	use crate::runtime::err::err_sites;
+crypto	err	src/asn1/bitstr.rs	54	use crate::runtime::err::raise_site_dynamic;
+crypto	err	src/asn1/d2i.rs	114	use crate::runtime::err::err_sites;
+crypto	err	src/asn1/d2i.rs	115	use crate::runtime::err::raise_site;
 crypto	err	src/asn1/d2i.rs	1337	unsafe { crate::runtime::err::ERR_add_error_txt(c"".as_ptr(), dst) };
 crypto	err	src/asn1/d2i.rs	3105	use crate::runtime::err::err_reasons::ASN1_R_TOO_LONG;
 crypto	err	src/asn1/d2i.rs	3106	use crate::runtime::err::{peek_last_reason, ERR_clear_error};
-crypto	mem	src/asn1/d2i.rs	3324	unsafe { crate::runtime::mem::CRYPTO_malloc(4, FILE.as_ptr(), LINE).cast::<u8>() };
 crypto	err	src/asn1/d2i_param.rs	25	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/asn1/d2i_pr.rs	49	use crate::runtime::err::{
 crypto	err	src/asn1/d2i_pu.rs	31	use crate::runtime::err::{err_sites, raise_site};
@@ -66,57 +61,43 @@ crypto	err	src/asn1/der.rs	31	use crate::runtime::err::err_sites;
 crypto	err	src/asn1/der.rs	32	use crate::runtime::err::raise_site;
 crypto	err	src/asn1/evp_asn1.rs	44	use crate::runtime::err::err_sites;
 crypto	err	src/asn1/evp_asn1.rs	45	use crate::runtime::err::raise_site;
-crypto	mem	src/asn1/fre.rs	43	use crate::runtime::mem::CRYPTO_free;
 crypto	err	src/asn1/i2d.rs	62	use crate::runtime::err::err_sites;
 crypto	err	src/asn1/i2d.rs	63	use crate::runtime::err::raise_site;
 crypto	err	src/asn1/i2d_evp.rs	48	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/asn1/new.rs	42	use crate::runtime::err::err_sites;
 crypto	err	src/asn1/new.rs	43	use crate::runtime::err::raise_site;
-crypto	mem	src/asn1/owned.rs	26	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc, SEAM_MALLOC_ALIGN};
-crypto	err	src/asn1/p5_pbe.rs	48	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/asn1/p5_pbe.rs	49	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
-crypto	err	src/asn1/p5_pbev2.rs	62	use crate::runtime::err::{err_sites, raise_site, ERR_pop_to_mark, ERR_set_mark};
-crypto	mem	src/asn1/p5_pbev2.rs	63	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
+crypto	mem	src/asn1/owned.rs	27	use crate::runtime::mem::SEAM_MALLOC_ALIGN;
+crypto	err	src/asn1/p5_pbe.rs	49	use crate::runtime::err::{err_sites, raise_site};
+crypto	err	src/asn1/p5_pbev2.rs	63	use crate::runtime::err::{err_sites, raise_site, ERR_pop_to_mark, ERR_set_mark};
 crypto	err	src/asn1/p5_scrypt.rs	58	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/asn1/p8_pkey.rs	55	use crate::runtime::mem::OPENSSL_cleanse;
-crypto	err	src/asn1/prim.rs	70	use crate::runtime::err::err_reasons;
-crypto	err	src/asn1/prim.rs	71	use crate::runtime::err::err_sites;
-crypto	err	src/asn1/prim.rs	72	use crate::runtime::err::{raise_site, raise_site_dynamic};
-crypto	mem	src/asn1/prim.rs	73	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
-crypto	err	src/asn1/string.rs	31	use crate::runtime::err::err_sites;
-crypto	err	src/asn1/string.rs	32	use crate::runtime::err::raise_site;
-crypto	mem	src/asn1/string.rs	33	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_realloc, CRYPTO_zalloc};
-crypto	mem	src/asn1/string.rs	342	crate::runtime::mem::OPENSSL_cleanse(data.cast::<c_void>(), length.max(0) as usize)
+crypto	err	src/asn1/prim.rs	71	use crate::runtime::err::err_reasons;
+crypto	err	src/asn1/prim.rs	72	use crate::runtime::err::err_sites;
+crypto	err	src/asn1/prim.rs	73	use crate::runtime::err::{raise_site, raise_site_dynamic};
+crypto	err	src/asn1/string.rs	32	use crate::runtime::err::err_sites;
+crypto	err	src/asn1/string.rs	33	use crate::runtime::err::raise_site;
 crypto	err	src/asn1/tasn_prn.rs	80	use crate::runtime::err::err_sites;
 crypto	err	src/asn1/tasn_prn.rs	81	use crate::runtime::err::raise_site;
-crypto	err	src/asn1/text.rs	37	use crate::runtime::err::err_sites;
-crypto	err	src/asn1/text.rs	38	use crate::runtime::err::raise_site;
-crypto	mem	src/asn1/text.rs	39	use crate::runtime::mem::{CRYPTO_clear_realloc, CRYPTO_free, CRYPTO_malloc, CRYPTO_realloc};
+crypto	err	src/asn1/text.rs	38	use crate::runtime::err::err_sites;
+crypto	err	src/asn1/text.rs	39	use crate::runtime::err::raise_site;
 crypto	err	src/asn1/time.rs	53	use crate::runtime::err::err_sites;
 crypto	err	src/asn1/time.rs	54	use crate::runtime::err::raise_site;
 crypto	err	src/asn1/utl.rs	56	use crate::runtime::err::err_sites;
 crypto	err	src/asn1/utl.rs	57	use crate::runtime::err::raise_site;
 crypto	thread	src/asn1/utl.rs	61	use crate::runtime::thread::{CRYPTO_THREAD_lock_free, CRYPTO_THREAD_lock_new, CryptoRwlock};
 crypto	err	src/asn1/x_algor.rs	77	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/asn1/x_info.rs	31	use crate::runtime::mem::CRYPTO_free;
 crypto	err	src/asn1/x_int64.rs	43	use crate::runtime::err::err_sites;
 crypto	err	src/asn1/x_int64.rs	44	use crate::runtime::err::raise_site;
 crypto	err	src/asn1/x_long.rs	37	use crate::runtime::err::err_sites;
 crypto	err	src/asn1/x_long.rs	38	use crate::runtime::err::raise_site;
-crypto	err	src/asn1/x_pkey.rs	34	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/asn1/x_pkey.rs	35	use crate::runtime::mem::CRYPTO_free;
-crypto	init	src/async/arch/async_posix.rs	27	use crate::runtime::init::{OPENSSL_init_crypto, OPENSSL_INIT_ASYNC};
-crypto	mem	src/async/arch/async_posix.rs	28	use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
+crypto	err	src/asn1/x_pkey.rs	35	use crate::runtime::err::{err_sites, raise_site};
+crypto	init	src/async/arch/async_posix.rs	28	use crate::runtime::init::{OPENSSL_init_crypto, OPENSSL_INIT_ASYNC};
 crypto	thread	src/async/arch/async_posix.rs	29	use crate::runtime::thread::{
 crypto	err	src/async/async.rs	43	use crate::runtime::err::{err_sites, raise_site};
 crypto	init	src/async/async.rs	44	use crate::runtime::init::{OPENSSL_init_crypto, OPENSSL_INIT_ASYNC};
 crypto	thread_events	src/async/async.rs	50	use crate::runtime::thread_events::ossl_init_thread_start;
 crypto	threads_common	src/async/async.rs	51	use crate::runtime::threads_common::{
-crypto	mem	src/async/async_wait.rs	19	use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
 crypto	err	src/bn/arith.rs	101	use crate::runtime::err::err_sites::{
 crypto	err	src/bn/arith.rs	105	use crate::runtime::err::raise_site;
-crypto	mem	src/bn/arith.rs	4029	crate::runtime::mem::CRYPTO_free(p.cast(), core::ptr::null(), 0);
-crypto	mem	src/bn/bignum.rs	889	crate::runtime::mem::CRYPTO_malloc(n, FILE.as_ptr(), LINE)
 crypto	err	src/bn/bignum.rs	2723	crate::runtime::err::ERR_clear_error();
 crypto	err	src/bn/bignum.rs	2729	assert_eq!(crate::runtime::err::ERR_peek_error(), PACKED_MALLOC_FAILURE);
 crypto	err	src/bn/bignum.rs	2730	crate::runtime::err::ERR_clear_error();
@@ -127,7 +108,6 @@ crypto	err	src/bn/blinding.rs	58	use crate::runtime::err::err_sites::{
 crypto	err	src/bn/blinding.rs	61	use crate::runtime::err::raise_site;
 crypto	thread	src/bn/blinding.rs	62	use crate::runtime::thread::{
 crypto	err	src/bn/blinding.rs	1242	use crate::runtime::err::{err_sites, ERR_clear_error, ERR_peek_error};
-crypto	mem	src/bn/blinding.rs	1261	crate::runtime::mem::CRYPTO_free(c.cast(), core::ptr::null(), 0);
 crypto	err	src/bn/ctx.rs	654	crate::runtime::err::ERR_clear_error();
 crypto	err	src/bn/ctx.rs	662	crate::runtime::err::ERR_peek_error(),
 crypto	err	src/bn/ctx.rs	665	crate::runtime::err::ERR_clear_error();
@@ -137,41 +117,31 @@ crypto	err	src/bn/gf2m.rs	48	use crate::runtime::err::raise_site;
 crypto	err	src/bn/gf2m.rs	1176	use crate::runtime::err::{err_sites, ERR_clear_error, ERR_peek_error};
 crypto	err	src/bn/intern.rs	93	use crate::runtime::err::err_sites::{
 crypto	err	src/bn/intern.rs	97	use crate::runtime::err::raise_site;
-crypto	mem	src/bn/intern.rs	446	use crate::runtime::mem::CRYPTO_free;
 crypto	err	src/bn/invariance.rs	94	use crate::runtime::err::{ERR_clear_error, ERR_get_error};
-crypto	mem	src/bn/limbs.rs	89	/// The loop mirrors `runtime::mem::cleanse` element-wise rather than asking it to wipe
 crypto	err	src/bn/mont.rs	59	use crate::runtime::err::err_reasons::BN_R_INVALID_RANGE;
 crypto	err	src/bn/mont.rs	60	use crate::runtime::err::err_sites::{
 crypto	err	src/bn/mont.rs	63	use crate::runtime::err::{raise_site, raise_with};
 crypto	thread	src/bn/mont.rs	65	use crate::runtime::thread::CryptoRwlock;
-crypto	mem	src/bn/mont.rs	188	unsafe { crate::runtime::mem::cleanse(n0.as_mut_ptr().cast::<u8>(), bytes) };
 crypto	thread	src/bn/mont.rs	977	unsafe { crate::runtime::thread::CRYPTO_THREAD_write_lock(lock) };
 crypto	thread	src/bn/mont.rs	1025	unsafe { crate::runtime::thread::CRYPTO_THREAD_unlock(lock) };
 crypto	err	src/bn/mont.rs	2053	use crate::runtime::err::{ERR_clear_error, ERR_peek_error};
 crypto	thread	src/bn/mont.rs	2359	use crate::runtime::thread::{CRYPTO_THREAD_lock_free, CRYPTO_THREAD_lock_new};
-crypto	err	src/bn/primes.rs	88	use crate::runtime::err::err_sites::{BN_PRIME_135, BN_PRIME_143};
-crypto	err	src/bn/primes.rs	89	use crate::runtime::err::raise_site;
-crypto	mem	src/bn/primes.rs	90	use crate::runtime::mem::{CRYPTO_calloc, CRYPTO_free};
+crypto	err	src/bn/primes.rs	89	use crate::runtime::err::err_sites::{BN_PRIME_135, BN_PRIME_143};
+crypto	err	src/bn/primes.rs	90	use crate::runtime::err::raise_site;
 crypto	err	src/bn/primes.rs	1892	use crate::runtime::err::{err_sites, ERR_clear_error, ERR_peek_error};
-crypto	mem	src/bn/primes.rs	1916	crate::runtime::mem::CRYPTO_free(c.cast(), core::ptr::null(), 0);
-crypto	err	src/bn/rand.rs	89	use crate::runtime::err::err_sites::{
-crypto	err	src/bn/rand.rs	93	use crate::runtime::err::raise_site;
-crypto	mem	src/bn/rand.rs	94	use crate::runtime::mem::OPENSSL_cleanse;
-crypto	mem	src/bn/rand.rs	95	use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_malloc};
+crypto	err	src/bn/rand.rs	91	use crate::runtime::err::err_sites::{
+crypto	err	src/bn/rand.rs	95	use crate::runtime::err::raise_site;
 crypto	err	src/bn/rand.rs	1601	use crate::runtime::err::{err_sites, ERR_clear_error, ERR_peek_error};
-crypto	mem	src/bn/recp.rs	57	use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
 crypto	err	src/bn/recp.rs	70	use crate::runtime::err::err_sites::{BN_DIV_217, BN_EXP_183};
 crypto	err	src/bn/recp.rs	71	use crate::runtime::err::raise_site;
 crypto	mem	src/bn/recp.rs	543	use crate::runtime::mem::CRYPTO_set_mem_functions;
 crypto	err	src/bn/rsa_fips186_4.rs	52	use crate::runtime::err::err_sites::BN_RSA_FIPS186_4_391;
 crypto	err	src/bn/rsa_fips186_4.rs	53	use crate::runtime::err::raise_site;
-crypto	err	src/cmp/cmp_asn.rs	35	use crate::runtime::err::err_sites::ErrSite;
-crypto	err	src/cmp/cmp_asn.rs	36	use crate::runtime::err::raise_site;
-crypto	mem	src/cmp/cmp_asn.rs	37	use crate::runtime::mem::CRYPTO_strdup;
+crypto	err	src/cmp/cmp_asn.rs	36	use crate::runtime::err::err_sites::ErrSite;
+crypto	err	src/cmp/cmp_asn.rs	37	use crate::runtime::err::raise_site;
 crypto	err	src/cmp/cmp_client.rs	51	use crate::runtime::err::err_sites::ErrSite;
 crypto	err	src/cmp/cmp_client.rs	52	use crate::runtime::err::raise_site;
 crypto	thread	src/cmp/cmp_client.rs	56	use crate::runtime::thread::OSSL_sleep;
-crypto	mem	src/cmp/cmp_ctx.rs	23	use crate::runtime::mem::{CRYPTO_strdup, OPENSSL_cleanse};
 crypto	err	src/cmp/cmp_ctx.rs	196	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::ErrSite {
 crypto	err	src/cmp/cmp_ctx.rs	196	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::ErrSite {
 crypto	err	src/cmp/cmp_genm.rs	24	use crate::runtime::err::err_sites::ErrSite;
@@ -191,15 +161,12 @@ crypto	err	src/cmp/cmp_server.rs	617	let err = crate::runtime::err::ERR_peek_err
 crypto	err	src/cmp/cmp_server.rs	619	let reason = crate::runtime::err::ERR_reason_error_string(err);
 crypto	err	src/cmp/cmp_status.rs	21	use crate::runtime::err::err_sites::ErrSite;
 crypto	err	src/cmp/cmp_status.rs	22	use crate::runtime::err::raise_site;
-crypto	err	src/cmp/cmp_util.rs	16	use crate::runtime::err::{ERR_get_error_all, ERR_lib_error_string, ERR_reason_error_string};
-crypto	mem	src/cmp/cmp_util.rs	17	use crate::runtime::mem::CRYPTO_strndup;
+crypto	err	src/cmp/cmp_util.rs	17	use crate::runtime::err::{ERR_get_error_all, ERR_lib_error_string, ERR_reason_error_string};
 crypto	err	src/cmp/cmp_vfy.rs	39	use crate::runtime::err::err_sites::ErrSite;
 crypto	err	src/cmp/cmp_vfy.rs	40	use crate::runtime::err::{
-crypto	mem	src/cms/cms_asn1.rs	822	unsafe { crate::runtime::mem::CRYPTO_clear_free(ptr_.cast(), len, core::ptr::null(), 0) };
 crypto	err	src/cms/cms_att.rs	475	crate::runtime::err::err_reasons::CMS_R_ATTRIBUTE_ERROR,
 crypto	err	src/cms/cms_dd.rs	126	crate::runtime::err::err_reasons::CMS_R_MESSAGEDIGEST_WRONG_LENGTH,
 crypto	err	src/cms/cms_dd.rs	145	crate::runtime::err::err_reasons::CMS_R_VERIFICATION_FAILURE,
-crypto	mem	src/cms/cms_dh.rs	50	use crate::runtime::mem::CRYPTO_memdup;
 crypto	err	src/cms/cms_dh.rs	214	crate::runtime::err::err_reasons::CMS_R_KDF_PARAMETER_ERROR,
 crypto	err	src/cms/cms_dh.rs	383	crate::runtime::err::err_reasons::CMS_R_PEER_KEY_ERROR,
 crypto	err	src/cms/cms_dh.rs	396	crate::runtime::err::err_reasons::CMS_R_SHARED_INFO_ERROR,
@@ -228,10 +195,9 @@ crypto	err	src/cms/cms_enc.rs	716	crate::runtime::err::err_reasons::CMS_R_CIPHER
 crypto	err	src/cms/cms_enc.rs	846	crate::runtime::err::err_reasons::CMS_R_NO_KEY,
 crypto	err	src/cms/cms_enc.rs	858	crate::runtime::err::err_reasons::CMS_R_UNSUPPORTED_CONTENT_ENCRYPTION_ALGORITHM,
 crypto	err	src/cms/cms_enc.rs	879	crate::runtime::err::err_reasons::CMS_R_NOT_ENCRYPTED_DATA,
-crypto	err	src/cms/cms_enc.rs	930	use crate::runtime::err::{ERR_clear_error, ERR_peek_last_error};
-crypto	mem	src/cms/cms_enc.rs	931	use crate::runtime::mem::CRYPTO_malloc;
+crypto	err	src/cms/cms_enc.rs	931	use crate::runtime::err::{ERR_clear_error, ERR_peek_last_error};
 crypto	err	src/cms/cms_enc.rs	1248	(crate::runtime::err::err_reasons::CMS_R_CIPHER_AEAD_SET_TAG_ERROR as c_ulong)
-crypto	mem	src/cms/cms_enc.rs	1398	use crate::runtime::mem::{free_probe, CRYPTO_free};
+crypto	mem	src/cms/cms_enc.rs	1399	use crate::runtime::mem::free_probe;
 crypto	err	src/cms/cms_env.rs	69	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/cms/cms_env.rs	141	crate::runtime::err::err_reasons::CMS_R_CONTENT_TYPE_NOT_ENVELOPED_DATA,
 crypto	err	src/cms/cms_env.rs	162	crate::runtime::err::err_reasons::CMS_R_CONTENT_TYPE_NOT_ENVELOPED_DATA,
@@ -270,7 +236,6 @@ crypto	err	src/cms/cms_env.rs	3273	crate::runtime::err::err_reasons::CMS_R_UNSUP
 crypto	err	src/cms/cms_env.rs	3300	crate::runtime::err::err_reasons::CMS_R_INVALID_KEY_LENGTH,
 crypto	err	src/cms/cms_env.rs	3397	crate::runtime::err::err_reasons::CMS_R_NOT_KEY_TRANSPORT;
 crypto	err	src/cms/cms_env.rs	3399	const ERR_CMS_R_NOT_KEK: c_int = crate::runtime::err::err_reasons::CMS_R_NOT_KEK;
-crypto	mem	src/cms/cms_env.rs	3408	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
 crypto	err	src/cms/cms_ess.rs	522	crate::runtime::err::err_reasons::CMS_R_MSGSIGDIGEST_ERROR,
 crypto	err	src/cms/cms_ess.rs	578	crate::runtime::err::err_reasons::CMS_R_NEED_ONE_SIGNER,
 crypto	err	src/cms/cms_ess.rs	593	crate::runtime::err::err_reasons::CMS_R_NOT_A_SIGNED_RECEIPT,
@@ -291,12 +256,10 @@ crypto	err	src/cms/cms_io.rs	196	crate::runtime::err::ERR_set_mark();
 crypto	err	src/cms/cms_io.rs	199	crate::runtime::err::ERR_pop_to_mark();
 crypto	err	src/cms/cms_io.rs	397	crate::runtime::err::ERR_set_mark();
 crypto	err	src/cms/cms_io.rs	400	crate::runtime::err::ERR_pop_to_mark();
-crypto	mem	src/cms/cms_kari.rs	24	use crate::runtime::mem::OPENSSL_cleanse;
 crypto	err	src/cms/cms_kari.rs	1026	crate::runtime::err::err_reasons::CMS_R_ERROR_UNSUPPORTED_STATIC_KEY_AGREEMENT,
 crypto	err	src/cms/cms_kari.rs	1061	crate::runtime::err::err_reasons::CMS_R_NOT_KEY_AGREEMENT;
 crypto	err	src/cms/cms_kem.rs	123	crate::runtime::err::err_reasons::CMS_R_INVALID_KEY_LENGTH,
 crypto	err	src/cms/cms_kem.rs	309	crate::runtime::err::err_reasons::CMS_R_NOT_SUPPORTED_FOR_THIS_KEY_TYPE,
-crypto	mem	src/cms/cms_kemri.rs	28	use crate::runtime::mem::OPENSSL_cleanse;
 crypto	err	src/cms/cms_kemri.rs	393	crate::runtime::err::err_reasons::CMS_R_UNSUPPORTED_KDF_ALGORITHM,
 crypto	err	src/cms/cms_kemri.rs	530	crate::runtime::err::err_reasons::CMS_R_INVALID_KEY_LENGTH,
 crypto	err	src/cms/cms_kemri.rs	815	crate::runtime::err::err_reasons::CMS_R_NO_PRIVATE_KEY,
@@ -332,10 +295,9 @@ crypto	err	src/cms/cms_pwri.rs	892	crate::runtime::err::err_reasons::CMS_R_CIPHE
 crypto	err	src/cms/cms_pwri.rs	908	crate::runtime::err::err_reasons::CMS_R_INVALID_KEY_ENCRYPTION_PARAMETER,
 crypto	err	src/cms/cms_pwri.rs	1020	crate::runtime::err::err_reasons::CMS_R_UNWRAP_FAILURE,
 crypto	err	src/cms/cms_pwri.rs	1059	use crate::runtime::err::{ERR_clear_error, ERR_peek_error};
-crypto	mem	src/cms/cms_pwri.rs	1259	use crate::runtime::mem::{free_probe, CRYPTO_malloc};
-crypto	err	src/cms/cms_rsa.rs	38	use crate::runtime::err::err_reasons;
-crypto	err	src/cms/cms_rsa.rs	39	use crate::runtime::err::raise_with;
-crypto	mem	src/cms/cms_rsa.rs	40	use crate::runtime::mem::CRYPTO_memdup;
+crypto	mem	src/cms/cms_pwri.rs	1260	use crate::runtime::mem::free_probe;
+crypto	err	src/cms/cms_rsa.rs	39	use crate::runtime::err::err_reasons;
+crypto	err	src/cms/cms_rsa.rs	40	use crate::runtime::err::raise_with;
 crypto	err	src/cms/cms_sd.rs	148	crate::runtime::err::err_reasons::CMS_R_CONTENT_TYPE_NOT_SIGNED_DATA,
 crypto	err	src/cms/cms_sd.rs	311	crate::runtime::err::err_reasons::CMS_R_ERROR_READING_MESSAGEDIGEST_ATTRIBUTE,
 crypto	err	src/cms/cms_sd.rs	334	crate::runtime::err::err_reasons::CMS_R_NO_MATCHING_DIGEST,
@@ -356,8 +318,7 @@ crypto	err	src/cms/cms_sd.rs	1892	crate::runtime::err::err_reasons::CMS_R_UNABLE
 crypto	err	src/cms/cms_sd.rs	1908	crate::runtime::err::err_reasons::CMS_R_MESSAGEDIGEST_ATTRIBUTE_WRONG_LENGTH,
 crypto	err	src/cms/cms_sd.rs	1922	crate::runtime::err::err_reasons::CMS_R_VERIFICATION_FAILURE,
 crypto	err	src/cms/cms_sd.rs	1977	crate::runtime::err::err_reasons::CMS_R_VERIFICATION_FAILURE,
-crypto	err	src/cms/cms_smime.rs	44	use crate::runtime::err::ERR_clear_error;
-crypto	mem	src/cms/cms_smime.rs	45	use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
+crypto	err	src/cms/cms_smime.rs	45	use crate::runtime::err::ERR_clear_error;
 crypto	err	src/cms/cms_smime.rs	315	crate::runtime::err::err_reasons::CMS_R_SMIME_TEXT_ERROR,
 crypto	err	src/cms/cms_smime.rs	366	crate::runtime::err::err_reasons::CMS_R_NO_CONTENT,
 crypto	err	src/cms/cms_smime.rs	415	crate::runtime::err::err_reasons::CMS_R_TYPE_NOT_DATA,
@@ -387,8 +348,6 @@ crypto	err	src/cms/cms_smime.rs	2104	crate::runtime::err::err_reasons::CMS_R_UNS
 crypto	err	src/cms/cms_smime.rs	2127	crate::runtime::err::err_reasons::CMS_R_UNSUPPORTED_COMPRESSION_ALGORITHM,
 crypto	init	src/compat/arch.rs	14	//!     `crate::runtime::init` and `crate::runtime::thread`, which this module describes rather
 crypto	thread	src/compat/arch.rs	14	//!     `crate::runtime::init` and `crate::runtime::thread`, which this module describes rather
-crypto	mem	src/context/mod.rs	84	//! The context is allocated with [`CRYPTO_zalloc`](crate::runtime::mem::CRYPTO_zalloc)
-crypto	mem	src/context/mod.rs	85	//! and released with [`CRYPTO_free`](crate::runtime::mem::CRYPTO_free), not with a Rust `Box`, so
 crypto	thread	src/context/mod.rs	117	use crate::runtime::thread::{
 crypto	dso_shared	src/context/mod.rs	279	// The cross-DSO bridge (`runtime::dso_shared`) reads exactly one field of a foreign
 crypto	dso_shared	src/context/mod.rs	284	// else is read through a foreign layout, and `runtime::dso_shared` refuses the foreign owner at
@@ -400,11 +359,10 @@ crypto	dso_shared	src/context/mod.rs	1449	crate::runtime::dso_shared::shared_lib
 crypto	dso_shared	src/context/mod.rs	1480	crate::runtime::dso_shared::shared_lib_ctx_set_conf_diagnostics(
 crypto	dso_shared	src/context/mod.rs	1526	crate::runtime::dso_shared::shared_lib_ctx_get_data(
 crypto	dso_shared	src/context/mod.rs	1663	/// first — and because `runtime::dso_shared` admits a foreign context only after its runtime
-crypto	err	src/context/namemap.rs	96	use crate::runtime::err::err_reasons;
-crypto	err	src/context/namemap.rs	97	use crate::runtime::err::err_sites;
-crypto	err	src/context/namemap.rs	98	use crate::runtime::err::{raise_site, raise_site_data, raise_site_dynamic};
-crypto	init	src/context/namemap.rs	99	use crate::runtime::init::{
-crypto	mem	src/context/namemap.rs	102	use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc};
+crypto	err	src/context/namemap.rs	97	use crate::runtime::err::err_reasons;
+crypto	err	src/context/namemap.rs	98	use crate::runtime::err::err_sites;
+crypto	err	src/context/namemap.rs	99	use crate::runtime::err::{raise_site, raise_site_data, raise_site_dynamic};
+crypto	init	src/context/namemap.rs	100	use crate::runtime::init::{
 crypto	thread	src/context/namemap.rs	111	use crate::runtime::thread::{
 crypto	err	src/context/namemap.rs	1328	crate::runtime::err::ERR_peek_error(),
 crypto	err	src/context/namemap.rs	1332	crate::runtime::err::ERR_clear_error();
@@ -415,48 +373,38 @@ crypto	err	src/context/namemap.rs	1367	assert_eq!(crate::runtime::err::ERR_peek_
 crypto	err	src/context/namemap.rs	1378	crate::runtime::err::ERR_peek_error(),
 crypto	err	src/context/namemap.rs	1381	crate::runtime::err::ERR_clear_error();
 crypto	thread	src/context/thread_data.rs	57	use crate::runtime::thread::{
-crypto	err	src/crmf/crmf_lib.rs	43	use crate::runtime::err::err_reasons::*;
-crypto	err	src/crmf/crmf_lib.rs	44	use crate::runtime::err::err_sites::ErrSite;
-crypto	err	src/crmf/crmf_lib.rs	45	use crate::runtime::err::{raise_site, ERR_clear_error, ERR_pop_to_mark, ERR_set_mark};
-crypto	mem	src/crmf/crmf_lib.rs	46	use crate::runtime::mem::CRYPTO_malloc;
+crypto	err	src/crmf/crmf_lib.rs	44	use crate::runtime::err::err_reasons::*;
+crypto	err	src/crmf/crmf_lib.rs	45	use crate::runtime::err::err_sites::ErrSite;
+crypto	err	src/crmf/crmf_lib.rs	46	use crate::runtime::err::{raise_site, ERR_clear_error, ERR_pop_to_mark, ERR_set_mark};
 crypto	err	src/crmf/crmf_lib.rs	1888	crate::runtime::err::ERR_clear_last_mark();
-crypto	err	src/crmf/crmf_pbm.rs	30	use crate::runtime::err::err_reasons::*;
-crypto	err	src/crmf/crmf_pbm.rs	31	use crate::runtime::err::err_sites::ErrSite;
-crypto	err	src/crmf/crmf_pbm.rs	32	use crate::runtime::err::raise_site;
-crypto	mem	src/crmf/crmf_pbm.rs	33	use crate::runtime::mem::OPENSSL_cleanse;
+crypto	err	src/crmf/crmf_pbm.rs	31	use crate::runtime::err::err_reasons::*;
+crypto	err	src/crmf/crmf_pbm.rs	32	use crate::runtime::err::err_sites::ErrSite;
+crypto	err	src/crmf/crmf_pbm.rs	33	use crate::runtime::err::raise_site;
 crypto	err	src/ct/ct_b64.rs	34	use crate::runtime::err::err_reasons::{
 crypto	err	src/ct/ct_b64.rs	37	use crate::runtime::err::err_sites::ErrSite;
 crypto	err	src/ct/ct_b64.rs	38	use crate::runtime::err::raise_site;
-crypto	err	src/ct/ct_log.rs	44	use crate::runtime::err::err_reasons::{
-crypto	err	src/ct/ct_log.rs	48	use crate::runtime::err::err_sites::ErrSite;
-crypto	err	src/ct/ct_log.rs	49	use crate::runtime::err::raise_site;
-crypto	mem	src/ct/ct_log.rs	51	use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup, CRYPTO_strndup};
-crypto	err	src/ct/ct_oct.rs	39	use crate::runtime::err::err_reasons::{
-crypto	err	src/ct/ct_oct.rs	43	use crate::runtime::err::err_sites::ErrSite;
-crypto	err	src/ct/ct_oct.rs	44	use crate::runtime::err::raise_site;
-crypto	mem	src/ct/ct_oct.rs	45	use crate::runtime::mem::CRYPTO_memdup;
-crypto	mem	src/ct/ct_policy.rs	30	use crate::runtime::mem::CRYPTO_strdup;
-crypto	err	src/ct/ct_sct.rs	41	use crate::runtime::err::err_reasons::{
-crypto	err	src/ct/ct_sct.rs	45	use crate::runtime::err::err_sites::ErrSite;
-crypto	err	src/ct/ct_sct.rs	46	use crate::runtime::err::raise_site;
-crypto	mem	src/ct/ct_sct.rs	47	use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup};
-crypto	mem	src/ct/ct_sct_ctx.rs	33	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup};
+crypto	err	src/ct/ct_log.rs	45	use crate::runtime::err::err_reasons::{
+crypto	err	src/ct/ct_log.rs	49	use crate::runtime::err::err_sites::ErrSite;
+crypto	err	src/ct/ct_log.rs	50	use crate::runtime::err::raise_site;
+crypto	err	src/ct/ct_oct.rs	40	use crate::runtime::err::err_reasons::{
+crypto	err	src/ct/ct_oct.rs	44	use crate::runtime::err::err_sites::ErrSite;
+crypto	err	src/ct/ct_oct.rs	45	use crate::runtime::err::raise_site;
+crypto	err	src/ct/ct_sct.rs	42	use crate::runtime::err::err_reasons::{
+crypto	err	src/ct/ct_sct.rs	46	use crate::runtime::err::err_sites::ErrSite;
+crypto	err	src/ct/ct_sct.rs	47	use crate::runtime::err::raise_site;
 crypto	err	src/ct/ct_vfy.rs	36	use crate::runtime::err::err_reasons::{
 crypto	err	src/ct/ct_vfy.rs	40	use crate::runtime::err::err_sites::ErrSite;
 crypto	err	src/ct/ct_vfy.rs	41	use crate::runtime::err::raise_site;
-crypto	mem	src/ct/ct_x509v3.rs	42	use crate::runtime::mem::CRYPTO_strdup;
 crypto	err	src/decoder_lib.rs	78	use crate::runtime::err::{
 crypto	err	src/decoder_lib.rs	1781	crate::runtime::err::ERR_clear_error();
 crypto	err	src/decoder_lib.rs	1783	assert_ne!(crate::runtime::err::ERR_peek_error(), 0);
 crypto	err	src/decoder_lib.rs	1784	crate::runtime::err::ERR_clear_error();
 crypto	err	src/decoder_lib.rs	1820	use crate::runtime::err::{ERR_clear_error, ERR_peek_error};
-crypto	err	src/decoder_meth.rs	94	use crate::runtime::err::{err_sites, raise_site, raise_site_dynamic_data};
-crypto	mem	src/decoder_meth.rs	95	use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
+crypto	err	src/decoder_meth.rs	95	use crate::runtime::err::{err_sites, raise_site, raise_site_dynamic_data};
 crypto	err	src/decoder_meth.rs	1489	crate::runtime::err::ERR_peek_error(),
 crypto	err	src/decoder_meth.rs	1493	crate::runtime::err::ERR_clear_error();
 crypto	err	src/decoder_meth.rs	1531	crate::runtime::err::ERR_clear_error();
-crypto	err	src/decoder_pkey.rs	95	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/decoder_pkey.rs	100	use crate::runtime::mem::CRYPTO_strdup;
+crypto	err	src/decoder_pkey.rs	96	use crate::runtime::err::{err_sites, raise_site};
 crypto	thread	src/decoder_pkey.rs	107	use crate::runtime::thread::{
 crypto	err	src/dh/ameth.rs	74	use crate::runtime::err::{err_sites, raise_site, raise_site_dynamic};
 crypto	err	src/dh/ameth.rs	1283	crate::runtime::err::ERR_clear_error();
@@ -464,9 +412,8 @@ crypto	err	src/dh/ameth.rs	1290	crate::runtime::err::ERR_get_error_all(
 crypto	err	src/dh/backend.rs	64	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/dh/check.rs	64	use crate::runtime::err::err_sites;
 crypto	err	src/dh/check.rs	65	use crate::runtime::err::raise_site;
-crypto	err	src/dh/ctrl.rs	72	use crate::runtime::err::err_sites;
-crypto	err	src/dh/ctrl.rs	73	use crate::runtime::err::raise_site;
-crypto	mem	src/dh/ctrl.rs	74	use crate::runtime::mem::CRYPTO_free;
+crypto	err	src/dh/ctrl.rs	73	use crate::runtime::err::err_sites;
+crypto	err	src/dh/ctrl.rs	74	use crate::runtime::err::raise_site;
 crypto	err	src/dh/ctrl.rs	786	crate::runtime::err::ERR_clear_error();
 crypto	err	src/dh/ctrl.rs	850	assert_ne!(crate::runtime::err::ERR_peek_error(), 0);
 crypto	err	src/dh/ctrl.rs	851	crate::runtime::err::ERR_clear_error();
@@ -486,15 +433,12 @@ crypto	err	src/dh/key.rs	76	use crate::runtime::err::err_reasons::{
 crypto	err	src/dh/key.rs	79	use crate::runtime::err::err_sites;
 crypto	err	src/dh/key.rs	80	use crate::runtime::err::{raise_site, raise_site_dynamic};
 crypto	err	src/dh/key.rs	1466	use crate::runtime::err::{ERR_clear_error, ERR_peek_error};
-crypto	mem	src/dh/mod.rs	171	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup, CRYPTO_zalloc};
 crypto	thread	src/dh/mod.rs	174	use crate::runtime::thread::CryptoRwlock;
 crypto	err	src/dh/object.rs	93	use crate::runtime::err::err_sites;
 crypto	err	src/dh/object.rs	94	use crate::runtime::err::raise_site;
 crypto	thread	src/dh/object.rs	99	use crate::runtime::thread::{CRYPTO_THREAD_lock_free, CRYPTO_THREAD_lock_new};
-crypto	err	src/dh/pmeth.rs	69	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/dh/pmeth.rs	70	use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup};
+crypto	err	src/dh/pmeth.rs	70	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/dh/prn.rs	25	use crate::runtime::err::{openssl_rs_err_set_error, ERR_new, ERR_set_debug};
-crypto	mem	src/digest/sha1.rs	266	crate::runtime::mem::OPENSSL_cleanse(
 crypto	err	src/dsa/ameth.rs	59	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/dsa/backend.rs	53	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/dsa/check.rs	46	use crate::runtime::err::err_sites::{DSA_CHECK_25, DSA_CHECK_31, DSA_CHECK_37};
@@ -504,7 +448,6 @@ crypto	err	src/dsa/ctrl.rs	40	use crate::runtime::err::raise_site;
 crypto	err	src/dsa/ctrl.rs	312	crate::runtime::err::ERR_clear_error();
 crypto	err	src/dsa/ctrl.rs	346	assert_ne!(crate::runtime::err::ERR_peek_error(), 0);
 crypto	err	src/dsa/ctrl.rs	347	crate::runtime::err::ERR_clear_error();
-crypto	mem	src/dsa/mod.rs	123	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup, CRYPTO_zalloc};
 crypto	thread	src/dsa/mod.rs	126	use crate::runtime::thread::CryptoRwlock;
 crypto	err	src/dsa/object.rs	88	use crate::runtime::err::err_sites;
 crypto	err	src/dsa/object.rs	89	use crate::runtime::err::raise_site;
@@ -516,37 +459,27 @@ crypto	err	src/dsa/ossl.rs	1743	crate::runtime::err::ERR_clear_error();
 crypto	err	src/dsa/ossl.rs	1747	crate::runtime::err::ERR_peek_error_all(
 crypto	err	src/dsa/pmeth.rs	61	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/dsa/prn.rs	45	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/dsa/sign.rs	44	use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
-crypto	err	src/dso/dlfcn.rs	66	use crate::runtime::err::err_sites;
-crypto	err	src/dso/dlfcn.rs	67	use crate::runtime::err::raise_site;
-crypto	mem	src/dso/dlfcn.rs	68	use crate::runtime::mem::{CRYPTO_malloc, CRYPTO_strdup};
-crypto	mem	src/dso/dlfcn.rs	483	use crate::runtime::mem::CRYPTO_free;
-crypto	err	src/dso/mod.rs	70	use crate::runtime::err::err_sites;
-crypto	err	src/dso/mod.rs	71	use crate::runtime::err::{raise_site, raise_site_data};
-crypto	mem	src/dso/mod.rs	73	use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup};
+crypto	err	src/dso/dlfcn.rs	67	use crate::runtime::err::err_sites;
+crypto	err	src/dso/dlfcn.rs	68	use crate::runtime::err::raise_site;
+crypto	err	src/dso/mod.rs	71	use crate::runtime::err::err_sites;
+crypto	err	src/dso/mod.rs	72	use crate::runtime::err::{raise_site, raise_site_data};
 crypto	err	src/dso/mod.rs	899	unsafe { crate::runtime::err::openssl_rs_err_add_data(m.as_ptr().cast()) };
 crypto	err	src/ec/ameth.rs	70	use crate::runtime::err::{err_sites, raise_site};
-crypto	err	src/ec/asn1.rs	103	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/ec/asn1.rs	104	use crate::runtime::mem::CRYPTO_malloc;
+crypto	err	src/ec/asn1.rs	104	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/ec/backend.rs	81	use crate::runtime::err::err_sites;
 crypto	err	src/ec/backend.rs	82	use crate::runtime::err::raise_site;
 crypto	err	src/ec/check.rs	24	use crate::runtime::err::err_sites;
 crypto	err	src/ec/check.rs	25	use crate::runtime::err::raise_site;
-crypto	err	src/ec/ctrl.rs	60	use crate::runtime::err::err_sites;
-crypto	err	src/ec/ctrl.rs	61	use crate::runtime::err::raise_site;
-crypto	mem	src/ec/ctrl.rs	62	use crate::runtime::mem::CRYPTO_free;
+crypto	err	src/ec/ctrl.rs	61	use crate::runtime::err::err_sites;
+crypto	err	src/ec/ctrl.rs	62	use crate::runtime::err::raise_site;
 crypto	err	src/ec/ctrl.rs	625	crate::runtime::err::ERR_clear_error();
 crypto	err	src/ec/ctrl.rs	666	assert_ne!(crate::runtime::err::ERR_peek_error(), 0);
 crypto	err	src/ec/ctrl.rs	667	crate::runtime::err::ERR_clear_error();
-crypto	err	src/ec/curve.rs	101	use crate::runtime::err::err_sites;
-crypto	err	src/ec/curve.rs	102	use crate::runtime::err::raise_site;
-crypto	err	src/ec/curve.rs	103	use crate::runtime::err::raise_site_data;
-crypto	mem	src/ec/curve.rs	104	use crate::runtime::mem::CRYPTO_malloc_array;
-crypto	mem	src/ec/curve25519.rs	66	use crate::runtime::mem::{CRYPTO_memcmp, OPENSSL_cleanse};
-crypto	mem	src/ec/curve448.rs	54	use crate::runtime::mem::OPENSSL_cleanse;
-crypto	err	src/ec/ecdh_ossl.rs	59	use crate::runtime::err::err_sites;
-crypto	err	src/ec/ecdh_ossl.rs	60	use crate::runtime::err::raise_site;
-crypto	mem	src/ec/ecdh_ossl.rs	61	use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_malloc};
+crypto	err	src/ec/curve.rs	102	use crate::runtime::err::err_sites;
+crypto	err	src/ec/curve.rs	103	use crate::runtime::err::raise_site;
+crypto	err	src/ec/curve.rs	104	use crate::runtime::err::raise_site_data;
+crypto	err	src/ec/ecdh_ossl.rs	60	use crate::runtime::err::err_sites;
+crypto	err	src/ec/ecdh_ossl.rs	61	use crate::runtime::err::raise_site;
 crypto	err	src/ec/ecdsa.rs	32	use crate::runtime::err::err_sites;
 crypto	err	src/ec/ecdsa.rs	33	use crate::runtime::err::raise_site;
 crypto	err	src/ec/ecdsa_ossl.rs	67	use crate::runtime::err::err_sites;
@@ -557,75 +490,57 @@ crypto	err	src/ec/ecdsa_ossl.rs	3370	crate::runtime::err::ERR_peek_error(),
 crypto	err	src/ec/ecdsa_ossl.rs	3405	crate::runtime::err::ERR_peek_error(),
 crypto	err	src/ec/ecdsa_ossl.rs	3783	use crate::runtime::err::{ERR_clear_error, ERR_peek_error};
 crypto	err	src/ec/ecdsa_ossl.rs	3878	use crate::runtime::err::{ERR_clear_error, ERR_peek_error};
-crypto	err	src/ec/ecx_backend.rs	53	use crate::runtime::err::err_sites;
-crypto	err	src/ec/ecx_backend.rs	54	use crate::runtime::err::raise_site;
-crypto	mem	src/ec/ecx_backend.rs	55	use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc};
-crypto	err	src/ec/ecx_key.rs	39	use crate::runtime::err::err_sites;
-crypto	err	src/ec/ecx_key.rs	40	use crate::runtime::err::raise_site;
-crypto	mem	src/ec/ecx_key.rs	41	use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup};
-crypto	err	src/ec/ecx_meth.rs	91	use crate::runtime::err::err_sites;
-crypto	err	src/ec/ecx_meth.rs	92	use crate::runtime::err::raise_site;
-crypto	mem	src/ec/ecx_meth.rs	93	use crate::runtime::mem::{CRYPTO_memcmp, CRYPTO_memdup};
-crypto	err	src/ec/key.rs	78	use crate::runtime::err::err_sites;
-crypto	err	src/ec/key.rs	79	use crate::runtime::err::raise_site;
-crypto	mem	src/ec/key.rs	81	use crate::runtime::mem::CRYPTO_clear_free;
-crypto	err	src/ec/kmeth.rs	56	use crate::runtime::err::err_sites;
-crypto	err	src/ec/kmeth.rs	57	use crate::runtime::err::raise_site;
-crypto	mem	src/ec/kmeth.rs	59	use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc};
-crypto	err	src/ec/lib.rs	80	use crate::runtime::err::err_sites;
-crypto	err	src/ec/lib.rs	81	use crate::runtime::err::raise_site;
-crypto	mem	src/ec/lib.rs	83	use crate::runtime::mem::{
+crypto	err	src/ec/ecx_backend.rs	54	use crate::runtime::err::err_sites;
+crypto	err	src/ec/ecx_backend.rs	55	use crate::runtime::err::raise_site;
+crypto	err	src/ec/ecx_key.rs	40	use crate::runtime::err::err_sites;
+crypto	err	src/ec/ecx_key.rs	41	use crate::runtime::err::raise_site;
+crypto	err	src/ec/ecx_meth.rs	92	use crate::runtime::err::err_sites;
+crypto	err	src/ec/ecx_meth.rs	93	use crate::runtime::err::raise_site;
+crypto	err	src/ec/key.rs	79	use crate::runtime::err::err_sites;
+crypto	err	src/ec/key.rs	80	use crate::runtime::err::raise_site;
+crypto	err	src/ec/kmeth.rs	57	use crate::runtime::err::err_sites;
+crypto	err	src/ec/kmeth.rs	58	use crate::runtime::err::raise_site;
+crypto	err	src/ec/lib.rs	83	use crate::runtime::err::err_sites;
+crypto	err	src/ec/lib.rs	84	use crate::runtime::err::raise_site;
 crypto	err	src/ec/mont.rs	62	use crate::runtime::err::err_sites;
 crypto	err	src/ec/mont.rs	63	use crate::runtime::err::raise_site;
-crypto	err	src/ec/mult.rs	42	use crate::runtime::err::err_sites;
-crypto	err	src/ec/mult.rs	43	use crate::runtime::err::raise_site;
-crypto	mem	src/ec/mult.rs	44	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_malloc_array};
+crypto	err	src/ec/mult.rs	43	use crate::runtime::err::err_sites;
+crypto	err	src/ec/mult.rs	44	use crate::runtime::err::raise_site;
 crypto	err	src/ec/nist.rs	58	use crate::runtime::err::err_sites;
 crypto	err	src/ec/nist.rs	59	use crate::runtime::err::raise_site;
-crypto	err	src/ec/oct.rs	36	use crate::runtime::err::err_reasons::BN_R_NOT_A_SQUARE;
-crypto	err	src/ec/oct.rs	37	use crate::runtime::err::err_sites;
-crypto	err	src/ec/oct.rs	38	use crate::runtime::err::{
-crypto	mem	src/ec/oct.rs	41	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
-crypto	mem	src/ec/p256.rs	123	use crate::runtime::mem::cleanse;
-crypto	err	src/ec/pmeth.rs	67	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/ec/pmeth.rs	68	use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup};
-crypto	mem	src/ec/print.rs	41	use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_malloc};
-crypto	mem	src/ec/print.rs	263	use crate::runtime::mem::CRYPTO_free;
-crypto	err	src/ec/prn.rs	74	use crate::runtime::err::{err_sites, raise_site, raise_site_dynamic};
-crypto	mem	src/ec/prn.rs	75	use crate::runtime::mem::CRYPTO_clear_free;
+crypto	err	src/ec/oct.rs	37	use crate::runtime::err::err_reasons::BN_R_NOT_A_SQUARE;
+crypto	err	src/ec/oct.rs	38	use crate::runtime::err::err_sites;
+crypto	err	src/ec/oct.rs	39	use crate::runtime::err::{
+crypto	err	src/ec/pmeth.rs	68	use crate::runtime::err::{err_sites, raise_site};
+crypto	err	src/ec/prn.rs	75	use crate::runtime::err::{err_sites, raise_site, raise_site_dynamic};
 crypto	err	src/ec/sm2_key.rs	25	use crate::runtime::err::err_sites;
 crypto	err	src/ec/sm2_key.rs	26	use crate::runtime::err::raise_site;
-crypto	err	src/ec/smpl.rs	74	use crate::runtime::err::err_sites;
-crypto	err	src/ec/smpl.rs	75	use crate::runtime::err::raise_site;
-crypto	err	src/ec/smpl.rs	76	use crate::runtime::err::{ERR_pop_to_mark, ERR_set_mark};
-crypto	mem	src/ec/smpl.rs	77	use crate::runtime::mem::CRYPTO_malloc_array;
+crypto	err	src/ec/smpl.rs	75	use crate::runtime::err::err_sites;
+crypto	err	src/ec/smpl.rs	76	use crate::runtime::err::raise_site;
+crypto	err	src/ec/smpl.rs	77	use crate::runtime::err::{ERR_pop_to_mark, ERR_set_mark};
 crypto	err	src/ec/smpl2.rs	54	use crate::runtime::err::err_reasons::BN_R_NO_SOLUTION;
 crypto	err	src/ec/smpl2.rs	55	use crate::runtime::err::err_sites;
 crypto	err	src/ec/smpl2.rs	56	use crate::runtime::err::{
-crypto	err	src/encoder_lib.rs	81	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-crypto	mem	src/encoder_lib.rs	82	use crate::runtime::mem::CRYPTO_free;
-crypto	err	src/encoder_meth.rs	78	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/encoder_meth.rs	79	use crate::runtime::mem::CRYPTO_free;
+crypto	err	src/encoder_lib.rs	82	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
+crypto	err	src/encoder_meth.rs	79	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/encoder_meth.rs	922	crate::runtime::err::raise_site_dynamic_data(
-crypto	err	src/encoder_pkey.rs	58	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-crypto	mem	src/encoder_pkey.rs	59	use crate::runtime::mem::CRYPTO_malloc_array;
+crypto	err	src/encoder_pkey.rs	59	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
 crypto	init	src/engine/eng_all.rs	39	use crate::runtime::init::OPENSSL_init_crypto;
 crypto	err	src/engine/eng_cnf.rs	51	use crate::runtime::err::err_sites;
 crypto	err	src/engine/eng_cnf.rs	52	use crate::runtime::err::{raise_site, raise_site_data, ERR_clear_error};
 crypto	err	src/engine/eng_ctrl.rs	29	use crate::runtime::err::err_sites::{
 crypto	err	src/engine/eng_ctrl.rs	34	use crate::runtime::err::{raise_site, ERR_clear_error};
-crypto	err	src/engine/eng_dyn.rs	79	use crate::runtime::err::err_sites::{
-crypto	err	src/engine/eng_dyn.rs	83	use crate::runtime::err::{raise_site, ERR_clear_error, ERR_pop_to_mark, ERR_set_mark};
-crypto	mem	src/engine/eng_dyn.rs	85	use crate::runtime::mem::{CRYPTO_free, CRYPTO_get_mem_functions, CRYPTO_strdup, CRYPTO_zalloc};
-crypto	thread	src/engine/eng_dyn.rs	92	use crate::runtime::thread::{CRYPTO_THREAD_unlock, CRYPTO_THREAD_write_lock};
+crypto	err	src/engine/eng_dyn.rs	80	use crate::runtime::err::err_sites::{
+crypto	err	src/engine/eng_dyn.rs	84	use crate::runtime::err::{raise_site, ERR_clear_error, ERR_pop_to_mark, ERR_set_mark};
+crypto	mem	src/engine/eng_dyn.rs	86	use crate::runtime::mem::CRYPTO_get_mem_functions;
+crypto	thread	src/engine/eng_dyn.rs	93	use crate::runtime::thread::{CRYPTO_THREAD_unlock, CRYPTO_THREAD_write_lock};
 crypto	err	src/engine/eng_fat.rs	72	use crate::runtime::err::err_sites::ENG_FAT_86;
 crypto	err	src/engine/eng_fat.rs	73	use crate::runtime::err::raise_site_data;
 crypto	err	src/engine/eng_init.rs	43	use crate::runtime::err::err_sites::{ENG_INIT_117, ENG_INIT_79, ENG_INIT_90, ENG_INIT_95};
 crypto	err	src/engine/eng_init.rs	44	use crate::runtime::err::raise_site;
 crypto	thread	src/engine/eng_init.rs	45	use crate::runtime::thread::{CRYPTO_THREAD_unlock, CRYPTO_THREAD_write_lock};
-crypto	err	src/engine/eng_lib.rs	56	use crate::runtime::err::err_sites::{ENG_LIB_206, ENG_LIB_216, ENG_LIB_33};
-crypto	err	src/engine/eng_lib.rs	57	use crate::runtime::err::raise_site;
-crypto	mem	src/engine/eng_lib.rs	62	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
+crypto	err	src/engine/eng_lib.rs	57	use crate::runtime::err::err_sites::{ENG_LIB_206, ENG_LIB_216, ENG_LIB_33};
+crypto	err	src/engine/eng_lib.rs	58	use crate::runtime::err::raise_site;
 crypto	thread	src/engine/eng_lib.rs	66	use crate::runtime::thread::{
 crypto	err	src/engine/eng_list.rs	44	use crate::runtime::err::err_sites::{
 crypto	err	src/engine/eng_list.rs	50	use crate::runtime::err::{raise_site, raise_site_data};
@@ -653,106 +568,73 @@ crypto	err	src/engine/tb_pkmeth.rs	25	use crate::runtime::err::raise_site;
 crypto	err	src/ess/ess_lib.rs	30	use crate::runtime::err::err_reasons::*;
 crypto	err	src/ess/ess_lib.rs	31	use crate::runtime::err::err_sites::ErrSite;
 crypto	err	src/ess/ess_lib.rs	32	use crate::runtime::err::{raise_site, ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark};
-crypto	mem	src/evp/algorithm.rs	62	use crate::runtime::mem::CRYPTO_strndup;
-crypto	err	src/evp/asymcipher.rs	67	use crate::runtime::err::{
-crypto	mem	src/evp/asymcipher.rs	71	use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc};
-crypto	err	src/evp/bio_enc.rs	93	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/evp/bio_enc.rs	94	use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_zalloc};
-crypto	mem	src/evp/bio_ok.rs	63	use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_zalloc};
-crypto	err	src/evp/cipher.rs	66	use crate::runtime::err::{err_sites, raise_site};
-crypto	init	src/evp/cipher.rs	67	use crate::runtime::init::{OPENSSL_init_crypto, OPENSSL_INIT_ADD_ALL_CIPHERS};
-crypto	mem	src/evp/cipher.rs	68	use crate::runtime::mem::CRYPTO_free;
-crypto	err	src/evp/cipher_ctx.rs	85	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/evp/cipher_ctx.rs	86	use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
-crypto	mem	src/evp/cipher_ctx.rs	403	unsafe { crate::runtime::mem::OPENSSL_cleanse(cipher_data, ctx_size as usize) };
+crypto	err	src/evp/asymcipher.rs	68	use crate::runtime::err::{
+crypto	err	src/evp/bio_enc.rs	94	use crate::runtime::err::{err_sites, raise_site};
+crypto	err	src/evp/cipher.rs	67	use crate::runtime::err::{err_sites, raise_site};
+crypto	init	src/evp/cipher.rs	68	use crate::runtime::init::{OPENSSL_init_crypto, OPENSSL_INIT_ADD_ALL_CIPHERS};
+crypto	err	src/evp/cipher_ctx.rs	86	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/evp/cipher_ctx.rs	2808	site: &crate::runtime::err::err_sites::ErrSite,
 crypto	err	src/evp/cipher_ctx.rs	2809	missing_site: &crate::runtime::err::err_sites::ErrSite,
 crypto	err	src/evp/cipher_ctx.rs	3111	unsupported: &crate::runtime::err::err_sites::ErrSite,
 crypto	err	src/evp/cipher_ctx.rs	3112	param_error: &crate::runtime::err::err_sites::ErrSite,
-crypto	err	src/evp/digest.rs	168	use crate::runtime::err::raise_site_data;
-crypto	err	src/evp/digest.rs	169	use crate::runtime::err::{
-crypto	init	src/evp/digest.rs	172	use crate::runtime::init::{OPENSSL_init_crypto, OPENSSL_INIT_ADD_ALL_DIGESTS};
-crypto	mem	src/evp/digest.rs	173	use crate::runtime::mem::{cleanse, CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
+crypto	err	src/evp/digest.rs	169	use crate::runtime::err::raise_site_data;
+crypto	err	src/evp/digest.rs	170	use crate::runtime::err::{
+crypto	init	src/evp/digest.rs	173	use crate::runtime::init::{OPENSSL_init_crypto, OPENSSL_INIT_ADD_ALL_DIGESTS};
 crypto	err	src/evp/digest.rs	6023	use crate::runtime::err::ERR_peek_last_error_all;
-crypto	mem	src/evp/digest.rs	7064	let name = crate::runtime::mem::CRYPTO_strdup(c"hand-built".as_ptr(), ptr::null(), 0);
-crypto	err	src/evp/e_aes.rs	78	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/evp/e_aes.rs	79	use crate::runtime::mem::{CRYPTO_malloc, CRYPTO_memcmp, OPENSSL_cleanse};
+crypto	err	src/evp/e_aes.rs	79	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/evp/e_aes_cbc_hmac_sha1.rs	47	use crate::runtime::err::{err_sites, raise_site};
-crypto	err	src/evp/e_aria.rs	67	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/evp/e_aria.rs	68	use crate::runtime::mem::{CRYPTO_malloc, CRYPTO_memcmp, OPENSSL_cleanse};
+crypto	err	src/evp/e_aria.rs	68	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/evp/e_camellia.rs	54	use crate::runtime::err::{err_sites, raise_site};
-crypto	err	src/evp/e_chacha20_poly1305.rs	55	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/evp/e_chacha20_poly1305.rs	56	use crate::runtime::mem::{
-crypto	err	src/evp/e_des3.rs	64	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/evp/e_des3.rs	65	use crate::runtime::mem::{CRYPTO_memcmp, OPENSSL_cleanse};
-crypto	mem	src/evp/e_idea.rs	50	use crate::runtime::mem::OPENSSL_cleanse;
+crypto	err	src/evp/e_chacha20_poly1305.rs	58	use crate::runtime::err::{err_sites, raise_site};
+crypto	err	src/evp/e_des3.rs	65	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/evp/e_rc2.rs	52	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/evp/e_rc4_hmac_md5.rs	45	use crate::runtime::mem::{CRYPTO_memcmp, OPENSSL_cleanse};
 crypto	err	src/evp/evp_cnf.rs	40	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
 crypto	err	src/evp/evp_lib.rs	41	use crate::runtime::err::{err_sites, raise_site};
-crypto	err	src/evp/evp_pbe.rs	74	use crate::runtime::err::{
-crypto	mem	src/evp/evp_pbe.rs	77	use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
+crypto	err	src/evp/evp_pbe.rs	75	use crate::runtime::err::{
 crypto	err	src/evp/evp_pkey.rs	45	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-crypto	err	src/evp/exchange.rs	68	use crate::runtime::err::{
-crypto	mem	src/evp/exchange.rs	71	use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_zalloc};
-crypto	err	src/evp/fetch.rs	85	use crate::runtime::err::{err_sites, raise_site};
-crypto	err	src/evp/fetch.rs	86	use crate::runtime::err::{raise_site_data, raise_site_dynamic_data};
-crypto	mem	src/evp/fetch.rs	87	use crate::runtime::mem::CRYPTO_strdup;
-crypto	mem	src/evp/fetch.rs	1469	unsafe { crate::runtime::mem::CRYPTO_free(p.cast::<c_void>(), ptr::null(), 0) };
+crypto	err	src/evp/exchange.rs	69	use crate::runtime::err::{
+crypto	err	src/evp/fetch.rs	86	use crate::runtime::err::{err_sites, raise_site};
+crypto	err	src/evp/fetch.rs	87	use crate::runtime::err::{raise_site_data, raise_site_dynamic_data};
 crypto	err	src/evp/fetch.rs	1563	let code = crate::runtime::err::ERR_peek_last_error_all(
-crypto	err	src/evp/kdf.rs	66	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/evp/kdf.rs	67	use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
+crypto	err	src/evp/kdf.rs	67	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/evp/kdf.rs	1440	use crate::runtime::err::ERR_peek_last_error_all;
-crypto	err	src/evp/kem.rs	67	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/evp/kem.rs	68	use crate::runtime::mem::CRYPTO_free;
-crypto	err	src/evp/keymgmt.rs	78	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-crypto	mem	src/evp/keymgmt.rs	79	use crate::runtime::mem::CRYPTO_free;
+crypto	err	src/evp/kem.rs	68	use crate::runtime::err::{err_sites, raise_site};
+crypto	err	src/evp/keymgmt.rs	79	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
 crypto	err	src/evp/keymgmt.rs	1140	crate::runtime::err::ERR_set_mark();
 crypto	err	src/evp/keymgmt.rs	1144	if ret.is_null() && crate::runtime::err::ERR_count_to_mark() == 0 {
 crypto	err	src/evp/keymgmt.rs	1160	crate::runtime::err::ERR_clear_last_mark();
 crypto	err	src/evp/keymgmt.rs	1683	crate::runtime::err::ERR_peek_last_error_all(
 crypto	err	src/evp/keymgmt.rs	1698	crate::runtime::err::ERR_clear_error();
-crypto	err	src/evp/keymgmt_lib.rs	61	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/evp/keymgmt_lib.rs	62	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
+crypto	err	src/evp/keymgmt_lib.rs	62	use crate::runtime::err::{err_sites, raise_site};
 crypto	thread	src/evp/keymgmt_lib.rs	67	use crate::runtime::thread::{
 crypto	init	src/evp/legacy_evp.rs	65	//! defined below and called at its authority coordinate by `crate::runtime::init::OPENSSL_cleanup`.
 crypto	err	src/evp/legacy_evp.rs	85	use crate::runtime::err::{ERR_pop_to_mark, ERR_set_mark};
 crypto	init	src/evp/legacy_evp.rs	86	use crate::runtime::init::{
-crypto	err	src/evp/mac.rs	98	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/evp/mac.rs	99	use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
+crypto	err	src/evp/mac.rs	99	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/evp/mac.rs	1796	use crate::runtime::err::ERR_peek_last_error_all;
 crypto	err	src/evp/method_store.rs	92	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/evp/method_store.rs	487	use crate::runtime::err::ERR_peek_last_error_all;
-crypto	err	src/evp/p5_crpt.rs	87	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/evp/p5_crpt.rs	88	use crate::runtime::mem::OPENSSL_cleanse;
+crypto	err	src/evp/p5_crpt.rs	88	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/evp/p5_crpt.rs	504	crate::runtime::err::ERR_clear_error();
 crypto	err	src/evp/p5_crpt.rs	526	crate::runtime::err::ERR_clear_error();
-crypto	err	src/evp/p5_crpt2.rs	108	use crate::runtime::err::{
-crypto	mem	src/evp/p5_crpt2.rs	111	use crate::runtime::mem::OPENSSL_cleanse;
+crypto	err	src/evp/p5_crpt2.rs	109	use crate::runtime::err::{
 crypto	err	src/evp/p5_crpt2.rs	955	crate::runtime::err::ERR_clear_error();
-crypto	err	src/evp/p5_scrypt.rs	71	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/evp/p5_scrypt.rs	72	use crate::runtime::mem::OPENSSL_cleanse;
+crypto	err	src/evp/p5_scrypt.rs	72	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/evp/p5_scrypt.rs	408	crate::runtime::err::ERR_clear_error();
 crypto	err	src/evp/p_dec.rs	16	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/evp/p_enc.rs	16	use crate::runtime::err::{err_sites, raise_site};
-crypto	err	src/evp/p_legacy.rs	107	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/evp/p_legacy.rs	108	use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_malloc, OPENSSL_cleanse};
+crypto	err	src/evp/p_legacy.rs	108	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/evp/p_legacy_assign.rs	39	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/evp/p_lib.rs	43	use crate::runtime::err::err_sites;
 crypto	err	src/evp/p_lib.rs	44	use crate::runtime::err::raise_site;
 crypto	err	src/evp/pbe.rs	55	use crate::runtime::err::{err_sites, raise_site};
-crypto	err	src/evp/pem_bridge.rs	121	use crate::runtime::err::{err_sites, raise_site, raise_site_dynamic};
-crypto	mem	src/evp/pem_bridge.rs	122	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
+crypto	err	src/evp/pem_bridge.rs	122	use crate::runtime::err::{err_sites, raise_site, raise_site_dynamic};
 crypto	err	src/evp/pem_bridge.rs	1168	unsafe fn bio_from_fp(fp: *mut c_void, site: &crate::runtime::err::err_sites::ErrSite) -> *mut Bio {
-crypto	err	src/evp/pkey.rs	119	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-crypto	err	src/evp/pkey.rs	120	use crate::runtime::err::{ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark};
-crypto	mem	src/evp/pkey.rs	125	use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
+crypto	err	src/evp/pkey.rs	120	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
+crypto	err	src/evp/pkey.rs	121	use crate::runtime::err::{ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark};
 crypto	thread	src/evp/pkey.rs	136	use crate::runtime::thread::{
 crypto	err	src/evp/pkey.rs	890	crate::runtime::err::ERR_set_mark();
 crypto	err	src/evp/pkey.rs	908	crate::runtime::err::ERR_pop_to_mark();
-crypto	mem	src/evp/pkey.rs	1340	unsafe { crate::runtime::mem::OPENSSL_cleanse(buffer.as_mut_ptr().cast(), written) };
-crypto	mem	src/evp/pkey.rs	1628	unsafe { crate::runtime::mem::OPENSSL_cleanse(buffer.as_mut_ptr().cast(), written) };
-crypto	mem	src/evp/pkey.rs	1644	unsafe { crate::runtime::mem::OPENSSL_cleanse(buffer.as_mut_ptr().cast(), written) };
 crypto	err	src/evp/pkey.rs	3624	crate::runtime::err::ERR_set_mark();
 crypto	err	src/evp/pkey.rs	3627	crate::runtime::err::ERR_pop_to_mark();
 crypto	err	src/evp/pkey.rs	5297	crate::runtime::err::ERR_peek_error(),
@@ -777,13 +659,10 @@ crypto	err	src/evp/pkey.rs	5948	crate::runtime::err::ERR_clear_error();
 crypto	err	src/evp/pkey.rs	6008	crate::runtime::err::ERR_clear_error();
 crypto	err	src/evp/pkey.rs	6013	assert_ne!(crate::runtime::err::ERR_peek_error(), 0);
 crypto	err	src/evp/pkey.rs	6014	crate::runtime::err::ERR_clear_error();
-crypto	err	src/evp/pkey_asn1.rs	97	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/evp/pkey_asn1.rs	98	use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup};
-crypto	err	src/evp/pkey_ctx.rs	150	use crate::runtime::err::raise_site_data;
-crypto	err	src/evp/pkey_ctx.rs	151	use crate::runtime::err::{err_sites, raise_site};
-crypto	err	src/evp/pkey_ctx.rs	152	use crate::runtime::err::{ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark};
-crypto	mem	src/evp/pkey_ctx.rs	153	use crate::runtime::mem::CRYPTO_malloc;
-crypto	mem	src/evp/pkey_ctx.rs	154	use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_zalloc};
+crypto	err	src/evp/pkey_asn1.rs	98	use crate::runtime::err::{err_sites, raise_site};
+crypto	err	src/evp/pkey_ctx.rs	152	use crate::runtime::err::raise_site_data;
+crypto	err	src/evp/pkey_ctx.rs	153	use crate::runtime::err::{err_sites, raise_site};
+crypto	err	src/evp/pkey_ctx.rs	154	use crate::runtime::err::{ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark};
 crypto	err	src/evp/pmeth_check.rs	64	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/evp/pmeth_check.rs	442	crate::runtime::err::ERR_clear_error();
 crypto	err	src/evp/pmeth_check.rs	464	crate::runtime::err::ERR_clear_error();
@@ -791,71 +670,35 @@ crypto	err	src/evp/pmeth_check.rs	466	crate::runtime::err::ERR_clear_error();
 crypto	err	src/evp/pmeth_check.rs	474	crate::runtime::err::ERR_clear_error();
 crypto	err	src/evp/pmeth_check.rs	476	crate::runtime::err::ERR_clear_error();
 crypto	err	src/evp/pmeth_gn.rs	83	use crate::runtime::err::{err_sites, raise_site};
-crypto	err	src/evp/rand.rs	71	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/evp/rand.rs	72	use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
+crypto	err	src/evp/rand.rs	72	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/evp/rand.rs	1854	use crate::runtime::err::ERR_peek_last_error_all;
-crypto	err	src/evp/signature.rs	88	use crate::runtime::err::err_sites;
-crypto	err	src/evp/signature.rs	89	use crate::runtime::err::raise_site;
-crypto	err	src/evp/signature.rs	90	use crate::runtime::err::raise_site_data;
-crypto	err	src/evp/signature.rs	91	use crate::runtime::err::{ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark};
-crypto	mem	src/evp/signature.rs	92	use crate::runtime::mem::CRYPTO_free;
-crypto	err	src/evp/skeymgmt.rs	86	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/evp/skeymgmt.rs	87	use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
+crypto	err	src/evp/signature.rs	89	use crate::runtime::err::err_sites;
+crypto	err	src/evp/signature.rs	90	use crate::runtime::err::raise_site;
+crypto	err	src/evp/signature.rs	91	use crate::runtime::err::raise_site_data;
+crypto	err	src/evp/signature.rs	92	use crate::runtime::err::{ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark};
+crypto	err	src/evp/skeymgmt.rs	87	use crate::runtime::err::{err_sites, raise_site};
 crypto	thread	src/evp/skeymgmt.rs	88	use crate::runtime::thread::{CRYPTO_THREAD_lock_free, CRYPTO_THREAD_lock_new, CryptoRwlock};
 crypto	err	src/evp/skeymgmt.rs	1614	use crate::runtime::err::ERR_peek_last_error_all;
 crypto	err	src/evp/skeymgmt.rs	1631	crate::runtime::err::ERR_clear_error();
-crypto	mem	src/ffc/params.rs	63	use crate::runtime::mem::CRYPTO_memdup;
-crypto	err	src/ffc/params_generate.rs	82	use crate::runtime::err::err_sites::{
-crypto	err	src/ffc/params_generate.rs	85	use crate::runtime::err::{raise_site, raise_site_data};
-crypto	mem	src/ffc/params_generate.rs	86	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
+crypto	err	src/ffc/params_generate.rs	83	use crate::runtime::err::err_sites::{
+crypto	err	src/ffc/params_generate.rs	86	use crate::runtime::err::{raise_site, raise_site_data};
 crypto	err	src/ffc/params_validate.rs	50	use crate::runtime::err::err_sites::{
 crypto	err	src/ffc/params_validate.rs	53	use crate::runtime::err::raise_site;
-crypto	err	src/hpke/mod.rs	108	use crate::runtime::err::err_sites;
-crypto	err	src/hpke/mod.rs	109	use crate::runtime::err::raise_site;
-crypto	mem	src/hpke/mod.rs	110	use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc};
-crypto	mem	src/hpke/mod.rs	929	unsafe { crate::runtime::mem::cleanse(p, len) };
-crypto	err	src/http/http_client.rs	69	use crate::runtime::err::err_sites::ErrSite;
-crypto	err	src/http/http_client.rs	70	use crate::runtime::err::{
-crypto	mem	src/http/http_client.rs	73	use crate::runtime::mem::CRYPTO_strdup;
-crypto	err	src/http/http_lib.rs	49	use crate::runtime::err::err_sites::ErrSite;
-crypto	err	src/http/http_lib.rs	50	use crate::runtime::err::{raise_site, raise_site_data};
-crypto	mem	src/http/http_lib.rs	52	use crate::runtime::mem::{CRYPTO_malloc, CRYPTO_strdup, CRYPTO_strndup};
-crypto	mem	src/mac/cmac.rs	55	use crate::runtime::mem::{cleanse, CRYPTO_free, CRYPTO_malloc};
-crypto	mem	src/mac/hmac.rs	43	use crate::runtime::mem::cleanse;
-crypto	mem	src/mac/poly1305.rs	53	use crate::runtime::mem::cleanse;
-crypto	err	src/ml_dsa/encoders.rs	47	use crate::runtime::err::{err_sites, raise_site_data};
-crypto	mem	src/ml_dsa/encoders.rs	48	use crate::runtime::mem::{
+crypto	err	src/hpke/mod.rs	109	use crate::runtime::err::err_sites;
+crypto	err	src/hpke/mod.rs	110	use crate::runtime::err::raise_site;
+crypto	err	src/http/http_client.rs	70	use crate::runtime::err::err_sites::ErrSite;
+crypto	err	src/http/http_client.rs	71	use crate::runtime::err::{
+crypto	err	src/http/http_lib.rs	50	use crate::runtime::err::err_sites::ErrSite;
+crypto	err	src/http/http_lib.rs	51	use crate::runtime::err::{raise_site, raise_site_data};
+crypto	err	src/ml_dsa/encoders.rs	50	use crate::runtime::err::{err_sites, raise_site_data};
 crypto	err	src/ml_dsa/encoders.rs	234	site: &crate::runtime::err::err_sites::ErrSite,
-crypto	err	src/ml_dsa/key.rs	43	use crate::runtime::err::{err_sites, raise_site_data};
-crypto	mem	src/ml_dsa/key.rs	44	use crate::runtime::mem::{
+crypto	err	src/ml_dsa/key.rs	47	use crate::runtime::err::{err_sites, raise_site_data};
 crypto	err	src/ml_dsa/key.rs	390	site: &crate::runtime::err::err_sites::ErrSite,
-crypto	mem	src/ml_dsa/ntt.rs	21	use crate::runtime::mem::OPENSSL_cleanse;
-crypto	mem	src/ml_dsa/poly.rs	30	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc_array, CRYPTO_memcmp};
-crypto	mem	src/ml_dsa/poly.rs	857	crate::runtime::mem::OPENSSL_cleanse(derived_seed.as_mut_ptr().cast(), derived_seed.len())
-crypto	mem	src/ml_dsa/sample.rs	29	use crate::runtime::mem::OPENSSL_cleanse;
-crypto	err	src/ml_dsa/sign.rs	58	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/ml_dsa/sign.rs	59	use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc, OPENSSL_cleanse};
-crypto	mem	src/ml_kem/arith.rs	1018	crate::runtime::mem::OPENSSL_cleanse(randbuf.as_mut_ptr().cast(), randbuf.len());
-crypto	mem	src/ml_kem/arith.rs	1045	crate::runtime::mem::OPENSSL_cleanse(randbuf.as_mut_ptr().cast(), randbuf.len());
-crypto	mem	src/ml_kem/arith.rs	1066	crate::runtime::mem::OPENSSL_cleanse(randbuf.as_mut_ptr().cast(), randbuf.len());
-crypto	mem	src/ml_kem/arith.rs	1123	crate::runtime::mem::OPENSSL_cleanse(randbuf.as_mut_ptr().cast(), randbuf.len());
-crypto	mem	src/ml_kem/arith.rs	1164	crate::runtime::mem::OPENSSL_cleanse(input.as_mut_ptr().cast(), input.len());
-crypto	mem	src/ml_kem/arith.rs	1206	crate::runtime::mem::OPENSSL_cleanse(input.as_mut_ptr().cast(), input.len());
-crypto	mem	src/ml_kem/arith.rs	1255	crate::runtime::mem::OPENSSL_cleanse(input.as_mut_ptr().cast(), input.len());
-crypto	mem	src/ml_kem/arith.rs	1256	crate::runtime::mem::OPENSSL_cleanse(
-crypto	mem	src/ml_kem/arith.rs	1288	crate::runtime::mem::OPENSSL_cleanse(input.as_mut_ptr().cast(), input.len());
-crypto	mem	src/ml_kem/arith.rs	1289	crate::runtime::mem::OPENSSL_cleanse((&raw mut v).cast(), core::mem::size_of::<Scalar>());
-crypto	mem	src/ml_kem/arith.rs	1323	crate::runtime::mem::OPENSSL_cleanse((&raw mut v).cast(), core::mem::size_of::<Scalar>());
-crypto	mem	src/ml_kem/arith.rs	1324	crate::runtime::mem::OPENSSL_cleanse(
-crypto	err	src/ml_kem/key.rs	35	use crate::runtime::err::{err_sites, raise_site_data};
-crypto	mem	src/ml_kem/key.rs	36	use crate::runtime::mem::{
+crypto	err	src/ml_dsa/sign.rs	59	use crate::runtime::err::{err_sites, raise_site};
+crypto	err	src/ml_kem/key.rs	38	use crate::runtime::err::{err_sites, raise_site_data};
 crypto	err	src/ml_kem/key.rs	255	site: &crate::runtime::err::err_sites::ErrSite,
 crypto	err	src/ml_kem/key.rs	275	fn raise_fixed(site: &crate::runtime::err::err_sites::ErrSite, msg: &str) {
 crypto	err	src/ml_kem/key.rs	285	const _: fn(&crate::runtime::err::err_sites::ErrSite, &str) = raise_fixed;
-crypto	mem	src/modes/gcm.rs	47	use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc, CRYPTO_memcmp};
-crypto	mem	src/modes/ocb.rs	43	use crate::runtime::mem::{
-crypto	mem	src/modes/siv128.rs	69	use crate::runtime::mem::OPENSSL_cleanse;
-crypto	mem	src/modes/wrap.rs	22	use crate::runtime::mem::{CRYPTO_memcmp, OPENSSL_cleanse};
 crypto	err	src/ocsp/ocsp_cl.rs	59	use crate::runtime::err::err_sites::ErrSite;
 crypto	err	src/ocsp/ocsp_cl.rs	60	use crate::runtime::err::raise_site;
 crypto	err	src/ocsp/ocsp_lib.rs	48	use crate::runtime::err::err_sites::ErrSite;
@@ -869,15 +712,12 @@ crypto	err	src/ocsp/v3_ocsp.rs	86	) -> crate::runtime::err::err_sites::ErrSite {
 crypto	err	src/ocsp/v3_ocsp.rs	87	crate::runtime::err::err_sites::ErrSite {
 crypto	err	src/ocsp/v3_ocsp.rs	100	const V3_OCSP_176: crate::runtime::err::err_sites::ErrSite =
 crypto	mem	src/ocsp/v3_ocsp.rs	615	use crate::runtime::mem::free_probe;
-crypto	mem	src/packet.rs	38	use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
 crypto	err	src/param_build_set.rs	37	use crate::runtime::err::err_sites;
 crypto	err	src/param_build_set.rs	38	use crate::runtime::err::raise_site;
-crypto	err	src/params/build.rs	41	use crate::runtime::err::err_sites;
-crypto	err	src/params/build.rs	42	use crate::runtime::err::raise_site;
-crypto	mem	src/params/build.rs	43	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
+crypto	err	src/params/build.rs	42	use crate::runtime::err::err_sites;
+crypto	err	src/params/build.rs	43	use crate::runtime::err::raise_site;
 crypto	err	src/params/build.rs	801	crate::runtime::err::raise_site_data(
-crypto	err	src/params/dup.rs	41	use crate::runtime::err::err_sites;
-crypto	mem	src/params/dup.rs	42	use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
+crypto	err	src/params/dup.rs	42	use crate::runtime::err::err_sites;
 crypto	err	src/params/dup.rs	217	crate::runtime::err::raise_with(
 crypto	mem	src/params/dup.rs	218	crate::runtime::mem::ERR_LIB_CRYPTO,
 crypto	err	src/params/dup.rs	410	unsafe { crate::runtime::err::raise_site(&err_sites::PARAMS_DUP_113) };
@@ -887,54 +727,38 @@ crypto	err	src/params/from_text.rs	42	use crate::runtime::err::err_sites;
 crypto	err	src/params/from_text.rs	43	use crate::runtime::err::raise_site;
 crypto	err	src/params/mod.rs	70	use crate::runtime::err::err_sites;
 crypto	err	src/params/mod.rs	71	use crate::runtime::err::raise_site;
-crypto	err	src/passphrase.rs	55	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-crypto	mem	src/passphrase.rs	56	use crate::runtime::mem::{
+crypto	err	src/passphrase.rs	59	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
 crypto	err	src/pem/key_legacy.rs	75	use crate::runtime::err::{err_sites, raise_site};
-crypto	err	src/pem/pem_info.rs	61	use crate::runtime::err::err_reasons::PEM_R_NO_START_LINE;
-crypto	err	src/pem/pem_info.rs	62	use crate::runtime::err::{
-crypto	mem	src/pem/pem_info.rs	65	use crate::runtime::mem::{CRYPTO_free, OPENSSL_cleanse};
-crypto	err	src/pem/pem_lib.rs	63	use crate::runtime::err::{err_sites, peek_first_reason, raise_site};
-crypto	mem	src/pem/pem_lib.rs	64	use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_malloc, OPENSSL_cleanse};
+crypto	err	src/pem/pem_info.rs	62	use crate::runtime::err::err_reasons::PEM_R_NO_START_LINE;
+crypto	err	src/pem/pem_info.rs	63	use crate::runtime::err::{
+crypto	err	src/pem/pem_lib.rs	64	use crate::runtime::err::{err_sites, peek_first_reason, raise_site};
 crypto	err	src/pem/pem_lib.rs	596	unsafe { crate::runtime::err::openssl_rs_err_add_data(buf.as_ptr()) };
-crypto	err	src/pem/pem_oth.rs	33	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/pem/pem_oth.rs	34	use crate::runtime::mem::CRYPTO_free;
-crypto	err	src/pem/pem_pk8.rs	64	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/pem/pem_pk8.rs	65	use crate::runtime::mem::OPENSSL_cleanse;
+crypto	err	src/pem/pem_oth.rs	34	use crate::runtime::err::{err_sites, raise_site};
+crypto	err	src/pem/pem_pk8.rs	65	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/pem/pem_pkey.rs	103	use crate::runtime::err::{
-crypto	mem	src/pem/pem_pkey.rs	458	crate::runtime::mem::OPENSSL_cleanse(
 crypto	err	src/pem/pem_pkey.rs	1472	crate::runtime::err::ERR_clear_error();
-crypto	err	src/pem/pvkfmt.rs	88	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/pem/pvkfmt.rs	89	use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc, OPENSSL_cleanse};
+crypto	err	src/pem/pvkfmt.rs	89	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/pkcs12/p12_add.rs	66	use crate::runtime::err::{err_sites, raise_site, ERR_pop_to_mark, ERR_set_mark};
-crypto	mem	src/pkcs12/p12_asn.rs	788	crate::runtime::mem::CRYPTO_free(out.cast(), ptr::null(), 0);
-crypto	err	src/pkcs12/p12_crpt.rs	56	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/pkcs12/p12_crpt.rs	57	use crate::runtime::mem::OPENSSL_cleanse;
+crypto	err	src/pkcs12/p12_crpt.rs	57	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/pkcs12/p12_crpt.rs	308	use crate::runtime::err::{ERR_clear_error, ERR_get_error};
 crypto	err	src/pkcs12/p12_crt.rs	59	use crate::runtime::err::{err_sites, raise_site};
-crypto	err	src/pkcs12/p12_decr.rs	49	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-crypto	mem	src/pkcs12/p12_decr.rs	50	use crate::runtime::mem::OPENSSL_cleanse;
+crypto	err	src/pkcs12/p12_decr.rs	50	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
 crypto	err	src/pkcs12/p12_init.rs	24	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/pkcs12/p12_key.rs	61	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/pkcs12/p12_key.rs	410	use crate::runtime::err::ERR_clear_error;
-crypto	mem	src/pkcs12/p12_key.rs	486	use crate::runtime::mem::CRYPTO_malloc;
-crypto	err	src/pkcs12/p12_kiss.rs	63	use crate::runtime::err::err_reasons::{
-crypto	err	src/pkcs12/p12_kiss.rs	67	use crate::runtime::err::err_sites::ErrSite;
-crypto	err	src/pkcs12/p12_kiss.rs	68	use crate::runtime::err::{
-crypto	mem	src/pkcs12/p12_kiss.rs	71	use crate::runtime::mem::CRYPTO_free;
-crypto	err	src/pkcs12/p12_mutl.rs	70	use crate::runtime::err::{
-crypto	mem	src/pkcs12/p12_mutl.rs	74	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_memcmp, OPENSSL_cleanse};
+crypto	err	src/pkcs12/p12_kiss.rs	64	use crate::runtime::err::err_reasons::{
+crypto	err	src/pkcs12/p12_kiss.rs	68	use crate::runtime::err::err_sites::ErrSite;
+crypto	err	src/pkcs12/p12_kiss.rs	69	use crate::runtime::err::{
+crypto	err	src/pkcs12/p12_mutl.rs	71	use crate::runtime::err::{
 crypto	err	src/pkcs12/p12_mutl.rs	1043	use crate::runtime::err::{ERR_clear_error, ERR_peek_error};
 crypto	err	src/pkcs12/p12_npas.rs	56	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/pkcs12/p12_npas.rs	482	use crate::runtime::err::{ERR_clear_error, ERR_peek_error};
 crypto	err	src/pkcs12/p12_p8e.rs	46	use crate::runtime::err::{
 crypto	err	src/pkcs12/p12_sbag.rs	65	use crate::runtime::err::{err_sites, raise_site, ERR_pop_to_mark, ERR_set_mark};
-crypto	mem	src/pkcs12/p12_utl.rs	42	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
-crypto	mem	src/pkcs12/p12_utl.rs	545	use crate::runtime::mem::CRYPTO_free;
 crypto	err	src/pkcs7/pk7_attr.rs	28	use crate::runtime::err::err_sites;
 crypto	err	src/pkcs7/pk7_attr.rs	29	use crate::runtime::err::raise_site;
-crypto	err	src/pkcs7/pk7_doit.rs	72	use crate::runtime::err::err_sites::{self, ErrSite};
-crypto	err	src/pkcs7/pk7_doit.rs	73	use crate::runtime::err::raise_site;
-crypto	mem	src/pkcs7/pk7_doit.rs	74	use crate::runtime::mem::OPENSSL_cleanse;
+crypto	err	src/pkcs7/pk7_doit.rs	73	use crate::runtime::err::err_sites::{self, ErrSite};
+crypto	err	src/pkcs7/pk7_doit.rs	74	use crate::runtime::err::raise_site;
 crypto	err	src/pkcs7/pk7_doit.rs	1303	crate::runtime::err::ERR_clear_error();
 crypto	err	src/pkcs7/pk7_doit.rs	1321	crate::runtime::err::ERR_clear_error();
 crypto	err	src/pkcs7/pk7_doit.rs	1423	crate::runtime::err::ERR_clear_error();
@@ -944,22 +768,17 @@ crypto	err	src/pkcs7/pk7_lib.rs	37	use crate::runtime::err::raise_site;
 crypto	err	src/pkcs7/pk7_smime.rs	17	//! [`crate::runtime::err::raise_site`] (reason and coordinate, no data) and
 crypto	err	src/pkcs7/pk7_smime.rs	56	use crate::runtime::err::err_sites;
 crypto	err	src/pkcs7/pk7_smime.rs	57	use crate::runtime::err::raise_site;
-crypto	mem	src/property/defn_cache.rs	50	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
 crypto	init	src/property/globals.rs	50	use crate::runtime::init::{OPENSSL_init_crypto, OPENSSL_INIT_LOAD_CONFIG};
-crypto	err	src/property/parse.rs	76	use crate::runtime::err::err_sites;
-crypto	err	src/property/parse.rs	77	use crate::runtime::err::raise_site_data;
-crypto	mem	src/property/parse.rs	78	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
-crypto	mem	src/property/store.rs	83	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_memdup, CRYPTO_zalloc};
+crypto	err	src/property/parse.rs	77	use crate::runtime::err::err_sites;
+crypto	err	src/property/parse.rs	78	use crate::runtime::err::raise_site_data;
 crypto	thread	src/property/store.rs	95	use crate::runtime::thread::{
 crypto	init	src/property/store.rs	1347	&& crate::runtime::init::OPENSSL_init_crypto(
 crypto	init	src/property/store.rs	1348	crate::runtime::init::OPENSSL_INIT_LOAD_CONFIG,
-crypto	err	src/property/strings.rs	70	use crate::runtime::err::err_sites;
-crypto	err	src/property/strings.rs	71	use crate::runtime::err::raise_site;
-crypto	mem	src/property/strings.rs	76	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
+crypto	err	src/property/strings.rs	71	use crate::runtime::err::err_sites;
+crypto	err	src/property/strings.rs	72	use crate::runtime::err::raise_site;
 crypto	thread	src/property/strings.rs	81	use crate::runtime::thread::{
-crypto	err	src/provider/activate.rs	76	use crate::runtime::err::{err_sites, raise_site, ERR_get_next_error_library};
-crypto	init	src/provider/activate.rs	77	use crate::runtime::init::{OPENSSL_init_crypto, OPENSSL_INIT_LOAD_CONFIG};
-crypto	mem	src/provider/activate.rs	78	use crate::runtime::mem::{CRYPTO_free, CRYPTO_realloc};
+crypto	err	src/provider/activate.rs	77	use crate::runtime::err::{err_sites, raise_site, ERR_get_next_error_library};
+crypto	init	src/provider/activate.rs	78	use crate::runtime::init::{OPENSSL_init_crypto, OPENSSL_INIT_LOAD_CONFIG};
 crypto	thread	src/provider/activate.rs	83	use crate::runtime::thread::{
 crypto	thread	src/provider/activate.rs	387	let added = crate::runtime::thread::CRYPTO_atomic_add(
 crypto	thread	src/provider/activate.rs	528	let added = crate::runtime::thread::CRYPTO_atomic_add(
@@ -967,147 +786,100 @@ crypto	thread	src/provider/activate.rs	2320	use crate::runtime::thread::{CRYPTO_
 crypto	init	src/provider/base.rs	73	//!   [`crate::runtime::init::VERSION_STRING`], as `deflt_get_params` does, rather than carrying a
 crypto	init	src/provider/base.rs	102	use crate::runtime::init::VERSION_STRING;
 crypto	thread	src/provider/child.rs	76	use crate::runtime::thread::{
-crypto	err	src/provider/cipher.rs	120	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/provider/cipher.rs	121	use crate::runtime::mem::{
-crypto	mem	src/provider/cipher.rs	13203	use crate::runtime::mem::CRYPTO_realloc;
+crypto	err	src/provider/cipher.rs	124	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/provider/cipher.rs	23096	crate::runtime::err::ERR_clear_error();
 crypto	err	src/provider/cipher.rs	23110	crate::runtime::err::peek_last_reason(),
 crypto	err	src/provider/cipher.rs	23140	crate::runtime::err::ERR_clear_error();
 crypto	err	src/provider/cipher.rs	23156	crate::runtime::err::peek_last_reason(),
-crypto	err	src/provider/cipher_gcm.rs	101	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/provider/cipher_gcm.rs	102	use crate::runtime::mem::{
-crypto	err	src/provider/cipher_tdes_wrap.rs	129	use crate::runtime::err::{err_reasons, err_sites, raise_site};
-crypto	mem	src/provider/cipher_tdes_wrap.rs	130	use crate::runtime::mem::{CRYPTO_memcmp, OPENSSL_cleanse};
-crypto	err	src/provider/conf.rs	79	use crate::runtime::err::err_sites::{
-crypto	err	src/provider/conf.rs	83	use crate::runtime::err::{raise_site, raise_site_data};
-crypto	mem	src/provider/conf.rs	84	use crate::runtime::mem::CRYPTO_strdup;
+crypto	err	src/provider/cipher_gcm.rs	104	use crate::runtime::err::{err_sites, raise_site};
+crypto	err	src/provider/cipher_tdes_wrap.rs	130	use crate::runtime::err::{err_reasons, err_sites, raise_site};
+crypto	err	src/provider/conf.rs	80	use crate::runtime::err::err_sites::{
+crypto	err	src/provider/conf.rs	84	use crate::runtime::err::{raise_site, raise_site_data};
 crypto	thread	src/provider/conf.rs	89	use crate::runtime::thread::{
 crypto	err	src/provider/conf.rs	540	crate::runtime::err::ERR_clear_error();
-crypto	err	src/provider/core_dispatch.rs	63	use crate::runtime::err::{
-crypto	init	src/provider/core_dispatch.rs	66	use crate::runtime::init::VERSION_STRING;
-crypto	mem	src/provider/core_dispatch.rs	67	use crate::runtime::mem::{
+crypto	err	src/provider/core_dispatch.rs	67	use crate::runtime::err::{
+crypto	init	src/provider/core_dispatch.rs	70	use crate::runtime::init::VERSION_STRING;
 crypto	thread_events	src/provider/core_dispatch.rs	373	handfn: Option<crate::runtime::thread_events::ThreadStopHandlerFn>,
 crypto	thread_events	src/provider/core_dispatch.rs	378	unsafe { crate::runtime::thread_events::ossl_init_thread_start(handle, arg, handfn) }
-crypto	err	src/provider/decode_der2key.rs	118	use crate::runtime::err::{
-crypto	mem	src/provider/decode_der2key.rs	121	use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc, OPENSSL_cleanse};
-crypto	err	src/provider/decode_epki2pki.rs	59	use crate::runtime::err::{
-crypto	mem	src/provider/decode_epki2pki.rs	62	use crate::runtime::mem::OPENSSL_cleanse;
-crypto	err	src/provider/decode_msblob2key.rs	49	use crate::runtime::err::{err_sites, raise_site, ERR_pop_to_mark, ERR_set_mark};
-crypto	mem	src/provider/decode_msblob2key.rs	50	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
-crypto	err	src/provider/decode_pem2der.rs	69	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/provider/decode_pem2der.rs	70	use crate::runtime::mem::OPENSSL_cleanse;
+crypto	err	src/provider/decode_der2key.rs	119	use crate::runtime::err::{
+crypto	err	src/provider/decode_epki2pki.rs	60	use crate::runtime::err::{
+crypto	err	src/provider/decode_msblob2key.rs	50	use crate::runtime::err::{err_sites, raise_site, ERR_pop_to_mark, ERR_set_mark};
+crypto	err	src/provider/decode_pem2der.rs	70	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/provider/decode_pvk2key.rs	52	use crate::runtime::err::{peek_last_lib, peek_last_reason, ERR_clear_last_mark};
 crypto	err	src/provider/decode_spki2typespki.rs	53	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/provider/der_rsa_key.rs	54	use crate::runtime::err::{err_sites, raise_site};
-crypto	err	src/provider/digest.rs	104	use crate::runtime::err::{err_sites, raise_site};
-crypto	init	src/provider/digest.rs	105	use crate::runtime::init::VERSION_STRING;
-crypto	mem	src/provider/digest.rs	106	use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_malloc, CRYPTO_zalloc};
-crypto	err	src/provider/dsa_kmgmt.rs	102	use crate::runtime::err::err_sites;
-crypto	err	src/provider/dsa_kmgmt.rs	103	use crate::runtime::err::{raise_site, raise_site_data};
-crypto	mem	src/provider/dsa_kmgmt.rs	104	use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_zalloc};
-crypto	err	src/provider/dsa_sig.rs	90	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/provider/dsa_sig.rs	91	use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_zalloc};
-crypto	err	src/provider/ec_kem.rs	78	use crate::runtime::err::err_sites;
-crypto	err	src/provider/ec_kem.rs	79	use crate::runtime::err::raise_site;
-crypto	err	src/provider/ec_kem.rs	80	use crate::runtime::err::raise_site_data;
-crypto	mem	src/provider/ec_kem.rs	81	use crate::runtime::mem::{cleanse, CRYPTO_clear_free};
-crypto	err	src/provider/ec_kmgmt.rs	113	use crate::runtime::err::err_sites;
-crypto	err	src/provider/ec_kmgmt.rs	114	use crate::runtime::err::raise_site;
-crypto	mem	src/provider/ec_kmgmt.rs	115	use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_zalloc};
-crypto	err	src/provider/ecdh_exch.rs	76	use crate::runtime::err::err_sites;
-crypto	err	src/provider/ecdh_exch.rs	77	use crate::runtime::err::raise_site;
-crypto	mem	src/provider/ecdh_exch.rs	78	use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup, CRYPTO_zalloc};
-crypto	err	src/provider/ecdsa_sig.rs	85	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/provider/ecdsa_sig.rs	86	use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_zalloc};
-crypto	err	src/provider/ecx_exch.rs	42	use crate::runtime::err::err_sites;
-crypto	err	src/provider/ecx_exch.rs	43	use crate::runtime::err::raise_site;
-crypto	mem	src/provider/ecx_exch.rs	44	use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
-crypto	err	src/provider/ecx_kem.rs	70	use crate::runtime::err::err_sites;
-crypto	err	src/provider/ecx_kem.rs	71	use crate::runtime::err::{raise_site, raise_site_data};
-crypto	mem	src/provider/ecx_kem.rs	72	use crate::runtime::mem::{cleanse, CRYPTO_free, CRYPTO_zalloc};
-crypto	err	src/provider/ecx_kmgmt.rs	79	use crate::runtime::err::err_sites;
-crypto	err	src/provider/ecx_kmgmt.rs	80	use crate::runtime::err::raise_site;
-crypto	mem	src/provider/ecx_kmgmt.rs	81	use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_memcmp};
-crypto	err	src/provider/eddsa_sig.rs	75	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/provider/eddsa_sig.rs	76	use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
-crypto	err	src/provider/encode_key2any.rs	139	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-crypto	mem	src/provider/encode_key2any.rs	140	use crate::runtime::mem::{CRYPTO_memdup, OPENSSL_cleanse};
+crypto	err	src/provider/digest.rs	105	use crate::runtime::err::{err_sites, raise_site};
+crypto	init	src/provider/digest.rs	106	use crate::runtime::init::VERSION_STRING;
+crypto	err	src/provider/dsa_kmgmt.rs	103	use crate::runtime::err::err_sites;
+crypto	err	src/provider/dsa_kmgmt.rs	104	use crate::runtime::err::{raise_site, raise_site_data};
+crypto	err	src/provider/dsa_sig.rs	91	use crate::runtime::err::{err_sites, raise_site};
+crypto	err	src/provider/ec_kem.rs	79	use crate::runtime::err::err_sites;
+crypto	err	src/provider/ec_kem.rs	80	use crate::runtime::err::raise_site;
+crypto	err	src/provider/ec_kem.rs	81	use crate::runtime::err::raise_site_data;
+crypto	err	src/provider/ec_kmgmt.rs	114	use crate::runtime::err::err_sites;
+crypto	err	src/provider/ec_kmgmt.rs	115	use crate::runtime::err::raise_site;
+crypto	err	src/provider/ecdh_exch.rs	77	use crate::runtime::err::err_sites;
+crypto	err	src/provider/ecdh_exch.rs	78	use crate::runtime::err::raise_site;
+crypto	err	src/provider/ecdsa_sig.rs	86	use crate::runtime::err::{err_sites, raise_site};
+crypto	err	src/provider/ecx_exch.rs	43	use crate::runtime::err::err_sites;
+crypto	err	src/provider/ecx_exch.rs	44	use crate::runtime::err::raise_site;
+crypto	err	src/provider/ecx_kem.rs	71	use crate::runtime::err::err_sites;
+crypto	err	src/provider/ecx_kem.rs	72	use crate::runtime::err::{raise_site, raise_site_data};
+crypto	err	src/provider/ecx_kmgmt.rs	80	use crate::runtime::err::err_sites;
+crypto	err	src/provider/ecx_kmgmt.rs	81	use crate::runtime::err::raise_site;
+crypto	err	src/provider/eddsa_sig.rs	76	use crate::runtime::err::{err_sites, raise_site};
+crypto	err	src/provider/encode_key2any.rs	140	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
 crypto	err	src/provider/encode_key2blob.rs	48	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/provider/encode_key2ms.rs	53	use crate::runtime::err::{err_sites, raise_site};
-crypto	err	src/provider/encode_key2text.rs	116	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/provider/encode_key2text.rs	117	use crate::runtime::mem::CRYPTO_clear_free;
-crypto	err	src/provider/exchange.rs	67	use crate::runtime::err::err_sites;
-crypto	err	src/provider/exchange.rs	68	use crate::runtime::err::raise_site;
-crypto	mem	src/provider/exchange.rs	69	use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_zalloc};
+crypto	err	src/provider/encode_key2text.rs	117	use crate::runtime::err::{err_sites, raise_site};
+crypto	err	src/provider/exchange.rs	68	use crate::runtime::err::err_sites;
+crypto	err	src/provider/exchange.rs	69	use crate::runtime::err::raise_site;
 crypto	err	src/provider/exchange.rs	1017	&'static crate::runtime::err::err_sites::ErrSite,
 crypto	err	src/provider/exchange.rs	1020	) -> Option<&'static crate::runtime::err::err_sites::ErrSite> {
-crypto	err	src/provider/file_store.rs	77	use crate::runtime::err::{
-crypto	mem	src/provider/file_store.rs	81	use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc};
+crypto	err	src/provider/file_store.rs	78	use crate::runtime::err::{
 crypto	err	src/provider/file_store.rs	1484	crate::runtime::err::ERR_clear_error();
 crypto	err	src/provider/file_store_any2obj.rs	48	use crate::runtime::err::{
-crypto	err	src/provider/init.rs	69	use crate::runtime::err::err_sites;
-crypto	err	src/provider/init.rs	70	use crate::runtime::err::{raise_site, raise_site_data, ERR_load_strings};
-crypto	mem	src/provider/init.rs	72	use crate::runtime::mem::{CRYPTO_calloc, CRYPTO_strdup};
+crypto	err	src/provider/init.rs	70	use crate::runtime::err::err_sites;
+crypto	err	src/provider/init.rs	71	use crate::runtime::err::{raise_site, raise_site_data, ERR_load_strings};
 crypto	thread	src/provider/init.rs	74	use crate::runtime::thread::{CRYPTO_THREAD_read_lock, CRYPTO_THREAD_unlock};
-crypto	err	src/provider/kdf.rs	153	use crate::runtime::err::err_reasons;
-crypto	err	src/provider/kdf.rs	154	use crate::runtime::err::{err_sites, raise_site, raise_site_data, raise_site_dynamic};
-crypto	mem	src/provider/kdf.rs	155	use crate::runtime::mem::{
+crypto	err	src/provider/kdf.rs	157	use crate::runtime::err::err_reasons;
+crypto	err	src/provider/kdf.rs	158	use crate::runtime::err::{err_sites, raise_site, raise_site_data, raise_site_dynamic};
 crypto	err	src/provider/kdf.rs	13778	use crate::runtime::err::{ERR_clear_error, ERR_peek_last_error_all};
-crypto	mem	src/provider/kdf.rs	14086	use crate::runtime::mem::{free_probe, CRYPTO_malloc};
-crypto	err	src/provider/keymgmt.rs	160	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-crypto	mem	src/provider/keymgmt.rs	161	use crate::runtime::mem::{
-crypto	init	src/provider/legacyprov.rs	102	use crate::runtime::init::VERSION_STRING;
-crypto	mem	src/provider/legacyprov.rs	103	use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_malloc, CRYPTO_zalloc};
-crypto	err	src/provider/mac.rs	140	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/provider/mac.rs	141	use crate::runtime::mem::{cleanse, CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
-crypto	err	src/provider/mac_legacy_kmgmt.rs	62	use crate::runtime::err::err_sites;
-crypto	err	src/provider/mac_legacy_kmgmt.rs	63	use crate::runtime::err::raise_site;
-crypto	mem	src/provider/mac_legacy_kmgmt.rs	64	use crate::runtime::mem::{CRYPTO_free, CRYPTO_memcmp, CRYPTO_strdup};
-crypto	err	src/provider/mac_legacy_sig.rs	49	use crate::runtime::err::err_sites;
-crypto	err	src/provider/mac_legacy_sig.rs	50	use crate::runtime::err::raise_site;
-crypto	mem	src/provider/mac_legacy_sig.rs	51	use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc};
-crypto	err	src/provider/ml_common_codecs.rs	40	use crate::runtime::err::{err_sites, raise_site_data};
-crypto	mem	src/provider/ml_common_codecs.rs	41	use crate::runtime::mem::CRYPTO_calloc;
+crypto	mem	src/provider/kdf.rs	14087	use crate::runtime::mem::free_probe;
+crypto	err	src/provider/keymgmt.rs	163	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
+crypto	init	src/provider/legacyprov.rs	103	use crate::runtime::init::VERSION_STRING;
+crypto	err	src/provider/mac.rs	141	use crate::runtime::err::{err_sites, raise_site};
+crypto	err	src/provider/mac_legacy_kmgmt.rs	63	use crate::runtime::err::err_sites;
+crypto	err	src/provider/mac_legacy_kmgmt.rs	64	use crate::runtime::err::raise_site;
+crypto	err	src/provider/mac_legacy_sig.rs	50	use crate::runtime::err::err_sites;
+crypto	err	src/provider/mac_legacy_sig.rs	51	use crate::runtime::err::raise_site;
+crypto	err	src/provider/ml_common_codecs.rs	41	use crate::runtime::err::{err_sites, raise_site_data};
 crypto	err	src/provider/ml_common_codecs.rs	471	crate::runtime::err::ERR_clear_error();
 crypto	err	src/provider/ml_common_codecs.rs	484	assert_eq!(crate::runtime::err::peek_last_lib(), 57);
 crypto	err	src/provider/ml_common_codecs.rs	486	crate::runtime::err::peek_last_reason(),
 crypto	err	src/provider/ml_common_codecs.rs	487	crate::runtime::err::err_reasons::PROV_R_ML_DSA_NO_FORMAT as u64
 crypto	err	src/provider/ml_common_codecs.rs	489	crate::runtime::err::ERR_clear_error();
-crypto	err	src/provider/ml_dsa_codecs.rs	48	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-crypto	mem	src/provider/ml_dsa_codecs.rs	49	use crate::runtime::mem::CRYPTO_memcmp;
-crypto	err	src/provider/ml_dsa_kmgmt.rs	71	use crate::runtime::err::err_sites;
-crypto	err	src/provider/ml_dsa_kmgmt.rs	72	use crate::runtime::err::{raise_site, raise_site_data};
-crypto	mem	src/provider/ml_dsa_kmgmt.rs	73	use crate::runtime::mem::{CRYPTO_free, OPENSSL_cleanse};
-crypto	err	src/provider/ml_dsa_sig.rs	88	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-crypto	mem	src/provider/ml_dsa_sig.rs	89	use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup, CRYPTO_zalloc, OPENSSL_cleanse};
-crypto	err	src/provider/ml_kem_codecs.rs	61	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-crypto	mem	src/provider/ml_kem_codecs.rs	62	use crate::runtime::mem::{CRYPTO_memcmp, OPENSSL_cleanse};
-crypto	err	src/provider/ml_kem_kem.rs	45	use crate::runtime::err::err_sites;
-crypto	err	src/provider/ml_kem_kem.rs	46	use crate::runtime::err::{raise_site, raise_site_data};
-crypto	mem	src/provider/ml_kem_kem.rs	47	use crate::runtime::mem::OPENSSL_cleanse;
+crypto	err	src/provider/ml_dsa_codecs.rs	49	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
+crypto	err	src/provider/ml_dsa_kmgmt.rs	72	use crate::runtime::err::err_sites;
+crypto	err	src/provider/ml_dsa_kmgmt.rs	73	use crate::runtime::err::{raise_site, raise_site_data};
+crypto	err	src/provider/ml_dsa_sig.rs	89	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
+crypto	err	src/provider/ml_kem_codecs.rs	62	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
+crypto	err	src/provider/ml_kem_kem.rs	46	use crate::runtime::err::err_sites;
+crypto	err	src/provider/ml_kem_kem.rs	47	use crate::runtime::err::{raise_site, raise_site_data};
 crypto	err	src/provider/ml_kem_kem.rs	284	fn raise_fixed(site: &crate::runtime::err::err_sites::ErrSite, msg: &str) {
 crypto	err	src/provider/ml_kem_kem.rs	292	const _: fn(&crate::runtime::err::err_sites::ErrSite, &str) = raise_fixed;
-crypto	err	src/provider/ml_kem_kmgmt.rs	90	use crate::runtime::err::err_sites;
-crypto	err	src/provider/ml_kem_kmgmt.rs	91	use crate::runtime::err::{raise_site, raise_site_data};
-crypto	mem	src/provider/ml_kem_kmgmt.rs	92	use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc, OPENSSL_cleanse};
-crypto	mem	src/provider/ml_kem_kmgmt.rs	332	|| crate::runtime::mem::CRYPTO_memcmp(
-crypto	mem	src/provider/ml_kem_kmgmt.rs	924	if crate::runtime::mem::CRYPTO_memcmp(
-crypto	mem	src/provider/ml_kem_kmgmt.rs	967	&& crate::runtime::mem::CRYPTO_memcmp(b.as_ptr().cast(), prvenc.cast(), len)
-crypto	mem	src/provider/ml_kem_kmgmt.rs	1064	if crate::runtime::mem::CRYPTO_memcmp(
-crypto	err	src/provider/mlx_kem.rs	46	use crate::runtime::err::err_sites;
-crypto	err	src/provider/mlx_kem.rs	47	use crate::runtime::err::{raise_site, raise_site_data};
-crypto	mem	src/provider/mlx_kem.rs	48	use crate::runtime::mem::OPENSSL_cleanse;
-crypto	err	src/provider/mlx_kmgmt.rs	69	use crate::runtime::err::err_sites;
-crypto	err	src/provider/mlx_kmgmt.rs	70	use crate::runtime::err::{raise_site, raise_site_data};
-crypto	mem	src/provider/mlx_kmgmt.rs	71	use crate::runtime::mem::{
-crypto	err	src/provider/mod.rs	244	use crate::runtime::err::err_sites;
-crypto	err	src/provider/mod.rs	245	use crate::runtime::err::{raise_site, ERR_get_next_error_library};
-crypto	init	src/provider/mod.rs	246	use crate::runtime::init::{OPENSSL_init_crypto, OPENSSL_INIT_LOAD_CONFIG};
-crypto	mem	src/provider/mod.rs	247	use crate::runtime::mem::{
+crypto	err	src/provider/ml_kem_kmgmt.rs	91	use crate::runtime::err::err_sites;
+crypto	err	src/provider/ml_kem_kmgmt.rs	92	use crate::runtime::err::{raise_site, raise_site_data};
+crypto	err	src/provider/mlx_kem.rs	47	use crate::runtime::err::err_sites;
+crypto	err	src/provider/mlx_kem.rs	48	use crate::runtime::err::{raise_site, raise_site_data};
+crypto	err	src/provider/mlx_kmgmt.rs	72	use crate::runtime::err::err_sites;
+crypto	err	src/provider/mlx_kmgmt.rs	73	use crate::runtime::err::{raise_site, raise_site_data};
+crypto	err	src/provider/mod.rs	247	use crate::runtime::err::err_sites;
+crypto	err	src/provider/mod.rs	248	use crate::runtime::err::{raise_site, ERR_get_next_error_library};
+crypto	init	src/provider/mod.rs	249	use crate::runtime::init::{OPENSSL_init_crypto, OPENSSL_INIT_LOAD_CONFIG};
 crypto	thread	src/provider/mod.rs	257	use crate::runtime::thread::{
 crypto	thread_events	src/provider/mod.rs	1999	crate::runtime::thread_events::ossl_init_thread_deregister(prov.cast::<c_void>());
-crypto	err	src/provider/rand.rs	100	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/provider/rand.rs	101	use crate::runtime::mem::{cleanse, CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
+crypto	err	src/provider/rand.rs	101	use crate::runtime::err::{err_sites, raise_site};
 crypto	thread	src/provider/rand.rs	107	use crate::runtime::thread::{
 crypto	thread	src/provider/rand.rs	128	use crate::runtime::thread::openssl_get_fork_id;
 crypto	err	src/provider/rand.rs	4159	let _ = crate::runtime::err::ERR_set_mark();
@@ -1116,16 +888,12 @@ crypto	err	src/provider/rand.rs	4181	let _ = crate::runtime::err::ERR_clear_last
 crypto	err	src/provider/rand.rs	5161	let _ = crate::runtime::err::ERR_set_mark();
 crypto	err	src/provider/rand.rs	5170	let _ = crate::runtime::err::ERR_pop_to_mark();
 crypto	err	src/provider/rand.rs	5201	let _ = crate::runtime::err::ERR_clear_last_mark();
-crypto	err	src/provider/rsa_enc.rs	75	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/provider/rsa_enc.rs	76	use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup, CRYPTO_zalloc};
-crypto	err	src/provider/rsa_kem.rs	54	use crate::runtime::err::err_reasons::{RSA_R_DATA_TOO_LARGE_FOR_MODULUS, RSA_R_DATA_TOO_SMALL};
-crypto	err	src/provider/rsa_kem.rs	55	use crate::runtime::err::{err_sites, raise_site, raise_site_dynamic};
-crypto	mem	src/provider/rsa_kem.rs	56	use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc, OPENSSL_cleanse};
-crypto	err	src/provider/rsa_kmgmt.rs	104	use crate::runtime::err::err_sites;
-crypto	err	src/provider/rsa_kmgmt.rs	105	use crate::runtime::err::raise_site;
-crypto	mem	src/provider/rsa_kmgmt.rs	106	use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
-crypto	err	src/provider/rsa_sig.rs	105	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-crypto	mem	src/provider/rsa_sig.rs	106	use crate::runtime::mem::{
+crypto	err	src/provider/rsa_enc.rs	76	use crate::runtime::err::{err_sites, raise_site};
+crypto	err	src/provider/rsa_kem.rs	55	use crate::runtime::err::err_reasons::{RSA_R_DATA_TOO_LARGE_FOR_MODULUS, RSA_R_DATA_TOO_SMALL};
+crypto	err	src/provider/rsa_kem.rs	56	use crate::runtime::err::{err_sites, raise_site, raise_site_dynamic};
+crypto	err	src/provider/rsa_kmgmt.rs	105	use crate::runtime::err::err_sites;
+crypto	err	src/provider/rsa_kmgmt.rs	106	use crate::runtime::err::raise_site;
+crypto	err	src/provider/rsa_sig.rs	109	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
 crypto	err	src/provider/securitycheck.rs	42	use crate::runtime::err::{err_sites, raise_site_data};
 crypto	err	src/provider/seed_src.rs	85	use crate::runtime::err::{err_sites, raise_site, raise_site_dynamic};
 crypto	thread	src/provider/seed_src.rs	89	use crate::runtime::thread::{
@@ -1133,78 +901,58 @@ crypto	err	src/provider/seed_src.rs	360	crate::runtime::err::err_reasons::PROV_R
 crypto	err	src/provider/seed_src.rs	362	crate::runtime::err::err_reasons::PROV_R_NOT_INSTANTIATED
 crypto	err	src/provider/seed_src.rs	420	crate::runtime::err::err_reasons::PROV_R_IN_ERROR_STATE
 crypto	err	src/provider/seed_src.rs	422	crate::runtime::err::err_reasons::PROV_R_NOT_INSTANTIATED
-crypto	err	src/provider/skeymgmt.rs	45	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/provider/skeymgmt.rs	46	use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_memdup};
-crypto	err	src/provider/slh_dsa_kmgmt.rs	65	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/provider/slh_dsa_kmgmt.rs	66	use crate::runtime::mem::{CRYPTO_strdup, OPENSSL_cleanse};
-crypto	err	src/provider/slh_dsa_sig.rs	68	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-crypto	mem	src/provider/slh_dsa_sig.rs	69	use crate::runtime::mem::{
+crypto	err	src/provider/skeymgmt.rs	46	use crate::runtime::err::{err_sites, raise_site};
+crypto	err	src/provider/slh_dsa_kmgmt.rs	66	use crate::runtime::err::{err_sites, raise_site};
+crypto	err	src/provider/slh_dsa_sig.rs	71	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
 crypto	err	src/provider/sm2_enc.rs	51	use crate::runtime::err::{err_sites, raise_site};
-crypto	err	src/provider/sm2_sig.rs	68	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-crypto	mem	src/provider/sm2_sig.rs	69	use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc};
-crypto	err	src/provider/util.rs	36	use crate::runtime::err::{ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark};
-crypto	mem	src/provider/util.rs	37	use crate::runtime::mem::CRYPTO_memdup;
-crypto	err	src/rand/pool.rs	47	use crate::runtime::err::err_sites;
-crypto	err	src/rand/pool.rs	48	use crate::runtime::err::{raise_site, raise_site_data};
-crypto	mem	src/rand/pool.rs	49	use crate::runtime::mem::{cleanse, CRYPTO_clear_free, CRYPTO_free, CRYPTO_zalloc};
-crypto	err	src/rand/prov_seed.rs	45	use crate::runtime::err::err_sites;
-crypto	err	src/rand/prov_seed.rs	46	use crate::runtime::err::raise_site;
-crypto	mem	src/rand/prov_seed.rs	47	use crate::runtime::mem::CRYPTO_clear_free;
+crypto	err	src/provider/sm2_sig.rs	69	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
+crypto	err	src/provider/util.rs	37	use crate::runtime::err::{ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark};
+crypto	err	src/rand/pool.rs	48	use crate::runtime::err::err_sites;
+crypto	err	src/rand/pool.rs	49	use crate::runtime::err::{raise_site, raise_site_data};
+crypto	err	src/rand/prov_seed.rs	46	use crate::runtime::err::err_sites;
+crypto	err	src/rand/prov_seed.rs	47	use crate::runtime::err::raise_site;
 crypto	err	src/rand/rand_lib.rs	92	use crate::runtime::err::err_sites::{self, ErrSite};
 crypto	err	src/rand/rand_lib.rs	93	use crate::runtime::err::{raise_site, raise_site_data, ERR_pop_to_mark, ERR_set_mark};
-crypto	init	src/rand/rand_lib.rs	97	use crate::runtime::init::OPENSSL_INIT_BASE_ONLY;
-crypto	mem	src/rand/rand_lib.rs	98	use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc, OPENSSL_cleanse};
+crypto	init	src/rand/rand_lib.rs	98	use crate::runtime::init::OPENSSL_INIT_BASE_ONLY;
 crypto	thread	src/rand/rand_lib.rs	103	use crate::runtime::thread::{
 crypto	thread_events	src/rand/rand_lib.rs	108	use crate::runtime::thread_events::{ossl_init_thread_start, ThreadStopHandlerFn};
 crypto	threads_common	src/rand/rand_lib.rs	109	use crate::runtime::threads_common::{
 crypto	init	src/rand/rand_lib.rs	434	unsafe { crate::runtime::init::OPENSSL_init_crypto(OPENSSL_INIT_BASE_ONLY, ptr::null()) };
 crypto	init	src/rand/unix.rs	30	use crate::runtime::init::OPENSSL_atexit;
 crypto	thread	src/rand/unix.rs	31	use crate::runtime::thread::{CRYPTO_THREAD_get_current_id, CryptoThreadId};
-crypto	mem	src/rc2.rs	21	use crate::runtime::mem::cleanse;
 crypto	err	src/rsa/ameth.rs	84	use crate::runtime::err::{err_sites, raise_site};
-crypto	err	src/rsa/backend.rs	108	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-crypto	mem	src/rsa/backend.rs	110	use crate::runtime::mem::CRYPTO_zalloc;
+crypto	err	src/rsa/backend.rs	109	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
 crypto	err	src/rsa/check.rs	63	use crate::runtime::err::err_sites::{
 crypto	err	src/rsa/check.rs	69	use crate::runtime::err::raise_site;
 crypto	err	src/rsa/ctrl.rs	74	use crate::runtime::err::err_sites;
 crypto	err	src/rsa/ctrl.rs	75	use crate::runtime::err::raise_site;
-crypto	mem	src/rsa/ctrl.rs	1010	unsafe { crate::runtime::mem::CRYPTO_free(label, FILE_LIB, LINE_FREE_LABEL) };
 crypto	err	src/rsa/ctrl.rs	1088	crate::runtime::err::ERR_clear_error();
 crypto	err	src/rsa/ctrl.rs	1117	assert_ne!(crate::runtime::err::ERR_peek_error(), 0);
 crypto	err	src/rsa/ctrl.rs	1118	crate::runtime::err::ERR_clear_error();
 crypto	err	src/rsa/ctrl.rs	1126	crate::runtime::err::ERR_clear_error();
 crypto	err	src/rsa/ctrl.rs	1150	crate::runtime::err::ERR_clear_error();
-crypto	err	src/rsa/gen.rs	55	use crate::runtime::err::err_sites::{
-crypto	err	src/rsa/gen.rs	58	use crate::runtime::err::{
-crypto	mem	src/rsa/gen.rs	61	use crate::runtime::mem::CRYPTO_calloc;
+crypto	err	src/rsa/gen.rs	56	use crate::runtime::err::err_sites::{
+crypto	err	src/rsa/gen.rs	59	use crate::runtime::err::{
 crypto	err	src/rsa/gen.rs	1428	use crate::runtime::err::{ERR_clear_error, ERR_pop_to_mark, ERR_set_mark};
-crypto	err	src/rsa/mod.rs	94	use crate::runtime::err::err_sites;
-crypto	err	src/rsa/mod.rs	95	use crate::runtime::err::raise_site;
-crypto	mem	src/rsa/mod.rs	97	use crate::runtime::mem::{cleanse, CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup, CRYPTO_zalloc};
+crypto	err	src/rsa/mod.rs	95	use crate::runtime::err::err_sites;
+crypto	err	src/rsa/mod.rs	96	use crate::runtime::err::raise_site;
 crypto	thread	src/rsa/mod.rs	102	use crate::runtime::thread::CryptoRwlock;
-crypto	mem	src/rsa/mod.rs	1594	crate::runtime::mem::CRYPTO_memcmp(
 crypto	err	src/rsa/mod.rs	1683	crate::runtime::err::err_clear_last_constant_time((1 & good) as c_int);
-crypto	mem	src/rsa/mod.rs	1689	crate::runtime::mem::cleanse(seed.as_mut_ptr(), EVP_MAX_MD_SIZE);
 crypto	err	src/rsa/mod.rs	1978	crate::runtime::err::err_clear_last_constant_time((1 & good) as c_int);
 crypto	err	src/rsa/mod.rs	3453	use crate::runtime::err::{ERR_clear_error, ERR_get_error, ERR_peek_error};
-crypto	err	src/rsa/object.rs	222	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/rsa/object.rs	227	use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
+crypto	err	src/rsa/object.rs	223	use crate::runtime::err::{err_sites, raise_site};
 crypto	thread	src/rsa/object.rs	233	use crate::runtime::thread::{CRYPTO_THREAD_lock_free, CRYPTO_THREAD_lock_new};
 crypto	err	src/rsa/ossl.rs	149	use crate::runtime::err::err_sites;
 crypto	err	src/rsa/ossl.rs	150	use crate::runtime::err::{err_clear_last_constant_time, raise_site};
 crypto	thread	src/rsa/ossl.rs	157	use crate::runtime::thread::{
-crypto	mem	src/rsa/ossl.rs	173	use crate::runtime::mem::cleanse;
 crypto	err	src/rsa/ossl.rs	4605	use crate::runtime::err::{ERR_clear_error, ERR_peek_error};
 crypto	err	src/rsa/ossl.rs	4820	use crate::runtime::err::{ERR_clear_error, ERR_peek_error};
-crypto	mem	src/rsa/ossl.rs	5025	use crate::runtime::mem::CRYPTO_free;
 crypto	err	src/rsa/ossl.rs	5062	use crate::runtime::err::{ERR_clear_error, ERR_peek_error};
 crypto	err	src/rsa/ossl.rs	5342	use crate::runtime::err::{ERR_clear_error, ERR_peek_error};
-crypto	err	src/rsa/pmeth.rs	86	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/rsa/pmeth.rs	87	use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup};
+crypto	err	src/rsa/pmeth.rs	87	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/rsa/prn.rs	41	use crate::runtime::err::{err_sites, raise_site};
-crypto	err	src/rsa/pss.rs	60	use crate::runtime::err::err_sites;
-crypto	err	src/rsa/pss.rs	61	use crate::runtime::err::{raise_site, raise_site_data};
-crypto	mem	src/rsa/pss.rs	62	use crate::runtime::mem::CRYPTO_malloc;
+crypto	err	src/rsa/pss.rs	61	use crate::runtime::err::err_sites;
+crypto	err	src/rsa/pss.rs	62	use crate::runtime::err::{raise_site, raise_site_data};
 crypto	err	src/rsa/sign.rs	43	use crate::runtime::err::err_sites;
 crypto	err	src/rsa/sign.rs	44	use crate::runtime::err::raise_site;
 crypto	err	src/rsa/sign.rs	962	crate::runtime::err::ERR_clear_error();
@@ -1471,26 +1219,14 @@ runtime	threads_common	src/runtime/thread_events.rs	1276	crate::runtime::threads
 runtime	mem	src/runtime/threads_common.rs	96	use crate::runtime::mem::{CRYPTO_calloc, CRYPTO_free};
 runtime	thread	src/runtime/threads_common.rs	100	use crate::runtime::thread::{
 runtime	threads_common	src/runtime/threads_common.rs	533	crate::runtime::threads_common::CRYPTO_THREAD_LOCAL_ERR_KEY,
-crypto	mem	src/seed.rs	44	use crate::runtime::mem::OPENSSL_cleanse;
-crypto	err	src/slh_dsa/dsa.rs	47	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-crypto	mem	src/slh_dsa/dsa.rs	48	use crate::runtime::mem::OPENSSL_cleanse;
-crypto	mem	src/slh_dsa/fors.rs	29	use crate::runtime::mem::OPENSSL_cleanse;
-crypto	mem	src/slh_dsa/hash.rs	51	use crate::runtime::mem::OPENSSL_cleanse;
-crypto	mem	src/slh_dsa/hash_ctx.rs	25	use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_zalloc};
-crypto	mem	src/slh_dsa/hypertree.rs	22	use crate::runtime::mem::OPENSSL_cleanse;
-crypto	err	src/slh_dsa/key.rs	56	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-crypto	mem	src/slh_dsa/key.rs	57	use crate::runtime::mem::{
-crypto	mem	src/slh_dsa/wots.rs	31	use crate::runtime::mem::OPENSSL_cleanse;
-crypto	mem	src/slh_dsa/xmss.rs	26	use crate::runtime::mem::OPENSSL_cleanse;
-crypto	err	src/sm2/crypt.rs	78	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/sm2/crypt.rs	79	use crate::runtime::mem::{
+crypto	err	src/slh_dsa/dsa.rs	48	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
+crypto	err	src/slh_dsa/key.rs	59	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
+crypto	err	src/sm2/crypt.rs	81	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/sm2/sign.rs	85	use crate::runtime::err::{
 crypto	err	src/sm2/sign.rs	1294	crate::runtime::err::ERR_clear_error();
 crypto	err	src/sm2/sign.rs	1298	crate::runtime::err::ERR_peek_error_all(
-crypto	mem	src/sm4.rs	31	use crate::runtime::mem::OPENSSL_cleanse;
-crypto	err	src/srp/srp_vfy.rs	56	use crate::runtime::err::err_sites::ErrSite;
-crypto	err	src/srp/srp_vfy.rs	57	use crate::runtime::err::raise_site;
-crypto	mem	src/srp/srp_vfy.rs	58	use crate::runtime::mem::CRYPTO_strdup;
+crypto	err	src/srp/srp_vfy.rs	57	use crate::runtime::err::err_sites::ErrSite;
+crypto	err	src/srp/srp_vfy.rs	58	use crate::runtime::err::raise_site;
 ssl	mem	src/ssl/adv_alloc.rs	34	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_set_mem_functions, CRYPTO_zalloc};
 ssl	err	src/ssl/d1_lib.rs	34	use crate::runtime::err::raise_with;
 ssl	err	src/ssl/d1_srtp.rs	22	use crate::runtime::err::raise_with;
@@ -1549,8 +1285,7 @@ ssl	err	src/ssl/t1_lib.rs	78	use crate::runtime::err::err_reasons::SSL_R_SSL3_EX
 ssl	err	src/ssl/t1_lib.rs	79	use crate::runtime::err::raise_with;
 ssl	err	src/ssl/t1_lib.rs	1994	use crate::runtime::err::ERR_clear_error;
 ssl	err	src/ssl/tls_depr.rs	29	use crate::runtime::err::raise_with;
-crypto	err	src/store/store_lib.rs	94	use crate::runtime::err::{
-crypto	mem	src/store/store_lib.rs	97	use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup};
+crypto	err	src/store/store_lib.rs	95	use crate::runtime::err::{
 crypto	err	src/store/store_lib.rs	2523	crate::runtime::err::ERR_clear_error();
 crypto	err	src/store/store_lib.rs	2554	crate::runtime::err::peek_first_reason() as c_int,
 crypto	err	src/store/store_lib.rs	2560	crate::runtime::err::ERR_clear_error();
@@ -1565,37 +1300,28 @@ crypto	err	src/store/store_lib.rs	2663	crate::runtime::err::peek_first_reason() 
 crypto	err	src/store/store_lib.rs	2670	crate::runtime::err::ERR_clear_error();
 crypto	err	src/store/store_lib.rs	2689	crate::runtime::err::ERR_clear_error();
 crypto	err	src/store/store_lib.rs	2813	crate::runtime::err::ERR_clear_error();
-crypto	mem	src/store/store_lib.rs	2828	use crate::runtime::mem::CRYPTO_malloc;
 crypto	err	src/store/store_meth.rs	71	use crate::runtime::err::{err_sites, raise_site, raise_site_dynamic_data};
 crypto	err	src/store/store_register.rs	47	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
 crypto	thread	src/store/store_register.rs	52	use crate::runtime::thread::{
-crypto	err	src/store/store_result.rs	88	use crate::runtime::err::{
-crypto	mem	src/store/store_result.rs	91	use crate::runtime::mem::{CRYPTO_strdup, OPENSSL_cleanse};
+crypto	err	src/store/store_result.rs	89	use crate::runtime::err::{
 crypto	err	src/ts/mod.rs	47	use crate::runtime::err::err_sites::ErrSite;
 crypto	err	src/ts/mod.rs	48	use crate::runtime::err::raise_site;
 crypto	err	src/ts/mod.rs	128	unsafe { crate::runtime::err::raise_site_data(&site, msg) };
-crypto	mem	src/ts/ts_rsp_sign.rs	53	use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc};
 crypto	err	src/ts/ts_rsp_verify.rs	48	use crate::runtime::err::{ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark};
-crypto	mem	src/txt_db/txt_db.rs	74	use crate::runtime::mem::{CRYPTO_malloc, CRYPTO_malloc_array};
-crypto	err	src/ui/ui_lib.rs	65	use crate::runtime::err::{
-crypto	mem	src/ui/ui_lib.rs	72	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup};
+crypto	err	src/ui/ui_lib.rs	66	use crate::runtime::err::{
 crypto	thread	src/ui/ui_lib.rs	80	use crate::runtime::thread::{CRYPTO_THREAD_lock_free, CRYPTO_THREAD_lock_new, CryptoRwlock};
-crypto	mem	src/ui/ui_openssl.rs	59	use crate::runtime::mem::OPENSSL_cleanse;
 crypto	thread	src/ui/ui_openssl.rs	60	use crate::runtime::thread::{CRYPTO_THREAD_unlock, CRYPTO_THREAD_write_lock};
 crypto	err	src/ui/ui_openssl.rs	760	use crate::runtime::err::{err_sites, raise_site_data};
-crypto	mem	src/ui/ui_util.rs	44	use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup, CRYPTO_zalloc, OPENSSL_cleanse};
 crypto	thread	src/ui/ui_util.rs	45	use crate::runtime::thread::CRYPTO_THREAD_run_once;
-crypto	err	src/x509/by_dir.rs	68	use crate::runtime::err::err_reasons::{
-crypto	err	src/x509/by_dir.rs	71	use crate::runtime::err::err_sites::ErrSite;
-crypto	err	src/x509/by_dir.rs	72	use crate::runtime::err::{raise_site, ERR_clear_error, ERR_pop_to_mark, ERR_set_mark};
-crypto	mem	src/x509/by_dir.rs	74	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strndup};
+crypto	err	src/x509/by_dir.rs	69	use crate::runtime::err::err_reasons::{
+crypto	err	src/x509/by_dir.rs	72	use crate::runtime::err::err_sites::ErrSite;
+crypto	err	src/x509/by_dir.rs	73	use crate::runtime::err::{raise_site, ERR_clear_error, ERR_pop_to_mark, ERR_set_mark};
 crypto	thread	src/x509/by_dir.rs	80	use crate::runtime::thread::{
 crypto	err	src/x509/by_dir.rs	969	use crate::runtime::err::{ERR_get_error, ERR_peek_error};
 crypto	err	src/x509/by_file.rs	84	use crate::runtime::err::err_reasons::{
 crypto	err	src/x509/by_file.rs	88	use crate::runtime::err::err_sites::ErrSite;
 crypto	err	src/x509/by_file.rs	89	use crate::runtime::err::{
-crypto	err	src/x509/by_store.rs	40	use crate::runtime::err::{ERR_pop_to_mark, ERR_set_mark};
-crypto	mem	src/x509/by_store.rs	41	use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup};
+crypto	err	src/x509/by_store.rs	41	use crate::runtime::err::{ERR_pop_to_mark, ERR_set_mark};
 crypto	err	src/x509/dane.rs	52	use crate::runtime::err::err_sites::ErrSite;
 crypto	err	src/x509/dane.rs	53	use crate::runtime::err::raise_site;
 crypto	err	src/x509/pcy_cache.rs	52	use crate::runtime::err::err_sites::ErrSite;
@@ -1603,26 +1329,22 @@ crypto	err	src/x509/pcy_cache.rs	53	use crate::runtime::err::raise_site;
 crypto	thread	src/x509/pcy_cache.rs	62	use crate::runtime::thread::{CRYPTO_THREAD_unlock, CRYPTO_THREAD_write_lock};
 crypto	err	src/x509/pcy_data.rs	35	use crate::runtime::err::err_sites::ErrSite;
 crypto	err	src/x509/pcy_data.rs	36	use crate::runtime::err::raise_site;
-crypto	err	src/x509/pcy_node.rs	52	use crate::runtime::err::err_sites::ErrSite;
-crypto	err	src/x509/pcy_node.rs	53	use crate::runtime::err::raise_site;
-crypto	mem	src/x509/pcy_node.rs	54	use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
-crypto	mem	src/x509/pcy_tree.rs	63	use crate::runtime::mem::{CRYPTO_calloc, CRYPTO_free, CRYPTO_zalloc};
+crypto	err	src/x509/pcy_node.rs	53	use crate::runtime::err::err_sites::ErrSite;
+crypto	err	src/x509/pcy_node.rs	54	use crate::runtime::err::raise_site;
 crypto	err	src/x509/t_acert.rs	56	use crate::runtime::err::err_sites::ErrSite;
 crypto	err	src/x509/t_acert.rs	57	use crate::runtime::err::raise_site;
 crypto	err	src/x509/t_crl.rs	39	use crate::runtime::err::err_sites::ErrSite;
 crypto	err	src/x509/t_crl.rs	40	use crate::runtime::err::raise_site;
 crypto	err	src/x509/t_req.rs	50	use crate::runtime::err::err_sites::ErrSite;
 crypto	err	src/x509/t_req.rs	51	use crate::runtime::err::{raise_site, ERR_print_errors};
-crypto	err	src/x509/t_x509.rs	82	use crate::runtime::err::err_reasons::X509_R_CERTIFICATE_VERIFICATION_FAILED;
-crypto	err	src/x509/t_x509.rs	83	use crate::runtime::err::err_sites::ErrSite;
-crypto	err	src/x509/t_x509.rs	84	use crate::runtime::err::{
-crypto	mem	src/x509/t_x509.rs	87	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
+crypto	err	src/x509/t_x509.rs	83	use crate::runtime::err::err_reasons::X509_R_CERTIFICATE_VERIFICATION_FAILED;
+crypto	err	src/x509/t_x509.rs	84	use crate::runtime::err::err_sites::ErrSite;
+crypto	err	src/x509/t_x509.rs	85	use crate::runtime::err::{
 crypto	mem	src/x509/t_x509.rs	1323	use crate::runtime::mem::CRYPTO_set_mem_functions;
 crypto	err	src/x509/v3_ac_tgt.rs	63	use crate::runtime::err::err_sites::ErrSite;
 crypto	err	src/x509/v3_ac_tgt.rs	64	use crate::runtime::err::raise_site;
-crypto	err	src/x509/v3_addr.rs	91	use crate::runtime::err::err_reasons::{
-crypto	err	src/x509/v3_addr.rs	96	use crate::runtime::err::{raise_site, raise_site_data};
-crypto	mem	src/x509/v3_addr.rs	97	use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup};
+crypto	err	src/x509/v3_addr.rs	92	use crate::runtime::err::err_reasons::{
+crypto	err	src/x509/v3_addr.rs	97	use crate::runtime::err::{raise_site, raise_site_data};
 crypto	err	src/x509/v3_addr.rs	138	) -> crate::runtime::err::err_sites::ErrSite {
 crypto	err	src/x509/v3_addr.rs	139	crate::runtime::err::err_sites::ErrSite {
 crypto	err	src/x509/v3_addr.rs	151	const V3_ADDR_894: crate::runtime::err::err_sites::ErrSite =
@@ -1657,9 +1379,8 @@ crypto	err	src/x509/v3_akid.rs	138	const V3_AKID_193: crate::runtime::err::err_s
 crypto	err	src/x509/v3_akid.rs	144	const V3_AKID_202: crate::runtime::err::err_sites::ErrSite = v3_akid_site(
 crypto	err	src/x509/v3_akid.rs	150	const V3_AKID_210: crate::runtime::err::err_sites::ErrSite =
 crypto	err	src/x509/v3_akid.rs	153	const V3_AKID_214: crate::runtime::err::err_sites::ErrSite =
-crypto	err	src/x509/v3_asid.rs	80	use crate::runtime::err::err_reasons::{
-crypto	err	src/x509/v3_asid.rs	84	use crate::runtime::err::raise_site;
-crypto	mem	src/x509/v3_asid.rs	85	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup};
+crypto	err	src/x509/v3_asid.rs	81	use crate::runtime::err::err_reasons::{
+crypto	err	src/x509/v3_asid.rs	85	use crate::runtime::err::raise_site;
 crypto	err	src/x509/v3_asid.rs	191	) -> crate::runtime::err::err_sites::ErrSite {
 crypto	err	src/x509/v3_asid.rs	192	crate::runtime::err::err_sites::ErrSite {
 crypto	err	src/x509/v3_asid.rs	204	const V3_ASID_301: crate::runtime::err::err_sites::ErrSite =
@@ -1698,8 +1419,7 @@ crypto	err	src/x509/v3_bitst.rs	63	crate::runtime::err::err_sites::ErrSite {
 crypto	err	src/x509/v3_bitst.rs	74	const V3_BITST_76: crate::runtime::err::err_sites::ErrSite =
 crypto	err	src/x509/v3_bitst.rs	77	const V3_BITST_85: crate::runtime::err::err_sites::ErrSite =
 crypto	err	src/x509/v3_bitst.rs	80	const V3_BITST_93: crate::runtime::err::err_sites::ErrSite = v3_bitst_site(
-crypto	err	src/x509/v3_conf.rs	98	use crate::runtime::err::{raise_site, raise_site_data};
-crypto	mem	src/x509/v3_conf.rs	100	use crate::runtime::mem::CRYPTO_malloc;
+crypto	err	src/x509/v3_conf.rs	99	use crate::runtime::err::{raise_site, raise_site_data};
 crypto	err	src/x509/v3_conf.rs	168	) -> crate::runtime::err::err_sites::ErrSite {
 crypto	err	src/x509/v3_conf.rs	169	crate::runtime::err::err_sites::ErrSite {
 crypto	err	src/x509/v3_conf.rs	180	const V3_CONF_399: crate::runtime::err::err_sites::ErrSite =
@@ -1785,7 +1505,6 @@ crypto	err	src/x509/v3_crld.rs	179	const V3_CRLD_639: crate::runtime::err::err_s
 crypto	err	src/x509/v3_crld.rs	183	const V3_CRLD_644: crate::runtime::err::err_sites::ErrSite =
 crypto	err	src/x509/v3_crld.rs	187	const V3_CRLD_648: crate::runtime::err::err_sites::ErrSite =
 crypto	err	src/x509/v3_crld.rs	2237	use crate::runtime::err::{ERR_clear_error, ERR_get_error};
-crypto	mem	src/x509/v3_enum.rs	25	use crate::runtime::mem::CRYPTO_strdup;
 crypto	err	src/x509/v3_extku.rs	48	use crate::runtime::err::err_reasons::X509V3_R_INVALID_OBJECT_IDENTIFIER;
 crypto	err	src/x509/v3_extku.rs	49	use crate::runtime::err::{raise_site, raise_site_data};
 crypto	err	src/x509/v3_extku.rs	69	) -> crate::runtime::err::err_sites::ErrSite {
@@ -1793,13 +1512,9 @@ crypto	err	src/x509/v3_extku.rs	70	crate::runtime::err::err_sites::ErrSite {
 crypto	err	src/x509/v3_extku.rs	81	const V3_EXTKU_105: crate::runtime::err::err_sites::ErrSite =
 crypto	err	src/x509/v3_extku.rs	84	const V3_EXTKU_118: crate::runtime::err::err_sites::ErrSite = v3_extku_site(
 crypto	err	src/x509/v3_genn.rs	49	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/x509/v3_group_ac.rs	23	use crate::runtime::mem::CRYPTO_strdup;
 crypto	err	src/x509/v3_ia5.rs	39	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/x509/v3_ia5.rs	265	crate::runtime::mem::CRYPTO_free(text.cast(), core::ptr::null(), 0);
-crypto	mem	src/x509/v3_ind_iss.rs	23	use crate::runtime::mem::CRYPTO_strdup;
-crypto	err	src/x509/v3_info.rs	47	use crate::runtime::err::err_reasons::{X509V3_R_BAD_OBJECT, X509V3_R_INVALID_SYNTAX};
-crypto	err	src/x509/v3_info.rs	48	use crate::runtime::err::{raise_site, raise_site_data};
-crypto	mem	src/x509/v3_info.rs	49	use crate::runtime::mem::{CRYPTO_malloc, CRYPTO_strndup};
+crypto	err	src/x509/v3_info.rs	48	use crate::runtime::err::err_reasons::{X509V3_R_BAD_OBJECT, X509V3_R_INVALID_SYNTAX};
+crypto	err	src/x509/v3_info.rs	49	use crate::runtime::err::{raise_site, raise_site_data};
 crypto	err	src/x509/v3_info.rs	87	) -> crate::runtime::err::err_sites::ErrSite {
 crypto	err	src/x509/v3_info.rs	88	crate::runtime::err::err_sites::ErrSite {
 crypto	err	src/x509/v3_info.rs	99	const V3_INFO_77: crate::runtime::err::err_sites::ErrSite =
@@ -1819,9 +1534,8 @@ crypto	err	src/x509/v3_ist.rs	221	const V3_IST_79: crate::runtime::err::err_site
 crypto	err	src/x509/v3_ist.rs	224	const V3_IST_97: crate::runtime::err::err_sites::ErrSite =
 crypto	err	src/x509/v3_lib.rs	60	use crate::runtime::err::{err_sites, raise_site, raise_site_dynamic};
 crypto	thread	src/x509/v3_lib.rs	68	use crate::runtime::thread::{
-crypto	err	src/x509/v3_ncons.rs	82	use crate::runtime::err::err_reasons::X509V3_R_INVALID_SYNTAX;
-crypto	err	src/x509/v3_ncons.rs	83	use crate::runtime::err::{raise_site, raise_site_data};
-crypto	mem	src/x509/v3_ncons.rs	84	use crate::runtime::mem::CRYPTO_strndup;
+crypto	err	src/x509/v3_ncons.rs	83	use crate::runtime::err::err_reasons::X509V3_R_INVALID_SYNTAX;
+crypto	err	src/x509/v3_ncons.rs	84	use crate::runtime::err::{raise_site, raise_site_data};
 crypto	err	src/x509/v3_ncons.rs	177	) -> crate::runtime::err::err_sites::ErrSite {
 crypto	err	src/x509/v3_ncons.rs	178	crate::runtime::err::err_sites::ErrSite {
 crypto	err	src/x509/v3_ncons.rs	189	const V3_NCONS_159: crate::runtime::err::err_sites::ErrSite =
@@ -1830,12 +1544,9 @@ crypto	err	src/x509/v3_ncons.rs	195	const V3_NCONS_177: crate::runtime::err::err
 crypto	err	src/x509/v3_ncons.rs	198	const V3_NCONS_181: crate::runtime::err::err_sites::ErrSite =
 crypto	err	src/x509/v3_ncons.rs	201	const V3_NCONS_187: crate::runtime::err::err_sites::ErrSite =
 crypto	err	src/x509/v3_ncons.rs	205	const V3_NCONS_796: crate::runtime::err::err_sites::ErrSite =
-crypto	mem	src/x509/v3_no_ass.rs	25	use crate::runtime::mem::CRYPTO_strdup;
-crypto	mem	src/x509/v3_no_rev_avail.rs	23	use crate::runtime::mem::CRYPTO_strdup;
 crypto	err	src/x509/v3_pci.rs	26	//! [`crate::runtime::err::openssl_rs_err_add_data`] with the authority's NULL-becomes-`<NULL>` rule
-crypto	err	src/x509/v3_pci.rs	56	use crate::runtime::err::err_reasons::{
-crypto	err	src/x509/v3_pci.rs	63	use crate::runtime::err::{openssl_rs_err_add_data, raise_site};
-crypto	mem	src/x509/v3_pci.rs	64	use crate::runtime::mem::CRYPTO_realloc;
+crypto	err	src/x509/v3_pci.rs	57	use crate::runtime::err::err_reasons::{
+crypto	err	src/x509/v3_pci.rs	64	use crate::runtime::err::{openssl_rs_err_add_data, raise_site};
 crypto	err	src/x509/v3_pci.rs	177	) -> crate::runtime::err::err_sites::ErrSite {
 crypto	err	src/x509/v3_pci.rs	178	crate::runtime::err::err_sites::ErrSite {
 crypto	err	src/x509/v3_pci.rs	190	const V3_PCI_100: crate::runtime::err::err_sites::ErrSite = v3_pci_site(
@@ -1866,14 +1577,11 @@ crypto	err	src/x509/v3_pmaps.rs	72	const V3_PMAPS_75: crate::runtime::err::err_s
 crypto	err	src/x509/v3_pmaps.rs	75	const V3_PMAPS_82: crate::runtime::err::err_sites::ErrSite = v3_pmaps_site(
 crypto	err	src/x509/v3_pmaps.rs	81	const V3_PMAPS_89: crate::runtime::err::err_sites::ErrSite = v3_pmaps_site(
 crypto	err	src/x509/v3_pmaps.rs	87	const V3_PMAPS_95: crate::runtime::err::err_sites::ErrSite =
-crypto	mem	src/x509/v3_prn.rs	1047	unsafe { crate::runtime::mem::CRYPTO_strdup(c"b54".as_ptr(), ptr::null(), 0) }
-crypto	err	src/x509/v3_purp.rs	79	use crate::runtime::err::err_reasons::{
-crypto	err	src/x509/v3_purp.rs	83	use crate::runtime::err::err_sites::ErrSite;
-crypto	err	src/x509/v3_purp.rs	84	use crate::runtime::err::{raise_site, ERR_pop_to_mark, ERR_set_mark};
-crypto	mem	src/x509/v3_purp.rs	85	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup};
+crypto	err	src/x509/v3_purp.rs	80	use crate::runtime::err::err_reasons::{
+crypto	err	src/x509/v3_purp.rs	84	use crate::runtime::err::err_sites::ErrSite;
+crypto	err	src/x509/v3_purp.rs	85	use crate::runtime::err::{raise_site, ERR_pop_to_mark, ERR_set_mark};
 crypto	thread	src/x509/v3_purp.rs	102	use crate::runtime::thread::{CRYPTO_THREAD_unlock, CRYPTO_THREAD_write_lock};
-crypto	err	src/x509/v3_san.rs	56	use crate::runtime::err::{raise_site, raise_site_data};
-crypto	mem	src/x509/v3_san.rs	57	use crate::runtime::mem::CRYPTO_strndup;
+crypto	err	src/x509/v3_san.rs	57	use crate::runtime::err::{raise_site, raise_site_data};
 crypto	err	src/x509/v3_san.rs	101	) -> crate::runtime::err::err_sites::ErrSite {
 crypto	err	src/x509/v3_san.rs	102	crate::runtime::err::err_sites::ErrSite {
 crypto	err	src/x509/v3_san.rs	140	const V3_SAN_310: crate::runtime::err::err_sites::ErrSite =
@@ -1900,9 +1608,7 @@ crypto	err	src/x509/v3_san.rs	1048	unsafe fn err_value(site: &crate::runtime::er
 crypto	err	src/x509/v3_san.rs	1654	use crate::runtime::err::{ERR_clear_error, ERR_peek_last_error};
 crypto	err	src/x509/v3_san.rs	1705	use crate::runtime::err::{ERR_clear_error, ERR_peek_last_error};
 crypto	err	src/x509/v3_san.rs	1758	use crate::runtime::err::{ERR_clear_error, ERR_peek_last_error};
-crypto	mem	src/x509/v3_single_use.rs	24	use crate::runtime::mem::CRYPTO_strdup;
 crypto	err	src/x509/v3_skid.rs	55	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/x509/v3_soa_id.rs	23	use crate::runtime::mem::CRYPTO_strdup;
 crypto	err	src/x509/v3_sxnet.rs	52	use crate::runtime::err::err_reasons::{
 crypto	err	src/x509/v3_sxnet.rs	56	use crate::runtime::err::raise_site;
 crypto	err	src/x509/v3_sxnet.rs	85	) -> crate::runtime::err::err_sites::ErrSite {
@@ -1926,47 +1632,36 @@ crypto	err	src/x509/v3_tlsf.rs	66	crate::runtime::err::err_sites::ErrSite {
 crypto	err	src/x509/v3_tlsf.rs	77	const V3_TLSF_97: crate::runtime::err::err_sites::ErrSite =
 crypto	err	src/x509/v3_tlsf.rs	80	const V3_TLSF_116: crate::runtime::err::err_sites::ErrSite =
 crypto	err	src/x509/v3_tlsf.rs	83	const V3_TLSF_125: crate::runtime::err::err_sites::ErrSite =
-crypto	mem	src/x509/v3_usernotice.rs	44	use crate::runtime::mem::CRYPTO_free;
 crypto	err	src/x509/v3_utf8.rs	39	use crate::runtime::err::{err_sites, raise_site};
-crypto	err	src/x509/v3_utl.rs	99	use crate::runtime::err::{err_sites, openssl_rs_err_add_data, raise_site};
-crypto	mem	src/x509/v3_utl.rs	100	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup, CRYPTO_strndup};
+crypto	err	src/x509/v3_utl.rs	100	use crate::runtime::err::{err_sites, openssl_rs_err_add_data, raise_site};
 crypto	err	src/x509/v3_utl.rs	2684	crate::runtime::err::ERR_clear_error();
 crypto	err	src/x509/v3_utl.rs	2706	crate::runtime::err::ERR_clear_error();
-crypto	err	src/x509/x509_acert.rs	87	use crate::runtime::err::err_sites::ErrSite;
-crypto	err	src/x509/x509_acert.rs	88	use crate::runtime::err::raise_site_data;
-crypto	mem	src/x509/x509_acert.rs	89	use crate::runtime::mem::CRYPTO_free;
+crypto	err	src/x509/x509_acert.rs	88	use crate::runtime::err::err_sites::ErrSite;
+crypto	err	src/x509/x509_acert.rs	89	use crate::runtime::err::raise_site_data;
 crypto	err	src/x509/x509_att.rs	58	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
 crypto	err	src/x509/x509_cmp.rs	46	//! `X509_CMP_*` constants in [`crate::runtime::err::err_sites`]; `crypto/x509/x509_cmp.c` joins
 crypto	err	src/x509/x509_cmp.rs	71	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/x509/x509_cmp.rs	233	crate::runtime::mem::CRYPTO_free(
 crypto	err	src/x509/x509_d2.rs	44	use crate::runtime::err::ERR_clear_error;
-crypto	err	src/x509/x509_lu.rs	109	use crate::runtime::err::err_sites::ErrSite;
-crypto	err	src/x509/x509_lu.rs	110	use crate::runtime::err::raise_site;
-crypto	mem	src/x509/x509_lu.rs	115	use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
+crypto	err	src/x509/x509_lu.rs	110	use crate::runtime::err::err_sites::ErrSite;
+crypto	err	src/x509/x509_lu.rs	111	use crate::runtime::err::raise_site;
 crypto	thread	src/x509/x509_lu.rs	124	use crate::runtime::thread::{
-crypto	mem	src/x509/x509_meth.rs	29	use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc};
-crypto	err	src/x509/x509_obj.rs	52	use crate::runtime::err::err_sites::{self, ErrSite};
-crypto	err	src/x509/x509_obj.rs	53	use crate::runtime::err::raise_site;
-crypto	mem	src/x509/x509_obj.rs	54	use crate::runtime::mem::CRYPTO_free;
+crypto	err	src/x509/x509_obj.rs	53	use crate::runtime::err::err_sites::{self, ErrSite};
+crypto	err	src/x509/x509_obj.rs	54	use crate::runtime::err::raise_site;
 crypto	err	src/x509/x509_r2x.rs	41	use crate::runtime::err::err_sites::ErrSite;
 crypto	err	src/x509/x509_r2x.rs	42	use crate::runtime::err::raise_site;
 crypto	err	src/x509/x509_req.rs	93	use crate::runtime::err::err_reasons::X509_R_WRONG_TYPE;
 crypto	err	src/x509/x509_req.rs	94	use crate::runtime::err::{err_sites::ErrSite, raise_site};
-crypto	mem	src/x509/x509_req.rs	1077	use crate::runtime::mem::CRYPTO_free;
 crypto	err	src/x509/x509_set.rs	72	use crate::runtime::err::{err_sites, raise_site};
-crypto	err	src/x509/x509_trust.rs	55	use crate::runtime::err::err_reasons::X509_R_INVALID_TRUST;
-crypto	err	src/x509/x509_trust.rs	56	use crate::runtime::err::err_sites::ErrSite;
-crypto	err	src/x509/x509_trust.rs	57	use crate::runtime::err::raise_site;
-crypto	mem	src/x509/x509_trust.rs	58	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup};
+crypto	err	src/x509/x509_trust.rs	56	use crate::runtime::err::err_reasons::X509_R_INVALID_TRUST;
+crypto	err	src/x509/x509_trust.rs	57	use crate::runtime::err::err_sites::ErrSite;
+crypto	err	src/x509/x509_trust.rs	58	use crate::runtime::err::raise_site;
 crypto	err	src/x509/x509_v3.rs	34	//! constant `X509_V3_*` in [`crate::runtime::err::err_sites`], because `crypto/x509/x509_v3.c`
 crypto	err	src/x509/x509_v3.rs	46	use crate::runtime::err::{err_sites, raise_site};
-crypto	err	src/x509/x509_vfy.rs	111	use crate::runtime::err::err_reasons::{
-crypto	err	src/x509/x509_vfy.rs	117	use crate::runtime::err::err_sites::ErrSite;
-crypto	err	src/x509/x509_vfy.rs	118	use crate::runtime::err::{raise_site, raise_site_data, ERR_pop_to_mark, ERR_set_mark};
-crypto	mem	src/x509/x509_vfy.rs	123	use crate::runtime::mem::CRYPTO_free;
-crypto	err	src/x509/x509_vpm.rs	61	use crate::runtime::err::err_sites::ErrSite;
-crypto	err	src/x509/x509_vpm.rs	62	use crate::runtime::err::raise_site;
-crypto	mem	src/x509/x509_vpm.rs	63	use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup, CRYPTO_strndup};
+crypto	err	src/x509/x509_vfy.rs	112	use crate::runtime::err::err_reasons::{
+crypto	err	src/x509/x509_vfy.rs	118	use crate::runtime::err::err_sites::ErrSite;
+crypto	err	src/x509/x509_vfy.rs	119	use crate::runtime::err::{raise_site, raise_site_data, ERR_pop_to_mark, ERR_set_mark};
+crypto	err	src/x509/x509_vpm.rs	62	use crate::runtime::err::err_sites::ErrSite;
+crypto	err	src/x509/x509_vpm.rs	63	use crate::runtime::err::raise_site;
 crypto	err	src/x509/x509aset.rs	35	use crate::runtime::err::err_sites::ErrSite;
 crypto	err	src/x509/x509aset.rs	36	use crate::runtime::err::raise_site;
 crypto	err	src/x509/x509name.rs	52	use crate::runtime::err::{err_sites, raise_site, raise_site_data};
@@ -1974,16 +1669,13 @@ crypto	err	src/x509/x509rset.rs	32	use crate::runtime::err::{err_sites::ErrSite,
 crypto	err	src/x509/x509spki.rs	34	use crate::runtime::err::{err_sites, raise_site};
 crypto	err	src/x509/x_all.rs	93	//! [`crate::runtime::err::err_sites`]. `crypto/x509/x_all.c` therefore joins
 crypto	err	src/x509/x_all.rs	147	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/x509/x_all.rs	2167	use crate::runtime::mem::CRYPTO_free;
 crypto	err	src/x509/x_crl.rs	69	use crate::runtime::err::err_reasons::X509_R_CRL_SIGNATURE_ALGORITHM_MISMATCH;
 crypto	err	src/x509/x_crl.rs	70	use crate::runtime::err::err_sites::ErrSite;
 crypto	err	src/x509/x_crl.rs	71	use crate::runtime::err::raise_site;
 crypto	thread	src/x509/x_crl.rs	79	use crate::runtime::thread::{CRYPTO_THREAD_unlock, CRYPTO_THREAD_write_lock, CryptoRwlock};
 crypto	err	src/x509/x_ietfatt.rs	62	use crate::runtime::err::err_sites::ErrSite;
 crypto	err	src/x509/x_ietfatt.rs	63	use crate::runtime::err::raise_site;
-crypto	err	src/x509/x_name.rs	65	use crate::runtime::err::{err_sites, raise_site};
-crypto	mem	src/x509/x_name.rs	66	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
-crypto	err	src/x509/x_pubkey.rs	138	use crate::runtime::err::{
-crypto	mem	src/x509/x_pubkey.rs	141	use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup, CRYPTO_zalloc};
+crypto	err	src/x509/x_name.rs	66	use crate::runtime::err::{err_sites, raise_site};
+crypto	err	src/x509/x_pubkey.rs	139	use crate::runtime::err::{
 crypto	err	src/x509/x_req.rs	67	use crate::runtime::err::{err_sites::ErrSite, raise_site};
 crypto	thread	src/x509/x_x509.rs	76	use crate::runtime::thread::CryptoRwlock;

@@ -22,8 +22,8 @@
 use core::ffi::c_int;
 use core::ptr;
 
+use crate::crypto_abi::OPENSSL_cleanse;
 use crate::packet::{Packet, WPACKET_allocate_bytes, Wpacket};
-use crate::runtime::mem::OPENSSL_cleanse;
 
 use super::adrs::{SlhAdrs, SLH_ADRS_TYPE_TREE, SLH_ADRS_TYPE_WOTS_HASH};
 use super::wots::{ossl_slh_wots_pk_from_sig, ossl_slh_wots_pk_gen, ossl_slh_wots_sign};

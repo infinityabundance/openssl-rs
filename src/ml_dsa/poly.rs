@@ -26,8 +26,8 @@
 use core::ffi::{c_char, c_int};
 use core::ptr;
 
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc_array, CRYPTO_memcmp};
 use crate::evp::digest::{EvpMd, EvpMdCtx};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc_array, CRYPTO_memcmp};
 use crate::runtime::secure::{CRYPTO_secure_clear_free, CRYPTO_secure_malloc_array};
 
 use super::key_compress::{
@@ -854,7 +854,7 @@ pub(crate) unsafe fn vector_expand_mask(
     // `OPENSSL_cleanse(derived_seed, sizeof(derived_seed))`.
     // SAFETY: `derived_seed` is a live local of exactly that size.
     unsafe {
-        crate::runtime::mem::OPENSSL_cleanse(derived_seed.as_mut_ptr().cast(), derived_seed.len())
+        crate::crypto_abi::OPENSSL_cleanse(derived_seed.as_mut_ptr().cast(), derived_seed.len())
     };
 }
 

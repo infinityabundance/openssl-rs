@@ -170,7 +170,7 @@ use super::{
     RSA_padding_check_PKCS1_type_2, RSA_padding_check_X931,
 };
 use super::{Rsa, RsaMethod};
-use crate::runtime::mem::cleanse;
+use crate::crypto_abi::cleanse;
 use crate::runtime::mem_coords::SeamFile;
 
 /// The allocation-tracking `file` argument for this unit's allocations.
@@ -5022,7 +5022,7 @@ mod tests {
     #[cfg(test)]
     unsafe fn bn_from_hex(hex: &str) -> *mut BigNum {
         use crate::bn::bignum::BN_hex2bn;
-        use crate::runtime::mem::CRYPTO_free;
+        use crate::crypto_abi::CRYPTO_free;
 
         let c = crate::bn::bignum::dup_cstring(hex);
         let mut p: *mut BigNum = ptr::null_mut();

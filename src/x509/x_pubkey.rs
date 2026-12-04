@@ -103,6 +103,7 @@ use crate::asn1::x_algor::{
     X509_ALGOR_set0,
 };
 use crate::bn::bignum::BigNum;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_memdup, CRYPTO_zalloc};
 use crate::decoder_lib::OSSL_DECODER_from_data;
 use crate::decoder_meth::{OSSL_DECODER_CTX_free, OsslDecoderCtx};
 use crate::decoder_pkey::OSSL_DECODER_CTX_new_for_pkey;
@@ -138,7 +139,6 @@ use crate::runtime::buffer::BufMem;
 use crate::runtime::err::{
     err_sites, raise_site, ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark,
 };
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::member_slot::{CStrSlot, EmptyCStrSlot};
 use crate::runtime::obj::{Asn1Object, OBJ_obj2nid, OBJ_obj2txt};

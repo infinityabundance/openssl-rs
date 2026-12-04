@@ -44,6 +44,7 @@
 use core::ffi::{c_char, c_int, c_long, c_uchar, c_void};
 use core::ptr;
 
+use crate::crypto_abi::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_zalloc};
 use crate::evp::digest::{
     EVP_DigestFinal_ex, EVP_DigestInit_ex, EVP_DigestUpdate, EVP_MD_CTX_free, EVP_MD_CTX_get0_md,
     EVP_MD_CTX_get0_md_data, EVP_MD_CTX_new, EVP_MD_get_size, EvpMd, EvpMdCtx,
@@ -60,7 +61,6 @@ use crate::runtime::bio::{
     BIO_CTRL_RESET, BIO_CTRL_WPENDING, BIO_C_DO_STATE_MACHINE, BIO_C_GET_MD, BIO_C_SET_MD,
     BIO_FLAGS_IO_SPECIAL, BIO_FLAGS_READ, BIO_FLAGS_SHOULD_RETRY, BIO_FLAGS_WRITE, BIO_TYPE_CIPHER,
 };
-use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_zalloc};
 
 // ---------------------------------------------------------------------------------------------
 // The unit's constants and its one allocation coordinate

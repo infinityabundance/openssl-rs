@@ -65,12 +65,12 @@ use core::ffi::{c_char, c_int, c_long, c_void};
 use core::ptr;
 use core::sync::atomic::AtomicI32;
 
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_strdup};
 use crate::dso::dlfcn::DSO_METHOD_openssl;
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx, RawCtx};
 use crate::runtime::err::err_sites;
 use crate::runtime::err::{raise_site, raise_site_data};
 use crate::runtime::ex_data::CryptoExData;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_str::OwnedStr;
 use crate::runtime::stack::{

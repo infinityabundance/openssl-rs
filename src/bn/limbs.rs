@@ -86,7 +86,7 @@ pub(crate) fn normalise_branchless(v: &mut Vec<Limb>) {
 /// `truncate` and `normalise` discard the length without writing the storage.
 /// Volatile writes plus the fence are what stop the optimiser eliding the wipe.
 ///
-/// The loop mirrors `runtime::mem::cleanse` element-wise rather than asking it to wipe
+/// The loop mirrors `crate::crypto_abi::cleanse` element-wise rather than asking it to wipe
 /// `capacity() * size_of::<Limb>()` bytes, so no size multiplication has to be trusted
 /// not to overflow (§3).
 pub(crate) fn cleanse_storage(d: &mut Vec<Limb>) {

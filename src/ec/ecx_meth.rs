@@ -58,6 +58,7 @@ use crate::asn1::p8_pkey::{PKCS8_pkey_set0, Pkcs8PrivKeyInfo};
 use crate::asn1::t_pkey::ASN1_buf_print;
 use crate::asn1::typ::i2d_ASN1_OCTET_STRING;
 use crate::asn1::x_algor::{X509Algor, X509_ALGOR_get0, X509_ALGOR_set0};
+use crate::crypto_abi::{CRYPTO_memcmp, CRYPTO_memdup};
 use crate::ec::curve25519::{ossl_ed25519_sign, ossl_ed25519_verify, ossl_x25519};
 use crate::ec::curve448::{ossl_ed448_sign, ossl_ed448_verify, ossl_x448};
 use crate::ec::ecx_backend::{
@@ -90,7 +91,6 @@ use crate::runtime::bio::print::BIO_printf;
 use crate::runtime::bio::Bio;
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::{CRYPTO_memcmp, CRYPTO_memdup};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{Asn1Object, NID_undef, OBJ_nid2ln, OBJ_nid2obj, NID_ED25519, NID_ED448};
 use crate::runtime::owned_buf::OwnedBuf;

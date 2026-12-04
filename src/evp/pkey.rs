@@ -59,6 +59,7 @@ use core::sync::atomic::Ordering;
 
 use crate::asn1::layout::{Asn1Pctx, Asn1String};
 use crate::bn::bignum::BigNum;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_zalloc};
 use crate::dh::backend::ossl_dh_is_foreign;
 use crate::dh::group_params::ossl_dh_is_named_safe_prime_group;
 use crate::dh::object::{DH_free, DH_get0_q, DH_up_ref};
@@ -122,7 +123,6 @@ use crate::runtime::ex_data::{
     CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_get_ex_data, CRYPTO_new_ex_data,
     CRYPTO_set_ex_data, CryptoExData, CRYPTO_EX_INDEX_EVP_PKEY,
 };
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
     NID_X9_62_characteristic_two_field, NID_X9_62_id_ecPublicKey, NID_X9_62_prime_field,
@@ -1337,7 +1337,7 @@ fn bn_param_cleanup(
          * the allocation this function actually holds: the stack buffer's extent. */
         let written = params[0].data_size.min(buffer.len());
         // SAFETY: `buffer` is a live allocation and `written` is at most its length.
-        unsafe { crate::runtime::mem::OPENSSL_cleanse(buffer.as_mut_ptr().cast(), written) };
+        unsafe { crate::crypto_abi::OPENSSL_cleanse(buffer.as_mut_ptr().cast(), written) };
     }
     ret
 }
@@ -1625,7 +1625,7 @@ unsafe fn evp_pkey_set_bn_param_in(
     if unsafe { crate::bn::bignum::BN_bn2nativepad(bn, buffer.as_mut_ptr(), bsize) } < 0 {
         /* The failed conversion may still have written part of the magnitude. */
         // SAFETY: `buffer` is a live allocation and `written` is at most its length.
-        unsafe { crate::runtime::mem::OPENSSL_cleanse(buffer.as_mut_ptr().cast(), written) };
+        unsafe { crate::crypto_abi::OPENSSL_cleanse(buffer.as_mut_ptr().cast(), written) };
         return 0;
     }
     // SAFETY: `key_name` is NUL-terminated and `buffer` is live for `bsize` bytes.
@@ -1641,7 +1641,7 @@ unsafe fn evp_pkey_set_bn_param_in(
      * function documentation records. Cleansing after the call covers both the success and the
      * failure answer. */
     // SAFETY: `buffer` is a live allocation and `written` is at most its length.
-    unsafe { crate::runtime::mem::OPENSSL_cleanse(buffer.as_mut_ptr().cast(), written) };
+    unsafe { crate::crypto_abi::OPENSSL_cleanse(buffer.as_mut_ptr().cast(), written) };
     ret
 }
 

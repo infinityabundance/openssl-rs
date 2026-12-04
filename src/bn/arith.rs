@@ -4026,7 +4026,7 @@ mod tests {
                 return "<null>".to_string();
             }
             let s = std::ffi::CStr::from_ptr(p).to_string_lossy().into_owned();
-            crate::runtime::mem::CRYPTO_free(p.cast(), core::ptr::null(), 0);
+            crate::crypto_abi::CRYPTO_free(p.cast(), core::ptr::null(), 0);
             s
         }
     }

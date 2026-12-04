@@ -75,6 +75,7 @@ use crate::context::namemap::{
     ossl_namemap_name2num_n, ossl_namemap_num2name, ossl_namemap_stored,
 };
 use crate::context::{lib_ctx_get_data, lib_ctx_get_descriptor, OSSL_LIB_CTX_DECODER_STORE_INDEX};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_zalloc};
 use crate::encoder_meth::OsslEndecodeBase;
 use crate::evp::algorithm::ossl_algorithm_get1_first_name;
 use crate::evp::method_store::{ossl_method_construct, OsslMethodConstructMethod};
@@ -92,7 +93,6 @@ use crate::provider::{ossl_provider_libctx, ossl_provider_up_ref, OsslProvider};
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::bio::print::BIO_snprintf;
 use crate::runtime::err::{err_sites, raise_site, raise_site_dynamic_data};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_str::OwnedStr;
 use crate::runtime::stack::OpenSslStack;

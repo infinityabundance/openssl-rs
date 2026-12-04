@@ -25,8 +25,8 @@
 use core::ffi::c_int;
 use core::ptr;
 
+use crate::crypto_abi::OPENSSL_cleanse;
 use crate::evp::digest::{EVP_DigestSqueeze, EvpMd, EvpMdCtx};
-use crate::runtime::mem::OPENSSL_cleanse;
 
 use super::encoders::ossl_ml_dsa_poly_decode_expand_mask;
 use super::hash::shake_xof;

@@ -207,6 +207,7 @@ use core::sync::atomic::Ordering;
 
 use crate::bn::bignum::{BN_clear_free, BN_free, BN_num_bits, BN_set_flags, BigNum};
 use crate::bn::ctx::BnCtx;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_zalloc};
 use crate::engine::eng_lib::Engine;
 use crate::rsa::asn1::RSA_PSS_PARAMS_free;
 use crate::rsa::mp::{
@@ -224,7 +225,6 @@ use crate::runtime::ex_data::{
     CRYPTO_free_ex_data, CRYPTO_get_ex_data, CRYPTO_new_ex_data, CRYPTO_set_ex_data,
     CRYPTO_EX_INDEX_RSA,
 };
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
 use crate::runtime::stack::{
     OPENSSL_sk_delete, OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_new_reserve,
     OPENSSL_sk_num, OPENSSL_sk_pop, OPENSSL_sk_pop_free, OPENSSL_sk_push, OPENSSL_sk_value,

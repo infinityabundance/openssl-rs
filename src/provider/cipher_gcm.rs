@@ -74,6 +74,9 @@ use core::ptr;
 
 use crate::aes::{aes_ctr32_encrypt_blocks, AES_encrypt, AES_set_encrypt_key, AesKey};
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{
+    CRYPTO_clear_free, CRYPTO_free, CRYPTO_memdup, CRYPTO_zalloc, OPENSSL_cleanse,
+};
 use crate::evp::cipher::{
     OSSL_FUNC_CIPHER_CIPHER, OSSL_FUNC_CIPHER_DECRYPT_INIT, OSSL_FUNC_CIPHER_DUPCTX,
     OSSL_FUNC_CIPHER_ENCRYPT_INIT, OSSL_FUNC_CIPHER_FINAL, OSSL_FUNC_CIPHER_FREECTX,
@@ -99,9 +102,6 @@ use crate::provider::cipher::{
 use crate::provider::ctx::prov_libctx_of;
 use crate::rand::rand_lib::RAND_bytes_ex;
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::{
-    CRYPTO_clear_free, CRYPTO_free, CRYPTO_memdup, CRYPTO_zalloc, OPENSSL_cleanse,
-};
 
 /// `ERR_LIB_PROV` — `include/openssl/proverr.h`.
 const ERR_LIB_PROV: c_int = 57;

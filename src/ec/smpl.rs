@@ -46,6 +46,7 @@ use crate::bn::ctx::{
 use crate::bn::limbs;
 use crate::bn::mont::{mod_mul_montgomery_fixed_width, to_montgomery_fixed_width, MontCtx};
 use crate::bn::rand::BN_priv_rand_range_ex;
+use crate::crypto_abi::CRYPTO_malloc_array;
 use crate::ec::ecdh_ossl::ossl_ecdh_simple_compute_key;
 use crate::ec::ecdsa_ossl::{
     ossl_ecdsa_simple_sign_setup, ossl_ecdsa_simple_sign_sig, ossl_ecdsa_simple_verify_sig,
@@ -74,7 +75,6 @@ use crate::ec::{
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
 use crate::runtime::err::{ERR_pop_to_mark, ERR_set_mark};
-use crate::runtime::mem::CRYPTO_malloc_array;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::NID_X9_62_prime_field;
 use crate::runtime::owned_buf::OwnedBuf;

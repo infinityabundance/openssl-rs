@@ -81,6 +81,7 @@ use crate::bn::bignum::{
     BigNum,
 };
 use crate::bn::ctx::{BN_CTX_free, BN_CTX_new, BnCtx};
+use crate::crypto_abi::CRYPTO_malloc;
 use crate::ec::curve::{ossl_ec_curve_nid_from_params, EC_GROUP_new_by_curve_name};
 use crate::ec::cvt::{EC_GROUP_new_curve_GF2m, EC_GROUP_new_curve_GFp};
 use crate::ec::ecdsa::{ECDSA_SIG_free, ECDSA_SIG_new};
@@ -101,7 +102,6 @@ use crate::ec::oct::{EC_POINT_oct2point, EC_POINT_point2buf, EC_POINT_point2oct}
 use crate::ec::{EcGroup, EcKey, EcPoint, EcdsaSig};
 use crate::evp::pkey_ctx::{OPENSSL_EC_EXPLICIT_CURVE, OPENSSL_EC_NAMED_CURVE};
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::CRYPTO_malloc;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
     Asn1Object, NID_X9_62_characteristic_two_field, NID_X9_62_onBasis, NID_X9_62_ppBasis,

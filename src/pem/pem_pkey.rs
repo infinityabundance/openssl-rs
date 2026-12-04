@@ -455,7 +455,7 @@ unsafe fn pem_read_bio_key_legacy(
             unsafe { X509_SIG_free(p8) };
             // SAFETY: `psbuf` is this frame's `PEM_BUFSIZE`-byte buffer, `klen` bytes used.
             unsafe {
-                crate::runtime::mem::OPENSSL_cleanse(
+                crate::crypto_abi::OPENSSL_cleanse(
                     psbuf.as_mut_ptr().cast::<c_void>(),
                     klen as usize,
                 )

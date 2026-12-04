@@ -104,6 +104,7 @@ use core::ptr;
 use core::sync::atomic::{AtomicI32, Ordering};
 
 use crate::asn1::layout::Asn1String;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_zalloc};
 use crate::evp::pkey::EvpPkey;
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::err::err_sites::ErrSite;
@@ -112,7 +113,6 @@ use crate::runtime::ex_data::{
     CRYPTO_free_ex_data, CRYPTO_get_ex_data, CRYPTO_new_ex_data, CRYPTO_set_ex_data, CryptoExData,
     CRYPTO_EX_INDEX_X509_STORE,
 };
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::member_slot::{CStrSlot, EmptyCStrSlot};
 use crate::runtime::refcount::{down_ref, up_ref, DownRef};

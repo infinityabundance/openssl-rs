@@ -60,7 +60,7 @@ use core::ptr;
 
 use crate::bn::arith::BN_cmp;
 use crate::bn::bignum::{BN_clear_free, BN_dup, BN_free, BN_get_flags, BigNum};
-use crate::runtime::mem::CRYPTO_memdup;
+use crate::crypto_abi::CRYPTO_memdup;
 use crate::runtime::owned_buf::OwnedBuf;
 
 use super::FfcParams;

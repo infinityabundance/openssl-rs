@@ -47,6 +47,7 @@ use core::ptr;
 use crate::bn::arith::BN_mul;
 use crate::bn::bignum::{to_bytes_fixed, BN_clear, BigNum};
 use crate::bn::ctx::{BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new_ex, BN_CTX_start, BnCtx};
+use crate::crypto_abi::{CRYPTO_clear_free, CRYPTO_malloc};
 use crate::ec::key::{
     EC_KEY_get0_group, EC_KEY_get0_private_key, EC_KEY_get_flags, EC_FLAG_COFACTOR_ECDH,
 };
@@ -58,7 +59,6 @@ use crate::ec::smpl::stage_coordinate_fixed;
 use crate::ec::{EcKey, EcPoint};
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_malloc};
 
 /// The translation-unit coordinate the one allocation/release pair in this unit is attributed to,
 /// as the allocator reports it.

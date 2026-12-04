@@ -92,6 +92,7 @@ use crate::params::{
     OSSL_PARAM_OCTET_STRING, OSSL_PARAM_UNMODIFIED,
 };
 
+use crate::crypto_abi::{CRYPTO_clear_free, CRYPTO_malloc, CRYPTO_zalloc};
 use crate::provider::activate::OsslAlgorithm;
 use crate::provider::capabilities::ossl_prov_get_capabilities;
 use crate::provider::cipher::{
@@ -103,7 +104,6 @@ use crate::provider::init::{
 };
 use crate::runtime::err::{err_sites, raise_site};
 use crate::runtime::init::VERSION_STRING;
-use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_malloc, CRYPTO_zalloc};
 
 /// The authority's translation unit, for the allocation-tracking `file` argument.
 const FILE: *const c_char =

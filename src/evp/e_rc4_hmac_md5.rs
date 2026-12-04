@@ -35,6 +35,7 @@ use core::ffi::{c_int, c_uchar, c_ulong, c_void};
 use core::ptr;
 use core::sync::atomic::AtomicI32;
 
+use crate::crypto_abi::{CRYPTO_memcmp, OPENSSL_cleanse};
 use crate::digest::md5::{MD5_Final, MD5_Init, MD5_Update, Md5Ctx};
 use crate::evp::cipher::{CipherLegacyCtrlFn, CipherLegacyDoFn, CipherLegacyInitFn, EvpCipher};
 use crate::evp::cipher_ctx::{
@@ -42,7 +43,6 @@ use crate::evp::cipher_ctx::{
     EvpCipherCtx,
 };
 use crate::rc4::{RC4_set_key, Rc4Key, RC4};
-use crate::runtime::mem::{CRYPTO_memcmp, OPENSSL_cleanse};
 use crate::runtime::obj::NID_rc4_hmac_md5;
 
 /// `EVP_CIPH_STREAM_CIPHER` — `include/openssl/evp.h:310`.

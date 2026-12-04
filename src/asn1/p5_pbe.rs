@@ -44,9 +44,9 @@ use crate::asn1::new::ASN1_item_new;
 use crate::asn1::prim::ASN1_INTEGER_set;
 use crate::asn1::string::ASN1_STRING_set0;
 use crate::asn1::x_algor::{X509Algor, X509_ALGOR_free, X509_ALGOR_new, X509_ALGOR_set0};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc};
 use crate::rand::rand_lib::RAND_bytes_ex;
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::OBJ_nid2obj;
 

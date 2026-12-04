@@ -52,6 +52,7 @@
 use core::ffi::{c_char, c_int, c_uchar, c_void};
 use core::ptr;
 
+use crate::crypto_abi::OPENSSL_cleanse;
 use crate::evp::cipher::{EVP_CIPHER_get0_name, EvpCipher};
 use crate::evp::cipher_ctx::{
     EVP_CIPHER_CTX_copy, EVP_CIPHER_CTX_free, EVP_CIPHER_CTX_new, EVP_CipherInit_ex,
@@ -66,7 +67,6 @@ use crate::params::{
     OsslParam,
 };
 use crate::runtime::bio::owned::{CtxDestroy, RawCtx};
-use crate::runtime::mem::OPENSSL_cleanse;
 
 /// `SIV_LEN` — `include/crypto/modes.h:212`.
 pub const SIV_LEN: usize = 16;

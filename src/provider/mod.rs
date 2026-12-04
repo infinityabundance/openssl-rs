@@ -236,6 +236,9 @@ use core::sync::atomic::{AtomicI32, Ordering};
 
 use crate::context::dispatch::OsslDispatch;
 use crate::context::{lib_ctx_get_data, lib_ctx_is_default_symbol};
+use crate::crypto_abi::{
+    CRYPTO_calloc, CRYPTO_free, CRYPTO_malloc, CRYPTO_realloc_array, CRYPTO_strdup, CRYPTO_zalloc,
+};
 use crate::dso::{DSO_free, DSO_get_filename, Dso};
 use crate::ffi::guard_ffi;
 use crate::params::{
@@ -244,9 +247,6 @@ use crate::params::{
 use crate::runtime::err::err_sites;
 use crate::runtime::err::{raise_site, ERR_get_next_error_library};
 use crate::runtime::init::{OPENSSL_init_crypto, OPENSSL_INIT_LOAD_CONFIG};
-use crate::runtime::mem::{
-    CRYPTO_calloc, CRYPTO_free, CRYPTO_malloc, CRYPTO_realloc_array, CRYPTO_strdup, CRYPTO_zalloc,
-};
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::stack::{
     OPENSSL_sk_deep_copy, OPENSSL_sk_delete, OPENSSL_sk_delete_ptr, OPENSSL_sk_find,

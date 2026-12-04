@@ -81,8 +81,8 @@
 //!
 //! ## Allocation coordinates
 //!
-//! The context is allocated with [`CRYPTO_zalloc`](crate::runtime::mem::CRYPTO_zalloc)
-//! and released with [`CRYPTO_free`](crate::runtime::mem::CRYPTO_free), not with a Rust `Box`, so
+//! The context is allocated with [`CRYPTO_zalloc`](crate::crypto_abi::CRYPTO_zalloc)
+//! and released with [`CRYPTO_free`](crate::crypto_abi::CRYPTO_free), not with a Rust `Box`, so
 //! that an application which installs
 //! its own allocator through `CRYPTO_set_mem_functions` sees these allocations
 //! exactly as it sees the authority's. The reported source coordinates are the

@@ -54,6 +54,7 @@ use core::ptr;
 use crate::asn1::owned::OwnedBlock;
 use crate::bn::bignum::{BN_bn2hex, BN_is_negative, BN_is_zero, BN_num_bits, BigNum};
 use crate::bn::intern::bn_get_words;
+use crate::crypto_abi::CRYPTO_free;
 use crate::encoder_meth::{
     ossl_encoder_parsed_properties, EncoderCleanupFn, EncoderConstructFn, OSSL_ENCODER_free,
     OSSL_ENCODER_get0_name, OSSL_ENCODER_get0_properties, OSSL_ENCODER_get0_provider,
@@ -79,7 +80,6 @@ use crate::runtime::bio::{
 };
 use crate::runtime::buffer::BufMem;
 use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-use crate::runtime::mem::CRYPTO_free;
 use crate::runtime::obj::NID_undef;
 use crate::runtime::stack::{
     OPENSSL_sk_new_null, OPENSSL_sk_num, OPENSSL_sk_push, OPENSSL_sk_value,

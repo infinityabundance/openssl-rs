@@ -919,6 +919,7 @@ mod tests {
     use crate::asn1::a_type::ASN1_TYPE_new;
     use crate::asn1::evp_asn1::{ossl_asn1_type_set_octetstring_int, ASN1_TYPE_get_octetstring};
     use crate::cms::cms_asn1::{cms_encryptedcontentinfo_it, m_asn1_free, m_asn1_new};
+    use crate::crypto_abi::CRYPTO_malloc;
     use crate::evp::cipher::{
         EVP_CIPHER_meth_free, EVP_CIPHER_meth_new, EVP_CIPHER_meth_set_ctrl,
         EVP_CIPHER_meth_set_flags, EVP_CIPHER_meth_set_init, EVP_CIPHER_meth_set_iv_length,
@@ -928,7 +929,6 @@ mod tests {
     use crate::params::{OSSL_PARAM_locate, OSSL_PARAM_set_size_t, OsslParam};
     use crate::provider::OsslProvider;
     use crate::runtime::err::{ERR_clear_error, ERR_peek_last_error};
-    use crate::runtime::mem::CRYPTO_malloc;
     use crate::runtime::obj::{
         NID_aes_128_cbc, NID_sha256, OBJ_NAME_remove, OBJ_nid2ln, OBJ_nid2sn,
     };
@@ -1395,7 +1395,8 @@ mod tests {
     /// conversion releases and cleanses it over its own length first and installs the new one.
     #[test]
     fn cms_enc_content_init_wipes_and_replaces_the_previous_key() {
-        use crate::runtime::mem::{free_probe, CRYPTO_free};
+        use crate::crypto_abi::CRYPTO_free;
+        use crate::runtime::mem::free_probe;
 
         let old_len = 16usize;
         let replacement = [7u8; 16];

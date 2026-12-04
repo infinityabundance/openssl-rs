@@ -45,6 +45,7 @@ use crate::asn1::d2i_pr::{d2i_AutoPrivateKey, d2i_PrivateKey_ex};
 use crate::asn1::layout::D2iOfVoid;
 use crate::asn1::x_info::{X509Info, X509_INFO_free, X509_INFO_new};
 use crate::asn1::x_pkey::X509_PKEY_new;
+use crate::crypto_abi::{CRYPTO_free, OPENSSL_cleanse};
 use crate::evp::cipher::{EVP_CIPHER_get0_name, EVP_CIPHER_get_iv_length, EvpCipher};
 use crate::evp::p_legacy_assign::EVP_PKEY_get0_RSA;
 use crate::evp::pem_bridge::{PEM_get_EVP_CIPHER_INFO, PEM_read_bio, PEM_write_bio, PemPasswordCb};
@@ -62,7 +63,6 @@ use crate::runtime::err::err_reasons::PEM_R_NO_START_LINE;
 use crate::runtime::err::{
     err_sites, peek_last_reason, raise_site, ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark,
 };
-use crate::runtime::mem::{CRYPTO_free, OPENSSL_cleanse};
 use crate::runtime::stack::{
     OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_num, OPENSSL_sk_push, OPENSSL_sk_value,
     OpenSslStack,

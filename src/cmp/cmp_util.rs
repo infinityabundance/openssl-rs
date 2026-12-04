@@ -11,10 +11,10 @@ use crate::asn1::string::{
     ASN1_OCTET_STRING_dup, ASN1_OCTET_STRING_free, ASN1_OCTET_STRING_new, ASN1_OCTET_STRING_set,
     ASN1_STRING_set, ASN1_UTF8STRING_free, ASN1_UTF8STRING_new,
 };
+use crate::crypto_abi::CRYPTO_strndup;
 use crate::runtime::bio::print::{BIO_printf, BIO_snprintf};
 use crate::runtime::bio::Bio;
 use crate::runtime::err::{ERR_get_error_all, ERR_lib_error_string, ERR_reason_error_string};
-use crate::runtime::mem::CRYPTO_strndup;
 use crate::runtime::stack::{OPENSSL_sk_push, OpenSslStack};
 use crate::runtime::trace::OSSL_trace_set_channel;
 use crate::x509::x509_lu::X509_STORE_add_cert;

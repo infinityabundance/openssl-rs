@@ -53,6 +53,7 @@ use core::mem::size_of;
 use core::ptr;
 
 use crate::context::namemap::{ossl_namemap_name2num, ossl_namemap_stored};
+use crate::crypto_abi::CRYPTO_strdup;
 use crate::decoder_lib::{
     ossl_decoder_ctx_add_decoder_inst, ossl_decoder_ctx_set_harderr, ossl_decoder_instance_dup,
     ossl_decoder_instance_free, ossl_decoder_instance_new, OSSL_DECODER_CTX_add_extra,
@@ -97,7 +98,6 @@ use crate::runtime::lhash::{
     ossl_lh_strcasehash, OPENSSL_LH_doall, OPENSSL_LH_error, OPENSSL_LH_flush, OPENSSL_LH_free,
     OPENSSL_LH_insert, OPENSSL_LH_new, OPENSSL_LH_retrieve, OpenSslLhash,
 };
-use crate::runtime::mem::CRYPTO_strdup;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::stack::{
     OPENSSL_sk_deep_copy, OPENSSL_sk_new_null, OPENSSL_sk_num, OPENSSL_sk_pop_free,

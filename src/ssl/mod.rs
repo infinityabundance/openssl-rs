@@ -606,10 +606,11 @@
 //! SPDX-License-Identifier: Apache-2.0
 
 pub mod bio_ssl;
-// The SSL side's declared view of the crypto artifact's exported memory ABI
-// (`CRYPTO_*`, `OPENSSL_cleanse`). See the module header and RT-SPLIT owner
-// increment 1: these edges now name the ABI, not the implementing Rust module.
-pub(crate) mod crypto_abi;
+// The SSL side's view of the crypto artifact's exported memory ABI (`CRYPTO_*`,
+// `OPENSSL_cleanse`). See the module header and RT-SPLIT owner increment 1:
+// these edges name the ABI, not the implementing Rust module. The declarations
+// now live at the crate root so the crypto tree can use the same block.
+pub(crate) use crate::crypto_abi;
 pub mod d1_lib;
 pub mod d1_srtp;
 pub mod methods;

@@ -60,6 +60,7 @@
 use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_void, CStr};
 use core::ptr;
 
+use crate::crypto_abi::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_zalloc};
 use crate::evp::cipher::EvpCipher;
 use crate::evp::cipher_ctx::{
     EVP_CIPHER_CTX_copy, EVP_CIPHER_CTX_free, EVP_CIPHER_CTX_get_block_size,
@@ -91,7 +92,6 @@ use crate::runtime::bio::{
     BIO_TYPE_CIPHER, BIO_TYPE_MD,
 };
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
 
 /// `bio.h`'s `BIO_get_flags(b)` — `#define BIO_get_flags(b) ((b)->flags)`.

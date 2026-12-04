@@ -84,6 +84,7 @@ use crate::bn::bignum::{
     BN_bin2bn, BN_bn2binpad, BN_free, BN_is_word, BN_is_zero, BN_num_bits, BN_set_word, BigNum,
 };
 use crate::bn::ctx::{BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new_ex, BN_CTX_start, BnCtx};
+use crate::crypto_abi::CRYPTO_malloc_array;
 use crate::ec::curve_data::EC_LIST_ELEMENTS;
 use crate::ec::cvt::{EC_GROUP_new_curve_GF2m, EC_GROUP_new_curve_GFp};
 use crate::ec::lib::{
@@ -101,7 +102,6 @@ use crate::runtime::bio::print::BIO_snprintf;
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
 use crate::runtime::err::raise_site_data;
-use crate::runtime::mem::CRYPTO_malloc_array;
 use crate::runtime::obj::{
     NID_X9_62_prime256v1, NID_X9_62_prime_field, NID_undef, OBJ_length, OBJ_nid2obj, OBJ_nid2sn,
 };

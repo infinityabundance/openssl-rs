@@ -49,12 +49,12 @@ use crate::asn1::string::{
     ASN1_IA5STRING_free, ASN1_IA5STRING_new, ASN1_STRING_dup, ASN1_STRING_set,
 };
 use crate::asn1::text::{i2a_ASN1_OBJECT, i2t_ASN1_OBJECT};
+use crate::crypto_abi::CRYPTO_strndup;
 use crate::runtime::bio::print::{BIO_printf, BIO_snprintf};
 use crate::runtime::bio::sys::{strchr, strcmp, strlen};
 use crate::runtime::bio::Bio;
 use crate::runtime::conf::types::ConfValue;
 use crate::runtime::err::{raise_site, raise_site_data};
-use crate::runtime::mem::CRYPTO_strndup;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
     NID_NAIRealm, NID_SRVName, NID_XmppAddr, NID_certificate_issuer, NID_id_on_SmtpUTF8Mailbox,

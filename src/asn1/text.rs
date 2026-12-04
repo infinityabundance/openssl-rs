@@ -32,11 +32,11 @@
 use core::ffi::{c_char, c_int, c_void};
 
 use crate::asn1::layout::*;
+use crate::crypto_abi::{CRYPTO_clear_realloc, CRYPTO_free, CRYPTO_malloc, CRYPTO_realloc};
 use crate::ffi::guard_ffi;
 use crate::runtime::bio::{BIO_dump, BIO_gets, BIO_write};
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::{CRYPTO_clear_realloc, CRYPTO_free, CRYPTO_malloc, CRYPTO_realloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{Asn1Object, OBJ_obj2txt};
 use crate::runtime::str::OPENSSL_hexchar2int;

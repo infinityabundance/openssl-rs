@@ -28,6 +28,7 @@ use core::ffi::{c_char, c_int, c_void, CStr};
 use core::ptr;
 
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::OPENSSL_cleanse;
 use crate::evp::kem::{
     OSSL_FUNC_KEM_DECAPSULATE, OSSL_FUNC_KEM_DECAPSULATE_INIT, OSSL_FUNC_KEM_ENCAPSULATE,
     OSSL_FUNC_KEM_ENCAPSULATE_INIT, OSSL_FUNC_KEM_FREECTX, OSSL_FUNC_KEM_NEWCTX,
@@ -44,7 +45,6 @@ use crate::provider::cipher::param_octet_string;
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx, RawCtx};
 use crate::runtime::err::err_sites;
 use crate::runtime::err::{raise_site, raise_site_data};
-use crate::runtime::mem::OPENSSL_cleanse;
 
 /// `OSSL_KEM_PARAM_IKME` — `core_names.h:325`.
 const OSSL_KEM_PARAM_IKME: *const c_char = c"ikme".as_ptr();

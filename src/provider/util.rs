@@ -29,12 +29,12 @@
 use core::ffi::{c_char, c_int, c_uchar, c_void};
 use core::ptr;
 
+use crate::crypto_abi::CRYPTO_memdup;
 use crate::evp::cipher::{EVP_CIPHER_fetch, EVP_CIPHER_free, EVP_CIPHER_up_ref, EvpCipher};
 use crate::evp::digest::{EVP_MD_fetch, EVP_MD_free, EVP_MD_up_ref, EvpMd};
 use crate::evp::legacy_evp::{EVP_get_cipherbyname, EVP_get_digestbyname};
 use crate::params::{OsslParam, OSSL_PARAM_UTF8_STRING};
 use crate::runtime::err::{ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark};
-use crate::runtime::mem::CRYPTO_memdup;
 use crate::runtime::owned_buf::OwnedBuf;
 
 use crate::evp::mac::{

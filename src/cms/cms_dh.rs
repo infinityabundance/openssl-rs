@@ -23,6 +23,7 @@ use crate::asn1::x_algor::{
     X509_ALGOR_set0,
 };
 use crate::bn::bignum::{BN_bn2binpad, BN_free, BigNum};
+use crate::crypto_abi::CRYPTO_memdup;
 use crate::dh::ctrl::{
     EVP_PKEY_CTX_get_dh_kdf_md, EVP_PKEY_CTX_get_dh_kdf_type, EVP_PKEY_CTX_set0_dh_kdf_oid,
     EVP_PKEY_CTX_set0_dh_kdf_ukm, EVP_PKEY_CTX_set_dh_kdf_md, EVP_PKEY_CTX_set_dh_kdf_outlen,
@@ -47,7 +48,6 @@ use crate::evp::pkey_ctx::{
     EVP_PKEY_CTX_get0_libctx, EVP_PKEY_CTX_get0_peerkey, EVP_PKEY_CTX_get0_pkey,
     EVP_PKEY_CTX_get0_propq, EvpPkeyCtx, EVP_PKEY_DH_KDF_X9_42,
 };
-use crate::runtime::mem::CRYPTO_memdup;
 use crate::runtime::obj::Asn1Object;
 use crate::runtime::obj::{
     NID_dhpublicnumber, NID_id_smime_alg_ESDH, NID_undef, OBJ_nid2obj, OBJ_obj2nid, OBJ_obj2txt,

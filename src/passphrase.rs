@@ -47,16 +47,16 @@
 use core::ffi::{c_char, c_int, c_uint, c_void};
 use core::ptr;
 
+use crate::crypto_abi::{
+    CRYPTO_clear_free, CRYPTO_clear_realloc, CRYPTO_free, CRYPTO_malloc, CRYPTO_memdup,
+    CRYPTO_zalloc, OPENSSL_cleanse,
+};
 use crate::evp::pem_bridge::PemPasswordCb;
 use crate::params::{
     OSSL_PARAM_construct_end, OSSL_PARAM_construct_utf8_string, OSSL_PARAM_locate_const, OsslParam,
     OSSL_PARAM_UTF8_STRING,
 };
 use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-use crate::runtime::mem::{
-    CRYPTO_clear_free, CRYPTO_clear_realloc, CRYPTO_free, CRYPTO_malloc, CRYPTO_memdup,
-    CRYPTO_zalloc, OPENSSL_cleanse,
-};
 use crate::ui::ui_lib::{
     UI_add_input_string, UI_add_user_data, UI_add_verify_string, UI_construct_prompt,
     UI_destroy_method, UI_free, UI_get_result_length, UI_new, UI_process, UI_set_method, Ui,

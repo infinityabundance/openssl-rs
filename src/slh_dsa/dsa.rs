@@ -39,13 +39,13 @@
 
 use core::ffi::{c_char, c_int, c_void};
 
+use crate::crypto_abi::OPENSSL_cleanse;
 use crate::packet::{
     Packet, WPACKET_finish, WPACKET_get_curr, WPACKET_init_static_len, WPACKET_memcpy,
     WPACKET_put_bytes_u8, Wpacket,
 };
 use crate::runtime::bio::print::BIO_snprintf;
 use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-use crate::runtime::mem::OPENSSL_cleanse;
 use crate::runtime::owned_buf::OwnedBuf;
 
 use super::adrs::SLH_ADRS_TYPE_FORS_TREE;

@@ -78,6 +78,7 @@ use crate::bn::mont::MontCtx;
 use crate::bn::primes::{
     BN_X931_derive_prime_ex, BN_X931_generate_Xpq, BN_X931_generate_prime_ex, BN_check_prime,
 };
+use crate::crypto_abi::{cleanse, CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::digest::sha2::SHA256_DIGEST_LENGTH;
 use crate::engine::eng_lib::Engine;
 use crate::evp::digest::{
@@ -94,7 +95,6 @@ use crate::runtime::constant_time::{
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
 use crate::runtime::ex_data::CryptoExData;
-use crate::runtime::mem::{cleanse, CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{NID_sha1, NID_sha256, NID_sha384, NID_sha512};
 use crate::runtime::owned_buf::OwnedBuf;
@@ -1591,7 +1591,7 @@ pub unsafe extern "C" fn RSA_padding_check_PKCS1_OAEP_mgf1(
             }
 
             good &= crate::runtime::constant_time::constant_time_is_zero_u32(
-                crate::runtime::mem::CRYPTO_memcmp(
+                crate::crypto_abi::CRYPTO_memcmp(
                     db.cast::<c_void>(),
                     phash.as_ptr().cast::<c_void>(),
                     mdlen as usize,
@@ -1686,7 +1686,7 @@ pub unsafe extern "C" fn RSA_padding_check_PKCS1_OAEP_mgf1(
         // The authority's `cleanup:` label, reached both by falling through and by every
         // `break 'body false` above. `db` and `em` are released by their handles' `Drop` as this
         // frame exits.
-        crate::runtime::mem::cleanse(seed.as_mut_ptr(), EVP_MAX_MD_SIZE);
+        crate::crypto_abi::cleanse(seed.as_mut_ptr(), EVP_MAX_MD_SIZE);
 
         crate::runtime::constant_time::constant_time_select_int(good, mlen, -1)
     }

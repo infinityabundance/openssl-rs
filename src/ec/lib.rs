@@ -55,6 +55,9 @@ use crate::bn::mont::{
     bn_mod_exp_mont_public_exponent, BN_MONT_CTX_copy, BN_MONT_CTX_free, BN_MONT_CTX_new,
     BN_MONT_CTX_set, MontCtx, SpecialReduction,
 };
+use crate::crypto_abi::{
+    CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup, CRYPTO_zalloc,
+};
 use crate::ec::curve::{ossl_ec_curve_nid_from_params, EC_GROUP_new_by_curve_name_ex};
 use crate::ec::cvt::{EC_GROUP_new_curve_GF2m, EC_GROUP_new_curve_GFp};
 use crate::ec::mont::set_group_special_reduction;
@@ -80,9 +83,6 @@ use crate::params::{
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
 use crate::runtime::ex_data::{CRYPTO_get_ex_data, CRYPTO_set_ex_data};
-use crate::runtime::mem::{
-    CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup, CRYPTO_zalloc,
-};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
     NID_X9_62_characteristic_two_field, NID_X9_62_ppBasis, NID_X9_62_tpBasis, NID_undef,

@@ -41,6 +41,9 @@ use core::ptr;
 
 use crate::bn::rand::CleanseOnDrop;
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{
+    CRYPTO_free, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_zalloc, OPENSSL_cleanse,
+};
 use crate::evp::pkey_ctx::{EVP_PKEY_OP_SIGN, EVP_PKEY_OP_VERIFY};
 use crate::evp::signature::{
     OSSL_FUNC_SIGNATURE_DIGEST_SIGN, OSSL_FUNC_SIGNATURE_DIGEST_SIGN_INIT,
@@ -66,9 +69,6 @@ use crate::provider::der_slh_dsa_key::ossl_DER_w_algorithmIdentifier_SLH_DSA;
 use crate::rand::rand_lib::RAND_priv_bytes_ex;
 use crate::runtime::bio::owned::CtxDestroy;
 use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-use crate::runtime::mem::{
-    CRYPTO_free, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_zalloc, OPENSSL_cleanse,
-};
 use crate::slh_dsa::dsa::{ossl_slh_dsa_sign, ossl_slh_dsa_verify};
 use crate::slh_dsa::hash_ctx::{
     ossl_slh_dsa_hash_ctx_dup, ossl_slh_dsa_hash_ctx_free, ossl_slh_dsa_hash_ctx_new,

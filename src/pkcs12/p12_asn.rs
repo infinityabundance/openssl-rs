@@ -785,7 +785,7 @@ mod tests {
             assert_eq!(OBJ_obj2nid((*decoded).type_), NID_secretBag);
             PKCS12_SAFEBAG_free(decoded);
             PKCS12_SAFEBAG_free(bag);
-            crate::runtime::mem::CRYPTO_free(out.cast(), ptr::null(), 0);
+            crate::crypto_abi::CRYPTO_free(out.cast(), ptr::null(), 0);
         }
     }
 

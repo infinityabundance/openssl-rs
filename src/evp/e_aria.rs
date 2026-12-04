@@ -40,6 +40,7 @@ use crate::aria::{
     ossl_aria_encrypt, ossl_aria_set_decrypt_key, ossl_aria_set_encrypt_key, AriaKey,
 };
 use crate::asn1::layout::Asn1Type;
+use crate::crypto_abi::{CRYPTO_malloc, CRYPTO_memcmp, OPENSSL_cleanse};
 use crate::evp::cipher::{
     CipherLegacyAsn1Fn, CipherLegacyCleanupFn, CipherLegacyCtrlFn, CipherLegacyDoFn,
     CipherLegacyInitFn, EVP_CIPHER_get_iv_length, EVP_CIPHER_get_mode, EvpCipher,
@@ -65,7 +66,6 @@ use crate::modes::{
 };
 use crate::rand::rand_lib::RAND_bytes;
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::{CRYPTO_malloc, CRYPTO_memcmp, OPENSSL_cleanse};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
     NID_aria_128_cbc, NID_aria_128_ccm, NID_aria_128_cfb1, NID_aria_128_cfb128, NID_aria_128_cfb8,

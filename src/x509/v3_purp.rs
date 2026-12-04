@@ -72,6 +72,7 @@ use core::sync::atomic::{AtomicPtr, Ordering};
 use crate::asn1::layout::{Asn1String, V_ASN1_NEG_INTEGER};
 use crate::asn1::prim::{ASN1_INTEGER_cmp, ASN1_INTEGER_get, ASN1_OBJECT_free};
 use crate::asn1::string::{ASN1_BIT_STRING_free, ASN1_OCTET_STRING_cmp, ASN1_OCTET_STRING_free};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup};
 use crate::evp::legacy_sha::EVP_sha1;
 use crate::evp::pkey::{EVP_PKEY_is_a, EvpPkey};
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
@@ -82,7 +83,6 @@ use crate::runtime::err::err_reasons::{
 };
 use crate::runtime::err::err_sites::ErrSite;
 use crate::runtime::err::{raise_site, ERR_pop_to_mark, ERR_set_mark};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
     Asn1Object, NID_OCSP_sign, NID_anyExtendedKeyUsage, NID_authority_key_identifier,

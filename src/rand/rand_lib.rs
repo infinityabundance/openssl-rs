@@ -93,9 +93,9 @@ use crate::runtime::err::err_sites::{self, ErrSite};
 use crate::runtime::err::{raise_site, raise_site_data, ERR_pop_to_mark, ERR_set_mark};
 // Not imported: `raise_site_dynamic` is unnecessary here; every rand_lib/randfile raise has a constant
 // reason, so the dynamic form is deliberately not imported.
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc, OPENSSL_cleanse};
 use crate::runtime::getenv::ossl_safe_getenv;
 use crate::runtime::init::OPENSSL_INIT_BASE_ONLY;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc, OPENSSL_cleanse};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_str::OwnedStr;
 use crate::runtime::stack::{OPENSSL_sk_num, OPENSSL_sk_value};
