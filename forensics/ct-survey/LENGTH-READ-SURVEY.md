@@ -1,7 +1,8 @@
 # Length-read survey — what remains outside the repaired families
 
 **Status: PARTLY MEASURED (2026-12-04).** Finding 1 was measured with ctgrind
-at `staging@4deccc14c` (binary sha256 `678b50d9…`); findings 2–5 remain
+at `staging@4deccc14c` (binary sha256 `678b50d9…`); finding 5 is now measured at
+`staging@74d8db93c` plus its repair. Findings 2–4 remain
 reading-only. The scan was a targeted source read for the primitives that
 turn a value into a length-dependent decision (`BN_bn2binpad`, `to_bytes`,
 `pad_to`, `limbs::normalise`, `store`, `store_consttime`) on secret-bearing
@@ -78,25 +79,69 @@ values. It is not an exhaustive trace of every KDF, provider and ASN.1 path.
    parameters; no BIGNUM normalisation sits on these paths, which the
    earlier fixed-top survey also found.
 
-5. **DH.** The private exponent and the shared secret are BIGNUMs, but the
-   shared secret is exported at the modulus width and the exponent is used
-   through the constant-time ladder. No length-dependent export was found
-   in this scan; this is the weakest part of the survey and deserves its
-   own reading before it is relied on.
+5. **DH — measured; the shared-secret export length read was real and was
+   removed.** The private exponent and the shared secret are BIGNUMs.
+   `DH_compute_key`/`DH_generate_key` were traced and measured with ctgrind
+   (private exponent tainted) at `staging@74d8db93c` plus this repair, debug
+   test profile.
+
+   *Secret reaches a value-dependent length.* `ossl_dh_compute_key` exported
+   the shared secret with `BN_bn2binpad(z, key, (BN_num_bits(p)+7)/8)`
+   (`src/dh/key.rs:208` pre-fix). The width is public modulus geometry, but
+   `padded_bytes` (`src/bn/bignum.rs:1888`) reads `limbs::bit_len(z)` and
+   `to_bytes` (`:1897`) indexes by the result's secret-derived normalised
+   length. The private exponent reaches `BN_num_bits` in
+   `ossl_dh_check_priv_key` (`src/dh/check.rs:538,541`) — a key-validation
+   boundary whose outcome is a public accept/reject — and reaches the ladder
+   width through the ingestion-captured limb count
+   (`src/dh/object.rs:128`, `src/bn/arith.rs:2886`); neither is a per-operation
+   export.
+
+   *Measured (ctgrind, exponent tainted; debug test profile).* `DH_compute_key`
+   **before: 289 errors / 28 contexts**, with `BN_bn2binpad` → `bit_len` /
+   `padded_bytes` / `to_bytes` frames plus the post-exponentiation `BN_cmp`.
+   **After: 4 / 3**, all `BN_cmp` (`limbs::cmp`) value checks. `DH_generate_key`
+   **1 / 1** before and after: the `store_consttime` → `normalise_consttime`
+   `Vec::set_len` debug precondition on the constant-time trim; release
+   compilation of that check is `NOT_RUN` here.
+
+   *Disposition.* The export width is public, but the internal length scan on
+   `z` was **secret-derived and removable**. `dh_bn_mod_exp` now stores the
+   agreement residue at the modulus' public limb count (fixed-top) while the
+   public-key derivation keeps the authority's normalised result, and the
+   export uses `zero_extend_storage` + `to_bytes_fixed`
+   (`src/dh/key.rs`). Differential against the OpenSSL 3.6.4 authority passes
+   for an ordinary and a one-leading-zero-byte secret
+   (`the_fixed_width_export_agrees_with_the_authority`; authority harness
+   `target/ct-dh/authority_dh.c`). The two `BN_cmp` post-exponentiation checks
+   remain value-dependent, as in the authority; they decide a public
+   accept/reject, not a length, and are retained residual.
+
+   *The exponent's length.* The PFP-8 policy width (`dh->length`, else the RFC
+   7919 key length) is public, and a generated exponent lies inside it, so the
+   shortened schedule does **not** expose the exponent length on the in-policy
+   path. `resolve_ladder_width` widens to the ingestion-captured count only for
+   a caller-supplied out-of-policy key (PFP-43); that count is the application's
+   own key geometry, but its coarse (64-bit-granularity) value does enter the
+   schedule, so it is a retained, documented channel — not “already public”.
 
 ## Ranked, for the next window
 
 | rank | item | why | confirmation |
 |---:|---|---|---|
 | 1 | ~~DER private-key integer encoding~~ **measured: refuted at `asn1_dsa.rs`; class at `x_bignum.rs::bn_i2c`** | real for RSA/DSA; the encoded key is the output, so it is an authorised declassification; a public-width rewrite is non-minimal DER | done — 69 contexts / 747 errors, control 70/748; `evidence/ct-der-privkey/` |
-| 2 | DH shared-secret and exponent paths | read but not traced to an export | ctgrind on `DH_compute_key` and `DH_generate_key` |
+| 2 | ~~DH shared-secret and exponent paths~~ **measured: export length read removed** | the shared secret reached `BN_bn2binpad`'s length scan; the exponent's length is public only when in policy | done — 28→3 contexts on `DH_compute_key`; keygen 1/1 unchanged; authority differential incl. leading-zero; `evidence/ct-dh-length-read/` |
 | 3 | HPKE key schedule | not traced at all | ctgrind on `OSSL_HPKE_encap`/`decap` with the recipient key tainted |
 
 ## What this document does not establish
 
-Finding 1 is now measured: its cited locus is wrong and the real read is the
-authority's own private-key DER geometry. It does not establish that the read
-is a defect — the disposition records it as a declassification boundary —
-and findings 2–5 remain reading-only. It records that the rest of the
-library's secret outputs are fixed-length by construction, which is why the
-BIGNUM families were the productive places to look in the first place.
+Findings 1 and 5 are now measured. Finding 1's cited locus is wrong and the real
+read is the authority's own private-key DER geometry; its disposition records a
+declassification boundary. Finding 5's shared-secret export length read was real
+and has been removed, with an authority differential including the leading-zero
+case; its residual is the authority's value-dependent `BN_cmp` accept/reject and
+the out-of-policy exponent-width channel. Findings 2–4 remain reading-only. The
+release-profile `Vec::set_len` check and the HPKE path are `NOT_RUN`. The document
+records that the rest of the library's secret outputs are fixed-length by
+construction, which is why the BIGNUM families were the productive places to look
+in the first place.

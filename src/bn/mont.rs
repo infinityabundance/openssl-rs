@@ -1361,6 +1361,12 @@ pub(crate) unsafe fn bn_mod_exp_mont_public_exponent(
 /// (`stored_exponent_limbs <= policy`) is computationally identical to the former
 /// policy ladder.
 ///
+/// **The result storage width is the caller's choice** (`fixed_top`). The DH
+/// agreement asks for the modulus' public limb count so it can export its shared
+/// secret through [`crate::bn::bignum::to_bytes_fixed`] without a value-dependent
+/// length scan; the public-key derivation keeps the authority's normalised
+/// result, so the stored key is not a fixed-top `BIGNUM`.
+///
 /// # Safety
 ///
 /// As [`BN_mod_exp_mont`].
@@ -1373,6 +1379,7 @@ pub(crate) unsafe fn bn_mod_exp_mont_policy(
     in_mont: *mut MontCtx,
     policy_limbs: usize,
     stored_exponent_limbs: usize,
+    fixed_top: bool,
 ) -> c_int {
     // SAFETY: forwarded under this function's contract.
     unsafe {
@@ -1387,7 +1394,7 @@ pub(crate) unsafe fn bn_mod_exp_mont_policy(
                 stored_exponent_limbs,
             },
             None,
-            false,
+            fixed_top,
         )
     }
 }
