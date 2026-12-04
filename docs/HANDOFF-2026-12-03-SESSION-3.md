@@ -327,3 +327,31 @@ Next: `CT-DSA-NONCE-REDUCTION` and `CT-SM2-REDUCTION` (both need an
 affordable constant-pattern reduction; avoid division via Montgomery where
 the modulus is the order), the P-256 typed path, public non-ladder callers,
 and the runtime partition.
+
+### Session 4, continued — division eliminated and T8 addressed
+
+Floor **2776**. Ledger **56 items (DONE 30 / OPEN 19 / CLOSED 1 / NOT_RUN 3
+/ BLOCKED 3)**.
+
+- **`src/bn/barrett.rs`** (new): fixed-width Barrett with a public-modulus
+precomputation and two masked conditional subtractions, plus `reduce_wide`
+(fixed-window Horner, because one pass at `k = bits(q)` is only exact below
+`2^2k`) and `mul_mod_signed`. Wired into DSA's `(g^k mod p) mod q` and the
+signed SM2 product. DSA divide contexts 31 to 0, SM2 12 to 0, timing +0.32%
+and -2.33%, vectors byte-identical. Both reduction items DONE.
+- **T8 fixed width**: DSA `r`, `kinv` and `blind` staged fixed; SM2 `x1`/`r`
+adds fixed. DSA `pad_to` 14 to 0, contexts 61 to 41; SM2 product-A 1 to 0.
+Timing +1.07% DSA, -1.70% SM2; P-384 showed +2.29% as a control with no EC
+file edited, recorded as code-layout drift rather than a cost.
+- **DSA nonce dividend** (`CT-DSA-NONCE-FIXEDSTORE` DONE): a per-call
+`bn_mod_exp_mont_fixed_top` stores `g^k mod p` at public width, selected only
+by `dsa_sign_setup`. 589/41 to 572/40, the single removed class being the
+`SliceIndex::get` window read, with all 17 remaining classes unchanged so
+nothing new appeared. -0.8% timing.
+
+Still open, each with the representation change written down:
+`CT-SM2-PRODUCT-B` (needs a constant-pattern below-`n` subtraction and a
+fixed-store inverse), `CT-EC-FIELD-COORD-WIDTH` (`EC_POINT` at the field's
+public width, affecting every P-384/P-521 operation), the P-256 typed path,
+public non-ladder callers, CI wiring for the gate, and the runtime
+partition.
