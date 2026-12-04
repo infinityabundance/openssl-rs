@@ -18,8 +18,9 @@ use core::sync::atomic::{fence, AtomicI32, Ordering};
 
 use crate::bn::arith::{add_fixed_width, BN_mul, BN_nnmod};
 use crate::bn::bignum::{
-    as_mut, bn_get_top, bn_wexpand, zero_extend_storage_mut, BN_consttime_swap, BN_copy,
-    BN_is_bit_set, BN_is_negative, BN_is_zero, BN_set_flags, BigNum, BN_FLG_CONSTTIME,
+    as_mut, as_ref, bn_get_top, bn_wexpand, BN_consttime_swap, BN_copy, BN_is_bit_set,
+    BN_is_negative, BN_is_zero, BN_set_flags, BigNum, PublicWidthScalar, StageError,
+    BN_FLG_CONSTTIME,
 };
 use crate::bn::ctx::{BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new, BN_CTX_start, BnCtx};
 use crate::bn::intern::bn_compute_wNAF;
@@ -514,30 +515,63 @@ pub(crate) unsafe extern "C" fn ossl_ec_scalar_mul_ladder(
             // authority reserved with `bn_wexpand(.., group_top + 2)`.
             let scalar_width = usize::try_from(group_top).unwrap_or(0) + 2;
 
-            if BN_copy(k, scalar).is_null() {
+            // CT-EC-PUBLIC-WIDTH-SCALAR: construct the ladder input at the public
+            // scalar width in one step, here at admission. The constructor reads
+            // the caller's stored length exactly once (the copy count) and then
+            // stores the value in storage whose length word is `scalar_width`, so
+            // the setup guard below, the blinding and every per-bit read see
+            // public geometry rather than a value-derived length. The value and
+            // sign are unchanged. A scalar wider than the width takes the
+            // authority's variable-time reduction first and is then staged the
+            // same way.
+            //
+            // SAFETY: `scalar` is live per this function's `# Safety` section.
+            let Some(src) = as_ref(scalar) else {
                 raise_site(&err_sites::EC_MULT_217);
                 break 'err;
-            }
-
-            BN_set_flags(k, BN_FLG_CONSTTIME);
-
-            // CT-EC-PUBLIC-WIDTH-SCALAR: stage the copied input scalar at the
-            // public scalar width so the setup guard below and `add_fixed_width`
-            // read a geometry length, not the scalar's normalised limb count.
-            // The value and sign are unchanged; an input too wide for the width
-            // takes the authority's unusual-input reduction below and is
-            // re-staged after it.
-            let staged = zero_extend_storage_mut(as_mut(k), scalar_width).is_some();
-            let scalar_too_wide = !staged && bn_get_top(k) > group_top + 2;
-            if !staged && !scalar_too_wide {
+            };
+            let staged = match PublicWidthScalar::from_bn(src, scalar_width) {
+                Ok(scalar) => scalar,
+                Err(StageError::TooWide) => {
+                    /*-
+                     * this is an unusual input, and we don't guarantee
+                     * constant-timeness
+                     */
+                    if BN_copy(k, scalar).is_null() {
+                        raise_site(&err_sites::EC_MULT_217);
+                        break 'err;
+                    }
+                    if BN_nnmod(k, k, cardinality, ctx) == 0 {
+                        raise_site(&err_sites::EC_MULT_229);
+                        break 'err;
+                    }
+                    // SAFETY: `k` is the live slot this frame owns.
+                    let Some(reduced) = as_ref(k) else {
+                        raise_site(&err_sites::EC_MULT_212);
+                        break 'err;
+                    };
+                    match PublicWidthScalar::from_bn(reduced, scalar_width) {
+                        Ok(scalar) => scalar,
+                        Err(_) => {
+                            raise_site(&err_sites::EC_MULT_212);
+                            break 'err;
+                        }
+                    }
+                }
+                Err(StageError::Refused) => {
+                    raise_site(&err_sites::EC_MULT_212);
+                    break 'err;
+                }
+            };
+            // SAFETY: `k` was checked non-null above and is this frame's slot.
+            let Some(dst) = as_mut(k) else {
                 raise_site(&err_sites::EC_MULT_212);
                 break 'err;
-            }
+            };
+            staged.install(dst);
+            BN_set_flags(k, BN_FLG_CONSTTIME);
 
-            if scalar_too_wide
-                || crate::bn::bignum::BN_num_bits(k) > cardinality_bits
-                || BN_is_negative(k) != 0
-            {
+            if crate::bn::bignum::BN_num_bits(k) > cardinality_bits || BN_is_negative(k) != 0 {
                 /*-
                  * this is an unusual input, and we don't guarantee
                  * constant-timeness
@@ -547,13 +581,28 @@ pub(crate) unsafe extern "C" fn ossl_ec_scalar_mul_ladder(
                     break 'err;
                 }
                 // `BN_nnmod`'s normalising store trimmed the reduced value back
-                // to its own limb count; restore the public width before the
-                // blinding reads it. The reduced value is below `cardinality`,
-                // so it fits.
-                if zero_extend_storage_mut(as_mut(k), scalar_width).is_none() {
+                // to its own limb count; re-stage it at the public width through
+                // the same admission constructor. The reduced value is below
+                // `cardinality`, so it fits.
+                // SAFETY: `k` is the live slot this frame owns.
+                let Some(reduced) = as_ref(k) else {
                     raise_site(&err_sites::EC_MULT_212);
                     break 'err;
-                }
+                };
+                let restaged = match PublicWidthScalar::from_bn(reduced, scalar_width) {
+                    Ok(scalar) => scalar,
+                    Err(_) => {
+                        raise_site(&err_sites::EC_MULT_212);
+                        break 'err;
+                    }
+                };
+                // SAFETY: as above.
+                let Some(dst) = as_mut(k) else {
+                    raise_site(&err_sites::EC_MULT_212);
+                    break 'err;
+                };
+                restaged.install(dst);
+                BN_set_flags(k, BN_FLG_CONSTTIME);
             }
             #[cfg(test)]
             let legacy_blinding = probe::legacy_scalar_blinding();

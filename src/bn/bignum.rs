@@ -477,6 +477,80 @@ impl<'a> FixedWidth<'a> {
     }
 }
 
+/// Why a [`PublicWidthScalar`] could not be constructed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum StageError {
+    /// The source magnitude is wider than the requested public width.
+    TooWide,
+    /// The fixed-width allocation was refused.
+    Refused,
+}
+
+/// A secret scalar whose magnitude is stored at a **public** limb width.
+///
+/// This is the admission boundary for a scalar that later feeds the EC ladder.
+/// [`from_bn`](Self::from_bn) reads the caller's stored length exactly once, to
+/// copy that many limbs, and then gives the destination a length word equal to
+/// the public `width`. Every consumer that reads `d.len()` afterwards therefore
+/// reads public geometry rather than a value-derived length: the ladder's setup
+/// guard, the blinding `add_fixed_width` calls and the per-bit `BN_is_bit_set`
+/// perform no secret-dependent length read. The value and sign are unchanged.
+///
+/// `BigNum`'s own invariant is "no trailing zero limbs"; a fixed-width scalar
+/// deliberately stores zero limbs above the value, which [`FixedWidth`] and the
+/// constant-time readers already accept for a [`store_consttime_fixed`]
+/// magnitude.
+pub(crate) struct PublicWidthScalar {
+    value: BigNum,
+    width: usize,
+}
+
+impl PublicWidthScalar {
+    /// Copy `src` into storage whose magnitude length is exactly `width`.
+    ///
+    /// The single read of `src.d.len()` below is the admission read: the number
+    /// of limbs to copy is a property of the secret value, so it is read once,
+    /// here. The destination's length comes from the public constant `width`,
+    /// so the taint does not propagate into the stored-length word.
+    pub(crate) fn from_bn(src: &BigNum, width: usize) -> Result<Self, StageError> {
+        let source_len = src.d.len();
+        if source_len > width {
+            return Err(StageError::TooWide);
+        }
+        let mut value = crate::bn::alloc::try_zeroed(width, 0u64).ok_or(StageError::Refused)?;
+        if source_len != 0 {
+            // SAFETY: `value` holds `width >= source_len` initialised limbs and
+            // `src.d` holds `source_len` initialised limbs. `value` is a fresh
+            // allocation, so the ranges cannot overlap even when a caller stages
+            // a scalar from the object it is about to replace.
+            unsafe {
+                core::ptr::copy_nonoverlapping(src.d.as_ptr(), value.as_mut_ptr(), source_len)
+            };
+        }
+        Ok(PublicWidthScalar {
+            value: BigNum {
+                d: value,
+                neg: src.neg,
+                flags: 0,
+            },
+            width,
+        })
+    }
+
+    /// Install the staged magnitude into `dst`, preserving `dst`'s own flags.
+    ///
+    /// The destination's length word is the public width from [`try_zeroed`],
+    /// not a value-derived count. `dst` keeps flags such as `BN_FLG_MALLOCED`
+    /// that its owner set; the caller sets `BN_FLG_CONSTTIME` as it did before.
+    ///
+    /// [`try_zeroed`]: crate::bn::alloc::try_zeroed
+    pub(crate) fn install(self, dst: &mut BigNum) {
+        debug_assert_eq!(self.value.d.len(), self.width);
+        dst.d = self.value.d;
+        dst.neg = self.value.neg;
+    }
+}
+
 /// Copy `width` limbs of a secret magnitude into `out` without a branch on the
 /// magnitude's (possibly secret-derived) length.
 ///
@@ -3389,6 +3463,49 @@ mod tests {
         };
         assert!(zero_extend_storage_mut(Some(&mut wider), WIDTH).is_none());
         assert!(zero_extend_storage_mut(None, WIDTH).is_none());
+    }
+
+    /// A public-width scalar is stored at exactly the public width from
+    /// construction: the low limbs keep the caller's value, every higher limb is
+    /// zero, and the recorded length is the width, not the source's length. This
+    /// is the property that keeps the ladder's later length reads public.
+    #[test]
+    fn public_width_scalar_stores_at_the_public_length() {
+        let src = BigNum {
+            d: vec![0x1122_3344_5566_7788, 0x99aa_bbcc_ddee_ff00],
+            neg: 1,
+            flags: 0,
+        };
+        let staged = PublicWidthScalar::from_bn(&src, 5)
+            .unwrap_or_else(|_| unreachable!("two limbs fit in five"));
+        let mut dst = BigNum {
+            d: vec![9, 9, 9],
+            neg: 0,
+            flags: crate::bn::bignum::BN_FLG_MALLOCED,
+        };
+        staged.install(&mut dst);
+        assert_eq!(dst.d.len(), 5, "the length is the public width");
+        assert_eq!(dst.d[..2], src.d[..], "the value is preserved");
+        assert!(dst.d[2..].iter().all(|&limb| limb == 0));
+        assert_eq!(dst.neg, 1, "the sign is preserved");
+        assert_eq!(
+            dst.flags,
+            crate::bn::bignum::BN_FLG_MALLOCED,
+            "install keeps the destination's own flags"
+        );
+
+        let wider = BigNum {
+            d: vec![1, 2, 3, 4, 5, 6],
+            neg: 0,
+            flags: 0,
+        };
+        assert!(
+            matches!(
+                PublicWidthScalar::from_bn(&wider, 5),
+                Err(StageError::TooWide)
+            ),
+            "a magnitude wider than the width is refused"
+        );
     }
 
     /// The copy masks by the stored length, so residue beyond the normalised
