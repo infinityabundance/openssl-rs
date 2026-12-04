@@ -251,3 +251,36 @@ What would change the judgement: making export reachable per attacker request,
 or showing that the leading-bit information is decisive for a key-recovery
 attack on an admitted parameter set. Neither is established, and neither has
 been ruled out by measurement.
+
+## Instrument limitation: this class is under-counted by construction
+
+ctgrind taints a BigNum's magnitude limbs. It does **not** taint the stored
+length word. `normalise` derives that length by looping while the top limb is
+zero, so:
+
+* the *branch* that computes the length is reported once, and
+* the resulting length is **defined**, because it was produced by control
+  flow rather than by arithmetic on tainted values, so
+* every downstream read of it — `pad_to`, `memmove` sizes, `BN_num_bits`,
+  slice bounds — is invisible.
+
+Consequences that must be stated wherever these counts are quoted:
+
+1. Context counts in the length-read class are **lower bounds**, not totals.
+2. A fix to this class can be real and still move the count by zero. The
+   scalar-staging change (`b73caaff2`) is exactly that case: it removes
+   source-level length reads and ctgrind reports 11 / 29 / 12 before and
+   after.
+3. "No new contexts appeared" is weaker here than elsewhere, because a new
+   length read may be invisible.
+
+**The fix is in the harness, not in the library**: when an input's length can
+be secret-derived, mark the BigNum's stored-length word secret with the same
+`mark_secret` used on the limbs. Then the previously invisible consumers
+fire. The control that decides whether the change works is the **pre-fix**
+build: it must report the reads the fix removed. If it does not, the taint is
+not reaching them and the count means nothing.
+
+Until that harness change lands, no item in this class may be closed on a
+measured basis; it may be closed only on a source argument, and the record
+must say which.
