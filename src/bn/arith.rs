@@ -204,6 +204,59 @@ pub unsafe extern "C" fn BN_uadd(r: *mut BigNum, a: *const BigNum, b: *const Big
     })
 }
 
+/// `r = a + b` at a public fixed `width`, with no normalising trim.
+///
+/// [`BN_add`] stores through [`store`], whose `normalise` makes `r.d.len()` a
+/// function of the (secret) sum. The EC ladder forms its blinded scalar with
+/// two `BN_add`s and selects one with `BN_consttime_swap`; both trim, and the
+/// ladder's per-bit `BN_is_bit_set` then reads the resulting length. This entry
+/// keeps the destination at the caller's public `width` through
+/// [`store_consttime_fixed`], so the value is identical and the recorded length
+/// is constant.
+///
+/// # Precondition (arithmetic, not memory safety)
+///
+/// `a` and `b` are non-negative, their stored lengths are public geometry no
+/// greater than `width`, and `a + b < 2^(64*width)`. The loop below runs over
+/// `width` and never tests the sum's magnitude, so the carry out of the top limb
+/// is dropped only where the caller established it cannot occur.
+///
+/// # Safety
+///
+/// `r` must be null or a live, uniquely-owned `BIGNUM`; `a` and `b` must each be
+/// null or live.
+pub(crate) unsafe fn add_fixed_width(
+    r: *mut BigNum,
+    a: *const BigNum,
+    b: *const BigNum,
+    width: usize,
+) -> bool {
+    // SAFETY: `a` and `b` are null-or-live per this function's `# Safety`
+    // section; the shared borrows end before `r` is borrowed for the store.
+    let x = unsafe { as_ref(a) };
+    let (ad, _) = parts_borrowed(x);
+    // SAFETY: as above for `b`.
+    let y = unsafe { as_ref(b) };
+    let (bd, _) = parts_borrowed(y);
+    if width == 0 || ad.len() > width || bd.len() > width {
+        return false;
+    }
+    let Some(mut out) = crate::bn::alloc::try_zeroed(width, 0u64) else {
+        return false;
+    };
+    let mut carry: u64 = 0;
+    for (i, slot) in out.iter_mut().enumerate() {
+        let s = (ad.get(i).copied().unwrap_or(0) as u128)
+            + (bd.get(i).copied().unwrap_or(0) as u128)
+            + (carry as u128);
+        *slot = s as Limb;
+        carry = (s >> 64) as u64;
+    }
+    // SAFETY: `r` is null-or-live per this function's `# Safety` section, and
+    // every shared borrow above has ended.
+    store_consttime_fixed(unsafe { as_mut(r) }, out, false, width)
+}
+
 /// `int BN_usub(BIGNUM *r, const BIGNUM *a, const BIGNUM *b)` — magnitudes
 /// subtracted.
 ///
