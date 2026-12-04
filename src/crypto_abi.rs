@@ -157,6 +157,68 @@ extern "C" {
     pub(crate) fn OPENSSL_cleanse(ptr: *mut c_void, len: usize);
 }
 
+// Compile-time agreement between each declaration above and its `#[no_mangle]`
+// definition in `crate::runtime::mem`.
+//
+// Each `const _` coerces *both* the extern declaration and the definition to one
+// explicit `unsafe extern "C" fn(...)` type. A drift in arity, argument type,
+// return type or calling convention makes either side fail to type-check, so the
+// mismatch is a compile error rather than undefined behaviour at a call site.
+// This is the strongest check available without a linker trick: it is bound to
+// the exact source identity being built.
+//
+// What this does **not** cover: a symbol whose definition is not in this crate
+// (it would have to be resolved by the linker from another artifact) has no
+// definition-side coercion to compare against. Every symbol declared here is
+// defined by `runtime::mem`, so today the set is complete; a future declaration
+// without an in-crate definition must add its own bridge.
+const _: unsafe extern "C" fn(usize, *const c_char, c_int) -> *mut c_void = CRYPTO_malloc;
+const _: unsafe extern "C" fn(usize, *const c_char, c_int) -> *mut c_void =
+    crate::runtime::mem::CRYPTO_malloc;
+const _: unsafe extern "C" fn(usize, *const c_char, c_int) -> *mut c_void = CRYPTO_zalloc;
+const _: unsafe extern "C" fn(usize, *const c_char, c_int) -> *mut c_void =
+    crate::runtime::mem::CRYPTO_zalloc;
+const _: unsafe extern "C" fn(usize, usize, *const c_char, c_int) -> *mut c_void = CRYPTO_calloc;
+const _: unsafe extern "C" fn(usize, usize, *const c_char, c_int) -> *mut c_void =
+    crate::runtime::mem::CRYPTO_calloc;
+const _: unsafe extern "C" fn(usize, usize, *const c_char, c_int) -> *mut c_void =
+    CRYPTO_malloc_array;
+const _: unsafe extern "C" fn(usize, usize, *const c_char, c_int) -> *mut c_void =
+    crate::runtime::mem::CRYPTO_malloc_array;
+const _: unsafe extern "C" fn(*mut c_void, usize, *const c_char, c_int) -> *mut c_void =
+    CRYPTO_realloc;
+const _: unsafe extern "C" fn(*mut c_void, usize, *const c_char, c_int) -> *mut c_void =
+    crate::runtime::mem::CRYPTO_realloc;
+const _: unsafe extern "C" fn(*mut c_void, usize, usize, *const c_char, c_int) -> *mut c_void =
+    CRYPTO_clear_realloc;
+const _: unsafe extern "C" fn(*mut c_void, usize, usize, *const c_char, c_int) -> *mut c_void =
+    crate::runtime::mem::CRYPTO_clear_realloc;
+const _: unsafe extern "C" fn(*mut c_void, usize, usize, *const c_char, c_int) -> *mut c_void =
+    CRYPTO_realloc_array;
+const _: unsafe extern "C" fn(*mut c_void, usize, usize, *const c_char, c_int) -> *mut c_void =
+    crate::runtime::mem::CRYPTO_realloc_array;
+const _: unsafe extern "C" fn(*mut c_void, *const c_char, c_int) = CRYPTO_free;
+const _: unsafe extern "C" fn(*mut c_void, *const c_char, c_int) = crate::runtime::mem::CRYPTO_free;
+const _: unsafe extern "C" fn(*mut c_void, usize, *const c_char, c_int) = CRYPTO_clear_free;
+const _: unsafe extern "C" fn(*mut c_void, usize, *const c_char, c_int) =
+    crate::runtime::mem::CRYPTO_clear_free;
+const _: unsafe extern "C" fn(*const c_void, usize, *const c_char, c_int) -> *mut c_void =
+    CRYPTO_memdup;
+const _: unsafe extern "C" fn(*const c_void, usize, *const c_char, c_int) -> *mut c_void =
+    crate::runtime::mem::CRYPTO_memdup;
+const _: unsafe extern "C" fn(*const c_char, *const c_char, c_int) -> *mut c_char = CRYPTO_strdup;
+const _: unsafe extern "C" fn(*const c_char, *const c_char, c_int) -> *mut c_char =
+    crate::runtime::mem::CRYPTO_strdup;
+const _: unsafe extern "C" fn(*const c_char, usize, *const c_char, c_int) -> *mut c_char =
+    CRYPTO_strndup;
+const _: unsafe extern "C" fn(*const c_char, usize, *const c_char, c_int) -> *mut c_char =
+    crate::runtime::mem::CRYPTO_strndup;
+const _: unsafe extern "C" fn(*const c_void, *const c_void, usize) -> c_int = CRYPTO_memcmp;
+const _: unsafe extern "C" fn(*const c_void, *const c_void, usize) -> c_int =
+    crate::runtime::mem::CRYPTO_memcmp;
+const _: unsafe extern "C" fn(*mut c_void, usize) = OPENSSL_cleanse;
+const _: unsafe extern "C" fn(*mut c_void, usize) = crate::runtime::mem::OPENSSL_cleanse;
+
 /// Typed facade over the exported [`OPENSSL_cleanse`] for `u8`-typed callers.
 ///
 /// This replaces the private `crate::crypto_abi::cleanse` at its call sites. The two
