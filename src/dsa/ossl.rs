@@ -98,9 +98,9 @@ use crate::bn::bignum::{
 };
 use crate::bn::ctx::{BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new_ex, BN_CTX_start, BnCtx};
 use crate::bn::mont::{
-    bn_mod_exp_mont_public_exponent, mod_mul_montgomery_fixed_width, to_montgomery_fixed_width,
-    BN_MONT_CTX_free, BN_MONT_CTX_new, BN_MONT_CTX_set, BN_MONT_CTX_set_locked, BN_mod_exp2_mont,
-    BN_mod_exp_mont, MontCtx,
+    bn_mod_exp_mont_fixed_top, bn_mod_exp_mont_public_exponent, mod_mul_montgomery_fixed_width,
+    to_montgomery_fixed_width, BN_MONT_CTX_free, BN_MONT_CTX_new, BN_MONT_CTX_set,
+    BN_MONT_CTX_set_locked, BN_mod_exp2_mont, MontCtx,
 };
 use crate::bn::rand::{
     ossl_bn_gen_dsa_nonce_fixed_top, ossl_bn_priv_rand_range_fixed_top, BN_priv_rand_ex,
@@ -964,8 +964,10 @@ unsafe fn dsa_sign_setup(
                 ctx,
                 (*dsa).method_mont_p,
             ),
-            // SAFETY: every argument is live.
-            None => BN_mod_exp_mont(
+            // SAFETY: every argument is live. The dividend is read again at the
+            // modulus' public width by `reduce_wide_fixed`, so the result is
+            // stored fixed rather than trimmed (T8).
+            None => bn_mod_exp_mont_fixed_top(
                 r,
                 (*dsa).params.g,
                 k,
