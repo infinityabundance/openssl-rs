@@ -9,6 +9,13 @@ below that says `CONFIRMED-EXISTS` without a measurement is exactly that, a read
   and fixed (§§6–8). Item 3's `BN_mod_mul` reduction residual remains open as
   `CT-DSA-REDUCTION`; the other rows retain their source-read status.
 
+**Update 2026-12-04:** item 3's `BN_mod_mul` reduction residual
+  (`CT-DSA-REDUCTION`) is now fixed and ctgrind-confirmed (§9): all five mod-`q`
+  products use a prepared order Montgomery domain, and the only remaining
+  division on the DSA signing path is the authority-identical `BN_div` in
+  `dsa_sign_setup` (`CT-DSA-NONCE-REDUCTION`). The other rows retain their
+  source-read status.
+
 The RSA CRT work found that a value-preserving replacement of OpenSSL's
 fixed-top arithmetic with the ordinary normalised `BIGNUM` operation preserves
 the value but discards the timing property (`forensics/ct-rsa-crt/RECEIPT.md`
@@ -35,7 +42,7 @@ the value but discards the timing property (`forensics/ct-rsa-crt/RECEIPT.md`
 |---|---|---|---|---|---|---|
 | 1 | EC ladder step: six `BN_mod_add_quick` per bit | `src/ec/smpl.rs:2424,2425,2435,2441,2451,2457`; impl `src/bn/arith.rs:899-920` | temporary coordinates derived from the nonce/private scalar in `k·G` (ECDSA, ECDH, keygen) on every non-P256 curve | yes: `mod_add_reduced_ct_limbs` (`src/bn/arith.rs:636`) | magnitude compare + length scan: `limbs::cmp` scans zeros from the top and branches at `arith.rs:913`; `BN_uadd`/`BN_usub` lengths are value-dependent; the authority masks the compare | **FIXED 2026-12-03** — ctgrind-confirmed and repaired, §6 |
 | 2 | ECDSA `s`: `r·d`, `+m`, `·k⁻¹` | `src/ec/ecdsa_ossl.rs:1240,1281,1299-1300` (the add at `:1290` is the fixed helper) | `d` private and `k⁻¹` nonce inverse; `s` after the first product is secret (`r` itself is the public signature component) | yes: `to_montgomery_fixed_width`, `mod_mul_montgomery_fixed_width` (`src/bn/mont.rs:955,974`) | normalise-into-length: `BN_to_montgomery`/`BN_mod_mul_montgomery` call `store` (`src/bn/bignum.rs:678`) → `limbs::normalise`; the next `pad_to`/copy and the add read the secret-derived length (`mont.rs:1031,1142`) | **FIXED 2026-12-03** — ctgrind-confirmed and repaired, §7 |
-| 3 | DSA `s`: `blind·d·r + blind·m`, then `·k⁻¹`, `·blind⁻¹` | `src/dsa/ossl.rs:342-349,373,359-367` | `d`, `k⁻¹`, `blind`, and their products | add: `mod_add_reduced_ct` (operands reduced); inverse already dispatches CONSTTIME (`arith.rs:1048-1054`) | add compare/length fixed; `BN_mod_mul` still reduces through `BN_nnmod` → `rem_fallible` (T28) | **FIXED 2026-12-03 (add)** — ctgrind-confirmed, §8; reduction residual `CT-DSA-REDUCTION` OPEN |
+| 3 | DSA `s`: `blind·d·r + blind·m`, then `·k⁻¹`, `·blind⁻¹` | `src/dsa/ossl.rs:342-349,373,359-367` | `d`, `k⁻¹`, `blind`, and their products | add: `mod_add_reduced_ct_fixed` (operands reduced); products: `to_montgomery_fixed_width`/`mod_mul_montgomery_fixed_width` in a per-sign order domain; inverse already dispatches CONSTTIME (`arith.rs:1048-1054`) | add compare/length fixed; products no longer reach `BN_nnmod` → `rem_fallible` | **FIXED 2026-12-04** — add (§8) and reduction (§9) both ctgrind-confirmed; remaining `BN_div` in `dsa_sign_setup` is `CT-DSA-NONCE-REDUCTION` |
 | 4 | SM2 `s`: `e+x1`, `d_a·r`, `s·tmp` | `src/sm2/sign.rs:356,378,380` | `d_a`, `s=(1+d_a)⁻¹`, nonce-derived `x1` | no fixed add wired; `mod_add_reduced_ct_limbs` exists | variable-time division: `BN_mod_add`/`BN_mod_mul` → `BN_nnmod` → `limbs::rem_fallible` (`arith.rs:582`), where the authority's `BN_mod` → `BN_div` is `bn_div_fixed_top` (`bn_div.c:231`) | **CONFIRMED-EXISTS** (T28 class) |
 | 5 | EC ladder `BN_mod_lshift_quick` / `BN_mod_sub_quick` / `BN_mod_lshift1_quick` | `src/ec/smpl.rs:2428-2457` | ladder coordinates | no | value-dependent batch (`BN_num_bits`, `arith.rs:853`) and compare | NOT-A-SUBSTITUTION (authority-identical) |
 | 6 | ECDH shared-secret length `BN_num_bits(x)` | `src/ec/ecdh_ossl.rs:249` | shared x-coordinate | no | significant-length scan | NOT-A-SUBSTITUTION (authority-identical) |
@@ -90,8 +97,8 @@ the existing fixed-width helpers with a byte-identical signature.
 
 ### 3. DSA signing — `BN_mod_add_quick` and the `BN_mod_mul` reductions (`src/dsa/ossl.rs`)
 
-The add at `:373` was the same substitution as #1, on `tmp`/`blindm`. The four
-`BN_mod_mul` calls at `:342-349,359,367` reduce the secret product through
+The add at `:373` was the same substitution as #1, on `tmp`/`blindm`. The five
+`BN_mod_mul` calls at `:342-349,359,367` reduced the secret product through
 `BN_nnmod` → `limbs::rem_fallible`, while the authority's `BN_mod` reaches
 `BN_div` → `bn_div_fixed_top`; this is the already-recorded T28 obligation, not a
 new discovery, but DSA is a live secret caller of it.
@@ -105,6 +112,12 @@ reduction residual is retained and tracked separately (`CT-DSA-REDUCTION`): no
 constant-pattern field reduction exists, and wiring the bit-at-a-time
 `div_rem_ct_fallible` into `BN_nnmod` was measured at 2.7× signing cost. Receipt:
 `forensics/ct-dsa-fixedtop/RECEIPT.md`.
+
+**Confirmed and fixed (2026-12-04) — the reduction half.** All five mod-`q`
+products now run through a per-sign Montgomery order domain
+(`to_montgomery_fixed_width`/`mod_mul_montgomery_fixed_width`), with only the
+published `s` normalised; `BN_nnmod` is gone from the signing path and the
+remaining division is `dsa_sign_setup`'s `(g^k mod p) mod q` (`BN_div`). See §9.
 
 ## 4. Checked and not a substitution
 
@@ -153,9 +166,10 @@ each, 0 mismatches; library suite 2765 passed / 0 failed. Timing (paired,
 5 reps): P-384 +0.67 %, P-521 +2.86 % at the same authority anchor.
 `ct_release_gate.py` PASS (identity `2632b601e4e5ece3`).
 
-Not closed here: item 4 (SM2), the DSA `BN_mod_mul` reduction residual
-(`CT-DSA-REDUCTION`, item 3's retained half), the public `BN_mod_add_quick`
-callers outside the ladder, and all dudect/BINSEC and physical-channel evidence.
+Not closed here: item 4 (SM2), the public `BN_mod_add_quick` callers outside
+the ladder, and all dudect/BINSEC and physical-channel evidence. The DSA
+`BN_mod_mul` reduction residual (`CT-DSA-REDUCTION`, item 3's retained half) was
+subsequently closed in §9.
 
 ## 7. Resolution — CT-ECDSA-FIXEDTOP (2026-12-03)
 
@@ -201,10 +215,49 @@ report under `evidence/ct-dsa-fixedtop/`.
 | ERROR SUMMARY | 1901 errors / 137 contexts | 1894 errors / 133 contexts |
 
 The add at `src/dsa/ossl.rs:373` now calls `mod_add_reduced_ct`. The four
-`BN_mod_mul` reductions remain on `BN_nnmod` → `rem_fallible`; that residual is
-`CT-DSA-REDUCTION` (OPEN). Correctness: the add is value-identical for reduced
+`BN_mod_mul` reductions remained on `BN_nnmod` → `rem_fallible` at this commit;
+that residual was `CT-DSA-REDUCTION` (since fixed in §9). Correctness: the add is value-identical for reduced
 operands (existing differential plus the end-to-end sign/verify with the same
 deterministic nonce and blind); DSA exposes no fixed nonce, so no literal
 authority byte comparison exists. Timing (paired, 5 reps): +0.09 % (322.98 →
 323.29 µs/sign). Library suite 2768 passed / 0 failed; `ct_release_gate.py` PASS
 (libcrypto `61ecd6a7…`, canary `9905dc99…`).
+
+## 9. Resolution — CT-DSA-REDUCTION (2026-12-04)
+
+Source `3de1701aa`; receipt `forensics/ct-dsa-reduction/RECEIPT.md`; raw logs,
+gate report and the RT-DSA transcripts under `evidence/ct-dsa-reduction/`.
+
+The five mod-`q` products now run as fixed-width Montgomery multiplications in an
+`OrderMont` prepared once per signing operation from the public order `q`. One
+operand is taken into the domain (which also reduces a digest or private key
+that may exceed `q`), the other must already be below `q`; intermediates are
+stored fixed-width and only the published `s` is normalised. The original
+`BN_mod_mul` sequence remains the fallback for an even/zero/tiny/negative order,
+a negative private key or a refused allocation, and preparation is
+error-queue-neutral.
+
+ctgrind on DSA sign with `d` and the nonce/blind draws tainted:
+
+| class | pre-fix | post-fix |
+|---|---|---|
+| `BN_nnmod` stack frames | 66 | 0 |
+| `limbs::divide_fallible` top-frame contexts | 42 | 31 |
+| `limbs::mul_fallible` top-frame contexts | 9 | 0 |
+| `rem_fallible`/`divide_fallible` error lines | 95 / 95 | 84 / 84 |
+| ERROR SUMMARY | 1894 errors / 133 contexts | 1169 errors / 122 contexts |
+
+The 31 remaining divide contexts are reached only from `BN_div` in
+`dsa_sign_setup` — `r = (g^k mod p) mod q` — and are tracked as
+`CT-DSA-NONCE-REDUCTION`; the authority also divides this value, so it is an
+authority-identical residual rather than a crate substitution. About 15 new
+length-class (T8) contexts in `pad_to`/`memmove`/`fixed_mont_mul` read the limb
+count of a normalised secret operand; they are recorded and offset by the 20
+removed divide/multiply contexts (net −11 contexts, −725 errors).
+
+Correctness: the pinned-draw signature bytes are identical pre/post
+(`r=d7543271…ab49`, `s=8d4bfd9c…2a1f`); `mont_scale_order` matches `BN_mod_mul`
+for `convert ∈ {1, q−1, q, 2q−1}` under both stores; `RT-DSA` reports 342/342
+identical observations. Timing (paired, 5 reps): +0.88 % (324.127 → 326.990
+µs/sign). Library suite 2772 passed / 0 failed; `ct_release_gate.py` PASS
+(libcrypto `b7960760…`, canary `1d919706…`).

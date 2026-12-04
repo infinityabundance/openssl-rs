@@ -1,0 +1,42 @@
+     42 openssl_rs::bn::limbs::divide_fallible
+     10 openssl_rs::bn::limbs::normalise
+      9 openssl_rs::bn::limbs::mul_fallible
+      5 openssl_rs::bn::limbs::cmp
+      4 <alloc::vec::Vec<u64>>::extend_with
+      3 openssl_rs::runtime::alloc::try_zeroed::<u64>
+      3 <usize>::checked_mul
+      3 <usize>::checked_add
+      2 openssl_rs::bn::limbs::bit_len
+      2 openssl_rs::bn::limbs::add_fallible
+      2 core::hint::assert_unchecked::precondition_check
+      2 <core::ops::range::RangeInclusive<usize> as core::iter::range::RangeInclusiveIteratorImpl>::spec_next_back
+      2 <alloc::vec::Vec<u64>>::resize
+      2 <alloc::raw_vec::RawVecInner>::try_reserve_exact
+      2 <alloc::raw_vec::RawVecInner>::finish_grow
+      2 <alloc::raw_vec::RawVecInner>::deallocate
+      1 openssl_rs::runtime::secret::cleanse_allocation::<u64>
+      1 openssl_rs::dsa::ossl::dsa_sign_setup
+      1 openssl_rs::bn::limbs::mod_inverse_consttime
+      1 openssl_rs::bn::bignum::padded_bytes
+      1 openssl_rs::bn::arith::BN_ucmp::{closure#0}
+      1 openssl_rs::bn::arith::BN_div::{closure#0}
+      1 malloc
+      1 __umodti3
+      1 __udivti3
+      1 __rustc::__rdl_alloc
+      1 <usize>::unchecked_sub::precondition_check
+      1 <usize>::div_ceil
+      1 <usize>::checked_sub
+      1 <usize as core::slice::index::SliceIndex<[u64]>>::index_mut
+      1 <usize as core::slice::index::SliceIndex<[u64]>>::index
+      1 <i32 as core::convert::TryFrom<usize>>::try_from
+      1 <core::slice::iter::Iter<u64> as core::iter::traits::iterator::Iterator>::rposition::<openssl_rs::bn::limbs::bit_len::{closure#0}>
+      1 <core::slice::iter::Iter<u64> as core::iter::traits::iterator::Iterator>::next
+      1 <core::slice::iter::Iter<u64> as core::iter::traits::iterator::Iterator>::all::<openssl_rs::bn::limbs::is_zero::{closure#0}>
+      1 <core::option::Option<alloc::vec::Vec<u64>>>::as_mut
+      1 <core::option::Option<alloc::vec::Vec<u64>> as core::ops::try_trait::Try>::branch
+      1 <core::ops::range::Range<usize> as core::iter::range::RangeIteratorImpl>::spec_next
+      1 <alloc::vec::Vec<u64>>::reserve
+      1 <alloc::vec::Vec<_, _>>::set_len::precondition_check
+      1 <alloc::raw_vec::RawVecInner>::grow_exact
+      1 <[u64]>::last
