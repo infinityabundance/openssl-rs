@@ -49,6 +49,8 @@ typedef struct {
     BIGNUM *(*BN_bin2bn)(const unsigned char *, int, BIGNUM *);
     BIGNUM *(*BN_copy)(BIGNUM *, const BIGNUM *);
     int (*BN_sub_word)(BIGNUM *, BN_ULONG);
+    BIGNUM *(*BN_mod_inverse)(BIGNUM *, const BIGNUM *, const BIGNUM *, BN_CTX *);
+    int (*BN_nnmod)(BIGNUM *, const BIGNUM *, const BIGNUM *, BN_CTX *);
     BN_CTX *(*BN_CTX_new)(void);
     void (*BN_CTX_free)(BN_CTX *);
 
@@ -64,10 +66,14 @@ typedef struct {
     void (*EC_POINT_free)(EC_POINT *);
     int (*EC_POINT_mul)(const EC_GROUP *, EC_POINT *, const BIGNUM *,
                         const EC_POINT *, const BIGNUM *, BN_CTX *);
+    int (*EC_POINT_get_affine_coordinates)(const EC_GROUP *, const EC_POINT *,
+                                          BIGNUM *, BIGNUM *, BN_CTX *);
     size_t (*EC_POINT_point2oct)(const EC_GROUP *, const EC_POINT *,
                                  point_conversion_form_t, unsigned char *,
                                  size_t, BN_CTX *);
     ECDSA_SIG *(*ECDSA_do_sign)(const unsigned char *, int, EC_KEY *);
+    ECDSA_SIG *(*ECDSA_do_sign_ex)(const unsigned char *, int, const BIGNUM *,
+                                   const BIGNUM *, EC_KEY *);
     int (*ECDSA_do_verify)(const unsigned char *, int, const ECDSA_SIG *,
                            EC_KEY *);
     void (*ECDSA_SIG_free)(ECDSA_SIG *);
@@ -152,6 +158,8 @@ static int load_api(const char *path)
     LOAD(BN_bin2bn, "BN_bin2bn");
     LOAD(BN_copy, "BN_copy");
     LOAD(BN_sub_word, "BN_sub_word");
+    LOAD(BN_mod_inverse, "BN_mod_inverse");
+    LOAD(BN_nnmod, "BN_nnmod");
     LOAD(BN_CTX_new, "BN_CTX_new");
     LOAD(BN_CTX_free, "BN_CTX_free");
 
@@ -165,8 +173,10 @@ static int load_api(const char *path)
     LOAD(EC_POINT_new, "EC_POINT_new");
     LOAD(EC_POINT_free, "EC_POINT_free");
     LOAD(EC_POINT_mul, "EC_POINT_mul");
+    LOAD(EC_POINT_get_affine_coordinates, "EC_POINT_get_affine_coordinates");
     LOAD(EC_POINT_point2oct, "EC_POINT_point2oct");
     LOAD(ECDSA_do_sign, "ECDSA_do_sign");
+    LOAD(ECDSA_do_sign_ex, "ECDSA_do_sign_ex");
     LOAD(ECDSA_do_verify, "ECDSA_do_verify");
     LOAD(ECDSA_SIG_free, "ECDSA_SIG_free");
     LOAD(d2i_ECDSA_SIG, "d2i_ECDSA_SIG");
@@ -659,6 +669,166 @@ out:
     return ok;
 }
 
+/*
+ * Caller-supplied nonce arm. Both libraries are handed the *same* deterministic
+ * (kinv, r): a fixed scalar k < n gives r = x(kG) mod n and kinv = k^-1 mod n.
+ * ECDSA_do_sign_ex then computes s = k^-1 (m + r d) through the generic
+ * fixed-top chain, so the DER signature must be byte-identical between the two
+ * libraries. This is the arm that a custom method or a caller-supplied nonce
+ * reaches on P-384/P-521 (the typed P-256 path is bypassed).
+ */
+static int ecdsa_one_case_ex(const BIGNUM *priv, const unsigned char *dgst,
+                             size_t dlen, int k)
+{
+    const EC_GROUP *grp = api.EC_KEY_get0_group(eck);
+    const BIGNUM *order = api.EC_GROUP_get0_order(grp);
+    EC_POINT *pub = NULL, *kg = NULL;
+    BN_CTX *ctx = NULL;
+    BIGNUM *kx = NULL, *r = NULL, *kinv = NULL;
+    ECDSA_SIG *s = NULL;
+    unsigned char pubbuf[133], sb[66], *der = NULL, *q;
+    char pubhex[300], dgsthex[300], sighex[600];
+    size_t plen, n = ec_scalar_len();
+    int len, ok = 0;
+
+    if (grp == NULL || order == NULL)
+        goto out;
+    memset(sb, 0, sizeof(sb));
+    fill_seeded(UINT64_C(0x4558304b) + (uint64_t)k, sb, n);
+    sb[0] = 0;
+    if (n > 32)
+        sb[1] &= 0x3f;
+    sb[n - 1] |= 1;
+
+    pub = api.EC_POINT_new(grp);
+    kg = api.EC_POINT_new(grp);
+    ctx = api.BN_CTX_new();
+    kx = api.BN_bin2bn(sb, (int)n, NULL);
+    r = api.BN_new();
+    kinv = api.BN_new();
+    if (pub == NULL || kg == NULL || ctx == NULL || kx == NULL || r == NULL
+        || kinv == NULL)
+        goto out;
+    if (!api.EC_POINT_mul(grp, kg, kx, NULL, NULL, ctx))
+        goto out;
+    if (!api.EC_POINT_get_affine_coordinates(grp, kg, r, NULL, ctx))
+        goto out;
+    if (!api.BN_nnmod(r, r, order, ctx))
+        goto out;
+    if (api.BN_mod_inverse(kinv, kx, order, ctx) == NULL)
+        goto out;
+
+    if (!api.EC_KEY_set_private_key(eck, priv))
+        goto out;
+    if (!api.EC_POINT_mul(grp, pub, priv, NULL, NULL, ctx))
+        goto out;
+    if (!api.EC_KEY_set_public_key(eck, pub))
+        goto out;
+    plen = api.EC_POINT_point2oct(grp, pub, POINT_CONVERSION_UNCOMPRESSED,
+                                  pubbuf, sizeof(pubbuf), ctx);
+    if (plen == 0)
+        goto out;
+
+    s = api.ECDSA_do_sign_ex(dgst, (int)dlen, kinv, r, eck);
+    if (s == NULL || api.ECDSA_do_verify(dgst, (int)dlen, s, eck) != 1)
+        goto out;
+    len = api.i2d_ECDSA_SIG(s, NULL);
+    if (len <= 0)
+        goto out;
+    der = malloc((size_t)len);
+    if (der == NULL)
+        goto out;
+    q = der;
+    if (api.i2d_ECDSA_SIG(s, &q) != len)
+        goto out;
+
+    hex_enc(pubbuf, plen, pubhex);
+    hex_enc(dgst, dlen, dgsthex);
+    hex_enc(der, (size_t)len, sighex);
+    printf("CASE %s k=%d pub=%s dgst=%s sig=%s verify=1\n", g_curve, k,
+           pubhex, dgsthex, sighex);
+    ok = 1;
+out:
+    if (s)
+        api.ECDSA_SIG_free(s);
+    free(der);
+    if (pub)
+        api.EC_POINT_free(pub);
+    if (kg)
+        api.EC_POINT_free(kg);
+    if (ctx)
+        api.BN_CTX_free(ctx);
+    if (kx)
+        api.BN_free(kx);
+    if (r)
+        api.BN_free(r);
+    if (kinv)
+        api.BN_free(kinv);
+    return ok;
+}
+
+static int run_ecdsa_diff_ex(void)
+{
+    const EC_GROUP *grp;
+    const BIGNUM *order;
+    unsigned char dg[6][66];
+    static const size_t dgl[6] = {32, 32, 32, 32, 64, 66};
+    unsigned char sb[66];
+    size_t n = ec_scalar_len();
+    int i, j, k = 0, ok = 1;
+
+    eck = api.EC_KEY_new_by_curve_name(ec_curve_nid());
+    if (eck == NULL)
+        return 0;
+    grp = api.EC_KEY_get0_group(eck);
+    order = api.EC_GROUP_get0_order(grp);
+    if (order == NULL)
+        return 0;
+
+    memset(dg[0], 0, 32);
+    memset(dg[1], 0xff, 32);
+    fill_seeded(UINT64_C(0x44473031), dg[2], 32);
+    fill_seeded(UINT64_C(0x44473032), dg[3], 32);
+    memset(dg[4], 0xff, 64);
+    memset(dg[5], 0xff, 66);
+
+    for (i = 0; i < 8 && ok; i++) {
+        BIGNUM *priv = NULL;
+
+        memset(sb, 0, sizeof(sb));
+        if (i < 3) {
+            sb[n - 1] = (unsigned char)(i + 1);
+            priv = api.BN_bin2bn(sb, (int)n, NULL);
+        } else if (i < 6) {
+            fill_seeded(UINT64_C(0x50524956) + (uint64_t)i, sb, n);
+            sb[0] = 0;
+            if (n > 32)
+                sb[1] &= 0x3f;
+            sb[n - 1] |= 1;
+            priv = api.BN_bin2bn(sb, (int)n, NULL);
+        } else {
+            priv = api.BN_new();
+            if (priv != NULL && api.BN_copy(priv, order) == NULL) {
+                api.BN_free(priv);
+                priv = NULL;
+            }
+            if (priv != NULL)
+                api.BN_sub_word(priv, (BN_ULONG)(i == 6 ? 1 : 2));
+        }
+        if (priv == NULL) {
+            ok = 0;
+            break;
+        }
+        for (j = 0; j < 6; j++)
+            if (ok && !ecdsa_one_case_ex(priv, dg[j], dgl[j], k++))
+                ok = 0;
+        api.BN_free(priv);
+    }
+    api.EC_KEY_free(eck);
+    eck = NULL;
+    return ok;
+}
+
 static int run_ecdsa_diff(void)
 {
     const EC_GROUP *grp;
@@ -1027,7 +1197,8 @@ int main(int argc, char **argv)
         return 2;
     }
     if ((strcmp(g_op, "ecdsa-sign") == 0 || strcmp(g_op, "ecdsa-verify") == 0 ||
-         strcmp(g_op, "ecdsa-diff") == 0 || strcmp(g_op, "mul-diff") == 0 ||
+         strcmp(g_op, "ecdsa-diff") == 0 ||
+         strcmp(g_op, "ecdsa-diff-ex") == 0 || strcmp(g_op, "mul-diff") == 0 ||
          strcmp(g_op, "ecdsa-verify-external") == 0) &&
         g_curve == NULL) {
         usage();
@@ -1053,6 +1224,8 @@ int main(int argc, char **argv)
         ok = run_ed25519(iters, runs, 0);
     else if (strcmp(g_op, "ecdsa-diff") == 0)
         ok = run_ecdsa_diff();
+    else if (strcmp(g_op, "ecdsa-diff-ex") == 0)
+        ok = run_ecdsa_diff_ex();
     else if (strcmp(g_op, "mul-diff") == 0)
         ok = run_mul_diff();
     else if (strcmp(g_op, "ecdsa-verify-external") == 0)
