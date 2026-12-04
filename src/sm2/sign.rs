@@ -15,16 +15,29 @@
 //! `src/ec/lib.rs`, the `EC_GROUP`/`EC_POINT`/`ECDSA_SIG` accessors are in `src/ec/`), so this
 //! unit is the two equations and the digest.
 //!
-//! ## The signing adds are a constant pattern; the product reductions are not
+//! ## The signing adds and the `dA·r` product are a constant pattern; one reduction remains
 //!
 //! `r = (e + x1) mod n` reduces the public digest `e` through the public-data path and the
 //! nonce-derived `x1` through `bn::arith::mod_add_reduced_ct`'s masked conditional subtraction
 //! (one suffices because the SM2 field prime is below twice the order), then forms the sum with
-//! the same fixed-pattern add. `s`'s `1 + dA` uses that add too. The two `BN_mod_mul` reductions
-//! (`dA·r` and `(1+dA)⁻¹·(k − r·dA)`) still run `BN_nnmod → limbs::rem_fallible`, the
-//! value-dependent remainder of the T28 class: no fixed-pattern field reduction exists here,
-//! and wiring the bit-at-a-time `div_rem_ct_fallible` was measured at 2.7× signing cost, so that
-//! residual is recorded as `CT-SM2-REDUCTION` rather than closed.
+//! the same fixed-pattern add. `s`'s `1 + dA` uses that add too.
+//!
+//! The `dA·r mod n` product is a fixed-width multiplication in the order's Montgomery domain,
+//! prepared once per signing operation (`OrderMont`) — the same division-free route DSA's
+//! signing equation takes through `bn::mont::to_montgomery_fixed_width` /
+//! `mod_mul_montgomery_fixed_width`. It reduces the (possibly unreduced, but non-negative)
+//! private key inside `R² mod n`, so `BN_nnmod → limbs::rem_fallible` is no longer on that
+//! product's path.
+//!
+//! The second product, `(1+dA)⁻¹·(k − r·dA)`, keeps the authority's `BN_mod_mul`: its
+//! multiplicand after `BN_sub(tmp, k, tmp)` is the **signed** difference `k − (dA·r mod n)`,
+//! which lies in `(−n, n)` and is frequently negative. A Montgomery product here takes an
+//! ordinary residue in `[0, n)`; forcing a negative value through the magnitude-only helper
+//! would compute `|tmp|` rather than `tmp mod n` and change the signature. `BN_mod_mul`
+//! (`BN_nnmod`) reduces the signed value correctly, so that one reduction — and its
+//! `limbs::rem_fallible` — is retained, not forced. Wiring the bit-at-a-time
+//! `div_rem_ct_fallible` into `BN_nnmod` was measured at 2.7× signing cost, so the residual is
+//! recorded as `CT-SM2-REDUCTION` rather than closed.
 //!
 //! ## The evidence is the authority's own published vectors
 //!
@@ -42,9 +55,14 @@ use core::ptr;
 
 use crate::bn::arith::{BN_add, BN_cmp, BN_mod_add, BN_mod_mul, BN_sub};
 use crate::bn::bignum::{
-    BN_bin2bn, BN_bn2binpad, BN_free, BN_is_zero, BN_new, BN_num_bits, BN_value_one, BigNum,
+    as_mut, as_ref, magnitude, store_consttime, store_consttime_fixed, BN_bin2bn, BN_bn2binpad,
+    BN_free, BN_is_negative, BN_is_odd, BN_is_zero, BN_new, BN_num_bits, BN_value_one, BigNum,
 };
 use crate::bn::ctx::{BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new_ex, BN_CTX_start, BnCtx};
+use crate::bn::mont::{
+    mod_mul_montgomery_fixed_width, to_montgomery_fixed_width, BN_MONT_CTX_free, BN_MONT_CTX_new,
+    BN_MONT_CTX_set, MontCtx,
+};
 use crate::bn::rand::BN_priv_rand_range_ex;
 use crate::ec::asn1::{d2i_ECDSA_SIG, i2d_ECDSA_SIG};
 use crate::ec::ecdsa::{ECDSA_SIG_free, ECDSA_SIG_get0, ECDSA_SIG_new, ECDSA_SIG_set0};
@@ -61,7 +79,9 @@ use crate::evp::digest::{
     EVP_DigestFinal, EVP_DigestInit, EVP_DigestUpdate, EVP_MD_CTX_free, EVP_MD_CTX_new,
     EVP_MD_fetch, EVP_MD_free, EVP_MD_get0_name, EVP_MD_get_size, EvpMd, EvpMdCtx,
 };
-use crate::runtime::err::{err_sites, raise_site};
+use crate::runtime::err::{
+    err_sites, raise_site, ERR_clear_last_mark, ERR_pop, ERR_pop_to_mark, ERR_set_mark,
+};
 
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
@@ -295,6 +315,130 @@ unsafe fn sm2_compute_msg_hash(
     e
 }
 
+/// The signing order's Montgomery domain, prepared once per signing operation and
+/// released exactly once, on every exit including a panic.
+///
+/// `n` is public domain geometry, so preparing the domain reads no secret: the only
+/// value-dependent work is inside `BN_MONT_CTX_set`, which is the fixed-pattern
+/// `R² mod n` preparation keyed on `n` (or a clean `None` for an even/zero order,
+/// which is not an SM2 group and keeps the authority's `BN_mod_mul` path).
+struct OrderMont(*mut MontCtx);
+
+impl OrderMont {
+    /// Prepare a domain for the order, or answer `None` when `n` cannot carry one
+    /// (even, zero, or an allocation/preparation failure). The caller then keeps
+    /// the authority's division-based reduction rather than failing the signature.
+    ///
+    /// # Safety
+    ///
+    /// `n` is null or a live `BIGNUM` that outlives the returned owner.
+    unsafe fn prepare(n: *const BigNum) -> Option<Self> {
+        /*
+         * Neutral preparation, as far as the error queue is concerned.
+         * `BN_MONT_CTX_set` raises `BN_GCD_532` on a refused modulus and on an
+         * allocation failure; a caller that falls back to `BN_mod_mul` and still
+         * signs must not leave a record the authority would not have produced.
+         * `ERR_set_mark` answers 0 when the queue is empty (there is nothing to
+         * mark), in which case the one record this call adds is removed directly;
+         * otherwise the mark bounds the removal to records added here.
+         */
+        let marked = ERR_set_mark();
+        // SAFETY: `BN_MONT_CTX_new` takes no pointers.
+        let mont = unsafe { BN_MONT_CTX_new() };
+        if mont.is_null() {
+            if marked != 0 {
+                ERR_clear_last_mark();
+            }
+            return None;
+        }
+        // SAFETY: `mont` was just created and is this call's own; `n` is null-or-live
+        // per this function's contract; `BN_MONT_CTX_set` ignores its context.
+        if unsafe { BN_MONT_CTX_set(mont, n, ptr::null_mut()) } != 1 {
+            // SAFETY: `mont` came from `BN_MONT_CTX_new` and has not been released.
+            unsafe { BN_MONT_CTX_free(mont) };
+            if marked != 0 {
+                ERR_pop_to_mark();
+            } else {
+                // The queue was empty, so every record now present was added by
+                // this preparation; drain them all.
+                while ERR_pop() != 0 {}
+            }
+            return None;
+        }
+        if marked != 0 {
+            ERR_clear_last_mark();
+        }
+        Some(Self(mont))
+    }
+
+    fn as_ptr(&self) -> *const MontCtx {
+        self.0
+    }
+}
+
+impl Drop for OrderMont {
+    fn drop(&mut self) {
+        if !self.0.is_null() {
+            // SAFETY: `self.0` came from `BN_MONT_CTX_new` and is released exactly
+            // once here; the field is private and only `prepare` sets it.
+            unsafe { BN_MONT_CTX_free(self.0) };
+        }
+    }
+}
+
+/// `dst := (convert * ordinary) mod n` through the prepared order domain.
+///
+/// The conversion forms `convert * R mod n` as part of producing the Montgomery
+/// residue, so `convert` need not already be below `n`: REDC's input bound is
+/// `a * b < n * R`, and `convert < R` with `b = R² mod n` stays inside it while
+/// still reducing the value. The other operand, `ordinary`, is multiplied in as an
+/// ordinary residue and must already lie in `[0, n)`. The conversion is
+/// magnitude-only, so `convert` must be non-negative.
+///
+/// `fixed` selects the store: `true` leaves an intermediate at the order's public
+/// limb width (no value-dependent trim between secret products), while `false`
+/// normalises the published signature component.
+///
+/// # Safety
+///
+/// `mont` is null or a live, unmutated [`MontCtx`] for `n`; `dst`, `convert` and
+/// `ordinary` are null or live `BIGNUM`s, `convert` is non-negative, and `ordinary`
+/// is in `[0, n)`. `dst` may alias either operand: both operand borrows end before
+/// `dst` is borrowed for the store, which is what makes the in-place-capable
+/// contract sound.
+unsafe fn mont_scale_order(
+    mont: *const MontCtx,
+    dst: *mut BigNum,
+    convert: *const BigNum,
+    ordinary: *const BigNum,
+    fixed: bool,
+    width: usize,
+) -> bool {
+    let product = {
+        // SAFETY: `convert` is null-or-live per this function's contract.
+        let converted = magnitude(unsafe { as_ref(convert) });
+        // SAFETY: `mont` and `converted` are readable per this function's contract.
+        let Some(monted) = (unsafe { to_montgomery_fixed_width(mont, converted) }) else {
+            return false;
+        };
+        // SAFETY: as above; the multiplied operand is below the order by contract.
+        let Some(product) =
+            (unsafe { mod_mul_montgomery_fixed_width(mont, &monted, magnitude(as_ref(ordinary))) })
+        else {
+            return false;
+        };
+        product
+    };
+    // SAFETY: `dst` is null-or-live per this function's contract, and every shared
+    // borrow of the operands has ended.
+    let dst = unsafe { as_mut(dst) };
+    if fixed {
+        store_consttime_fixed(dst, product, false, width)
+    } else {
+        store_consttime(dst, product, false, width)
+    }
+}
+
 /// `static ECDSA_SIG *sm2_sig_gen(const EC_KEY *key, const BIGNUM *e)` —
 /// `crypto/sm2/sm2_sign.c:209-331`. The SM2 signature equation.
 ///
@@ -359,6 +503,24 @@ unsafe fn sm2_sig_gen(key: *const EcKey, e: *const BigNum) -> *mut EcdsaSig {
                 break 'done;
             }
 
+            /*
+             * The order's Montgomery domain, prepared once for this signing
+             * operation. `n` is public group geometry; the domain is attempted only
+             * when it is odd and the private key is non-negative. A negative private
+             * key keeps the authority's `BN_mod_mul`, because `BN_nnmod` reduces
+             * `-x` to `n - (x mod n)`, which the magnitude-only conversion cannot
+             * reproduce. A refused allocation inside preparation falls back the same
+             * way and leaves no error record (`OrderMont::prepare` is queue-neutral).
+             * `order_words` is `n`'s public limb count, the width the intermediate
+             * product is stored at.
+             */
+            let order_mont = if BN_is_negative(d_a) != 0 || BN_is_odd(order) == 0 {
+                None
+            } else {
+                OrderMont::prepare(order)
+            };
+            let order_words = (BN_num_bits(order) as usize).div_ceil(64);
+
             loop {
                 if BN_priv_rand_range_ex(k, order, 0, ctx) == 0 {
                     raise_site(&err_sites::SM2_SIGN_273);
@@ -404,9 +566,38 @@ unsafe fn sm2_sig_gen(key: *const EcKey, e: *const BigNum) -> *mut EcdsaSig {
                     continue;
                 }
 
+                /*
+                 * s := (1 + dA)⁻¹ · (k - r·dA) mod n.
+                 *
+                 * The `dA·r` product runs in the order's Montgomery domain when it
+                 * was prepared: `dA` is taken into the domain (which also reduces a
+                 * private key that may sit above `n`, but is non-negative and below
+                 * `R`), and `r` — a reduced residue in `[0, n)` — is multiplied as
+                 * an ordinary operand. The fixed-width store leaves `tmp` at the
+                 * order's public width, so no value-dependent trim runs between the
+                 * secret products.
+                 *
+                 * The second product is deliberately NOT routed through the domain:
+                 * after `BN_sub` its multiplicand is the signed difference
+                 * `k - (dA·r mod n)`, which lies in `(-n, n)` and is frequently
+                 * negative. The Montgomery product takes an ordinary residue in
+                 * `[0, n)`; a magnitude-only conversion of a negative value would
+                 * compute `|tmp|` instead of `tmp mod n` and change `s`. `BN_mod_mul`
+                 * (`BN_nnmod`) reduces the signed value correctly, so that one
+                 * reduction — and its `limbs::rem_fallible` — is retained.
+                 *
+                 * A refused operand shape or allocation falls back to the
+                 * authority's `BN_mod_mul` for the first product, so the residue is
+                 * identical either way.
+                 */
+                let mut product_through_mont = order_mont.is_some();
+                if let Some(mont) = order_mont.as_ref() {
+                    product_through_mont =
+                        mont_scale_order(mont.as_ptr(), tmp, d_a, r, true, order_words);
+                }
                 if !crate::bn::arith::mod_add_reduced_ct(s, d_a, BN_value_one(), order)
                     || ossl_ec_group_do_inverse_ord(group, s, s, ctx) == 0
-                    || BN_mod_mul(tmp, d_a, r, order, ctx) == 0
+                    || (!product_through_mont && BN_mod_mul(tmp, d_a, r, order, ctx) == 0)
                     || BN_sub(tmp, k, tmp) == 0
                     || BN_mod_mul(s, s, tmp, order, ctx) == 0
                 {
@@ -1013,6 +1204,101 @@ mod tests {
             EVP_MD_free(md);
             EC_KEY_free(key);
             OSSL_LIB_CTX_free(libctx);
+        }
+    }
+
+    /// The order-domain product must be exactly `BN_mod_mul`'s residue for every
+    /// operand shape the signing body can present: an `ordinary` residue in
+    /// `[0, n)`, and a `convert` operand that may exceed `n` (an unvalidated
+    /// private key). `convert` is held below `R = 2^(64*width)`, which is what the
+    /// conversion's REDC bound requires; a wider operand is refused by the helper
+    /// and takes the `BN_mod_mul` fallback in the signing body. The signed
+    /// multiplicand of the second product is deliberately outside this helper's
+    /// contract and is not exercised here.
+    #[test]
+    fn mont_scale_order_matches_bn_mod_mul() {
+        use crate::bn::arith::{BN_sub_word, BN_ucmp};
+        use crate::bn::bignum::{BN_dup, BN_set_word};
+        use crate::bn::ctx::BN_CTX_new;
+
+        // The SM2 order `n` (256-bit prime, four limbs), and `R - 1 = 2^256 - 1`,
+        // the widest `convert` the fixed-width conversion accepts.
+        const N: &core::ffi::CStr =
+            c"FFFFFFFEFFFFFFFFFFFFFFFFFFFFFFFF7203DF6B21C6052B53BBF40939D54123";
+        const R_MINUS_1: &core::ffi::CStr =
+            c"FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF";
+
+        // SAFETY: every object below is this test's own and live.
+        unsafe {
+            let mut n: *mut BigNum = ptr::null_mut();
+            assert!(BN_hex2bn(ptr::addr_of_mut!(n), N.as_ptr()) != 0);
+            let mut r_minus_1: *mut BigNum = ptr::null_mut();
+            assert!(BN_hex2bn(ptr::addr_of_mut!(r_minus_1), R_MINUS_1.as_ptr()) != 0);
+            let ctx = BN_CTX_new();
+            let dst = BN_new();
+            let expect = BN_new();
+            assert!(!ctx.is_null() && !dst.is_null() && !expect.is_null());
+
+            let one = BN_new();
+            let n_minus_1 = BN_dup(n);
+            assert!(!one.is_null() && !n_minus_1.is_null());
+            assert_eq!(BN_set_word(one, 1), 1);
+            assert_eq!(BN_sub_word(n_minus_1, 1), 1);
+
+            // `ordinary < n`; `convert` includes n and 2^256-1, i.e. an unreduced
+            // operand below R.
+            let ordinary = [one, n_minus_1];
+            let convert = [one, n_minus_1, n, r_minus_1];
+            let order = OrderMont::prepare(n);
+            assert!(order.is_some(), "the SM2 order carries a Montgomery domain");
+            let Some(order) = order else {
+                return;
+            };
+            for &o in ordinary.iter() {
+                for &c in convert.iter() {
+                    assert_eq!(BN_mod_mul(expect, c, o, n, ctx), 1);
+                    assert!(
+                        mont_scale_order(order.as_ptr(), dst, c, o, false, 4),
+                        "the conversion must accept every case below R"
+                    );
+                    assert_eq!(BN_ucmp(dst, expect), 0, "normalised store");
+                    assert!(
+                        mont_scale_order(order.as_ptr(), dst, c, o, true, 4),
+                        "the fixed store must accept the same operands"
+                    );
+                    assert_eq!(BN_ucmp(dst, expect), 0, "fixed-width store");
+                }
+            }
+
+            // An even modulus has no Montgomery inverse; the signing body must fall
+            // back rather than compute a wrong residue, and the refused preparation
+            // must leave the error queue exactly as the authority leaves it.
+            let even = BN_new();
+            assert!(!even.is_null());
+            assert_eq!(BN_set_word(even, 0x100), 1);
+            crate::runtime::err::ERR_clear_error();
+            assert!(OrderMont::prepare(even).is_none());
+            // SAFETY: every output pointer is NULL, which `ERR_peek_error_all` accepts.
+            assert_eq!(
+                crate::runtime::err::ERR_peek_error_all(
+                    ptr::null_mut(),
+                    ptr::null_mut(),
+                    ptr::null_mut(),
+                    ptr::null_mut(),
+                    ptr::null_mut(),
+                ),
+                0,
+                "a refused preparation must not enqueue an error record"
+            );
+
+            BN_free(even);
+            BN_free(r_minus_1);
+            BN_free(n_minus_1);
+            BN_free(one);
+            BN_free(expect);
+            BN_free(dst);
+            BN_free(n);
+            BN_CTX_free(ctx);
         }
     }
 
