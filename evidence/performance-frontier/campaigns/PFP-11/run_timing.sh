@@ -26,6 +26,8 @@ run_one() { # tag dso rep
         "ecdsa-verify-p384|--op ecdsa-verify --curve p384 --iters 20" \
         "ecdsa-sign-p521|--op ecdsa-sign --curve p521 --iters 10" \
         "ecdsa-verify-p521|--op ecdsa-verify --curve p521 --iters 10" \
+        "ecdh-p384|--op ecdh --curve p384 --iters 20" \
+        "ecdh-p521|--op ecdh --curve p521 --iters 10" \
         "x25519-derive|--op x25519-derive --iters 100" \
         "ed25519-sign|--op ed25519-sign --iters 50" \
         "ed25519-verify|--op ed25519-verify --iters 50"

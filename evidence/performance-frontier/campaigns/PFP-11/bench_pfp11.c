@@ -68,6 +68,8 @@ typedef struct {
                         const EC_POINT *, const BIGNUM *, BN_CTX *);
     int (*EC_POINT_get_affine_coordinates)(const EC_GROUP *, const EC_POINT *,
                                           BIGNUM *, BIGNUM *, BN_CTX *);
+    int (*ECDH_compute_key)(void *, size_t, const EC_POINT *, const EC_KEY *,
+                            void *(*)(const void *, size_t, void *, size_t *));
     size_t (*EC_POINT_point2oct)(const EC_GROUP *, const EC_POINT *,
                                  point_conversion_form_t, unsigned char *,
                                  size_t, BN_CTX *);
@@ -174,6 +176,7 @@ static int load_api(const char *path)
     LOAD(EC_POINT_free, "EC_POINT_free");
     LOAD(EC_POINT_mul, "EC_POINT_mul");
     LOAD(EC_POINT_get_affine_coordinates, "EC_POINT_get_affine_coordinates");
+    LOAD(ECDH_compute_key, "ECDH_compute_key");
     LOAD(EC_POINT_point2oct, "EC_POINT_point2oct");
     LOAD(ECDSA_do_sign, "ECDSA_do_sign");
     LOAD(ECDSA_do_sign_ex, "ECDSA_do_sign_ex");
@@ -493,6 +496,94 @@ static int run_x25519(int iters, int runs)
     api.EVP_PKEY_CTX_free(x_ctx);
     api.EVP_PKEY_free(x_peer);
     api.EVP_PKEY_free(x_priv);
+    return ok;
+}
+
+/* ---- ECDH (timing) ------------------------------------------------------ */
+
+static EC_KEY *ecdh_key;
+static EC_POINT *ecdh_peer;
+static size_t ecdh_len;
+
+static int ecdh_setup(unsigned char *secret)
+{
+    const EC_GROUP *grp;
+    BN_CTX *ctx = NULL;
+    BIGNUM *d = NULL, *p = NULL;
+    unsigned char sb[66], pb[66];
+    size_t n = ec_scalar_len();
+    int len;
+
+    ecdh_key = api.EC_KEY_new_by_curve_name(ec_curve_nid());
+    if (ecdh_key == NULL)
+        return 0;
+    grp = api.EC_KEY_get0_group(ecdh_key);
+    ctx = api.BN_CTX_new();
+    ecdh_peer = api.EC_POINT_new(grp);
+    if (grp == NULL || ctx == NULL || ecdh_peer == NULL)
+        goto fail;
+
+    fill_seeded(UINT64_C(0x45434448), sb, n);
+    sb[0] = 0;
+    if (n > 32)
+        sb[1] &= 0x3f;
+    sb[n - 1] |= 1;
+    fill_seeded(UINT64_C(0x50454552), pb, n);
+    pb[0] = 0;
+    if (n > 32)
+        pb[1] &= 0x3f;
+    pb[n - 1] |= 1;
+    d = api.BN_bin2bn(sb, (int)n, NULL);
+    p = api.BN_bin2bn(pb, (int)n, NULL);
+    if (d == NULL || p == NULL || !api.EC_KEY_set_private_key(ecdh_key, d) ||
+        !api.EC_POINT_mul(grp, ecdh_peer, p, NULL, NULL, ctx))
+        goto fail;
+    len = api.ECDH_compute_key(secret, n, ecdh_peer, ecdh_key, NULL);
+    ecdh_len = n;
+    if (len != (int)n)
+        goto fail;
+    api.BN_free(d);
+    api.BN_free(p);
+    api.BN_CTX_free(ctx);
+    return 1;
+
+fail:
+    if (d)
+        api.BN_free(d);
+    if (p)
+        api.BN_free(p);
+    if (ctx)
+        api.BN_CTX_free(ctx);
+    return 0;
+}
+
+static int ecdh_step(void)
+{
+    unsigned char secret[66];
+
+    return api.ECDH_compute_key(secret, ecdh_len, ecdh_peer, ecdh_key, NULL) ==
+           (int)ecdh_len;
+}
+
+static int run_ecdh(int iters, int runs)
+{
+    unsigned char secret[66];
+    int ok;
+
+    if (!ecdh_setup(secret)) {
+        fprintf(stderr, "bench_pfp11: ecdh setup failed\n");
+        return 0;
+    }
+    print_hex("CHECK ecdh shared=", secret, ecdh_len);
+    fflush(stdout);
+    if (g_once) {
+        api.EC_POINT_free(ecdh_peer);
+        api.EC_KEY_free(ecdh_key);
+        return 1;
+    }
+    ok = measure("ecdh", iters, runs, ecdh_step);
+    api.EC_POINT_free(ecdh_peer);
+    api.EC_KEY_free(ecdh_key);
     return ok;
 }
 
@@ -988,6 +1079,150 @@ out:
     return ok;
 }
 
+/* ---- ECDH shared secret ------------------------------------------------- */
+
+/*
+ * ECDH for P-384/P-521 over a fixed owner/peer population. The shared
+ * x-coordinate is the secret this conversion must not leak, and its byte string
+ * is fixed-width (the field's element width), so the differential compares the
+ * padded secret byte for byte. A deterministic search then emits the first case
+ * whose x-coordinate has a zero top byte, which exercises the leading-zero
+ * padding arm (the shared secret starts with 0x00 and is one byte shorter in
+ * BN_bn2bin terms).
+ */
+static int run_ecdh_diff(void)
+{
+    const EC_GROUP *grp;
+    unsigned char sb[66], pb[66], secret[66];
+    size_t n = ec_scalar_len();
+    BN_CTX *ctx = NULL;
+    EC_POINT *peer = NULL;
+    int i, j, ok = 1;
+
+    eck = api.EC_KEY_new_by_curve_name(ec_curve_nid());
+    if (eck == NULL)
+        return 0;
+    grp = api.EC_KEY_get0_group(eck);
+    ctx = api.BN_CTX_new();
+    peer = api.EC_POINT_new(grp);
+    if (grp == NULL || ctx == NULL || peer == NULL) {
+        ok = 0;
+        goto out;
+    }
+
+    for (i = 0; i < 8 && ok; i++) {
+        BIGNUM *d;
+
+        memset(sb, 0, sizeof(sb));
+        if (i < 3) {
+            sb[n - 1] = (unsigned char)(i + 1);
+        } else {
+            fill_seeded(UINT64_C(0x4543444f) + (uint64_t)i, sb, n);
+            sb[0] = 0;
+            if (n > 32)
+                sb[1] &= 0x3f;
+            sb[n - 1] |= 1;
+        }
+        d = api.BN_bin2bn(sb, (int)n, NULL);
+        if (d == NULL || !api.EC_KEY_set_private_key(eck, d)) {
+            if (d)
+                api.BN_free(d);
+            ok = 0;
+            break;
+        }
+
+        for (j = 0; j < 8 && ok; j++) {
+            BIGNUM *p;
+            int len;
+            char hex[160];
+
+            memset(pb, 0, sizeof(pb));
+            if (j < 3) {
+                pb[n - 1] = (unsigned char)(j + 2);
+            } else {
+                fill_seeded(UINT64_C(0x50454552) + (uint64_t)j, pb, n);
+                pb[0] = 0;
+                if (n > 32)
+                    pb[1] &= 0x3f;
+                pb[n - 1] |= 1;
+            }
+            p = api.BN_bin2bn(pb, (int)n, NULL);
+            if (p == NULL || !api.EC_POINT_mul(grp, peer, p, NULL, NULL, ctx)) {
+                if (p)
+                    api.BN_free(p);
+                ok = 0;
+                break;
+            }
+            len = api.ECDH_compute_key(secret, n, peer, eck, NULL);
+            api.BN_free(p);
+            if (len != (int)n) {
+                ok = 0;
+                break;
+            }
+            hex_enc(secret, n, hex);
+            printf("CASE ecdh i=%d j=%d len=%d x=%s\n", i, j, len, hex);
+        }
+        api.BN_free(d);
+    }
+
+    /* Deterministic leading-zero search: the first shared x whose top byte is 0. */
+    if (ok) {
+        int t, found = 0;
+
+        for (t = 0; t < 4096 && !found; t++) {
+            BIGNUM *d, *p;
+            int len;
+            char hex[160];
+
+            fill_seeded(UINT64_C(0x5a45524f) + (uint64_t)t, sb, n);
+            sb[0] = 0;
+            if (n > 32)
+                sb[1] &= 0x3f;
+            sb[n - 1] |= 1;
+            fill_seeded(UINT64_C(0x50454552) + (uint64_t)t, pb, n);
+            pb[0] = 0;
+            if (n > 32)
+                pb[1] &= 0x3f;
+            pb[n - 1] |= 1;
+            d = api.BN_bin2bn(sb, (int)n, NULL);
+            p = api.BN_bin2bn(pb, (int)n, NULL);
+            if (d == NULL || p == NULL ||
+                !api.EC_KEY_set_private_key(eck, d) ||
+                !api.EC_POINT_mul(grp, peer, p, NULL, NULL, ctx)) {
+                if (d)
+                    api.BN_free(d);
+                if (p)
+                    api.BN_free(p);
+                ok = 0;
+                break;
+            }
+            len = api.ECDH_compute_key(secret, n, peer, eck, NULL);
+            api.BN_free(d);
+            api.BN_free(p);
+            if (len != (int)n) {
+                ok = 0;
+                break;
+            }
+            if (secret[0] == 0) {
+                found = 1;
+                hex_enc(secret, n, hex);
+                printf("CASE ecdh_zero t=%d x=%s\n", t, hex);
+            }
+        }
+        if (!found)
+            printf("CASE ecdh_zero found=0\n");
+    }
+
+out:
+    if (peer)
+        api.EC_POINT_free(peer);
+    if (ctx)
+        api.BN_CTX_free(ctx);
+    api.EC_KEY_free(eck);
+    eck = NULL;
+    return ok;
+}
+
 static int run_ecdsa_verify_external(const char *pubhex, const char *dgsthex,
                                      const char *sighex)
 {
@@ -1199,6 +1434,7 @@ int main(int argc, char **argv)
     if ((strcmp(g_op, "ecdsa-sign") == 0 || strcmp(g_op, "ecdsa-verify") == 0 ||
          strcmp(g_op, "ecdsa-diff") == 0 ||
          strcmp(g_op, "ecdsa-diff-ex") == 0 || strcmp(g_op, "mul-diff") == 0 ||
+         strcmp(g_op, "ecdh-diff") == 0 || strcmp(g_op, "ecdh") == 0 ||
          strcmp(g_op, "ecdsa-verify-external") == 0) &&
         g_curve == NULL) {
         usage();
@@ -1228,6 +1464,10 @@ int main(int argc, char **argv)
         ok = run_ecdsa_diff_ex();
     else if (strcmp(g_op, "mul-diff") == 0)
         ok = run_mul_diff();
+    else if (strcmp(g_op, "ecdh-diff") == 0)
+        ok = run_ecdh_diff();
+    else if (strcmp(g_op, "ecdh") == 0)
+        ok = run_ecdh(iters, runs);
     else if (strcmp(g_op, "ecdsa-verify-external") == 0)
         ok = run_ecdsa_verify_external(g_pub, g_dgst, g_sig);
     else if (strcmp(g_op, "ed25519-diff") == 0)

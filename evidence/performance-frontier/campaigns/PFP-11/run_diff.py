@@ -118,6 +118,31 @@ def mul(bench, cand, auth, curve, report):
             "cases_auth": len(outs["auth"]), "mismatches": mism,
             "status": "PASS" if mism == 0 and len(outs["cand"]) == 16 else "FAIL"}
 
+def ecdh(bench, cand, auth, curve, report):
+    """ECDH shared secret over a fixed owner/peer population, plus the first
+    case whose x-coordinate has a zero top byte (the leading-zero padding arm).
+    Every shared-secret byte string must be identical between libraries."""
+    outs = {}
+    for tag, lib in (("cand", cand), ("auth", auth)):
+        out = run(bench, lib, ["--op", "ecdh-diff", "--curve", curve])
+        with open(os.path.join(report["raw_dir"],
+                               "ecdh-%s-%s.txt" % (curve, tag)),
+                  "w", encoding="utf-8") as fh:
+            fh.write(out)
+        outs[tag] = [ln for ln in out.splitlines() if ln.startswith("CASE ")]
+    mism = sum(1 for a, b in zip(outs["cand"], outs["auth"]) if a != b)
+    mism += abs(len(outs["cand"]) - len(outs["auth"]))
+    zero = any(ln.startswith("CASE ecdh_zero t=") and " x=00" in ln
+               for ln in outs["cand"])
+    expected = 65
+    return {"curve": curve, "cases_expected": expected,
+            "cases_cand": len(outs["cand"]),
+            "cases_auth": len(outs["auth"]), "mismatches": mism,
+            "leading_zero_case": zero,
+            "status": "PASS" if mism == 0 and len(outs["cand"]) == expected
+            and zero else "FAIL"}
+
+
 def deterministic(bench, cand, auth, op, name, expected, report):
     outs = {}
     for tag, lib in (("cand", cand), ("auth", auth)):
@@ -151,6 +176,8 @@ def main():
                                           curve, report)
         results[curve + "_mul"] = mul(args.bench, args.cand, args.auth, curve,
                                       report)
+        results[curve + "_ecdh"] = ecdh(args.bench, args.cand, args.auth,
+                                        curve, report)
     results["ed25519"] = deterministic(args.bench, args.cand, args.auth,
                                        "ed25519-diff", "ed25519", 32, report)
     results["x25519"] = deterministic(args.bench, args.cand, args.auth,
@@ -166,6 +193,8 @@ def main():
         "ecdsa_p521_ex": results["p521_ex"],
         "mul_p384": results["p384_mul"],
         "mul_p521": results["p521_mul"],
+        "ecdh_p384": results["p384_ecdh"],
+        "ecdh_p521": results["p521_ecdh"],
         "ed25519": results["ed25519"],
         "x25519": results["x25519"],
     }
@@ -174,6 +203,7 @@ def main():
                                              out["ecdsa_p384_ex"],
                                              out["ecdsa_p521_ex"],
                                              out["mul_p384"], out["mul_p521"],
+                                             out["ecdh_p384"], out["ecdh_p521"],
                                              out["ed25519"], out["x25519"]))
                      else "FAIL")
     with open(args.out, "w", encoding="utf-8") as fh:
