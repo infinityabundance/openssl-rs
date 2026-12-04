@@ -807,3 +807,39 @@ Identity: source `1d162c791`, libcrypto `a64e009e…`, before `67371d71…`.
 Files: `src/bn/mont.rs`, `src/bn/limbs.rs`, `src/bn/bignum.rs`, `src/bn/blinding.rs`,
 `src/rsa/ossl.rs`, `src/rsa/sp800.rs`; raw evidence
 `forensics/ct-rsa-crt/raw-tailsub/` (`RESULT.md`, `IDENTITY.txt`).
+
+## 16. F-CT-RSA-CRT-RECOMB closure adjudication (2026-12-03)
+
+**Status: DONE (ledger) — decision (a), closed within the stated scope.** Evidence
+identity: source `282f21615` (src fingerprint `ff4760bb…`), libcrypto
+`a64e009e…`, build-id `d8b55dbc…`, harness `6d91f56e…` / binary `d53765e0…`,
+fixture `e21dc604…`, digest `e6333307e55a0325`; raw evidence `raw-tailsub/`.
+Final state: `crt` 4, `crt_exp` 4, `crt_primes` 4, `crt_dec` 1, carrier 0,
+gate PASS.
+
+| remaining context | count / modes | final classification | evidence |
+|---|---|---|---|
+| `BN_bn2binpad` | 3 in `crt`, `crt_exp`, `crt_primes`; 0 in `crt_dec` | **AUTHORISED OUTPUT (declassification boundary)** | Call chain `BN_bn2binpad ← rsa_ossl_private_encrypt` (`ct_rsa.c:181`). Contexts at `BN_bn2binpad+0x69/0x96/0xB4` (VMA `0x22E779/7A6/7C4`): the `limbs::bit_len` top-limb zero scan and the two `div_ceil(8) > tolen` fit checks. The only tainted reads are the result's significant length and the bytes emitted; the result is the public signature the function returns. |
+| `rsa_ossl_mod_exp` | 1 in every mode (`crt`, `crt_exp`, `crt_primes`, `crt_dec`) | **INHERENT FAULT DECISION** | `jne` at VMA `0x57539B` (log `0x4DC739B`), after the branchless OR fold of the fixed-width `(vrfy - I) mod n`. It reveals one bit: whether the CRT result re-encrypts to the input modulo `n`. Correct operations are always congruent (branch not taken); a mismatch triggers the unblinded `d` recomputation. The authority performs the same check (`BN_sub`/`BN_nnmod` + `BN_is_zero`, then fallback), so the decision is inherent to the fault check and carries no private-value information beyond that signal. |
+| `crt_dec`'s single context | 1 | **same INHERENT FAULT DECISION** | Same VMA and call chain, `rsa_ossl_mod_exp ← rsa_ossl_private_decrypt`. It is not the plaintext export; the export is fixed-width and contributes 0 contexts. The comparison is against the public ciphertext, and its correct-operation outcome is invariant. |
+
+**Decision (a): the original claim is discharged.** No context remains whose
+branch is a function of a private intermediate's length or magnitude: the
+recombination and tail verify are fixed-width, the only output-value reads are
+the public signature's serialization, and the only other branch is the one-bit
+congruent/fallback decision the authority also makes. The residue is classified,
+not claimed clean; the decision is not claimed constant-time.
+
+**Scope.** Modes `crt` (`p,q,d,dmp1,dmq1`), `crt_exp` (`d,dmp1,dmq1`),
+`crt_primes` (`p,q`), `crt_dec` (`p,q,d,dmp1,dmq1`); pinned 2048-bit two-prime
+`rsa2048.der`; builtin method table (`is_mont_bn_mod_exp` true); smooth
+equal-width-prime CRT arm (`ex_primes == 0`); odd modulus with its top bit set;
+`RSA_blinding_off` in the harness.
+
+**Not covered.** Custom method tables (`meth->bn_mod_exp != BN_mod_exp_mont`,
+which keep the authority's `BN_sub` + reduction path), unusual moduli (no top
+bit / non-generated geometry; the public guard falls back), non-smooth
+(unbalanced-prime) CRT combine, multiprime / extra-prime CRT, the
+fault-triggered fallback computation (the harness measures correct operations
+only), `noncrt` (separate item: 263 errors / 9 contexts), and physical timing
+(dudect/BINSEC), which remains `NOT_RUN`.
