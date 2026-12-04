@@ -20,6 +20,14 @@ with **0 carriers** and the canary firing 2 `key::decap` contexts. That binding
 supersedes the earlier one; the `708eea8c…` binding is superseded as a candidate
 and remains only the historical negative control.
 
+**2026-12-04 witness hardening (see §9):** acceptance is no longer a top-frame
+symbol match. Every accepted context must match a `Witness` keyed by DSO digest,
+instruction address range and caller frames. A new secret-bearing context
+inside an already-accepted function is `UNCLASSIFIED` (exit 3). The current
+candidate still PASSes; the pre-fix recombination DSO still fails `RECOMB`; the
+legacy DSO still exits 3; and a scratch build with an extra branch inside
+`BN_bn2binpad` exits 3. No existing rule was relaxed.
+
 ## 1. Interface
 
 ```
@@ -121,6 +129,7 @@ separate release step in `docs/RELEASE_GATES.md` §8a and `docs/CI.md`.
 ## 6. Files
 
 * `forensics/tools/ct_release_gate.py`
+* `forensics/tools/ct_witness_record.py`
 * `forensics/tools/tests/test_ct_release_gate.py`
 * `docs/RELEASE_GATES.md` (§8a and the release sequence step 0b)
 * `docs/CI.md` (why CI is unchanged)
@@ -224,7 +233,67 @@ never overwritten. `--no-retain` is the explicit ad-hoc escape.
 | `67371d71…` pre-fix recombination | `76f49e5c8` | **FAIL / RECOMB** | 1 | 0 ladder carriers; `crt`, `crt_exp`, `crt_primes`, `crt_dec` and `control-recomb` each 8 recombination contexts |
 | `708eea8c…` legacy pre-fix | `1decab43` | **UNCLASSIFIED** | 3 | carrier rows still fire; 147 contexts per RSA row outside the current registry |
 
-Identity directories: `882c534a9241677a` (current),
+Identity directories (original seven-run set): `882c534a9241677a` (current),
 `205e285b2c11ba64` (recombination control), `e1dbfb249051c6dd` (legacy). The
-test control is `forensics/tools/tests/test_ct_release_gate.py` (11 tests,
-host-only).
+test control is `forensics/tools/tests/test_ct_release_gate.py` (host-only).
+
+## 9. Witness-keyed acceptance (2026-12-04)
+
+§8 accepted a context when its **top-frame symbol** matched a per-profile
+pattern. A new secret-bearing context inside an already-accepted function would
+inherit that verdict. Acceptance is now a `Witness`, and a symbol match alone is
+**not** acceptance.
+
+### 9.1 Witness format and key
+
+```
+Witness(dso_sha256, profile, symbol_pattern,
+        lo, hi, callers=((caller_pattern, lo, hi), ...))
+```
+
+* `dso_sha256` — the SHA-256 of the exact DSO the witness was measured on.
+* `symbol_pattern` — the top-frame symbol (the old catalogue pattern).
+* `lo`/`hi` — the instruction address range (`lo == hi` for a single
+  instruction); the context's valgrind client address must fall inside it.
+* `callers` — the ordered caller chain, each frame's symbol pattern and
+  instruction address range.
+
+A context is accepted only when **all** of the following hold: the symbol
+matches; the run's `libcrypto` digest equals `dso_sha256`; the instruction is in
+`[lo, hi]`; and every recorded caller frame matches in order. Otherwise it is
+`UNCLASSIFIED` (exit 3). The table is keyed by `(dso_sha256, profile)` and the
+digest is an acceptance condition, not metadata: a different build has no
+witnesses and cannot reuse this candidate's verdict. The address is the valgrind
+client address, verified reproducible for the same DSO and pinned court; the
+digest is the primary guard against a rebuilt DSO of a different size.
+
+The table is generated from a retained run by `ct_witness_record.py`, which
+only proposes entries. `WITNESSES` is in `ct_release_gate.py`; the run identity
+also records `gate_sha256` and `witness_table_sha256`.
+
+### 9.2 Controls (new retained identities)
+
+| artefact | source | identity | verdict | exit |
+|---|---|---|---|---:|
+| current `a64e009e…` | `282f21615` | `bcbefedce12a52e3` | **PASS** | 0 |
+| pre-fix recombination `67371d71…` | `76f49e5c8` | `19e5bec57e9655cf` | **RECOMB** | 1 |
+| legacy `708eea8c…` | `1decab43` | `9895212d538fbf30` | **UNCLASSIFIED** | 3 |
+| moved-context scratch `b05452de…` | worktree `5ed3f63d` + branch | `6e08a5723e5864c1` | **UNCLASSIFIED** | 3 |
+
+* **(a) current candidate.** Every accepted context matched a witness. The
+  canary row is measured against the canary DSO digest and has its own witnesses.
+* **(b) moved context.** A git worktree at `target/ct-witness-scratch-src`
+  (never shipped) adds a secret-dependent conditional inside `BN_bn2binpad`.
+  `rsa-crt` reports 5 contexts instead of 4; the new `BN_bn2binpad` context at
+  `0x49fb9fb` matches the symbol but has no witness on the scratch digest, so
+  the gate exits 3. The direct unit control
+  (`test_address_outside_range_is_unclassified`) also shows the same digest and
+  symbol one instruction past the range is refused.
+* **(c) pre-fix / legacy.** The pre-fix recombination DSO has its own recorded
+  export witnesses, so the `RECOMB` class is what fails it (exit 1), not an
+  artefact-identity miss. The legacy DSO is deliberately left unwitnessed and
+  still exits 3, with its carrier rows still firing.
+
+No existing rule was relaxed: the mandatory matrix, carrier class,
+recombination class, canary, controls, digest refusal, and retention refusal are
+unchanged. Acceptance is strictly narrower.

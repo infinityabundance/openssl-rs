@@ -1,0 +1,61 @@
+==32681== Memcheck, a memory error detector
+==32681== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==32681== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==32681== Command: /work/court/tmp/witness-recomb-final/bin/ecdsa_ct ecdsa
+==32681== Parent PID: 32633
+==32681== 
+==32681== Conditional jump or move depends on uninitialised value(s)
+==32681==    at 0x49B4F06: openssl_rs::bn::bignum::from_bytes (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32681==    by 0x4B2A41B: BN_bin2bn (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32681==    by 0x4DEA432: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32681==    by 0x4E0B6A3: ossl_ecdsa_simple_sign_sig (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32681==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==32681==    by 0x109574: main (ecdsa_ct.c:174)
+==32681== 
+==32681== Conditional jump or move depends on uninitialised value(s)
+==32681==    at 0x4D75AEB: openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32 (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32681==    by 0x4AEE958: openssl_rs::ec::p256::fixed_base::draw_typed_nonce (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32681==    by 0x4DEADD8: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32681==    by 0x4DEA533: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32681==    by 0x4E0B6A3: ossl_ecdsa_simple_sign_sig (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32681==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==32681==    by 0x109574: main (ecdsa_ct.c:174)
+==32681== 
+==32681== Conditional jump or move depends on uninitialised value(s)
+==32681==    at 0x4DEAE29: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32681==    by 0x4DEA533: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32681==    by 0x4E0B6A3: ossl_ecdsa_simple_sign_sig (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32681==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==32681==    by 0x109574: main (ecdsa_ct.c:174)
+==32681== 
+==32681== Conditional jump or move depends on uninitialised value(s)
+==32681==    at 0x4AEEB6A: openssl_rs::ec::p256::fixed_base::typed_base_mul_x (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32681==    by 0x4DEAE3F: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32681==    by 0x4DEA533: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32681==    by 0x4E0B6A3: ossl_ecdsa_simple_sign_sig (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32681==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==32681==    by 0x109574: main (ecdsa_ct.c:174)
+==32681== 
+==32681== Conditional jump or move depends on uninitialised value(s)
+==32681==    at 0x4DEAE90: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32681==    by 0x4DEA533: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32681==    by 0x4E0B6A3: ossl_ecdsa_simple_sign_sig (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32681==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==32681==    by 0x109574: main (ecdsa_ct.c:174)
+==32681== 
+==32681== Conditional jump or move depends on uninitialised value(s)
+==32681==    at 0x4DEA80A: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32681==    by 0x4E0B6A3: ossl_ecdsa_simple_sign_sig (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32681==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==32681==    by 0x109574: main (ecdsa_ct.c:174)
+==32681== 
+==32681== 
+==32681== HEAP SUMMARY:
+==32681==     in use at exit: 258,986 bytes in 3,002 blocks
+==32681==   total heap usage: 24,168 allocs, 21,166 frees, 1,102,694 bytes allocated
+==32681== 
+==32681== For a detailed leak analysis, rerun with: --leak-check=full
+==32681== 
+==32681== Use --track-origins=yes to see where uninitialised values come from
+==32681== For lists of detected and suppressed errors, rerun with: -s
+==32681== ERROR SUMMARY: 9 errors from 6 contexts (suppressed: 0 from 0)

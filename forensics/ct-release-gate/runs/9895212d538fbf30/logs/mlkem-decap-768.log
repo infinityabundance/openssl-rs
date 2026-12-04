@@ -1,0 +1,39 @@
+==32749== Memcheck, a memory error detector
+==32749== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==32749== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==32749== Command: /work/court/tmp/witness-legacy-final/bin/pfp31_mlkem --lib /work/court/tmp/ctcd-before/libcrypto.so.3 --mode taint --param 768
+==32749== Parent PID: 32699
+==32749== 
+==32749== Conditional jump or move depends on uninitialised value(s)
+==32749==    at 0x50B1B19: openssl_rs::ml_kem::arith::matrix_expand (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==32749==    by 0x50105C7: openssl_rs::ml_kem::key::ossl_ml_kem_genkey (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==32749==    by 0x515BF0A: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==32749==    by 0x5108F37: EVP_PKEY_fromdata (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==32749==    by 0x1095B4: key_from_seed (pfp31_mlkem.c:227)
+==32749==    by 0x109E66: main (pfp31_mlkem.c:450)
+==32749== 
+==32749== Conditional jump or move depends on uninitialised value(s)
+==32749==    at 0x50B1B44: openssl_rs::ml_kem::arith::matrix_expand (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==32749==    by 0x50105C7: openssl_rs::ml_kem::key::ossl_ml_kem_genkey (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==32749==    by 0x515BF0A: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==32749==    by 0x5108F37: EVP_PKEY_fromdata (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==32749==    by 0x1095B4: key_from_seed (pfp31_mlkem.c:227)
+==32749==    by 0x109E66: main (pfp31_mlkem.c:450)
+==32749== 
+==32749== Conditional jump or move depends on uninitialised value(s)
+==32749==    at 0x515D17F: openssl_rs::provider::ml_kem_kmgmt::ml_kem_pairwise_test (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==32749==    by 0x515BF72: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==32749==    by 0x5108F37: EVP_PKEY_fromdata (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==32749==    by 0x1095B4: key_from_seed (pfp31_mlkem.c:227)
+==32749==    by 0x109E66: main (pfp31_mlkem.c:450)
+==32749== 
+==32749== 
+==32749== HEAP SUMMARY:
+==32749==     in use at exit: 345,708 bytes in 3,714 blocks
+==32749==   total heap usage: 11,139 allocs, 7,425 frees, 581,361 bytes allocated
+==32749== 
+==32749== For a detailed leak analysis, rerun with: --leak-check=full
+==32749== 
+==32749== Use --track-origins=yes to see where uninitialised values come from
+==32749== For lists of detected and suppressed errors, rerun with: -s
+==32749== ERROR SUMMARY: 2895 errors from 3 contexts (suppressed: 0 from 0)

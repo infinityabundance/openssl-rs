@@ -437,7 +437,37 @@ It separately fails the **recombination class**: a variable-time `BN_sub`,
 `BN_mul` or limb helper reached through `rsa_crt_recombine_smooth` /
 `rsa_ossl_mod_exp` (the F-CT-RSA-CRT-RECOMB mechanism).
 
-Every remaining context is classified as exactly one of:
+### Witness-keyed classification (symbol is necessary, not sufficient)
+
+The gate no longer accepts a context because its **top-frame symbol** matches a
+profile pattern. Acceptance is a `Witness` record, and every element is
+required:
+
+```
+(dso_sha256, profile, top-frame symbol pattern,
+ instruction address range, caller frames)
+```
+
+`WITNESSES` in `ct_release_gate.py` is the table. Each entry records the
+exact instruction address (stored as a `[lo, hi]` range, usually one address)
+and the ordered caller-frame chain (symbol plus instruction address for every
+caller), **together with the SHA-256 of the DSO it was measured on**. The table
+is generated from a retained run by `forensics/tools/ct_witness_record.py`; the
+recorder only *proposes* entries, it never accepts a context.
+
+A context must match the symbol **and** fall inside the recorded instruction
+address range **and** carry the recorded caller frames **and** the run's
+`libcrypto` digest must equal `dso_sha256`. A context that matches the symbol
+but sits outside the range is `UNCLASSIFIED` (exit 3), not accepted. A
+different build has a different digest and has no witnesses, so it cannot
+silently inherit this candidate's verdict: it is `UNCLASSIFIED` until its own
+witnesses are recorded. The address is the valgrind client address, which is
+reproducible for a fixed DSO and the pinned court/valgrind; the digest binding
+is the primary guard, so a rebuilt DSO of a different size cannot move into a
+recorded range.
+
+Every remaining context is accepted only through such a witness and is tagged
+as exactly one of:
 
 * **authorised-boundary** — an explicitly authorised declassification or
   fixed-width export (e.g. `BN_bn2binpad` for a public signature);
@@ -447,8 +477,9 @@ Every remaining context is classified as exactly one of:
 * **known-and-attributed-residue** — a recorded non-carrier class with its
   attribution (e.g. the ECDSA nonce setup, ML-KEM matrix expansion).
 
-A context that matches none of these is **`UNCLASSIFIED`**. That is a failure,
-with the distinct exit code **3**, so a newly appearing secret-bearing context
+A context that matches none of these, or matches a symbol without its witness,
+is **`UNCLASSIFIED`**. That is a failure, with the distinct exit code **3**, so
+a newly appearing secret-bearing context inside an already-accepted function
 cannot pass silently. `UNCLASSIFIED` takes precedence over the carrier verdict
 when both appear: the gate can no longer claim its residue taxonomy is complete,
 while the carrier/recombination rows are still recorded as fatal.
@@ -460,47 +491,64 @@ while the carrier/recombination rows are still recorded as fatal.
 | `2` | REFUSED — missing path, digest not supplied/mismatched, no court/tooling, fixture identity changed, or the retained identity already exists |
 | `3` | UNCLASSIFIED — a secret-bearing context matches no authorised class; the gate fails closed |
 
-The classification registry is per measurement profile and tight to the
-recorded candidate. A broad pattern that could absorb an unrelated mechanism is
-a defect in the gate, not a convenience.
+The symbol catalogue is per measurement profile and tight to the recorded
+candidate. A broad pattern that could absorb an unrelated mechanism is a defect
+in the gate, not a convenience. The catalogue does not decide acceptance; only
+the witness table does.
 
 ### Negative controls (recorded)
 
-The gate was run against three recorded artefacts. All three runs are retained
-under `forensics/ct-release-gate/runs/`:
+The gate was run against four recorded artefacts. All four runs are retained
+under `forensics/ct-release-gate/runs/` and were re-run under the witness table:
 
-* current candidate DSO `a64e009e…` (source `282f21615`, canary `9905dc99…`):
-  **PASS**, exit **0**. `crt`/`crt_exp`/`crt_primes` each report 4 contexts
-  (3 `BN_bn2binpad` authorised-boundary, 1 `rsa_ossl_mod_exp`
-  inherent-fault-decision); `crt_dec` reports 1 (the same fault decision);
-  `noncrt` 9 authorised-boundary; ECDSA 6 known residue; ML-KEM 512/768/1024
-  each 3 (2 matrix-expansion residue, 1 pairwise fault decision); 0 carriers,
-  0 recombination, 0 unclassified. The canary fires 2 `key::decap` contexts.
-* pre-fix recombination DSO `67371d71…` (source `76f49e5c8`), which has **zero
-  ladder carriers**: **FAIL**, exit **1**, verdict `RECOMB`. The same
-  `BN_sub` contexts that the old gate reported as residue are now fatal: `crt`,
-  `crt_exp`, `crt_primes` and `crt_dec` each carry 8 recombination contexts,
-  and `control-recomb` fires. This is the recombination-specific negative
-  control.
-* legacy pre-fix DSO `708eea8c…` (source `1decab43`): **UNCLASSIFIED**, exit
-  **3**. The carrier rows still fire (`bn-modexp`, `crt`, `crt_exp`, `crt_dec`,
-  `noncrt`, length control), while 147 contexts per RSA row are outside the
-  current registry (`memmove`, `memset`, `finish_grow`, `BN_MONT_CTX_set`,
-  …). The distinct exit shows the fail-closed taxonomy check; the carrier
-  rule itself is unchanged.
+* current candidate DSO `a64e009e…` (source `282f21615`, canary `9905dc99…`),
+  witness run identity `bcbefedce12a52e3`: **PASS**, exit **0**. The witness
+table contains entries for this digest. `crt`/`crt_exp`/`crt_primes` each
+  report 4 contexts (3 `BN_bn2binpad` authorised-boundary, 1
+  `rsa_ossl_mod_exp` inherent-fault-decision); `crt_dec` reports 1 (the same
+  fault decision); `noncrt` 9 authorised-boundary; ECDSA 6 known residue;
+  ML-KEM 512/768/1024 each 3 (2 matrix-expansion residue, 1 pairwise fault
+  decision); 0 carriers, 0 recombination, 0 unclassified. The canary fires 2
+  `key::decap` contexts. Every accepted context matched its recorded instruction
+  address and caller chain.
+* pre-fix recombination DSO `67371d71…` (source `76f49e5c8`), witness run
+  identity `19e5bec57e9655cf`, which has **zero ladder carriers**: **FAIL**,
+  exit **1**, verdict `RECOMB`. Its authorised export contexts have their own
+  recorded witnesses, so the recombination class — not an artefact-identity
+  miss — is what fails it: `crt`, `crt_exp`, `crt_primes` and `crt_dec` each
+  carry 8 recombination contexts, and `control-recomb` fires.
+* legacy pre-fix DSO `708eea8c…` (source `1decab43`), witness run identity
+  `9895212d538fbf30`: **UNCLASSIFIED**, exit **3**. No witness table exists for
+  this digest, so its `BN_bn2binpad`/ECDSA/ML-KEM contexts are unclassified as
+  well as its carrier rows (`bn-modexp`, `crt`, `crt_exp`, `crt_dec`, `noncrt`,
+  length control) firing. The distinct exit shows the fail-closed acceptance
+  check; the carrier rule itself is unchanged.
+* **moved-context control**, scratch DSO `b05452de…` (built from a git worktree
+  at `target/ct-witness-scratch-src`, never shipped source), witness run
+  identity `6e08a5723e5864c1`: **UNCLASSIFIED**, exit **3**. An extra
+  secret-dependent conditional was inserted inside the accepted
+  `BN_bn2binpad` export. `rsa-crt` reports 5 contexts instead of 4 (three
+  `BN_bn2binpad` contexts plus the new one at `0x49fb9fb`), and none is covered
+  by a witness for the scratch digest. This is the control that a new
+  secret-bearing branch inside an already-accepted function cannot inherit the
+  function's verdict.
 
-A cheap classification control lives in
-`forensics/tools/tests/test_ct_release_gate.py`: it drives the same
-`classify_top` / `is_recombination_context` functions with known and unknown
-frames and checks the mandatory matrix.
+A cheap witness control lives in
+`forensics/tools/tests/test_ct_release_gate.py`: it drives `witness_for` with an
+ exact witness, the same symbol one instruction past the range, the same context
+ on a different digest, and a changed caller chain, and checks the mandatory
+matrix. The address-past-range case is the direct unit proof that symbol match
+ alone does not accept.
 
 ### Retention layout
 
 ```
 forensics/ct-release-gate/runs/<identity>/
-  IDENTITY.txt      source commit, src fingerprint, both DSO digests, canary
+  IDENTITY.txt      source commit, src fingerprint, both DSO digests, canary,
+                    gate_sha256, witness_table_sha256
   summary.txt       verdict, exit code, identity, summary table
-  report.json       machine report with per-row classification
+  report.json       machine report with per-row classification and the witness
+                    table / witness hits used
   logs/<row>.log    raw valgrind log for every entry point and control
   logs/<row>.stdout raw driver stdout
 ```

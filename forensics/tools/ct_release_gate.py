@@ -51,13 +51,20 @@ Every memcheck context in every row is classified as exactly one of:
   * ``inherent-fault-decision``     -- a one-bit decision inherent to fault
     handling that the authority also performs;
   * ``known-and-attributed-residue``-- a recorded, attributed non-carrier class;
-  * ``UNCLASSIFIED``                -- anything else.  **This is a failure** with
-    the distinct exit code 3, so a newly appearing secret-bearing context
-    cannot pass silently.
+  * ``UNCLASSIFIED``                -- anything else, including a context that
+    matches an accepted symbol but sits outside that symbol's recorded
+    instruction address range or caller frames.  **This is a failure** with the
+    distinct exit code 3, so a newly appearing secret-bearing context cannot
+    pass silently.
 
-The classification registry is deliberately per measurement profile and is
-tight to the recorded candidate.  A more general pattern would absorb the very
-regressions this gate exists to catch.
+The classification registry is deliberately per measurement profile **and per
+measured artefact**.  It is a table of `Witness` records, not a list of
+symbol patterns: each accepted context must match the recorded symbol, fall
+inside the recorded instruction address range, and carry the recorded caller
+frames *on the same DSO digest*.  A context that matches the symbol but not
+the witness is `UNCLASSIFIED`.  A different build has a different digest and
+therefore no witnesses; it cannot silently reuse this candidate's verdict.
+See ``Witness`` and ``witness_for`` below for the exact key.
 
 Exit codes
 ----------
@@ -171,6 +178,13 @@ MSG_RE = re.compile(
 STACK_FRAME_RE = re.compile(
     r"^==\d+==\s+(?:at|by) 0x[0-9A-Fa-f]+: (.*)$"
 )
+# The same frame line, with the instruction address kept.  The address is the
+# valgrind client address of the executing instruction; for a fixed DSO and the
+# pinned court/valgrind it is reproducible across runs (verified for the
+# recorded candidate).  It is never accepted on its own: see ``Witness``.
+STACK_FRAME_ADDR_RE = re.compile(
+    r"^==\d+==\s+(?:at|by) (0x[0-9A-Fa-f]+): (.*)$"
+)
 DECAP_RE = re.compile(r"ml_kem::key::decap")
 
 # --- classification registry -------------------------------------------------
@@ -185,13 +199,14 @@ CATEGORIES = (
     KNOWN_RESIDUE,
 )
 
-# profile -> [(top-frame regex, category, attribution)]
+# profile -> [(top-frame symbol regex, category, attribution)]
 #
-# Adding a pattern here is an attribution claim, not a convenience.  It must
-# name where the context comes from and why it is authorised or already
-# recorded.  A pattern that could absorb a different mechanism belongs in a
-# narrower profile, not in a broader class.
-CLASSIFICATION: dict[str, list[tuple[str, str, str]]] = {
+# This is the symbol/taxonomy catalogue, NOT an acceptance decision.  It names
+# the classes a context may belong to; whether a particular context is accepted
+# is decided only by ``Witness`` records below.  Adding a pattern here is an
+# attribution claim: it must name where the context comes from and why it is
+# authorised or already recorded.
+SYMBOL_REGISTRY: dict[str, list[tuple[str, str, str]]] = {
     "bn": [],
     "rsa": [
         (r"\bBN_bn2binpad\b", AUTHORISED_BOUNDARY,
@@ -232,6 +247,128 @@ CLASSIFICATION: dict[str, list[tuple[str, str, str]]] = {
 }
 
 
+@dataclass(frozen=True)
+class Frame:
+    """One memcheck stack frame: its instruction address and symbolisation."""
+
+    addr: int
+    text: str
+
+
+@dataclass(frozen=True)
+class Witness:
+    """One recorded, accepted context, bound to the artefact it was measured on.
+
+    The acceptance key is the tuple
+
+        (dso_sha256, profile, pattern, instruction address range, caller frames)
+
+    and every element is required.  ``dso_sha256`` is the identity of the exact
+    measured DSO; a witness is never reused across builds.  ``pattern`` matches
+    the top-frame symbol; ``lo``/``hi`` bound the instruction address; and
+    ``callers`` is the ordered caller chain, each entry a
+    ``(symbol regex, lo, hi)`` triple.  A context that matches the symbol but
+    falls outside the address range, or whose callers differ, is not this
+    witness and is therefore UNCLASSIFIED.
+    """
+
+    dso_sha256: str
+    profile: str
+    pattern: str
+    category: str
+    attribution: str
+    lo: int
+    hi: int
+    callers: tuple[tuple[str, int, int], ...] = ()
+
+    def covers(self, addr: int) -> bool:
+        return self.lo <= addr <= self.hi
+
+    def key(self) -> tuple:
+        return (self.dso_sha256, self.profile, self.pattern, self.lo, self.hi,
+                self.callers)
+
+
+# The acceptance table.  It is generated from a measured, retained run by
+# ``forensics/tools/ct_witness_record.py``; every entry names its DSO digest.
+# It is deliberately not a symbol list: see ``Witness``.
+WITNESSES: tuple[Witness, ...] = (
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'control_cmpnaive', 'do_cmpnaive\\b', 'authorised-boundary', "deliberate leaky comparator: the control's own sink", 0x109b04, 0x109b04, (('\\bmain\\b', 0x109b04, 0x109b04),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'ecdsa', 'bignum::from_bytes\\b', 'known-and-attributed-residue', 'ECDSA nonce import (recorded residue)', 0x49b4f06, 0x49b4f06, (('\\bBN_bin2bn\\b', 0x4b2a41b, 0x4b2a41b), ('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 0x4dea432, 0x4dea432), ('\\bossl_ecdsa_simple_sign_sig\\b', 0x4e0b6a3, 0x4e0b6a3), ('\\bdo_ecdsa\\b', 0x109574, 0x109574), ('\\bmain\\b', 0x109574, 0x109574),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'ecdsa', 'ecdsa_sign_setup\\b', 'known-and-attributed-residue', 'ECDSA nonce setup (recorded PFP-7 baseline)', 0x4deae29, 0x4deae29, (('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 0x4dea533, 0x4dea533), ('\\bossl_ecdsa_simple_sign_sig\\b', 0x4e0b6a3, 0x4e0b6a3), ('\\bdo_ecdsa\\b', 0x109574, 0x109574), ('\\bmain\\b', 0x109574, 0x109574),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'ecdsa', 'ecdsa_sign_setup\\b', 'known-and-attributed-residue', 'ECDSA nonce setup (recorded PFP-7 baseline)', 0x4deae90, 0x4deae90, (('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 0x4dea533, 0x4dea533), ('\\bossl_ecdsa_simple_sign_sig\\b', 0x4e0b6a3, 0x4e0b6a3), ('\\bdo_ecdsa\\b', 0x109574, 0x109574), ('\\bmain\\b', 0x109574, 0x109574),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'ecdsa', 'fixed_base::typed_base_mul_x\\b', 'known-and-attributed-residue', 'ECDSA fixed-base multiplication (recorded residue)', 0x4aeeb6a, 0x4aeeb6a, (('\\bopenssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup\\b', 0x4deae3f, 0x4deae3f), ('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 0x4dea533, 0x4dea533), ('\\bossl_ecdsa_simple_sign_sig\\b', 0x4e0b6a3, 0x4e0b6a3), ('\\bdo_ecdsa\\b', 0x109574, 0x109574), ('\\bmain\\b', 0x109574, 0x109574),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'ecdsa', 'ossl_bn_gen_dsa_nonce_fixed_top_be32\\b', 'known-and-attributed-residue', 'ECDSA nonce derivation (recorded residue)', 0x4d75aeb, 0x4d75aeb, (('\\bopenssl_rs::ec::p256::fixed_base::draw_typed_nonce\\b', 0x4aee958, 0x4aee958), ('\\bopenssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup\\b', 0x4deadd8, 0x4deadd8), ('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 0x4dea533, 0x4dea533), ('\\bossl_ecdsa_simple_sign_sig\\b', 0x4e0b6a3, 0x4e0b6a3), ('\\bdo_ecdsa\\b', 0x109574, 0x109574), ('\\bmain\\b', 0x109574, 0x109574),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'ecdsa', 'sign_sig_impl\\b', 'known-and-attributed-residue', 'ECDSA signature assembly (recorded residue)', 0x4dea80a, 0x4dea80a, (('\\bossl_ecdsa_simple_sign_sig\\b', 0x4e0b6a3, 0x4e0b6a3), ('\\bdo_ecdsa\\b', 0x109574, 0x109574), ('\\bmain\\b', 0x109574, 0x109574),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'length', 'mod_exp_core_consttime_from_parts_prepared\\b', 'authorised-boundary', 'fixed-width staging copy of the exponent length', 0x4d7d05c, 0x4d7d05c, (('\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b', 0x4d72cf1, 0x4d72cf1), ('\\bBN_mod_exp_mont_consttime\\b', 0x4d560a6, 0x4d560a6), ('\\bdo_modexp\\b', 0x1094db, 0x1094db), ('\\bmain\\b', 0x1097f3, 0x1097f3),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'length', 'mod_exp_core_consttime_from_parts_prepared\\b', 'authorised-boundary', 'fixed-width staging copy of the exponent length', 0x4d7d182, 0x4d7d182, (('\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b', 0x4d72cf1, 0x4d72cf1), ('\\bBN_mod_exp_mont_consttime\\b', 0x4d560a6, 0x4d560a6), ('\\bdo_modexp\\b', 0x1094db, 0x1094db), ('\\bmain\\b', 0x1097f3, 0x1097f3),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'length', 'mod_exp_core_consttime_from_parts_prepared\\b', 'authorised-boundary', 'fixed-width staging copy of the exponent length', 0x4d7d192, 0x4d7d192, (('\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b', 0x4d72cf1, 0x4d72cf1), ('\\bBN_mod_exp_mont_consttime\\b', 0x4d560a6, 0x4d560a6), ('\\bdo_modexp\\b', 0x1094db, 0x1094db), ('\\bmain\\b', 0x1097f3, 0x1097f3),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'length', 'mod_exp_core_consttime_from_parts_prepared\\b', 'authorised-boundary', 'fixed-width staging copy of the exponent length', 0x4d7d1c6, 0x4d7d1c6, (('\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b', 0x4d72cf1, 0x4d72cf1), ('\\bBN_mod_exp_mont_consttime\\b', 0x4d560a6, 0x4d560a6), ('\\bdo_modexp\\b', 0x1094db, 0x1094db), ('\\bmain\\b', 0x1097f3, 0x1097f3),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'length', 'mod_exp_core_consttime_from_parts_prepared\\b', 'authorised-boundary', 'fixed-width staging copy of the exponent length', 0x4d7d1d7, 0x4d7d1d7, (('\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b', 0x4d72cf1, 0x4d72cf1), ('\\bBN_mod_exp_mont_consttime\\b', 0x4d560a6, 0x4d560a6), ('\\bdo_modexp\\b', 0x1094db, 0x1094db), ('\\bmain\\b', 0x1097f3, 0x1097f3),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'mlkem', 'matrix_expand\\b', 'known-and-attributed-residue', 'ML-KEM matrix expansion from the imported seed (recorded residue)', 0x53aec59, 0x53aec59, (('\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b', 0x5251b57, 0x5251b57), ('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 0x4fcae7a, 0x4fcae7a), ('\\bEVP_PKEY_fromdata\\b', 0x4faa4eb, 0x4faa4eb), ('\\bkey_from_seed\\b', 0x1095b4, 0x1095b4), ('\\bmain\\b', 0x109e66, 0x109e66),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'mlkem', 'matrix_expand\\b', 'known-and-attributed-residue', 'ML-KEM matrix expansion from the imported seed (recorded residue)', 0x53aec84, 0x53aec84, (('\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b', 0x5251b57, 0x5251b57), ('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 0x4fcae7a, 0x4fcae7a), ('\\bEVP_PKEY_fromdata\\b', 0x4faa4eb, 0x4faa4eb), ('\\bkey_from_seed\\b', 0x1095b4, 0x1095b4), ('\\bmain\\b', 0x109e66, 0x109e66),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'mlkem', 'ml_kem_pairwise_test\\b', 'inherent-fault-decision', 'ML-KEM pairwise consistency decision (inherent fault check)', 0x4fcc21f, 0x4fcc21f, (('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 0x4fcaee2, 0x4fcaee2), ('\\bEVP_PKEY_fromdata\\b', 0x4faa4eb, 0x4faa4eb), ('\\bkey_from_seed\\b', 0x1095b4, 0x1095b4), ('\\bmain\\b', 0x109e66, 0x109e66),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'rsa', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4b2a939, 0x4b2a939, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x49d6ad9, 0x49d6ad9), ('\\brun_crt\\b', 0x109c1d, 0x109c1d), ('\\bmain\\b', 0x109e3a, 0x109e3a),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'rsa', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4b2a939, 0x4b2a939, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x49d6ad9, 0x49d6ad9), ('\\brun_crt\\b', 0x109c1d, 0x109c1d), ('\\bmain\\b', 0x109e81, 0x109e81),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'rsa', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4b2a939, 0x4b2a939, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x49d6ad9, 0x49d6ad9), ('\\brun_crt\\b', 0x109c1d, 0x109c1d), ('\\bmain\\b', 0x109e9c, 0x109e9c),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'rsa', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4b2a966, 0x4b2a966, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x49d6ad9, 0x49d6ad9), ('\\brun_crt\\b', 0x109c1d, 0x109c1d), ('\\bmain\\b', 0x109e3a, 0x109e3a),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'rsa', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4b2a966, 0x4b2a966, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x49d6ad9, 0x49d6ad9), ('\\brun_crt\\b', 0x109c1d, 0x109c1d), ('\\bmain\\b', 0x109e81, 0x109e81),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'rsa', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4b2a966, 0x4b2a966, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x49d6ad9, 0x49d6ad9), ('\\brun_crt\\b', 0x109c1d, 0x109c1d), ('\\bmain\\b', 0x109e9c, 0x109e9c),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'rsa', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4b2a984, 0x4b2a984, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x49d6ad9, 0x49d6ad9), ('\\brun_crt\\b', 0x109c1d, 0x109c1d), ('\\bmain\\b', 0x109e3a, 0x109e3a),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'rsa', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4b2a984, 0x4b2a984, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x49d6ad9, 0x49d6ad9), ('\\brun_crt\\b', 0x109c1d, 0x109c1d), ('\\bmain\\b', 0x109e81, 0x109e81),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'rsa', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4b2a984, 0x4b2a984, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x49d6ad9, 0x49d6ad9), ('\\brun_crt\\b', 0x109c1d, 0x109c1d), ('\\bmain\\b', 0x109e9c, 0x109e9c),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'rsa_noncrt', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4b2a923, 0x4b2a923, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x49d6ad9, 0x49d6ad9), ('\\brun_noncrt\\b', 0x109790, 0x109790), ('\\bmain\\b', 0x109f40, 0x109f40),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'rsa_noncrt', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4b2a930, 0x4b2a930, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x49d6ad9, 0x49d6ad9), ('\\brun_noncrt\\b', 0x109790, 0x109790), ('\\bmain\\b', 0x109f40, 0x109f40),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'rsa_noncrt', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4b2a939, 0x4b2a939, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x49d6ad9, 0x49d6ad9), ('\\brun_noncrt\\b', 0x109790, 0x109790), ('\\bmain\\b', 0x109f40, 0x109f40),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'rsa_noncrt', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4b2a93f, 0x4b2a93f, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x49d6ad9, 0x49d6ad9), ('\\brun_noncrt\\b', 0x109790, 0x109790), ('\\bmain\\b', 0x109f40, 0x109f40),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'rsa_noncrt', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4b2a94b, 0x4b2a94b, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x49d6ad9, 0x49d6ad9), ('\\brun_noncrt\\b', 0x109790, 0x109790), ('\\bmain\\b', 0x109f40, 0x109f40),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'rsa_noncrt', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4b2a966, 0x4b2a966, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x49d6ad9, 0x49d6ad9), ('\\brun_noncrt\\b', 0x109790, 0x109790), ('\\bmain\\b', 0x109f40, 0x109f40),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'rsa_noncrt', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4b2a984, 0x4b2a984, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x49d6ad9, 0x49d6ad9), ('\\brun_noncrt\\b', 0x109790, 0x109790), ('\\bmain\\b', 0x109f40, 0x109f40),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'rsa_noncrt', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4b2a9fc, 0x4b2a9fc, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x49d6ad9, 0x49d6ad9), ('\\brun_noncrt\\b', 0x109790, 0x109790), ('\\bmain\\b', 0x109f40, 0x109f40),)),
+    Witness('67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57', 'rsa_noncrt', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4b2aa3a, 0x4b2aa3a, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x49d6ad9, 0x49d6ad9), ('\\brun_noncrt\\b', 0x109790, 0x109790), ('\\bmain\\b', 0x109f40, 0x109f40),)),
+    Witness('9905dc99f9bb77720a09440463474fa2367ba98e46b94024f292451b202e8b86', 'mlkem', 'matrix_expand\\b', 'known-and-attributed-residue', 'ML-KEM matrix expansion from the imported seed (recorded residue)', 0x52b5f89, 0x52b5f89, (('\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b', 0x5103e97, 0x5103e97), ('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 0x53c1e4a, 0x53c1e4a), ('\\bEVP_PKEY_fromdata\\b', 0x5124787, 0x5124787), ('\\bkey_from_seed\\b', 0x1095b4, 0x1095b4), ('\\bmain\\b', 0x109e66, 0x109e66),)),
+    Witness('9905dc99f9bb77720a09440463474fa2367ba98e46b94024f292451b202e8b86', 'mlkem', 'matrix_expand\\b', 'known-and-attributed-residue', 'ML-KEM matrix expansion from the imported seed (recorded residue)', 0x52b5fb4, 0x52b5fb4, (('\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b', 0x5103e97, 0x5103e97), ('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 0x53c1e4a, 0x53c1e4a), ('\\bEVP_PKEY_fromdata\\b', 0x5124787, 0x5124787), ('\\bkey_from_seed\\b', 0x1095b4, 0x1095b4), ('\\bmain\\b', 0x109e66, 0x109e66),)),
+    Witness('9905dc99f9bb77720a09440463474fa2367ba98e46b94024f292451b202e8b86', 'mlkem', 'ml_kem_pairwise_test\\b', 'inherent-fault-decision', 'ML-KEM pairwise consistency decision (inherent fault check)', 0x53c30bf, 0x53c30bf, (('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 0x53c1eb2, 0x53c1eb2), ('\\bEVP_PKEY_fromdata\\b', 0x5124787, 0x5124787), ('\\bkey_from_seed\\b', 0x1095b4, 0x1095b4), ('\\bmain\\b', 0x109e66, 0x109e66),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'control_cmpnaive', 'do_cmpnaive\\b', 'authorised-boundary', "deliberate leaky comparator: the control's own sink", 0x109b04, 0x109b04, (('\\bmain\\b', 0x109b04, 0x109b04),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'ecdsa', 'bignum::from_bytes\\b', 'known-and-attributed-residue', 'ECDSA nonce import (recorded residue)', 0x49b4386, 0x49b4386, (('\\bBN_bin2bn\\b', 0x4a8025b, 0x4a8025b), ('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 0x4d92712, 0x4d92712), ('\\bossl_ecdsa_simple_sign_sig\\b', 0x4db5113, 0x4db5113), ('\\bdo_ecdsa\\b', 0x109574, 0x109574), ('\\bmain\\b', 0x109574, 0x109574),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'ecdsa', 'ecdsa_sign_setup\\b', 'known-and-attributed-residue', 'ECDSA nonce setup (recorded PFP-7 baseline)', 0x4d93109, 0x4d93109, (('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 0x4d92813, 0x4d92813), ('\\bossl_ecdsa_simple_sign_sig\\b', 0x4db5113, 0x4db5113), ('\\bdo_ecdsa\\b', 0x109574, 0x109574), ('\\bmain\\b', 0x109574, 0x109574),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'ecdsa', 'ecdsa_sign_setup\\b', 'known-and-attributed-residue', 'ECDSA nonce setup (recorded PFP-7 baseline)', 0x4d93170, 0x4d93170, (('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 0x4d92813, 0x4d92813), ('\\bossl_ecdsa_simple_sign_sig\\b', 0x4db5113, 0x4db5113), ('\\bdo_ecdsa\\b', 0x109574, 0x109574), ('\\bmain\\b', 0x109574, 0x109574),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'ecdsa', 'fixed_base::typed_base_mul_x\\b', 'known-and-attributed-residue', 'ECDSA fixed-base multiplication (recorded residue)', 0x4c14b8a, 0x4c14b8a, (('\\bopenssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup\\b', 0x4d9311f, 0x4d9311f), ('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 0x4d92813, 0x4d92813), ('\\bossl_ecdsa_simple_sign_sig\\b', 0x4db5113, 0x4db5113), ('\\bdo_ecdsa\\b', 0x109574, 0x109574), ('\\bmain\\b', 0x109574, 0x109574),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'ecdsa', 'ossl_bn_gen_dsa_nonce_fixed_top_be32\\b', 'known-and-attributed-residue', 'ECDSA nonce derivation (recorded residue)', 0x4b9931b, 0x4b9931b, (('\\bopenssl_rs::ec::p256::fixed_base::draw_typed_nonce\\b', 0x4c14978, 0x4c14978), ('\\bopenssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup\\b', 0x4d930b8, 0x4d930b8), ('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 0x4d92813, 0x4d92813), ('\\bossl_ecdsa_simple_sign_sig\\b', 0x4db5113, 0x4db5113), ('\\bdo_ecdsa\\b', 0x109574, 0x109574), ('\\bmain\\b', 0x109574, 0x109574),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'ecdsa', 'sign_sig_impl\\b', 'known-and-attributed-residue', 'ECDSA signature assembly (recorded residue)', 0x4d92aea, 0x4d92aea, (('\\bossl_ecdsa_simple_sign_sig\\b', 0x4db5113, 0x4db5113), ('\\bdo_ecdsa\\b', 0x109574, 0x109574), ('\\bmain\\b', 0x109574, 0x109574),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'length', 'mod_exp_core_consttime_from_parts_prepared\\b', 'authorised-boundary', 'fixed-width staging copy of the exponent length', 0x4ba095c, 0x4ba095c, (('\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b', 0x4b96521, 0x4b96521), ('\\bBN_mod_exp_mont_consttime\\b', 0x4b82306, 0x4b82306), ('\\bdo_modexp\\b', 0x1094db, 0x1094db), ('\\bmain\\b', 0x1097f3, 0x1097f3),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'length', 'mod_exp_core_consttime_from_parts_prepared\\b', 'authorised-boundary', 'fixed-width staging copy of the exponent length', 0x4ba0a82, 0x4ba0a82, (('\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b', 0x4b96521, 0x4b96521), ('\\bBN_mod_exp_mont_consttime\\b', 0x4b82306, 0x4b82306), ('\\bdo_modexp\\b', 0x1094db, 0x1094db), ('\\bmain\\b', 0x1097f3, 0x1097f3),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'length', 'mod_exp_core_consttime_from_parts_prepared\\b', 'authorised-boundary', 'fixed-width staging copy of the exponent length', 0x4ba0a92, 0x4ba0a92, (('\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b', 0x4b96521, 0x4b96521), ('\\bBN_mod_exp_mont_consttime\\b', 0x4b82306, 0x4b82306), ('\\bdo_modexp\\b', 0x1094db, 0x1094db), ('\\bmain\\b', 0x1097f3, 0x1097f3),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'length', 'mod_exp_core_consttime_from_parts_prepared\\b', 'authorised-boundary', 'fixed-width staging copy of the exponent length', 0x4ba0ac6, 0x4ba0ac6, (('\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b', 0x4b96521, 0x4b96521), ('\\bBN_mod_exp_mont_consttime\\b', 0x4b82306, 0x4b82306), ('\\bdo_modexp\\b', 0x1094db, 0x1094db), ('\\bmain\\b', 0x1097f3, 0x1097f3),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'length', 'mod_exp_core_consttime_from_parts_prepared\\b', 'authorised-boundary', 'fixed-width staging copy of the exponent length', 0x4ba0ad7, 0x4ba0ad7, (('\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b', 0x4b96521, 0x4b96521), ('\\bBN_mod_exp_mont_consttime\\b', 0x4b82306, 0x4b82306), ('\\bdo_modexp\\b', 0x1094db, 0x1094db), ('\\bmain\\b', 0x1097f3, 0x1097f3),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'mlkem', 'matrix_expand\\b', 'known-and-attributed-residue', 'ML-KEM matrix expansion from the imported seed (recorded residue)', 0x51962d9, 0x51962d9, (('\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b', 0x53456f7, 0x53456f7), ('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 0x53be77a, 0x53be77a), ('\\bEVP_PKEY_fromdata\\b', 0x5219bde, 0x5219bde), ('\\bkey_from_seed\\b', 0x1095b4, 0x1095b4), ('\\bmain\\b', 0x109e66, 0x109e66),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'mlkem', 'matrix_expand\\b', 'known-and-attributed-residue', 'ML-KEM matrix expansion from the imported seed (recorded residue)', 0x5196304, 0x5196304, (('\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b', 0x53456f7, 0x53456f7), ('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 0x53be77a, 0x53be77a), ('\\bEVP_PKEY_fromdata\\b', 0x5219bde, 0x5219bde), ('\\bkey_from_seed\\b', 0x1095b4, 0x1095b4), ('\\bmain\\b', 0x109e66, 0x109e66),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'mlkem', 'ml_kem_pairwise_test\\b', 'inherent-fault-decision', 'ML-KEM pairwise consistency decision (inherent fault check)', 0x53bfa2f, 0x53bfa2f, (('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 0x53be7e2, 0x53be7e2), ('\\bEVP_PKEY_fromdata\\b', 0x5219bde, 0x5219bde), ('\\bkey_from_seed\\b', 0x1095b4, 0x1095b4), ('\\bmain\\b', 0x109e66, 0x109e66),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'rsa', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4a80779, 0x4a80779, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x4dca219, 0x4dca219), ('\\brun_crt\\b', 0x109c1d, 0x109c1d), ('\\bmain\\b', 0x109e3a, 0x109e3a),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'rsa', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4a80779, 0x4a80779, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x4dca219, 0x4dca219), ('\\brun_crt\\b', 0x109c1d, 0x109c1d), ('\\bmain\\b', 0x109e81, 0x109e81),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'rsa', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4a80779, 0x4a80779, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x4dca219, 0x4dca219), ('\\brun_crt\\b', 0x109c1d, 0x109c1d), ('\\bmain\\b', 0x109e9c, 0x109e9c),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'rsa', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4a807a6, 0x4a807a6, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x4dca219, 0x4dca219), ('\\brun_crt\\b', 0x109c1d, 0x109c1d), ('\\bmain\\b', 0x109e3a, 0x109e3a),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'rsa', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4a807a6, 0x4a807a6, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x4dca219, 0x4dca219), ('\\brun_crt\\b', 0x109c1d, 0x109c1d), ('\\bmain\\b', 0x109e81, 0x109e81),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'rsa', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4a807a6, 0x4a807a6, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x4dca219, 0x4dca219), ('\\brun_crt\\b', 0x109c1d, 0x109c1d), ('\\bmain\\b', 0x109e9c, 0x109e9c),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'rsa', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4a807c4, 0x4a807c4, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x4dca219, 0x4dca219), ('\\brun_crt\\b', 0x109c1d, 0x109c1d), ('\\bmain\\b', 0x109e3a, 0x109e3a),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'rsa', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4a807c4, 0x4a807c4, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x4dca219, 0x4dca219), ('\\brun_crt\\b', 0x109c1d, 0x109c1d), ('\\bmain\\b', 0x109e81, 0x109e81),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'rsa', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4a807c4, 0x4a807c4, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x4dca219, 0x4dca219), ('\\brun_crt\\b', 0x109c1d, 0x109c1d), ('\\bmain\\b', 0x109e9c, 0x109e9c),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'rsa', 'rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b', 'inherent-fault-decision', 'fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision', 0x4dc739b, 0x4dc739b, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_decrypt\\b', 0x4dc9925, 0x4dc9925), ('\\brun_crt\\b', 0x109a47, 0x109a47), ('\\bmain\\b', 0x109ed2, 0x109ed2),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'rsa', 'rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b', 'inherent-fault-decision', 'fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision', 0x4dc739b, 0x4dc739b, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x4dca0e7, 0x4dca0e7), ('\\brun_crt\\b', 0x109c1d, 0x109c1d), ('\\bmain\\b', 0x109e3a, 0x109e3a),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'rsa', 'rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b', 'inherent-fault-decision', 'fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision', 0x4dc739b, 0x4dc739b, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x4dca0e7, 0x4dca0e7), ('\\brun_crt\\b', 0x109c1d, 0x109c1d), ('\\bmain\\b', 0x109e81, 0x109e81),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'rsa', 'rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b', 'inherent-fault-decision', 'fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision', 0x4dc739b, 0x4dc739b, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x4dca0e7, 0x4dca0e7), ('\\brun_crt\\b', 0x109c1d, 0x109c1d), ('\\bmain\\b', 0x109e9c, 0x109e9c),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'rsa_noncrt', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4a80763, 0x4a80763, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x4dca219, 0x4dca219), ('\\brun_noncrt\\b', 0x109790, 0x109790), ('\\bmain\\b', 0x109f40, 0x109f40),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'rsa_noncrt', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4a80770, 0x4a80770, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x4dca219, 0x4dca219), ('\\brun_noncrt\\b', 0x109790, 0x109790), ('\\bmain\\b', 0x109f40, 0x109f40),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'rsa_noncrt', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4a80779, 0x4a80779, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x4dca219, 0x4dca219), ('\\brun_noncrt\\b', 0x109790, 0x109790), ('\\bmain\\b', 0x109f40, 0x109f40),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'rsa_noncrt', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4a8077f, 0x4a8077f, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x4dca219, 0x4dca219), ('\\brun_noncrt\\b', 0x109790, 0x109790), ('\\bmain\\b', 0x109f40, 0x109f40),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'rsa_noncrt', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4a8078b, 0x4a8078b, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x4dca219, 0x4dca219), ('\\brun_noncrt\\b', 0x109790, 0x109790), ('\\bmain\\b', 0x109f40, 0x109f40),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'rsa_noncrt', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4a807a6, 0x4a807a6, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x4dca219, 0x4dca219), ('\\brun_noncrt\\b', 0x109790, 0x109790), ('\\bmain\\b', 0x109f40, 0x109f40),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'rsa_noncrt', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4a807c4, 0x4a807c4, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x4dca219, 0x4dca219), ('\\brun_noncrt\\b', 0x109790, 0x109790), ('\\bmain\\b', 0x109f40, 0x109f40),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'rsa_noncrt', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4a8083c, 0x4a8083c, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x4dca219, 0x4dca219), ('\\brun_noncrt\\b', 0x109790, 0x109790), ('\\bmain\\b', 0x109f40, 0x109f40),)),
+    Witness('a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26', 'rsa_noncrt', '\\bBN_bn2binpad\\b', 'authorised-boundary', 'public-signature export: fixed-width result encoding', 0x4a8087a, 0x4a8087a, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 0x4dca219, 0x4dca219), ('\\brun_noncrt\\b', 0x109790, 0x109790), ('\\bmain\\b', 0x109f40, 0x109f40),)),
+)
+
+
 class Refusal(Exception):
     """An identity or tooling refusal: exit 2, never a pass."""
 
@@ -266,6 +403,9 @@ class Row:
     decap: int = 0
     classified: dict = field(default_factory=dict)
     unclassified: list = field(default_factory=list)
+    unclassified_reasons: list = field(default_factory=list)
+    dso_sha256: str = ""
+    witness_hits: list = field(default_factory=list)
     exit_code: Optional[int] = None
     verdict: str = "NOT_RUN"
     log: str = ""
@@ -277,23 +417,37 @@ class Row:
         # carrier + recomb + unclassified + residue equal to the context count.
         return sum(self.classified.values())
 
-    def measure(self, log: Path) -> None:
-        """Classify every context in one memcheck log."""
-        for frames in iter_contexts(log):
+    def measure(self, log: Path, dso_sha256: Optional[str] = None,
+                witnesses: Optional[tuple[Witness, ...]] = None) -> None:
+        """Classify every context in one memcheck log by exact witness.
+
+        Carrier and recombination contexts are fatal classes and are counted
+        before acceptance; every other context must be covered by a ``Witness``
+        measured on the same DSO digest.  A symbol match without a matching
+        address range and caller chain is recorded as unclassified.
+        """
+        if dso_sha256 is not None:
+            self.dso_sha256 = dso_sha256
+        for frames in iter_contexts_addressed(log):
             top = frames[0]
-            if DECAP_RE.search(top):
+            if DECAP_RE.search(top.text):
                 self.decap += 1
-            if CARRIER_RE.search(top):
+            if CARRIER_RE.search(top.text):
                 self.carrier += 1
                 continue
-            if is_recombination_context(top, frames):
+            if is_recombination_context(top.text, [f.text for f in frames]):
                 self.recomb += 1
                 continue
-            cat = classify_top(self.profile, top)
-            if cat is None:
-                self.unclassified.append(top)
+            witness, reason = witness_for(self.profile, frames,
+                                          self.dso_sha256, witnesses)
+            if witness is None:
+                self.unclassified.append(f"0x{top.addr:x}: {top.text}")
+                self.unclassified_reasons.append(reason or "unclassified")
             else:
-                self.classified[cat] = self.classified.get(cat, 0) + 1
+                self.classified[witness.category] = (
+                    self.classified.get(witness.category, 0) + 1)
+                if witness.key() not in self.witness_hits:
+                    self.witness_hits.append(witness.key())
 
     def as_dict(self) -> dict:
         return {
@@ -312,6 +466,9 @@ class Row:
             "residue_contexts": self.residue,
             "classified_contexts": dict(self.classified),
             "unclassified_contexts": list(self.unclassified),
+            "unclassified_reasons": list(self.unclassified_reasons),
+            "dso_sha256": self.dso_sha256,
+            "witness_hits": [list(k) for k in self.witness_hits],
             "valgrind_exit": self.exit_code,
             "verdict": self.verdict,
             "log": self.log,
@@ -357,8 +514,28 @@ class Report:
                      "attribution": attribution}
                     for pattern, category, attribution in entries
                 ]
-                for profile, entries in CLASSIFICATION.items()
+                for profile, entries in SYMBOL_REGISTRY.items()
             },
+            "witness_key": (
+                "(dso_sha256, profile, top-frame symbol pattern, instruction "
+                "address range, caller frames); acceptance also requires the "
+                "run's libcrypto digest to equal dso_sha256"
+            ),
+            "witness_registry": [
+                {
+                    "dso_sha256": w.dso_sha256,
+                    "profile": w.profile,
+                    "pattern": w.pattern,
+                    "category": w.category,
+                    "attribution": w.attribution,
+                    "instruction_range": [f"0x{w.lo:x}", f"0x{w.hi:x}"],
+                    "caller_frames": [
+                        {"pattern": p, "range": [f"0x{lo:x}", f"0x{hi:x}"]}
+                        for p, lo, hi in w.callers
+                    ],
+                }
+                for w in WITNESSES
+            ],
             "rows": [r.as_dict() for r in self.rows],
             "verdict": self.verdict,
             "exit_code": self.exit_code,
@@ -516,9 +693,9 @@ def parse_summary(log: Path) -> tuple[int, int]:
     return int(errors), int(contexts)
 
 
-def iter_contexts(log: Path):
-    """Yield each memcheck error's frame list, top frame first."""
-    frames: list[str] = []
+def iter_contexts_addressed(log: Path):
+    """Yield each memcheck error's frames (address + symbol), top frame first."""
+    frames: list[Frame] = []
     with open(log, errors="replace") as f:
         for line in f:
             if MSG_RE.match(line):
@@ -526,11 +703,17 @@ def iter_contexts(log: Path):
                     yield frames
                 frames = []
                 continue
-            m = STACK_FRAME_RE.match(line)
+            m = STACK_FRAME_ADDR_RE.match(line)
             if m:
-                frames.append(m.group(1))
+                frames.append(Frame(int(m.group(1), 16), m.group(2)))
     if frames:
         yield frames
+
+
+def iter_contexts(log: Path):
+    """Yield each memcheck error's frame list, top frame first."""
+    for frames in iter_contexts_addressed(log):
+        yield [frame.text for frame in frames]
 
 
 def top_frames(log: Path):
@@ -538,11 +721,53 @@ def top_frames(log: Path):
         yield frames[0]
 
 
-def classify_top(profile: str, top: str) -> Optional[str]:
-    for pattern, category, _attribution in CLASSIFICATION.get(profile, ()):
-        if re.search(pattern, top):
-            return category
-    return None
+def callers_match(expected: tuple[tuple[str, int, int], ...],
+                  actual: list[Frame]) -> bool:
+    """The recorded caller chain must be present, in order, with the same
+    instruction addresses and symbols.  A shorter stack or a moved caller is a
+    mismatch, never a silent acceptance."""
+    if not expected:
+        return True
+    if len(actual) < len(expected):
+        return False
+    for (pattern, lo, hi), frame in zip(expected, actual):
+        if not (lo <= frame.addr <= hi):
+            return False
+        if not re.search(pattern, frame.text):
+            return False
+    return True
+
+
+def witness_for(profile: str, frames: list[Frame], dso_sha256: str,
+                witnesses: Optional[tuple[Witness, ...]] = None
+                ) -> tuple[Optional[Witness], Optional[str]]:
+    """Decide whether one context is covered by an exact witness.
+
+    Acceptance requires *all* of: the top symbol matches a recorded pattern,
+    the DSO digest equals the one the witness was measured on, the instruction
+    address falls in the recorded range, and the recorded caller frames match.
+    Anything else returns ``None`` and a human-readable reason; the caller
+    turns that into UNCLASSIFIED (exit 3).
+    """
+    if witnesses is None:
+        witnesses = WITNESSES
+    top = frames[0]
+    by_symbol = [w for w in witnesses
+                 if w.profile == profile and re.search(w.pattern, top.text)]
+    if not by_symbol:
+        return None, "no-witness-symbol"
+    same_dso = [w for w in by_symbol if w.dso_sha256 == dso_sha256]
+    if not same_dso:
+        recorded = ",".join(sorted({w.dso_sha256[:12] for w in by_symbol}))
+        return None, f"unwitnessed-dso-{dso_sha256[:12]}-recorded-{recorded}"
+    in_range = [w for w in same_dso if w.covers(top.addr)]
+    if not in_range:
+        ranges = ",".join(f"0x{w.lo:x}-0x{w.hi:x}" for w in same_dso)
+        return None, f"address-0x{top.addr:x}-outside-witness[{ranges}]"
+    for w in in_range:
+        if callers_match(w.callers, frames[1:]):
+            return w, None
+    return None, "caller-frames-do-not-match-witness"
 
 
 def is_recombination_context(top: str, frames: list[str]) -> bool:
@@ -650,7 +875,8 @@ def subject_rows(workdir: Path, libdir: Path,
 
 def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
                 canary: Path, rsa_key: Path, workdir: Path,
-                timeout: int) -> list[Row]:
+                timeout: int, subject_digest: str,
+                canary_digest: str) -> list[Row]:
     libdir = stage_subject(name, libcrypto, libssl, workdir)
     bins = subject_rows(workdir, libdir, include)
     # The ML-KEM harness dlopen()s the library explicitly; compile it once.
@@ -673,7 +899,7 @@ def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
         )
         expect_marker(stdout, marker, row.name)
         row.errors, row.contexts = parse_summary(log)
-        row.measure(log)
+        row.measure(log, dso_sha256=subject_digest)
         rows.append(row)
         return row
 
@@ -761,7 +987,7 @@ def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
                   "control-canary-B")
     check_loaded(canary_stdout, canary, "control-canary-B")
     canary_row.errors, canary_row.contexts = parse_summary(canary_log)
-    canary_row.measure(canary_log)
+    canary_row.measure(canary_log, dso_sha256=canary_digest)
     rows.append(canary_row)
     return rows
 
@@ -889,6 +1115,22 @@ def build_summary(report: Report, table: str) -> str:
     return "\n".join(lines) + "\n"
 
 
+def witness_table_digest(witnesses: Optional[tuple[Witness, ...]] = None) -> str:
+    """A stable digest of the acceptance procedure's witness table.
+
+    Bound into the run identity so re-running the same DSO under a changed
+    witness table is a distinct record, never an overwrite or a silent reuse.
+    """
+    if witnesses is None:
+        witnesses = WITNESSES
+    h = hashlib.sha256()
+    for w in sorted(witnesses, key=lambda x: (
+            x.dso_sha256, x.profile, x.pattern, x.lo, x.hi, x.callers)):
+        h.update(repr(w.key()).encode())
+        h.update(b"\n")
+    return h.hexdigest()
+
+
 def prepare_retention(args: argparse.Namespace,
                       report: Report) -> Optional[tuple[Path, dict]]:
     """Compute the run identity and refuse an already-retained identity."""
@@ -901,6 +1143,8 @@ def prepare_retention(args: argparse.Namespace,
         "libssl_sha256": report.subject["libssl_sha256"],
         "canary_sha256": report.canary["sha256"],
         "rsa_fixture_sha256": report.subject["rsa_fixture_sha256"],
+        "gate_sha256": sha256_file(Path(__file__).resolve()),
+        "witness_table_sha256": witness_table_digest(),
     }
     canonical = "\n".join(f"{key} {value}" for key, value in identity.items())
     ident = hashlib.sha256(canonical.encode()).hexdigest()[:16]
@@ -1046,7 +1290,8 @@ def run(args: argparse.Namespace) -> Report:
 
         rows = run_subject(
             "subject", libcrypto, libssl, include, canary, rsa_key,
-            workdir, args.timeout,
+            workdir, args.timeout, report.subject["libcrypto_sha256"],
+            report.canary["sha256"],
         )
         report.rows = rows
         judge(rows)
