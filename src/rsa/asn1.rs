@@ -1002,4 +1002,120 @@ mod tests {
         assert_eq!(OFFSET_N, 40);
         assert_eq!(OFFSET_PRIME_INFOS, 136);
     }
+
+    // ---------------------------------------------------------------------
+    // `CT-DER-PRIVKEY-LENGTH` ctgrind harness
+    // ---------------------------------------------------------------------
+
+    /// `VALGRIND_MAKE_MEM_UNDEFINED` as the amd64 client request.
+    #[cfg(target_arch = "x86_64")]
+    unsafe fn valgrind_make_mem_undefined(addr: *mut u8, len: usize) {
+        let args: [usize; 6] = [0x4D43_0001, addr as usize, len, 0, 0, 0];
+        let _result: usize;
+        // SAFETY: the documented client-request pattern; `args` outlives the asm.
+        unsafe {
+            core::arch::asm!(
+                "rol rdi, 3",
+                "rol rdi, 13",
+                "rol rdi, 61",
+                "rol rdi, 51",
+                "xchg rbx, rbx",
+                in("rax") args.as_ptr(),
+                inout("rdx") 0usize => _result,
+                out("rdi") _,
+                options(nostack),
+            );
+        }
+    }
+
+    /// `VALGRIND_MAKE_MEM_DEFINED` as the amd64 client request.
+    #[cfg(target_arch = "x86_64")]
+    unsafe fn valgrind_make_mem_defined(addr: *mut u8, len: usize) {
+        let args: [usize; 6] = [0x4D43_0002, addr as usize, len, 0, 0, 0];
+        let _result: usize;
+        // SAFETY: as `valgrind_make_mem_undefined`.
+        unsafe {
+            core::arch::asm!(
+                "rol rdi, 3",
+                "rol rdi, 13",
+                "rol rdi, 61",
+                "rol rdi, 51",
+                "xchg rbx, rbx",
+                in("rax") args.as_ptr(),
+                inout("rdx") 0usize => _result,
+                out("rdi") _,
+                options(nostack),
+            );
+        }
+    }
+
+    /// Marks a live `BIGNUM`'s magnitude secret.
+    ///
+    /// # Safety
+    ///
+    /// `b` is a live, non-NULL `BIGNUM`.
+    #[cfg(target_arch = "x86_64")]
+    unsafe fn taint_magnitude(b: *const crate::bn::bignum::BigNum) {
+        // SAFETY: `b` is live per the contract.
+        unsafe {
+            let d = &(*b).d;
+            valgrind_make_mem_undefined(
+                d.as_ptr() as *mut u8,
+                d.len() * core::mem::size_of::<u64>(),
+            );
+        }
+    }
+
+    /// Does the traditional `i2d_PrivateKey` path read a DER length from the private
+    /// components?  `RSA_set0_key`/`RSA_set0_factors`/`RSA_set0_crt_params` finish before the
+    /// magnitudes are marked undefined, so every value read after that point is tainted.  The
+    /// exported block is declassified before this test reads it, because the caller receives
+    /// it as output.  `CTGRIND_CONTROL=1` adds a deliberate branch on a marked limb, which
+    /// memcheck must report (negative control).
+    #[test]
+    fn ctgrind_private_key_der_length_reads_secret() {
+        // SAFETY: every pointer below is this test's own live object.
+        unsafe {
+            let k = small_rsa();
+            let pkey = crate::evp::pkey::EVP_PKEY_new();
+            assert!(!pkey.is_null());
+            assert_eq!(crate::evp::p_legacy_assign::EVP_PKEY_set1_RSA(pkey, k), 1);
+
+            #[cfg(target_arch = "x86_64")]
+            {
+                taint_magnitude((*k).d);
+                taint_magnitude((*k).p);
+                taint_magnitude((*k).q);
+                taint_magnitude((*k).dmp1);
+                taint_magnitude((*k).dmq1);
+                taint_magnitude((*k).iqmp);
+
+                if std::env::var_os("CTGRIND_CONTROL").is_some() {
+                    // Negative control: memcheck must flag this branch on a marked limb.
+                    let mut acc = 0u64;
+                    for &limb in (*(*k).d).d.iter() {
+                        if limb != 0 {
+                            acc = acc.wrapping_add(1);
+                        }
+                    }
+                    assert!(acc > 0);
+                }
+            }
+
+            let n = crate::asn1::i2d_evp::i2d_PrivateKey(pkey, ptr::null_mut());
+            assert!(n > 0, "the private key must encode");
+            let mut der: *mut c_uchar = ptr::null_mut();
+            assert_eq!(crate::asn1::i2d_evp::i2d_PrivateKey(pkey, &mut der), n);
+
+            // The exported encoding is the function's output, so this test may read it.
+            #[cfg(target_arch = "x86_64")]
+            valgrind_make_mem_defined(der, n as usize);
+
+            // SAFETY: `der` is the block `i2d_PrivateKey` allocated and this test owns; the
+            // owner's `Drop` is its single release at the authority's (NULL, 0) site.
+            drop(OwnedBlock::<c_uchar>::from_raw(der, ptr::null(), 0));
+            crate::evp::pkey::EVP_PKEY_free(pkey);
+            RSA_free(k);
+        }
+    }
 }
