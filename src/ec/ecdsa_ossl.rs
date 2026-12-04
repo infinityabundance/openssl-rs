@@ -59,8 +59,8 @@ use crate::ec::key::{
     EC_KEY_can_sign, EC_KEY_get0_group, EC_KEY_get0_private_key, EC_KEY_get0_public_key,
 };
 use crate::ec::lib::{
-    ossl_ec_group_do_inverse_ord, EC_GROUP_get0_order, EC_POINT_free,
-    EC_POINT_get_affine_coordinates, EC_POINT_mul, EC_POINT_new,
+    ossl_ec_group_do_inverse_ord, ossl_ec_group_do_inverse_ord_fixed_top, EC_GROUP_get0_order,
+    EC_POINT_free, EC_POINT_get_affine_coordinates, EC_POINT_mul, EC_POINT_new,
 };
 use crate::ec::p256::fixed_base::TypedSetup;
 use crate::ec::{EcKey, EcPoint, EcdsaSig};
@@ -793,8 +793,24 @@ unsafe fn ecdsa_sign_setup(
             return setup_err(ctx, ctx_in, k, r, x, tmp_point, ret);
         }
 
-        /* compute the inverse of k */
-        if ossl_ec_group_do_inverse_ord(group, k, k, ctx) == 0 {
+        /*
+         * Compute the inverse of k at the order's public limb count.
+         *
+         * `k⁻¹` is secret-derived and is read again by the signing arm's
+         * `s = s·k⁻¹` Montgomery product, whose `pad_to` copies `k⁻¹`'s stored
+         * limb count. The generic `ossl_ec_group_do_inverse_ord` leaves that
+         * count value-dependent (the Fermat ladder's normalising store), so the
+         * copy count would be a function of the nonce inverse. The fixed-store
+         * ladder variant stores at the modulus' public width instead, making the
+         * later read public geometry; the value is unchanged. This is the same
+         * per-call entry the SM2 signing equation (CT-SM2-PRODUCT-B) uses; the
+         * shared normalising entry kept for verify is untouched.
+         *
+         * `k` is this call's fresh, uniquely-owned scratch, so the in-place base
+         * staging the public-exponent arm performs is unobserved; it may alias
+         * `res` (it is passed as both here), which that arm's contract allows.
+         */
+        if ossl_ec_group_do_inverse_ord_fixed_top(group, k, k, ctx) == 0 {
             // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:238`, ERR_R_BN_LIB).
             raise_site(&err_sites::ECDSA_OSSL_238);
             return setup_err(ctx, ctx_in, k, r, x, tmp_point, ret);
@@ -1675,6 +1691,7 @@ mod tests {
         EC_KEY_free, EC_KEY_generate_key, EC_KEY_get0_private_key, EC_KEY_new_by_curve_name,
         EC_KEY_set_private_key, EC_KEY_set_public_key,
     };
+    use crate::ec::kmeth::ECDH_compute_key;
     use crate::ec::lib::{EC_GROUP_free, EC_POINT_cmp};
     use crate::runtime::obj::{NID_X9_62_prime256v1, NID_secp384r1};
 
@@ -5596,6 +5613,128 @@ mod tests {
 
             EC_POINT_free(produced);
             EC_POINT_free(expected);
+            BN_free(d);
+            BN_CTX_free(ctx);
+            EC_KEY_free(ec);
+        }
+    }
+
+    /// ctgrind case for **P-384 ECDH**: the shared x-coordinate is the secret, and it
+    /// reaches both `ossl_ec_GFp_simple_ladder_post` and the affine export
+    /// (`EC_POINT_get_affine_coordinates`).
+    ///
+    /// The peer point is `peer_scalar * G`, computed with defined values and held
+    /// public; the owner's private scalar is marked undefined and the same peer
+    /// multiplication is repeated through `ECDH_compute_key`. The private key's
+    /// magnitude is the only tainted input, exactly as in the scalar-mul case, so
+    /// the copy contexts this run reports are the ones the shared secret actually
+    /// takes.
+    ///
+    /// Gate: `valgrind --tool=memcheck --error-exitcode=99 <test-bin> --exact
+    /// ec::ecdsa_ossl::tests::ctgrind_p384_ecdh_taints_private_scalar --nocapture`.
+    /// `CTGRIND_CONTROL=1` branches on a marked scalar limb (negative control).
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn ctgrind_p384_ecdh_taints_private_scalar() {
+        // Two fixed scalars with top byte 0x3f / 0x2a: canonical and well below
+        // the P-384 order.
+        let mut scalar = [0u8; 48];
+        for (i, slot) in scalar.iter_mut().enumerate() {
+            *slot = 0x20u8.wrapping_add((i as u8).wrapping_mul(13));
+        }
+        scalar[0] = 0x3f;
+        let mut peer_scalar = [0u8; 48];
+        for (i, slot) in peer_scalar.iter_mut().enumerate() {
+            *slot = 0x40u8.wrapping_add((i as u8).wrapping_mul(7));
+        }
+        peer_scalar[0] = 0x2a;
+
+        // SAFETY: every pointer below is this case's own object, null-checked, and
+        // every client request names a live range of that object.
+        unsafe {
+            let ec = EC_KEY_new_by_curve_name(NID_secp384r1);
+            assert!(!ec.is_null(), "the P-384 key must allocate");
+            let group = EC_KEY_get0_group(ec);
+            assert!(!group.is_null());
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+            let d = fixed_bn(&scalar);
+            let peer = fixed_bn(&peer_scalar);
+            assert!(!d.is_null() && !peer.is_null());
+            assert_eq!(EC_KEY_set_private_key(ec, d), 1);
+
+            // The owner's public point and the peer point, both computed with
+            // defined scalars.
+            let public = EC_POINT_new(group);
+            let peer_point = EC_POINT_new(group);
+            assert!(!public.is_null() && !peer_point.is_null());
+            assert_eq!(
+                EC_POINT_mul(group, public, d, ptr::null(), ptr::null(), ctx),
+                1,
+                "the owner public point must compute"
+            );
+            assert_eq!(EC_KEY_set_public_key(ec, public), 1);
+            assert_eq!(
+                EC_POINT_mul(group, peer_point, peer, ptr::null(), ptr::null(), ctx),
+                1,
+                "the peer point must compute"
+            );
+
+            // Reference secret with the private scalar still defined.
+            let mut expected = [0u8; 48];
+            assert_eq!(
+                ECDH_compute_key(
+                    expected.as_mut_ptr().cast::<c_void>(),
+                    expected.len(),
+                    peer_point,
+                    ec,
+                    None,
+                ),
+                48,
+                "the reference ECDH must produce a 48-byte secret"
+            );
+
+            let priv_key = EC_KEY_get0_private_key(ec);
+            assert!(!priv_key.is_null());
+            taint_magnitude(priv_key);
+            if std::env::var_os("CTGRIND_CONTROL").is_some() {
+                // Negative control: memcheck must flag this branch on a marked
+                // scalar limb.
+                let mut acc = 0u64;
+                for &limb in &(*priv_key).d {
+                    if limb != 0 {
+                        acc = acc.wrapping_add(1);
+                    }
+                }
+                assert!(acc > 0);
+            }
+
+            let mut produced = [0u8; 48];
+            assert_eq!(
+                ECDH_compute_key(
+                    produced.as_mut_ptr().cast::<c_void>(),
+                    produced.len(),
+                    peer_point,
+                    ec,
+                    None,
+                ),
+                48,
+                "ECDH over a tainted private scalar must succeed"
+            );
+
+            // Declassify the private scalar and the shared secret before comparing:
+            // both are this case's authorised outputs, and the comparison must not
+            // branch on the taint.
+            valgrind_make_mem_defined((*priv_key).d.as_ptr() as *mut u8, (*priv_key).d.len() * 8);
+            valgrind_make_mem_defined(produced.as_mut_ptr(), produced.len());
+            assert_eq!(
+                produced, expected,
+                "a tainted-private ECDH secret equals the defined reference"
+            );
+
+            EC_POINT_free(peer_point);
+            EC_POINT_free(public);
+            BN_free(peer);
             BN_free(d);
             BN_CTX_free(ctx);
             EC_KEY_free(ec);
