@@ -1745,7 +1745,15 @@ mod tests {
         }
     }
 
-    /// Taint the limb storage of a live `BIGNUM`'s magnitude.
+    /// Taint the limb storage **and the stored-length word** of a live `BIGNUM`'s
+    /// magnitude.
+    ///
+    /// The limbs alone are not enough: `normalise` derives the `Vec<Limb>` length from
+    /// the value, and a contents-only taint leaves that word defined, so a downstream
+    /// read of it (`BN_copy`'s copy length, `pad_to`, `memmove` sizes, `BN_num_bits`,
+    /// slice bounds) is invisible. Marking the length word undefined is what makes
+    /// those reads fire; this is the instrument fix recorded as
+    /// `CT-LENGTH-TAINT-INSTRUMENT`.
     ///
     /// # Safety
     ///
@@ -1753,11 +1761,41 @@ mod tests {
     /// and the operation the case measures.
     #[cfg(target_arch = "x86_64")]
     unsafe fn taint_magnitude(b: *const BigNum) {
+        // Diagnostic axis for attribution. The default taints both; `CTGRIND_TAINT`
+        // selects `limbs` or `length` alone so a reported context can be assigned to
+        // a value read or a stored-length read instead of assumed.
+        let mode = std::env::var("CTGRIND_TAINT").unwrap_or_default();
+        let taint_limbs = mode != "length";
+        let taint_length = mode != "limbs";
         // SAFETY: `b` is live per this helper's contract; only the initialised limbs
-        // are marked, never the spare capacity.
+        // are marked, never the spare capacity. The limbs are marked first while the
+        // length is still defined, then the stored-length word itself.
         unsafe {
             let d = &(*b).d;
-            valgrind_make_mem_undefined(d.as_ptr() as *mut u8, d.len() * 8);
+            if taint_limbs {
+                valgrind_make_mem_undefined(d.as_ptr() as *mut u8, d.len() * 8);
+            }
+            if taint_length {
+                valgrind_make_mem_undefined(component_len_word(b), core::mem::size_of::<usize>());
+            }
+        }
+    }
+
+    /// Inverse of [`taint_magnitude`]: mark a live `BIGNUM`'s limb storage and its
+    /// stored-length word defined again, so the harness' own comparison and teardown
+    /// do not branch on the taint.
+    ///
+    /// # Safety
+    ///
+    /// `b` is live and these are exactly the ranges `taint_magnitude` marked.
+    #[cfg(target_arch = "x86_64")]
+    unsafe fn untaint_magnitude(b: *const BigNum) {
+        unsafe {
+            // The length word first, so the `d.len()` used for the limb range below is
+            // a defined read.
+            valgrind_make_mem_defined(component_len_word(b), core::mem::size_of::<usize>());
+            let d = &(*b).d;
+            valgrind_make_mem_defined(d.as_ptr() as *mut u8, d.len() * 8);
         }
     }
 
@@ -5599,7 +5637,7 @@ mod tests {
             // Declassify the scalar and the produced point before comparing: both
             // are this case's authorised outputs, and the comparison must not
             // itself branch on the taint.
-            valgrind_make_mem_defined((*d).d.as_ptr() as *mut u8, (*d).d.len() * 8);
+            untaint_magnitude(d);
             for b in [(*produced).x, (*produced).y, (*produced).z] {
                 if !b.is_null() {
                     valgrind_make_mem_defined((*b).d.as_ptr() as *mut u8, (*b).d.len() * 8);
@@ -5725,7 +5763,7 @@ mod tests {
             // Declassify the private scalar and the shared secret before comparing:
             // both are this case's authorised outputs, and the comparison must not
             // branch on the taint.
-            valgrind_make_mem_defined((*priv_key).d.as_ptr() as *mut u8, (*priv_key).d.len() * 8);
+            untaint_magnitude(priv_key);
             valgrind_make_mem_defined(produced.as_mut_ptr(), produced.len());
             assert_eq!(
                 produced, expected,
