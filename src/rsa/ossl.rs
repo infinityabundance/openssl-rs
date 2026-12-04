@@ -134,6 +134,7 @@ use crate::bn::mont::{
     bn_mod_exp_mont_consttime_x2_fixed, bn_mod_exp_mont_public_exponent,
     bn_mont_ctx_set_locked_admitted, mont_built_dirty, mont_geometry_bits, BN_MONT_CTX_free,
     BN_MONT_CTX_set_locked, BN_from_montgomery, BN_mod_exp_mont, BN_to_montgomery, MontCtx,
+    OwnedMontCtx,
 };
 use crate::digest::sha2::{SHA256, SHA256_DIGEST_LENGTH};
 use crate::evp::digest::{EVP_Digest, EVP_MD_fetch, EVP_MD_free, EvpMd};
@@ -421,11 +422,13 @@ unsafe fn free_bn_blinding(_idx: OsslUintMax, b: *mut c_void, _arg: *mut c_void)
 /// [`free_bn_blinding`]'s clearing twin: release the value **and** remove its slot.
 ///
 /// `rsa_ossl_finish` uses this rather than `free_bn_blinding` because a method transition must
-/// leave the store empty. Every stored blinding borrows `rsa->_method_mod_n` as its `m_ctx`
-/// (`RSA_setup_blinding` passes it to `BN_BLINDING_create_param`), and the same hook releases
-/// that context; a blinding left behind would hand the next private operation a released
-/// pointer. A NULL value is `ossl_sa_set`'s removal, and `ossl_sa_doall_arg` snapshots the
-/// leaves before it calls back, so re-entering the array here is sound.
+/// leave the store empty. Every stored blinding is one the built-in table created, and it borrows
+/// `rsa->_method_mod_n` as its `m_ctx` (`RSA_setup_blinding` passes it to
+/// `BN_BLINDING_create_param`); the same hook releases that context, so a blinding left behind
+/// would hand the next private operation a released pointer. A foreign table never stores a
+/// blinding: it builds one per operation from an operation-local domain. A NULL value is
+/// `ossl_sa_set`'s removal, and `ossl_sa_doall_arg` snapshots the leaves before it calls back,
+/// so re-entering the array here is sound.
 ///
 /// # Safety
 ///
@@ -676,16 +679,47 @@ unsafe fn rsa_get_public_exp(
 /// * **`n` is a `BN_with_flags` handle onto `rsa->n`**, so it is freed before the blinding is
 ///   returned and never escapes. The authority's comment says why that matters: the handle is a
 ///   second name for the caller's modulus.
-/// * **`BN_BLINDING_create_param` gets `rsa->meth->bn_mod_exp` and `rsa->_method_mod_n`**, so the
-///   first exponentiation inside the new context uses the key's own Montgomery context when the
-///   method has one — which is the default method's `BN_mod_exp_mont` and the *cache* the object's
-///   `RSA_FLAG_CACHE_PUBLIC` arm built. See the module note on the NULL test this crate adds.
+/// * **`BN_BLINDING_create_param` gets `rsa->meth->bn_mod_exp` and a caller-selected
+///   Montgomery context**: the built-in table passes `rsa->_method_mod_n` (the cache the
+///   object's `RSA_FLAG_CACHE_PUBLIC` arm built), so the first exponentiation inside the new
+///   context uses the key's own domain. A foreign table gets null here, because its copy of
+///   the slot may describe other key material and a blinding outlives this call; its private
+///   entry points use the internal body with an operation-local domain instead. See the module
+///   note on the NULL test this crate adds.
 ///
 /// # Safety
 /// `rsa` is a live object whose `meth` is a live table; `in_ctx` is NULL or a live `BN_CTX` that
 /// outlives this call. The answer is NULL or a blinding this call created, which the caller owns.
 #[no_mangle]
 pub unsafe extern "C" fn RSA_setup_blinding(rsa: *mut Rsa, in_ctx: *mut BnCtx) -> *mut Blinding {
+    // SAFETY: `rsa` is live per this function's contract, so `meth` is a live table.
+    unsafe {
+        // A blinding caches its `m_ctx` for its whole life. The built-in table's
+        // `_method_mod_n` is object-owned and outlives any blinding the object stores;
+        // a foreign table's copy may have been prewarmed from other key material and
+        // must not be handed to a context that outlives this call. Its blinding uses
+        // the non-Montgomery route instead; the private entry points, which have a
+        // local domain for the whole operation, pass one through the internal body.
+        let mont = if ptr::eq((*rsa).meth, rsa_pkcs1_ossl_meth()) {
+            (*rsa)._method_mod_n
+        } else {
+            ptr::null_mut()
+        };
+        rsa_setup_blinding_with_mont(rsa, in_ctx, mont)
+    }
+}
+
+/// The body of [`RSA_setup_blinding`], with the Montgomery context the caller wants
+/// the new blinding to use.
+///
+/// `mont` must be null, or a live context that outlives the returned blinding. The
+/// private entry points pass an operation-local domain for a foreign method and free
+/// the blinding before that domain is released.
+unsafe fn rsa_setup_blinding_with_mont(
+    rsa: *mut Rsa,
+    in_ctx: *mut BnCtx,
+    mont: *mut MontCtx,
+) -> *mut Blinding {
     let mut ctx = in_ctx;
     if ctx.is_null() {
         // SAFETY: `rsa` is live per this function's `# Safety` section, so `libctx` is NULL or a
@@ -746,19 +780,13 @@ pub unsafe extern "C" fn RSA_setup_blinding(rsa: *mut Rsa, in_ctx: *mut BnCtx) -
             // rsa->_method_mod_n)`. The one place this crate departs from it is the NULL
             // `bn_mod_exp` member, which the authority would call: see the module note.
             // SAFETY: `e` is NULL or live, `n` is the handle just built, `ctx` is live, `rsa->meth`
-            // is the live table the object carries and `_method_mod_n` is NULL or a live Montgomery
-            // context; `f` is the table's own exponentiation, handed the arguments the authority
-            // hands it, and `BN_BLINDING_create_param`'s contract is this call's.
+            // is the live table the object carries and `mont` is NULL or a live Montgomery context
+            // that outlives the returned blinding; `f` is the table's own exponentiation, handed the
+            // arguments the authority hands it, and `BN_BLINDING_create_param`'s contract is this
+            // call's.
             unsafe {
                 ret = match (*(*rsa).meth).bn_mod_exp {
-                    Some(f) => BN_BLINDING_create_param(
-                        ptr::null_mut(),
-                        e,
-                        n,
-                        ctx,
-                        Some(f),
-                        (*rsa)._method_mod_n,
-                    ),
+                    Some(f) => BN_BLINDING_create_param(ptr::null_mut(), e, n, ctx, Some(f), mont),
                     None => ptr::null_mut(),
                 };
             }
@@ -788,6 +816,44 @@ pub unsafe extern "C" fn RSA_setup_blinding(rsa: *mut Rsa, in_ctx: *mut BnCtx) -
     }
 
     ret
+}
+
+/// Prepare the Montgomery domain for `rsa->n` for one operation.
+///
+/// The built-in table keeps the domain in the object's `_method_mod_n` slot, owned
+/// by the object and released by `rsa_ossl_finish`/`rsa_clear_cached_mont`. That
+/// slot may have been prepared from earlier key material: an external `RSA_METHOD`
+/// (or a callback reached through one) can rewrite `n` without advancing
+/// `dirty_cnt`, so a foreign table must never read the prewarmed value. For any
+/// table other than the crate's own, this builds a fresh domain from the live
+/// modulus into `local`, whose `Drop` is its single release; the caller must keep
+/// `local` alive while it uses the returned pointer.
+///
+/// The test is the same public table-address comparison `rsa_ossl_mod_exp`,
+/// `rsa_ingest_crt_geometry` and the DH method make.
+///
+/// # Safety
+///
+/// `rsa` is a live object whose `n` is live; `ctx` is a live `BN_CTX`; `local`
+/// outlives every use of the returned pointer.
+unsafe fn rsa_operation_mod_n(
+    rsa: *mut Rsa,
+    ctx: *mut BnCtx,
+    local: &mut OwnedMontCtx,
+) -> *mut MontCtx {
+    // SAFETY: the caller's contract covers `n`, `ctx` and `local`'s lifetime.
+    unsafe {
+        if ptr::eq((*rsa).meth, rsa_pkcs1_ossl_meth()) {
+            BN_MONT_CTX_set_locked(
+                ptr::addr_of_mut!((*rsa)._method_mod_n),
+                (*rsa).lock,
+                (*rsa).n,
+                ctx,
+            )
+        } else {
+            local.prepare_locked((*rsa).n, ctx)
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -900,6 +966,7 @@ unsafe extern "C" fn rsa_ossl_public_encrypt(
             }
         }
 
+        let mut local_n = OwnedMontCtx::empty();
         'body: {
             if refused || i <= 0 {
                 break 'body;
@@ -916,23 +983,21 @@ unsafe extern "C" fn rsa_ossl_public_encrypt(
                 break 'body;
             }
 
-            if (*rsa).flags & RSA_FLAG_CACHE_PUBLIC != 0
-                && BN_MONT_CTX_set_locked(
-                    ptr::addr_of_mut!((*rsa)._method_mod_n),
-                    (*rsa).lock,
-                    (*rsa).n,
-                    ctx,
-                )
-                .is_null()
-            {
-                break 'body;
-            }
+            let mod_n = if (*rsa).flags & RSA_FLAG_CACHE_PUBLIC != 0 {
+                let mod_n = rsa_operation_mod_n(rsa, ctx, &mut local_n);
+                if mod_n.is_null() {
+                    break 'body;
+                }
+                mod_n
+            } else {
+                ptr::null_mut()
+            };
 
             // The authority's `rsa->meth->bn_mod_exp(...)`, with the module's recorded NULL
             // test: a table without an exponentiation is a fault there and a failure here.
             match (*(*rsa).meth).bn_mod_exp {
                 Some(bnexp) => {
-                    if bnexp(ret, f, (*rsa).e, (*rsa).n, ctx, (*rsa)._method_mod_n) == 0 {
+                    if bnexp(ret, f, (*rsa).e, (*rsa).n, ctx, mod_n) == 0 {
                         break 'body;
                     }
                 }
@@ -989,6 +1054,11 @@ unsafe extern "C" fn rsa_ossl_private_encrypt(
     unsafe {
         let mut r: c_int = -1;
         let mut blinding: *mut Blinding = ptr::null_mut();
+        // A foreign table's blinding is built for this operation only: it borrows a
+        // local domain, and a stored blinding could carry a factor from the key
+        // material the object held before a callback rewrote it.
+        let mut local_blinding = false;
+        let mut local_n = OwnedMontCtx::empty();
 
         let ctx: *mut BnCtx = BN_CTX_new_ex((*rsa).libctx);
         if ctx.is_null() {
@@ -1031,6 +1101,7 @@ unsafe extern "C" fn rsa_ossl_private_encrypt(
             }
         }
 
+        let builtin_method = ptr::eq((*rsa).meth, rsa_pkcs1_ossl_meth());
         'body: {
             if refused || i <= 0 {
                 break 'body;
@@ -1046,20 +1117,27 @@ unsafe extern "C" fn rsa_ossl_private_encrypt(
                 break 'body;
             }
 
-            if (*rsa).flags & RSA_FLAG_CACHE_PUBLIC != 0
-                && BN_MONT_CTX_set_locked(
-                    ptr::addr_of_mut!((*rsa)._method_mod_n),
-                    (*rsa).lock,
-                    (*rsa).n,
-                    ctx,
-                )
-                .is_null()
-            {
-                break 'body;
-            }
+            let mod_n = if (*rsa).flags & RSA_FLAG_CACHE_PUBLIC != 0 {
+                let mod_n = rsa_operation_mod_n(rsa, ctx, &mut local_n);
+                if mod_n.is_null() {
+                    break 'body;
+                }
+                mod_n
+            } else {
+                ptr::null_mut()
+            };
 
             if (*rsa).flags & RSA_FLAG_NO_BLINDING == 0 {
-                blinding = rsa_get_blinding(rsa, ctx);
+                if builtin_method {
+                    blinding = rsa_get_blinding(rsa, ctx);
+                } else {
+                    // The built-in route caches a blinding that borrows the object's
+                    // `_method_mod_n`. A foreign table gets a per-operation blinding
+                    // whose factor is derived from the live modulus in `mod_n`; it is
+                    // released before `local_n` at the `err:` label.
+                    blinding = rsa_setup_blinding_with_mont(rsa, ctx, mod_n);
+                    local_blinding = true;
+                }
                 if blinding.is_null() {
                     raise_site(&err_sites::RSA_OSSL_382);
                     break 'body;
@@ -1110,7 +1188,7 @@ unsafe extern "C" fn rsa_ossl_private_encrypt(
                 let bnexp = (*(*rsa).meth).bn_mod_exp;
                 match bnexp {
                     Some(f_) => {
-                        if f_(ret, f, d, (*rsa).n, ctx, (*rsa)._method_mod_n) == 0 {
+                        if f_(ret, f, d, (*rsa).n, ctx, mod_n) == 0 {
                             // SAFETY: `d` is this call's own handle.
                             BN_free(d);
                             break 'body;
@@ -1151,6 +1229,11 @@ unsafe extern "C" fn rsa_ossl_private_encrypt(
 
         // The authority's `err:` label. `buf_owner`'s `Drop` performs the buffer's single release
         // after `r` is evaluated, at the authority's own cleansing site.
+        if local_blinding {
+            // SAFETY: this blinding was created by `rsa_setup_blinding_with_mont` for this
+            // call and was never handed to the object's store.
+            BN_BLINDING_free(blinding);
+        }
         BN_CTX_end(ctx);
         BN_CTX_free(ctx);
         r
@@ -2095,6 +2178,11 @@ unsafe extern "C" fn rsa_ossl_private_decrypt(
         let mut r: c_int = -1;
         let mut kdk = [0u8; SHA256_DIGEST_LENGTH as usize];
         let mut blinding: *mut Blinding = ptr::null_mut();
+        // A foreign table's blinding is built for this operation only: it borrows a
+        // local domain, and a stored blinding could carry a factor from the key
+        // material the object held before a callback rewrote it.
+        let mut local_blinding = false;
+        let mut local_n = OwnedMontCtx::empty();
 
         let ctx: *mut BnCtx = BN_CTX_new_ex((*rsa).libctx);
         if ctx.is_null() {
@@ -2137,6 +2225,7 @@ unsafe extern "C" fn rsa_ossl_private_decrypt(
             return r;
         }
 
+        let builtin_method = ptr::eq((*rsa).meth, rsa_pkcs1_ossl_meth());
         'body: {
             /* make data into a big number */
             if BN_bin2bn(from, flen, f).is_null() {
@@ -2149,20 +2238,27 @@ unsafe extern "C" fn rsa_ossl_private_decrypt(
                 break 'body;
             }
 
-            if (*rsa).flags & RSA_FLAG_CACHE_PUBLIC != 0
-                && BN_MONT_CTX_set_locked(
-                    ptr::addr_of_mut!((*rsa)._method_mod_n),
-                    (*rsa).lock,
-                    (*rsa).n,
-                    ctx,
-                )
-                .is_null()
-            {
-                break 'body;
-            }
+            let mod_n = if (*rsa).flags & RSA_FLAG_CACHE_PUBLIC != 0 {
+                let mod_n = rsa_operation_mod_n(rsa, ctx, &mut local_n);
+                if mod_n.is_null() {
+                    break 'body;
+                }
+                mod_n
+            } else {
+                ptr::null_mut()
+            };
 
             if (*rsa).flags & RSA_FLAG_NO_BLINDING == 0 {
-                blinding = rsa_get_blinding(rsa, ctx);
+                if builtin_method {
+                    blinding = rsa_get_blinding(rsa, ctx);
+                } else {
+                    // The built-in route caches a blinding that borrows the object's
+                    // `_method_mod_n`. A foreign table gets a per-operation blinding
+                    // whose factor is derived from the live modulus in `mod_n`; it is
+                    // released before `local_n` at the `err:` label.
+                    blinding = rsa_setup_blinding_with_mont(rsa, ctx, mod_n);
+                    local_blinding = true;
+                }
                 if blinding.is_null() {
                     raise_site(&err_sites::RSA_OSSL_618);
                     break 'body;
@@ -2209,7 +2305,7 @@ unsafe extern "C" fn rsa_ossl_private_decrypt(
                 BN_with_flags(d, (*rsa).d, BN_FLG_CONSTTIME);
                 match (*(*rsa).meth).bn_mod_exp {
                     Some(bnexp) => {
-                        if bnexp(ret, f, d, (*rsa).n, ctx, (*rsa)._method_mod_n) == 0 {
+                        if bnexp(ret, f, d, (*rsa).n, ctx, mod_n) == 0 {
                             // SAFETY: `d` is this call's own handle.
                             BN_free(d);
                             break 'body;
@@ -2340,6 +2436,11 @@ unsafe extern "C" fn rsa_ossl_private_decrypt(
 
         // The authority's `err:` label. `buf_owner`'s `Drop` performs the buffer's single release
         // after `r` is evaluated, at the authority's own cleansing site.
+        if local_blinding {
+            // SAFETY: this blinding was created by `rsa_setup_blinding_with_mont` for this
+            // call and was never handed to the object's store.
+            BN_BLINDING_free(blinding);
+        }
         BN_CTX_end(ctx);
         BN_CTX_free(ctx);
         // The KDK is derived from secret key material; wipe the stack copy on every exit. The
@@ -2432,6 +2533,7 @@ unsafe extern "C" fn rsa_ossl_public_decrypt(
             return r;
         }
 
+        let mut local_n = OwnedMontCtx::empty();
         'body: {
             if BN_bin2bn(from, flen, f).is_null() {
                 break 'body;
@@ -2442,21 +2544,19 @@ unsafe extern "C" fn rsa_ossl_public_decrypt(
                 break 'body;
             }
 
-            if (*rsa).flags & RSA_FLAG_CACHE_PUBLIC != 0
-                && BN_MONT_CTX_set_locked(
-                    ptr::addr_of_mut!((*rsa)._method_mod_n),
-                    (*rsa).lock,
-                    (*rsa).n,
-                    ctx,
-                )
-                .is_null()
-            {
-                break 'body;
-            }
+            let mod_n = if (*rsa).flags & RSA_FLAG_CACHE_PUBLIC != 0 {
+                let mod_n = rsa_operation_mod_n(rsa, ctx, &mut local_n);
+                if mod_n.is_null() {
+                    break 'body;
+                }
+                mod_n
+            } else {
+                ptr::null_mut()
+            };
 
             match (*(*rsa).meth).bn_mod_exp {
                 Some(bnexp) => {
-                    if bnexp(ret, f, (*rsa).e, (*rsa).n, ctx, (*rsa)._method_mod_n) == 0 {
+                    if bnexp(ret, f, (*rsa).e, (*rsa).n, ctx, mod_n) == 0 {
                         break 'body;
                     }
                 }
@@ -2857,12 +2957,14 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
         } else {
             ptr::null_mut()
         };
-        // Contexts this call builds for the external-method path; released at `err:`.
-        let mut local_p: *mut MontCtx = ptr::null_mut();
-        let mut local_q: *mut MontCtx = ptr::null_mut();
-        let mut local_n: *mut MontCtx = ptr::null_mut();
-        let mut local_m: [*mut MontCtx; (RSA_MAX_PRIME_NUM - 2) as usize] =
-            [ptr::null_mut(); (RSA_MAX_PRIME_NUM - 2) as usize];
+        // Contexts this call builds for the external-method path. The owner releases each
+        // through the same `BN_MONT_CTX_free` the object's `finish` hook uses, on every
+        // exit; no pointer is left to an `err:`-label release.
+        let mut local_p = OwnedMontCtx::empty();
+        let mut local_q = OwnedMontCtx::empty();
+        let mut local_n = OwnedMontCtx::empty();
+        let mut local_m: [OwnedMontCtx; (RSA_MAX_PRIME_NUM - 2) as usize] =
+            core::array::from_fn(|_| OwnedMontCtx::empty());
         if !failed && (*rsa).flags & RSA_FLAG_CACHE_PRIVATE != 0 {
             // SAFETY: `BN_new` takes no pointers.
             let factor = BN_new();
@@ -2891,12 +2993,7 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                             ctx,
                         )
                     } else {
-                        BN_MONT_CTX_set_locked(
-                            ptr::addr_of_mut!(local_p),
-                            ptr::null_mut(),
-                            factor,
-                            ctx,
-                        )
+                        local_p.prepare_locked(factor, ctx)
                     };
                     if ctx_p.is_null() {
                         break 'cache false;
@@ -2923,12 +3020,7 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                             ctx,
                         )
                     } else {
-                        BN_MONT_CTX_set_locked(
-                            ptr::addr_of_mut!(local_q),
-                            ptr::null_mut(),
-                            factor,
-                            ctx,
-                        )
+                        local_q.prepare_locked(factor, ctx)
                     };
                     if ctx_q.is_null() {
                         break 'cache false;
@@ -2950,17 +3042,12 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                         // SAFETY: the stack's elements are `RSA_PRIME_INFO` records this object
                         // owns, and `pinfo->r` is a live prime.
                         BN_with_flags(factor, (*pinfo).r, BN_FLG_CONSTTIME);
-                        let slot = if builtin_method {
-                            ptr::addr_of_mut!((*pinfo).m)
-                        } else {
-                            ptr::addr_of_mut!(local_m[n as usize])
-                        };
-                        let lock = if builtin_method {
-                            (*rsa).lock
-                        } else {
-                            ptr::null_mut()
-                        };
-                        if BN_MONT_CTX_set_locked(slot, lock, factor, ctx).is_null() {
+                        if builtin_method {
+                            let slot = ptr::addr_of_mut!((*pinfo).m);
+                            if BN_MONT_CTX_set_locked(slot, (*rsa).lock, factor, ctx).is_null() {
+                                break 'cache false;
+                            }
+                        } else if local_m[n as usize].prepare_locked(factor, ctx).is_null() {
                             break 'cache false;
                         }
                         n += 1;
@@ -3024,7 +3111,7 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                     ctx,
                 )
             } else {
-                BN_MONT_CTX_set_locked(ptr::addr_of_mut!(local_n), ptr::null_mut(), (*rsa).n, ctx)
+                local_n.prepare_locked((*rsa).n, ctx)
             };
             if ctx_n.is_null() {
                 failed = true;
@@ -3224,7 +3311,7 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                             let extra_m = if builtin_method {
                                 (*pinfo).m
                             } else {
-                                local_m[n as usize]
+                                local_m[n as usize].as_ptr()
                             };
                             bnexp(m[n as usize], r1, di, (*pinfo).r, ctx, extra_m) != 0
                         }
@@ -3486,12 +3573,6 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
 
         // The authority's `err:` label. `ret` is the answer on every path: the success arms above set
         // it to 1 and the failure arms leave it 0, which is what `int ret = 0` at the top means.
-        BN_MONT_CTX_free(local_p);
-        BN_MONT_CTX_free(local_q);
-        BN_MONT_CTX_free(local_n);
-        for m in local_m {
-            BN_MONT_CTX_free(m);
-        }
         BN_CTX_end(ctx);
         ret
     }
@@ -6163,6 +6244,183 @@ mod tests {
             BN_free(input);
             BN_free(out_a);
             BN_free(out_b);
+            BN_CTX_free(ctx);
+            RSA_free(a);
+            RSA_free(b);
+            RSA_meth_free(custom);
+            BN_free(e);
+        }
+    }
+
+    /// PFP external-method boundary, continued: the prewarmed `_method_mod_n` slot,
+    /// the non-CRT exponentiation and blinding are all prepared from the live modulus
+    /// for any table but the crate's own. A foreign table receives the raw `*mut RSA`,
+    /// so it can transplant `n`/`e`/`d` (and the CRT pair) without advancing
+    /// `dirty_cnt`; the n-domain and any blinding derived from the old key are then
+    /// stale for the new one.
+    ///
+    /// The test prewarms a built-in key, including a cached blinding, swaps in a
+    /// duplicated table and transplants a second key's components in place. It then
+    /// requires a blinded CRT signature and a non-CRT decryption to equal the
+    /// untouched second key's results. The fallback counter and the blinding reuse
+    /// are the control: with the method gate forced true, the stale n-domain drives
+    /// the arithmetic off-key.
+    #[test]
+    fn an_external_method_does_not_trust_the_prewarmed_n_domain() {
+        use crate::bn::bignum::{BN_dup, BN_new, BN_set_word, BigNum};
+        use crate::bn::ctx::{BN_CTX_free, BN_CTX_new};
+        use crate::rsa::gen::RSA_generate_key_ex;
+        use crate::rsa::object::{
+            RSA_free, RSA_get0_crt_params, RSA_get0_factors, RSA_get0_key, RSA_new, RSA_size,
+        };
+        use crate::rsa::{RSA_meth_dup, RSA_meth_free};
+
+        // SAFETY: every object below is created and released here and is live for each
+        // call; every direct field write replaces an owned member with a fresh duplicate.
+        unsafe {
+            let e = BN_new();
+            assert!(!e.is_null());
+            assert_eq!(BN_set_word(e, 65537), 1);
+            let a = RSA_new();
+            let b = RSA_new();
+            assert!(!a.is_null() && !b.is_null());
+            assert_eq!(RSA_generate_key_ex(a, 1024, e, ptr::null_mut()), 1);
+            assert_eq!(RSA_generate_key_ex(b, 1024, e, ptr::null_mut()), 1);
+
+            let num = RSA_size(a);
+            assert!(num > 0);
+            let num = num as usize;
+            let message = [0x11u8, 0x22, 0x33];
+
+            // Prewarm A's admitted CRT cache, then run a blinded signature so the
+            // object holds both a prewarmed n-domain and a cached blinding derived
+            // from A's modulus. Both are exactly what the old code would reuse.
+            rsa_ingest_crt_geometry(a);
+            assert!(!(*a)._method_mod_p.is_null() && !(*a)._method_mod_q.is_null());
+            let input = BN_new();
+            let scratch = BN_new();
+            assert!(!input.is_null() && !scratch.is_null());
+            assert_eq!(BN_set_word(input, 0x42), 1);
+            let ctx = BN_CTX_new();
+            assert!(!ctx.is_null());
+            assert_eq!(rsa_ossl_mod_exp(scratch, input, a, ctx), 1);
+            let mut warm = vec![0u8; num];
+            assert_eq!(
+                rsa_ossl_private_encrypt(
+                    message.len() as c_int,
+                    message.as_ptr(),
+                    warm.as_mut_ptr(),
+                    a,
+                    RSA_PKCS1_PADDING,
+                ),
+                num as c_int
+            );
+            let generation = (*a).dirty_cnt;
+            assert!(!(*a)._method_mod_n.is_null());
+            assert!(!ossl_rsa_get_thread_bn_blinding(a).is_null());
+
+            // The external table: a duplicate whose crypt hooks are the same functions
+            // but whose address differs from `RSA_PKCS1_OpenSSL()`.
+            let custom = RSA_meth_dup(RSA_PKCS1_OpenSSL());
+            assert!(!custom.is_null());
+            (*a).meth = custom;
+
+            // The callback transplants B's material in place, leaving `dirty_cnt` and
+            // every cache slot untouched.
+            let mut bn: *const BigNum = ptr::null();
+            let mut be: *const BigNum = ptr::null();
+            let mut bd: *const BigNum = ptr::null();
+            RSA_get0_key(b, &mut bn, &mut be, &mut bd);
+            let mut bp: *const BigNum = ptr::null();
+            let mut bq: *const BigNum = ptr::null();
+            RSA_get0_factors(b, &mut bp, &mut bq);
+            let mut bdmp1: *const BigNum = ptr::null();
+            let mut bdmq1: *const BigNum = ptr::null();
+            let mut biqmp: *const BigNum = ptr::null();
+            RSA_get0_crt_params(b, &mut bdmp1, &mut bdmq1, &mut biqmp);
+            BN_free((*a).n);
+            BN_free((*a).e);
+            BN_free((*a).d);
+            BN_free((*a).p);
+            BN_free((*a).q);
+            BN_free((*a).dmp1);
+            BN_free((*a).dmq1);
+            BN_free((*a).iqmp);
+            (*a).n = BN_dup(bn);
+            (*a).e = BN_dup(be);
+            (*a).d = BN_dup(bd);
+            (*a).p = BN_dup(bp);
+            (*a).q = BN_dup(bq);
+            (*a).dmp1 = BN_dup(bdmp1);
+            (*a).dmq1 = BN_dup(bdmq1);
+            (*a).iqmp = BN_dup(biqmp);
+            assert_eq!((*a).dirty_cnt, generation);
+            assert!(!(*a)._method_mod_n.is_null());
+
+            // Blinded CRT signature: the foreign path must derive its n-domain and its
+            // blinding factor from B's live modulus, not from A's cache.
+            let mut sig_a = vec![0u8; num];
+            let mut sig_b = vec![0u8; num];
+            assert_eq!(
+                rsa_ossl_private_encrypt(
+                    message.len() as c_int,
+                    message.as_ptr(),
+                    sig_a.as_mut_ptr(),
+                    a,
+                    RSA_PKCS1_PADDING,
+                ),
+                num as c_int
+            );
+            assert_eq!(
+                rsa_ossl_private_encrypt(
+                    message.len() as c_int,
+                    message.as_ptr(),
+                    sig_b.as_mut_ptr(),
+                    b,
+                    RSA_PKCS1_PADDING,
+                ),
+                num as c_int
+            );
+            assert_eq!(sig_a, sig_b, "foreign-method blinded signature");
+
+            // Non-CRT decryption: drop A's CRT half so the plain `d` exponentiation is
+            // taken. The stale n-domain is still in `_method_mod_n`.
+            BN_free((*a).p);
+            BN_free((*a).q);
+            BN_free((*a).dmp1);
+            BN_free((*a).dmq1);
+            BN_free((*a).iqmp);
+            (*a).p = ptr::null_mut();
+            (*a).q = ptr::null_mut();
+            (*a).dmp1 = ptr::null_mut();
+            (*a).dmq1 = ptr::null_mut();
+            (*a).iqmp = ptr::null_mut();
+            let mut dec_a = vec![0u8; num];
+            let mut dec_b = vec![0u8; num];
+            assert_eq!(
+                rsa_ossl_private_decrypt(
+                    num as c_int,
+                    sig_b.as_ptr(),
+                    dec_a.as_mut_ptr(),
+                    a,
+                    RSA_NO_PADDING,
+                ),
+                num as c_int
+            );
+            assert_eq!(
+                rsa_ossl_private_decrypt(
+                    num as c_int,
+                    sig_b.as_ptr(),
+                    dec_b.as_mut_ptr(),
+                    b,
+                    RSA_NO_PADDING,
+                ),
+                num as c_int
+            );
+            assert_eq!(dec_a, dec_b, "foreign-method non-CRT decryption");
+
+            BN_free(input);
+            BN_free(scratch);
             BN_CTX_free(ctx);
             RSA_free(a);
             RSA_free(b);

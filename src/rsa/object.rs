@@ -536,12 +536,13 @@ pub unsafe extern "C" fn RSA_get_method(rsa: *const Rsa) -> *const RsaMethod {
 /// for such a table: `rsa_ossl_mod_exp` tests the public method address (the same test
 /// `ossl_rsa_is_foreign` and the DH method make) and, for any other table, rebuilds the
 /// `p`/`q`/`n` domains from the live components instead of reading the prewarmed slots;
-/// `rsa_ingest_crt_geometry` likewise refuses to prewarm a foreign-method object. The
-/// remaining dependency is the authority's own: the private entry points' `_method_mod_n`
-/// use for blinding and the non-CRT exponentiation is the method's cache, so a callback that
-/// rewrites `n` after that cache was built must invalidate it. That is an explicit retained
-/// obligation, not an assumption; it is the only component-mutation route the crate does not
-/// control.
+/// `rsa_ingest_crt_geometry` likewise refuses to prewarm a foreign-method object. The same
+/// address test covers the `n` domain: every entry point builds `_method_mod_n` for a
+/// foreign table into an operation-local owner (released through `BN_MONT_CTX_free`)
+/// instead of reading the object's slot, and a foreign blinding is created for the
+/// operation from that local domain and freed before it. The object-owned
+/// `_method_mod_n` is therefore read only for the crate's own table, and no
+/// callback-writable cache slot is trusted.
 ///
 /// # Safety
 /// `rsa` is a live object; `meth` is a live table that outlives its use.

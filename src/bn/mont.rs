@@ -704,6 +704,70 @@ pub unsafe extern "C" fn BN_MONT_CTX_free(mont: *mut MontCtx) {
     });
 }
 
+/// An operation-local, uniquely-owned Montgomery context.
+///
+/// The crate's cached contexts are owned by their enclosing ABI object and released
+/// by that object's `finish` hook. A caller that must build one for a single
+/// operation — because the enclosing object's cache cannot be trusted — needs the
+/// same single release on every exit, including an early return. This owner is that
+/// release: it holds only a context it published itself through
+/// [`prepare_locked`](Self::prepare_locked), and its `Drop` calls the one authority
+/// releaser ([`BN_MONT_CTX_free`]).
+///
+/// The safe interface cannot manufacture a context pointer: the only way to give the
+/// owner a value is through the `unsafe` preparation entry, whose contract requires
+/// a live modulus. A safe caller therefore cannot make `Drop` release an invalid
+/// pointer.
+pub(crate) struct OwnedMontCtx {
+    ptr: *mut MontCtx,
+}
+
+impl OwnedMontCtx {
+    /// An owner that holds no context. Its `Drop` is a no-op.
+    pub(crate) const fn empty() -> Self {
+        Self {
+            ptr: core::ptr::null_mut(),
+        }
+    }
+
+    /// Prepare a new context for `m` through the authority's locked publication
+    /// routine and adopt it.
+    ///
+    /// A slot that already holds a context is returned unchanged, exactly as
+    /// [`BN_MONT_CTX_set_locked`] does; an owner built by [`empty`](Self::empty)
+    /// therefore always receives a context this call published.
+    ///
+    /// # Safety
+    ///
+    /// `m` must be null or a live `BIGNUM` that outlives the call; `ctx` must be null
+    /// or a live `BN_CTX`. The returned pointer is live for as long as this owner and
+    /// no other owner releases it.
+    pub(crate) unsafe fn prepare_locked(
+        &mut self,
+        m: *const BigNum,
+        ctx: *mut BnCtx,
+    ) -> *mut MontCtx {
+        // SAFETY: the caller's contract; `self.ptr` is null or a context this owner
+        // published, and the setter never frees or replaces a published context.
+        unsafe { BN_MONT_CTX_set_locked(&mut self.ptr, core::ptr::null_mut(), m, ctx) }
+    }
+
+    /// The context this owner holds, or null.
+    pub(crate) fn as_ptr(&self) -> *mut MontCtx {
+        self.ptr
+    }
+}
+
+impl Drop for OwnedMontCtx {
+    fn drop(&mut self) {
+        if !self.ptr.is_null() {
+            // SAFETY: the only writer of `self.ptr` is `prepare_locked`, which takes
+            // its value from `BN_MONT_CTX_set_locked`; this is its single release.
+            unsafe { BN_MONT_CTX_free(self.ptr) };
+        }
+    }
+}
+
 /// `int BN_MONT_CTX_set(BN_MONT_CTX *mont, const BIGNUM *mod, BN_CTX *ctx)`
 ///
 /// # Safety
