@@ -1,0 +1,17 @@
+head_commit f4653539a85bc849057ed4e41a8caadbf5c9537c
+src_fingerprint 591061771df3be14d9b89bf955c357a0a229ed8a177ae5a97caabc6683314dc0
+sign_rs_sha256 55a5e010653be7664f3c0e043482ef72715f4da9b8de58bcd34560f8b0e3dc71
+rand_lib_rs_sha256 c94a17117dfa23698362bf1c81642007f24c1fee4d5cbfdae63de66aeaaa3012
+worktree_diff_sha256 52806f67ae17585a7038b8a7482307c0126fb6e9d54dc5939f3f8afd291cc3b7
+libcrypto_sha256 67564d91ac605399d6d872b27ce287aade07fef51e2c6bff554aea339878daec
+libssl_sha256 3a2531f99c2967382cf3931f2dc8889664d8bc36f74c54a0202814e3d1eec6b6
+canary_sha256 9905dc99f9bb77720a09440463474fa2367ba98e46b94024f292451b202e8b86
+build_id 5df2b6c60144ff5a56748ebfa5b95a09bc62b969
+rustc rustc 1.98.1 (48a229cea 2026-09-01)
+valgrind valgrind-3.19.0
+court_mem_max 4294967296
+court_mem_peak 4294967296
+court_mem_events low 0 high 0 max 23619 oom 0 oom_kill 0 oom_group_kill 0 sock_throttled 0 
+rlmit_data_kib 4194304
+timing_before_dso 61ecd6a7f26bfb10987ef9adbf49153fee6a8931636aa361c55f5a20930c04a9
+note: source is HEAD f4653539a plus the uncommitted working tree (user instruction: do not commit). The before DSO is court/tmp/ct-dsa/cand/distribution/libcrypto.so.3 (source 9dac4115c); it differs from HEAD only in evidence/docs, so its build-relevant SM2 source is identical.

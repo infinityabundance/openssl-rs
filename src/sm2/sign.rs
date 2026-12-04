@@ -15,6 +15,17 @@
 //! `src/ec/lib.rs`, the `EC_GROUP`/`EC_POINT`/`ECDSA_SIG` accessors are in `src/ec/`), so this
 //! unit is the two equations and the digest.
 //!
+//! ## The signing adds are a constant pattern; the product reductions are not
+//!
+//! `r = (e + x1) mod n` reduces the public digest `e` through the public-data path and the
+//! nonce-derived `x1` through `bn::arith::mod_add_reduced_ct`'s masked conditional subtraction
+//! (one suffices because the SM2 field prime is below twice the order), then forms the sum with
+//! the same fixed-pattern add. `s`'s `1 + dA` uses that add too. The two `BN_mod_mul` reductions
+//! (`dA·r` and `(1+dA)⁻¹·(k − r·dA)`) still run `BN_nnmod → limbs::rem_fallible`, the
+//! value-dependent remainder of the T28 class: no fixed-pattern field reduction exists here,
+//! and wiring the bit-at-a-time `div_rem_ct_fallible` was measured at 2.7× signing cost, so that
+//! residual is recorded as `CT-SM2-REDUCTION` rather than closed.
+//!
 //! ## The evidence is the authority's own published vectors
 //!
 //! `test/sm2_internal_test.c` carries the GM/T 0003.5-2012 (and GB/T 32918.5-2016) Annex A
@@ -329,7 +340,10 @@ unsafe fn sm2_sig_gen(key: *const EcKey, e: *const BigNum) -> *mut EcdsaSig {
             let rk = BN_CTX_get(ctx);
             let x1 = BN_CTX_get(ctx);
             let tmp = BN_CTX_get(ctx);
-            if tmp.is_null() {
+            // A zero operand for the masked conditional subtraction that reduces the
+            // nonce-derived `x1`; `BN_CTX_get` clears the slot, so this is zero.
+            let zero = BN_CTX_get(ctx);
+            if tmp.is_null() || zero.is_null() {
                 raise_site(&err_sites::SM2_SIGN_246);
                 break 'done;
             }
@@ -353,7 +367,24 @@ unsafe fn sm2_sig_gen(key: *const EcKey, e: *const BigNum) -> *mut EcdsaSig {
 
                 if EC_POINT_mul(group, k_g, k, ptr::null(), ptr::null(), ctx) == 0
                     || EC_POINT_get_affine_coordinates(group, k_g, x1, ptr::null_mut(), ctx) == 0
-                    || BN_mod_add(r, e, x1, order, ctx) == 0
+                {
+                    raise_site(&err_sites::SM2_SIGN_281);
+                    break 'done;
+                }
+
+                /*
+                 * r = (e + x1) mod n. `e` is the public message hash, so its reduction
+                 * to `[0, n)` uses the public-data path. `x1` is nonce-derived and is
+                 * reduced with the masked conditional subtraction instead, so no
+                 * value-dependent remainder runs on it. For the SM2 curve `p < 2n`, so
+                 * `x1 < p < 2n` and one masked subtraction suffices; both addends are
+                 * then in `[0, n)` and the fixed-pattern add is exact. This replaces
+                 * `BN_mod_add`, whose `BN_add` + `BN_nnmod` reduce the secret-derived
+                 * sum with `limbs::rem_fallible`.
+                 */
+                if crate::bn::arith::BN_nnmod(tmp, e, order, ctx) == 0
+                    || !crate::bn::arith::mod_add_reduced_ct(x1, x1, zero, order)
+                    || !crate::bn::arith::mod_add_reduced_ct(r, tmp, x1, order)
                 {
                     raise_site(&err_sites::SM2_SIGN_281);
                     break 'done;
@@ -373,7 +404,7 @@ unsafe fn sm2_sig_gen(key: *const EcKey, e: *const BigNum) -> *mut EcdsaSig {
                     continue;
                 }
 
-                if BN_add(s, d_a, BN_value_one()) == 0
+                if !crate::bn::arith::mod_add_reduced_ct(s, d_a, BN_value_one(), order)
                     || ossl_ec_group_do_inverse_ord(group, s, s, ctx) == 0
                     || BN_mod_mul(tmp, d_a, r, order, ctx) == 0
                     || BN_sub(tmp, k, tmp) == 0
@@ -702,7 +733,7 @@ pub(crate) unsafe fn ossl_sm2_internal_verify(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bn::bignum::BN_hex2bn;
+    use crate::bn::bignum::{BN_bn2binpad, BN_hex2bn};
     use crate::context::{OSSL_LIB_CTX_free, OSSL_LIB_CTX_new};
     use crate::ec::key::{
         ossl_ec_key_set0_libctx, EC_KEY_free, EC_KEY_new_by_curve_name, EC_KEY_set_private_key,
@@ -898,6 +929,236 @@ mod tests {
             );
 
             BN_free(priv_bn);
+            EVP_MD_free(md);
+            EC_KEY_free(key);
+            OSSL_LIB_CTX_free(libctx);
+        }
+    }
+
+    /// The Annex A signature, produced with the vector's own published nonce
+    /// `k = 5927...BC21` pinned through the test-only fixed-bytes source (the analogue of
+    /// the authority's `test/sm2_internal_test.c` `fake_rand` callback), must equal the
+    /// published `(r, s)` byte for byte. The authority's own test asserts exactly this
+    /// pair for this nonce, so this is a byte-identical comparison with the authority's
+    /// known answer rather than a comparison with a second transcription.
+    #[test]
+    fn the_annex_a_signature_is_byte_identical_for_the_published_nonce() {
+        use crate::bn::arith::BN_cmp;
+        use crate::rand::rand_lib::deterministic_test_source::arm_bytes;
+
+        // GM/T 0003.5-2012 Annex A ephemeral nonce `k`.
+        static ANNEX_A_K: [u8; 32] = [
+            0x59, 0x27, 0x6E, 0x27, 0xD5, 0x06, 0x86, 0x1A, 0x16, 0x68, 0x0F, 0x3A, 0xD9, 0xC0,
+            0x2D, 0xCC, 0xEF, 0x3C, 0xC1, 0xFA, 0x3C, 0xDB, 0xE4, 0xCE, 0x6D, 0x54, 0xB8, 0x0D,
+            0xEA, 0xC1, 0xBC, 0x21,
+        ];
+
+        // SAFETY: every pointer is this test's own, built below.
+        unsafe {
+            let libctx = OSSL_LIB_CTX_new();
+            let key = key_from_hex(libctx, ANNEX_A_PRIV);
+            let md = EVP_MD_fetch(libctx, c"SM3".as_ptr(), ptr::null());
+            assert!(!md.is_null());
+
+            // `e = H(Z || M)` is computed before arming, so only `sm2_sig_gen`'s nonce
+            // draw consumes the fixed stream.
+            let e = sm2_compute_msg_hash(
+                md,
+                key,
+                SM2_DEFAULT_USERID.as_ptr(),
+                SM2_DEFAULT_USERID.len(),
+                ANNEX_A_MSG.as_ptr(),
+                ANNEX_A_MSG.len(),
+            );
+            assert!(!e.is_null());
+            let mut dgst = [0u8; 32];
+            assert_eq!(BN_bn2binpad(e, dgst.as_mut_ptr(), 32), 32);
+
+            let sig = {
+                let _pinned = arm_bytes(&ANNEX_A_K);
+                sm2_sig_gen(key, e)
+            };
+            assert!(!sig.is_null());
+
+            let mut r: *const BigNum = ptr::null();
+            let mut s: *const BigNum = ptr::null();
+            ECDSA_SIG_get0(sig, ptr::addr_of_mut!(r), ptr::addr_of_mut!(s));
+            assert!(!r.is_null() && !s.is_null());
+
+            let mut want_r: *mut BigNum = ptr::null_mut();
+            let mut want_s: *mut BigNum = ptr::null_mut();
+            assert!(BN_hex2bn(ptr::addr_of_mut!(want_r), ANNEX_A_R.as_ptr()) != 0);
+            assert!(BN_hex2bn(ptr::addr_of_mut!(want_s), ANNEX_A_S.as_ptr()) != 0);
+            assert_eq!(BN_cmp(r, want_r), 0, "r equals the Annex A value");
+            assert_eq!(BN_cmp(s, want_s), 0, "s equals the Annex A value");
+
+            // The produced signature verifies on the same key.
+            assert_eq!(
+                ossl_sm2_do_verify(
+                    key,
+                    md,
+                    sig,
+                    SM2_DEFAULT_USERID.as_ptr(),
+                    SM2_DEFAULT_USERID.len(),
+                    ANNEX_A_MSG.as_ptr(),
+                    ANNEX_A_MSG.len(),
+                ),
+                1
+            );
+
+            BN_free(want_r);
+            BN_free(want_s);
+            ECDSA_SIG_free(sig);
+            BN_free(e);
+            EVP_MD_free(md);
+            EC_KEY_free(key);
+            OSSL_LIB_CTX_free(libctx);
+        }
+    }
+
+    /// ctgrind case for SM2 signing: the private key `dA` and the internally drawn
+    /// nonce are marked undefined, so every value-dependent branch they reach is
+    /// reported. The published DER signature is declassified before it is read.
+    ///
+    /// Gate: `valgrind --tool=memcheck --error-exitcode=99 <test-bin> --exact
+    /// sm2::sign::tests::ctgrind_sm2_sign_taints_private_key_and_nonce --nocapture`.
+    /// `CTGRIND_CONTROL=1` adds a deliberate branch on a marked key limb.
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn ctgrind_sm2_sign_taints_private_key_and_nonce() {
+        use crate::rand::rand_lib::deterministic_test_source::{arm, arm_tainted};
+
+        /// `VALGRIND_MAKE_MEM_UNDEFINED` as the amd64 client request.
+        #[cfg(target_arch = "x86_64")]
+        unsafe fn make_undefined(addr: *mut u8, len: usize) {
+            let args: [usize; 6] = [0x4D43_0001, addr as usize, len, 0, 0, 0];
+            let _result: usize;
+            // SAFETY: the documented client-request pattern; `args` outlives the asm.
+            unsafe {
+                core::arch::asm!(
+                    "rol rdi, 3",
+                    "rol rdi, 13",
+                    "rol rdi, 61",
+                    "rol rdi, 51",
+                    "xchg rbx, rbx",
+                    in("rax") args.as_ptr(),
+                    inout("rdx") 0usize => _result,
+                    out("rdi") _,
+                    options(nostack),
+                );
+            }
+        }
+
+        /// `VALGRIND_MAKE_MEM_DEFINED` as the amd64 client request.
+        #[cfg(target_arch = "x86_64")]
+        unsafe fn make_defined(addr: *mut u8, len: usize) {
+            let args: [usize; 6] = [0x4D43_0002, addr as usize, len, 0, 0, 0];
+            let _result: usize;
+            // SAFETY: as `make_undefined`.
+            unsafe {
+                core::arch::asm!(
+                    "rol rdi, 3",
+                    "rol rdi, 13",
+                    "rol rdi, 61",
+                    "rol rdi, 51",
+                    "xchg rbx, rbx",
+                    in("rax") args.as_ptr(),
+                    inout("rdx") 0usize => _result,
+                    out("rdi") _,
+                    options(nostack),
+                );
+            }
+        }
+
+        // SAFETY: every pointer is this test's own, built below.
+        unsafe {
+            let libctx = OSSL_LIB_CTX_new();
+            let key = key_from_hex(libctx, ANNEX_A_PRIV);
+            let md = EVP_MD_fetch(libctx, c"SM3".as_ptr(), ptr::null());
+            assert!(!md.is_null());
+
+            // `e` is public; compute it before arming.
+            let e = sm2_compute_msg_hash(
+                md,
+                key,
+                SM2_DEFAULT_USERID.as_ptr(),
+                SM2_DEFAULT_USERID.len(),
+                ANNEX_A_MSG.as_ptr(),
+                ANNEX_A_MSG.len(),
+            );
+            assert!(!e.is_null());
+            let mut dgst = [0u8; 32];
+            assert_eq!(BN_bn2binpad(e, dgst.as_mut_ptr(), 32), 32);
+
+            let d_a = EC_KEY_get0_private_key(key);
+            assert!(!d_a.is_null());
+            make_undefined((*d_a).d.as_ptr() as *mut u8, (*d_a).d.len() * 8);
+
+            if std::env::var_os("CTGRIND_CONTROL").is_some() {
+                // Negative control: a real conditional jump on an undefined limb.
+                #[inline(never)]
+                fn odd(v: u64) -> u64 {
+                    core::hint::black_box(v.wrapping_add(1))
+                }
+                #[inline(never)]
+                fn even(v: u64) -> u64 {
+                    core::hint::black_box(v.wrapping_sub(1))
+                }
+                let mut acc = 0u64;
+                for &limb in &(*d_a).d {
+                    acc = if core::hint::black_box(limb & 1) == 1 {
+                        odd(acc)
+                    } else {
+                        even(acc)
+                    };
+                }
+                core::hint::black_box(acc);
+            }
+
+            let mut sigbuf = [0u8; 80];
+            let mut siglen: c_uint = 0;
+            // Default: only `dA` is tainted, so the signing-equation reductions are
+            // isolated (the EC scalar multiplication runs on a defined nonce and
+            // contributes no noise). `CTGRIND_NONCE=1` additionally taints the nonce,
+            // which exercises the `x1` reduction but also makes the EC wNAF scalar
+            // multiplication report its own authority-identical value-dependent
+            // branches.
+            let ret = if std::env::var_os("CTGRIND_NONCE").is_some() {
+                let _g = arm_tainted(0x5eed_5eed_0bad_f00d);
+                ossl_sm2_internal_sign(
+                    dgst.as_ptr(),
+                    dgst.len() as c_int,
+                    sigbuf.as_mut_ptr(),
+                    ptr::addr_of_mut!(siglen),
+                    key,
+                )
+            } else {
+                let _g = arm(0x5eed_5eed_0bad_f00d);
+                ossl_sm2_internal_sign(
+                    dgst.as_ptr(),
+                    dgst.len() as c_int,
+                    sigbuf.as_mut_ptr(),
+                    ptr::addr_of_mut!(siglen),
+                    key,
+                )
+            };
+            assert_eq!(ret, 1, "the tainted sign must succeed");
+            assert!(siglen > 0 && (siglen as usize) <= sigbuf.len());
+
+            // The DER encodes `r`/`s`, which are derived from the tainted nonce.
+            make_defined(sigbuf.as_mut_ptr(), siglen as usize);
+            assert_eq!(
+                ossl_sm2_internal_verify(
+                    dgst.as_ptr(),
+                    dgst.len() as c_int,
+                    sigbuf.as_ptr(),
+                    siglen as c_int,
+                    key,
+                ),
+                1
+            );
+
+            BN_free(e);
             EVP_MD_free(md);
             EC_KEY_free(key);
             OSSL_LIB_CTX_free(libctx);

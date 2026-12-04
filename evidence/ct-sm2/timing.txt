@@ -1,0 +1,18 @@
+== authority
+SM2_SIGN iters=2000 us_per_sign=171.763
+SM2_SIGN iters=2000 us_per_sign=170.293
+SM2_SIGN iters=2000 us_per_sign=175.979
+SM2_SIGN iters=2000 us_per_sign=170.631
+SM2_SIGN iters=2000 us_per_sign=170.687
+== before
+SM2_SIGN iters=2000 us_per_sign=708.530
+SM2_SIGN iters=2000 us_per_sign=716.357
+SM2_SIGN iters=2000 us_per_sign=709.992
+SM2_SIGN iters=2000 us_per_sign=711.788
+SM2_SIGN iters=2000 us_per_sign=710.456
+== after
+SM2_SIGN iters=2000 us_per_sign=696.891
+SM2_SIGN iters=2000 us_per_sign=695.618
+SM2_SIGN iters=2000 us_per_sign=696.074
+SM2_SIGN iters=2000 us_per_sign=695.020
+SM2_SIGN iters=2000 us_per_sign=697.101

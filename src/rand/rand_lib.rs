@@ -945,6 +945,12 @@ pub(crate) mod deterministic_test_source {
         // the code draws internally (a DSA nonce and its blinding factor) that no
         // caller-supplied argument can reach.
         static TAINT: Cell<bool> = const { Cell::new(false) };
+        // A fixed byte sequence served cyclically, the analogue of the authority's
+        // `test/sm2_internal_test.c` `fake_rand` callback. Used to give a signing
+        // routine a caller-chosen nonce so its output can be compared byte for byte
+        // with a published vector.
+        static FIXED: Cell<Option<&'static [u8]>> = const { Cell::new(None) };
+        static FIXED_OFF: Cell<usize> = const { Cell::new(0) };
     }
 
     /// Arms the current thread with a fixed stream. The returned guard restores the
@@ -982,8 +988,51 @@ pub(crate) mod deterministic_test_source {
         }
     }
 
+    /// Arms the current thread with a fixed byte sequence served cyclically, the
+    /// analogue of the authority's `fake_rand` provider callback. A `BN_priv_rand_range_ex`
+    /// draw of `len` bytes that begins at offset 0 therefore becomes exactly the first
+    /// `len` bytes of `bytes`, which lets a test pin a signing nonce.
+    ///
+    /// The returned guard restores the previous fixed sequence (including its offset)
+    /// on drop, and the sequence is thread-bound by the same `PhantomData<Rc<()>>` that
+    /// makes [`ArmedStream`] neither `Send` nor `Sync`.
+    #[must_use = "bind the guard for the armed scope; dropping it immediately restores the DRBG path"]
+    pub(crate) fn arm_bytes(bytes: &'static [u8]) -> ArmedBytes {
+        let previous = FIXED.with(|f| f.replace(Some(bytes)));
+        let previous_off = FIXED_OFF.with(|o| o.replace(0));
+        ArmedBytes {
+            previous,
+            previous_off,
+            _thread_bound: PhantomData,
+        }
+    }
+
     /// Fills `buf` from the armed stream, answering `false` when the thread is not armed.
     pub(crate) fn fill(buf: &mut [u8]) -> bool {
+        if let Some(bytes) = FIXED.with(|f| f.get()) {
+            if bytes.is_empty() {
+                return false;
+            }
+            let mut off = FIXED_OFF.with(|o| o.get());
+            for b in buf.iter_mut() {
+                *b = bytes[off];
+                off += 1;
+                if off == bytes.len() {
+                    off = 0;
+                }
+            }
+            FIXED_OFF.with(|o| o.set(off));
+            DRAWS.with(|d| d.set(d.get() + 1));
+            if TAINT.with(|t| t.get()) {
+                #[cfg(target_arch = "x86_64")]
+                // SAFETY: `buf` is the caller's live writable slice; the client
+                // request only changes its valgrind definedness.
+                unsafe {
+                    mark_undefined(buf.as_mut_ptr(), buf.len())
+                };
+            }
+            return true;
+        }
         STREAM.with(|s| match s.get() {
             None => false,
             Some(mut state) => {
@@ -1057,6 +1106,22 @@ pub(crate) mod deterministic_test_source {
         fn drop(&mut self) {
             STREAM.with(|s| s.set(self.previous));
             TAINT.with(|t| t.set(self.previous_taint));
+        }
+    }
+
+    /// Guard returned by [`arm_bytes`]; restores the fixed sequence and its offset.
+    #[must_use = "dropping the guard restores the previous stream state"]
+    pub(crate) struct ArmedBytes {
+        previous: Option<&'static [u8]>,
+        previous_off: usize,
+        /// Keeps the guard on the thread whose thread-local `Drop` restores.
+        _thread_bound: PhantomData<Rc<()>>,
+    }
+
+    impl Drop for ArmedBytes {
+        fn drop(&mut self) {
+            FIXED.with(|f| f.set(self.previous));
+            FIXED_OFF.with(|o| o.set(self.previous_off));
         }
     }
 
