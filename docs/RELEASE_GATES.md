@@ -491,6 +491,48 @@ while the carrier/recombination rows are still recorded as fatal.
 | `2` | REFUSED — missing path, digest not supplied/mismatched, no court/tooling, fixture identity changed, or the retained identity already exists |
 | `3` | UNCLASSIFIED — a secret-bearing context matches no authorised class; the gate fails closed |
 
+### Residue-class occurrence rank (annotation, not a pass/fail rule)
+
+`known-and-attributed-residue` is a container, not one class. The gate now
+annotates every accepted residue context with an estimate of how often its
+non-default (leak-relevant) event occurs per operation, and orders the residue
+list by that estimate. The annotation changes no acceptance, mandatory-matrix,
+exit-code, canary, control or PASS/FAIL rule. It is bound to the current
+re-bound candidate (`d90996fa…`, run `6ba0f75e81e449a4`) and written to
+`forensics/ct-release-gate/RESIDUE-RANKING.json` (human table:
+`RESIDUE-RANKING.md`; derived report:
+`evidence/ct-residue-ranking/report.annotated.json`). The rank is by the
+**highest-frequency supported configuration** (P-521 for curve-generic EC
+classes, P-256 for P-256-only classes, all ML-KEM parameter sets); the
+gate-measured P-256 value is shown where it differs, so a P-521 leak is not
+hidden under a P-256 measurement.
+
+| rank | residue class (profile) | observed | non-default event | estimate/op | arithmetic |
+|---:|---|---:|---|---|---|
+| 1 | ML-KEM matrix expansion (`mlkem`) | 2 per parameter set; 6 entry + 2 canary | 12-bit draw rejected (`d >= 3329`) | **≈ 1** (hundreds) | `767/4096 = 0.187255859375` per draw; `256·767/3329 = 58.9823` per scalar; `rank²` scalars → **235.93 / 530.84 / 943.72** per 512/768/1024 expansion |
+| 2 | ECDSA nonce import (`ecdsa`) | 1 | zero top limb in the imported value | **2^-16** (P-521; gate 2^-64) | P-521: 66-byte import = 528 bits, top limb 16 bits → `2^-16`; after the 7-bit truncation the 521-bit value has a 9-bit top limb → `2^-9`. P-256 gate: 4 limbs, top limb 64 bits → `2^-64` (5.4210e-20). P-384: 6 limbs, top limb 64 bits → `2^-64` |
+| 3 | ECDSA nonce derivation (`ecdsa`) | 1 | candidate `>= n` (redraw) | **2^-32** (2.3283e-10) | `(2^256 − n)/2^256 = 2.3283e-10`; leading term `(2^32−1)·2^192`, so `≈ 2^-32` |
+| 4 | ECDSA signature assembly (`ecdsa`) | 1 | zero low limb in the `BN_is_zero` scan | **2^-64** (5.4210e-20) | `limbs::is_zero` scans from limb 0; first zero limb → `2^-64`; `s == 0` retry `1/n ≈ 2^-256`. The published-`s` normalising store is a separate sub-event: P-384 `2^-64`; P-521 9-bit top limb → `2^-9` |
+| 5 | ECDSA nonce setup (`ecdsa`) | 2 | `k == 0` or `r == 0` (redraw) | **2^-255** (1.727e-77) | `P(k=0) ≈ 2^-256`; `P(r=0) ≈ 2^-256`; two tests → `≈ 2^-255` for P-256. P-384 `≈ 2^-383`; P-521 `≈ 2^-520` |
+| 6 | ECDSA fixed-base multiplication (`ecdsa`) | 1 | `affine.infinity != 0` | **0** (upper bound 2^-63) | `k == 0` is rejected before the call (`ecdsa_ossl.rs:615`), so the recorded branch is unreachable. If the instruction is instead the inlined affine export, two coordinates give at most `2·2^-64 = 2^-63` at P-256 |
+
+**A probability annotation is not a severity claim.** A rare event can still be
+decisive if an attacker can repeat it. The rank only prevents a frequent
+residue from hiding beside a structurally unreachable one. The estimates assume
+a uniform input (hash output, RNG draw or uniform scalar) and the stated curve
+width; a non-uniform input changes the probability.
+
+The curve sensitivity is the same arithmetic at another width: a P-384
+coordinate is exactly 6 limbs, so a zero top limb is `2^-64`; a P-521 coordinate
+is 8 full limbs plus 9 bits, so its top limb is zero about `2^-9` — roughly once
+per 512 coordinates, several times per scalar multiplication across ~521 steps
+if several coordinates are canonicalised per step.
+
+None of the six classes is `UNESTIMATED`: each has a public-geometry or
+source-guard estimate. The fixed-base class is `0` on the measured branch, with
+`2^-63` as the explicit upper bound if the recorded instruction is the inlined
+affine export rather than the infinity test.
+
 The symbol catalogue is per measurement profile and tight to the recorded
 candidate. A broad pattern that could absorb an unrelated mechanism is a defect
 in the gate, not a convenience. The catalogue does not decide acceptance; only
@@ -501,7 +543,11 @@ the witness table does.
 The gate was run against four recorded artefacts. All four runs are retained
 under `forensics/ct-release-gate/runs/` and were re-run under the witness table:
 
-* current candidate DSO `a64e009e…` (source `282f21615`, canary `9905dc99…`),
+* current re-bound candidate DSO `d90996fa…` (source `440355272` + EC fixes,
+  canary `9905dc99…`), witness run identity `6ba0f75e81e449a4`: **PASS**,
+  exit **0**; see receipt §10 and the residue-class ranking above. The
+  `a64e009e…` run below is the earlier candidate and remains a retained control.
+* earlier candidate DSO `a64e009e…` (source `282f21615`, canary `9905dc99…`),
   witness run identity `bcbefedce12a52e3`: **PASS**, exit **0**. The witness
 table contains entries for this digest. `crt`/`crt_exp`/`crt_primes` each
   report 4 contexts (3 `BN_bn2binpad` authorised-boundary, 1

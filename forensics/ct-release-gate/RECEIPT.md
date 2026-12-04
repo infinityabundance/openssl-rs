@@ -357,3 +357,48 @@ The moved-context control is also re-proved at one digest by
 `test_moved_inlined_context_is_unclassified`: the same marker, symbol and
 caller chain one instruction past the recorded extent (inside the same
 inlined region) is refused.
+
+## 11. Residue-class occurrence rank (annotation, 2026-12-04)
+
+The `known-and-attributed-residue` class was flat: six accepted classes sat in
+one bucket with no indication that one occurs hundreds of times per operation
+and another is structurally unreachable. This section adds a per-class
+occurrence estimate and orders the residue list. It changes no acceptance,
+mandatory-matrix, exit-code, canary, control or PASS/FAIL rule. The rank is by
+the highest-frequency supported configuration (P-521 for curve-generic EC
+classes, P-256 for P-256-only classes, all ML-KEM parameter sets); the
+gate-measured P-256 value is shown where it differs.
+
+**Binding.** Run `6ba0f75e81e449a4`; `libcrypto d90996fa…`, `libssl
+85ca5d01…`, canary `9905dc99…`, gate `357c8c78…`, witness table `24260806…`.
+The raw `runs/6ba0f75e81e449a4/report.json` is unchanged. The annotation is
+`forensics/ct-release-gate/RESIDUE-RANKING.json`; the human table is
+`RESIDUE-RANKING.md`; the derived report is
+`evidence/ct-residue-ranking/report.annotated.json`.
+
+| rank | residue class | observed | non-default event | estimate/op | arithmetic |
+|---:|---|---:|---|---|---|
+| 1 | ML-KEM matrix expansion | 2 per parameter set; 6 entry + 2 canary | draw rejected (`d >= 3329`) | **≈ 1** (hundreds) | `767/4096 = 0.187255859375` per draw; `256·767/3329 = 58.9823` per scalar; `rank²` scalars → **235.93 / 530.84 / 943.72** per 512/768/1024 expansion |
+| 2 | ECDSA nonce import | 1 | zero top limb | **2^-16** (P-521; gate 2^-64) | P-521 66-byte import (528 bits) top limb 16 bits → `2^-16`; after truncation the 521-bit value's 9-bit top limb → `2^-9`. P-256 gate: 4 limbs, top limb 64 bits → `2^-64`; P-384: 6 limbs, top limb 64 bits → `2^-64` |
+| 3 | ECDSA nonce derivation | 1 | candidate `>= n` (redraw) | **2^-32** (2.3283e-10) | `(2^256 − n)/2^256 = 2.3283e-10`; leading term `(2^32−1)·2^192` → `≈ 2^-32` |
+| 4 | ECDSA signature assembly | 1 | zero low limb in `BN_is_zero` | **2^-64** (5.4210e-20) | scan from limb 0 → `2^-64`; `s == 0` retry `2^-256`; published-`s` store: P-384 `2^-64`, P-521 `2^-9` |
+| 5 | ECDSA nonce setup | 2 | `k == 0` or `r == 0` | **2^-255** (1.727e-77) | `2/n` for P-256; P-384 `≈ 2^-383`; P-521 `≈ 2^-520` |
+| 6 | ECDSA fixed-base multiplication | 1 | `affine.infinity != 0` | **0** (upper bound 2^-63) | `k == 0` rejected before the call (`ecdsa_ossl.rs:615`); if the instruction is the inlined affine export, `2·2^-64 = 2^-63` at P-256 |
+
+**A probability annotation is not a severity claim.** A rare event can still be
+decisive if an attacker can repeat it. The rank only prevents a frequent
+residue from hiding beside a structurally unreachable one. The estimates assume
+a uniform input (hash output, RNG draw or uniform scalar) and the stated curve
+width; a non-uniform input changes the probability. The P-384/P-521 column is
+the same arithmetic at another width: P-384 is exactly 6 limbs (`2^-64` for a
+zero top limb); P-521 is 8 full limbs plus 9 bits (`2^-9`, about once per 512
+coordinates). None of the six classes is `UNESTIMATED`: each has a
+public-geometry or source-guard estimate. The fixed-base class is `0` on the
+measured branch, with `2^-63` as the explicit upper bound if the recorded
+instruction is the inlined affine export rather than the infinity test.
+
+**Re-run with the annotation present.** `openssl-rs-ctgate`, current candidate
+`d90996fa…`, `--no-retain`: verdict **PASS**, exit **0**, identical table
+(`ecdsa-sign` 6 residue; ML-KEM 512/768/1024 each 2 matrix-expansion residue;
+0 carrier, 0 recombination, 0 unclassified; canary fired). The annotation is
+data beside the report; no pass/fail path reads it.
