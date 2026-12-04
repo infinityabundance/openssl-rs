@@ -131,3 +131,28 @@ below are the gate at each item's own commit, not the current floor.
 | ACC-52 | §52 frontier criteria | NOT_DEMONSTRATED (0) |
 | RECEIPT | Assumption-aware receipt template | DONE |
 | POLICY-DESIGN | Provider policy design | DONE (implementation OPEN) |
+
+## Update 2026-12-04 — the length-word taint and the control that failed
+
+The shared ctgrind harness now marks a BigNum's stored-length word undefined
+alongside its limbs (`CTGRIND_TAINT=limbs|length` separates the sources). The
+instrument works: length-only taint exposes `memmove` 8, `bit_len` 4 and
+`pad_to`/`padded_bytes` that were previously invisible.
+
+The control then failed, which is the result that matters. On the pre-fix
+build of `b73caaff2` the stored-length counts go **28 to 36**, with no class
+removed and eight added at the staging boundary itself
+(`zero_extend_storage_mut`, `grow_cleansed`, `extend_with`, `reserve`,
+`resize`); `add_fixed_width`'s length read is unchanged at 1. Under
+limbs-and-length taint: `k*G` 35 to 43, sign 55 to 55, ECDH 35 to 43.
+
+So `CT-EC-PUBLIC-WIDTH-SCALAR` stays **OPEN** and its source argument is
+**withdrawn as evidence**: the change removes no stored-length read, and a
+post-copy `zero_extend` cannot avoid reading the input length. The round trip
+through normalised storage is the defect; the fix is a public-width scalar
+constructed at the API boundary, not repaired after admission.
+
+`CT-LENGTH-TAINT-INSTRUMENT` also stays OPEN, because its control has not
+passed — and that is the harness doing its job, not a harness fault. It
+closes when a change that actually removes a length read is measured with
+it. Re-running this control expecting a pass would be the mistake.
