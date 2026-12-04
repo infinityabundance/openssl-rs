@@ -50,7 +50,7 @@ use crate::bn::arith::{
 };
 use crate::bn::bignum::{
     as_mut, as_ref, copy_magnitude_fixed_width, magnitude, parts_fallible, store, store_consttime,
-    zero_extend_storage, BigNum, FixedWidth,
+    store_consttime_fixed, zero_extend_storage, BigNum, FixedWidth,
 };
 use crate::bn::ctx::BnCtx;
 use crate::bn::limbs::{self, Limb};
@@ -1407,6 +1407,30 @@ pub unsafe extern "C" fn BN_mod_exp_mont_consttime(
     _ctx: *mut BnCtx,
     in_mont: *mut MontCtx,
 ) -> c_int {
+    // SAFETY: the caller's contract, forwarded unchanged.
+    unsafe { bn_mod_exp_mont_consttime_stored(r, a, p, m, _ctx, in_mont, false) }
+}
+
+/// [`BN_mod_exp_mont_consttime`]'s body with a selectable output representation.
+///
+/// `fixed_top` leaves the result at the modulus' public limb count with every limb
+/// initialised ([`store_consttime_fixed`]), so a caller that reads it back at that
+/// width can take a [`FixedWidth`] slice by construction instead of re-growing and
+/// re-trimming it. Only the RSA CRT pair asks for this; every other caller keeps
+/// the normalised [`store_consttime`] representation.
+///
+/// # Safety
+///
+/// As `BN_mod_exp_mont`.
+unsafe fn bn_mod_exp_mont_consttime_stored(
+    r: *mut BigNum,
+    a: *const BigNum,
+    p: *const BigNum,
+    m: *const BigNum,
+    _ctx: *mut BnCtx,
+    in_mont: *mut MontCtx,
+    fixed_top: bool,
+) -> c_int {
     guard_ffi(0, || {
         // SAFETY: `a` is null-or-live per this function's `# Safety` section.
         let x = unsafe { as_ref(a) };
@@ -1449,12 +1473,53 @@ pub unsafe extern "C" fn BN_mod_exp_mont_consttime(
         // loop width is the modulus' limb count, a public parameter.
         match mod_exp_core_consttime_from_parts_prepared(&ad, pd, &md, md.len(), prepared.as_ref())
         {
-            // SAFETY: `r` is null-or-live per this function's `# Safety` section;
-            // the result may derive from a secret exponent, so it is stored
+            // The result may derive from a secret exponent, so it is stored
             // without a value-dependent trim branch.
-            Some(v) => c_int::from(store_consttime(unsafe { as_mut(r) }, v, false, md.len())),
+            Some(v) => {
+                // SAFETY: `r` is null-or-live per this function's `# Safety` section.
+                let dst = unsafe { as_mut(r) };
+                c_int::from(if fixed_top {
+                    store_consttime_fixed(dst, v, false, md.len())
+                } else {
+                    store_consttime(dst, v, false, md.len())
+                })
+            }
             None => 0,
         }
+    })
+}
+
+/// [`BN_mod_exp_mont_consttime_x2`] storing both halves at each modulus' width.
+///
+/// The RSA CRT pair reads them immediately through [`zero_extend_storage`]'s
+/// fixed-width fast path. The exported `_x2` entry point keeps the normalised
+/// output contract; this crate-internal variant exists only for that read pattern.
+///
+/// # Safety
+///
+/// As [`BN_mod_exp_mont_consttime`].
+#[allow(clippy::too_many_arguments)]
+pub(crate) unsafe fn bn_mod_exp_mont_consttime_x2_fixed(
+    r1: *mut BigNum,
+    a1: *const BigNum,
+    p1: *const BigNum,
+    m1: *const BigNum,
+    mont1: *mut MontCtx,
+    r2: *mut BigNum,
+    a2: *const BigNum,
+    p2: *const BigNum,
+    m2: *const BigNum,
+    mont2: *mut MontCtx,
+    ctx: *mut BnCtx,
+) -> c_int {
+    guard_ffi(0, || {
+        // SAFETY: the caller's `BN_mod_exp_mont_consttime` contract covers each
+        // half; `fixed_top` is a private representation choice, not a precondition.
+        if unsafe { bn_mod_exp_mont_consttime_stored(r1, a1, p1, m1, ctx, mont1, true) } == 0 {
+            return 0;
+        }
+        // SAFETY: as above, for the second half.
+        unsafe { bn_mod_exp_mont_consttime_stored(r2, a2, p2, m2, ctx, mont2, true) }
     })
 }
 

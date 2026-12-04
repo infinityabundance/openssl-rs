@@ -609,3 +609,93 @@ is authoritative only for that candidate. The authoritative count for HEAD
 `5920a6e98` / DSO `9a9f6a2c`, and for the width-derivation working tree, is
 **`crt` 52, `crt_exp` 29** (primes/dec 52), carrier 0. The obligation stays OPEN
 and no constant-time claim is made for the 52.
+
+## 14. F-CT-RSA-CRT-FIXEDWIDTH — direct view from `store_consttime` storage (2026-12-03)
+
+**Status: the §13 regression is defeated. The constructor no longer grows or trims
+on the CRT path, both relocated classes are gone, and the totals fall to
+`crt` 34 / `crt_exp` 11 (≤ 43 / 20) at carrier 0.**
+
+### 14.1 Change
+
+The durable fix the §13.4 note named: a consumer takes its view of a magnitude
+that [`store_consttime_fixed`] already left at the public width, instead of
+extending and re-trimming it.
+
+* `bignum::store_consttime_fixed` is `store_consttime` without the trim: it
+grows a shorter magnitude with zeros through `grow_cleansed` and leaves exactly
+`width` limbs, every one initialised. Its only branches are on the producer's
+**public** limb count.
+* `bignum::FixedWidth::from_stored` is a **safe** constructor: it borrows the
+magnitude's own `as_slice()`, which is already exactly `width` limbs and
+initialised by the store; it returns `None` for any other length, so a
+normalised magnitude cannot be read past its length. No raw pointer, no
+`unsafe`, no capacity precondition.
+* `zero_extend_storage` takes that fast path first and keeps the old growing
+fallback only for a magnitude that is **not** at the width.
+* `mont::bn_mod_exp_mont_consttime_x2_fixed` (crate-internal) stores the RSA CRT
+halves fixed-width; the exported `BN_mod_exp_mont_consttime_x2` keeps the
+normalised output contract. `rsa_crt_recombine_smooth` stores `r0` the same way.
+
+### 14.2 Identity
+
+| item | value |
+|---|---|
+| source | `2fcbfc028` + this working tree, `src` fingerprint **`0b27c633…`** (901 files) |
+| candidate DSO | `d6e78597da188020e16c34b986d834ce906aa7c923d85c9f61c82e507d84e69d`, build-id `21fa52f6…` |
+| candidate libssl | `d508e2a4954e044c79e6a40850d3b16614c2f8ccdea9aff8f32e290ae5953e0c` |
+| harness / fixture | `courts/phase18/timing/ct_rsa.c` and `rsa2048.der` (`e21dc604…`), unchanged from §11 |
+| taint modes | `crt` = `p,q,d,dmp1,dmq1`; `crt_exp` = `d,dmp1,dmq1` |
+
+### 14.3 ctgrind at `d6e78597`
+
+| case | §13 (`9a9f6a2c`) | `d6e78597` | carrier | errors |
+|---|---:|---:|---:|---:|
+| `crt` | 52 | **34** | 0 | 159 |
+| `crt_exp` | 29 | **11** | 0 | 136 |
+| `crt_primes` | 52 | **34** | 0 | 159 |
+| `crt_dec` | 52 | **34** | 0 | 159 |
+| `crt_ctl` / `crt_dec_ctl` | 0 | 0 | 0 | 0 |
+
+### 14.4 Per-class delta (`crt`; `crt_exp` identical deltas)
+
+| class | §13 | `d6e78597` | delta |
+|---|---:|---:|---:|
+| `bn::bignum::zero_extend_storage` | 6 | **0** | **−6** |
+| `bn::limbs::normalise_consttime` | 6 | **0** | **−6** |
+| `bn::mont::bn_mod_exp_mont_public_exponent` | 0 | 0 | 0 |
+| **total** | **52 / 29** | **34 / 11** | **−18** |
+
+The six `zero_extend_storage` contexts and all six `normalise_consttime` contexts
+are gone: the constructor does no length-dependent work on these paths. The
+remaining top frames are `BN_sub` 8, `bn::mont::bn_mod_exp_mont_consttime_stored`
+6, `BN_MONT_CTX_set` 6, `mod_exp_core_consttime_from_parts_prepared` 4,
+`rsa_ossl_mod_exp` 3, `BN_bn2binpad` 3, `BN_to_montgomery` 2, `BN_from_montgomery`
+2. The `bn_mod_exp_mont_consttime_stored` six are the modulus-content admission
+checks on `p`/`q` (the T6 residual), not length reads: they appear in `crt` and
+vanish in `crt_exp`, where only the exponents are tainted.
+
+### 14.5 Correctness and gate
+
+* Authority differential: **161/161 lines identical**; **RSA 8/8** (round-trip
+included).
+* Output digest `e6333307e55a0325`, **identical** to §10/§11 (taint is metadata,
+not arithmetic).
+* `forensics/tools/ct_release_gate.py`: **PASS, exit 0** on this pair, memory-borne
+canary **FIRED** (2 decap contexts), carrier 0 in every entry point.
+* Local gate: `cargo fmt --all -- --check` clean; `cargo clippy --all-targets --
+-D warnings` clean; `cargo test --lib -- --test-threads=4` **2749 passed / 0 failed /
+56 ignored** (floor 2748; one new test).
+
+### 14.6 Obligation accounting
+
+Eliminated: the grow/trim work on the CRT path and both relocated length-read
+classes. No UB traded back: the direct view is a **safe** borrow of the
+magnitude's own `width`-limb slice, and the fixed store initialises every limb it
+admits. The non-smooth path's `r0` is still produced by ordinary BN operations,
+which do not guarantee width-initialised storage, so **that path keeps the
+growing `zero_extend_storage`** — it is the path that genuinely needs extension.
+The T6 modulus-content residue and the T8 normalised-length residual on public
+outputs are unchanged and remain OPEN.
+
+Files: `src/bn/bignum.rs`, `src/bn/mont.rs`, `src/rsa/ossl.rs`.

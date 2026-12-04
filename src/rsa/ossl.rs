@@ -117,7 +117,7 @@ use std::thread::ThreadId;
 use std::time::{Duration, Instant};
 
 use crate::bn::arith::{BN_add, BN_cmp, BN_div, BN_mod_inverse, BN_mul, BN_sub, BN_ucmp};
-use crate::bn::bignum::{as_mut, as_ref, magnitude, store_consttime};
+use crate::bn::bignum::{as_mut, as_ref, magnitude, store_consttime_fixed};
 use crate::bn::bignum::{
     bn_num_bits_consttime, BN_bin2bn, BN_bn2binpad, BN_free, BN_is_negative, BN_is_zero, BN_new,
     BN_num_bits, BN_set_flags, BN_value_one, BN_with_flags, BigNum,
@@ -128,8 +128,8 @@ use crate::bn::blinding::{
 };
 use crate::bn::ctx::{BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new_ex, BN_CTX_start, BnCtx};
 use crate::bn::mont::{
-    bn_mod_exp_mont_public_exponent, BN_MONT_CTX_free, BN_MONT_CTX_set_locked, BN_from_montgomery,
-    BN_mod_exp_mont, BN_mod_exp_mont_consttime_x2, BN_to_montgomery,
+    bn_mod_exp_mont_consttime_x2_fixed, bn_mod_exp_mont_public_exponent, BN_MONT_CTX_free,
+    BN_MONT_CTX_set_locked, BN_from_montgomery, BN_mod_exp_mont, BN_to_montgomery,
 };
 use crate::digest::sha2::{SHA256, SHA256_DIGEST_LENGTH};
 use crate::evp::digest::{EVP_Digest, EVP_MD_fetch, EVP_MD_free, EvpMd};
@@ -2399,7 +2399,7 @@ unsafe extern "C" fn rsa_ossl_public_decrypt(
 /// value — the variable-time trim this batch removes from the recombination.
 /// The whole tail is therefore computed at the public prime limb width derived
 /// from the RSA modulus' bit length (which bounds `p`, `q` and `iqmp`), and
-/// stored once, through [`store_consttime`].
+/// stored once, through [`store_consttime_fixed`].
 ///
 /// `r1` is overwritten in place conceptually; the value is read before `r0` is
 /// stored, so `r0` may alias `r1` or `m1`.
@@ -2465,12 +2465,12 @@ unsafe fn rsa_crt_recombine_smooth(
         return false;
     }
 
-    // `r1` and `m1` were written by `store_consttime`, so their stored lengths are
-    // secret-derived (T8), and reading `len()` normally would branch on a secret.
-    // `zero_extend_storage` re-establishes the public width by construction — it
-    // writes zeros past the normalised length — and the fixed-width copy then reads
-    // only that initialised range. Each view's shared borrow ends at its block, so
-    // the final store may still alias `r0` with `r1`.
+    // `r1` and `m1` were written by the CRT pair's fixed-width store, so each is
+    // already at the public prime width with every limb initialised and its spare
+    // limbs zero. `zero_extend_storage` therefore takes the direct path: it borrows
+    // the magnitude's own `width`-limb slice instead of growing and re-trimming it.
+    // Each view's shared borrow ends at its block, so the final store may still
+    // alias `r0` with `r1`.
     let Some(mut r1_fixed) = SecretBuf::<u64>::try_zeroed(pw) else {
         return false;
     };
@@ -2542,8 +2542,10 @@ unsafe fn rsa_crt_recombine_smooth(
         return false;
     };
     // SAFETY: `r0` is null-or-live per this function's `# Safety` section, and all
-    // shared borrows of the operands have ended.
-    store_consttime(unsafe { as_mut(r0) }, sum, false, nn)
+    // shared borrows of the operands have ended. The store keeps the magnitude at
+    // the public modulus width zero-padded, so the tail's fixed-width base staging
+    // can borrow its own slice instead of extending and re-trimming it.
+    store_consttime_fixed(unsafe { as_mut(r0) }, sum, false, nn)
 }
 
 /// `static int rsa_ossl_mod_exp(BIGNUM *r0, const BIGNUM *I, RSA *rsa, BN_CTX *ctx)` —
@@ -2724,7 +2726,7 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                  * `BN_mod_exp_mont_consttime_x2` computes both halves, and this crate's two
                  * sequential constant-time exponentiations answer the same values.
                  */
-                if BN_mod_exp_mont_consttime_x2(
+                if bn_mod_exp_mont_consttime_x2_fixed(
                     m1,
                     m1,
                     (*rsa).dmq1,

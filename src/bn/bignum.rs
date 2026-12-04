@@ -428,21 +428,44 @@ pub(crate) fn magnitude(b: Option<&BigNum>) -> &[Limb] {
 /// A borrowed magnitude whose storage is initialised across a **public fixed
 /// width**.
 ///
-/// Constructed only by [`zero_extend_storage`]. The constructor writes zeros into
-/// every limb from the magnitude's normalised length up to `width`, so the whole
-/// `0..width` range this view exposes is initialised whatever produced the
-/// `BIGNUM` beforehand. That construction is what makes
-/// [`copy_magnitude_fixed_width`] a safe fixed-offset read: no capacity or
-/// "trust the previous store" precondition is left for a caller to discharge.
+/// There are two constructors, and both make the `0..width` range this view
+/// exposes initialised by construction rather than by a documented caller
+/// precondition:
+///
+/// * [`zero_extend_storage`] zero-fills an arbitrary magnitude to `width`.
+/// * [`FixedWidth::from_stored`] borrows a magnitude that
+///   [`store_consttime_fixed`] already left at exactly `width`; the safe slice it
+///   borrows *is* the initialised range, so no raw read is involved.
+///
+/// Either way [`copy_magnitude_fixed_width`] indexes a fully-initialised slice.
 pub(crate) struct FixedWidth<'a> {
     /// Exactly `width` limbs, every one initialised.
     limbs: &'a [Limb],
-    /// The magnitude's normalised length, at most `limbs.len()`. Secret-derived on
-    /// the constant-time paths (T8); used only as a constant-time mask input.
+    /// The number of low limbs the copy may consume, at most `limbs.len()`.
+    /// Secret-derived when the source is a normalised store (T8); fixed at
+    /// `limbs.len()` for a [`store_consttime_fixed`] magnitude, whose spare limbs
+    /// are zero. Used only as a constant-time mask input.
     stored_len: usize,
 }
 
 impl<'a> FixedWidth<'a> {
+    /// A view of a magnitude [`store_consttime_fixed`] left at exactly `width`.
+    ///
+    /// Safe: the source is the magnitude's own slice, whose length is `width` and
+    /// whose every limb is initialised by that store's zero-fill. Returns `None`
+    /// for any other length, so a normalised magnitude takes the caller's growing
+    /// path instead of being read past its length.
+    pub(crate) fn from_stored(dst: &'a BigNum, width: usize) -> Option<FixedWidth<'a>> {
+        let limbs: &'a [Limb] = dst.d.as_slice();
+        if limbs.len() != width {
+            return None;
+        }
+        Some(FixedWidth {
+            limbs,
+            stored_len: width,
+        })
+    }
+
     /// The initialised public-width storage, `store_consttime`'s `width` limbs.
     pub(crate) fn limbs(&self) -> &'a [Limb] {
         self.limbs
@@ -496,23 +519,33 @@ pub(crate) fn copy_magnitude_fixed_width(out: &mut [Limb], src: &FixedWidth<'_>)
     true
 }
 
-/// Zero-extend a `BIGNUM`'s storage to `width` limbs in place and return a view
-/// over the initialised range, leaving its normalised length and value unchanged.
+/// Return a view of a `BIGNUM`'s magnitude at `width` limbs, initialising it if
+/// needed.
 ///
-/// The extension writes zero limbs into `dst.d.len()..width`, so after this call
-/// every limb in `0..width` is initialised; [`copy_magnitude_fixed_width`] may then
-/// read them at fixed offsets without a value-dependent index. The allocation is
-/// only touched when `capacity() < width`; on the constant-time paths the producer
-/// ([`store_consttime`], or a previous extension) has already sized the storage, so
-/// the steady-state call performs no allocation.
+/// Two cases, both initialising the exposed range by construction:
+/// * a magnitude [`store_consttime_fixed`] left at exactly `width` is borrowed
+///   directly — its own slice is the initialised range, so no grow or trim runs;
+/// * any other magnitude is zero-extended: `grow_cleansed` writes zeros into
+///   `dst.d.len()..width` and `normalise_consttime` trims the recorded length back
+///   without moving the bytes. The slice this returns then covers that initialised
+///   extent.
 ///
-/// Returns `None` for a null destination or a magnitude already wider than
-/// `width`, which the caller's contract must exclude.
+/// [`copy_magnitude_fixed_width`] reads the result at fixed offsets without a
+/// value-dependent index. Returns `None` for a null destination or a magnitude
+/// already wider than `width`, which the caller's contract must exclude.
 pub(crate) fn zero_extend_storage<'a>(
     dst: Option<&'a mut BigNum>,
     width: usize,
 ) -> Option<FixedWidth<'a>> {
     let dst = dst?;
+    // Fast path: `store_consttime_fixed` already zero-filled the magnitude to
+    // exactly `width`, so its own slice is the initialised range and no grow or
+    // trim is needed. The length test is on public geometry (`width`) for such a
+    // magnitude; a normalised magnitude simply falls through to the growing path.
+    if dst.d.len() == width {
+        let stored: &'a BigNum = dst;
+        return FixedWidth::from_stored(stored, width);
+    }
     if dst.d.len() > width {
         return None;
     }
@@ -673,6 +706,60 @@ pub(crate) fn store_consttime(
             // All-ones when `keep != 0`, so `neg` survives only for a non-zero
             // magnitude. No comparison is in control position.
             let not_zero = !crate::runtime::constant_time::constant_time_is_zero_s(keep);
+            dst.d = d;
+            dst.neg = (((neg as usize) & not_zero) & 1) as c_int;
+            true
+        }
+    }
+}
+
+/// [`store_consttime`] that leaves the magnitude at the **public width** instead of
+/// trimming it.
+///
+/// The destination keeps `width` limbs, all initialised: a shorter input is
+/// zero-extended and a full-width one is left as produced. That is the storage
+/// [`FixedWidth::from_stored`] consumes — its safe slice is exactly `width` limbs —
+/// so a reader needs no grow/trim pass and performs no length-dependent work. It is
+/// used only where the value is read again at that fixed width (the RSA CRT halves
+/// and their recombination); public results still go through [`store_consttime`].
+///
+/// `d.len()` must be **public geometry** (the producer's declared width), not a
+/// secret-derived length, so that the extend/refuse tests below are not branches on
+/// a secret. Both callers satisfy that: the ladder returns its modulus' limb count
+/// and the recombination sum is `n`'s. A magnitude wider than `width` is refused
+/// (and cleansed) rather than truncated.
+pub(crate) fn store_consttime_fixed(
+    r: Option<&mut BigNum>,
+    mut d: Vec<Limb>,
+    neg: bool,
+    width: usize,
+) -> bool {
+    if d.len() > width {
+        cleanse_storage(&mut d);
+        return false;
+    }
+    // `grow_cleansed` writes zeros across `[len, width)` through `resize`, so after
+    // this (or immediately, when the input is already at width) every limb in
+    // `0..width` is initialised. The length it tests is public at every caller.
+    if !limbs::grow_cleansed(&mut d, width) {
+        cleanse_storage(&mut d);
+        return false;
+    }
+    match r {
+        None => {
+            cleanse_storage(&mut d);
+            false
+        }
+        Some(dst) => {
+            cleanse_replaced(dst);
+            // A zero magnitude has no sign, as [`store_consttime`]'s masked test
+            // establishes. The fold visits the whole public width, so the pattern
+            // is the same whatever the value.
+            let mut acc: Limb = 0;
+            for &limb in d.iter() {
+                acc |= limb;
+            }
+            let not_zero = !crate::runtime::constant_time::constant_time_is_zero_s(acc as usize);
             dst.d = d;
             dst.neg = (((neg as usize) & not_zero) & 1) as c_int;
             true
@@ -3246,6 +3333,43 @@ mod tests {
             &[0x1122_3344_5566_7788, 0x99aa_bbcc_ddee_ff00, 0, 0],
             "limbs at or beyond the stored length contribute zero"
         );
+    }
+
+    /// `store_consttime_fixed` keeps the destination at the public width and the
+    /// view's fast path borrows exactly that initialised slice, with no grow or
+    /// trim. The mutation it pins: a normalised store (`store_consttime`) trims to
+    /// the value, `from_stored` refuses the width, and the fallback would have to
+    /// extend again — so a regression to the trimmed store is observable here as a
+    /// differing length, not merely a slower path.
+    #[test]
+    fn store_consttime_fixed_keeps_the_public_width_for_a_direct_view() {
+        const WIDTH: usize = 4;
+        let mut dst = BigNum {
+            d: Vec::new(),
+            neg: 0,
+            flags: 0,
+        };
+        assert!(store_consttime_fixed(
+            Some(&mut dst),
+            vec![0x0123_4567_89ab_cdef],
+            true,
+            WIDTH
+        ));
+        assert_eq!(dst.d.len(), WIDTH, "the store keeps the public width");
+        assert_eq!(
+            dst.d,
+            vec![0x0123_4567_89ab_cdef, 0, 0, 0],
+            "the shorter value is zero-extended"
+        );
+        assert_eq!(dst.neg, 1, "a non-zero value keeps its sign");
+
+        let view = zero_extend_storage(Some(&mut dst), WIDTH)
+            .unwrap_or_else(|| unreachable!("a fixed-width magnitude yields a view"));
+        assert_eq!(view.limbs().len(), WIDTH);
+        assert_eq!(view.stored_len(), WIDTH);
+        let mut out = [0u64; WIDTH];
+        assert!(copy_magnitude_fixed_width(&mut out, &view));
+        assert_eq!(out, [0x0123_4567_89ab_cdef, 0, 0, 0]);
     }
 
     /// ctgrind case for T8: the constant-time store's trim must not branch on the
