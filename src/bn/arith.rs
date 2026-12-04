@@ -850,6 +850,117 @@ pub(crate) unsafe fn mod_sub_reduced_ct_fixed(
     store_consttime_fixed(unsafe { as_mut(r) }, diff, false, width)
 }
 
+/// The arithmetic behind [`mod_lshift_quick_fixed`], on limb slices.
+///
+/// `ad` is a residue in `[0, md)` and `k` is public, so the loop bound is public
+/// geometry. Each doubling is a masked conditional subtraction over the modulus'
+/// width: the borrow select is a value, never a branch. The result is exactly
+/// `md.len()` limbs.
+pub(crate) fn mod_lshift_quick_fixed_limbs(
+    ad: &[Limb],
+    k: usize,
+    md: &[Limb],
+) -> Option<Vec<Limb>> {
+    let n = md.len();
+    if n == 0 || ad.len() > n {
+        return None;
+    }
+    let mut cur = crate::runtime::alloc::try_zeroed(n.checked_add(1)?, 0u64)?;
+    let mut diff = crate::runtime::secret::SecretBuf::<u64>::try_zeroed(n.checked_add(1)?)?;
+    for (i, slot) in cur.iter_mut().enumerate().take(n) {
+        *slot = ad.get(i).copied().unwrap_or(0);
+    }
+    for _ in 0..k {
+        // Double into `n + 1` limbs; the carry is the public high limb.
+        let mut carry = 0u64;
+        for slot in cur.iter_mut().take(n) {
+            let v = *slot;
+            *slot = (v << 1) | carry;
+            carry = v >> 63;
+        }
+        cur[n] = carry;
+        // Conditional subtraction of the modulus, as a masked select.
+        let mut borrow = 0u64;
+        for i in 0..n {
+            let d = (cur[i] as u128)
+                .wrapping_sub(md[i] as u128)
+                .wrapping_sub(borrow as u128);
+            diff[i] = d as u64;
+            borrow = ((d >> 127) & 1) as u64;
+        }
+        let top = (cur[n] as u128).wrapping_sub(borrow as u128);
+        diff[n] = top as u64;
+        let underflow = ((top >> 127) & 1) as u64;
+        let mask =
+            crate::runtime::constant_time::value_barrier(underflow.wrapping_neg() as usize) as u64;
+        for i in 0..=n {
+            cur[i] = (cur[i] & mask) | (diff[i] & !mask);
+        }
+    }
+    // Both selected candidates are below `md`, so the high limb is zero: dropping
+    // it is a fixed length change, not a value test.
+    cur.truncate(n);
+    Some(cur)
+}
+
+/// `r = a * 2^k mod m` for `a` in `[0, m)` and a public `k`, at the modulus'
+/// public width.
+///
+/// The constant-time counterpart of [`BN_mod_lshift_quick`] for the ladder's
+/// fixed-width state. `BN_mod_lshift_quick` shifts by a value-dependent window
+/// and compares the shifted value with the modulus; this form doubles one bit at
+/// a time and masks the conditional subtraction, and [`store_consttime_fixed`]
+/// keeps `r->d.len()` at `m.len()` so the next product's `pad_to` copies a public
+/// limb count.
+///
+/// # Precondition (arithmetic, not memory safety)
+///
+/// `a` is in `[0, m)`. Testing that here would compare a secret.
+///
+/// # Safety
+///
+/// `r` must be null or a live, uniquely-owned `BIGNUM`; `a` and `m` must each be
+/// null or live. `r` may alias `a`: every shared read of the operand ends before
+/// `r` is borrowed for the store.
+pub(crate) unsafe fn mod_lshift_quick_fixed(
+    r: *mut BigNum,
+    a: *const BigNum,
+    k: usize,
+    m: *const BigNum,
+) -> bool {
+    // SAFETY: `a` and `m` are null-or-live per this function's `# Safety`
+    // section; the shared borrows end before `r` is borrowed for the store.
+    let (out, width) = unsafe {
+        let ad = magnitude(as_ref(a));
+        let md = magnitude(as_ref(m));
+        let width = md.len();
+        if width == 0 {
+            return false;
+        }
+        match mod_lshift_quick_fixed_limbs(ad, k, md) {
+            Some(v) => (v, width),
+            None => return false,
+        }
+    };
+    // SAFETY: `r` is null-or-live per this function's `# Safety` section.
+    store_consttime_fixed(unsafe { as_mut(r) }, out, false, width)
+}
+
+/// `r = 2 * a mod m` at the modulus' public width. The one-bit form of
+/// [`mod_lshift_quick_fixed`], with the same contract.
+///
+/// # Safety
+///
+/// As [`mod_lshift_quick_fixed`].
+pub(crate) unsafe fn mod_lshift1_quick_fixed(
+    r: *mut BigNum,
+    a: *const BigNum,
+    m: *const BigNum,
+) -> bool {
+    // SAFETY: the contract is `mod_lshift_quick_fixed`'s.
+    unsafe { mod_lshift_quick_fixed(r, a, 1, m) }
+}
+
 /// `int BN_mod_sub(BIGNUM *r, const BIGNUM *a, const BIGNUM *b, const BIGNUM *m, BN_CTX *ctx)`
 ///
 /// As `BN_mod_add`: the difference keeps its sign and the reduction happens last.

@@ -18,8 +18,8 @@ use core::sync::atomic::{fence, AtomicI32, Ordering};
 
 use crate::bn::arith::{BN_add, BN_mul, BN_nnmod};
 use crate::bn::bignum::{
-    bn_get_top, bn_wexpand, BN_consttime_swap, BN_copy, BN_is_bit_set, BN_is_negative, BN_is_zero,
-    BN_set_flags, BigNum, BN_FLG_CONSTTIME,
+    as_mut, bn_get_top, bn_wexpand, BN_consttime_swap, BN_copy, BN_is_bit_set, BN_is_negative,
+    BN_is_zero, BN_set_flags, BigNum, BN_FLG_CONSTTIME,
 };
 use crate::bn::ctx::{BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new, BN_CTX_start, BnCtx};
 use crate::bn::intern::bn_compute_wNAF;
@@ -29,12 +29,14 @@ use crate::ec::lib::{
     EC_POINT_clear_free, EC_POINT_cmp, EC_POINT_copy, EC_POINT_dbl, EC_POINT_free, EC_POINT_invert,
     EC_POINT_is_at_infinity, EC_POINT_new, EC_POINT_set_to_infinity, EC_pre_comp_free,
 };
+use crate::ec::mont::ossl_ec_GFp_mont_field_mul;
 use crate::ec::p256::{self, FieldDomain, FieldKernel, SelectedFieldKernel};
 use crate::ec::smpl::{
-    declassify_coordinate, ec_method_field_is_plain, ossl_ec_GFp_simple_ladder_step,
-    ossl_ec_GFp_simple_ladder_step_workspace,
+    declassify_coordinate, ec_method_field_is_plain, ossl_ec_GFp_mont_ladder_step,
+    ossl_ec_GFp_simple_ladder_step, ossl_ec_GFp_simple_ladder_step_workspace,
+    stage_coordinate_fixed, stage_point_xz_fixed,
 };
-use crate::ec::{EcGroup, EcLadderFn, EcPoint, Pct};
+use crate::ec::{EcFieldMulFn, EcGroup, EcLadderFn, EcPoint, Pct};
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
@@ -305,6 +307,62 @@ fn ec_point_cswap(c: c_int, a: &mut EcPoint, b: &mut EcPoint, w: c_int) -> c_int
     }
 }
 
+/// Exchange two equal-length limb magnitudes under an all-ones/all-zeros mask.
+///
+/// This is the branch-free primitive behind [`ec_point_cswap_fixed`]: a zero mask
+/// leaves both slices untouched, an all-ones mask swaps them, and every limb is
+/// visited regardless. The search for a mask error is the negative control in
+/// this module's tests.
+fn swap_limbs_masked(x: &mut [u64], y: &mut [u64], mask: u64) {
+    debug_assert_eq!(x.len(), y.len());
+    for (a, b) in x.iter_mut().zip(y.iter_mut()) {
+        let t = (*a ^ *b) & mask;
+        *a ^= t;
+        *b ^= t;
+    }
+}
+
+/// `EC_POINT_CSWAP` over the ladder's fixed-width X/Z state.
+///
+/// The public [`BN_consttime_swap`] normalises both magnitudes after every swap,
+/// which would reintroduce a secret-derived length on the next step's product.
+/// The ladder's coordinates are held at exactly `width = group->field.d.len()`
+/// limbs, so this swaps that public count of limbs with a mask and leaves the
+/// length at `width`. `Y` is not swapped: the Montgomery step neither reads nor
+/// writes it, and `ladder_post` recomputes `r->Y` (the same observational
+/// equivalence the P-256 engine documents). The `Z_is_one` flags are exchanged
+/// exactly as the authority's macro does.
+///
+/// Answers 1 when both X/Z magnitudes were at `width` and the swap ran, 0 when a
+/// coordinate is not at the ladder's fixed width (a caller bug the driver reports
+/// as a ladder failure rather than silently skipping the swap).
+///
+/// # Safety
+///
+/// `a` and `b` are live, distinct points; each X/Z coordinate is a live
+/// `BIGNUM` whose magnitude is exactly `width` limbs; `width` is the modulus'
+/// public limb count.
+unsafe fn ec_point_cswap_fixed(c: c_int, a: &mut EcPoint, b: &mut EcPoint, width: usize) -> c_int {
+    let mask = (c as u64).wrapping_neg();
+    // SAFETY: the two points are distinct, so their coordinate slots do not
+    // overlap; every slot is a live `BIGNUM` at `width` limbs per the contract.
+    unsafe {
+        for (x, y) in [(a.x, b.x), (a.z, b.z)] {
+            let (Some(x), Some(y)) = (as_mut(x), as_mut(y)) else {
+                return 0;
+            };
+            if x.d.len() != width || y.d.len() != width {
+                return 0;
+            }
+            swap_limbs_masked(&mut x.d, &mut y.d, mask);
+        }
+    }
+    let t = (a.z_is_one ^ b.z_is_one) & c;
+    a.z_is_one ^= t;
+    b.z_is_one ^= t;
+    1
+}
+
 /// `int ossl_ec_scalar_mul_ladder(const EC_GROUP *group, EC_POINT *r, const BIGNUM *scalar,
 /// const EC_POINT *point, BN_CTX *ctx)` — `crypto/ec/ec_mult.c:140-380`.
 ///
@@ -466,6 +524,18 @@ pub(crate) unsafe extern "C" fn ossl_ec_scalar_mul_ladder(
                 && (*meth).ladder_step.is_some_and(|step| {
                     core::ptr::fn_addr_eq(step, ossl_ec_GFp_simple_ladder_step as EcLadderFn)
                 });
+            // The Montgomery method installs the same ladder step but keeps its
+            // coordinates encoded. Only the two curves whose reduction kernel and
+            // curve identity are admitted take the fixed-width form; every other
+            // Montgomery curve keeps the authority's normalising step.
+            let mont_ladder = !meth.is_null()
+                && (*meth).field_mul.is_some_and(|f| {
+                    core::ptr::fn_addr_eq(f, ossl_ec_GFp_mont_field_mul as EcFieldMulFn)
+                })
+                && (*meth).ladder_step.is_some_and(|step| {
+                    core::ptr::fn_addr_eq(step, ossl_ec_GFp_simple_ladder_step as EcLadderFn)
+                })
+                && (crate::ec::p384::admits(&*group) || crate::ec::p521::admits(&*group));
             let is_p256 = (*(*group).field).d.as_slice() == p256::FIELD_MODULUS.as_slice();
             // Kernel selection happens once, here, from the public modulus identity
             // and the CPU capability bits. No operation below consults a value.
@@ -493,6 +563,20 @@ pub(crate) unsafe extern "C" fn ossl_ec_scalar_mul_ladder(
 
             /* Initialize the Montgomery ladder */
             if ec_point_ladder_pre(group, r, s, p, ctx) == 0 {
+                raise_site(&err_sites::EC_MULT_272);
+                break 'err;
+            }
+
+            // Enter the fixed-width state once, at the ladder's boundary: the
+            // four secret-produced coordinates and the loop-invariant input X are
+            // zero-extended to the modulus' public limb count. Every step then
+            // reads and writes that width; `ladder_post` normalises `r` again.
+            let mont_width = usize::try_from(group_top).unwrap_or(0);
+            if mont_ladder
+                && (!stage_point_xz_fixed(r, mont_width)
+                    || !stage_point_xz_fixed(s, mont_width)
+                    || !stage_coordinate_fixed((*p).x, mont_width))
+            {
                 raise_site(&err_sites::EC_MULT_272);
                 break 'err;
             }
@@ -573,12 +657,25 @@ pub(crate) unsafe extern "C" fn ossl_ec_scalar_mul_ladder(
                     let mut ok = 1;
                     while i >= 0 {
                         let kbit = BN_is_bit_set(k, i) ^ pbit;
-                        let _z_is_one = ec_point_cswap(kbit, &mut *r, &mut *s, group_top);
+                        if mont_ladder {
+                            if ec_point_cswap_fixed(kbit, &mut *r, &mut *s, mont_width) == 0 {
+                                ok = 0;
+                                break;
+                            }
+                        } else {
+                            let _z_is_one = ec_point_cswap(kbit, &mut *r, &mut *s, group_top);
+                        }
 
                         /* Perform a single step of the Montgomery ladder */
-                        let stepped = match ladder_ws.as_mut() {
-                            Some(ws) => ossl_ec_GFp_simple_ladder_step_workspace(group, r, s, ws),
-                            None => ec_point_ladder_step(group, r, s, p, ctx),
+                        let stepped = if mont_ladder {
+                            ossl_ec_GFp_mont_ladder_step(group, r, s, p, ctx)
+                        } else {
+                            match ladder_ws.as_mut() {
+                                Some(ws) => {
+                                    ossl_ec_GFp_simple_ladder_step_workspace(group, r, s, ws)
+                                }
+                                None => ec_point_ladder_step(group, r, s, p, ctx),
+                            }
                         };
                         if stepped == 0 {
                             ok = 0;
@@ -593,7 +690,11 @@ pub(crate) unsafe extern "C" fn ossl_ec_scalar_mul_ladder(
                     }
                     if ok != 0 {
                         /* one final cswap to move the right value into r */
-                        let _z_is_one = ec_point_cswap(pbit, &mut *r, &mut *s, group_top);
+                        if mont_ladder {
+                            ok = ec_point_cswap_fixed(pbit, &mut *r, &mut *s, mont_width);
+                        } else {
+                            let _z_is_one = ec_point_cswap(pbit, &mut *r, &mut *s, group_top);
+                        }
                     }
                     ok
                 }
@@ -1473,6 +1574,40 @@ mod pfp2_tests {
     use crate::ec::lib::{EC_GROUP_free, EC_POINT_cmp, EC_POINT_free, EC_POINT_mul, EC_POINT_new};
     use crate::ec::p256::{test_force, Arch, KernelId};
     use crate::runtime::obj::NID_X9_62_prime256v1;
+
+    /// The ladder-local conditional swap selects on the all-ones expansion of
+    /// the condition bit, not on the bit itself.
+    ///
+    /// Negative control: using the raw condition as the mask (`1` instead of
+    /// `-1`) leaves each limb pair half-exchanged, and the final `assert_ne!`
+    /// fires. The test therefore detects a mask defect instead of passing on the
+    /// two correct cases alone.
+    #[test]
+    fn fixed_cswap_mask_is_the_all_ones_expansion() {
+        let a0 = [0x1111_1111_1111_1111u64, 0x2222_2222_2222_2222, 0x3333];
+        let b0 = [0xaaaa_aaaa_aaaa_aaaau64, 0xbbbb_bbbb_bbbb_bbbb, 0xcccc];
+        for (c, swap) in [(0u64, false), (1u64, true)] {
+            let mut a = a0;
+            let mut b = b0;
+            swap_limbs_masked(&mut a, &mut b, c.wrapping_neg());
+            if swap {
+                assert_eq!(a, b0);
+                assert_eq!(b, a0);
+            } else {
+                assert_eq!(a, a0);
+                assert_eq!(b, b0);
+            }
+        }
+
+        let mut a = a0;
+        let mut b = b0;
+        swap_limbs_masked(&mut a, &mut b, 1);
+        assert_ne!(
+            a, b0,
+            "a raw mask must not be mistaken for a successful swap"
+        );
+        assert_ne!(b, a0);
+    }
 
     /// The driver that preceded the fixed-width engine, reconstructed verbatim:
     /// the authority's scalar padding, `BN_consttime_swap` over the point objects

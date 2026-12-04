@@ -464,6 +464,30 @@ pub(crate) unsafe fn special_reduction(mont: *const MontCtx) -> SpecialReduction
     unsafe { as_ref_mont(mont) }.map_or(SpecialReduction::None, |mc| mc.special)
 }
 
+/// Test-only shape read for the fixed-width dispatch predicate.
+///
+/// Returns `(mersenne_active, solinas_active, n0, is_p384, is_p521)` for the
+/// prepared domain, so a guard can distinguish an admission failure from a
+/// modulus-identity failure without exposing the fields.
+///
+/// # Safety
+///
+/// `mont` must be null or a live `MontCtx`.
+#[cfg(test)]
+pub(crate) unsafe fn fixed_kernel_shape(
+    mont: *const MontCtx,
+) -> Option<(bool, bool, Limb, bool, bool)> {
+    // SAFETY: the caller's contract.
+    let mc = unsafe { as_ref_mont(mont) }?;
+    Some((
+        mersenne521_active(mc),
+        solinas384_active(mc),
+        mc.n0[0],
+        crate::bn::solinas::is_p384(&mc.n),
+        crate::bn::mersenne::is_p521(&mc.n),
+    ))
+}
+
 /// The test-only P-521 half of the admission read side.
 ///
 /// # Safety
@@ -992,7 +1016,18 @@ fn fixed_mont_mul(mc: &MontCtx, a: &[Limb], b: &[Limb]) -> Option<Vec<Limb>> {
     // released intact on the failure path.
     let pa = SecretBuf::from_vec(pad_to(a, n)?);
     let pb = SecretBuf::from_vec(pad_to(b, n)?);
-    mont_mul_fallible(&pa, &pb, &mc.n, mc.n0[0])
+    // Use the same specialised reduction arms as `BN_mod_mul_montgomery` when
+    // the prepared domain admits one. The operands are now exactly `n` limbs, so
+    // each kernel's width precondition holds; without this dispatch an admitted
+    // P-384/P-521 domain would silently take the slower generic REDC and the EC
+    // ladder's timing delta would come from the kernel change, not the width.
+    if mersenne521_active(mc) {
+        crate::bn::mersenne::mont_mul_p521_fallible(&pa, &pb)
+    } else if solinas384_active(mc) {
+        crate::bn::solinas::mont_mul_p384_fallible(&pa, &pb)
+    } else {
+        mont_mul_fallible(&pa, &pb, &mc.n, mc.n0[0])
+    }
 }
 
 /// `int BN_to_montgomery(BIGNUM *r, const BIGNUM *a, BN_MONT_CTX *mont, BN_CTX *ctx)`
