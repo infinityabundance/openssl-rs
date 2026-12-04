@@ -23,18 +23,21 @@
 //!
 //! On every failure after the output block is allocated, the authority releases it with a plain
 //! `OPENSSL_free(buf)` at its `err:` label (`ecdh_ossl.c:145`). That block may already hold the
-//! shared secret's leading bytes (the `memset`/`BN_bn2bin` pair writes them before the length check
-//! that can fail), so this transcription cleanses it on release. The allocator seam keeps the
-//! authority's exact `file`/`line` and extent; the release is `OPENSSL_clear_free` rather than
-//! `OPENSSL_free`, and the divergence is deliberate per AGENTS.md §5.1/§17. The success path still
-//! transfers the uncleansed block to the caller, who owns and clears it.
+//! shared secret's leading bytes (the export writes them before the length check that can fail),
+//! so this transcription cleanses it on release. The allocator seam keeps the authority's exact
+//! `file`/`line` and extent; the release is `OPENSSL_clear_free` rather than `OPENSSL_free`, and
+//! the divergence is deliberate per AGENTS.md §5.1/§17. The success path still transfers the
+//! uncleansed block to the caller, who owns and clears it.
 //!
-//! ## `BN_num_bytes` is the header's macro, not a symbol
+//! ## The secret x-coordinate is exported at fixed width
 //!
-//! `bn.h`'s `#define BN_num_bytes(a) ((BN_num_bits(a) + 7) / 8)` is expanded at its one site
-//! (`:119`) rather than written as a crate identifier, for the reason
-//! [`crate::ec::curve`]'s module documentation gives: the gate counts a crate identifier naming an
-//! authority macro as a language-surface entry, and expanding it keeps the count honest.
+//! The authority's `BN_num_bits` / `memset` / `BN_bn2bin` triple derives `buflen`, a leading-zero
+//! count and a write length from the secret x-coordinate's byte length (the ECDH leading-zero
+//! arm). This transcription first publishes `x` at the modulus' public limb width with
+//! [`stage_coordinate_fixed`] and then writes exactly `buflen` bytes with
+//! [`to_bytes_fixed`](crate::bn::bignum::to_bytes_fixed); both loop bounds are geometry and no
+//! branch reads a secret limb. The bytes are identical to the authority's for every canonical
+//! field element, including the leading-zero case.
 //!
 //! SPDX-License-Identifier: Apache-2.0
 
@@ -42,7 +45,7 @@ use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 
 use crate::bn::arith::BN_mul;
-use crate::bn::bignum::{BN_bn2bin, BN_clear, BN_num_bits, BigNum};
+use crate::bn::bignum::{to_bytes_fixed, BN_clear, BigNum};
 use crate::bn::ctx::{BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new_ex, BN_CTX_start, BnCtx};
 use crate::ec::key::{
     EC_KEY_get0_group, EC_KEY_get0_private_key, EC_KEY_get_flags, EC_FLAG_COFACTOR_ECDH,
@@ -51,6 +54,7 @@ use crate::ec::lib::{
     EC_GROUP_get_cofactor, EC_GROUP_get_degree, EC_POINT_clear_free,
     EC_POINT_get_affine_coordinates, EC_POINT_mul, EC_POINT_new,
 };
+use crate::ec::smpl::stage_coordinate_fixed;
 use crate::ec::{EcKey, EcPoint};
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
@@ -243,17 +247,24 @@ pub unsafe extern "C" fn ossl_ecdh_simple_compute_key(
 
         /*
          * Step(3b) : convert x to a byte string, using the field-element-to-byte string conversion
-         * routine defined in Appendix C.2
+         * routine defined in Appendix C.2.
+         *
+         * The authority computes `(BN_num_bits(x) + 7) / 8`, then `memset`s the
+         * leading `buflen - len` bytes and `BN_bn2bin`s the rest. For ECDH the x
+         * coordinate is the secret, so all three steps read or schedule on its
+         * value-dependent byte length: the "leading-zero arm". Publish the element
+         * at the modulus' public limb width first and export exactly `buflen`
+         * bytes from that fixed-width view. The width is geometry, so neither the
+         * copy nor the export branches on, or loops over, a secret-derived length.
          */
-        let buflen = (EC_GROUP_get_degree(group) + 7) / 8;
-        // `BN_num_bytes(x)` — `bn.h:398`'s macro, expanded rather than named.
-        let len = ((BN_num_bits(x) + 7) / 8) as usize;
-        if len > buflen as usize {
+        let buflen = ((EC_GROUP_get_degree(group) + 7) / 8) as usize;
+        let width = (*(*group).field).d.len();
+        if !stage_coordinate_fixed(x, width) {
             // SAFETY: a compile-time-constant site (`ecdh_ossl.c:121`, ERR_R_INTERNAL_ERROR).
             raise_site(&err_sites::ECDH_OSSL_121);
             return err_simple(tmp, x, ctx, ret);
         }
-        let Some(owner) = OwnedSecretBuf::malloc(buflen as usize) else {
+        let Some(owner) = OwnedSecretBuf::malloc(buflen) else {
             return err_simple(tmp, x, ctx, ret);
         };
         let buf = owner.as_ptr();
@@ -262,12 +273,14 @@ pub unsafe extern "C" fn ossl_ecdh_simple_compute_key(
         // release in the same order.
         let mut buf_owner = Some(owner);
 
-        ptr::write_bytes(buf, 0, buflen as usize - len);
-        if len != BN_bn2bin(x, buf.add(buflen as usize - len)) as usize {
-            // SAFETY: a compile-time-constant site (`ecdh_ossl.c:129`, ERR_R_BN_LIB).
-            raise_site(&err_sites::ECDH_OSSL_129);
-            return err_simple(tmp, x, ctx, ret);
-        }
+        // SAFETY: the owner holds exactly `buflen` writable, uniquely-owned bytes;
+        // `x` is live, and after the staging above its magnitude is exactly `width`
+        // limbs (`width * 8 >= buflen * 8`) with every bit at or above `buflen * 8`
+        // zero because `x < group->field < 2^degree`. Hence `to_bytes_fixed` maps
+        // the whole element, zero-padded on the left, exactly as the authority's
+        // `memset` + `BN_bn2bin` pair does.
+        let out = core::slice::from_raw_parts_mut(buf, buflen);
+        to_bytes_fixed(&(*x).d, out, false);
 
         // The buffer is handed to the caller; the `err:` path below must not release it. This is
         // the ownership transfer edge the authority expresses by nulling its local `buf`.
@@ -276,7 +289,7 @@ pub unsafe extern "C" fn ossl_ecdh_simple_compute_key(
             // Unreachable: the owner was installed immediately after the allocation above.
             None => return err_simple(tmp, x, ctx, ret),
         }
-        *poutlen = buflen as usize;
+        *poutlen = buflen;
 
         ret = 1;
         err_simple(tmp, x, ctx, ret)
