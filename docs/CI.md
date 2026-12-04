@@ -265,11 +265,18 @@ developer's machine and fails in CI, CI is right and the commit is not.
 `forensics/tools/ct_release_gate.py` (documented in
 `docs/RELEASE_GATES.md` §8a) is a **release step, not a CI job**. It takes an
 already-built `libcrypto.so.3`/`libssl.so.3` pair and their SHA-256 digests,
-reuses the existing ctgrind drivers over BN exponentiation, the four RSA CRT
-taint modes, ML-KEM decapsulation and ECDSA signing, and requires the
-memory-borne canary to fire. It exits 0 only when no ladder/masked-select
-carrier context appears; exit 1 is a carrier or control failure, exit 2 is a
-refusal (missing/mismatched digest, wrong venue).
+reuses the existing ctgrind drivers over BN exponentiation, the five RSA CRT
+taint modes (including `crt_dec`), ML-KEM decapsulation at **512/768/1024** and
+ECDSA signing, and requires the memory-borne canary to fire. The matrix is
+mandatory: a missing entry is `RG_CT_MATRIX_INCOMPLETE`. Every non-carrier
+context must be classified as authorised-boundary, inherent fault decision or
+known-and-attributed residue; anything else exits **3** (`UNCLASSIFIED`), so a
+new secret-bearing context cannot pass silently. Exit 1 is a carrier,
+recombination (`BN_sub`/`BN_mul`) or control failure; exit 2 is a refusal
+(missing/mismatched digest, wrong venue, or an already-retained identity). The
+gate retains every per-entry log, the summary and `IDENTITY.txt` under
+`forensics/ct-release-gate/runs/<identity>/` and refuses to overwrite that
+identity.
 
 It cannot run cheaply in the existing `courts` step. That job uses the minimal
 `openssl-rs-court:1` image, which has no `valgrind`; it builds the authority,

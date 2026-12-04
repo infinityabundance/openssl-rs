@@ -1,0 +1,61 @@
+==31166== Memcheck, a memory error detector
+==31166== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==31166== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==31166== Command: /work/court/tmp/ctgate-hardening-legacy-final3/bin/ecdsa_ct ecdsa
+==31166== Parent PID: 31113
+==31166== 
+==31166== Conditional jump or move depends on uninitialised value(s)
+==31166==    at 0x49B5616: openssl_rs::bn::bignum::from_bytes (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==31166==    by 0x4AD4FFB: BN_bin2bn (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==31166==    by 0x4B305B2: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==31166==    by 0x4B54783: ossl_ecdsa_simple_sign_sig (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==31166==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==31166==    by 0x109574: main (ecdsa_ct.c:174)
+==31166== 
+==31166== Conditional jump or move depends on uninitialised value(s)
+==31166==    at 0x4CA435B: openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32 (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==31166==    by 0x4C43288: openssl_rs::ec::p256::fixed_base::draw_typed_nonce (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==31166==    by 0x4B30F58: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==31166==    by 0x4B306B3: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==31166==    by 0x4B54783: ossl_ecdsa_simple_sign_sig (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==31166==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==31166==    by 0x109574: main (ecdsa_ct.c:174)
+==31166== 
+==31166== Conditional jump or move depends on uninitialised value(s)
+==31166==    at 0x4B30FA9: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==31166==    by 0x4B306B3: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==31166==    by 0x4B54783: ossl_ecdsa_simple_sign_sig (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==31166==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==31166==    by 0x109574: main (ecdsa_ct.c:174)
+==31166== 
+==31166== Conditional jump or move depends on uninitialised value(s)
+==31166==    at 0x4C4349A: openssl_rs::ec::p256::fixed_base::typed_base_mul_x (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==31166==    by 0x4B30FBF: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==31166==    by 0x4B306B3: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==31166==    by 0x4B54783: ossl_ecdsa_simple_sign_sig (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==31166==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==31166==    by 0x109574: main (ecdsa_ct.c:174)
+==31166== 
+==31166== Conditional jump or move depends on uninitialised value(s)
+==31166==    at 0x4B31010: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==31166==    by 0x4B306B3: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==31166==    by 0x4B54783: ossl_ecdsa_simple_sign_sig (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==31166==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==31166==    by 0x109574: main (ecdsa_ct.c:174)
+==31166== 
+==31166== Conditional jump or move depends on uninitialised value(s)
+==31166==    at 0x4B3098A: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==31166==    by 0x4B54783: ossl_ecdsa_simple_sign_sig (in /work/court/tmp/ctcd-before/libcrypto.so.3)
+==31166==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==31166==    by 0x109574: main (ecdsa_ct.c:174)
+==31166== 
+==31166== 
+==31166== HEAP SUMMARY:
+==31166==     in use at exit: 258,986 bytes in 3,002 blocks
+==31166==   total heap usage: 24,335 allocs, 21,333 frees, 1,109,904 bytes allocated
+==31166== 
+==31166== For a detailed leak analysis, rerun with: --leak-check=full
+==31166== 
+==31166== Use --track-origins=yes to see where uninitialised values come from
+==31166== For lists of detected and suppressed errors, rerun with: -s
+==31166== ERROR SUMMARY: 9 errors from 6 contexts (suppressed: 0 from 0)

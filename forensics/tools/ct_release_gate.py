@@ -19,10 +19,10 @@ It reuses the project's existing ctgrind drivers unchanged:
 
   * ``courts/phase18/timing/ct_bn.c``        -- ``modexp`` (and the existing
     ``modexp_len`` / ``cmpcmp`` / ``cmpnaive`` controls);
-  * ``courts/phase18/timing/ct_rsa.c``       -- ``crt``, ``crt_exp``,
-    ``crt_primes`` and ``noncrt`` (the four taint modes);
+  * ``courts/phase18/timing/ct_rsa.c``       -- the required ``crt``,
+    ``crt_exp``, ``crt_primes``, ``crt_dec`` and ``noncrt`` modes;
   * ``evidence/performance-frontier/campaigns/PFP-31/pfp31_mlkem.c`` --
-    ML-KEM decapsulation (``--mode taint``);
+    ML-KEM decapsulation at **all three parameter sets** (512/768/1024);
   * ``courts/phase18/timing/ecdsa_ct.c``     -- ECDSA signing (``ecdsa``).
 
 It also runs the **memory-borne canary** (``--canary-dso``, the ``memory``
@@ -30,30 +30,61 @@ build from ``forensics/mlkem-ct/build_canary.sh``).  A run in which the canary
 does not fire is a failure, not a pass: without it a zero on the candidate
 establishes nothing.
 
-Carrier class (the only fatal taint class)
-------------------------------------------
-The gate fails when a memcheck error's **top frame** names a BN ladder or
-masked-selection carrier -- ``run_mont_ladder``, ``select_window_digit``,
-``mont_mul_*`` -- or the ML-KEM implicit-rejection carrier ``key::decap``.
-That is the class of the 2026-12-03 catch.
+Required matrix (mandatory, not optional)
+-----------------------------------------
+``REQUIRED_ENTRIES`` below names every measurement that must be present.  A run
+that omits one fails with ``RG_CT_MATRIX_INCOMPLETE``; the matrix cannot shrink
+silently.  The three ML-KEM parameter sets and RSA ``crt_dec`` are part of it.
 
-Other tainted contexts are reported as ``residue`` and are **not** certified
-clean by this gate.  In particular the ECDSA signing driver still reports
-residue in nonce setup / ``fixed_base::typed_base_mul_x``; the gate surfaces
-it and explicitly does not turn it into a pass.  The gate's claim is narrow:
-the ladder/masked-select carrier class is absent at the named digests.
+Context classification (the default is refusal)
+-----------------------------------------------
+Every memcheck context in every row is classified as exactly one of:
+
+  * ``carrier``                     -- the BN ladder / masked-select class
+    (``run_mont_ladder``, ``select_window_digit``, ``mont_mul_*``) or the
+    ML-KEM implicit-rejection carrier (``ml_kem::key::decap``); fatal;
+  * ``recombination``               -- a variable-time ``BN_sub``/``BN_mul``
+    (and its limb helpers) reached through the RSA CRT recombination path;
+    fatal (this is the F-CT-RSA-CRT-RECOMB regression class);
+  * ``authorised-boundary``         -- an explicitly authorised declassification
+    or fixed-width export boundary;
+  * ``inherent-fault-decision``     -- a one-bit decision inherent to fault
+    handling that the authority also performs;
+  * ``known-and-attributed-residue``-- a recorded, attributed non-carrier class;
+  * ``UNCLASSIFIED``                -- anything else.  **This is a failure** with
+    the distinct exit code 3, so a newly appearing secret-bearing context
+    cannot pass silently.
+
+The classification registry is deliberately per measurement profile and is
+tight to the recorded candidate.  A more general pattern would absorb the very
+regressions this gate exists to catch.
 
 Exit codes
 ----------
-  0  PASS       every entry point ran; no carrier context; every required
-                control behaved (canary fired, positive control fired,
-                negative control silent, length control fired without a
-                carrier).
-  1  FAIL       a carrier context appeared, the canary did not fire, a
-                control misbehaved, or a driver did not complete.
-  2  REFUSED    identity/tooling failure: a missing path, a digest not
-                supplied or not matching, no valgrind/cc, not in the court,
-                a fixture whose identity changed.  Refusal is not a pass.
+  0  PASS          every required entry point ran; no carrier, recombination
+                   or unclassified context; every required control behaved
+                   (canary fired, positive control fired, negative control
+                   silent, length control fired without a carrier,
+                   recombination control silent).
+  1  FAIL          a carrier/recombination context appeared, the canary did not
+                   fire, a control misbehaved, a driver did not complete, or
+                   the required matrix was incomplete.
+  2  REFUSED       identity/tooling/retention failure: a missing path, a digest
+                   not supplied or not matching, no valgrind/cc, not in the
+                   court, a fixture whose identity changed, or an existing
+                   retained identity (records are never overwritten).
+  3  UNCLASSIFIED  a context appeared that no classification covers.  Refusal
+                   is not a pass and an unclassified context is not residue.
+
+Raw-output retention
+--------------------
+By default the complete raw output -- every per-entry memcheck log and stdout,
+the summary table and the JSON report -- is copied to
+``forensics/ct-release-gate/runs/<identity>/`` together with an ``IDENTITY.txt``
+naming the source commit, the ``src`` fingerprint, both DSO digests and the
+canary digest.  If that identity directory already exists the gate refuses
+(exit 2) rather than overwrite it.  ``--no-retain`` opts out for ad-hoc runs;
+``--retain-root`` selects a different durable root.
 
 This script does not build anything and does not choose a candidate.  Supply
 the release pair and its digests; the release record keeps the table and the
@@ -92,13 +123,42 @@ MLKEM_HARNESS = (
     REPO_ROOT / "evidence/performance-frontier/campaigns/PFP-31/pfp31_mlkem.c"
 )
 DEFAULT_INCLUDE = REPO_ROOT / "artifacts/phase2/install/include"
+DEFAULT_RETAIN_ROOT = REPO_ROOT / "forensics/ct-release-gate/runs"
 
-# A memcheck error block's first frame.  Only the class named here is fatal.
+# The mandatory matrix.  Missing any of these fails the gate; it cannot shrink
+# by editing the call graph in run_subject().
+REQUIRED_ENTRIES = (
+    "bn-modexp",
+    "rsa-crt",
+    "rsa-crt-exp",
+    "rsa-crt-primes",
+    "rsa-crt-dec",
+    "rsa-noncrt",
+    "ecdsa-sign",
+    "mlkem-decap-512",
+    "mlkem-decap-768",
+    "mlkem-decap-1024",
+)
+MLKEM_PARAMS = (512, 768, 1024)
+
+# A memcheck error block's first frame.  Only the classes named here are fatal
+# before classification.
 CARRIER_RE = re.compile(
     r"(?:run_mont_ladder"
     r"|select_window_digit"
     r"|mont_mul(?:_[A-Za-z0-9_]+)?"
     r"|ml_kem::key::decap)"
+)
+
+# The variable-time arithmetic that F-CT-RSA-CRT-RECOMB was made of.  It is
+# fatal only when the stack shows it was reached through the recombination.
+RECOMB_TOP_RE = re.compile(
+    r"^(?:BN_sub|BN_mul|BN_nnmod|BN_add|BN_mod_sub|BN_mod_add"
+    r"|BN_mod_mul|BN_mod_mul_montgomery|BN_div|BN_mod)\b"
+    r"|^openssl_rs::bn::limbs::(?:sub|mul|add|div)_fallible\b"
+)
+RECOMB_SCOPE_RE = re.compile(
+    r"(?:rsa_crt_recombine_smooth|rsa_ossl_mod_exp)"
 )
 
 SUMMARY_RE = re.compile(
@@ -108,8 +168,68 @@ MSG_RE = re.compile(
     r"^==\d+== (?:Conditional jump|Use of uninitialised|Jump to|"
     r"Syscall param|Invalid (?:read|write|free|jump))"
 )
-FRAME_RE = re.compile(r"^==\d+==\s+at 0x[0-9A-Fa-f]+: (.*)$")
+STACK_FRAME_RE = re.compile(
+    r"^==\d+==\s+(?:at|by) 0x[0-9A-Fa-f]+: (.*)$"
+)
 DECAP_RE = re.compile(r"ml_kem::key::decap")
+
+# --- classification registry -------------------------------------------------
+AUTHORISED_BOUNDARY = "authorised-boundary"
+INHERENT_FAULT = "inherent-fault-decision"
+KNOWN_RESIDUE = "known-and-attributed-residue"
+UNCLASSIFIED = "unclassified"
+
+CATEGORIES = (
+    AUTHORISED_BOUNDARY,
+    INHERENT_FAULT,
+    KNOWN_RESIDUE,
+)
+
+# profile -> [(top-frame regex, category, attribution)]
+#
+# Adding a pattern here is an attribution claim, not a convenience.  It must
+# name where the context comes from and why it is authorised or already
+# recorded.  A pattern that could absorb a different mechanism belongs in a
+# narrower profile, not in a broader class.
+CLASSIFICATION: dict[str, list[tuple[str, str, str]]] = {
+    "bn": [],
+    "rsa": [
+        (r"\bBN_bn2binpad\b", AUTHORISED_BOUNDARY,
+         "public-signature export: fixed-width result encoding"),
+        (r"rsa_ossl::rsa_ossl_mod_exp\b|rsa_ossl_mod_exp\b", INHERENT_FAULT,
+         "fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision"),
+    ],
+    "rsa_noncrt": [
+        (r"\bBN_bn2binpad\b", AUTHORISED_BOUNDARY,
+         "public-signature export: fixed-width result encoding"),
+    ],
+    "ecdsa": [
+        (r"ecdsa_sign_setup\b", KNOWN_RESIDUE,
+         "ECDSA nonce setup (recorded PFP-7 baseline)"),
+        (r"fixed_base::typed_base_mul_x\b", KNOWN_RESIDUE,
+         "ECDSA fixed-base multiplication (recorded residue)"),
+        (r"sign_sig_impl\b", KNOWN_RESIDUE,
+         "ECDSA signature assembly (recorded residue)"),
+        (r"ossl_bn_gen_dsa_nonce_fixed_top_be32\b", KNOWN_RESIDUE,
+         "ECDSA nonce derivation (recorded residue)"),
+        (r"bignum::from_bytes\b", KNOWN_RESIDUE,
+         "ECDSA nonce import (recorded residue)"),
+    ],
+    "mlkem": [
+        (r"matrix_expand\b", KNOWN_RESIDUE,
+         "ML-KEM matrix expansion from the imported seed (recorded residue)"),
+        (r"ml_kem_pairwise_test\b", INHERENT_FAULT,
+         "ML-KEM pairwise consistency decision (inherent fault check)"),
+    ],
+    "length": [
+        (r"mod_exp_core_consttime_from_parts_prepared\b", AUTHORISED_BOUNDARY,
+         "fixed-width staging copy of the exponent length"),
+    ],
+    "control_cmpnaive": [
+        (r"do_cmpnaive\b", AUTHORISED_BOUNDARY,
+         "deliberate leaky comparator: the control's own sink"),
+    ],
+}
 
 
 class Refusal(Exception):
@@ -137,10 +257,15 @@ class Row:
     driver: str
     mode: str
     tainted: str
+    profile: str = "bn"
+    param: str = ""
     errors: int = 0
     contexts: int = 0
     carrier: int = 0
+    recomb: int = 0
     decap: int = 0
+    classified: dict = field(default_factory=dict)
+    unclassified: list = field(default_factory=list)
     exit_code: Optional[int] = None
     verdict: str = "NOT_RUN"
     log: str = ""
@@ -148,7 +273,27 @@ class Row:
 
     @property
     def residue(self) -> int:
-        return max(0, self.contexts - self.carrier)
+        # Accounted (classified) non-carrier, non-recombination contexts.  Keep
+        # carrier + recomb + unclassified + residue equal to the context count.
+        return sum(self.classified.values())
+
+    def measure(self, log: Path) -> None:
+        """Classify every context in one memcheck log."""
+        for frames in iter_contexts(log):
+            top = frames[0]
+            if DECAP_RE.search(top):
+                self.decap += 1
+            if CARRIER_RE.search(top):
+                self.carrier += 1
+                continue
+            if is_recombination_context(top, frames):
+                self.recomb += 1
+                continue
+            cat = classify_top(self.profile, top)
+            if cat is None:
+                self.unclassified.append(top)
+            else:
+                self.classified[cat] = self.classified.get(cat, 0) + 1
 
     def as_dict(self) -> dict:
         return {
@@ -156,12 +301,17 @@ class Row:
             "name": self.name,
             "driver": self.driver,
             "mode": self.mode,
+            "profile": self.profile,
+            "param": self.param,
             "tainted": self.tainted,
             "errors": self.errors,
             "contexts": self.contexts,
             "carrier_contexts": self.carrier,
+            "recombination_contexts": self.recomb,
             "decap_contexts": self.decap,
             "residue_contexts": self.residue,
+            "classified_contexts": dict(self.classified),
+            "unclassified_contexts": list(self.unclassified),
             "valgrind_exit": self.exit_code,
             "verdict": self.verdict,
             "log": self.log,
@@ -173,6 +323,7 @@ class Row:
 class Report:
     subject: dict = field(default_factory=dict)
     canary: dict = field(default_factory=dict)
+    identity: dict = field(default_factory=dict)
     rows: list = field(default_factory=list)
     verdict: str = "NOT_RUN"
     exit_code: Optional[int] = None
@@ -186,13 +337,28 @@ class Report:
         "mont_mul_*",
         "ml_kem::key::decap",
     ])
+    recombination_class: list = field(default_factory=lambda: [
+        "BN_sub/BN_mul (and limb helpers) reached through "
+        "rsa_crt_recombine_smooth / rsa_ossl_mod_exp",
+    ])
 
     def as_dict(self) -> dict:
         return {
             "gate": "ct-release-gate",
             "subject": self.subject,
             "canary": self.canary,
+            "identity": self.identity,
             "carrier_class": self.carrier_class,
+            "recombination_class": self.recombination_class,
+            "required_entries": list(REQUIRED_ENTRIES),
+            "classification_registry": {
+                profile: [
+                    {"pattern": pattern, "category": category,
+                     "attribution": attribution}
+                    for pattern, category, attribution in entries
+                ]
+                for profile, entries in CLASSIFICATION.items()
+            },
             "rows": [r.as_dict() for r in self.rows],
             "verdict": self.verdict,
             "exit_code": self.exit_code,
@@ -234,6 +400,40 @@ def check_digest(path: Path, expected: str, code: str, what: str) -> str:
             f"{what} digest mismatch: given {expected}, file is {actual} ({path})",
         )
     return actual
+
+
+def git_rev(rev: str) -> str:
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "rev-parse", rev],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+        )
+    except OSError:
+        return "unknown"
+    if proc.returncode != 0:
+        return "unknown"
+    return proc.stdout.strip()
+
+
+def source_fingerprint() -> str:
+    """The project's ``src`` fingerprint: sha256 over the sorted per-file hashes.
+
+    Matches ``build_candidate.sh``:
+      find src -name '*.rs' -print0 | LC_ALL=C sort -z | xargs -0 sha256sum
+      sha256sum <that output>
+    """
+    src = REPO_ROOT / "src"
+    if not src.is_dir():
+        return "unknown"
+    files = sorted(
+        (p for p in src.rglob("*.rs")),
+        key=lambda p: os.fsencode(str(p.relative_to(REPO_ROOT))),
+    )
+    h = hashlib.sha256()
+    for path in files:
+        rel = path.relative_to(REPO_ROOT).as_posix()
+        h.update(f"{sha256_file(path)}  {rel}\n".encode())
+    return h.hexdigest()
 
 
 def check_tools() -> None:
@@ -316,18 +516,45 @@ def parse_summary(log: Path) -> tuple[int, int]:
     return int(errors), int(contexts)
 
 
-def top_frames(log: Path):
-    want = False
+def iter_contexts(log: Path):
+    """Yield each memcheck error's frame list, top frame first."""
+    frames: list[str] = []
     with open(log, errors="replace") as f:
         for line in f:
             if MSG_RE.match(line):
-                want = True
+                if frames:
+                    yield frames
+                frames = []
                 continue
-            if want:
-                m = FRAME_RE.match(line)
-                if m:
-                    yield m.group(1)
-                    want = False
+            m = STACK_FRAME_RE.match(line)
+            if m:
+                frames.append(m.group(1))
+    if frames:
+        yield frames
+
+
+def top_frames(log: Path):
+    for frames in iter_contexts(log):
+        yield frames[0]
+
+
+def classify_top(profile: str, top: str) -> Optional[str]:
+    for pattern, category, _attribution in CLASSIFICATION.get(profile, ()):
+        if re.search(pattern, top):
+            return category
+    return None
+
+
+def is_recombination_context(top: str, frames: list[str]) -> bool:
+    """The variable-time BN_sub/BN_mul class, scoped to the recombination.
+
+    The scope check is what keeps a bare ``BN_sub`` elsewhere from being
+    called a recombination defect, and what keeps the fixed-width fault
+    decision (top frame ``rsa_ossl_mod_exp``) from being called one.
+    """
+    if not RECOMB_TOP_RE.search(top):
+        return False
+    return any(RECOMB_SCOPE_RE.search(frame) for frame in frames)
 
 
 def count_carriers(log: Path) -> int:
@@ -446,60 +673,79 @@ def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
         )
         expect_marker(stdout, marker, row.name)
         row.errors, row.contexts = parse_summary(log)
-        row.carrier = count_carriers(log)
-        row.decap = count_decap(log)
+        row.measure(log)
         rows.append(row)
         return row
 
-    # --- secret entry points -------------------------------------------------
+    # --- secret entry points (the mandatory matrix) --------------------------
     entry(Row("entry", "bn-modexp", "ct_bn", "modexp",
-              "BN_mod_exp_mont_consttime, exponent contents"),
+              "BN_mod_exp_mont_consttime, exponent contents", profile="bn"),
           ["modexp"], libdir,
           r"^ctgrind\.modexp\.returned=1$")
     entry(Row("entry", "rsa-crt", "ct_rsa", "crt",
-              "RSA_private_encrypt CRT, p,q,d,dmp1,dmq1"),
+              "RSA_private_encrypt CRT, p,q,d,dmp1,dmq1", profile="rsa"),
           ["crt", str(rsa_key)], libdir,
           r"^ctrsa\.crt\.returned=1$")
     entry(Row("entry", "rsa-crt-exp", "ct_rsa", "crt_exp",
-              "RSA CRT, d,dmp1,dmq1"),
+              "RSA CRT, d,dmp1,dmq1", profile="rsa"),
           ["crt_exp", str(rsa_key)], libdir,
           r"^ctrsa\.crt_exp\.returned=1$")
     entry(Row("entry", "rsa-crt-primes", "ct_rsa", "crt_primes",
-              "RSA CRT, p,q"),
+              "RSA CRT, p,q", profile="rsa"),
           ["crt_primes", str(rsa_key)], libdir,
           r"^ctrsa\.crt_primes\.returned=1$")
+    entry(Row("entry", "rsa-crt-dec", "ct_rsa", "crt_dec",
+              "RSA_private_decrypt CRT, p,q,d,dmp1,dmq1", profile="rsa"),
+          ["crt_dec", str(rsa_key)], libdir,
+          r"^ctrsa\.crt_dec\.returned=1$")
     entry(Row("entry", "rsa-noncrt", "ct_rsa", "noncrt",
-              "RSA non-CRT, d"),
+              "RSA non-CRT, d", profile="rsa_noncrt"),
           ["noncrt", str(rsa_key)], libdir,
           r"^ctrsa\.noncrt\.returned=1$")
     entry(Row("entry", "ecdsa-sign", "ecdsa_ct", "ecdsa",
-              "ECDSA_do_sign, message digest"),
+              "ECDSA_do_sign, message digest", profile="ecdsa"),
           ["ecdsa"], libdir,
           r"^ecdsa_ct\.ecdsa\.returned=1$")
-    mlkem_row = entry(
-        Row("entry", "mlkem-decap", "pfp31_mlkem", "taint",
-            "ML-KEM decapsulation, FIPS 203 seed"),
-        ["--lib", str(libcrypto), "--mode", "taint", "--param", "512"],
-        None,
-        r"^RESULT mode=taint .* ok=1(?: |$)",
-    )
-    check_loaded(Path(mlkem_row.stdout), libcrypto, "mlkem-decap")
+
+    # All three FIPS 203 parameter sets are required.  The driver already
+    # accepts --param; no new instrument is introduced.
+    for bits in MLKEM_PARAMS:
+        row = entry(
+            Row("entry", f"mlkem-decap-{bits}", "pfp31_mlkem", "taint",
+                "ML-KEM decapsulation, FIPS 203 seed",
+                profile="mlkem", param=str(bits)),
+            ["--lib", str(libcrypto), "--mode", "taint", "--param", str(bits)],
+            None,
+            rf"^RESULT mode=taint param={bits} ok=1(?: |$)",
+        )
+        check_loaded(Path(row.stdout), libcrypto, row.name)
 
     # --- controls ------------------------------------------------------------
     entry(Row("control", "control-bn-cmpcmp", "ct_bn", "cmpcmp",
-              "negative control: CRYPTO_memcmp"),
+              "negative control: CRYPTO_memcmp", profile="bn"),
           ["cmpcmp"], libdir,
           r"^ctgrind\.cmpcmp\.returned=1$")
     entry(Row("control", "control-bn-cmpnaive", "ct_bn", "cmpnaive",
-              "positive control: deliberately leaky comparator"),
+              "positive control: deliberately leaky comparator",
+              profile="control_cmpnaive"),
           ["cmpnaive"], libdir,
           r"^ctgrind\.cmpnaive\.returned=1$")
     entry(Row("control", "control-length-taint", "ct_bn", "modexp_len",
-              "length-taint sensitivity: exponent length"),
+              "length-taint sensitivity: exponent length", profile="length"),
           ["modexp_len"], libdir,
           r"^ctgrind\.modexp_len\.returned=1$")
+    # Recombination-specific sensitivity control: the same taint modes that
+    # carry p,q,d,dmp1,dmq1 through RSA_private_decrypt.  It is silent on a
+    # fixed-width recombination and fires when BN_sub/BN_mul reappear on that
+    # path (F-CT-RSA-CRT-RECOMB).
+    entry(Row("control", "control-recomb", "ct_rsa", "crt_dec",
+              "recombination sensitivity: BN_sub/BN_mul must be absent",
+              profile="rsa"),
+          ["crt_dec", str(rsa_key)], libdir,
+          r"^ctrsa\.crt_dec\.returned=1$")
+
     canary_row = Row("control", "control-canary-B", "pfp31_mlkem", "taint",
-                     "memory-borne canary (must fire)")
+                     "memory-borne canary (must fire)", profile="mlkem")
     canary_log = logs / "control-canary-B.log"
     canary_stdout = logs / "control-canary-B.stdout"
     canary_row.log = str(canary_log)
@@ -515,8 +761,7 @@ def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
                   "control-canary-B")
     check_loaded(canary_stdout, canary, "control-canary-B")
     canary_row.errors, canary_row.contexts = parse_summary(canary_log)
-    canary_row.carrier = count_carriers(canary_log)
-    canary_row.decap = count_decap(canary_log)
+    canary_row.measure(canary_log)
     rows.append(canary_row)
     return rows
 
@@ -524,12 +769,23 @@ def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
 def judge(rows: list[Row]) -> None:
     by_name = {r.name: r for r in rows}
 
-    # Every entry point: no carrier.
+    missing = [name for name in REQUIRED_ENTRIES if name not in by_name]
+    if missing:
+        raise Failure(
+            "RG_CT_MATRIX_INCOMPLETE",
+            "required entry points did not run: " + ", ".join(missing),
+        )
+
+    # Every entry point: carrier > recombination > unclassified > PASS.
     for r in rows:
         if r.kind != "entry":
             continue
         if r.carrier > 0:
             r.verdict = "CARRIER"
+        elif r.recomb > 0:
+            r.verdict = "RECOMB"
+        elif r.unclassified:
+            r.verdict = "UNCLASSIFIED"
         elif r.name == "bn-modexp" and r.errors != 0:
             r.verdict = "FAIL"
         else:
@@ -537,40 +793,175 @@ def judge(rows: list[Row]) -> None:
 
     # Controls must behave as the instrument's contract says.
     neg = by_name["control-bn-cmpcmp"]
-    neg.verdict = "PASS" if neg.errors == 0 else "FAIL"
+    if neg.carrier > 0:
+        neg.verdict = "CARRIER"
+    elif neg.recomb > 0:
+        neg.verdict = "RECOMB"
+    elif neg.unclassified:
+        neg.verdict = "UNCLASSIFIED"
+    else:
+        neg.verdict = "PASS" if neg.errors == 0 else "FAIL"
+
     pos = by_name["control-bn-cmpnaive"]
-    pos.verdict = "FIRED" if pos.errors > 0 else "FAIL"
+    if pos.carrier > 0:
+        pos.verdict = "CARRIER"
+    elif pos.unclassified:
+        pos.verdict = "UNCLASSIFIED"
+    else:
+        pos.verdict = "FIRED" if pos.errors > 0 else "FAIL"
+
     length = by_name["control-length-taint"]
-    if length.errors == 0:
-        length.verdict = "FAIL"
-    elif length.carrier > 0:
+    if length.carrier > 0:
         length.verdict = "CARRIER"
+    elif length.recomb > 0:
+        length.verdict = "RECOMB"
+    elif length.unclassified:
+        length.verdict = "UNCLASSIFIED"
+    elif length.errors == 0:
+        length.verdict = "FAIL"
     else:
         length.verdict = "PASS"
+
+    recomb = by_name["control-recomb"]
+    if recomb.carrier > 0:
+        recomb.verdict = "CARRIER"
+    elif recomb.recomb > 0:
+        recomb.verdict = "RECOMB"
+    elif recomb.unclassified:
+        recomb.verdict = "UNCLASSIFIED"
+    else:
+        recomb.verdict = "SILENT"
+
     canary = by_name["control-canary-B"]
-    canary.verdict = "FIRED" if canary.decap > 0 else "FAIL"
+    if canary.unclassified:
+        canary.verdict = "UNCLASSIFIED"
+    elif canary.decap > 0:
+        canary.verdict = "FIRED"
+    else:
+        canary.verdict = "FAIL"
+
+
+def format_table(rows: list[Row]) -> str:
+    header = (
+        f"{'entry point':<24} {'kind':<8} {'mode':<10} {'tainted':<46} "
+        f"{'errors':>8} {'ctx':>5} {'carrier':>7} {'recomb':>6} "
+        f"{'unclass':>7} {'decap':>5} {'residue':>7}  verdict"
+    )
+    lines = ["", header, "-" * len(header)]
+    for r in rows:
+        lines.append(
+            f"{r.name:<24} {r.kind:<8} {r.mode:<10} {r.tainted:<46} "
+            f"{r.errors:>8} {r.contexts:>5} {r.carrier:>7} {r.recomb:>6} "
+            f"{len(r.unclassified):>7} {r.decap:>5} {r.residue:>7}  {r.verdict}"
+        )
+    lines.append("")
+    return "\n".join(lines)
 
 
 def print_table(rows: list[Row]) -> None:
-    header = (
-        f"{'entry point':<24} {'kind':<8} {'mode':<10} {'tainted':<46} "
-        f"{'errors':>8} {'ctx':>5} {'carrier':>7} {'decap':>5} "
-        f"{'residue':>7}  verdict"
-    )
-    print()
-    print(header)
-    print("-" * len(header))
-    for r in rows:
-        print(
-            f"{r.name:<24} {r.kind:<8} {r.mode:<10} {r.tainted:<46} "
-            f"{r.errors:>8} {r.contexts:>5} {r.carrier:>7} {r.decap:>5} "
-            f"{r.residue:>7}  {r.verdict}"
+    print(format_table(rows))
+
+
+def build_summary(report: Report, table: str) -> str:
+    lines = [
+        "ct-release-gate summary",
+        f"verdict {report.verdict}",
+        f"exit_code {report.exit_code}",
+        f"started {report.started}",
+        f"finished {report.finished}",
+        f"libcrypto {report.subject.get('libcrypto_sha256', '')}",
+        f"libssl {report.subject.get('libssl_sha256', '')}",
+        f"canary {report.canary.get('sha256', '')}",
+    ]
+    if report.identity:
+        for key, value in report.identity.items():
+            lines.append(f"{key} {value}")
+    lines.append("")
+    lines.append(table.rstrip("\n"))
+    if report.failure:
+        lines.append(
+            f"failure {report.failure['code']} {report.failure['detail']}"
         )
-    print()
+    if report.refusal:
+        lines.append(
+            f"refusal {report.refusal['code']} {report.refusal['detail']}"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def prepare_retention(args: argparse.Namespace,
+                      report: Report) -> Optional[tuple[Path, dict]]:
+    """Compute the run identity and refuse an already-retained identity."""
+    if args.no_retain:
+        return None
+    identity = {
+        "source_commit": args.source_commit or git_rev("HEAD"),
+        "src_fingerprint": args.src_fingerprint or source_fingerprint(),
+        "libcrypto_sha256": report.subject["libcrypto_sha256"],
+        "libssl_sha256": report.subject["libssl_sha256"],
+        "canary_sha256": report.canary["sha256"],
+        "rsa_fixture_sha256": report.subject["rsa_fixture_sha256"],
+    }
+    canonical = "\n".join(f"{key} {value}" for key, value in identity.items())
+    ident = hashlib.sha256(canonical.encode()).hexdigest()[:16]
+    root = (Path(args.retain_root).resolve() if args.retain_root
+            else DEFAULT_RETAIN_ROOT)
+    dest = root / ident
+    if dest.exists():
+        raise Refusal(
+            "RG_CT_RETAIN_EXISTS",
+            f"records already exist for identity {ident} at {dest}; "
+            "refusing to overwrite them",
+        )
+    identity["gate_identity"] = ident
+    try:
+        identity["retain_dir"] = str(dest.relative_to(REPO_ROOT))
+    except ValueError:
+        identity["retain_dir"] = str(dest)
+    report.identity = identity
+    return dest, identity
+
+
+def retain_records(dest: Path, identity: dict, rows: list[Row], table: str,
+                   report: Report) -> None:
+    """Persist the complete raw output exactly once per identity."""
+    try:
+        dest.mkdir(parents=True, exist_ok=False)
+    except FileExistsError:
+        raise Refusal(
+            "RG_CT_RETAIN_EXISTS",
+            f"records already exist for identity {identity.get('gate_identity')} "
+            f"at {dest}; refusing to overwrite them",
+        )
+    (dest / "logs").mkdir()
+    with open(dest / "IDENTITY.txt", "w") as f:
+        for key, value in identity.items():
+            f.write(f"{key} {value}\n")
+
+    for row in rows:
+        for attr, suffix in (("log", ".log"), ("stdout", ".stdout")):
+            src = getattr(row, attr)
+            if not src:
+                continue
+            src_path = Path(src)
+            if not src_path.is_file():
+                continue
+            target = dest / "logs" / f"{row.name}{suffix}"
+            shutil.copy2(src_path, target)
+            # Point the retained report at the durable copy, not the scratch.
+            setattr(row, attr, str(target.relative_to(dest)))
+
+    with open(dest / "summary.txt", "w") as f:
+        f.write(build_summary(report, table))
+    with open(dest / "report.json", "w") as f:
+        json.dump(report.as_dict(), f, indent=2)
+        f.write("\n")
 
 
 def run(args: argparse.Namespace) -> Report:
     report = Report(started=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+    retain: Optional[tuple[Path, dict]] = None
+    table = ""
     try:
         check_tools()
         libcrypto = require_file(
@@ -630,6 +1021,10 @@ def run(args: argparse.Namespace) -> Report:
         report.subject["rsa_fixture"] = str(rsa_key)
         report.subject["rsa_fixture_sha256"] = fixture_digest
 
+        # Establish the run identity and refuse an existing record *before*
+        # spending time on the measurement.
+        retain = prepare_retention(args, report)
+
         if args.workdir:
             workdir = Path(args.workdir).resolve()
         else:
@@ -645,6 +1040,9 @@ def run(args: argparse.Namespace) -> Report:
               file=sys.stderr)
         print(f"ct-release-gate: canary={report.canary['sha256']}",
               file=sys.stderr)
+        if report.identity:
+            print(f"ct-release-gate: identity={report.identity['gate_identity']} "
+                  f"retain={report.identity['retain_dir']}", file=sys.stderr)
 
         rows = run_subject(
             "subject", libcrypto, libssl, include, canary, rsa_key,
@@ -652,20 +1050,47 @@ def run(args: argparse.Namespace) -> Report:
         )
         report.rows = rows
         judge(rows)
-        print_table(rows)
+        table = format_table(rows)
+        print(table)
         sys.stdout.flush()
 
-        bad = [r for r in rows if r.verdict in ("CARRIER", "FAIL")]
-        if bad:
-            names = ", ".join(r.name for r in bad)
+        fatal = [r for r in rows if r.verdict in ("CARRIER", "RECOMB", "FAIL")]
+        # Rows keep CARRIER/RECOMB as their (fatal) verdict, so look at the
+        # recorded context list, not the row verdict, for the refusal class.
+        unclassified = [r for r in rows if r.unclassified]
+        # An unclassified context takes precedence: the gate can no longer
+        # claim that its residue taxonomy is complete.  Carrier/recombination
+        # rows are still recorded as fatal in the table.
+        if unclassified:
+            names = ", ".join(r.name for r in unclassified)
+            report.verdict = "UNCLASSIFIED"
+            report.exit_code = 3
+            detail = f"unclassified secret-bearing contexts in: {names}"
+            if fatal:
+                detail += ("; fatal rows: " +
+                           ", ".join(f"{r.name}={r.verdict}" for r in fatal))
+            report.failure = {
+                "code": "RG_CT_UNCLASSIFIED_CONTEXT",
+                "detail": detail,
+            }
+            print(
+                f"ct-release-gate: UNCLASSIFIED -- a context has no "
+                f"classification in: {names}",
+                file=sys.stderr,
+            )
+            return report
+
+        if fatal:
+            names = ", ".join(f"{r.name}={r.verdict}" for r in fatal)
             report.verdict = "FAIL"
             report.exit_code = 1
             report.failure = {
-                "code": "RG_CT_CARRIER_OR_CONTROL",
+                "code": "RG_CT_CARRIER_RECOMB_OR_CONTROL",
                 "detail": f"failing rows: {names}",
             }
             print(
-                f"ct-release-gate: FAIL -- carrier/control failure in: {names}",
+                f"ct-release-gate: FAIL -- carrier/recombination/control failure "
+                f"in: {names}",
                 file=sys.stderr,
             )
             return report
@@ -673,9 +1098,9 @@ def run(args: argparse.Namespace) -> Report:
         report.verdict = "PASS"
         report.exit_code = 0
         print(
-            "ct-release-gate: PASS -- no carrier in the declared class at the "
-            "named digests; the memory-borne canary fired; residue is reported "
-            "above and is not certified clean",
+            "ct-release-gate: PASS -- required matrix complete; no carrier or "
+            "recombination context; every context classified; the memory-borne "
+            "canary fired; residue is reported above and is not certified clean",
             file=sys.stderr,
         )
         return report
@@ -693,6 +1118,26 @@ def run(args: argparse.Namespace) -> Report:
         return report
     finally:
         report.finished = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        # An early failure that produced no measurement did not consume the
+        # identity: there is no raw output to retain, and a corrected retry at
+        # the same identity is still possible.
+        if retain is not None and report.rows:
+            dest, identity = retain
+            try:
+                retain_records(dest, identity, report.rows, table, report)
+            except Refusal as e:
+                report.verdict = "REFUSED"
+                report.exit_code = 2
+                report.refusal = {"code": e.code, "detail": e.detail}
+                print(f"REFUSED {e.code} {e.detail}", file=sys.stderr)
+            except OSError as e:
+                report.verdict = "REFUSED"
+                report.exit_code = 2
+                report.refusal = {
+                    "code": "RG_CT_RETAIN_FAILED",
+                    "detail": f"could not persist raw output to {dest}: {e}",
+                }
+                print(f"REFUSED RG_CT_RETAIN_FAILED {e}", file=sys.stderr)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -726,6 +1171,17 @@ def build_parser() -> argparse.ArgumentParser:
                    help="per-valgrind-run timeout in seconds (default: 900)")
     p.add_argument("--json", default=None,
                    help="write the machine-readable report to this path")
+    p.add_argument("--retain-root", default=None,
+                   help="durable root for the raw-output records "
+                        f"(default: {DEFAULT_RETAIN_ROOT})")
+    p.add_argument("--no-retain", action="store_true",
+                   help="do not persist raw output (ad-hoc runs only)")
+    p.add_argument("--source-commit", default=None,
+                   help="build source commit to record in IDENTITY.txt "
+                        "(default: git HEAD)")
+    p.add_argument("--src-fingerprint", default=None,
+                   help="build src fingerprint to record in IDENTITY.txt "
+                        "(default: computed from the current src/)")
     return p
 
 

@@ -5,6 +5,14 @@ turns the 2026-12-03 `run_mont_ladder` catch into a release step. It passed on
 the post-fix DSO `d848e173…` (exit 0) and failed on the pre-fix DSO `708eea8c…`
 (exit 1) with the canary firing in both runs. No source changed in this batch.
 
+**2026-12-03 hardening (see §8):** the required matrix now includes ML-KEM
+512/768/1024 and RSA `crt_dec`; every non-carrier context must be classified or
+the gate exits **3**; a recombination-specific `BN_sub`/`BN_mul` control was
+added; and raw output is retained by identity. The current candidate
+`a64e009e…` PASSes, the pre-fix recombination DSO `67371d71…` fails `RECOMB`,
+and the legacy `708eea8c…` now exits 3 as `UNCLASSIFIED` while its carrier rows
+still fire.
+
 **Current-digest re-run (2026-12-03, HEAD `dc301132…`, §7):** a fresh pair and
 memory-borne canary rebuilt after the RSA CRT fixed-width change give a
 **PASS** at `libcrypto` `75d1740c…` / `libssl` `80018665…` / canary `9905dc99…`
@@ -113,10 +121,12 @@ separate release step in `docs/RELEASE_GATES.md` §8a and `docs/CI.md`.
 ## 6. Files
 
 * `forensics/tools/ct_release_gate.py`
+* `forensics/tools/tests/test_ct_release_gate.py`
 * `docs/RELEASE_GATES.md` (§8a and the release sequence step 0b)
 * `docs/CI.md` (why CI is unchanged)
 * logs and JSON reports from the two runs: `court/tmp/ctgate-post/`,
   `court/tmp/ctgate-pre/` (court scratch; not committed)
+
 
 ## 7. Current-digest re-run (2026-12-03, HEAD `dc301132`)
 
@@ -164,3 +174,57 @@ residue is reported above and is not certified clean.
 binding is superseded as a candidate by `75d1740c…`. The `708eea8c…` FAIL table
 in §4 is retained only as the historical negative control (the gate must still
 fail on that DSO); it is not a statement about `dc301132`.
+
+## 8. Hardening: mandatory matrix, classification refusal, recombination
+control, raw-output retention (2026-12-03)
+
+This section supersedes the *interface and the verdict set* in §1–§7; the
+historical runs stay as recorded. No shipped C instrument changed: `ct_rsa.c`
+already had `crt_dec`, and `pfp31_mlkem.c` already accepted `--param 512`,
+`768` and `1024`.
+
+### 8.1 Mandatory matrix
+
+`REQUIRED_ENTRIES` is now asserted, and a missing entry fails with
+`RG_CT_MATRIX_INCOMPLETE`. ML-KEM is measured at **all three** parameter sets,
+and RSA `crt_dec` (`RSA_private_decrypt`, secret plaintext) is a required
+entry alongside `crt`, `crt_exp`, `crt_primes` and `noncrt`.
+
+### 8.2 Classification and the refusal class
+
+Every context is classified as `authorised-boundary`,
+`inherent-fault-decision`, `known-and-attributed-residue`, `carrier` or
+`recombination`. A context matching none exits **3** (`UNCLASSIFIED`,
+`RG_CT_UNCLASSIFIED_CONTEXT`). This takes precedence over the carrier verdict
+when both are present, while the carrier/recombination rows remain fatal. The
+registry is per measurement profile; it is deliberately tight rather than a
+broad residue class.
+
+### 8.3 Recombination-specific control
+
+`control-recomb` runs the existing `ct_rsa.c crt_dec` taint mode and is fatal
+when a `BN_sub`/`BN_mul` (or limb-helper) top frame is reached through
+`rsa_crt_recombine_smooth` / `rsa_ossl_mod_exp`. This is the
+`F-CT-RSA-CRT-RECOMB` mechanism: the old gate printed those contexts as
+residue, so a regression there would have passed.
+
+### 8.4 Raw-output retention
+
+Default root `forensics/ct-release-gate/runs/<identity>/`, containing
+`IDENTITY.txt` (source commit, `src` fingerprint, both DSO digests, canary
+digest), `summary.txt`, `report.json` and `logs/<row>.{log,stdout}`. An
+existing identity is refused with `RG_CT_RETAIN_EXISTS` (exit 2); records are
+never overwritten. `--no-retain` is the explicit ad-hoc escape.
+
+### 8.5 Validation (three retained identities)
+
+| subject | source | verdict | exit | detail |
+|---|---|---|---:|---|
+| `a64e009e…` current | `282f21615` | **PASS** | 0 | 0 carrier, 0 recombination, 0 unclassified; `crt`/`crt_exp`/`crt_primes` 4 (3 export + 1 fault decision), `crt_dec` 1, ML-KEM 512/768/1024 3 each; canary 2 decap |
+| `67371d71…` pre-fix recombination | `76f49e5c8` | **FAIL / RECOMB** | 1 | 0 ladder carriers; `crt`, `crt_exp`, `crt_primes`, `crt_dec` and `control-recomb` each 8 recombination contexts |
+| `708eea8c…` legacy pre-fix | `1decab43` | **UNCLASSIFIED** | 3 | carrier rows still fire; 147 contexts per RSA row outside the current registry |
+
+Identity directories: `882c534a9241677a` (current),
+`205e285b2c11ba64` (recombination control), `e1dbfb249051c6dd` (legacy). The
+test control is `forensics/tools/tests/test_ct_release_gate.py` (11 tests,
+host-only).

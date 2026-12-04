@@ -1,0 +1,90 @@
+==31099== Memcheck, a memory error detector
+==31099== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==31099== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==31099== Command: /work/court/tmp/ctgate-hardening-recomb-final3/bin/ct_rsa crt /work/courts/phase18/timing/fixtures/rsa2048.der
+==31099== Parent PID: 31050
+==31099== 
+==31099== Conditional jump or move depends on uninitialised value(s)
+==31099==    at 0x4D5B8E7: BN_sub (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x49D33E6: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x49D69A7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==31099==    by 0x109E3A: main (ct_rsa.c:287)
+==31099== 
+==31099== Use of uninitialised value of size 8
+==31099==    at 0x4D5B8E9: BN_sub (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x49D33E6: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x49D69A7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==31099==    by 0x109E3A: main (ct_rsa.c:287)
+==31099== 
+==31099== Conditional jump or move depends on uninitialised value(s)
+==31099==    at 0x4D5B8EE: BN_sub (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x49D33E6: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x49D69A7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==31099==    by 0x109E3A: main (ct_rsa.c:287)
+==31099== 
+==31099== Conditional jump or move depends on uninitialised value(s)
+==31099==    at 0x4D5B913: BN_sub (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x49D33E6: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x49D69A7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==31099==    by 0x109E3A: main (ct_rsa.c:287)
+==31099== 
+==31099== Conditional jump or move depends on uninitialised value(s)
+==31099==    at 0x4D5B924: BN_sub (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x49D33E6: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x49D69A7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==31099==    by 0x109E3A: main (ct_rsa.c:287)
+==31099== 
+==31099== Use of uninitialised value of size 8
+==31099==    at 0x4D5B92A: BN_sub (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x49D33E6: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x49D69A7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==31099==    by 0x109E3A: main (ct_rsa.c:287)
+==31099== 
+==31099== Use of uninitialised value of size 8
+==31099==    at 0x4D5B92E: BN_sub (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x49D33E6: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x49D69A7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==31099==    by 0x109E3A: main (ct_rsa.c:287)
+==31099== 
+==31099== Conditional jump or move depends on uninitialised value(s)
+==31099==    at 0x4D5B932: BN_sub (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x49D33E6: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x49D69A7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==31099==    by 0x109E3A: main (ct_rsa.c:287)
+==31099== 
+==31099== Conditional jump or move depends on uninitialised value(s)
+==31099==    at 0x4B2A939: BN_bn2binpad (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x49D6AD9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==31099==    by 0x109E3A: main (ct_rsa.c:287)
+==31099== 
+==31099== Conditional jump or move depends on uninitialised value(s)
+==31099==    at 0x4B2A966: BN_bn2binpad (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x49D6AD9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==31099==    by 0x109E3A: main (ct_rsa.c:287)
+==31099== 
+==31099== Conditional jump or move depends on uninitialised value(s)
+==31099==    at 0x4B2A984: BN_bn2binpad (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x49D6AD9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==31099==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==31099==    by 0x109E3A: main (ct_rsa.c:287)
+==31099== 
+==31099== 
+==31099== HEAP SUMMARY:
+==31099==     in use at exit: 4,861 bytes in 71 blocks
+==31099==   total heap usage: 224 allocs, 153 frees, 42,602 bytes allocated
+==31099== 
+==31099== For a detailed leak analysis, rerun with: --leak-check=full
+==31099== 
+==31099== Use --track-origins=yes to see where uninitialised values come from
+==31099== For lists of detected and suppressed errors, rerun with: -s
+==31099== ERROR SUMMARY: 136 errors from 11 contexts (suppressed: 0 from 0)

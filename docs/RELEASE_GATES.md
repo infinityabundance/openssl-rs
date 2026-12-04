@@ -380,7 +380,9 @@ python3 forensics/tools/ct_release_gate.py \
   --libssl-sha256 <sha256> \
   --canary-dso <canary-B libcrypto.so.3> \
   --canary-sha256 <sha256> \
-  [--json <report.json>]
+  [--include <dir>] [--rsa-key <der>] [--json <report.json>] \
+  [--retain-root <durable-dir>] [--no-retain] \
+  [--source-commit <rev>] [--src-fingerprint <sha256>]
 ```
 
 There is **no implicit current build**: every digest is required, and a
@@ -389,56 +391,122 @@ mismatch is `RG_CT_LIBCRYPTO_DIGEST` / `RG_CT_LIBSSL_DIGEST` /
 (`RG_CT_NOT_IN_COURT`) and without `valgrind`, `cc` or `ldd`; the runners must
 be the `openssl-rs-court-tools:1` image. Refusal is never a pass.
 
+`--retain-root` defaults to `forensics/ct-release-gate/runs`. The complete raw
+output (every per-entry memcheck log and stdout, the summary table and the JSON
+report) is written to `runs/<identity>/` with an `IDENTITY.txt` recording the
+source commit, the 901-file `src` fingerprint, both DSO digests and the canary
+digest. An identity that already exists is refused (`RG_CT_RETAIN_EXISTS`,
+exit **2**), never overwritten. `--no-retain` is for ad-hoc runs only.
+`--source-commit` / `--src-fingerprint` record the build identity when the DSO
+was built from a different commit than the checkout running the gate.
+
+### Mandatory matrix
+
+The required set is not advisory; a run that omits any of it fails with
+`RG_CT_MATRIX_INCOMPLETE`. The current set is: `bn-modexp`; RSA `crt`,
+`crt_exp`, `crt_primes`, **`crt_dec`** and `noncrt`; ECDSA signing; and ML-KEM
+decapsulation at **512, 768 and 1024** (`MLKEM_PARAMS` in the script). Both
+drivers already supported these modes, so no C instrument was added: `ct_rsa.c`
+has `crt_dec`, and `pfp31_mlkem.c` accepts `--param 512|768|1024`.
+
 ### Drivers reused (nothing new)
 
 | entry point | existing driver | taint |
 |---|---|---|
 | BN exponentiation | `courts/phase18/timing/ct_bn.c` (`modexp`) | exponent contents |
-| RSA CRT | `courts/phase18/timing/ct_rsa.c` (`crt`, `crt_exp`, `crt_primes`, `noncrt`) | the four taint modes |
-| ML-KEM decapsulation | `evidence/performance-frontier/campaigns/PFP-31/pfp31_mlkem.c` (`--mode taint`) | FIPS 203 seed |
+| RSA CRT | `courts/phase18/timing/ct_rsa.c` (`crt`, `crt_exp`, `crt_primes`, `crt_dec`, `noncrt`) | the five taint modes |
+| ML-KEM decapsulation | `evidence/performance-frontier/campaigns/PFP-31/pfp31_mlkem.c` (`--mode taint --param 512|768|1024`) | FIPS 203 seed |
 | ECDSA signing | `courts/phase18/timing/ecdsa_ct.c` (`ecdsa`) | message digest |
 
 The gate also runs the drivers' own controls (`cmpcmp` must be silent,
-`cmpnaive` must fire, `modexp_len` must fire without a carrier) and the
-**memory-borne canary** from `forensics/mlkem-ct/build_canary.sh NAME memory`.
-A run in which the canary does not produce a `key::decap` context is a
-**failure**, not a pass: without a firing memory-borne control, a zero on the
-candidate establishes nothing about the class that was missed before.
+`cmpnaive` must fire, `modexp_len` must fire without a carrier), a
+**recombination sensitivity control** (`crt_dec` with `p,q,d,dmp1,dmq1`
+tainted; it must be silent on a fixed-width recombination and fires when
+`BN_sub`/`BN_mul` reappear on that path), and the **memory-borne canary** from
+`forensics/mlkem-ct/build_canary.sh NAME memory`. A run in which the canary
+does not produce a `key::decap` context is a **failure**, not a pass: without a
+firing memory-borne control, a zero on the candidate establishes nothing about
+the class that was missed before.
 
-### Fatal class and exit codes
+### Fatal classes, classification and exit codes
 
 The gate fails when a memcheck error's **top frame** is one of the BN ladder or
 masked-selection carriers (`run_mont_ladder`, `select_window_digit`,
 `mont_mul_*`) or the ML-KEM implicit-rejection carrier (`ml_kem::key::decap`).
+It separately fails the **recombination class**: a variable-time `BN_sub`,
+`BN_mul` or limb helper reached through `rsa_crt_recombine_smooth` /
+`rsa_ossl_mod_exp` (the F-CT-RSA-CRT-RECOMB mechanism).
+
+Every remaining context is classified as exactly one of:
+
+* **authorised-boundary** — an explicitly authorised declassification or
+  fixed-width export (e.g. `BN_bn2binpad` for a public signature);
+* **inherent-fault-decision** — a one-bit decision inherent to fault handling
+  (e.g. the fixed-width `(vrfy - I) mod n` OR-fold, or the ML-KEM pairwise
+  consistency check);
+* **known-and-attributed-residue** — a recorded non-carrier class with its
+  attribution (e.g. the ECDSA nonce setup, ML-KEM matrix expansion).
+
+A context that matches none of these is **`UNCLASSIFIED`**. That is a failure,
+with the distinct exit code **3**, so a newly appearing secret-bearing context
+cannot pass silently. `UNCLASSIFIED` takes precedence over the carrier verdict
+when both appear: the gate can no longer claim its residue taxonomy is complete,
+while the carrier/recombination rows are still recorded as fatal.
 
 | code | meaning |
 |---|---|
-| `0` | PASS — every entry point ran, zero carrier contexts, canary fired, controls behaved |
-| `1` | FAIL — a carrier context appeared, the canary did not fire, a control misbehaved, or a driver did not complete |
-| `2` | REFUSED — missing path, digest not supplied/mismatched, no court/tooling |
+| `0` | PASS — required matrix complete, zero carrier/recombination contexts, every context classified, canary fired, controls behaved |
+| `1` | FAIL — a carrier or recombination context appeared, the canary did not fire, a control misbehaved, a driver did not complete, or the required matrix was incomplete |
+| `2` | REFUSED — missing path, digest not supplied/mismatched, no court/tooling, fixture identity changed, or the retained identity already exists |
+| `3` | UNCLASSIFIED — a secret-bearing context matches no authorised class; the gate fails closed |
 
-Other tainted contexts are printed as **residue** and are **not** certified
-clean. In particular the ECDSA signing driver reports residue in nonce setup
-and `fixed_base::typed_base_mul_x`, and the RSA/ML-KEM runs report the known
-non-carrier residue; the gate surfaces them so they cannot be mistaken for a
-clean result, but its positive claim is deliberately narrow: the ladder /
-masked-select carrier class is absent at the named digests. The canary makes
-that claim about a live instrument, not an assumed one.
+The classification registry is per measurement profile and tight to the
+recorded candidate. A broad pattern that could absorb an unrelated mechanism is
+a defect in the gate, not a convenience.
 
-### Negative control (recorded)
+### Negative controls (recorded)
 
-The same gate was run against the two recorded artefacts:
+The gate was run against three recorded artefacts. All three runs are retained
+under `forensics/ct-release-gate/runs/`:
 
-* post-fix DSO `d848e173…`: **PASS**, exit 0; `modexp` 0/0, every RSA taint
-  mode and ML-KEM 0 carriers, ECDSA 0 carriers, canary 2 `key::decap`
-  contexts;
-* pre-fix DSO `708eea8c…`: **FAIL**, exit 1; carriers in `bn-modexp`,
-  `rsa-crt`, `rsa-crt-exp`, `rsa-noncrt` and the length-taint control, with
-  the canary still firing.
+* current candidate DSO `a64e009e…` (source `282f21615`, canary `9905dc99…`):
+  **PASS**, exit **0**. `crt`/`crt_exp`/`crt_primes` each report 4 contexts
+  (3 `BN_bn2binpad` authorised-boundary, 1 `rsa_ossl_mod_exp`
+  inherent-fault-decision); `crt_dec` reports 1 (the same fault decision);
+  `noncrt` 9 authorised-boundary; ECDSA 6 known residue; ML-KEM 512/768/1024
+  each 3 (2 matrix-expansion residue, 1 pairwise fault decision); 0 carriers,
+  0 recombination, 0 unclassified. The canary fires 2 `key::decap` contexts.
+* pre-fix recombination DSO `67371d71…` (source `76f49e5c8`), which has **zero
+  ladder carriers**: **FAIL**, exit **1**, verdict `RECOMB`. The same
+  `BN_sub` contexts that the old gate reported as residue are now fatal: `crt`,
+  `crt_exp`, `crt_primes` and `crt_dec` each carry 8 recombination contexts,
+  and `control-recomb` fires. This is the recombination-specific negative
+  control.
+* legacy pre-fix DSO `708eea8c…` (source `1decab43`): **UNCLASSIFIED**, exit
+  **3**. The carrier rows still fire (`bn-modexp`, `crt`, `crt_exp`, `crt_dec`,
+  `noncrt`, length control), while 147 contexts per RSA row are outside the
+  current registry (`memmove`, `memset`, `finish_grow`, `BN_MONT_CTX_set`,
+  …). The distinct exit shows the fail-closed taxonomy check; the carrier
+  rule itself is unchanged.
 
-The pre-fix failure is the gate's own negative control: it proves the gate
-detects the class it exists for, on an artefact from this repository, without
-a source rebuild.
+A cheap classification control lives in
+`forensics/tools/tests/test_ct_release_gate.py`: it drives the same
+`classify_top` / `is_recombination_context` functions with known and unknown
+frames and checks the mandatory matrix.
+
+### Retention layout
+
+```
+forensics/ct-release-gate/runs/<identity>/
+  IDENTITY.txt      source commit, src fingerprint, both DSO digests, canary
+  summary.txt       verdict, exit code, identity, summary table
+  report.json       machine report with per-row classification
+  logs/<row>.log    raw valgrind log for every entry point and control
+  logs/<row>.stdout raw driver stdout
+```
+
+The gate refuses to write a second record for the same identity
+(`RG_CT_RETAIN_EXISTS`, exit 2).
 
 ### CI
 
