@@ -1,6 +1,6 @@
 {
   "schema": "openssl-rs/openssh-differential/v1",
-  "written": "2026-12-01",
+  "written": "2026-12-04",
   "unit": "openssh-authority-differential-and-cross-implementation-crypto",
   "axes": {
     "compatibility": "RUN",
@@ -14,19 +14,56 @@
     "standards-vector (Wycheproof/ACVP) assurance",
     "the OpenSSH regress-unit suite result (still NOT_RUN)"
   ],
+  "coverage_gaps": [
+    "the bundled OpenSSH regress unit binaries (courts/phase17/downstream/openssh/regress_unit.sh) were not re-run in this rebind; evidence/safe-compatible/openssh/REGRESS-UNITTESTS.json remains at its own earlier identity",
+    "keyformat_probe.sh (native openssh-key-v1 RSA/ECDSA private-key parsing) was not re-run; its known residual is unchanged",
+    "cross-implementation crypto (kexprobe ECDSA/ECDH/DH) and Wycheproof/ACVP vectors were not re-run; those sections remain bound to the 2026-12-01 arm identities, not to 0.0.57",
+    "no safety axis: ownership, aliasing, FFI, panic-across-C-ABI, Miri/ASan/TSan are not measured here, and no mechanism becomes SAFETY_DISCHARGED",
+    "no constant-time measurement; a functional PASS is not a timing result",
+    "the court is functional wire behaviour against one authority (OpenSSL 3.6.4), not a standards-vector, downgrade-resistance or adversarial-fuzzing campaign",
+    "SFTP/session identity, rekey-under-load and malformed-input fuzzing beyond the 17 forced matrix cases are not covered",
+    "OpenSSH links libcrypto only; the libssl/TLS path is not exercised by this consumer",
+    "keys are regenerated each run, so fingerprints cannot be compared across runs by construction; the two matrix labels mentioning a 'key parse defect' are stale text and both cases PASS"
+  ],
   "environment": {
-    "court_image": "openssl-rs-court:1",
+    "court_name": "openssl-rs-ctgate",
+    "court_image": "openssl-rs-court-tools:1",
     "host_kernel": "7.3.5-2-cachyos",
     "gcc": "gcc (Debian 12.2.0-14+deb12u1) 12.2.0",
-    "available_before_heavy_commands_gib": 13,
-    "cap_formula": "cap = min(4g, available - 8g), floor 2g",
+    "available_before_heavy_commands_gib": 9,
+    "available_after_runs_gib": 9,
+    "cap_formula": "AGENTS.md 24.4 reuse clause: cap = min(4g, available - 8g) = 1g, below the 2g floor, so no new court was created; an existing 4 GiB-capped court was reused",
+    "reuse_clause": "AGENTS.md 24.4",
+    "new_court_cap_gib_would_be": 1,
+    "new_court_cap_below_floor": true,
+    "reuse_requirement": "declared peak below half of available (4.5 GiB); the OpenSSH tree build is a C build and the recorded authority-arm peak was 1.06 GiB, and the 4 GiB cap was not raised",
     "cap_bytes": 4294967296,
-    "host_reserve_gib": 9,
+    "cgroup_memory_peak_bytes": 4294967296,
+    "cgroup_memory_peak_note": "4 GiB was already the container high-water mark before this run (memory.peak was 4294967296 on entry); neither arm build raised it",
+    "cgroup_memory_current_after_bytes": 551788544,
+    "oom": 0,
+    "oom_kill": 0,
+    "host_reserve_gib": 5,
     "floor_met": true,
     "rlimit_data_kib": 4194304,
     "swap_state": "host swap full; container --memory-swap pinned to the cap, so no host swap growth",
-    "guard": "OPENSSL_RS_SUBAGENT=1 exported in every court invocation",
-    "heavy_command_policy": "one at a time; taskset -c 0-3 for the OpenSSH build (make -j4); CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 set on the docker exec line"
+    "heavy_command_policy": "one heavy command at a time; each OpenSSH tree built with a PATH nproc shim returning 4, so build.sh's make -j$(nproc) is bounded to 4 jobs"
+  },
+  "rebound": {
+    "date": "2026-12-04",
+    "to_release_pair": "0.0.57",
+    "candidate_commit": "b21981d67",
+    "release_pair_source_commit": "7ca409908",
+    "why": "the receipt named candidate 2ec587d7, which is not the published release pair; the court was re-run against the 0.0.57 pair (libcrypto 3192f5f1 / libssl 4e2a0c14)",
+    "result": "31 pass / 0 fail on each arm; outcome labels and negotiated algorithms are identical to the superseded record"
+  },
+  "supersedes": {
+    "candidate_libcrypto_sha256": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
+    "candidate_libcrypto_build_id": "9ec9249d7f40ba2a7e6491cc8489e16964759aa0",
+    "authority_libcrypto_sha256": "611e511db4273c4b6b522031fd171efce71b80661bb8310c2a21dfd18ec0efd2",
+    "authority_note": "the authority digest is unchanged (611e511d); only the candidate arm moved, to the 0.0.57 release pair",
+    "superseded_binding_transcripts": "evidence/safe-compatible/openssh/differential/probe-{candidate,authority}.txt",
+    "statement": "the 2026-12-01 binding to candidate 2ec587d7 is superseded; the earlier transcripts are retained unchanged as the historical record, and the new transcripts carry the release-pair identity"
   },
   "arms": {
     "source": {
@@ -35,20 +72,23 @@
       "pinned_by": "courts/phase17/downstream/openssh/build.sh"
     },
     "candidate": {
-      "role": "openssl-rs frozen candidate",
-      "prefix": "/work/artifacts/install-2ec587d7-adc238f3",
-      "libcrypto_sha256": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
-      "libcrypto_build_id": "9ec9249d7f40ba2a7e6491cc8489e16964759aa0",
-      "work_dir": "/court/openssh",
-      "built_in_this_unit": false,
-      "note": "pre-existing arm; not rebuilt and not modified, per the unit constraint",
+      "role": "openssl-rs 0.0.57 release pair",
+      "prefix": "/work/court/openssh-release/install",
+      "release_pair": "0.0.57",
+      "libssl_sha256": "4e2a0c14def0d80023d0ae044543b584c3795afab9cd3ace6a80eccf1a2107e4",
+      "libcrypto_sha256": "3192f5f13b240987fbd5c7826de9156ea2b35c2eaf7655fc2bc9b50fcfc1cc4d",
+      "libcrypto_build_id": "7eee462fa288d04cb10739c2880117fa9656c86d",
+      "digest_confirmed_before_build": true,
+      "work_dir": "/court/openssh-cand",
+      "built_in_this_unit": true,
+      "note": "the release pair was taken from the untracked prefix court/curl-hybrid/install (the 0.0.57 pair rebuilt at HEAD b21981d67) and installed into the untracked prefix court/openssh-release/install; libcrypto was confirmed 3192f5f1 before any OpenSSH build",
       "executables": {
-        "ssh": "ab8a6b4112371a1d7a02141b696c74280ab81ef5e2eb0ac6d22d93e8c71cb7c1",
-        "sshd": "15de9603be734af78e842e41753bc5e0890bc26592d9ea8f2f043d2868f97ad6",
-        "ssh-keygen": "401cbccf1454b4bb65895e3132fbc3644400ddf8baf18d1d72e2c344936a85d1",
-        "ssh-agent": "406c4b6806eedb315774bf58b0a74ea32576a7d2a76c07f6f4aab60e5d31eef0",
-        "ssh-add": "2827a9e3583ed2b450a90880ca6cfcc1ef87575f6282c99831accb15b87442fe",
-        "sshd-session": "5b69b559519cf1f6928a4f6feb4e9d21bb6b05d8541743d74d39d1f3499dcb7a"
+        "ssh": "e208dbc5e1e3fd7bbf2181fc54ec734d32b1fc07927d56beb8d20ab17224b77e",
+        "sshd": "e252ca932ee238b593877ae6349b096bed01894bc197000c2c709909c12d3dcd",
+        "ssh-keygen": "9911fd031491a7aacb81b633bdc241a16c7a6e85f38b3449f87f76cbaf9b4f32",
+        "ssh-agent": "a06e31144a57585a99735f4a06a6fbe74490f740d71060dfad0dae5a790fd845",
+        "ssh-add": "ca20f3004ce185f0a5ff8613b08ee8703ae1ffc43d0661991259c9f7a0797fd7",
+        "sshd-session": "cd0dc5895dd89fac0d473be73927270818f2f4672debd23ffc7a8ac31b8e478a"
       }
     },
     "authority": {
@@ -56,23 +96,23 @@
       "prefix": "/work/forensics/authorities/prefix/openssl-3.6.4-production",
       "libcrypto_sha256": "611e511db4273c4b6b522031fd171efce71b80661bb8310c2a21dfd18ec0efd2",
       "libcrypto_build_id": "5b4871ce9d78edeafc96f143d7d6697d943ad804",
-      "work_dir": "/court/openssh-authority",
+      "work_dir": "/court/openssh-auth",
       "built_in_this_unit": true,
-      "build_wall_s": 19,
-      "build_sampled_peak_bytes": 1061879808,
+      "build_wall_s": "not separately timed this run",
+      "build_peak_note": "per-arm peak not separately sampled; the container memory.peak was already 4 GiB and was not raised (oom 0, oom_kill 0)",
       "build_oom_kill": 0,
-      "build_command": "CANDIDATE=/work/forensics/authorities/prefix/openssl-3.6.4-production WORK=/court/openssh-authority taskset -c 0-3 sh /work/courts/phase17/downstream/openssh/build.sh",
+      "build_command": "CANDIDATE=/work/forensics/authorities/prefix/openssl-3.6.4-production WORK=/court/openssh-auth PREFIX=/court/openssh-auth/install sh /work/courts/phase17/downstream/openssh/build.sh (nproc shim = 4)",
       "executables": {
-        "ssh": "a90d0d7c02b8dd760f35a6e1cad5120be0af1d3e5d999b6be6edb728ec6b9a5b",
-        "sshd": "3a8a42fe866508742c6b76216a08e8918a75bd6dd55e00f76aba2c1f8b7d05e3",
-        "ssh-keygen": "83cdd443c9e6cccab4bcdcfd6605969483c2197549b3bf74c48c5fc5fa120edf",
-        "ssh-agent": "ec9793607492f94ac7849037a7dec418dbcd30df8cd138d5a0155d5252d697ef",
-        "ssh-add": "b0b6b68e6ac5f61695f4d0f2e20379fcd5ced624acbd46d15edd3dba5480f512",
-        "sshd-session": "e67574c089435703a3d611e7a675ee97d11aacfde7768d796dd6f5bc5b35e0cf"
+        "ssh": "b7bbc656430e50856f43b9d62959f6b714fb38ca010251c95bb42325389de05b",
+        "sshd": "2dc55938ae1e91384af8ee7f637ffb8cfc81390508981a78f9a3440a40a916ac",
+        "ssh-keygen": "95a032b80bf52ebdee7821ad0dc3686b254c045404065669041606deae79a0b8",
+        "ssh-agent": "7b082761bd01ca53c22745dabcdca70bb724666d135e49348d4bfddfc2c82ae2",
+        "ssh-add": "07c989b8233989127912dde15512af856874e9f2ec496290a40210d0cbd30df8",
+        "sshd-session": "9a1e03ec9db5764628c65726474ffc321330d672122d1b2396786c96b3bbf3b0"
       }
     },
     "library_resolution": {
-      "candidate_ssh_libcrypto": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+      "candidate_ssh_libcrypto": "/work/court/openssh-release/install/lib/libcrypto.so.3",
       "authority_ssh_libcrypto": "/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
       "libssl_linked": false,
       "note": "both arms link libcrypto only; -Wl,-rpath,<prefix>/lib makes the run-time resolution explicit"
@@ -84,17 +124,27 @@
     "candidate_result": {
       "pass": 31,
       "fail": 0,
-      "wall_s": 3,
-      "transcript": "evidence/safe-compatible/openssh/differential/probe-candidate.txt"
+      "transcript": "evidence/safe-compatible/openssh/differential/probe-candidate-0.0.57.txt",
+      "transcript_sha256": "10e70d39e6067643ef0de3bcdc87bd7a84bcf0d19a0e398eb0c4f20c395c875e"
     },
     "authority_result": {
       "pass": 31,
       "fail": 0,
-      "wall_s": 3,
-      "transcript": "evidence/safe-compatible/openssh/differential/probe-authority.txt"
+      "transcript": "evidence/safe-compatible/openssh/differential/probe-authority-611e511d.txt",
+      "transcript_sha256": "357ab2db894057dd1cee034feae32176738e2ae503f7c37e869900b1e613c732"
+    },
+    "previous_record": {
+      "binding": "candidate 2ec587d7 / authority 611e511d (2026-12-01)",
+      "candidate_pass": 31,
+      "candidate_fail": 0,
+      "authority_pass": 31,
+      "authority_fail": 0,
+      "delta": "none — every PASS/FAIL label and every negotiated kex/hostkey/cipher/MAC line is identical; the only differing outcome line is the volatile sshd PID",
+      "mlkem768x25519": "default-negotiated kex and the explicit mlkem768x25519-sha256(PQ) case both PASS on both arms, as before"
     },
     "normalized_diff": {
-      "file": "evidence/safe-compatible/openssh/differential/probe-normalized.diff",
+      "file": "evidence/safe-compatible/openssh/differential/probe-normalized-0.0.57.diff",
+      "file_sha256": "cd36c9020c139019144608f1193c706584010bef3424ec44f918e139e2e75079",
       "hunks": 1,
       "difference": "the libcrypto path in the ldd lines (candidate prefix vs authority prefix)",
       "classification": "environmental — the independent variable of the experiment",
@@ -103,7 +153,7 @@
     "identical_fields": [
       "ssh -V: OpenSSH_10.5p1, OpenSSL 3.6.4 25 Aug 2026",
       "all 31 [PASS]/[FAIL] verdicts and their labels",
-      "every forced kex/hostkey/cipher/MAC negotiation line (17 matrix cases)",
+      "every forced kex/hostkey/cipher/MAC negotiation line (17 matrix cases), including default and explicit mlkem768x25519-sha256",
       "advertised algorithm counts (kex 16, key 16, cipher 10, mac 16, sig 11)",
       "sshd -t and sshd log error scan (none)",
       "16/16 concurrent logins",
@@ -139,6 +189,7 @@
   "defects": [],
   "notes": [
     "The probe labels two matrix cases 'EXPECT FAIL: key parse defect'. Both PASS on both arms at this identity; the labels are stale text in probe.sh, not a behaviour difference between arms.",
+    "This rebind binds the differential court to the 0.0.57 release pair (libcrypto 3192f5f1 / libssl 4e2a0c14). It does not refresh courts/phase17/downstream/openssh/result.json or the downstream corpus; that generated record is rewritten by run_all.sh, not by this court run, and artifacts/phase2 was neither read nor written.",
     "The authority prefix's bin/openssl CLI has no rpath and fails to load against the system libssl/libcrypto unless LD_LIBRARY_PATH names the prefix. This is an environment property of the authority install; the witnesses use the arm-linked ssh-keygen and arm-linked kexprobe, not the CLI.",
     "kexprobe.c initially encoded private scalars big-endian in OSSL_PARAM BN slots; OpenSSL 3 OSSL_PARAM integers are native-endian, so an early run produced internally consistent but wrong scalars (detected by the ECDH symmetry and 1*G checks, then corrected). The committed transcript is from the corrected probe; the early run is not evidence.",
     "Cross-implementation agreement is a differential compatibility witness for the same operation in two implementations. It is not a proof of correctness against standards vectors and it is not a constant-time result (AGENTS.md §8/§11)."
@@ -158,10 +209,10 @@
     "discharged": [],
     "retained": [
       "FRC-5: 0 of 99 sites discharged (unchanged by this unit)",
-      "FRC-6 candidate-bound reachability at 2ec587d7: NOT_RUN (unchanged)",
-      "OpenSSH regress-unit suite: NOT_RUN",
-      "Wycheproof/ACVP vectors for ECDSA/ECDH/DH at this DSO: NOT_RUN",
-      "constant-time instruments for these operations: NOT_RUN"
+      "FRC-6 candidate-bound reachability at 3192f5f1: NOT_RUN",
+      "OpenSSH regress-unit suite at 3192f5f1: NOT_RUN",
+      "cross-implementation kexprobe and Wycheproof/ACVP vectors at 3192f5f1: NOT_RUN (earlier identities retained)",
+      "constant-time instruments for ECDSA/ECDH/DH at 3192f5f1: NOT_RUN"
     ],
     "newly_introduced": [],
     "hidden": 0

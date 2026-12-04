@@ -19,6 +19,16 @@ Machine-readable twin: [`DIFFERENTIAL.json`](DIFFERENTIAL.json).
 > remains PARTIAL because ACVP and finite-field-DH vectors were not obtained).
 > This receipt's own verdict is unchanged.
 
+> **Rebind (2026-12-04).** The court differential is rebound to the published
+> **0.0.57** release pair (candidate `libcrypto 3192f5f1…` / `libssl 4e2a0c14…`),
+> rebuilt at HEAD `b21981d67` into the untracked prefix
+> `court/openssh-release/install`. The authority arm was rebuilt as well. Both
+> arms return **31 pass / 0 fail** with no outcome delta. The earlier candidate
+> binding to `2ec587d7` is **superseded** (see §1); the older transcripts are
+> retained unchanged. The cross-implementation and Wycheproof sections were not
+> re-run and remain bound to their earlier identities — see the coverage gaps in
+> `DIFFERENTIAL.json`.
+
 ## 1. Arms
 
 Both arms are the **same** released OpenSSH 10.5p1 tarball
@@ -28,36 +38,51 @@ against two different libcryptos by the same `build.sh` flags. Only
 
 | | candidate arm | authority arm |
 |---|---|---|
-| libcrypto sha256 | `2ec587d7bfe3…d38a933bb` | `611e511db4273c4b…18ec0efd2` |
-| libcrypto build-id | `9ec9249d7f40ba2a7e6491cc8489e16964759aa0` | `5b4871ce9d78edeafc96f143d7d6697d943ad804` |
-| install prefix | `/work/artifacts/install-2ec587d7-adc238f3` | `/work/forensics/authorities/prefix/openssl-3.6.4-production` |
-| work dir | `/court/openssh` (pre-existing) | `/court/openssh-authority` (built here) |
-| `ssh` sha256 | `ab8a6b4112371a1d7a02141b696c74280ab81ef5e2eb0ac6d22d93e8c71cb7c1` | `a90d0d7c02b8dd760f35a6e1cad5120be0af1d3e5d999b6be6edb728ec6b9a5b` |
-| `sshd` sha256 | `15de9603be734af78e842e41753bc5e0890bc26592d9ea8f2f043d2868f97ad6` | `3a8a42fe866508742c6b76216a08e8918a75bd6dd55e00f76aba2c1f8b7d05e3` |
-| `ssh-keygen` sha256 | `401cbccf1454b4bb65895e3132fbc3644400ddf8baf18d1d72e2c344936a85d1` | `83cdd443c9e6cccab4bcdcfd6605969483c2197549b3bf74c48c5fc5fa120edf` |
+| libcrypto sha256 | `3192f5f13b2409…cf1cc4d` (0.0.57) | `611e511db4273c4b…18ec0efd2` |
+| libssl sha256 | `4e2a0c14def0d8…a2107e4` (0.0.57) | n/a (authority links libcrypto only) |
+| libcrypto build-id | `7eee462fa288d04cb10739c2880117fa9656c86d` | `5b4871ce9d78edeafc96f143d7d6697d943ad804` |
+| install prefix | `/work/court/openssh-release/install` (untracked) | `/work/forensics/authorities/prefix/openssl-3.6.4-production` |
+| work dir | `/court/openssh-cand` (built here) | `/court/openssh-auth` (built here) |
+| `ssh` sha256 | `e208dbc5e1e3fd7bbf2181fc54ec734d32b1fc07927d56beb8d20ab17224b77e` | `b7bbc656430e50856f43b9d62959f6b714fb38ca010251c95bb42325389de05b` |
+| `sshd` sha256 | `e252ca932ee238b593877ae6349b096bed01894bc197000c2c709909c12d3dcd` | `2dc55938ae1e91384af8ee7f637ffb8cfc81390508981a78f9a3440a40a916ac` |
+| `ssh-keygen` sha256 | `9911fd031491a7aacb81b633bdc241a16c7a6e85f38b3449f87f76cbaf9b4f32` | `95a032b80bf52ebdee7821ad0dc3686b254c045404065669041606deae79a0b8` |
 | run-time libcrypto | `<candidate>/lib/libcrypto.so.3` | `<authority>/lib/libcrypto.so.3` |
 | libssl linked | no | no |
 
 Full per-binary hashes, `ldd` resolution, script hashes, toolchain and kernel:
 [`differential/arms-identity.txt`](differential/arms-identity.txt).
 
-**Authority build:** wall **19 s**, sampled cgroup peak **1,061,879,808 B
-(1.06 GB)** under the 4 GiB cap, `oom_kill 0`.
+**Arm builds.** Both arms were built in this run by the unchanged `build.sh`; a
+PATH `nproc` shim returning 4 bounds `make -j$(nproc)` to `-j4`. The container
+`memory.peak` was already 4 GiB on entry and neither build raised it
+(`oom=0`, `oom_kill=0`); the earlier authority-arm measurement recorded a
+1.06 GiB build peak at this cap.
 Command:
 
 ```sh
+# candidate (0.0.57 release pair)
+CANDIDATE=/work/court/openssh-release/install \
+WORK=/court/openssh-cand PREFIX=/court/openssh-cand/install \
+sh /work/courts/phase17/downstream/openssh/build.sh
+
+# authority
 CANDIDATE=/work/forensics/authorities/prefix/openssl-3.6.4-production \
-WORK=/court/openssh-authority \
-taskset -c 0-3 sh /work/courts/phase17/downstream/openssh/build.sh
+WORK=/court/openssh-auth PREFIX=/court/openssh-auth/install \
+sh /work/courts/phase17/downstream/openssh/build.sh
 ```
 
-`taskset -c 0-3` makes `nproc` report 4 inside the build, so `make -j$(nproc)`
-is `-j4` (the court's parallelism discipline), without editing `build.sh`.
-The candidate arm was **not** rebuilt or modified.
+The candidate pair was taken from the untracked `court/curl-hybrid/install`
+(0.0.57 rebuilt at HEAD) and copied to the untracked
+`court/openssh-release/install`; `libcrypto` was confirmed `3192f5f1…` before
+any OpenSSH build. `artifacts/phase2` was not read or written.
 
-Memory gate (AGENTS.md §6.1/§24): `available` 13 GiB →
-`cap = min(4 GiB, 13 − 8) = 4 GiB`, floor met, host reserve 9 GiB. The court
-container's `memory.max` is 4,294,967,296 B and `RLIMIT_DATA` 4,194,304 KiB.
+Memory gate (AGENTS.md §24.4 reuse clause): `available` 9 GiB → a new court's
+cap would be `min(4 GiB, 9 − 8) = 1 GiB`, below the 2 GiB floor, so **no new
+court was created**; the existing `openssl-rs-ctgate` court was reused. Its
+`memory.max` is 4,294,967,296 B, `memory.peak` 4,294,967,296 B (pre-existing
+high-water mark), `memory.current` after the runs 551,788,544 B,
+`memory.events` `oom=0 oom_kill=0`, `RLIMIT_DATA` 4,194,304 KiB. Host
+`available` was 9 GiB before and after; host reserve above the 4 GiB cap is 5 GiB.
 
 ## 2. Court differential
 
@@ -67,14 +92,14 @@ The reference driver is `courts/phase17/downstream/openssh/probe.sh`
 ```sh
 # authority arm
 CANDIDATE=/work/forensics/authorities/prefix/openssl-3.6.4-production \
-WORK=/court/openssh-authority SRC=/court/openssh-authority/openssh-10.5p1 \
-INSTALL=/court/openssh-authority/install PORT=2223 \
+WORK=/court/openssh-auth SRC=/court/openssh-auth/openssh-10.5p1 \
+INSTALL=/court/openssh-auth/install PORT=2222 \
 sh /work/courts/phase17/downstream/openssh/probe.sh
 
 # candidate arm (same run, fresh keys)
-CANDIDATE=/work/artifacts/install-2ec587d7-adc238f3 \
-WORK=/court/openssh SRC=/court/openssh/openssh-10.5p1 \
-INSTALL=/court/openssh/install PORT=2222 \
+CANDIDATE=/work/court/openssh-release/install \
+WORK=/court/openssh-cand SRC=/court/openssh-cand/openssh-10.5p1 \
+INSTALL=/court/openssh-cand/install PORT=2222 \
 sh /work/courts/phase17/downstream/openssh/probe.sh
 ```
 
@@ -91,14 +116,17 @@ sh /work/courts/phase17/downstream/openssh/probe.sh
 
 Normalized diff (ASLR addresses, PIDs, ports, run-ephemeral key fingerprints and
 container hostname masked): **one hunk, two lines** — the `ldd` library path.
-See [`differential/probe-normalized.diff`](differential/probe-normalized.diff).
+See [`differential/probe-normalized-0.0.57.diff`](differential/probe-normalized-0.0.57.diff).
 
 Raw diff: 38 changed lines, all volatile. The six key fingerprints change
 because each run generates fresh keys; comparing key material across runs is not
 a meaningful field. The algorithmic fields above are identical.
 
-Transcripts: [`differential/probe-candidate.txt`](differential/probe-candidate.txt),
-[`differential/probe-authority.txt`](differential/probe-authority.txt).
+Transcripts: [`differential/probe-candidate-0.0.57.txt`](differential/probe-candidate-0.0.57.txt),
+[`differential/probe-authority-611e511d.txt`](differential/probe-authority-611e511d.txt).
+The superseded 2026-12-01 transcripts
+([`probe-candidate.txt`](differential/probe-candidate.txt),
+[`probe-authority.txt`](differential/probe-authority.txt)) are retained unchanged.
 
 **Stale-label note (not a divergence).** Two matrix cases are labelled
 `EXPECT FAIL: key parse defect` in `probe.sh`; both PASS on **both** arms at this
@@ -111,6 +139,11 @@ built once per arm) and [`differential/cross-verify.sh`](differential/cross-veri
 Full transcript with PASS/FAIL per cell:
 [`differential/cross-verify.txt`](differential/cross-verify.txt) —
 **28 pass, 0 fail**.
+
+> **Not rebound (2026-12-04):** these cross-implementation witnesses were not
+> re-run at the 0.0.57 pair. They remain bound to the earlier arm identities and
+> are not evidence about `3192f5f1`; the coverage gaps in `DIFFERENTIAL.json`
+> say so explicitly.
 
 Run:
 
