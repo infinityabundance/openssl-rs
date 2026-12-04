@@ -194,3 +194,27 @@ cargo publish          # WILL FAIL at 20.6 MiB until the crate is trimmed
 **Hold `cargo publish`** until both blockers are resolved and the tree is
 re-gated; the SHA-256 above names the untrimmed, evidence-dependent crate and
 must not be published.
+
+
+## Published
+
+`openssl-rs v0.0.56` was uploaded to crates.io on 2026-12-04 from
+`release/0.0.56` at `8db300573`, tag `v0.0.56`.
+
+- `cargo publish` packaged 1315 files, 46.0 MiB uncompressed and 9.8 MiB
+  compressed, verified the crate by compiling it (17.64 s), and uploaded.
+- The archive contains no `evidence/**` and no `forensics/ct-*` entries.
+- Distribution pair at the packaged tree: libcrypto `01b3a2b8`, libssl
+  `10e9b5e8`; ct release gate PASS, identity `7bbd64c1`, 0 carrier, 0
+  recombination, 0 unclassified, memory-borne canary fired.
+- Library gate at the packaged tree: fmt, clippy `-D warnings`, 2781 passed
+  / 0 failed / 56 ignored.
+
+Warnings observed and recorded rather than suppressed: four `src/*/prn.rs`
+paths are reserved filenames on Windows, so those files will not be usable
+there; and `pin-project-lite v0.2.17` in `Cargo.lock` is yanked, which
+affects lock reproduction, not this crate's sources.
+
+The non-claims above still hold after publication: this is a development
+snapshot. It is not a verified release, not `SAFE_COMPATIBLE`, and not a
+whole-library constant-time or parity claim.
