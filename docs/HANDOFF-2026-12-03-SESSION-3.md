@@ -468,3 +468,31 @@ Floor **2789 passed / 0 failed / 56 ignored**. Ledger **71 items
 > configuration, and how to dispose of the genuine `xilinx-bootgen`
 > `DROP_IN_FAIL` for the Phase-24 seal. Do not advance `main` and do not
 > hand-write a claim while either decision is open.
+
+## Resource rules, corrected against measurements (2026-12-04)
+
+The blanket floor has now refused real work more than once while the actual
+builds were small. Replace it with per-job floors taken from measured peaks.
+
+| job | measured peak | cap | operative floor |
+|---|---|---|---|
+| debug test build, `CARGO_PROFILE_TEST_DEBUG=0` | 3.7-4.2 GiB | 4 GiB | `cap + 12 GiB` |
+| debug test build, default `debug=2` | aborts on `RLIMIT_DATA` at 4 GiB | 8 GiB | `cap + 12 GiB` |
+| release build, `debug=2` | 2.7-3.9 GiB | 4-8 GiB | `cap + 12 GiB` |
+| P1000 downstream run | 8 GiB saturated | 8 GiB | `cap + 20 GiB`, 2 h 09 m |
+
+Consequences that were getting lost:
+
+* A 4 GiB court is admissible at 16 GiB available, not 24. Work was refused
+  at 22 GiB that would have fit with room to spare.
+* The default `debug=2` test profile aborts on `RLIMIT_DATA` at a 4 GiB
+  court (`oom_kill` stays 0 -- it is not a cgroup OOM). Use
+  `CARGO_PROFILE_TEST_DEBUG=0` and say so, rather than escalating the cap.
+* When swap is exhausted, that is the incident, not the build. At session
+  start, before attributing any failure to the code, run:
+  `free -g`, `ps -eo rss,comm --sort=-rss | head`, and
+  `docker stats --no-stream`. On 2026-12-04 the holder was the editor at
+  8.2 GB RSS with all 45 GB of swap consumed, while the four court
+  containers together held under 4 MiB.
+* Record the four quantities every time: observed peak RSS, cgroup
+  `memory.peak`, the cap, and host reserve.
