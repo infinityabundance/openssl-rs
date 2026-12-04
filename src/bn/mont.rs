@@ -50,7 +50,7 @@ use crate::bn::arith::{
 };
 use crate::bn::bignum::{
     as_mut, as_ref, copy_magnitude_fixed_width, magnitude, parts_fallible, store, store_consttime,
-    zero_extend_storage, BigNum,
+    zero_extend_storage, BigNum, FixedWidth,
 };
 use crate::bn::ctx::BnCtx;
 use crate::bn::limbs::{self, Limb};
@@ -1059,7 +1059,7 @@ pub unsafe extern "C" fn BN_mod_exp_mont(
     in_mont: *mut MontCtx,
 ) -> c_int {
     // SAFETY: the caller's contract, forwarded unchanged.
-    unsafe { bn_mod_exp_mont_impl(r, a, p, m, in_mont, LadderWidth::Modulus, false) }
+    unsafe { bn_mod_exp_mont_impl(r, a, p, m, in_mont, LadderWidth::Modulus, None) }
 }
 
 /// `BN_mod_exp_mont` for the RSA CRT tail verification: a **public** exponent
@@ -1106,15 +1106,20 @@ pub(crate) unsafe fn bn_mod_exp_mont_public_exponent(
     // SAFETY: `m` is null-or-live per this function's `# Safety` section.
     let z = unsafe { as_ref(m) };
     let width = magnitude(z).len();
+    // Stage the base at the modulus' public width. `zero_extend_storage` returns a
+    // view over storage it has just zero-initialised across `0..width`, so the copy
+    // is a safe fixed-offset read; the view's shared borrow of `a` ends before the
+    // body runs, because `r` may alias `a`.
     // SAFETY: `a` is live and unaliased per this function's `# Safety` section;
     // the extension keeps the value and the normalised length, so it is not an
     // observable change to the base.
-    if !unsafe { zero_extend_storage(as_mut(a), width) } {
+    let Some(view) = (unsafe { zero_extend_storage(as_mut(a), width) }) else {
         return 0;
-    }
-    // SAFETY: the caller's contract, forwarded unchanged, plus the staging
-    // precondition `zero_extend_storage` just established.
-    unsafe { bn_mod_exp_mont_impl(r, a, p, m, in_mont, LadderWidth::PublicExponent, true) }
+    };
+    // SAFETY: the caller's contract, forwarded unchanged. The view carries the
+    // storage-initialisation guarantee into the body, which copies it before any
+    // store to `r` (so `r` may still alias `a`).
+    unsafe { bn_mod_exp_mont_impl(r, a, p, m, in_mont, LadderWidth::PublicExponent, Some(view)) }
 }
 
 /// `BN_mod_exp_mont` with the constant-time ladder bounded by a **public policy
@@ -1163,7 +1168,7 @@ pub(crate) unsafe fn bn_mod_exp_mont_policy(
                 policy_limbs,
                 stored_exponent_limbs,
             },
-            false,
+            None,
         )
     }
 }
@@ -1224,20 +1229,20 @@ pub(crate) enum LadderWidth {
 /// by the key object at ingestion (PFP-39), and is used to resolve the ladder width
 /// instead of reading `p`'s length per operation.
 ///
-/// `stage_fixed_base` is set only by [`bn_mod_exp_mont_public_exponent`], whose
+/// `staged_base` is `Some` only from [`bn_mod_exp_mont_public_exponent`], whose
 /// base may be secret-derived: the ladder's base reduction branches on
-/// `ad.len()`, which is a function of the secret when the base is. Staging the
-/// base into a buffer of the modulus' public limb count makes that operand
-/// length public before the ladder reads it. Every other caller passes the
-/// operand through unchanged.
+/// `ad.len()`, which is a function of the secret when the base is. The caller
+/// stages the base into an owned buffer at the modulus' public limb count,
+/// through [`crate::bn::bignum::zero_extend_storage`] and
+/// [`crate::bn::bignum::copy_magnitude_fixed_width`], so this function never reads
+/// the base's spare storage or its (possibly secret-derived) length. Every other
+/// caller passes `None` and the operand through unchanged.
 ///
 /// # Safety
 ///
 /// As [`BN_mod_exp_mont`]: `r` is null or a live `BIGNUM`; `a`, `p` and `m` are each
 /// null or live; `r` may alias any of them; `in_mont` is null or a live
-/// `BN_MONT_CTX`. With `stage_fixed_base`, `a` must additionally be a live
-/// `BIGNUM` whose storage was zero-extended to `m`'s limb count (see
-/// [`crate::bn::bignum::zero_extend_storage`]).
+/// `BN_MONT_CTX`.
 pub(crate) unsafe fn bn_mod_exp_mont_impl(
     r: *mut BigNum,
     a: *const BigNum,
@@ -1245,7 +1250,7 @@ pub(crate) unsafe fn bn_mod_exp_mont_impl(
     m: *const BigNum,
     in_mont: *mut MontCtx,
     width: LadderWidth,
-    stage_fixed_base: bool,
+    staged_base: Option<FixedWidth<'_>>,
 ) -> c_int {
     guard_ffi(0, || {
         // SAFETY: `a` is null-or-live per this function's `# Safety` section.
@@ -1265,25 +1270,28 @@ pub(crate) unsafe fn bn_mod_exp_mont_impl(
             unsafe { raise_site(&BN_EXP_327) };
             return 0;
         }
-        let (ad, _) = if stage_fixed_base {
-            // The modulus' limb count is public geometry, so this buffer's
-            // length — and every later branch on it — is public. The copy masks
-            // each limb against `i < len` in constant time.
-            let Some(mut buf) = crate::bn::alloc::try_zeroed(md.len(), 0u64) else {
-                return 0;
-            };
-            // SAFETY: `x` is null-or-live per this function's `# Safety` section,
-            // and `stage_fixed_base`'s contract says its storage is
-            // zero-extended to `md.len()` limbs.
-            if !unsafe { copy_magnitude_fixed_width(&mut buf, x, md.len()) } {
-                return 0;
+        let (ad, _) = match staged_base {
+            Some(view) => {
+                // The modulus' limb count is public geometry, so this buffer's
+                // length — and every later branch on it — is public. The copy is
+                // a fixed-width constant-time read of the view's initialised
+                // storage, so no raw read reaches the base's spare capacity.
+                let Some(mut buf) = crate::bn::alloc::try_zeroed(md.len(), 0u64) else {
+                    return 0;
+                };
+                if !copy_magnitude_fixed_width(&mut buf, &view) {
+                    return 0;
+                }
+                // The copy is the view's last use: its shared borrow of `a` ends
+                // here, before the body, which may store through `r` aliasing `a`.
+                (buf, false)
             }
-            (buf, false)
-        } else {
-            let Some((ad, neg)) = parts_fallible(x) else {
-                return 0;
-            };
-            (ad, neg)
+            None => {
+                let Some((ad, neg)) = parts_fallible(x) else {
+                    return 0;
+                };
+                (ad, neg)
+            }
         };
         // A supplied context is validated before dispatch. Present-but-stale is
         // refused, never silently ignored: the authority would use it and return
@@ -2437,7 +2445,7 @@ mod tests {
                                     m,
                                     mont,
                                     LadderWidth::PublicExponent,
-                                    false,
+                                    None,
                                 ),
                                 1,
                                 "public-exponent ladder m={m_limbs:?} e_width={e_width}"
@@ -2709,7 +2717,7 @@ mod tests {
                 ladder_probe::reset();
                 let r = BN_new();
                 assert_eq!(
-                    bn_mod_exp_mont_impl(r, a, e, m, core::ptr::null_mut(), width, false),
+                    bn_mod_exp_mont_impl(r, a, e, m, core::ptr::null_mut(), width, None),
                     1
                 );
                 BN_free(r);

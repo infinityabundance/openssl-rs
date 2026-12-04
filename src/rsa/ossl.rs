@@ -2400,13 +2400,15 @@ unsafe extern "C" fn rsa_ossl_public_decrypt(
 ///
 /// # Safety
 ///
-/// `r0` must be null or a live, uniquely-owned `BIGNUM`; `r1`, `m1`, `rsa->p`,
-/// `rsa->q`, `rsa->iqmp`, `rsa->n` must each be null or live; `rsa` must be live
-/// and its `_method_mod_p` must be null or a live prepared Montgomery context.
+/// `r0` must be null or a live, uniquely-owned `BIGNUM`; `r1` and `m1` must each be
+/// null or live and exclusively borrowable for the call (the staging extends their
+/// storage in place); `rsa->p`, `rsa->q`, `rsa->iqmp`, `rsa->n` must each be null
+/// or live; `rsa` must be live and its `_method_mod_p` must be null or a live
+/// prepared Montgomery context.
 unsafe fn rsa_crt_recombine_smooth(
     r0: *mut BigNum,
     r1: *mut BigNum,
-    m1: *const BigNum,
+    m1: *mut BigNum,
     rsa: *const Rsa,
 ) -> bool {
     // SAFETY: every pointer is null-or-live per this function's `# Safety` section.
@@ -2433,22 +2435,35 @@ unsafe fn rsa_crt_recombine_smooth(
 
     // `r1` and `m1` were written by `store_consttime`, so their stored lengths are
     // secret-derived (T8), and reading `len()` normally would branch on a secret.
-    // Copy both into public-width buffers instead; `copy_magnitude_fixed_width`
-    // selects each limb with a mask and never reads past the initialised width.
+    // `zero_extend_storage` re-establishes the public width by construction — it
+    // writes zeros past the normalised length — and the fixed-width copy then reads
+    // only that initialised range. Each view's shared borrow ends at its block, so
+    // the final store may still alias `r0` with `r1`.
     let Some(mut r1_fixed) = SecretBuf::<u64>::try_zeroed(np) else {
         return false;
     };
-    // SAFETY: `r1` is live and its magnitude was produced by the constant-time
-    // exponentiation at `p`'s limb width immediately above.
-    if !unsafe { crate::bn::bignum::copy_magnitude_fixed_width(&mut r1_fixed, as_ref(r1), np) } {
-        return false;
+    {
+        // SAFETY: `r1` is live and its magnitude was produced by the constant-time
+        // exponentiation at `p`'s limb width immediately above; the extension keeps
+        // its value and normalised length.
+        let Some(view) = (unsafe { crate::bn::bignum::zero_extend_storage(as_mut(r1), np) }) else {
+            return false;
+        };
+        if !crate::bn::bignum::copy_magnitude_fixed_width(&mut r1_fixed, &view) {
+            return false;
+        }
     }
     let Some(mut m1_fixed) = SecretBuf::<u64>::try_zeroed(np) else {
         return false;
     };
-    // SAFETY: as above, at `q`'s limb width, which the `nq == np` check pins.
-    if !unsafe { crate::bn::bignum::copy_magnitude_fixed_width(&mut m1_fixed, as_ref(m1), np) } {
-        return false;
+    {
+        // SAFETY: as above; `nq == np`, so `q`'s limb count is the same public width.
+        let Some(view) = (unsafe { crate::bn::bignum::zero_extend_storage(as_mut(m1), np) }) else {
+            return false;
+        };
+        if !crate::bn::bignum::copy_magnitude_fixed_width(&mut m1_fixed, &view) {
+            return false;
+        }
     }
 
     // r1 = (r1 - m1) mod p, tolerating a subtrahend wider than the modulus.

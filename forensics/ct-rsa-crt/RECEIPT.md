@@ -470,3 +470,71 @@ the other 40 contexts are the §10 residue (result encoding, `BN_sub`,
 `BN_MONT_CTX_set`, and the consttime pair exponentiation). No constant-time
 claim is made for the staging length reads, and no physical/dudect channel was
 measured.
+
+## 12. Fixed-width storage initialisation (soundness, 2026-12-03)
+
+**Status: obligation eliminated at the source level; local gate recorded below.**
+This section corrects a *soundness* defect in the §10/§11 helpers, not their
+timing claim. It adds no cryptographic result and does not change the §11
+residue count.
+
+### 12.1 The gap
+
+`copy_magnitude_fixed_width` read `out.len() == width <= b.d.capacity()` and
+then `*src.add(i)` for every `i in 0..width`. Capacity establishes allocation
+extent, **not** initialisation: a `Vec` can have `capacity() >= width` while
+`len() < width`, and the spare limbs are uninitialised. The old contract
+therefore required the magnitude to have come from `store_consttime` at a width
+at least `width`; that `resize(width, 0)` is what made the read defined. The
+requirement lived only in a `# Safety` comment — the runtime capacity check
+could not enforce it, and a safe-looking helper could read uninitialised
+capacity. `zero_extend_storage` had the same documented-only postcondition.
+
+### 12.2 The change
+
+* `bignum::FixedWidth<'a>` — a borrowed magnitude whose storage is initialised
+across a public width. It exposes `limbs() -> &'a [Limb]` (exactly `width`) and
+`stored_len()`.
+* `bignum::zero_extend_storage` now returns `Option<FixedWidth>` and is the only
+constructor: it runs `grow_cleansed` (whose `resize(width, 0)` initialises every
+admitted limb; allocation-free when capacity already covers `width`), trims via
+`normalise_consttime`, and only then forms the slice. The initialisation is
+**performed by the constructor**, not asserted by the caller.
+* `bignum::copy_magnitude_fixed_width(out, &FixedWidth)` is now a **safe**
+function. It indexes the initialised slice (`limbs[i]`, `i < out.len() ==
+limbs.len()`); there is no raw read and no capacity precondition to discharge.
+The constant-time `stored_len` mask is retained.
+* `mont::bn_mod_exp_mont_public_exponent` builds the view and passes it to
+`bn_mod_exp_mont_impl`; the impl copies into the staging buffer and drops the
+view before the body can store through `r` (which may alias `a`).
+`bn_mod_exp_mont_impl`'s `stage_fixed_base: bool` becomes
+`staged_base: Option<FixedWidth<'_>>`; the other callers (`BN_mod_exp_mont`,
+policy, blinding, SP 800-56B, tests) pass `None`.
+* `rsa::rsa_crt_recombine_smooth` builds one view each for `r1` and `m1`
+(`m1` becomes `*mut`, the temporary is exclusively borrowable) and scopes each
+borrow so the final `store_consttime(r0, ...)` can still alias `r1`.
+
+Allocation ordering is unchanged: the staging buffer is still allocated inside
+`bn_mod_exp_mont_impl` after the even-modulus refusal. No allocation was added
+to either call path; the `grow_cleansed` call is in-place because the producers
+(`store_consttime`, or the prior extension) already sized the storage.
+
+### 12.3 Mutation and tests
+
+* `zero_extend_storage_initialises_the_whole_public_width` fills a "short value,
+wide allocation" vector's spare capacity with `0xDEADBEEFCAFEBABE`, extends it,
+and asserts `limbs()[1..]` is zero and `dst.d` is unchanged. Mutation: replace
+`grow_cleansed`'s `v.resize(new_len, 0)` with `unsafe { v.set_len(new_len) }`;
+the sentinel survives and the test fails.
+* `fixed_width_copy_masks_spare_capacity_by_the_stored_length` constructs a
+`FixedWidth` with residue past `stored_len` and asserts the copy returns zeros
+there (the branch-free mask).
+
+### 12.4 Obligation accounting
+
+Eliminated: the uninitialised-capacity read in `copy_magnitude_fixed_width` (the
+raw read and its `unsafe fn` are gone). Relocated: none. Hidden: 0. The T8
+length residual is unchanged; this section makes no new timing claim.
+
+Files: `src/bn/bignum.rs`, `src/bn/mont.rs`, `src/rsa/ossl.rs`,
+`src/bn/blinding.rs`, `src/rsa/sp800.rs`.
