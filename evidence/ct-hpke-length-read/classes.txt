@@ -1,0 +1,13 @@
+== decap-taint
+   111 ECDH_LADDER_inherited_open_EC_items
+   5 KEY_VALIDATION_accept_reject
+   3 SCALAR_SETUP_BN_num_bits_inherited_open_EC_item
+   2 HPKE_KEY_SCHEDULE_test_only_wipe_count
+   1 OTHER
+== encap-taint
+   75 PUBLIC_KEY_EXPORT_enc_authorised
+   74 ECDH_LADDER_inherited_open_EC_items
+   13 PUBLIC_KEY_DERIVATION_authorised
+   5 DERIVE_KEYPAIR_rejection_inherent
+   3 OTHER
+   2 HPKE_KEY_SCHEDULE_test_only_wipe_count

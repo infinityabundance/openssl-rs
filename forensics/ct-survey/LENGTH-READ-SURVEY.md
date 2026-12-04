@@ -2,11 +2,13 @@
 
 **Status: PARTLY MEASURED (2026-12-04).** Finding 1 was measured with ctgrind
 at `staging@4deccc14c` (binary sha256 `678b50d9…`); finding 5 is now measured at
-`staging@74d8db93c` plus its repair. Findings 2–4 remain
-reading-only. The scan was a targeted source read for the primitives that
-turn a value into a length-dependent decision (`BN_bn2binpad`, `to_bytes`,
-`pad_to`, `limbs::normalise`, `store`, `store_consttime`) on secret-bearing
-values. It is not an exhaustive trace of every KDF, provider and ASN.1 path.
+`staging@74d8db93c` plus its repair; finding 6 (HPKE) is measured at
+`staging@435f88932` plus the test additions (binary sha256 `57297f69…`).
+Findings 2–4 remain reading-only. The scan was a targeted source read for the
+primitives that turn a value into a length-dependent decision (`BN_bn2binpad`,
+`to_bytes`, `pad_to`, `limbs::normalise`, `store`, `store_consttime`) on
+secret-bearing values. It is not an exhaustive trace of every KDF, provider and
+ASN.1 path.
 
 ## What is already fixed, and should not be re-opened
 
@@ -125,23 +127,97 @@ values. It is not an exhaustive trace of every KDF, provider and ASN.1 path.
    own key geometry, but its coarse (64-bit-granularity) value does enter the
    schedule, so it is a retained, documented channel — not “already public”.
 
+6. **HPKE — measured; the key schedule has no secret-dependent length read,
+   and the ECDH half inherits the open EC items.** `OSSL_HPKE_encap` and
+   `OSSL_HPKE_decap` were traced through `hpke_do_middle`
+   (`src/hpke/mod.rs:2118-2376`), the labelled HKDF (`:738-920`), the KEM
+   provider (`src/provider/ec_kem.rs:923-1282`) and `ECDH_compute_key`
+   (`src/ec/ecdh_ossl.rs:262-283`), with ctgrind on the debug test profile
+   (`evidence/ct-hpke-length-read/`; binary sha256 `57297f69…`; authority
+   OpenSSL 3.6.4).
+
+   *Sinks reached.*
+   - **Public geometry** — `BN_num_bits(cardinality)` (`src/ec/mult.rs:505`)
+     on the group order/cofactor; `BN_num_bits` on the peer public
+     coordinates in `ossl_ec_key_public_check` (`src/ec/key.rs:942`).
+   - **Authorised output** — the ephemeral public key `enc`: `point2oct`'s
+     padding count (`src/ec/oct.rs:386,404,414`), its `BN_bn2bin`
+     (`:396,414`) and the P-256 affine derivation
+     (`try_fixed_base_mul`, `ossl_ec_GFp_simple_point_get_affine_coordinates`).
+     This is the value `OSSL_HPKE_encap` returns to its caller.
+   - **Secret-derived, inherited from ECDH** — the ladder input scalar's
+     `BN_num_bits` (`src/ec/mult.rs:520`) and the P-256 ladder-post
+     normalisation (`src/ec/smpl.rs:2875-2899`, `src/ec/mult.rs:899-902`),
+     plus the scalar-blinding `add_fixed_width` length checks. These are the
+     already-open `CT-EC-PUBLIC-WIDTH-SCALAR` and
+     `CT-EC-LADDER-POST-TRIM`; the ledger's prescribed repair is a
+     public-width scalar type, not an HPKE-local `_fixed` substitution.
+   - **Key validation** — `eckey_check`'s `BN_div(priv, order)` and
+     `BN_is_zero(rem)` (`src/provider/ec_kem.rs:80-104`): the private scalar
+     reaches a value-dependent division, but the outcome is the public
+     accept/reject. The authority performs the same check; retained as a
+     validation boundary, matching the DH `check.rs` precedent.
+   - **Inherent** — RFC 9180 `DeriveKeyPair`'s `BN_cmp` rejection loop
+     (`src/provider/ec_kem.rs:838`).
+
+   *Measured.* decap (recipient private scalar tainted) **4110 errors / 122
+   contexts**; encap (sender `ikme` seed tainted) **4878 / 172**. The HPKE key
+   schedule itself contributes only the two `#[cfg(test)]`
+   `SecretArray::drop` nonzero counts (`src/runtime/secret.rs:436`), absent
+   from release builds; no `BN_bn2binpad`, `pad_to` or `store_consttime`
+   context appears in the key schedule. The §16 canary is **1 error / 1
+   context**.
+
+   *Disposition — no production change.* HPKE supplies only public lengths
+   (`nh`, `nk`, `nn`, caller `secretlen`); the secret-derived sinks are the
+   pre-existing ECDH items above. Encapsulation never reads the recipient's
+   private key (so a recipient-private taint on encap is not a meaningful
+   case); the sender's ephemeral seed is its secret input. Encapsulation and
+   decapsulation are byte-identical to OpenSSL 3.6.4 for fixed inputs
+   (`hpke_p256_encap_decap_agrees_between_the_two_roles`), and the key
+   schedule's timing smoke is flat across three shared-secret patterns
+   (medians 94.1/94.3/93.0 µs; a smoke, not a dudect result).
+
 ## Ranked, for the next window
 
 | rank | item | why | confirmation |
 |---:|---|---|---|
 | 1 | ~~DER private-key integer encoding~~ **measured: refuted at `asn1_dsa.rs`; class at `x_bignum.rs::bn_i2c`** | real for RSA/DSA; the encoded key is the output, so it is an authorised declassification; a public-width rewrite is non-minimal DER | done — 69 contexts / 747 errors, control 70/748; `evidence/ct-der-privkey/` |
 | 2 | ~~DH shared-secret and exponent paths~~ **measured: export length read removed** | the shared secret reached `BN_bn2binpad`'s length scan; the exponent's length is public only when in policy | done — 28→3 contexts on `DH_compute_key`; keygen 1/1 unchanged; authority differential incl. leading-zero; `evidence/ct-dh-length-read/` |
-| 3 | HPKE key schedule | not traced at all | ctgrind on `OSSL_HPKE_encap`/`decap` with the recipient key tainted |
+| 3 | ~~HPKE key schedule~~ **measured: key schedule clean; ECDH inheritance is the already-open EC items** | the labelled KDF uses only public lengths; the scalar setup and ladder-post reads are `CT-EC-PUBLIC-WIDTH-SCALAR` / `CT-EC-LADDER-POST-TRIM`; the point2oct reads are the returned `enc` | done — 122 contexts / 4110 errors on decap, 172/4878 on encap, canary 1/1; authority bytes identical; `evidence/ct-hpke-length-read/` |
 
 ## What this document does not establish
 
-Findings 1 and 5 are now measured. Finding 1's cited locus is wrong and the real
-read is the authority's own private-key DER geometry; its disposition records a
-declassification boundary. Finding 5's shared-secret export length read was real
-and has been removed, with an authority differential including the leading-zero
-case; its residual is the authority's value-dependent `BN_cmp` accept/reject and
-the out-of-policy exponent-width channel. Findings 2–4 remain reading-only. The
-release-profile `Vec::set_len` check and the HPKE path are `NOT_RUN`. The document
-records that the rest of the library's secret outputs are fixed-length by
-construction, which is why the BIGNUM families were the productive places to look
-in the first place.
+Findings 1, 5 and 6 are now measured. Finding 1's cited locus is wrong and the
+real read is the authority's own private-key DER geometry; its disposition
+records a declassification boundary. Finding 5's shared-secret export length
+read was real and has been removed, with an authority differential including
+the leading-zero case; its residual is the authority's value-dependent
+`BN_cmp` accept/reject and the out-of-policy exponent-width channel. Finding
+6 shows that HPKE's own key schedule has no secret-dependent length read; its
+secret-derived sinks are the ECDH scalar-setup and ladder-post reads already
+tracked by open EC items, and its public-key encoding is the returned `enc`.
+Findings 2–4 remain reading-only. The release-profile `Vec::set_len` check, a
+statistical timing campaign (`dudect`), and the custom-group wNAF fall-through
+are `NOT_RUN`. The document records that the rest of the library's secret
+outputs are fixed-length by construction, which is why the BIGNUM families
+were the productive places to look in the first place.
+
+## HPKE — measured, no HPKE-local defect
+
+`CT-HPKE-LENGTH-READ` was traced and measured. The key schedule's lengths are
+public by construction (`nh`/`nk`/`nn`, the caller's `secretlen`), and ECDH's
+shared-x export is already the fixed-width path. The contexts that appear
+under ctgrind belong to the inherited EC items — the ladder scalar setup and
+the ladder-post trim, both open as `CT-EC-PUBLIC-WIDTH-SCALAR` and
+`CT-EC-LADDER-POST-TRIM` — plus the `enc` encoding, which is the returned
+encapsulation and therefore an authorised declassification.
+
+Nothing HPKE-local was removable, so no production change was made. The
+authority differential (fixed `ikm`/`ikme`/`info`) is byte-identical for the
+public key, `enc`, exporter secret and ciphertext.
+
+The timing figure in the receipt came from an ad-hoc run, not from a
+committed test: an `#[ignore]`d smoke test was written during the
+investigation and reverted, because a newly ignored test is exactly what the
+floor rule forbids. The measurement stands; the ignored test does not.
