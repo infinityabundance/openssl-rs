@@ -297,3 +297,63 @@ also records `gate_sha256` and `witness_table_sha256`.
 No existing rule was relaxed: the mandatory matrix, carrier class,
 recombination class, canary, controls, digest refusal, and retention refusal are
 unchanged. Acceptance is strictly narrower.
+
+## 10. Inlined-marker witnesses and re-binding at the current digest (2026-12-04)
+
+The EC-fix working tree (`HEAD 440355272` plus the uncommitted `solinas`/`ecdh`
+changes; `src` fingerprint `c7d2a7ee…`) builds `libcrypto d90996fa…`. At that
+build valgrind attributes the accepted export/residue instructions to inlined
+frames (`UnknownInlinedFun (library/core/src/slice/iter/macros.rs:315/407)`,
+`padded_bytes`, `get<u64>`, `sample_scalar`, …), so the attributed symbol sits
+in the same-address inline prefix, not the top frame. The old recorder looked
+only at the top frame and refused (`unattributed context`), which pinned the
+gate to `67371d71…`.
+
+### 10.1 Marker witness
+
+For such a context the recorder now records:
+
+* `pattern` = the exact top-frame text, file:line preserved (`re.escape`, no
+  `\b`), e.g. `UnknownInlinedFun\ \(library/core/src/slice/iter/macros\.rs:407\)`,
+  with `inline_top=True`;
+* `lo == hi` = the same top instruction address (the extent is unchanged);
+* `callers` = the full inline prefix and outer caller chain, each frame's exact
+  text (a DSO path is still stripped as `(in /path)`; `file:line` is kept) and
+  instruction address.
+
+Attribution (category) is taken from the first registry symbol in the chain,
+and that frame must share the top instruction address — an outer caller is
+refused, not accepted. `Witness.key()` now includes `inline_top`, so the two
+shapes are distinct evidence.
+
+### 10.2 Why it is not weaker
+
+Acceptance still requires all of: the run's `libcrypto` digest equals
+`dso_sha256`; the top text matches the exact marker; the instruction equals the
+recorded address; and every recorded prefix/caller frame matches in order with
+its address. A new branch inside the same inlined function is a different
+instruction address and stays `UNCLASSIFIED`; a moved context changes the
+address or the chain. The recorded chain is longer than the old one (the inline
+prefix is included), so acceptance is strictly narrower, not looser.
+
+### 10.3 Re-recorded identity and controls
+
+| item | value |
+|---|---|
+| source | `440355272` + working-tree EC fixes; `src` `c7d2a7ee…` |
+| `libcrypto` | `d90996fa2318d43c45a4f4f30ea5ad723c4f189077bdc99e771a3b8fc85cc77a` |
+| `libssl` | `85ca5d012d041a25ee2027bd4ca81c74331a4b8ad531ca8f5fc075aaaa3ec0c8` |
+| canary | `9905dc99…` (fires 2 `key::decap`) |
+| run identity | `6ba0f75e81e449a4` (gate `357c8c78…`, witness table `24260806…`) |
+
+| control | artefact | verdict | exit |
+|---|---|---|---:|
+| current | `d90996fa…` | **PASS** (bn-modexp 0 contexts; ecdsa-sign 6 residue) | 0 |
+| extra/moved context | scratch `b05452de…` (branch in `BN_bn2binpad`; `rsa-crt` 5 vs 4) | **UNCLASSIFIED** | 3 |
+| pre-fix recombination | `67371d71…` | **RECOMB** (`crt`, `crt_exp`, `crt_primes`, `crt_dec`, `control-recomb`) | 1 |
+
+The moved-context control is also re-proved at one digest by
+`test_new_branch_inside_inlined_region_is_unclassified` and
+`test_moved_inlined_context_is_unclassified`: the same marker, symbol and
+caller chain one instruction past the recorded extent (inside the same
+inlined region) is refused.

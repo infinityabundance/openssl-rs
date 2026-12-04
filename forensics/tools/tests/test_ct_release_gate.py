@@ -25,6 +25,8 @@ import ct_release_gate as gate  # noqa: E402
 
 DIGEST = "a" * 64
 OTHER = "b" * 64
+CURRENT = "d90996fa2318d43c45a4f4f30ea5ad723c4f189077bdc99e771a3b8fc85cc77a"
+CANARY = "9905dc99f9bb77720a09440463474fa2367ba98e46b94024f292451b202e8b86"
 
 
 def symmetric_witness() -> gate.Witness:
@@ -42,6 +44,37 @@ def frames(addr=0x4A80779, caller_addr=0x4DCA219,
            caller=("openssl_rs::rsa::ossl::rsa_ossl_private_encrypt "
                    "(in /work/libcrypto.so.3)")):
     return [gate.Frame(addr, top), gate.Frame(caller_addr, caller)]
+
+
+INLINE_MARKER = (
+    r"UnknownInlinedFun \(library/core/src/slice/iter/macros\.rs:407\)"
+)
+INLINE_ADDR = 0x4CFF9D9
+INLINE_CALLER_ADDR = 0x4D54029
+
+
+def inlined_witness() -> gate.Witness:
+    return gate.Witness(
+        DIGEST, "rsa", INLINE_MARKER, gate.AUTHORISED_BOUNDARY,
+        "public-signature export: fixed-width result encoding",
+        INLINE_ADDR, INLINE_ADDR,
+        ((r"padded_bytes\ \(bignum\.rs:1888\)", INLINE_ADDR, INLINE_ADDR),
+         (r"BN_bn2binpad\ \(bignum\.rs:1910\)", INLINE_ADDR, INLINE_ADDR),
+         (r"openssl_rs::rsa::ossl::rsa_ossl_private_encrypt\ \(ossl\.rs:1149\)",
+          INLINE_CALLER_ADDR, INLINE_CALLER_ADDR)),
+        inline_top=True,
+    )
+
+
+def inlined_frames(addr=INLINE_ADDR, caller_addr=INLINE_CALLER_ADDR):
+    return [
+        gate.Frame(addr, "UnknownInlinedFun "
+                        "(library/core/src/slice/iter/macros.rs:407)"),
+        gate.Frame(addr, "padded_bytes (bignum.rs:1888)"),
+        gate.Frame(addr, "BN_bn2binpad (bignum.rs:1910)"),
+        gate.Frame(caller_addr,
+                  "openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (ossl.rs:1149)"),
+    ]
 
 
 class WitnessAcceptanceTest(unittest.TestCase):
@@ -72,6 +105,48 @@ class WitnessAcceptanceTest(unittest.TestCase):
             (symmetric_witness(),))
         self.assertIsNone(w)
         self.assertEqual(reason, "caller-frames-do-not-match-witness")
+
+    def test_inlined_marker_witness_accepts(self):
+        # The top frame is an inlined marker with no symbol of its own; the
+        # attributed symbol is in the same-address inline prefix and the whole
+        # caller chain is recorded.
+        w, reason = gate.witness_for("rsa", inlined_frames(), DIGEST,
+                                     (inlined_witness(),))
+        self.assertIsNotNone(w)
+        self.assertIsNone(reason)
+        self.assertTrue(w.inline_top)
+        self.assertEqual(w.category, gate.AUTHORISED_BOUNDARY)
+
+    def test_new_branch_inside_inlined_region_is_unclassified(self):
+        # A secret-bearing branch added to the same inlined region is a new
+        # instruction: the recorded extent is one instruction, so it cannot
+        # inherit the accepted witness.
+        w, reason = gate.witness_for(
+            "rsa", inlined_frames(addr=INLINE_ADDR + 1), DIGEST,
+            (inlined_witness(),))
+        self.assertIsNone(w)
+        self.assertIn("outside-witness", reason)
+
+    def test_moved_inlined_context_is_unclassified(self):
+        # Same marker and symbol, but the instruction moved within the region.
+        w, reason = gate.witness_for(
+            "rsa", inlined_frames(addr=INLINE_ADDR + 7), DIGEST,
+            (inlined_witness(),))
+        self.assertIsNone(w)
+        self.assertIn("outside-witness", reason)
+
+    def test_inlined_marker_caller_change_is_unclassified(self):
+        w, reason = gate.witness_for(
+            "rsa", inlined_frames(caller_addr=INLINE_CALLER_ADDR + 1), DIGEST,
+            (inlined_witness(),))
+        self.assertIsNone(w)
+        self.assertEqual(reason, "caller-frames-do-not-match-witness")
+
+    def test_inlined_marker_requires_same_digest(self):
+        w, reason = gate.witness_for("rsa", inlined_frames(), OTHER,
+                                     (inlined_witness(),))
+        self.assertIsNone(w)
+        self.assertIn("unwitnessed-dso", reason)
 
     def test_unrelated_symbol_is_unclassified(self):
         w, reason = gate.witness_for(
@@ -163,12 +238,17 @@ class WitnessTableTest(unittest.TestCase):
         # Removing either digest from the table must be a deliberate act that
         # also fails the retained current-candidate / canary controls.
         digests = {w.dso_sha256 for w in gate.WITNESSES}
-        self.assertIn(
-            "a64e009ecfd47eca7754ab60a3e4f210ac5c0d54567775dedd3b1a1ce0863c26",
-            digests)
-        self.assertIn(
-            "9905dc99f9bb77720a09440463474fa2367ba98e46b94024f292451b202e8b86",
-            digests)
+        self.assertIn(CURRENT, digests)
+        self.assertIn(CANARY, digests)
+
+    def test_inlined_marker_entries_record_their_caller_chain(self):
+        # An inlined-marker witness is only meaningful with the same-address
+        # inline prefix and the outer caller chain recorded.
+        inline = [w for w in gate.WITNESSES if w.inline_top]
+        self.assertTrue(inline)
+        for w in inline:
+            self.assertTrue(w.callers)
+            self.assertLessEqual(w.lo, w.hi)
 
 
 class MatrixTest(unittest.TestCase):
