@@ -59,13 +59,18 @@
 //! equation are fixed-width Montgomery multiplications in a domain prepared once per signing
 //! operation (`bn::mont::to_montgomery_fixed_width`/`mod_mul_montgomery_fixed_width`), which is
 //! the same division-free route ECDSA's signing equation takes. The conversion reduces an
-//! operand that may exceed `q` (the digest `m`, an unvalidated private key) inside `R^2 mod q`,
-//! so `BN_nnmod` -> `limbs::rem_fallible` is no longer on those products' path. What remains of
-//! the T28 class here is `dsa_sign_setup`'s `BN_div` that reduces `r = g^k mod p` modulo `q`;
-//! `div_rem_ct_fallible` was measured at a 2.7x signing cost and is still deliberately not wired
-//! into `BN_nnmod`. The domain preparation reads only the public order `q`, and any order that
-//! cannot carry a Montgomery domain (even/zero — not a DSA group) or a negative private key keeps
-//! the authority's `BN_mod_mul` sequence, so compatibility is preserved for every accepted input.
+//! the operand that may exceed `q` (the digest `m`, an unvalidated private key) inside `R^2 mod q`,
+//! so `BN_nnmod` -> `limbs::rem_fallible` is no longer on those products' path. The remaining
+//! `dsa_sign_setup` reduction `r = (g^k mod p) mod q` is now division-free too: the public order
+//! `q` prepares a fixed-width Barrett domain (`bn::barrett`) once per setup and `reduce_wide`
+//! walks the `p`-width residue in `q`-sized windows, using only multiplication, shifts and a
+//! fixed number of masked conditional subtractions. `div_rem_ct_fallible` was measured at a 2.7x
+//! signing cost and remains deliberately unwired from `BN_nnmod`; Barrett is the cheaper route.
+//! A refused Barrett allocation falls back to the authority's `BN_div` (an allocation failure is
+//! not a value-dependent decision). The domain preparation reads only the public order `q`, and
+//! any order that cannot carry a Montgomery domain (even/zero — not a DSA group) or a negative
+//! private key keeps the authority's `BN_mod_mul` sequence, so compatibility is preserved for
+//! every accepted input.
 //!
 //! ## The blinding, and why its observables are properties rather than values
 //!
@@ -84,16 +89,18 @@ use core::sync::atomic::{AtomicPtr, Ordering};
 use crate::bn::arith::{
     mod_add_reduced_ct_fixed, BN_add, BN_div, BN_mod_inverse, BN_mod_mul, BN_sub,
 };
+use crate::bn::barrett::BarrettCtx;
 use crate::bn::bignum::{
-    as_mut, as_ref, bn_get_top, bn_wexpand, magnitude, ossl_bn_is_word_fixed_top, store_consttime,
-    store_consttime_fixed, BN_bin2bn, BN_clear_free, BN_consttime_swap, BN_free, BN_is_bit_set,
-    BN_is_negative, BN_is_odd, BN_is_zero, BN_new, BN_num_bits, BN_set_flags, BN_set_word, BigNum,
-    BN_FLG_CONSTTIME,
+    as_mut, as_ref, bn_get_top, bn_wexpand, copy_magnitude_fixed_width, magnitude,
+    ossl_bn_is_word_fixed_top, store_consttime, store_consttime_fixed, zero_extend_storage,
+    BN_bin2bn, BN_clear_free, BN_consttime_swap, BN_free, BN_is_bit_set, BN_is_negative, BN_is_odd,
+    BN_is_zero, BN_new, BN_num_bits, BN_set_flags, BN_set_word, BigNum, BN_FLG_CONSTTIME,
 };
 use crate::bn::ctx::{BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new_ex, BN_CTX_start, BnCtx};
 use crate::bn::mont::{
-    mod_mul_montgomery_fixed_width, to_montgomery_fixed_width, BN_MONT_CTX_free, BN_MONT_CTX_new,
-    BN_MONT_CTX_set, BN_MONT_CTX_set_locked, BN_mod_exp2_mont, BN_mod_exp_mont, MontCtx,
+    bn_mod_exp_mont_public_exponent, mod_mul_montgomery_fixed_width, to_montgomery_fixed_width,
+    BN_MONT_CTX_free, BN_MONT_CTX_new, BN_MONT_CTX_set, BN_MONT_CTX_set_locked, BN_mod_exp2_mont,
+    BN_mod_exp_mont, MontCtx,
 };
 use crate::bn::rand::{
     ossl_bn_gen_dsa_nonce_fixed_top, ossl_bn_priv_rand_range_fixed_top, BN_priv_rand_ex,
@@ -273,6 +280,40 @@ impl Drop for OrderMont {
             unsafe { BN_MONT_CTX_free(self.0) };
         }
     }
+}
+
+/// Stage a private magnitude into a **public-width** buffer through the masked
+/// fixed-width copy.
+///
+/// The value's own trimmed limb count is secret-derived after a normalising
+/// store, so a later `pad_to` would use it as a copy count (the T8 class). The
+/// staging keeps the same value but gives the magnitude exactly `width` limbs,
+/// every one initialised; the masked copy's write count is the public width and
+/// the stored length is only a constant-time mask input.
+///
+/// # Safety
+///
+/// `v` is null or a live, uniquely-owned `BIGNUM`.
+unsafe fn stage_fixed_width(v: *mut BigNum, width: usize) -> bool {
+    let fixed = {
+        // SAFETY: `v` is null-or-live and uniquely owned per this function's contract;
+        // the extension may reallocate its storage and keeps its value and normalised
+        // length.
+        let Some(view) = (unsafe { zero_extend_storage(as_mut(v), width) }) else {
+            return false;
+        };
+        let Some(mut fixed) = crate::bn::alloc::try_zeroed(width, 0u64) else {
+            return false;
+        };
+        if !copy_magnitude_fixed_width(&mut fixed, &view) {
+            return false;
+        }
+        fixed
+    };
+    // SAFETY: the view's shared borrow ended when `fixed` was produced, and `v` is a
+    // live, uniquely-owned object per this function's contract.
+    unsafe { (*v).d = fixed };
+    true
 }
 
 /// `dst := (convert * ordinary) mod q` through the prepared order domain.
@@ -505,6 +546,14 @@ pub(crate) unsafe fn ossl_dsa_do_sign_int(
                 break;
             }
         }
+        // The blinding factor is private scratch. Stage it into a fixed-width buffer
+        // through the masked copy, so the three products that read it take their copy
+        // count from the order's public limb width rather than the value's trimmed
+        // length (T8). The value is unchanged; only trailing zero limbs differ.
+        // SAFETY: `blind` is a live, uniquely-owned slot.
+        if !unsafe { stage_fixed_width(blind, order_words) } {
+            break 'redo;
+        }
         // SAFETY: `blind`, `blindm` and `tmp` are live slots.
         unsafe {
             BN_set_flags(blind, BN_FLG_CONSTTIME);
@@ -576,6 +625,14 @@ pub(crate) unsafe fn ossl_dsa_do_sign_int(
 
             /* s:= s * blind^-1 mod q */
             if BN_mod_inverse(blind, blind, (*dsa).params.q, ctx).is_null() {
+                break 'redo;
+            }
+            // `BN_mod_inverse` overwrites `blind` in place with a normalising store, so
+            // its recorded length is secret-derived again. Re-stage it at the order's
+            // public width before the final product reads it (T8).
+            // SAFETY: `blind` is a live, uniquely-owned slot; this body already runs
+            // inside the `unsafe` block that holds the signing operands.
+            if !stage_fixed_width(blind, order_words) {
                 break 'redo;
             }
             /* The one normalising store on the chain: `s` becomes the published value. */
@@ -922,8 +979,39 @@ unsafe fn dsa_sign_setup(
             return ret;
         }
 
-        /* `BN_mod(r, r, q, ctx)` is the header's macro over `BN_div(NULL, r, r, q, ctx)`. */
-        if BN_div(ptr::null_mut(), r, r, (*dsa).params.q, ctx) == 0 {
+        /*
+         * `r = (g^k mod p) mod q`.
+         *
+         * The authority reduces with `BN_div(NULL, r, r, q, ctx)`. The dividend
+         * is the whole `p`-width residue, so the crate's constant-pattern
+         * division (2.7x signing cost) is not a usable replacement. Instead the
+         * public order `q` prepares a fixed-width Barrett domain once for this
+         * setup, and `reduce_wide` walks the residue in `q`-sized windows over
+         * the *public* `p` limb width. Both the window count and the
+         * precomputed `mu` are functions of public parameters only. The residue
+         * is identical to `BN_div`'s, so the signature is byte-identical.
+         *
+         * A refused Barrett allocation falls back to the authority's `BN_div`
+         * (an allocation failure is not a value-dependent decision), preserving
+         * the authority's answer on that path.
+         */
+        let p_words = core::cmp::max(
+            1,
+            crate::bn::limbs::significant_len(magnitude(as_ref((*dsa).params.p))),
+        );
+        let q_words = crate::bn::limbs::significant_len(magnitude(as_ref((*dsa).params.q)));
+        let reduced = match BarrettCtx::new(magnitude(as_ref((*dsa).params.q))) {
+            Some(domain) => domain.reduce_wide_fixed(magnitude(as_ref(r)), p_words),
+            None => None,
+        };
+        let reduced_ok = match reduced {
+            // `r` is read again at the order's public width by the signing equation's
+            // Montgomery product, so it is stored fixed-width: the trim would make its
+            // recorded length a value property (the T8 class).
+            Some(value) => store_consttime_fixed(as_mut(r), value, false, q_words),
+            None => BN_div(ptr::null_mut(), r, r, (*dsa).params.q, ctx) != 0,
+        };
+        if !reduced_ok {
             sign_setup_err(0, ctx, ctx_in, k, l, kinv);
             return ret;
         }
@@ -1237,12 +1325,9 @@ unsafe extern "C" fn dsa_finish(dsa: *mut Dsa) -> c_int {
 ///
 /// # Safety
 ///
-/// `k` and `q` are live; `ctx` is live.
-unsafe fn dsa_mod_inverse_fermat(
-    k: *const BigNum,
-    q: *const BigNum,
-    ctx: *mut BnCtx,
-) -> *mut BigNum {
+/// `k` is live and unaliased for the duration of the call (the base staging may
+/// reallocate its storage); `q` is live; `ctx` is live.
+unsafe fn dsa_mod_inverse_fermat(k: *mut BigNum, q: *const BigNum, ctx: *mut BnCtx) -> *mut BigNum {
     // SAFETY: `BN_new` allocates without touching a caller pointer.
     let r = unsafe { BN_new() };
     if r.is_null() {
@@ -1256,7 +1341,12 @@ unsafe fn dsa_mod_inverse_fermat(
         if !e.is_null()
             && BN_set_word(r, 2) != 0
             && BN_sub(e, q, r) != 0
-            && BN_mod_exp_mont(r, k, e, q, ctx, ptr::null_mut()) != 0
+            // The exponent `q - 2` is public, so the fixed-schedule entry point may
+            // size its ladder from the exponent's length; its result is stored at the
+            // modulus' public limb count. `k⁻¹` is then read again at that width by
+            // the signing products, so a trimmed length would be their `pad_to` copy
+            // count — a value property (T8). The value is the authority's `k^(q-2)`.
+            && bn_mod_exp_mont_public_exponent(r, k, e, q, ptr::null_mut()) != 0
         {
             BN_CTX_end(ctx);
             return r;

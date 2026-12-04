@@ -15,7 +15,7 @@
 //! `src/ec/lib.rs`, the `EC_GROUP`/`EC_POINT`/`ECDSA_SIG` accessors are in `src/ec/`), so this
 //! unit is the two equations and the digest.
 //!
-//! ## The signing adds and the `dA·r` product are a constant pattern; one reduction remains
+//! ## The signing adds and both products are a constant pattern
 //!
 //! `r = (e + x1) mod n` reduces the public digest `e` through the public-data path and the
 //! nonce-derived `x1` through `bn::arith::mod_add_reduced_ct`'s masked conditional subtraction
@@ -29,15 +29,15 @@
 //! private key inside `R² mod n`, so `BN_nnmod → limbs::rem_fallible` is no longer on that
 //! product's path.
 //!
-//! The second product, `(1+dA)⁻¹·(k − r·dA)`, keeps the authority's `BN_mod_mul`: its
-//! multiplicand after `BN_sub(tmp, k, tmp)` is the **signed** difference `k − (dA·r mod n)`,
-//! which lies in `(−n, n)` and is frequently negative. A Montgomery product here takes an
-//! ordinary residue in `[0, n)`; forcing a negative value through the magnitude-only helper
-//! would compute `|tmp|` rather than `tmp mod n` and change the signature. `BN_mod_mul`
-//! (`BN_nnmod`) reduces the signed value correctly, so that one reduction — and its
-//! `limbs::rem_fallible` — is retained, not forced. Wiring the bit-at-a-time
-//! `div_rem_ct_fallible` into `BN_nnmod` was measured at 2.7× signing cost, so the residual is
-//! recorded as `CT-SM2-REDUCTION` rather than closed.
+//! The second product, `(1+dA)⁻¹·(k − r·dA)`, is reduced by the public order's fixed-width
+//! Barrett domain (`bn::barrett`). Its multiplicand after `BN_sub(tmp, k, tmp)` is the **signed**
+//! difference `k − (dA·r mod n)`, which lies in `(−n, n)`. The magnitude is multiplied and
+//! reduced with multiplications, shifts and a fixed number of masked conditional subtractions,
+//! and the sign is applied as a masked `n − u` (mapped back to zero when `u == 0`), which
+//! reproduces `BN_nnmod`'s signed reduction exactly, so `s` is unchanged and the sign never
+//! selects a branch. `mu` is prepared once per signing operation from the public order; a
+//! refused preparation falls back to `BN_mod_mul`, preserving the authority's answer on that
+//! allocation-failure path. Both products are now division-free.
 //!
 //! ## The evidence is the authority's own published vectors
 //!
@@ -54,6 +54,7 @@ use core::ffi::{c_int, c_uint, c_void};
 use core::ptr;
 
 use crate::bn::arith::{BN_add, BN_cmp, BN_mod_add, BN_mod_mul, BN_sub};
+use crate::bn::barrett::BarrettCtx;
 use crate::bn::bignum::{
     as_mut, as_ref, magnitude, store_consttime, store_consttime_fixed, BN_bin2bn, BN_bn2binpad,
     BN_free, BN_is_negative, BN_is_odd, BN_is_zero, BN_new, BN_num_bits, BN_value_one, BigNum,
@@ -439,6 +440,43 @@ unsafe fn mont_scale_order(
     }
 }
 
+/// `dst := dst * factor mod n`, allowing a negative `factor`, through the
+/// public order's Barrett domain.
+///
+/// `BN_mod_mul`/`BN_nnmod` reduces a negative product to `n - (|prod| mod n)`
+/// (zero when the magnitude is divisible). The magnitude is reduced by the
+/// division-free Barrett core and the sign is applied as a masked select of
+/// `n - u`, so `s` is preserved exactly and the sign never selects a branch.
+///
+/// # Safety
+///
+/// `dst`, `factor` and `m` are null or live `BIGNUM`s; `dst` and `factor` are
+/// non-negative magnitudes below `m`'s value, and `dst` is distinct from
+/// `factor`. `domain` is the Barrett domain prepared for `m`.
+unsafe fn barrett_mul_signed(
+    dst: *mut BigNum,
+    factor: *const BigNum,
+    _m: *const BigNum,
+    domain: &BarrettCtx,
+    width: usize,
+) -> bool {
+    // SAFETY: null-or-live per this function's contract.
+    let negative = unsafe { BN_is_negative(factor) } != 0;
+    let product = {
+        // SAFETY: null-or-live per this function's contract.
+        let a = magnitude(unsafe { as_ref(dst) });
+        // SAFETY: as above.
+        let b = magnitude(unsafe { as_ref(factor) });
+        domain.mul_mod_signed(a, b, negative)
+    };
+    let Some(value) = product else {
+        return false;
+    };
+    // SAFETY: `dst` is null-or-live per this function's contract, and every
+    // shared borrow of it has ended.
+    store_consttime(unsafe { as_mut(dst) }, value, false, width)
+}
+
 /// `static ECDSA_SIG *sm2_sig_gen(const EC_KEY *key, const BIGNUM *e)` —
 /// `crypto/sm2/sm2_sign.c:209-331`. The SM2 signature equation.
 ///
@@ -520,6 +558,11 @@ unsafe fn sm2_sig_gen(key: *const EcKey, e: *const BigNum) -> *mut EcdsaSig {
                 OrderMont::prepare(order)
             };
             let order_words = (BN_num_bits(order) as usize).div_ceil(64);
+            // The order's Barrett domain for the one signed product that does
+            // not fit the Montgomery path. Prepared once per signing operation
+            // from the public order; a refused allocation falls back to
+            // `BN_mod_mul` below.
+            let order_barrett = BarrettCtx::new(magnitude(as_ref(order)));
 
             loop {
                 if BN_priv_rand_range_ex(k, order, 0, ctx) == 0 {
@@ -545,8 +588,8 @@ unsafe fn sm2_sig_gen(key: *const EcKey, e: *const BigNum) -> *mut EcdsaSig {
                  * sum with `limbs::rem_fallible`.
                  */
                 if crate::bn::arith::BN_nnmod(tmp, e, order, ctx) == 0
-                    || !crate::bn::arith::mod_add_reduced_ct(x1, x1, zero, order)
-                    || !crate::bn::arith::mod_add_reduced_ct(r, tmp, x1, order)
+                    || !crate::bn::arith::mod_add_reduced_ct_fixed(x1, x1, zero, order)
+                    || !crate::bn::arith::mod_add_reduced_ct_fixed(r, tmp, x1, order)
                 {
                     raise_site(&err_sites::SM2_SIGN_281);
                     break 'done;
@@ -599,8 +642,22 @@ unsafe fn sm2_sig_gen(key: *const EcKey, e: *const BigNum) -> *mut EcdsaSig {
                     || ossl_ec_group_do_inverse_ord(group, s, s, ctx) == 0
                     || (!product_through_mont && BN_mod_mul(tmp, d_a, r, order, ctx) == 0)
                     || BN_sub(tmp, k, tmp) == 0
-                    || BN_mod_mul(s, s, tmp, order, ctx) == 0
                 {
+                    raise_site(&err_sites::SM2_SIGN_302);
+                    break 'done;
+                }
+
+                /*
+                 * s := s · (k − r·dA) mod n. The factor is signed, so the
+                 * magnitude is reduced and the sign applied as a masked
+                 * `n − u`; `BN_mod_mul` remains the fallback when the public
+                 * order's Barrett domain could not be prepared.
+                 */
+                let s_ok = match order_barrett.as_ref() {
+                    Some(domain) => barrett_mul_signed(s, tmp, order, domain, order_words),
+                    None => BN_mod_mul(s, s, tmp, order, ctx) != 0,
+                };
+                if !s_ok {
                     raise_site(&err_sites::SM2_SIGN_302);
                     break 'done;
                 }

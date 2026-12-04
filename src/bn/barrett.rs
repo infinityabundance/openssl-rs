@@ -147,12 +147,31 @@ impl BarrettCtx {
         Some(r)
     }
 
-    /// `x mod m` for an `x` occupying at most `width` limbs.
+    /// [`Self::reduce_wide`], leaving the final residue at exactly `k` limbs.
+    ///
+    /// `r` is a signature component that is stored and read again at the order's
+    /// public width (DSA's `r` feeds a fixed-width Montgomery product), so the
+    /// normalising trim would make its recorded length a value property. The
+    /// final window therefore returns [`Self::reduce_fixed`]'s fixed-width
+    /// residue; the value is unchanged, and only leading zero limbs differ.
+    pub(crate) fn reduce_wide_fixed(&self, x: &[Limb], width: usize) -> Option<Vec<Limb>> {
+        self.reduce_wide_impl(x, width, true)
+    }
+
+    /// `x mod m` for an `x` occupying at most `width` limbs, normalised.
+    ///
+    /// Kept as the differential oracle for [`Self::reduce_wide_fixed`]; production
+    /// callers that read the residue again at the public width use the fixed form.
     ///
     /// `width` must be public geometry (the caller's storage width). The walk
     /// consumes `k` limbs per pass, so a pass feeds `r*B^k + window < B^(2k)`
     /// to [`Self::reduce`]; `r` is always `m`'s reduced residue.
+    #[cfg(test)]
     pub(crate) fn reduce_wide(&self, x: &[Limb], width: usize) -> Option<Vec<Limb>> {
+        self.reduce_wide_impl(x, width, false)
+    }
+
+    fn reduce_wide_impl(&self, x: &[Limb], width: usize, fixed: bool) -> Option<Vec<Limb>> {
         let k = self.k;
         if k == 0 {
             return None;
@@ -175,8 +194,12 @@ impl BarrettCtx {
             t[chunk..].copy_from_slice(&r);
             if pass == 0 {
                 // The final window's result is returned to the caller, so the
-                // trimming store happens here rather than after the walk.
-                return self.reduce(&t);
+                // trimming (or fixed-width) store happens here.
+                return if fixed {
+                    self.reduce_fixed(&t)
+                } else {
+                    self.reduce(&t)
+                };
             }
             r = self.reduce_fixed(&t)?;
         }
