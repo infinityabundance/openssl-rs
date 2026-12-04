@@ -1,0 +1,41 @@
+CT-DSA-NONCE-FIXEDSTORE identity
+================================
+
+source commit (recorded)          3b75680bb751d6bee038958100b24a632233c046
+                                  "dsa: store the nonce dividend fixed, closing the last
+                                  T8 window read on that path"
+measured candidate                pre-commit working tree at db8d90356 whose src diff
+                                  sha256 equals the commit's src diff (below), so the
+                                  measured tree is exactly 3b75680bb
+measured src diff sha256          cd85ad764d204ef1313ef5f127da5684b4d82b6c2464387f700b81238e795ada
+src fingerprint                   7994bad9fc4278c096028c178f844cbf8f1cf2cf6d495ae69e7592c1312527ef
+src/bn/mont.rs                    f5d5f370a4ba4e1ec0ff38ee90a629653b5b554a616c56ca06d342089247df94
+src/dsa/ossl.rs                   ee6df1a7cbc27c39caf8c103cd41ff02e71488b487a5d87ab9fe665ee9a6a190
+libcrypto.so.3 (after)            d7ee046885c5e5cd0bb1beb2c9f917c63172f42e9645f4af79e09da9b0e59f8e
+libssl.so.3 (after)               31f2c60c6ceeca160d306f85325724a37fb7a3a23b2da133227f02797279b221
+canary libcrypto.so.3             1d919706cc42cddd2dcd8688271caaf57bc78607d594f3435f06fc29f8a63e86
+                                  (pqmlkem/canary-b, memory-borne mode)
+before-side libcrypto.so.3        7563c2b0664f6a9de98f82679575ad60deeb0be6e86eb462ec841852c083b679
+                                  (HEAD^ build; reproduces the recorded digest)
+before test binary                3c1669b66286ce24fcecdafcd979854a54eba055cad9f04bd914d158a76ce243
+after test binary                 c55529644a4437b8ba523205e718707276218e27eb5dcb1b51f5a74db9102b52
+gate identity                     fafb7789fc4343fd
+fixture                           courts/phase17/fixtures/dsa-key.pem
+                                  933dcf406eba7bf911b8eada5021c9b63e41b7072bb1c016597dbf53b022b085
+rustc                             1.98.1 (48a229cea)
+valgrind                          3.19.0
+court                             openssl-rs-court (tools image), 4 GiB cap
+test build profile                test, debug, CARGO_PROFILE_TEST_DEBUG=0, CARGO_INCREMENTAL=0
+
+Layout
+------
+raw/before/   HEAD (db8d90356, pre-change) DSA ctgrind: sign.log sign.classes sign.stdout
+              control.log control.classes control.stdout identity.txt fixeddraw.*
+raw/after/    working-tree (== 3b75680bb) DSA ctgrind, same files minus fixeddraw.*
+raw/working.diff   the measured source diff (sha256 cd85ad76...)
+rt-dsa/       authority/before/after transcripts and diffs (342 observations)
+timing/       paired release-DSO DSA_do_sign timings (auth/before/after, 5 reps)
+gate/         ct_release_gate.py report.json and retained raw output (fafb7789)
+
+The before/after ctgrind runs used the same test binary profile and the same
+fixture. The binary digests above bind the logs to the measured builds.

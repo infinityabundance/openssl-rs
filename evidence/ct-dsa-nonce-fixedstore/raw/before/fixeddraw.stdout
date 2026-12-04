@@ -1,0 +1,7 @@
+
+running 1 test
+test dsa::ossl::tests::dsa_sign_fixed_draw_matches_the_recorded_reduction ... fixed-draw r=d75432715ae9e0f15f9dfb2c00ecc498bdade11de0cc544a6edfab49 s=8d4bfd9c6c70796bcef82afbfa8c4ed0dc40aeeab4ff150d0e932a1f
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2831 filtered out; finished in 0.02s
+
