@@ -1791,6 +1791,8 @@ mod tests {
     #[cfg(target_arch = "x86_64")]
     unsafe fn untaint_magnitude(b: *const BigNum) {
         unsafe {
+            // SAFETY: `b` is live, and these are exactly the two ranges
+            // `taint_magnitude` marked, so both are valid to redefine.
             // The length word first, so the `d.len()` used for the limb range below is
             // a defined read.
             valgrind_make_mem_defined(component_len_word(b), core::mem::size_of::<usize>());
