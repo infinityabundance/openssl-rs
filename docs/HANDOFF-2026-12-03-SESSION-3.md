@@ -7,7 +7,7 @@ Resume from this file. Do not re-derive what is recorded here.
 - `staging` HEAD at the end of this session: see the commit that adds this
   file. Working tree clean apart from untracked derived outputs
   (`artifacts/install-*`, `evidence/build-window-2026-12-02/gate-out/`).
-- Library test floor: **2746 passed / 0 failed / 56 ignored**.
+- Library test floor: **2750 passed / 0 failed / 56 ignored**.
 - `main` is unchanged at `843c91c09` and **cannot be advanced** — see below.
 - `release/0.0.55` (tag `v0.0.55`) is published to crates.io. No verified-release
   claim is made.
@@ -159,11 +159,29 @@ python3 forensics/tools/phase24_courts.py
    unnormalised, zero-padded `r0`, exposing more of the same Algorithm-D
    sites.
 
-   Still open: 43 contexts (3 staging length reads plus public-boundary
-   conversion), and `crt_dec` reclassifies `mod_exp_core` and
-   `BN_bn2binpad` as SECRET_DEPENDENT, because in decryption the result is
-   secret plaintext rather than a public signature. That information-flow
-   boundary is the next obligation, not a residue note.
+   Step 3 (safe fixed-width view, DSO `d6e78597`): the constructor no
+   longer grows/trims, so `zero_extend_storage` 6 to 0 and
+   `normalise_consttime` 6 to 0, totals 52/29 to **34/11**. This also
+   corrected a regression I introduced in step 2b, where the safe
+   constructor had raised 43/20 to 52/29; that was recorded as a
+   regression, not absorbed.
+
+   Step 4 (fixed-width plaintext export, DSO `7812faaa`): `BN_bn2binpad`
+   3 to 0 in `crt_dec`, totals 34 to **31**, with byte-identical
+   compatibility across valid PKCS#1, synthetic bad padding and the two
+   length refusals.
+
+   Net from the original finding: **crt 241 to 34, crt_exp 220 to 11,
+   crt_dec 241 to 31, carrier 0 throughout.**
+
+   Still OPEN: 31 contexts remain, recorded by class rather than
+   summarised: trim on secret residues (`BN_sub`, `BN_to_montgomery`,
+   `BN_from_montgomery`), the T6 modulus-content admission checks on p and
+   q, CRT path selection on key values (`rsa_ossl_mod_exp` 3), and the
+   ladder geometry. Non-CRT and tail-fallback results still take
+   `BN_bn2binpad`. `derive_crt_kdk` still sizes by prime byte length;
+   padding it would change the implicit-rejection plaintext, so it is
+   recorded rather than changed.
 
    `crt_dec` (driving `RSA_private_decrypt`) is now measured: its class
    table matches `crt`, but `mod_exp_core` and `BN_bn2binpad` move from
