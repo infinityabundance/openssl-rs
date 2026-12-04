@@ -1,0 +1,3 @@
+LIB /work/court/tmp/pfp11/distribution/libcrypto.so.3
+CHECK ecdh shared= 0124dd9a4d0e9236676ae18750b908be7bf7300dd0db657554f4ff56f6468aeb17a5ac3d7a30a0f82cc8194df2662c19bd5739c356de08019d1c03920e23eb17dde7
+RESULT ecdh curve=p521 median_us=1685.928 min_us=1645.550 max_us=1969.452 spread=0.1921 iters=10 runs=5

@@ -36,9 +36,9 @@ use crate::bn::arith::{
     BN_mod_sub_quick, BN_mul_word, BN_nnmod, BN_rshift1, BN_ucmp, BN_usub,
 };
 use crate::bn::bignum::{
-    as_mut, as_ref, magnitude, store, store_consttime_fixed, BN_clear_free, BN_copy, BN_free,
-    BN_is_odd, BN_is_one, BN_is_zero, BN_new, BN_num_bits, BN_set_negative, BN_set_word,
-    BN_value_one, BN_zero_ex, BigNum,
+    as_mut, as_ref, magnitude, store_consttime_fixed, BN_clear_free, BN_copy, BN_free, BN_is_odd,
+    BN_is_one, BN_is_zero, BN_new, BN_num_bits, BN_set_negative, BN_set_word, BN_value_one,
+    BN_zero_ex, BigNum,
 };
 use crate::bn::ctx::{
     BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new_ex, BN_CTX_secure_new_ex, BN_CTX_start, BnCtx,
@@ -913,20 +913,10 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_point_get_affine_coordinates(
 
             if BN_is_one(z_) != 0 {
                 if (*meth).field_decode.is_some() {
-                    if !x.is_null()
-                        && (*meth)
-                            .field_decode
-                            .map_or(1, |f| f(group, x, (*point).x, ctx))
-                            == 0
-                    {
+                    if !x.is_null() && !decode_affine_coordinate(group, x, (*point).x, ctx) {
                         break 'err;
                     }
-                    if !y.is_null()
-                        && (*meth)
-                            .field_decode
-                            .map_or(1, |f| f(group, y, (*point).y, ctx))
-                            == 0
-                    {
+                    if !y.is_null() && !decode_affine_coordinate(group, y, (*point).y, ctx) {
                         break 'err;
                     }
                 } else {
@@ -2705,6 +2695,29 @@ pub(crate) fn ec_method_field_is_plain(meth: &EcMethod) -> bool {
         && meth.field_set_to_one.is_none()
 }
 
+/// Whether `group` is one of the admitted P-384/P-521 Montgomery groups whose
+/// coordinates the fixed-width ladder keeps at the field's public limb count.
+///
+/// This is the single predicate shared by the fixed-width `ladder_post`, its
+/// affine export and the ECDH staging path; keying on the method's `field_mul`
+/// function address plus the curve admission prevents a foreign method or a
+/// modified generator from selecting the fixed-width dataflow.
+pub(crate) fn group_is_admitted_mont(group: &EcGroup) -> bool {
+    if group.meth.is_null() {
+        return false;
+    }
+    // SAFETY: `group.meth` is the live method table the group borrows.
+    let mont_mul = unsafe {
+        (*group.meth).field_mul.is_some_and(|f| {
+            core::ptr::fn_addr_eq(
+                f,
+                crate::ec::mont::ossl_ec_GFp_mont_field_mul as EcFieldMulFn,
+            )
+        })
+    };
+    mont_mul && (crate::ec::p384::admits(group) || crate::ec::p521::admits(group))
+}
+
 /// The same ladder step as [`ossl_ec_GFp_simple_ladder_step`], with every field
 /// operation served from one fixed-width workspace instead of allocating a
 /// `BIGNUM` magnitude per call (T29).
@@ -2985,6 +2998,46 @@ unsafe fn mont_decode_fixed_store(
     store_consttime_fixed(unsafe { as_mut(out) }, plain, false, width)
 }
 
+/// Decode an affine coordinate into the caller's `BIGNUM`, keeping the field's
+/// public limb width for an admitted fixed-width group.
+///
+/// The authority's `field_decode` normalises its output, encoding the position
+/// of the value's highest non-zero limb in `d.len()`. For the ECDH shared `x`
+/// that length is secret, so an admitted group keeps the value at the public
+/// width until the fixed-width export consumes it; the ECDSA component `r` is
+/// canonicalised at `BN_nnmod` instead. Every other group keeps the authority's
+/// normalising decode. The decoded value is identical either way.
+///
+/// # Safety
+///
+/// `group` is live with a live `field`; `dst` and `src` are live `BIGNUM`s; `src`
+/// holds a residue in `[0, group->field)`; `ctx` is null or live.
+unsafe fn decode_affine_coordinate(
+    group: *const EcGroup,
+    dst: *mut BigNum,
+    src: *const BigNum,
+    ctx: *mut BnCtx,
+) -> bool {
+    // SAFETY: the caller's contract makes `group` live.
+    if group_is_admitted_mont(unsafe { &*group }) {
+        // SAFETY: as above, plus the group's live `field`.
+        let width = unsafe { (*(*group).field).d.len() };
+        if width == 0 {
+            return false;
+        }
+        // SAFETY: as above.
+        let Some(mont) = crate::ec::mont::mont_field_data(unsafe { &*group }) else {
+            return false;
+        };
+        // SAFETY: the caller's contract makes `mont`, `dst` and `src` live.
+        return unsafe { mont_decode_fixed_store(mont.cast_const(), dst, src, width) };
+    }
+    // SAFETY: the caller's contract makes every pointer live.
+    let meth = unsafe { (*group).meth };
+    // SAFETY: as above; `field_decode` is the live method column.
+    unsafe { (*meth).field_decode }.is_some_and(|f| unsafe { f(group, dst, src, ctx) } != 0)
+}
+
 /// Encode a fixed-width plain coordinate into the Montgomery domain, keeping the
 /// modulus' public limb count.
 ///
@@ -3014,12 +3067,18 @@ unsafe fn mont_encode_fixed_store(
     store_consttime_fixed(unsafe { as_mut(out) }, encoded, false, width)
 }
 
-/// The final affine-coordinate multiply, published in the normalised form
-/// `EC_POINT`'s public representation requires.
+/// The final affine-coordinate multiply, published at the modulus' public limb
+/// width rather than in the normalised form.
 ///
 /// Every operand is at the modulus' public width, so no copy length is
-/// secret-derived; only the single boundary trim in [`store`] looks at the
-/// value, exactly where `ladder_post` hands the result back.
+/// secret-derived, and [`store_consttime_fixed`] installs all `width` limbs
+/// without inspecting the value. The published `EC_POINT` coordinate is the same
+/// magnitude as the authority's normalised form; only the padding differs, and
+/// the public encoders and the affine export read the value, not the padding.
+/// Canonicalising the public ECDSA component `r = x mod n` happens at `BN_nnmod`
+/// in the signing path; the ECDH shared `x` stays at field width until the
+/// fixed-width export consumes it. This removes the last value-dependent trim
+/// from `ladder_post`.
 ///
 /// # Safety
 ///
@@ -3030,6 +3089,7 @@ unsafe fn mont_mul_publish(
     out: *mut BigNum,
     a: *const BigNum,
     b: *const BigNum,
+    width: usize,
 ) -> bool {
     // SAFETY: the caller's contract makes every pointer live; the shared reads
     // end before `out` is borrowed.
@@ -3042,7 +3102,7 @@ unsafe fn mont_mul_publish(
         }
     };
     // SAFETY: `out` is live per this function's `# Safety` section.
-    store(unsafe { as_mut(out) }, product, false)
+    store_consttime_fixed(unsafe { as_mut(out) }, product, false, width)
 }
 
 /// `int ossl_ec_GFp_simple_ladder_post` for an admitted Montgomery field, run
@@ -3136,8 +3196,8 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_mont_ladder_post(
                 || !mont_decode_fixed_store(mont, t1, t1, n)
                 || crate::ec::mont::ossl_ec_GFp_mont_field_inv_fixed(group, t1, t1, ctx) == 0
                 || !mont_encode_fixed_store(mont, t1, t1, n)
-                || !mont_mul_publish(mont, (*r).x, t5, t1)
-                || !mont_mul_publish(mont, (*r).y, t0, t1)
+                || !mont_mul_publish(mont, (*r).x, t5, t1, n)
+                || !mont_mul_publish(mont, (*r).y, t0, t1, n)
             {
                 break 'err;
             }
@@ -3195,16 +3255,7 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_ladder_post(
         // Its normalising body would trim every intermediate and let the next
         // multiply read a secret-derived length, so those groups take the
         // fixed-width dataflow instead; every other method keeps this body.
-        let meth = (*group).meth;
-        if !meth.is_null()
-            && (*meth).field_mul.is_some_and(|f| {
-                core::ptr::fn_addr_eq(
-                    f,
-                    crate::ec::mont::ossl_ec_GFp_mont_field_mul as EcFieldMulFn,
-                )
-            })
-            && (crate::ec::p384::admits(&*group) || crate::ec::p521::admits(&*group))
-        {
+        if group_is_admitted_mont(&*group) {
             return ossl_ec_GFp_mont_ladder_post(group, r, s, p, ctx);
         }
 
