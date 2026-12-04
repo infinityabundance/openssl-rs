@@ -1,9 +1,12 @@
 # Fixed-top substitution survey: the RSA finding on other secret paths
 
-**Status: source survey, 2026-12-03. No build, ctgrind, dudect, branch audit or
-authority differential was run for this document.** `CONFIRMED-EXISTS` means the
-path was read and the substitution is present; it is **not** a timing-leak proof.
-`UNVERIFIED` marks a class the read did not establish.
+**Status: source survey, 2026-12-03.** No build, ctgrind, dudect, branch audit or
+authority differential was run *for the original source read*; every verdict
+below that says `CONFIRMED-EXISTS` without a measurement is exactly that, a read.
+
+**Update 2026-12-03 (CT-EC-LADDER):** item 1 has since been confirmed by ctgrind
+and fixed; §6 records the numbers and the receipt. The other rows retain their
+source-read status.
 
 The RSA CRT work found that a value-preserving replacement of OpenSSL's
 fixed-top arithmetic with the ordinary normalised `BIGNUM` operation preserves
@@ -29,7 +32,7 @@ the value but discards the timing property (`forensics/ct-rsa-crt/RECEIPT.md`
 
 | # | operation | crate file:line | why secret | fixed helper exists? | likely leak class | verdict |
 |---|---|---|---|---|---|---|
-| 1 | EC ladder step: six `BN_mod_add_quick` per bit | `src/ec/smpl.rs:2424,2425,2435,2441,2451,2457`; impl `src/bn/arith.rs:899-920` | temporary coordinates derived from the nonce/private scalar in `k·G` (ECDSA, ECDH, keygen) on every non-P256 curve | yes: `mod_add_reduced_ct_limbs` (`src/bn/arith.rs:636`) | magnitude compare + length scan: `limbs::cmp` scans zeros from the top and branches at `arith.rs:913`; `BN_uadd`/`BN_usub` lengths are value-dependent; the authority masks the compare | **CONFIRMED-EXISTS** |
+| 1 | EC ladder step: six `BN_mod_add_quick` per bit | `src/ec/smpl.rs:2424,2425,2435,2441,2451,2457`; impl `src/bn/arith.rs:899-920` | temporary coordinates derived from the nonce/private scalar in `k·G` (ECDSA, ECDH, keygen) on every non-P256 curve | yes: `mod_add_reduced_ct_limbs` (`src/bn/arith.rs:636`) | magnitude compare + length scan: `limbs::cmp` scans zeros from the top and branches at `arith.rs:913`; `BN_uadd`/`BN_usub` lengths are value-dependent; the authority masks the compare | **FIXED 2026-12-03** — ctgrind-confirmed and repaired, §6 |
 | 2 | ECDSA `s`: `r·d`, `+m`, `·k⁻¹` | `src/ec/ecdsa_ossl.rs:1240,1281,1299-1300` (the add at `:1290` is the fixed helper) | `d` private and `k⁻¹` nonce inverse; `s` after the first product is secret (`r` itself is the public signature component) | yes: `to_montgomery_fixed_width`, `mod_mul_montgomery_fixed_width` (`src/bn/mont.rs:955,974`) | normalise-into-length: `BN_to_montgomery`/`BN_mod_mul_montgomery` call `store` (`src/bn/bignum.rs:678`) → `limbs::normalise`; the next `pad_to`/copy and the add read the secret-derived length (`mont.rs:1031,1142`) | **CONFIRMED-EXISTS** |
 | 3 | DSA `s`: `blind·d·r + blind·m`, then `·k⁻¹`, `·blind⁻¹` | `src/dsa/ossl.rs:342-349,354,359-367` | `d`, `k⁻¹`, `blind`, and their products | add: `mod_add_reduced_ct_limbs` (operands reduced); inverse already dispatches CONSTTIME (`arith.rs:1048-1054`) | add compare/length as #1; `BN_mod_mul` reduces through `BN_nnmod` → `rem_fallible` (T28) | **CONFIRMED-EXISTS** |
 | 4 | SM2 `s`: `e+x1`, `d_a·r`, `s·tmp` | `src/sm2/sign.rs:356,378,380` | `d_a`, `s=(1+d_a)⁻¹`, nonce-derived `x1` | no fixed add wired; `mod_add_reduced_ct_limbs` exists | variable-time division: `BN_mod_add`/`BN_mod_mul` → `BN_nnmod` → `limbs::rem_fallible` (`arith.rs:582`), where the authority's `BN_mod` → `BN_div` is `bn_div_fixed_top` (`bn_div.c:231`) | **CONFIRMED-EXISTS** (T28 class) |
@@ -49,9 +52,25 @@ secret-dependent magnitude comparison and a variable-length subtraction. P-256
 on the plain field is served by the fixed `ScalarLadderWorkspace`
 (`src/ec/field.rs`); **P-384/P-521 and the Montgomery method keep this step**.
 
-*Confirm:* ctgrind with the scalar tainted on a P-384 (and P-521) `k·G`, counting
-contexts in `BN_mod_add_quick`/`limbs::cmp`; then a build using
-`mod_add_reduced_ct_limbs` (both addends are reduced) and the same taint run.
+On this profile P-384/P-521 are not `EC_GFp_simple`: the named groups select
+`EC_GFp_mont_method` (the authority's `curve_list[]` has no constructor for
+them), so their coordinates are Montgomery-encoded and the plain workspace
+cannot serve them. The step is therefore the Montgomery/generic path.
+
+**Confirmed by measurement.** ctgrind on a P-384 scalar multiplication with the
+scalar tainted reports 99 contexts / 231,938 errors, with
+`BN_mod_add_quick → BN_uadd → limbs::add_fallible` and
+`BN_mod_add_quick → limbs::cmp` stacks under
+`ossl_ec_GFp_simple_ladder_step` (66 `BN_mod_add_quick`, 24 `BN_uadd`, 24
+`BN_usub`, 9 top-frame `limbs::cmp`). The same measurement found the identical
+substitution in `ossl_ec_GFp_simple_ladder_post` (three adds), which the source
+read did not name.
+
+**Fixed.** All nine adds now call `mod_add_reduced_ct`; both addends on both
+paths are reduced field residues. After the fix the P-384 run has **0**
+`BN_mod_add_quick`/`BN_uadd`/`BN_usub` contexts; the remaining `limbs::cmp`
+contexts are under `BN_mod_lshift1_quick`/`BN_sub` (item 5, the authority's own
+forms). P-256 is unchanged. Receipt: `forensics/ct-ec-ladder/RECEIPT.md`.
 
 ### 2. ECDSA generic signing — fixed-top Montgomery chain normalised (`src/ec/ecdsa_ossl.rs`)
 
@@ -100,9 +119,33 @@ operation.
 
 ## 5. Limits
 
-This is a source read, not a measurement. It establishes that the substitution
-exists at the named sites and names the branch class; it does not establish
-exploitability, and ctgrind/dudect/branch-audit evidence is `NOT_RUN`. Any claim
-built on it needs a digest-bound candidate (§22) and the matching instrument at
-that digest. The ranking is reachability-by-reading, not a measured attack
-surface.
+This document began as a source read, not a measurement. For item 1 the missing
+measurement now exists (§6); for every other row the verdict still names only
+the code path and the branch class, not exploitability, and
+ctgrind/dudect/branch-audit evidence remains `NOT_RUN`. Any claim built on those
+rows needs a digest-bound candidate (§22) and the matching instrument at that
+digest. The ranking is reachability-by-reading, not a measured attack surface.
+
+## 6. Resolution — CT-EC-LADDER (2026-12-03)
+
+Source `c406f5f4b` + the `src/ec/smpl.rs` working-tree change; receipt
+`forensics/ct-ec-ladder/RECEIPT.md`; logs under `evidence/ec-ladder-ct/`.
+
+| item | pre-fix | post-fix |
+|---|---|---|
+| ctgrind, P-384 scalar tainted | 99 contexts / 231,938 errors | 114 contexts / 278,540 errors |
+| `BN_mod_add_quick` | 66 occurrences | 0 |
+| `BN_uadd` / `BN_usub` | 24 / 24 | 0 / 0 |
+| top-frame `limbs::cmp` | 9 | 11 (all `BN_mod_lshift1_quick`/`BN_sub`) |
+
+The nine repaired adds are the six in `ossl_ec_GFp_simple_ladder_step` and the
+three in `ossl_ec_GFp_simple_ladder_post`; all now call `mod_add_reduced_ct`.
+P-256 keeps its workspace. Correctness: PFP-11 differential against 3.6.4 —
+P-384/P-521 ECDSA 48/48 each with 96 cross-verifications, and k*G/k*P 16/16
+each, 0 mismatches; library suite 2765 passed / 0 failed. Timing (paired,
+5 reps): P-384 +0.67 %, P-521 +2.86 % at the same authority anchor.
+`ct_release_gate.py` PASS (identity `2632b601e4e5ece3`).
+
+Not closed here: items 2–4 (`CT-ECDSA-FIXEDTOP`, `CT-DSA-MODADD`, SM2), the
+public `BN_mod_add_quick` callers outside the ladder, and all dudect/BINSEC and
+physical-channel evidence.

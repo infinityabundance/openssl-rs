@@ -1629,8 +1629,8 @@ mod tests {
         EC_KEY_free, EC_KEY_generate_key, EC_KEY_get0_private_key, EC_KEY_new_by_curve_name,
         EC_KEY_set_private_key, EC_KEY_set_public_key,
     };
-    use crate::ec::lib::EC_GROUP_free;
-    use crate::runtime::obj::NID_X9_62_prime256v1;
+    use crate::ec::lib::{EC_GROUP_free, EC_POINT_cmp};
+    use crate::runtime::obj::{NID_X9_62_prime256v1, NID_secp384r1};
 
     /// `VALGRIND_MAKE_MEM_UNDEFINED` as the amd64 client request.
     ///
@@ -5344,6 +5344,97 @@ mod tests {
                 BN_clear_free(rp);
                 EC_KEY_free(ec);
             }
+        }
+    }
+
+    /// ctgrind case for the **generic Montgomery ladder**: a P-384 scalar
+    /// multiplication with the scalar tainted.
+    ///
+    /// The named P-384 group selects `EC_GFp_mont_method` (the authority's
+    /// `curve_list[]` has no P-384 constructor), so its `a`, `b` and coordinates
+    /// are Montgomery-encoded and the plain `ScalarLadderWorkspace` that serves
+    /// P-256 cannot serve it. The ladder is therefore
+    /// `ossl_ec_GFp_simple_ladder_step`, whose six modular additions per scalar
+    /// bit run on coordinates derived from the secret scalar.
+    ///
+    /// The reference point is computed first with a defined scalar, then the
+    /// scalar's magnitude is marked undefined and the multiplication repeated.
+    /// Both outputs are declassified before they are compared, so the assertions
+    /// cover correctness and do not themselves branch on the taint.
+    ///
+    /// Gate: `valgrind --tool=memcheck --error-exitcode=99 <test-bin> --exact
+    /// ec::ecdsa_ossl::tests::ctgrind_p384_scalar_mul_taints_scalar --nocapture`.
+    /// `CTGRIND_CONTROL=1` branches on a marked scalar limb (negative control).
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn ctgrind_p384_scalar_mul_taints_scalar() {
+        // A 48-byte scalar with top byte 0x3f: canonical and well below the
+        // P-384 order.
+        let mut scalar = [0u8; 48];
+        for (i, slot) in scalar.iter_mut().enumerate() {
+            *slot = 0x20u8.wrapping_add((i as u8).wrapping_mul(13));
+        }
+        scalar[0] = 0x3f;
+
+        // SAFETY: every pointer below is this case's own object, null-checked, and
+        // every client request names a live range of that object.
+        unsafe {
+            let ec = EC_KEY_new_by_curve_name(NID_secp384r1);
+            assert!(!ec.is_null(), "the P-384 key must allocate");
+            let group = EC_KEY_get0_group(ec);
+            assert!(!group.is_null());
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+            let d = fixed_bn(&scalar);
+            assert!(!d.is_null(), "the fixed scalar must convert");
+            let expected = EC_POINT_new(group);
+            let produced = EC_POINT_new(group);
+            assert!(!expected.is_null() && !produced.is_null());
+
+            assert_eq!(
+                EC_POINT_mul(group, expected, d, ptr::null(), ptr::null(), ctx),
+                1,
+                "the reference multiplication must succeed"
+            );
+
+            taint_magnitude(d);
+            if std::env::var_os("CTGRIND_CONTROL").is_some() {
+                // Negative control: memcheck must flag this branch on a marked
+                // scalar limb.
+                let mut acc = 0u64;
+                for &limb in &(*d).d {
+                    if limb != 0 {
+                        acc = acc.wrapping_add(1);
+                    }
+                }
+                assert!(acc > 0);
+            }
+            assert_eq!(
+                EC_POINT_mul(group, produced, d, ptr::null(), ptr::null(), ctx),
+                1,
+                "the multiplication over a tainted scalar must succeed"
+            );
+
+            // Declassify the scalar and the produced point before comparing: both
+            // are this case's authorised outputs, and the comparison must not
+            // itself branch on the taint.
+            valgrind_make_mem_defined((*d).d.as_ptr() as *mut u8, (*d).d.len() * 8);
+            for b in [(*produced).x, (*produced).y, (*produced).z] {
+                if !b.is_null() {
+                    valgrind_make_mem_defined((*b).d.as_ptr() as *mut u8, (*b).d.len() * 8);
+                }
+            }
+            assert_eq!(
+                EC_POINT_cmp(group, produced, expected, ctx),
+                0,
+                "a tainted-scalar multiplication equals the defined reference"
+            );
+
+            EC_POINT_free(produced);
+            EC_POINT_free(expected);
+            BN_free(d);
+            BN_CTX_free(ctx);
+            EC_KEY_free(ec);
         }
     }
 

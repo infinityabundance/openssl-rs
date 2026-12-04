@@ -30,9 +30,9 @@ use core::ffi::c_int;
 use core::ptr;
 
 use crate::bn::arith::{
-    BN_add, BN_add_word, BN_cmp, BN_lshift, BN_mod_add, BN_mod_add_quick, BN_mod_inverse_consttime,
-    BN_mod_lshift1_quick, BN_mod_lshift_quick, BN_mod_mul, BN_mod_sqr, BN_mod_sub_quick,
-    BN_mul_word, BN_nnmod, BN_rshift1, BN_ucmp, BN_usub,
+    mod_add_reduced_ct, BN_add, BN_add_word, BN_cmp, BN_lshift, BN_mod_add, BN_mod_add_quick,
+    BN_mod_inverse_consttime, BN_mod_lshift1_quick, BN_mod_lshift_quick, BN_mod_mul, BN_mod_sqr,
+    BN_mod_sub_quick, BN_mul_word, BN_nnmod, BN_rshift1, BN_ucmp, BN_usub,
 };
 use crate::bn::bignum::{
     BN_clear_free, BN_copy, BN_free, BN_is_odd, BN_is_one, BN_is_zero, BN_new, BN_num_bits,
@@ -2381,6 +2381,16 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_ladder_pre(
 /// `int ossl_ec_GFp_simple_ladder_step(const EC_GROUP *group, EC_POINT *r, EC_POINT *s,
 /// EC_POINT *p, BN_CTX *ctx)` — `crypto/ec/ecp_smpl.c:1560-1623`.
 ///
+/// The six modular additions are the authority's fixed-top
+/// `bn_mod_add_fixed_top`, modelled by [`mod_add_reduced_ct`]. The crate's
+/// `BN_mod_add_quick` is the general `BN_uadd` + `limbs::cmp` + conditional
+/// `BN_usub` sequence instead, so using it here would branch on the magnitude of
+/// a sum derived from the scalar six times per bit (measured: ctgrind on a
+/// tainted P-384 scalar reports `BN_mod_add_quick`/`limbs::cmp`/`BN_usub`
+/// contexts). Every addend is already reduced, which is the fixed helper's
+/// arithmetic precondition. The other `_quick` operations are the authority's
+/// own value-dependent forms and are preserved.
+///
 /// # Safety
 ///
 /// `group` is live; `r`, `s`, `p` are live points; `ctx` is a live context.
@@ -2415,14 +2425,25 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_ladder_step(
                 _ => break 'err,
             };
 
+            // The authority's ladder step calls `BN_mod_add_quick`, whose
+            // fixed-top body masks the conditional subtraction at the modulus'
+            // public width. The crate's `BN_mod_add_quick` is the general
+            // `BN_uadd` + `limbs::cmp` + conditional `BN_usub` sequence, which
+            // branches on the magnitude of a sum derived from the scalar. These
+            // six adds run six times per scalar bit, so they take the fixed
+            // masked form directly: every addend is already reduced in
+            // `[0, group->field)` (a field-product or a prior ladder output),
+            // which is `mod_add_reduced_ct`'s precondition. The plain-field
+            // P-256 path does not reach this step; P-384/P-521 and the
+            // Montgomery method (all non-P-256 named curves here) do.
             if t6.is_null()
                 || field_mul(group, t6, (*r).x, (*s).x, ctx) == 0
                 || field_mul(group, t0, (*r).z, (*s).z, ctx) == 0
                 || field_mul(group, t4, (*r).x, (*s).z, ctx) == 0
                 || field_mul(group, t3, (*r).z, (*s).x, ctx) == 0
                 || field_mul(group, t5, (*group).a, t0, ctx) == 0
-                || BN_mod_add_quick(t5, t6, t5, (*group).field) == 0
-                || BN_mod_add_quick(t6, t3, t4, (*group).field) == 0
+                || !mod_add_reduced_ct(t5, t6, t5, (*group).field)
+                || !mod_add_reduced_ct(t6, t3, t4, (*group).field)
                 || field_mul(group, t5, t6, t5, ctx) == 0
                 || field_sqr(group, t0, t0, ctx) == 0
                 || BN_mod_lshift_quick(t2, (*group).b, 2, (*group).field) == 0
@@ -2432,13 +2453,13 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_ladder_step(
                 /* s->Z coord output */
                 || field_sqr(group, (*s).z, t3, ctx) == 0
                 || field_mul(group, t4, (*s).z, (*p).x, ctx) == 0
-                || BN_mod_add_quick(t0, t0, t5, (*group).field) == 0
+                || !mod_add_reduced_ct(t0, t0, t5, (*group).field)
                 /* s->X coord output */
                 || BN_mod_sub_quick((*s).x, t0, t4, (*group).field) == 0
                 || field_sqr(group, t4, (*r).x, ctx) == 0
                 || field_sqr(group, t5, (*r).z, ctx) == 0
                 || field_mul(group, t6, t5, (*group).a, ctx) == 0
-                || BN_mod_add_quick(t1, (*r).x, (*r).z, (*group).field) == 0
+                || !mod_add_reduced_ct(t1, (*r).x, (*r).z, (*group).field)
                 || field_sqr(group, t1, t1, ctx) == 0
                 || BN_mod_sub_quick(t1, t1, t4, (*group).field) == 0
                 || BN_mod_sub_quick(t1, t1, t5, (*group).field) == 0
@@ -2448,13 +2469,13 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_ladder_step(
                 || field_mul(group, t0, t2, t0, ctx) == 0
                 /* r->X coord output */
                 || BN_mod_sub_quick((*r).x, t3, t0, (*group).field) == 0
-                || BN_mod_add_quick(t3, t4, t6, (*group).field) == 0
+                || !mod_add_reduced_ct(t3, t4, t6, (*group).field)
                 || field_sqr(group, t4, t5, ctx) == 0
                 || field_mul(group, t4, t4, t2, ctx) == 0
                 || field_mul(group, t1, t1, t3, ctx) == 0
                 || BN_mod_lshift1_quick(t1, t1, (*group).field) == 0
                 /* r->Z coord output */
-                || BN_mod_add_quick((*r).z, t4, t1, (*group).field) == 0
+                || !mod_add_reduced_ct((*r).z, t4, t1, (*group).field)
             {
                 break 'err;
             }
@@ -2745,6 +2766,14 @@ pub(crate) fn declassify_coordinate_fixed_owned(dst: &mut BigNum, src: &Canonica
 /// `int ossl_ec_GFp_simple_ladder_post(const EC_GROUP *group, EC_POINT *r, EC_POINT *s,
 /// EC_POINT *p, BN_CTX *ctx)` — `crypto/ec/ecp_smpl.c:1648-1720`.
 ///
+/// The authority's three `BN_mod_add_quick` calls fold the ladder's secret
+/// coordinates into the affine result. They take `mod_add_reduced_ct` here for
+/// the reason given on the step: each addend is a field-product residue in
+/// `[0, group->field)`, and the general quick add's magnitude compare and
+/// conditional subtraction would follow the secret. The remaining `_quick`
+/// shift/subtract calls are the authority's own value-dependent forms and are
+/// left as such.
+///
 /// # Safety
 ///
 /// `group` is live; `r`, `s`, `p` are live points; `ctx` is a live context.
@@ -2805,12 +2834,12 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_ladder_post(
                 || field_mul(group, t2, t3, t1, ctx) == 0
                 || field_mul(group, t6, (*r).z, (*group).a, ctx) == 0
                 || field_mul(group, t1, (*p).x, (*r).x, ctx) == 0
-                || BN_mod_add_quick(t1, t1, t6, (*group).field) == 0
+                || !mod_add_reduced_ct(t1, t1, t6, (*group).field)
                 || field_mul(group, t1, (*s).z, t1, ctx) == 0
                 || field_mul(group, t0, (*p).x, (*r).z, ctx) == 0
-                || BN_mod_add_quick(t6, (*r).x, t0, (*group).field) == 0
+                || !mod_add_reduced_ct(t6, (*r).x, t0, (*group).field)
                 || field_mul(group, t6, t6, t1, ctx) == 0
-                || BN_mod_add_quick(t6, t6, t2, (*group).field) == 0
+                || !mod_add_reduced_ct(t6, t6, t2, (*group).field)
                 || BN_mod_sub_quick(t0, t0, (*r).x, (*group).field) == 0
                 || field_sqr(group, t0, t0, ctx) == 0
                 || field_mul(group, t0, t0, (*s).x, ctx) == 0
