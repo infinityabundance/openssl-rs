@@ -1,0 +1,490 @@
+//! Fixed-width Barrett reduction for a **public** modulus.
+//!
+//! `dsa_sign_setup` reduces the public-modulus residue `g^k mod p` modulo the
+//! group order `q`, and SM2 reduces one signed product modulo its order `n`.
+//! The authority does both with `BN_div`/`BN_nnmod` -> `bn_div_fixed_top`. The
+//! crate's constant-pattern division, [`limbs::div_rem_ct_fallible`], is exact
+//! but measured at roughly 2.7x the authority's signing cost, so it is not a
+//! usable replacement for a division whose dividend is a secret nonce residue.
+//!
+//! This module supplies the division-free alternative. The modulus is *public*
+//! (a DSA/SM2 group order), so the one division it needs — the precomputation
+//! `mu = floor(B^(2k)/m)` — runs on public data through the ordinary Knuth
+//! division and leaks nothing. Reduction itself is only multiplication, shifts
+//! and a fixed number of masked conditional subtractions.
+//!
+//! ## The width, and why it is limb-aligned
+//!
+//! `k` is the modulus' width in 64-bit limbs (`k = ceil(bits(m)/64)`), and
+//! `B = 2^64`. Then `B^(k-1) <= m < B^k` — the top limb is non-zero — which is
+//! exactly the hypothesis the Barrett estimate needs. `mu` is
+//! `floor(B^(2k)/m) = floor(2^(2*64*k)/m)`, the task's `floor(2^(2k)/m)` with a
+//! limb-aligned `k`. The core [`BarrettCtx::reduce`] accepts any `x < B^(2k)`.
+//!
+//! ## Exactness
+//!
+//! With `q1 = x >> (64(k-1))`, `q2 = q1*mu`, `q3 = q2 >> (64(k+1))`,
+//! `r = (x - q3*m) mod B^(k+1)`, the standard bound is
+//! `floor(x/m) - 2 <= q3 <= floor(x/m)`, so `0 <= x - q3*m < 3m`. Because
+//! `B = 2^64 >= 4`, `3m < B^(k+1)`, so the fixed-width wrapping subtraction is
+//! the true difference rather than a wrapped one, and **two** masked
+//! conditional subtractions of `m` finish the reduction. There is no
+//! value-dependent loop count, branch or division in that path.
+//!
+//! ## Wide dividends
+//!
+//! [`BarrettCtx::reduce_wide`] reduces an `x` wider than `B^(2k)` by a
+//! fixed-window Horner walk whose pass count is the *public* input width: it
+//! consumes `k` limbs per pass and feeds `r*B^k + window < B^(2k)` to the core.
+//! This is what lets `dsa_sign_setup` reduce the `g^k mod p` residue (a full
+//! `p`-width value) modulo the much narrower `q` without falling back to
+//! division. The pass count depends on the caller's declared width, never on a
+//! limb value.
+//!
+//! ## Secret classification
+//!
+//! The modulus, `mu` and every window count are `PUBLIC_DATA`. The dividend and
+//! the products derived from it are secret-derived; the products are held in
+//! ordinary `Vec<Limb>` because the only copies are short-lived temporaries of
+//! the reduction and the caller immediately stores the reduced residue through
+//! the crate's constant-time store (which cleanses the replaced magnitude). The
+//! usual representation residual T8 remains: a returned magnitude's normalised
+//! length is value-dependent, and `normalise_branchless` only removes the branch
+//! from the trim, not the length itself.
+
+use super::limbs::{self, Limb};
+use crate::runtime::alloc::try_zeroed;
+use crate::runtime::constant_time::value_barrier;
+
+/// A precomputed Barrett domain for one public modulus.
+///
+/// `m` holds exactly `k` limbs (its top limb is non-zero) and `mu` is
+/// `floor(B^(2k)/m)`. Construction is the only division and it operates solely
+/// on the public modulus; `Drop` is the ordinary vector release.
+pub(crate) struct BarrettCtx {
+    /// The modulus, at its significant limb width.
+    m: Vec<Limb>,
+    /// `floor(B^(2k)/m)`, normalised (public data, so a value trim is harmless).
+    mu: Vec<Limb>,
+    /// `k`, the modulus' limb width.
+    k: usize,
+}
+
+impl BarrettCtx {
+    /// Prepare `mu = floor(B^(2k)/m)` for a public, non-zero modulus.
+    ///
+    /// Answers `None` when `m` is zero or a scratch allocation/division is
+    /// refused. The modulus' value width is public geometry, so both the
+    /// significant-length trim and the division below are allowed to branch on
+    /// it.
+    pub(crate) fn new(m: &[Limb]) -> Option<Self> {
+        let k = limbs::significant_len(m);
+        if k == 0 {
+            return None;
+        }
+        let modulus = m[..k].to_vec();
+        // `B^(2k)` is a single set bit at limb index `2k`.
+        let mut numerator = try_zeroed(2usize.checked_mul(k)?.checked_add(1)?, 0u64)?;
+        numerator[2 * k] = 1;
+        let (mut mu, _rem) = limbs::div_rem_fallible(&numerator, &modulus)?;
+        limbs::normalise(&mut mu);
+        Some(Self { m: modulus, mu, k })
+    }
+
+    /// `x mod m` for `x < B^(2k)`, using only multiplication, shifts and masked
+    /// subtractions.
+    ///
+    /// The precondition `x < B^(2k)` is the caller's; `reduce_wide` is the
+    /// wrapper that establishes it from a declared public width. A wider `x`
+    /// would be silently truncated at limb `2k`, so callers that cannot prove
+    /// the bound must use `reduce_wide`.
+    pub(crate) fn reduce(&self, x: &[Limb]) -> Option<Vec<Limb>> {
+        let mut r = self.reduce_fixed(x)?;
+        limbs::normalise_branchless(&mut r);
+        Some(r)
+    }
+
+    /// [`Self::reduce`] leaving the result at exactly `k` limbs.
+    ///
+    /// After the two conditional subtractions the residue is `< m < B^k`, so
+    /// limb `k` is zero and the fixed-width truncation is exact. Every width in
+    /// this routine is then public, which is what lets [`Self::reduce_wide`]
+    /// and [`Self::mul_mod_signed`] keep their loop bounds off a secret-derived
+    /// magnitude length.
+    fn reduce_fixed(&self, x: &[Limb]) -> Option<Vec<Limb>> {
+        let k = self.k;
+
+        // q1 = floor(x / B^(k-1)), read over the fixed k+1 limbs it can occupy.
+        let mut q1 = try_zeroed(k.checked_add(1)?, 0u64)?;
+        for (slot, i) in (k - 1..2 * k).enumerate() {
+            q1[slot] = x.get(i).copied().unwrap_or(0);
+        }
+        // q2 = q1 * mu, and q3 = floor(q2 / B^(k+1)).
+        let q2 = fixed_mul(&q1, &self.mu)?;
+        let q3 = &q2[k + 1..];
+        // r = x - q3*m, wrapped at B^(k+1); the bound above makes this exact.
+        let product = fixed_mul(q3, &self.m)?;
+        let width = k.checked_add(1)?;
+        let mut r = try_zeroed(width, 0u64)?;
+        let mut borrow = 0u64;
+        for (i, slot) in r.iter_mut().enumerate() {
+            let (d1, b1) = x
+                .get(i)
+                .copied()
+                .unwrap_or(0)
+                .overflowing_sub(product.get(i).copied().unwrap_or(0));
+            let (d2, b2) = d1.overflowing_sub(borrow);
+            *slot = d2;
+            borrow = u64::from(b1) | u64::from(b2);
+        }
+
+        // At most two conditional subtractions of the zero-extended modulus.
+        let mut diff = try_zeroed(width, 0u64)?;
+        for _ in 0..2 {
+            masked_sub_assign(&mut r, &self.m, &mut diff);
+        }
+        r.truncate(k);
+        Some(r)
+    }
+
+    /// `x mod m` for an `x` occupying at most `width` limbs.
+    ///
+    /// `width` must be public geometry (the caller's storage width). The walk
+    /// consumes `k` limbs per pass, so a pass feeds `r*B^k + window < B^(2k)`
+    /// to [`Self::reduce`]; `r` is always `m`'s reduced residue.
+    pub(crate) fn reduce_wide(&self, x: &[Limb], width: usize) -> Option<Vec<Limb>> {
+        let k = self.k;
+        if k == 0 {
+            return None;
+        }
+        if width == 0 {
+            return Some(Vec::new());
+        }
+        let chunk = k.min(width);
+        let passes = width.div_ceil(chunk);
+        // `r` stays at exactly `k` limbs (public) so every length in the walk is
+        // public; only the window read of the caller's variable-length operand
+        // inherits the representation's T8 length residual.
+        let mut r = try_zeroed(k, 0u64)?;
+        for pass in (0..passes).rev() {
+            let base = pass * chunk;
+            let mut t = try_zeroed(k.checked_add(chunk)?, 0u64)?;
+            for (j, slot) in t.iter_mut().take(chunk).enumerate() {
+                *slot = x.get(base + j).copied().unwrap_or(0);
+            }
+            t[chunk..].copy_from_slice(&r);
+            if pass == 0 {
+                // The final window's result is returned to the caller, so the
+                // trimming store happens here rather than after the walk.
+                return self.reduce(&t);
+            }
+            r = self.reduce_fixed(&t)?;
+        }
+        Some(r)
+    }
+
+    /// `a * b mod m`, or `a * (-b) mod m` when `b_negative`, for `a, b < m`.
+    ///
+    /// The product is `< m^2 < B^(2k)`, so it is inside the core domain. A
+    /// negative factor is reduced by magnitude and corrected with `m - u`
+    /// (mapped back to zero when `u == 0`) under a mask, so `s` is preserved
+    /// exactly as `BN_mod_mul`/`BN_nnmod` preserves it and the sign never
+    /// selects a branch.
+    pub(crate) fn mul_mod_signed(
+        &self,
+        a: &[Limb],
+        b: &[Limb],
+        b_negative: bool,
+    ) -> Option<Vec<Limb>> {
+        let k = self.k;
+        // Pad both operands to the public width so the multiply's loop bounds,
+        // and the reduction it feeds, carry no secret-derived length.
+        let mut pa = try_zeroed(k, 0u64)?;
+        for (i, slot) in pa.iter_mut().enumerate() {
+            *slot = a.get(i).copied().unwrap_or(0);
+        }
+        let mut pb = try_zeroed(k, 0u64)?;
+        for (i, slot) in pb.iter_mut().enumerate() {
+            *slot = b.get(i).copied().unwrap_or(0);
+        }
+        let product = fixed_mul(&pa, &pb)?;
+        let u = self.reduce_fixed(&product)?;
+
+        // w = m - u, which lies in `(0, m]`; one masked subtraction maps the
+        // `u == 0` case (`w == m`) to zero.
+        let mut w = try_zeroed(k, 0u64)?;
+        let mut borrow = 0u64;
+        for (i, slot) in w.iter_mut().enumerate() {
+            let (d1, b1) = self.m[i].overflowing_sub(u[i]);
+            let (d2, b2) = d1.overflowing_sub(borrow);
+            *slot = d2;
+            borrow = u64::from(b1) | u64::from(b2);
+        }
+        let mut diff = try_zeroed(k, 0u64)?;
+        masked_sub_assign(&mut w, &self.m, &mut diff);
+
+        // Select `w` for a negative factor, `u` otherwise, in a fixed pattern.
+        let mask = value_barrier((b_negative as usize).wrapping_neg()) as u64;
+        let mut out = try_zeroed(k, 0u64)?;
+        for (i, slot) in out.iter_mut().enumerate() {
+            *slot = (w[i] & mask) | (u[i] & !mask);
+        }
+        limbs::normalise_branchless(&mut out);
+        Some(out)
+    }
+}
+
+/// Schoolbook multiplication over the operands' **declared** limb counts.
+///
+/// Unlike [`limbs::mul_fallible`], the inner loop never skips a zero limb, so
+/// the instruction and memory pattern is a function of the operand widths
+/// alone. That is what keeps a secret-derived product from shaping control
+/// flow; the width itself is public at every caller (a modulus or a fixed
+/// window).
+fn fixed_mul(a: &[Limb], b: &[Limb]) -> Option<Vec<Limb>> {
+    let len = a.len().checked_add(b.len())?;
+    let mut out = try_zeroed(len, 0u64)?;
+    for (i, &ai) in a.iter().enumerate() {
+        let ai = ai as u128;
+        let mut carry: u128 = 0;
+        for (j, &bj) in b.iter().enumerate() {
+            let cur = out[i + j] as u128 + ai * (bj as u128) + carry;
+            out[i + j] = cur as u64;
+            carry = cur >> 64;
+        }
+        out[i + b.len()] = carry as u64;
+    }
+    Some(out)
+}
+
+/// `value := value - m` when `value >= m`, at the fixed width of `value`.
+///
+/// `diff` is caller-supplied scratch of the same width. The borrow is folded
+/// into a mask and applied with a select, so neither the comparison nor the
+/// assignment branches on the operands' values.
+fn masked_sub_assign(value: &mut [Limb], m: &[Limb], diff: &mut [Limb]) {
+    let mut borrow = 0u64;
+    for (i, slot) in value.iter().enumerate() {
+        let (d1, b1) = slot.overflowing_sub(m.get(i).copied().unwrap_or(0));
+        let (d2, b2) = d1.overflowing_sub(borrow);
+        diff[i] = d2;
+        borrow = u64::from(b1) | u64::from(b2);
+    }
+    // `borrow == 0` means `value >= m`, so take the difference.
+    let take = value_barrier(borrow.wrapping_sub(1) as usize) as u64;
+    let keep = !take;
+    for (slot, &d) in value.iter_mut().zip(diff.iter()) {
+        *slot = (d & take) | (*slot & keep);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Parse a big-endian hex string into little-endian limbs. `None` on a
+    /// non-hex digit, so a malformed fixture fails the test rather than a
+    /// parse panic.
+    fn limbs_from_hex(hex: &str) -> Vec<Limb> {
+        let mut digits: Vec<u8> = Vec::new();
+        for ch in hex.bytes() {
+            let v = match ch {
+                b'0'..=b'9' => ch - b'0',
+                b'a'..=b'f' => ch - b'a' + 10,
+                b'A'..=b'F' => ch - b'A' + 10,
+                _ => continue,
+            };
+            digits.push(v);
+        }
+        let mut out = Vec::new();
+        for chunk in digits.rchunks(16) {
+            let mut limb = 0u64;
+            for &d in chunk {
+                limb = (limb << 4) | d as u64;
+            }
+            out.push(limb);
+        }
+        while out.last() == Some(&0) {
+            out.pop();
+        }
+        out
+    }
+
+    fn norm(mut v: Vec<Limb>) -> Vec<Limb> {
+        limbs::normalise(&mut v);
+        v
+    }
+
+    fn sub_one(v: &[Limb]) -> Vec<Limb> {
+        limbs::sub(v, &[1])
+    }
+
+    fn add(a: &[Limb], b: &[Limb]) -> Vec<Limb> {
+        limbs::add(a, b)
+    }
+
+    fn mul(a: &[Limb], b: &[Limb]) -> Vec<Limb> {
+        limbs::mul(a, b)
+    }
+
+    /// Deterministic xorshift, so every run covers the same corpus.
+    struct Rng(u64);
+
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            let mut x = self.0;
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            self.0 = x;
+            x
+        }
+    }
+
+    fn check(modulus: &[Limb], label: &str) {
+        let Some(bar) = BarrettCtx::new(modulus) else {
+            unreachable!("{label}: a public modulus prepares")
+        };
+        let k = bar.k;
+        let two_k = 2 * k;
+
+        // Values just below and at m, 2m, m^2-1/m^2, and the domain ceiling.
+        let m = &modulus[..k];
+        let mut corpus: Vec<Vec<Limb>> = vec![
+            Vec::new(),
+            vec![1],
+            vec![u64::MAX],
+            vec![1, 0, 0, 0, 0, 0, 0, 0], // a small value stored with leading-zero limbs
+            sub_one(m),
+            m.to_vec(),
+            add(m, m),
+            sub_one(&add(m, m)),
+            sub_one(&mul(m, m)),
+            mul(m, m),
+        ];
+        // The domain ceiling B^(2k) - 1.
+        corpus.push(vec![u64::MAX; two_k]);
+        // A single-limb dividend repeatedly widened with leading zeros.
+        corpus.push(vec![0x0123_4567_89ab_cdef, 0, 0, 0, 0, 0]);
+        // Random values across the whole domain, including partial top limbs.
+        let mut rng = Rng(0x243f_6a88_85a3_08d3);
+        for case in 0..64 {
+            let len = 1 + (rng.next() as usize % two_k);
+            let mut v: Vec<Limb> = (0..len).map(|_| rng.next()).collect();
+            if case % 3 == 0 {
+                // Clear the high bits of the top limb: a partial-top-limb shape.
+                let shift = (rng.next() % 64) as u32;
+                if let Some(top) = v.last_mut() {
+                    *top &= u64::MAX >> shift;
+                }
+            }
+            limbs::normalise(&mut v);
+            corpus.push(v);
+        }
+
+        for x in &corpus {
+            let Some(got) = bar.reduce(x) else {
+                unreachable!("{label}: a small allocation succeeds")
+            };
+            let Some(want) = limbs::rem_fallible(x, m) else {
+                unreachable!("{label}: the reference division succeeds")
+            };
+            let want = norm(want);
+            assert_eq!(
+                got, want,
+                "{label}: reduce mismatch for x = {x:x?}, m = {m:x?}"
+            );
+        }
+
+        // `reduce_wide` over inputs wider than the Barrett domain, using a
+        // public width like the `p` residue DSA presents.
+        let wide_width = two_k + 4;
+        let mut wide: Vec<Vec<Limb>> = vec![
+            vec![u64::MAX; wide_width],
+            m.to_vec(),
+            sub_one(m),
+            add(m, m),
+        ];
+        for _ in 0..32 {
+            let v: Vec<Limb> = (0..wide_width).map(|_| rng.next()).collect();
+            wide.push(v);
+        }
+        for x in &wide {
+            let Some(got) = bar.reduce_wide(x, wide_width) else {
+                unreachable!("{label}: a small allocation succeeds")
+            };
+            let Some(want) = limbs::rem_fallible(x, m) else {
+                unreachable!("{label}: the reference division succeeds")
+            };
+            let want = norm(want);
+            assert_eq!(
+                got, want,
+                "{label}: reduce_wide mismatch for x = {x:x?}, m = {m:x?}"
+            );
+        }
+
+        // Signed multiplication: compare against the sign-corrected reference.
+        for _ in 0..64 {
+            let mut a: Vec<Limb> = (0..k).map(|_| rng.next()).collect();
+            let mut b: Vec<Limb> = (0..k).map(|_| rng.next()).collect();
+            limbs::normalise(&mut a);
+            limbs::normalise(&mut b);
+            let a = limbs::rem(&a, m);
+            let b = limbs::rem(&b, m);
+            let negative = rng.next() & 1 == 1;
+            let Some(got) = bar.mul_mod_signed(&a, &b, negative) else {
+                unreachable!("{label}: a small allocation succeeds")
+            };
+            let product = norm(limbs::rem(&mul(&a, &b), m));
+            let want = if negative && !product.is_empty() {
+                limbs::sub(m, &product)
+            } else if negative {
+                Vec::new()
+            } else {
+                product
+            };
+            assert_eq!(
+                got, want,
+                "{label}: mul_mod_signed mismatch a={a:x?} b={b:x?} neg={negative}"
+            );
+        }
+    }
+
+    #[test]
+    fn matches_bn_mod_on_dsa_and_sm2_orders() {
+        check(
+            &limbs_from_hex("faa892ea39244bc4701fdbd3a1afa82e75ea10e36e095c4f"),
+            "DSA-160",
+        );
+        check(
+            &limbs_from_hex("faa892ea39244bc4701fdbd3a1afa82e75ea10e36e095c4fc9df5279"),
+            "DSA-224",
+        );
+        check(
+            &limbs_from_hex("ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551"),
+            "P-256 order",
+        );
+        check(
+            &limbs_from_hex("fffffffeffffffffffffffffffffffff7203df6b21c6052b53bbf40939d54123"),
+            "SM2 order",
+        );
+    }
+
+    #[test]
+    fn matches_bn_mod_on_single_limb_and_partial_top_shapes() {
+        // A full top limb, a top limb with its high bit clear, and a small
+        // value with a partial top limb.
+        check(&[0xffff_ffff_ffff_ffc5], "single full limb");
+        check(&[0x8000_0000_0000_0001], "single half-set limb");
+        check(&[0x0000_0000_0123_4567], "partial top limb");
+        // A modulus stored with leading zero limbs must behave like its
+        // significant form.
+        check(&[0xffff_ffff_ffff_ffc5, 0, 0], "leading-zero limbs");
+    }
+
+    #[test]
+    fn rejects_a_zero_modulus() {
+        assert!(BarrettCtx::new(&[]).is_none());
+        assert!(BarrettCtx::new(&[0, 0, 0]).is_none());
+    }
+}

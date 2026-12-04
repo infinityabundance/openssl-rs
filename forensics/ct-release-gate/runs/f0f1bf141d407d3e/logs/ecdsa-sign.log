@@ -1,0 +1,61 @@
+==1064== Memcheck, a memory error detector
+==1064== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==1064== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==1064== Command: /work/court/tmp/barrett/gate/bin/ecdsa_ct ecdsa
+==1064== Parent PID: 1014
+==1064== 
+==1064== Conditional jump or move depends on uninitialised value(s)
+==1064==    at 0x49B60F6: openssl_rs::bn::bignum::from_bytes (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==1064==    by 0x4CB97AB: BN_bin2bn (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==1064==    by 0x4CDB20E: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==1064==    by 0x4CFCF43: ossl_ecdsa_simple_sign_sig (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==1064==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==1064==    by 0x109574: main (ecdsa_ct.c:174)
+==1064== 
+==1064== Conditional jump or move depends on uninitialised value(s)
+==1064==    at 0x4CD4DCB: openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32 (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==1064==    by 0x4B9A858: openssl_rs::ec::p256::fixed_base::draw_typed_nonce (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==1064==    by 0x4CDBDA1: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==1064==    by 0x4CDB32A: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==1064==    by 0x4CFCF43: ossl_ecdsa_simple_sign_sig (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==1064==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==1064==    by 0x109574: main (ecdsa_ct.c:174)
+==1064== 
+==1064== Conditional jump or move depends on uninitialised value(s)
+==1064==    at 0x4CDBDEC: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==1064==    by 0x4CDB32A: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==1064==    by 0x4CFCF43: ossl_ecdsa_simple_sign_sig (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==1064==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==1064==    by 0x109574: main (ecdsa_ct.c:174)
+==1064== 
+==1064== Conditional jump or move depends on uninitialised value(s)
+==1064==    at 0x4B9AA6A: openssl_rs::ec::p256::fixed_base::typed_base_mul_x (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==1064==    by 0x4CDBDFF: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==1064==    by 0x4CDB32A: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==1064==    by 0x4CFCF43: ossl_ecdsa_simple_sign_sig (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==1064==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==1064==    by 0x109574: main (ecdsa_ct.c:174)
+==1064== 
+==1064== Conditional jump or move depends on uninitialised value(s)
+==1064==    at 0x4CDBE4A: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==1064==    by 0x4CDB32A: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==1064==    by 0x4CFCF43: ossl_ecdsa_simple_sign_sig (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==1064==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==1064==    by 0x109574: main (ecdsa_ct.c:174)
+==1064== 
+==1064== Conditional jump or move depends on uninitialised value(s)
+==1064==    at 0x4CDB719: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==1064==    by 0x4CFCF43: ossl_ecdsa_simple_sign_sig (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==1064==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==1064==    by 0x109574: main (ecdsa_ct.c:174)
+==1064== 
+==1064== 
+==1064== HEAP SUMMARY:
+==1064==     in use at exit: 258,986 bytes in 3,002 blocks
+==1064==   total heap usage: 24,269 allocs, 21,267 frees, 1,106,850 bytes allocated
+==1064== 
+==1064== For a detailed leak analysis, rerun with: --leak-check=full
+==1064== 
+==1064== Use --track-origins=yes to see where uninitialised values come from
+==1064== For lists of detected and suppressed errors, rerun with: -s
+==1064== ERROR SUMMARY: 9 errors from 6 contexts (suppressed: 0 from 0)

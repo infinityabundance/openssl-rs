@@ -1,0 +1,39 @@
+==16713== Memcheck, a memory error detector
+==16713== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==16713== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==16713== Command: /work/court/tmp/barrett/gate2/bin/pfp31_mlkem --lib /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3 --mode taint --param 512
+==16713== Parent PID: 16662
+==16713== 
+==16713== Conditional jump or move depends on uninitialised value(s)
+==16713==    at 0x4FE6659: openssl_rs::ml_kem::arith::matrix_expand (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16713==    by 0x5052DA7: openssl_rs::ml_kem::key::ossl_ml_kem_genkey (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16713==    by 0x508BE2A: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16713==    by 0x506F70B: EVP_PKEY_fromdata (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16713==    by 0x1095B4: key_from_seed (pfp31_mlkem.c:227)
+==16713==    by 0x109E66: main (pfp31_mlkem.c:450)
+==16713== 
+==16713== Conditional jump or move depends on uninitialised value(s)
+==16713==    at 0x4FE6684: openssl_rs::ml_kem::arith::matrix_expand (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16713==    by 0x5052DA7: openssl_rs::ml_kem::key::ossl_ml_kem_genkey (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16713==    by 0x508BE2A: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16713==    by 0x506F70B: EVP_PKEY_fromdata (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16713==    by 0x1095B4: key_from_seed (pfp31_mlkem.c:227)
+==16713==    by 0x109E66: main (pfp31_mlkem.c:450)
+==16713== 
+==16713== Conditional jump or move depends on uninitialised value(s)
+==16713==    at 0x508D1CF: openssl_rs::provider::ml_kem_kmgmt::ml_kem_pairwise_test (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16713==    by 0x508BE92: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16713==    by 0x506F70B: EVP_PKEY_fromdata (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16713==    by 0x1095B4: key_from_seed (pfp31_mlkem.c:227)
+==16713==    by 0x109E66: main (pfp31_mlkem.c:450)
+==16713== 
+==16713== 
+==16713== HEAP SUMMARY:
+==16713==     in use at exit: 345,765 bytes in 3,714 blocks
+==16713==   total heap usage: 11,139 allocs, 7,425 frees, 573,610 bytes allocated
+==16713== 
+==16713== For a detailed leak analysis, rerun with: --leak-check=full
+==16713== 
+==16713== Use --track-origins=yes to see where uninitialised values come from
+==16713== For lists of detected and suppressed errors, rerun with: -s
+==16713== ERROR SUMMARY: 1271 errors from 3 contexts (suppressed: 0 from 0)

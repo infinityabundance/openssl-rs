@@ -36,6 +36,9 @@
 // helpers. Crate-internal; defines no export, so no ledger row moves.
 pub(crate) mod alloc;
 pub mod arith;
+// Fixed-width Barrett reduction for a public modulus (DSA/SM2 order
+// reduction). Safe Rust, so it defines no export and moves no ledger row.
+pub(crate) mod barrett;
 pub mod bignum;
 pub mod blinding;
 // M-A7's carry-save (redundant-accumulator) CIOS prototype. Safe Rust, a measurement
