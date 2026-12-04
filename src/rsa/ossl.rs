@@ -5290,6 +5290,219 @@ mod tests {
         );
     }
 
+    /// One deterministic xorshift64 step for the fixed-export properties.
+    fn fixed_export_next(state: &mut u64) -> u64 {
+        let mut x = *state;
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        *state = x;
+        x
+    }
+
+    /// The mask that keeps exactly the `top_bits` low bits of the top limb.
+    fn fixed_export_fit_mask(top_bits: usize) -> u64 {
+        if top_bits >= 64 {
+            u64::MAX
+        } else {
+            (1u64 << top_bits) - 1
+        }
+    }
+
+    /// Build a `width`-limb magnitude that fits `num` big-endian bytes, with the
+    /// same boundary shapes as the storage property: zero, one and several
+    /// leading zero limbs, a partial top limb, a filled top limb, and a full value.
+    fn fixed_export_case(state: &mut u64, width: usize, num: usize, shape: usize) -> Vec<u64> {
+        let top_bits = num * 8 - (width - 1) * 64;
+        let mask = fixed_export_fit_mask(top_bits);
+        let mut limbs: Vec<u64> = (0..width).map(|_| fixed_export_next(state)).collect();
+        if width > 0 {
+            limbs[width - 1] &= mask;
+        }
+        match shape {
+            0 => limbs.fill(0),
+            1 if width >= 2 => {
+                limbs[width - 1] = 0;
+                limbs[width - 2] |= 1;
+            }
+            2 if width >= 3 => {
+                limbs[width - 1] = 0;
+                limbs[width - 2] = 0;
+                limbs[width - 3] |= 1;
+            }
+            3 if !num.is_multiple_of(8) => limbs[width - 1] &= mask >> 1,
+            3 if width > 0 => limbs[width - 1] = 0x00ff_00ff_00ff_00ff,
+            4 if width > 0 => limbs[width - 1] = mask,
+            _ => {}
+        }
+        limbs
+    }
+
+    /// Round-trip property: a value stored at the public width and fitting `num`
+    /// bytes is exported byte-for-byte as `BN_bn2binpad` encodes it, under both the
+    /// producer-bounded and the unproven selections. Together with the table in
+    /// `bn::bignum`, this covers the zero value, one and several leading zero
+    /// limbs, a partial top limb, and a top limb filled exactly.
+    #[test]
+    fn the_fixed_export_round_trips_every_generated_fitting_case() {
+        use crate::bn::bignum::store_consttime_fixed;
+
+        let mut state = 0xdead_beef_1234_5678u64;
+        let mut checked = 0usize;
+        for num in 1..=33usize {
+            let width = num.div_ceil(8);
+            for shape in 0..6usize {
+                if (shape == 1 && width < 2) || (shape == 2 && width < 3) {
+                    continue;
+                }
+                let limbs = fixed_export_case(&mut state, width, num, shape);
+                let mut b = BigNum {
+                    d: Vec::new(),
+                    neg: 0,
+                    flags: 0,
+                };
+                assert!(store_consttime_fixed(
+                    Some(&mut b),
+                    limbs.clone(),
+                    false,
+                    width
+                ));
+                for bound in [
+                    ExportBound::ReducedBelowPublicModulus,
+                    ExportBound::Unproven,
+                ] {
+                    let mut out = vec![0xAAu8; num];
+                    // SAFETY: `b` is a live `BigNum` and `out` is `num` writable
+                    // bytes; the generated value fits that count.
+                    let rc = unsafe {
+                        export_decrypted_fixed(&b, out.as_mut_ptr(), num as c_int, bound)
+                    };
+                    assert_eq!(rc, num as c_int, "num={num} shape={shape}");
+                    let mut reference = vec![0u8; num];
+                    // SAFETY: as above; the authority's padding writer.
+                    let rc_ref = unsafe { BN_bn2binpad(&b, reference.as_mut_ptr(), num as c_int) };
+                    assert_eq!(rc_ref, num as c_int);
+                    assert_eq!(out, reference, "num={num} shape={shape}");
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked >= 300, "the sweep must cover every boundary shape");
+
+        // `num == 0` writes nothing and answers zero.
+        let zero = BigNum {
+            d: Vec::new(),
+            neg: 0,
+            flags: 0,
+        };
+        let mut empty = [0xAAu8; 1];
+        // SAFETY: `num` is zero, so `to` is never written or dereferenced.
+        let rc =
+            unsafe { export_decrypted_fixed(&zero, empty.as_mut_ptr(), 0, ExportBound::Unproven) };
+        assert_eq!(rc, 0);
+    }
+
+    /// Range contract: on a partially used top limb every value that overflows the
+    /// byte count is refused by the helper (and by the authority it defers to),
+    /// never truncated into the caller's buffer. The width-mismatch fallback is
+    /// also exercised: it must keep the authority's accepting *or* rejecting
+    /// answer rather than taking the fast path.
+    #[test]
+    fn the_fixed_export_refuses_every_value_that_exceeds_the_byte_count() {
+        for num in 1..=33usize {
+            // A multiple of 8 uses the whole top limb, so no width-matching value
+            // can overflow: the fast path is valid by construction.
+            if num.is_multiple_of(8) {
+                continue;
+            }
+            let width = num.div_ceil(8);
+            let allowed = num * 8 - (width - 1) * 64;
+            // Exactly 2^(8*num): one byte wider than the target.
+            let mut limbs = vec![0u64; width];
+            limbs[width - 1] = 1u64 << allowed;
+            let b = BigNum {
+                d: limbs,
+                neg: 0,
+                flags: 0,
+            };
+            let mut out = vec![0xAAu8; num];
+            // SAFETY: `b` is live and `out` is `num` writable bytes.
+            let rc = unsafe {
+                export_decrypted_fixed(&b, out.as_mut_ptr(), num as c_int, ExportBound::Unproven)
+            };
+            assert_eq!(rc, -1, "num={num}: an overflowing value must be refused");
+            assert!(
+                out.iter().all(|&byte| byte == 0xAA),
+                "num={num}: a refusal must not leave truncated bytes behind"
+            );
+
+            // The authority refuses it too, so the fallback and the fast path agree.
+            let mut reference = vec![0xAAu8; num];
+            // SAFETY: as above; `BN_bn2binpad` is the authority's conversion.
+            let rc_ref = unsafe { BN_bn2binpad(&b, reference.as_mut_ptr(), num as c_int) };
+            assert_eq!(rc_ref, -1, "num={num}");
+            assert!(reference.iter().all(|&byte| byte == 0xAA));
+
+            // The writer itself would drop the high bits; the helper refused instead.
+            let mut would_truncate = vec![0u8; num];
+            crate::bn::bignum::to_bytes_fixed(&b.d, &mut would_truncate, false);
+            assert_eq!(would_truncate, vec![0u8; num]);
+        }
+
+        // A stored width other than ceil(num/8) takes the authority's conversion:
+        // a value that fits is accepted, one that does not is rejected.
+        let fits = BigNum {
+            d: vec![0x1122_3344_5566_7788, 0, 0],
+            neg: 0,
+            flags: 0,
+        };
+        let mut out = vec![0xAAu8; 9];
+        // SAFETY: `fits` is live and `out` is nine writable bytes.
+        let rc =
+            unsafe { export_decrypted_fixed(&fits, out.as_mut_ptr(), 9, ExportBound::Unproven) };
+        assert_eq!(rc, 9);
+        let mut reference = vec![0u8; 9];
+        // SAFETY: as above.
+        let rc_ref = unsafe { BN_bn2binpad(&fits, reference.as_mut_ptr(), 9) };
+        assert_eq!(rc_ref, 9);
+        assert_eq!(out, reference);
+
+        let oversized = BigNum {
+            d: vec![0, 0, 1],
+            neg: 0,
+            flags: 0,
+        };
+        let mut refused = vec![0xAAu8; 9];
+        // SAFETY: `oversized` is live and `refused` is nine writable bytes.
+        let rc = unsafe {
+            export_decrypted_fixed(&oversized, refused.as_mut_ptr(), 9, ExportBound::Unproven)
+        };
+        assert_eq!(rc, -1);
+        assert!(refused.iter().all(|&byte| byte == 0xAA));
+
+        // Negative lengths and a null destination are refusals, not writes.
+        let live = BigNum {
+            d: vec![1],
+            neg: 0,
+            flags: 0,
+        };
+        let mut one = [0xAAu8; 1];
+        // SAFETY: `live` is live; `num` is negative so no buffer is touched.
+        let rc =
+            unsafe { export_decrypted_fixed(&live, one.as_mut_ptr(), -1, ExportBound::Unproven) };
+        assert_eq!(rc, -1);
+        // SAFETY: `num` is positive but `to` is null, which the helper refuses.
+        let rc = unsafe {
+            export_decrypted_fixed(
+                &live,
+                core::ptr::null_mut(),
+                1,
+                ExportBound::ReducedBelowPublicModulus,
+            )
+        };
+        assert_eq!(rc, -1);
+    }
+
     /// **A custom CRT producer that returns an out-of-range value is refused, not
     /// truncated.**
     ///

@@ -1732,6 +1732,109 @@ mod tests {
         assert!(!mod_sub_fixed_top_in_place(&mut [0u64; 2], &[], &[]));
     }
 
+    /// One deterministic xorshift64 step for the modular-subtraction property.
+    fn mod_sub_next(state: &mut u64) -> u64 {
+        let mut x = *state;
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        *state = x;
+        x
+    }
+
+    /// `a < b` as magnitudes, with missing high limbs read as zero.
+    fn mod_sub_less(a: &[u64], b: &[u64]) -> bool {
+        for i in (0..a.len().max(b.len())).rev() {
+            let x = a.get(i).copied().unwrap_or(0);
+            let y = b.get(i).copied().unwrap_or(0);
+            if x != y {
+                return x < y;
+            }
+        }
+        false
+    }
+
+    /// `a + b` at `width + 1` limbs, so the final carry cannot be lost.
+    fn mod_sub_add(a: &[u64], b: &[u64], width: usize) -> Vec<u64> {
+        let mut out = vec![0u64; width + 1];
+        let mut carry = 0u128;
+        for (i, slot) in out.iter_mut().enumerate().take(width) {
+            let s = a.get(i).copied().unwrap_or(0) as u128
+                + b.get(i).copied().unwrap_or(0) as u128
+                + carry;
+            *slot = s as u64;
+            carry = s >> 64;
+        }
+        out[width] = carry as u64;
+        normalise(&mut out);
+        out
+    }
+
+    /// Property: over the authority's domain (`0 <= a < m`, `0 <= b < 2^w < 2*m`)
+    /// the in-place form produces a fixed-width result that is reduced and
+    /// congruent to `a - b` modulo `m`. The congruence is checked independently
+    /// by division (`rem_fallible`), not by re-running the same subtraction, and
+    /// the copying form must agree limb for limb.
+    #[test]
+    fn mod_sub_fixed_top_in_place_satisfies_the_modular_contract() {
+        let mut state = 0x5eed_1234_9abc_def1u64;
+        let mut checked = 0usize;
+        for n in 1..=4usize {
+            for case in 0..16usize {
+                // Odd modulus with the top bit set, so 2^w < 2*m strictly.
+                let mut m: Vec<u64> = (0..n).map(|_| mod_sub_next(&mut state)).collect();
+                m[0] |= 1;
+                m[n - 1] |= 1 << 63;
+                let raw: Vec<u64> = (0..n).map(|_| mod_sub_next(&mut state)).collect();
+                let mut a = rem_fallible(&raw, &m)
+                    .unwrap_or_else(|| unreachable!("a remainder over an odd modulus succeeds"));
+                a.resize(n, 0);
+                let mut b: Vec<u64> = (0..n).map(|_| mod_sub_next(&mut state)).collect();
+                match case % 4 {
+                    0 if n > 1 => b.truncate(n - 1),
+                    1 => b.clear(),
+                    _ => {}
+                }
+
+                let mut out = a.clone();
+                assert!(mod_sub_fixed_top_in_place(&mut out, &b, &m));
+                assert_eq!(out.len(), n, "the fixed width is kept");
+                let mut reduced = out.clone();
+                normalise(&mut reduced);
+                assert!(mod_sub_less(&reduced, &m), "n={n} case={case} not reduced");
+
+                // Independent congruence check: (result + b) mod m == a mod m.
+                let sum = mod_sub_add(&out, &b, n);
+                let mut got = rem_fallible(&sum, &m)
+                    .unwrap_or_else(|| unreachable!("a remainder over an odd modulus succeeds"));
+                normalise(&mut got);
+                assert_eq!(got, reduced_a(&a), "n={n} case={case}");
+
+                let mut copied = vec![0u64; n];
+                assert!(mod_sub_fixed_top_into(&mut copied, &a, &b, &m));
+                assert_eq!(out, copied, "the copying form must agree");
+                checked += 1;
+            }
+        }
+        assert!(checked >= 64, "the sweep must cover every limb width");
+
+        // The same geometry violations the copying form refuses.
+        assert!(!mod_sub_fixed_top_in_place(&mut [], &[], &[]));
+        assert!(!mod_sub_fixed_top_in_place(&mut [0u64; 2], &[1], &[1u64]));
+        assert!(!mod_sub_fixed_top_in_place(
+            &mut [0u64; 2],
+            &[1, 2, 3],
+            &[1, 2]
+        ));
+    }
+
+    /// A normalised copy of `a` for comparison with the reduced remainder.
+    fn reduced_a(a: &[u64]) -> Vec<u64> {
+        let mut v = a.to_vec();
+        normalise(&mut v);
+        v
+    }
+
     /// The fixed-width product is the same value as [`mul`] at the public
     /// `a.len() + b.len()` width, and it keeps that width with zero high limbs.
     #[test]
