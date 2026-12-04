@@ -1401,8 +1401,8 @@ mod boundary_tests {
     use crate::runtime::bio::bss_mem::BIO_s_mem;
     use crate::runtime::bio::method::{BIO_meth_free, BIO_meth_new, BIO_meth_set_write};
     use crate::runtime::bio::{BIO_ctrl_pending, BIO_free, BIO_new, BIO_write, Bio};
-    use crate::runtime::mem::CRYPTO_free;
     use crate::ssl::adv_alloc::zeroed_ssl;
+    use crate::ssl::crypto_abi::CRYPTO_free;
     use crate::ssl::statem::statem::ossl_statem_in_error;
     use core::mem::MaybeUninit;
 

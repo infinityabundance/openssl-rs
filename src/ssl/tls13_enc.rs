@@ -1337,7 +1337,7 @@ pub(crate) unsafe fn tls13_generate_key_share(
     out_cap: usize,
 ) -> Option<(*mut c_void, usize)> {
     use crate::evp::pkey::{evp_pkey_keygen, EVP_PKEY_free, EVP_PKEY_get1_encoded_public_key};
-    use crate::runtime::mem::CRYPTO_free;
+    use crate::ssl::crypto_abi::CRYPTO_free;
 
     let info = crate::ssl::t1_lib::tls13_group_info(group)?;
     if out.is_null() || out_cap < info.client_share_len {
@@ -1474,7 +1474,7 @@ pub(crate) unsafe fn tls13_server_encapsulate(
     unsafe { EVP_PKEY_CTX_free(ctx) };
     if !ok || clen != info.server_share_len || slen != info.shared_len {
         // SAFETY: `out_secret` is writable for `out_secret_cap` bytes.
-        unsafe { crate::runtime::mem::OPENSSL_cleanse(out_secret.cast(), out_secret_cap) };
+        unsafe { crate::ssl::crypto_abi::OPENSSL_cleanse(out_secret.cast(), out_secret_cap) };
         return None;
     }
     Some((clen, slen))
@@ -1531,7 +1531,7 @@ pub(crate) unsafe fn tls13_client_decapsulate(
     unsafe { EVP_PKEY_CTX_free(ctx) };
     if !ok || slen != info.shared_len {
         // SAFETY: `out_secret` is writable for `out_secret_cap` bytes.
-        unsafe { crate::runtime::mem::OPENSSL_cleanse(out_secret.cast(), out_secret_cap) };
+        unsafe { crate::ssl::crypto_abi::OPENSSL_cleanse(out_secret.cast(), out_secret_cap) };
         return None;
     }
     Some(slen)
@@ -2174,7 +2174,7 @@ pub(crate) unsafe fn tls13_process_finished(s: *mut Ssl, msg: &[u8], secret: *co
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::runtime::mem::CRYPTO_free;
+    use crate::ssl::crypto_abi::CRYPTO_free;
 
     fn hdr_of(rec: &[u8]) -> [u8; 5] {
         let mut hdr = [0u8; 5];
@@ -3274,7 +3274,7 @@ mod tls13_ecdhe_exchange {
                 );
                 assert!(!raw.is_null());
                 // SAFETY: `raw` is the allocator's block from `get1`, owned here.
-                crate::runtime::mem::CRYPTO_free(raw.cast(), core::ptr::null(), 0);
+                crate::ssl::crypto_abi::CRYPTO_free(raw.cast(), core::ptr::null(), 0);
                 crate::evp::pkey::EVP_PKEY_free(key);
             }
         }
@@ -3364,7 +3364,7 @@ mod tls13_hybrid_order {
         ossl_ml_kem_decap, ossl_ml_kem_genkey, ossl_ml_kem_key_free, ossl_ml_kem_key_new,
     };
     use crate::ml_kem::{EVP_PKEY_ML_KEM_1024, EVP_PKEY_ML_KEM_768, ML_KEM_SHARED_SECRET_BYTES};
-    use crate::runtime::mem::CRYPTO_free;
+    use crate::ssl::crypto_abi::CRYPTO_free;
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_lib::{SSL_CTX_free, SSL_CTX_new, SSL_free, SSL_new};
     use crate::ssl::t1_lib::{

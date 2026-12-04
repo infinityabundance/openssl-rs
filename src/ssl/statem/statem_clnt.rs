@@ -1579,7 +1579,7 @@ pub(crate) unsafe fn tls_process_encrypted_extensions(s: *mut Ssl, msg: &[u8]) -
             };
             // SAFETY: `s` is live; `proto` borrows the message and holds `proto.len()` bytes.
             unsafe {
-                use crate::runtime::mem::CRYPTO_memdup;
+                use crate::ssl::crypto_abi::CRYPTO_memdup;
                 let mut slot = (*s).s3_alpn_selected_slot();
                 slot.clear(core::ptr::null(), 0);
                 let dup = CRYPTO_memdup(proto.as_ptr().cast(), proto.len(), core::ptr::null(), 0)
@@ -1731,7 +1731,7 @@ pub(crate) unsafe fn tls_process_certificate_request(s: *mut Ssl, msg: &[u8]) ->
         unsafe {
             let mut slot = (*s).pha_context_slot();
             slot.clear(core::ptr::null(), 0);
-            let dup = crate::runtime::mem::CRYPTO_memdup(
+            let dup = crate::ssl::crypto_abi::CRYPTO_memdup(
                 ctx.as_ptr().cast(),
                 ctx_len,
                 core::ptr::null(),
@@ -4014,7 +4014,7 @@ unsafe fn tls12_client_read_ccs(s: *mut Ssl) -> c_int {
 /// # Safety
 /// `s` is live; `msg` is the full NewSessionTicket message.
 unsafe fn tls12_process_new_session_ticket(s: *mut Ssl, msg: &[u8]) -> c_int {
-    use crate::runtime::mem::CRYPTO_malloc;
+    use crate::ssl::crypto_abi::CRYPTO_malloc;
     if msg.len() < 4 || msg[0] != SSL3_MT_NEWSESSION_TICKET as u8 {
         return 0;
     }
@@ -4090,7 +4090,7 @@ unsafe fn tls12_process_new_session_ticket(s: *mut Ssl, msg: &[u8]) -> c_int {
 /// # Safety
 /// `s` is live and the TLS1.3 handshake has completed; `msg` is the full NewSessionTicket message.
 pub(crate) unsafe fn tls13_process_new_session_ticket(s: *mut Ssl, msg: &[u8]) -> c_int {
-    use crate::runtime::mem::CRYPTO_malloc;
+    use crate::ssl::crypto_abi::CRYPTO_malloc;
     if msg.len() < 4 || msg[0] != SSL3_MT_NEWSESSION_TICKET as u8 {
         return 0;
     }
@@ -4471,8 +4471,8 @@ mod adv_probe {
     #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
     use super::*;
-    use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
     use crate::ssl::adv_alloc::{self, Ev};
+    use crate::ssl::crypto_abi::{CRYPTO_free, CRYPTO_malloc};
     use crate::ssl::ssl_sess::{SSL_SESSION_free, SSL_SESSION_new};
 
     /// The TLS1.2 body `lifetime(4) || ticket_len(2) || ticket`.
@@ -4717,7 +4717,7 @@ mod server_hello_bounds {
     #![allow(clippy::panic)]
 
     use super::*;
-    use crate::runtime::mem::CRYPTO_free;
+    use crate::ssl::crypto_abi::CRYPTO_free;
 
     /// `type || body_len || version(2) || random(32) || sid_len(1) || sid || cipher(2) || 0`.
     fn server_hello(sid: &[u8]) -> Vec<u8> {
@@ -4789,7 +4789,7 @@ mod server_hello_parse {
 
     use super::*;
     use crate::runtime::err::{ERR_clear_error, ERR_get_error};
-    use crate::runtime::mem::CRYPTO_free;
+    use crate::ssl::crypto_abi::CRYPTO_free;
     use crate::ssl::ssl_lib::{SSL_CTX_free, SSL_CTX_new, SSL_free, SSL_new, SslCtx};
     use core::ffi::c_void;
 
@@ -5210,7 +5210,7 @@ mod post_server_hello_parse {
     #![allow(clippy::panic, clippy::expect_used)]
 
     use super::*;
-    use crate::runtime::mem::CRYPTO_free;
+    use crate::ssl::crypto_abi::CRYPTO_free;
     use crate::ssl::ssl_lib::{
         SSL_CTX_free, SSL_CTX_new, SSL_free, SSL_get0_alpn_selected, SSL_new,
     };

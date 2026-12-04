@@ -940,7 +940,7 @@ unsafe fn tls_handle_alpn(s: *mut Ssl) -> c_int {
                     // SAFETY: `s` is live; `selected`/`selected_len` name a live buffer and the
                     // `s3_alpn_selected` member obeys the member-buffer invariant.
                     unsafe {
-                        use crate::runtime::mem::CRYPTO_memdup;
+                        use crate::ssl::crypto_abi::CRYPTO_memdup;
                         let mut slot = (*s).s3_alpn_selected_slot();
                         slot.clear(core::ptr::null(), 0);
                         let dup = CRYPTO_memdup(
@@ -3597,7 +3597,7 @@ pub(crate) unsafe fn tls13_server_send_pha_cert_request(s: *mut Ssl) -> c_int {
         // SAFETY: `s` is live; its `pha_context` member obeys the member-buffer invariant.
         let mut slot = (*s).pha_context_slot();
         slot.clear(core::ptr::null(), 0);
-        let dup = crate::runtime::mem::CRYPTO_memdup(
+        let dup = crate::ssl::crypto_abi::CRYPTO_memdup(
             ctx.as_ptr().cast(),
             ctx.len(),
             core::ptr::null(),
@@ -4466,7 +4466,7 @@ const TLS12_TICKET_LEN: usize = 64;
 /// # Safety
 /// `s` must be a live connection with its handshake session set.
 unsafe fn tls12_construct_new_session_ticket(s: *mut Ssl) -> c_int {
-    use crate::runtime::mem::CRYPTO_malloc;
+    use crate::ssl::crypto_abi::CRYPTO_malloc;
     use crate::ssl::tls13_enc::write_handshake_message;
     // SAFETY: `s` is live.
     let sess = unsafe { (*s).session };
@@ -4562,7 +4562,7 @@ unsafe fn construct_stateless_ticket(s: *mut Ssl) -> Option<Vec<u8>> {
         EVP_CIPHER_CTX_get_iv_length, EVP_CIPHER_CTX_new, EVP_EncryptFinal_ex, EVP_EncryptUpdate,
     };
     use crate::mac::hmac::{HMAC_CTX_new, HMAC_Final, HMAC_Update};
-    use crate::runtime::mem::CRYPTO_malloc;
+    use crate::ssl::crypto_abi::CRYPTO_malloc;
     use crate::ssl::ssl_asn1::i2d_SSL_SESSION;
     // SAFETY: `s` is live.
     unsafe {
@@ -4694,7 +4694,7 @@ unsafe fn tls13_decrypt_ticket(s: *mut Ssl, etick: &[u8]) -> *mut crate::ssl::ss
         EVP_CIPHER_CTX_get_iv_length, EVP_CIPHER_CTX_new, EVP_DecryptFinal_ex, EVP_DecryptUpdate,
     };
     use crate::mac::hmac::{HMAC_CTX_new, HMAC_Final, HMAC_Update};
-    use crate::runtime::mem::CRYPTO_malloc;
+    use crate::ssl::crypto_abi::CRYPTO_malloc;
     use crate::ssl::ssl_asn1::d2i_SSL_SESSION;
     // SAFETY: `s` is live.
     unsafe {
@@ -4809,7 +4809,7 @@ unsafe fn tls13_decrypt_ticket(s: *mut Ssl, etick: &[u8]) -> *mut crate::ssl::ss
 /// # Safety
 /// `s` must be a live server connection whose handshake session is set.
 unsafe fn tls13_construct_new_session_ticket(s: *mut Ssl) -> c_int {
-    use crate::runtime::mem::CRYPTO_malloc;
+    use crate::ssl::crypto_abi::CRYPTO_malloc;
     use crate::ssl::tls13_enc::write_handshake_message;
     // SAFETY: `s` is live.
     unsafe {
@@ -6082,7 +6082,7 @@ mod server_hello_body_tests {
             );
             assert_eq!(tls_construct_server_hello(s, &mut pkt), 0);
             crate::packet::WPACKET_cleanup(&mut pkt);
-            crate::runtime::mem::CRYPTO_free(s.cast(), core::ptr::null(), 0);
+            crate::ssl::crypto_abi::CRYPTO_free(s.cast(), core::ptr::null(), 0);
         }
     }
 }
@@ -6285,7 +6285,7 @@ mod tls13_ticket_finished_tests {
                 (*s).key_update = request;
                 assert_eq!(server13_write_transition(s), WRITE_TRAN_CONTINUE);
                 assert_eq!((*s).hand_state, TLS_ST_SW_KEY_UPDATE);
-                crate::runtime::mem::CRYPTO_free(s.cast(), core::ptr::null(), 0);
+                crate::ssl::crypto_abi::CRYPTO_free(s.cast(), core::ptr::null(), 0);
             }
 
             let s = crate::ssl::adv_alloc::zeroed_ssl();
@@ -6294,7 +6294,7 @@ mod tls13_ticket_finished_tests {
             (*s).key_update = -1;
             assert_eq!(server13_write_transition(s), WRITE_TRAN_FINISHED);
             assert_eq!((*s).hand_state, TLS_ST_OK);
-            crate::runtime::mem::CRYPTO_free(s.cast(), core::ptr::null(), 0);
+            crate::ssl::crypto_abi::CRYPTO_free(s.cast(), core::ptr::null(), 0);
         }
     }
 }
@@ -6821,8 +6821,8 @@ mod adv_probe {
     #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
     use super::*;
-    use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
     use crate::ssl::adv_alloc::{self, Ev};
+    use crate::ssl::crypto_abi::{CRYPTO_free, CRYPTO_malloc};
     use crate::ssl::ssl_sess::{SSL_SESSION_free, SSL_SESSION_new};
 
     /// The refusal path of `tls12_construct_new_session_ticket`: the incumbent ticket is released,

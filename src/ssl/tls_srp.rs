@@ -32,11 +32,11 @@ use core::ptr;
 use crate::bn::bignum::{BN_bin2bn, BN_clear_free, BN_copy, BN_dup, BN_free};
 use crate::ffi::guard_ffi;
 use crate::rand::rand_lib::RAND_priv_bytes_ex;
-use crate::runtime::mem::{CRYPTO_strdup, OPENSSL_cleanse};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::srp::srp_lib::{SRP_Calc_A, SRP_Calc_B_ex, SRP_get_default_gN};
 use crate::srp::srp_vfy::SRP_create_verifier_BN_ex;
+use crate::ssl::crypto_abi::{CRYPTO_strdup, OPENSSL_cleanse};
 use crate::ssl::ssl_lib::{Ssl, SslCtx, SSL_MAX_MASTER_KEY_LENGTH};
 
 /// `SRP_MINIMAL_N` — `include/openssl/srp.h.in:205`; the default minimum group bit length.

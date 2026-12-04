@@ -472,8 +472,8 @@ mod adv_probe {
     #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
     use super::*;
-    use crate::runtime::mem::CRYPTO_free;
     use crate::ssl::adv_alloc::{self, Ev};
+    use crate::ssl::crypto_abi::CRYPTO_free;
     use core::ptr;
 
     #[ignore = "process-global allocator probe; run via scripts/adv-probe.sh"]

@@ -1465,7 +1465,7 @@ impl<'a> SigalgsSlot<'a> {
         *self.len = 0;
         // SAFETY: by the pair invariant the incumbent is NULL or this connection's own single
         // block, whose base pointer is what `CRYPTO_free` releases; NULL is its no-op.
-        unsafe { crate::runtime::mem::CRYPTO_free(old.cast(), file, line) };
+        unsafe { crate::ssl::crypto_abi::CRYPTO_free(old.cast(), file, line) };
     }
 }
 

@@ -78,10 +78,6 @@ use crate::runtime::ex_data::{
     CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_get_ex_data, CRYPTO_new_ex_data,
     CRYPTO_set_ex_data, CryptoExData, CRYPTO_EX_INDEX_SSL, CRYPTO_EX_INDEX_SSL_CTX,
 };
-use crate::runtime::mem::{
-    CRYPTO_calloc, CRYPTO_free, CRYPTO_malloc, CRYPTO_memdup, CRYPTO_realloc, CRYPTO_realloc_array,
-    CRYPTO_strdup, CRYPTO_zalloc,
-};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{NID_sha256, NID_sha512, NID_undef, OBJ_nid2sn};
 use crate::runtime::owned_buf::OwnedBuf;
@@ -93,6 +89,10 @@ use crate::runtime::stack::{
     OpenSslStack,
 };
 use crate::runtime::thread::{CRYPTO_THREAD_lock_free, CRYPTO_THREAD_lock_new, CryptoRwlock};
+use crate::ssl::crypto_abi::{
+    CRYPTO_calloc, CRYPTO_free, CRYPTO_malloc, CRYPTO_memdup, CRYPTO_realloc, CRYPTO_realloc_array,
+    CRYPTO_strdup, CRYPTO_zalloc,
+};
 use crate::ssl::d1_lib::{dtls1_free, dtls1_new_state, Dtls1State};
 use crate::ssl::quic::quic_tls_api::QuicTlsCallbacks;
 use crate::ssl::s3_lib::ssl3_ctrl_set_tlsext_host_name;
@@ -2453,7 +2453,7 @@ impl Ssl {
         // SAFETY: `self` is a live `Ssl`; the member is exactly `TLS13_MAX_SHARED_SECRET`
         // initialised bytes, so the cleanse stays inside its extent.
         unsafe {
-            crate::runtime::mem::OPENSSL_cleanse(
+            crate::ssl::crypto_abi::OPENSSL_cleanse(
                 self.tls13_kex_secret.as_mut_ptr().cast(),
                 crate::ssl::t1_lib::TLS13_MAX_SHARED_SECRET,
             );
@@ -3798,7 +3798,7 @@ unsafe impl CtxDestroy for Ssl {
             crate::evp::pkey::EVP_PKEY_free((*s).peer_tmp.cast());
             // The TLS1.3 hybrid shared secret is secret-bearing and is wiped before the connection
             // block is released; a classical exchange leaves the array zeroed.
-            crate::runtime::mem::OPENSSL_cleanse(
+            crate::ssl::crypto_abi::OPENSSL_cleanse(
                 core::ptr::addr_of_mut!((*s).tls13_kex_secret).cast::<c_void>(),
                 crate::ssl::t1_lib::TLS13_MAX_SHARED_SECRET,
             );
@@ -13141,7 +13141,7 @@ mod adv_member_tests {
     #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
     use super::*;
-    use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_realloc, CRYPTO_zalloc};
+    use crate::ssl::crypto_abi::{CRYPTO_free, CRYPTO_malloc, CRYPTO_realloc, CRYPTO_zalloc};
     use crate::ssl::ssl_sess::{SSL_SESSION_dup, SSL_SESSION_free, SSL_SESSION_new};
 
     /// The member-buffer predicate the refusal test asserts: an empty blob member is `(NULL, 0)`.
@@ -13450,8 +13450,8 @@ mod adv_realloc_probe {
     #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
     use super::*;
-    use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_realloc, CRYPTO_zalloc};
     use crate::ssl::adv_alloc::{self, Ev};
+    use crate::ssl::crypto_abi::{CRYPTO_free, CRYPTO_malloc, CRYPTO_realloc, CRYPTO_zalloc};
 
     fn new_certkey() -> *mut CertKey {
         // SAFETY: `CRYPTO_zalloc` returns NULL or a zeroed block of the requested size; the
