@@ -117,7 +117,9 @@ use std::thread::ThreadId;
 use std::time::{Duration, Instant};
 
 use crate::bn::arith::{BN_add, BN_cmp, BN_div, BN_mod_inverse, BN_mul, BN_sub, BN_ucmp};
-use crate::bn::bignum::{as_mut, as_ref, magnitude, store_consttime_fixed};
+use crate::bn::bignum::{
+    as_mut, as_ref, magnitude, store_consttime_fixed, to_bytes_fixed, FixedWidth,
+};
 use crate::bn::bignum::{
     bn_num_bits_consttime, BN_bin2bn, BN_bn2binpad, BN_free, BN_is_negative, BN_is_zero, BN_new,
     BN_num_bits, BN_set_flags, BN_value_one, BN_with_flags, BigNum,
@@ -1941,6 +1943,43 @@ fn ext_kdk_ready_count(rsa: *mut Rsa) -> usize {
         .count()
 }
 
+/// Export a decryption result as exactly `num` bytes when it is stored at the
+/// public modulus width, walking every limb unconditionally.
+///
+/// `rsa_ossl_mod_exp`'s smooth path leaves its result at the modulus' limb count
+/// (via [`store_consttime_fixed`]), and `num = BN_num_bytes(n) <= that width * 8`.
+/// The value is below `n < 2^(8*num)`, so it fits and the emitted bytes are the same
+/// as [`BN_bn2binpad`] would produce, without that function's value-dependent
+/// leading-zero scan and fit checks. A magnitude stored at any other width takes the
+/// general conversion, preserving the authority's behaviour on the fallback paths.
+///
+/// # Safety
+///
+/// `a` must be null or live; `to` must be writable for `num` bytes when `num > 0`.
+unsafe fn export_decrypted_fixed(a: *const BigNum, to: *mut u8, num: c_int) -> c_int {
+    if num < 0 {
+        return -1;
+    }
+    let width = (num as usize).div_ceil(8);
+    // SAFETY: `a` is null-or-live per this function's `# Safety` section.
+    let fixed = unsafe { as_ref(a) }.and_then(|b| FixedWidth::from_stored(b, width));
+    let Some(view) = fixed else {
+        // Not stored at the public width: keep the authority's conversion.
+        // SAFETY: as this function's `# Safety` section.
+        return unsafe { BN_bn2binpad(a, to, num) };
+    };
+    if num > 0 && to.is_null() {
+        return -1;
+    }
+    if num > 0 {
+        // SAFETY: `to` is writable for `num` bytes and `num > 0` per this
+        // function's `# Safety` section and the check above.
+        let out = unsafe { core::slice::from_raw_parts_mut(to, num as usize) };
+        to_bytes_fixed(view.limbs(), out, false);
+    }
+    num
+}
+
 /// `static int rsa_ossl_private_decrypt(int flen, const unsigned char *from, unsigned char *to,`
 /// `RSA *rsa, int padding)` — `rsa_ossl.c:527-700`.
 ///
@@ -2161,7 +2200,20 @@ unsafe extern "C" fn rsa_ossl_private_decrypt(
                 break 'body;
             }
 
-            let j = BN_bn2binpad(ret, buf, num);
+            /*
+             * Export at the public modulus width. The smooth CRT recombination in
+             * `rsa_ossl_mod_exp` stores the result through `store_consttime_fixed`, so
+             * its magnitude is already exactly the modulus' limb count; the general
+             * `BN_bn2binpad` would still scan for the value's top limb and re-derive
+             * the emitted length from it, which is a function of the secret plaintext
+             * even though the padded length is public. Both emit the same `num` bytes
+             * here because the modexp answer is below `n < 2^(8*num)`; a result not
+             * stored at that width (the unblinded `d` fallback or a non-CRT key) keeps
+             * the authority's conversion. The unpadding decision remains below.
+             */
+            // SAFETY: `ret` is a live `BN_CTX` temporary and `buf` is its `num`-byte
+            // allocation, both established above.
+            let j = export_decrypted_fixed(ret, buf, num);
             if j < 0 {
                 break 'body;
             }

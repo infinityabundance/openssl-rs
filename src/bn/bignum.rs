@@ -1620,6 +1620,27 @@ fn from_bytes(bytes: &[u8], bn: Option<&mut BigNum>, little: bool) -> bool {
     store(bn, d, false)
 }
 
+/// Write a magnitude stored at a **public fixed width** as exactly `out.len()`
+/// bytes, most significant first unless `little`, zero padded on the
+/// insignificant side.
+///
+/// Unlike [`to_bytes`], this walks every limb of `v` at the public width and never
+/// scans for the value's top limb: neither the byte index nor the read depends on
+/// a limb's content. `v` is the initialised slice a [`FixedWidth`] exposes, and the
+/// caller establishes the public geometry — `out.len() <= v.len() * 8` and every bit
+/// of the top limb at or above `out.len() * 8` is zero (the value fits). A byte never
+/// straddles a limb because a byte offset is a multiple of eight bits and eight
+/// divides `Limb`'s width, so each byte is a pure shift of one limb.
+pub(crate) fn to_bytes_fixed(v: &[Limb], out: &mut [u8], little: bool) {
+    let n = out.len();
+    for (i, byte) in out.iter_mut().enumerate() {
+        let bitpos = if little { i * 8 } else { (n - 1 - i) * 8 };
+        // The limb index, the shift and whether the index is in range all depend on
+        // `i`, `n` and `v.len()` — public geometry — never on a limb's value.
+        *byte = v.get(bitpos / 64).map_or(0, |l| (l >> (bitpos % 64)) as u8);
+    }
+}
+
 /// Write the magnitude as `out.len()` bytes, most significant first unless
 /// `little`, zero padded on the insignificant side.
 fn to_bytes(v: &[Limb], out: &mut [u8], little: bool) {
@@ -3370,6 +3391,36 @@ mod tests {
         let mut out = [0u64; WIDTH];
         assert!(copy_magnitude_fixed_width(&mut out, &view));
         assert_eq!(out, [0x0123_4567_89ab_cdef, 0, 0, 0]);
+    }
+
+    /// The width-fixed writer emits exactly the requested bytes, walking the whole
+    /// public limb width, and agrees with the padding writer on a width that leaves
+    /// the top limb partly outside the buffer. Big- and little-endian are both
+    /// covered; the emitted bytes must be identical, only the branch structure
+    /// differs.
+    #[test]
+    fn to_bytes_fixed_matches_the_padding_writer_across_a_partial_top_limb() {
+        // 13 bytes = 104 bits: limb 1 contributes only bit 64, so the value fits.
+        let limbs = [0x1122_3344_5566_7788u64, 0x0000_0000_0000_00a5];
+        let mut fixed = [0u8; 13];
+        to_bytes_fixed(&limbs, &mut fixed, false);
+        let mut reference = [0u8; 13];
+        to_bytes(&limbs, &mut reference, false);
+        assert_eq!(
+            fixed, reference,
+            "big-endian bytes agree with the padding writer"
+        );
+        assert_eq!(fixed[4], 0xa5, "the partial top limb's low byte is emitted");
+        assert_eq!(fixed[12], 0x88, "the low limb's last byte is emitted");
+
+        let mut fixed_le = [0u8; 13];
+        to_bytes_fixed(&limbs, &mut fixed_le, true);
+        let mut reference_le = [0u8; 13];
+        to_bytes(&limbs, &mut reference_le, true);
+        assert_eq!(fixed_le, reference_le, "little-endian bytes agree");
+        assert_eq!(fixed_le[0], 0x88);
+        assert_eq!(fixed_le[8], 0xa5);
+        assert_eq!(fixed_le[12], 0, "the unused top byte is zero padding");
     }
 
     /// ctgrind case for T8: the constant-time store's trim must not branch on the
