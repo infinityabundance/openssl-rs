@@ -1,0 +1,70 @@
+==44711== Memcheck, a memory error detector
+==44711== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==44711== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==44711== Command: /work/court/tmp/ct-release-gate-0057-final/work/bin/ct_rsa noncrt /work/courts/phase18/timing/fixtures/rsa2048.der
+==44711== Parent PID: 44658
+==44711== 
+==44711== Conditional jump or move depends on uninitialised value(s)
+==44711==    at 0x4A03DF3: BN_bn2binpad (in /work/artifacts/phase2/libcrypto.so.3)
+==44711==    by 0x4C2AEC7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/libcrypto.so.3)
+==44711==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==44711==    by 0x109F7C: main (ct_rsa.c:305)
+==44711== 
+==44711== Use of uninitialised value of size 8
+==44711==    at 0x4A03E00: BN_bn2binpad (in /work/artifacts/phase2/libcrypto.so.3)
+==44711==    by 0x4C2AEC7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/libcrypto.so.3)
+==44711==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==44711==    by 0x109F7C: main (ct_rsa.c:305)
+==44711== 
+==44711== Conditional jump or move depends on uninitialised value(s)
+==44711==    at 0x4A03E09: BN_bn2binpad (in /work/artifacts/phase2/libcrypto.so.3)
+==44711==    by 0x4C2AEC7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/libcrypto.so.3)
+==44711==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==44711==    by 0x109F7C: main (ct_rsa.c:305)
+==44711== 
+==44711== Conditional jump or move depends on uninitialised value(s)
+==44711==    at 0x4A03E0F: BN_bn2binpad (in /work/artifacts/phase2/libcrypto.so.3)
+==44711==    by 0x4C2AEC7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/libcrypto.so.3)
+==44711==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==44711==    by 0x109F7C: main (ct_rsa.c:305)
+==44711== 
+==44711== Use of uninitialised value of size 8
+==44711==    at 0x4A03E1B: BN_bn2binpad (in /work/artifacts/phase2/libcrypto.so.3)
+==44711==    by 0x4C2AEC7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/libcrypto.so.3)
+==44711==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==44711==    by 0x109F7C: main (ct_rsa.c:305)
+==44711== 
+==44711== Conditional jump or move depends on uninitialised value(s)
+==44711==    at 0x4A03E36: BN_bn2binpad (in /work/artifacts/phase2/libcrypto.so.3)
+==44711==    by 0x4C2AEC7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/libcrypto.so.3)
+==44711==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==44711==    by 0x109F7C: main (ct_rsa.c:305)
+==44711== 
+==44711== Conditional jump or move depends on uninitialised value(s)
+==44711==    at 0x4A03E54: BN_bn2binpad (in /work/artifacts/phase2/libcrypto.so.3)
+==44711==    by 0x4C2AEC7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/libcrypto.so.3)
+==44711==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==44711==    by 0x109F7C: main (ct_rsa.c:305)
+==44711== 
+==44711== Conditional jump or move depends on uninitialised value(s)
+==44711==    at 0x4A03ECC: BN_bn2binpad (in /work/artifacts/phase2/libcrypto.so.3)
+==44711==    by 0x4C2AEC7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/libcrypto.so.3)
+==44711==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==44711==    by 0x109F7C: main (ct_rsa.c:305)
+==44711== 
+==44711== Conditional jump or move depends on uninitialised value(s)
+==44711==    at 0x4A03F0A: BN_bn2binpad (in /work/artifacts/phase2/libcrypto.so.3)
+==44711==    by 0x4C2AEC7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/libcrypto.so.3)
+==44711==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==44711==    by 0x109F7C: main (ct_rsa.c:305)
+==44711== 
+==44711== 
+==44711== HEAP SUMMARY:
+==44711==     in use at exit: 4,861 bytes in 71 blocks
+==44711==   total heap usage: 165 allocs, 94 frees, 31,754 bytes allocated
+==44711== 
+==44711== For a detailed leak analysis, rerun with: --leak-check=full
+==44711== 
+==44711== Use --track-origins=yes to see where uninitialised values come from
+==44711== For lists of detected and suppressed errors, rerun with: -s
+==44711== ERROR SUMMARY: 263 errors from 9 contexts (suppressed: 0 from 0)

@@ -1,0 +1,39 @@
+==44644== Memcheck, a memory error detector
+==44644== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==44644== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==44644== Command: /work/court/tmp/ct-release-gate-0057/work/bin/pfp31_mlkem --lib /work/artifacts/phase2/libcrypto.so.3 --mode taint --param 1024
+==44644== Parent PID: 44587
+==44644== 
+==44644== Conditional jump or move depends on uninitialised value(s)
+==44644==    at 0x5153529: openssl_rs::ml_kem::arith::matrix_expand (in /work/artifacts/phase2/libcrypto.so.3)
+==44644==    by 0x517F701: openssl_rs::ml_kem::key::ossl_ml_kem_genkey (in /work/artifacts/phase2/libcrypto.so.3)
+==44644==    by 0x504A24A: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/artifacts/phase2/libcrypto.so.3)
+==44644==    by 0x53BFC4B: EVP_PKEY_fromdata (in /work/artifacts/phase2/libcrypto.so.3)
+==44644==    by 0x1095C4: key_from_seed (pfp31_mlkem.c:227)
+==44644==    by 0x109EFC: main (pfp31_mlkem.c:457)
+==44644== 
+==44644== Conditional jump or move depends on uninitialised value(s)
+==44644==    at 0x5153554: openssl_rs::ml_kem::arith::matrix_expand (in /work/artifacts/phase2/libcrypto.so.3)
+==44644==    by 0x517F701: openssl_rs::ml_kem::key::ossl_ml_kem_genkey (in /work/artifacts/phase2/libcrypto.so.3)
+==44644==    by 0x504A24A: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/artifacts/phase2/libcrypto.so.3)
+==44644==    by 0x53BFC4B: EVP_PKEY_fromdata (in /work/artifacts/phase2/libcrypto.so.3)
+==44644==    by 0x1095C4: key_from_seed (pfp31_mlkem.c:227)
+==44644==    by 0x109EFC: main (pfp31_mlkem.c:457)
+==44644== 
+==44644== Conditional jump or move depends on uninitialised value(s)
+==44644==    at 0x504B4FF: openssl_rs::provider::ml_kem_kmgmt::ml_kem_pairwise_test (in /work/artifacts/phase2/libcrypto.so.3)
+==44644==    by 0x504A2B2: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/artifacts/phase2/libcrypto.so.3)
+==44644==    by 0x53BFC4B: EVP_PKEY_fromdata (in /work/artifacts/phase2/libcrypto.so.3)
+==44644==    by 0x1095C4: key_from_seed (pfp31_mlkem.c:227)
+==44644==    by 0x109EFC: main (pfp31_mlkem.c:457)
+==44644== 
+==44644== 
+==44644== HEAP SUMMARY:
+==44644==     in use at exit: 345,685 bytes in 3,714 blocks
+==44644==   total heap usage: 11,139 allocs, 7,425 frees, 591,514 bytes allocated
+==44644== 
+==44644== For a detailed leak analysis, rerun with: --leak-check=full
+==44644== 
+==44644== Use --track-origins=yes to see where uninitialised values come from
+==44644== For lists of detected and suppressed errors, rerun with: -s
+==44644== ERROR SUMMARY: 4990 errors from 3 contexts (suppressed: 0 from 0)

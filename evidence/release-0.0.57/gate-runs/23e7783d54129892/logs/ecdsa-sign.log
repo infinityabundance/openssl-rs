@@ -1,0 +1,61 @@
+==44712== Memcheck, a memory error detector
+==44712== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==44712== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==44712== Command: /work/court/tmp/ct-release-gate-0057-final/work/bin/ecdsa_ct ecdsa
+==44712== Parent PID: 44658
+==44712== 
+==44712== Conditional jump or move depends on uninitialised value(s)
+==44712==    at 0x49B4BA6: openssl_rs::bn::bignum::from_bytes (in /work/artifacts/phase2/libcrypto.so.3)
+==44712==    by 0x4A038EB: BN_bin2bn (in /work/artifacts/phase2/libcrypto.so.3)
+==44712==    by 0x4C7825E: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/libcrypto.so.3)
+==44712==    by 0x4C9B7F3: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/libcrypto.so.3)
+==44712==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==44712==    by 0x1095D8: main (ecdsa_ct.c:176)
+==44712== 
+==44712== Conditional jump or move depends on uninitialised value(s)
+==44712==    at 0x4C76C2D: openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32 (in /work/artifacts/phase2/libcrypto.so.3)
+==44712==    by 0x4C47B3F: openssl_rs::ec::p256::fixed_base::draw_typed_nonce (in /work/artifacts/phase2/libcrypto.so.3)
+==44712==    by 0x4C78D98: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/artifacts/phase2/libcrypto.so.3)
+==44712==    by 0x4C7837A: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/libcrypto.so.3)
+==44712==    by 0x4C9B7F3: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/libcrypto.so.3)
+==44712==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==44712==    by 0x1095D8: main (ecdsa_ct.c:176)
+==44712== 
+==44712== Conditional jump or move depends on uninitialised value(s)
+==44712==    at 0x4C78DE9: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/artifacts/phase2/libcrypto.so.3)
+==44712==    by 0x4C7837A: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/libcrypto.so.3)
+==44712==    by 0x4C9B7F3: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/libcrypto.so.3)
+==44712==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==44712==    by 0x1095D8: main (ecdsa_ct.c:176)
+==44712== 
+==44712== Conditional jump or move depends on uninitialised value(s)
+==44712==    at 0x4C47E07: openssl_rs::ec::p256::fixed_base::typed_base_mul_x (in /work/artifacts/phase2/libcrypto.so.3)
+==44712==    by 0x4C78DFF: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/artifacts/phase2/libcrypto.so.3)
+==44712==    by 0x4C7837A: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/libcrypto.so.3)
+==44712==    by 0x4C9B7F3: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/libcrypto.so.3)
+==44712==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==44712==    by 0x1095D8: main (ecdsa_ct.c:176)
+==44712== 
+==44712== Conditional jump or move depends on uninitialised value(s)
+==44712==    at 0x4C78E50: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/artifacts/phase2/libcrypto.so.3)
+==44712==    by 0x4C7837A: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/libcrypto.so.3)
+==44712==    by 0x4C9B7F3: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/libcrypto.so.3)
+==44712==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==44712==    by 0x1095D8: main (ecdsa_ct.c:176)
+==44712== 
+==44712== Conditional jump or move depends on uninitialised value(s)
+==44712==    at 0x4C78769: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/libcrypto.so.3)
+==44712==    by 0x4C9B7F3: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/libcrypto.so.3)
+==44712==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==44712==    by 0x1095D8: main (ecdsa_ct.c:176)
+==44712== 
+==44712== 
+==44712== HEAP SUMMARY:
+==44712==     in use at exit: 258,986 bytes in 3,002 blocks
+==44712==   total heap usage: 24,113 allocs, 21,111 frees, 1,099,606 bytes allocated
+==44712== 
+==44712== For a detailed leak analysis, rerun with: --leak-check=full
+==44712== 
+==44712== Use --track-origins=yes to see where uninitialised values come from
+==44712== For lists of detected and suppressed errors, rerun with: -s
+==44712== ERROR SUMMARY: 9 errors from 6 contexts (suppressed: 0 from 0)
