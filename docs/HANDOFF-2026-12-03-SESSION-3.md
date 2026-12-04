@@ -389,3 +389,48 @@ only and is marked NOT_RUN where a DSO-bound differential would be needed.
 
 Next: `CT-ECDSA-PUBLISHED-S`, the P-256 typed path, public non-ladder
 callers, CI wiring for the gate, and the runtime partition.
+
+## Session 4, shipping
+
+Floor **2788 passed / 0 failed / 56 ignored**. Ledger **65 items (DONE 38 /
+OPEN 19 / CLOSED 1 / NOT_RUN 4 / BLOCKED 3)**. `staging` is at `8fc45870f`;
+`main` is still at `843c91c0`.
+
+- **`RELEASE-0.0.56` DONE.** `openssl-rs v0.0.56` was published to crates.io on
+  2026-12-04 from `release/0.0.56` at `8db300573`, tag `v0.0.56`. The crate is
+  **9.77 MiB**, has **zero `evidence/**` entries**, and the packaged source
+  compiles: the `.crate` was extracted and `cargo test --lib --no-run` ran in it.
+  `release/0.0.56` was fast-forwarded into `staging`. Development snapshot: no
+  verified-release or `SAFE_COMPATIBLE` claim.
+- **Three P0s closed.** (1) Barrett secret temporaries now use `SecretBuf` with a
+  live drop-probe test, an oversized dividend is refused, and the modulus copy is
+  fallible (`70f0621f0`). (2) Every RSA key mutation invalidates the admitted
+  cache; three defects were fixed, including a use-after-free where blindings held
+  a freed Montgomery context, with a mutation control (`5ed3f63d1`). (3) The
+  release gate now accepts a context only on a digest-keyed instruction-extent
+  plus caller-chain witness, and a moved-context control returns `UNCLASSIFIED`
+  (`8fc45870f`).
+
+Still carried, not closed:
+
+- external `RSA_METHOD`/`ENGINE` callbacks can mutate without bumping, recorded at
+  `src/rsa/object.rs:531-540` (`RSA-CALLBACK-MUTATION`);
+- `CT-ECDSA-PUBLISHED-S`;
+- Miri is `NOT_RUN` for toolchain reasons (`MIRI-STORAGE`);
+- full CI still fails on static gates, callback enumeration and active-stratum
+  courts, so `CI-PROMOTE` stays `OPEN`;
+- `main` is unchanged at `843c91c0`.
+
+## Verbatim next brief
+
+> Resume from `docs/HANDOFF-2026-12-03-SESSION-3.md` and `docs/TODO-LEDGER.md`.
+> (1) Continue the EC typed workspace for the remaining non-ladder callers.
+> (2) Close `CT-ECDSA-PUBLISHED-S` by recording the authorised-boundary argument
+> for the published `s` length (or establishing value-identity with the
+> authority), re-running P-384/P-521 ctgrind, PFP-11 and timing if changed.
+> (3) Move the downstream L7 count toward 200 from a re-measured P1000 plane; do
+> not claim 200 before the measurement. (4) Put the two owner decisions to the
+> owner: whether to restore the external FRF venue or change the required-check
+> configuration, and how to dispose of the genuine `xilinx-bootgen`
+> `DROP_IN_FAIL` for the Phase-24 seal. Do not advance `main` and do not
+> hand-write a claim while either decision is open.
