@@ -1943,6 +1943,23 @@ fn ext_kdk_ready_count(rsa: *mut Rsa) -> usize {
         .count()
 }
 
+/// The producer's proof that an exported magnitude is below `2^(8*num)`, which is
+/// what makes the fixed-width conversion byte-identical to [`BN_bn2binpad`].
+///
+/// The proof is a *public* fact about the arithmetic that produced the value, never
+/// a comparison against the secret magnitude: a value test here would branch on
+/// secret content, which is exactly the dependence this fast path exists to remove.
+#[derive(Clone, Copy)]
+enum ExportBound {
+    /// Every producer on the path reduces modulo `n` (the builtin Montgomery/CRT
+    /// arithmetic, or the blinding inversion `BN_BLINDING_invert_ex`), so the result
+    /// is `a < n < 2^(8*num)` because `num = BN_num_bytes(n)`.
+    ReducedBelowPublicModulus,
+    /// No producer proof. The fast path is then allowed only when the top limb is
+    /// fully used (`num % 8 == 0`), where every width-limb value fits by construction.
+    Unproven,
+}
+
 /// Export a decryption result as exactly `num` bytes when it is stored at the
 /// public modulus width, walking every limb unconditionally.
 ///
@@ -1953,10 +1970,24 @@ fn ext_kdk_ready_count(rsa: *mut Rsa) -> usize {
 /// leading-zero scan and fit checks. A magnitude stored at any other width takes the
 /// general conversion, preserving the authority's behaviour on the fallback paths.
 ///
+/// **The width test alone does not prove the value fits.** When `num` is not a
+/// multiple of 8 the top limb carries bits above byte `num`, so a width-matching
+/// value could overflow `num` bytes even though it is stored at `width` limbs. A
+/// value check cannot be used to detect that without branching on secret content, so
+/// the partial case additionally requires [`ExportBound::ReducedBelowPublicModulus`]
+/// and otherwise defers to the authority's rejecting conversion. Every producer that
+/// reaches this function with that bound is enumerated on `rsa_ossl_private_decrypt`'s
+/// export site; a producer that cannot establish it must pass `Unproven`.
+///
 /// # Safety
 ///
 /// `a` must be null or live; `to` must be writable for `num` bytes when `num > 0`.
-unsafe fn export_decrypted_fixed(a: *const BigNum, to: *mut u8, num: c_int) -> c_int {
+unsafe fn export_decrypted_fixed(
+    a: *const BigNum,
+    to: *mut u8,
+    num: c_int,
+    bound: ExportBound,
+) -> c_int {
     if num < 0 {
         return -1;
     }
@@ -1968,6 +1999,14 @@ unsafe fn export_decrypted_fixed(a: *const BigNum, to: *mut u8, num: c_int) -> c
         // SAFETY: as this function's `# Safety` section.
         return unsafe { BN_bn2binpad(a, to, num) };
     };
+    // Public geometry only: the limb count matched above, but a partially used top
+    // limb can hold bits above byte `num`. Without a producer bound, `BN_bn2binpad`
+    // is the only sound conversion; it rejects an overflow that `to_bytes_fixed`
+    // would silently truncate.
+    if num % 8 != 0 && matches!(bound, ExportBound::Unproven) {
+        // SAFETY: as this function's `# Safety` section.
+        return unsafe { BN_bn2binpad(a, to, num) };
+    }
     if num > 0 && to.is_null() {
         return -1;
     }
@@ -2206,14 +2245,41 @@ unsafe extern "C" fn rsa_ossl_private_decrypt(
              * its magnitude is already exactly the modulus' limb count; the general
              * `BN_bn2binpad` would still scan for the value's top limb and re-derive
              * the emitted length from it, which is a function of the secret plaintext
-             * even though the padded length is public. Both emit the same `num` bytes
-             * here because the modexp answer is below `n < 2^(8*num)`; a result not
-             * stored at that width (the unblinded `d` fallback or a non-CRT key) keeps
-             * the authority's conversion. The unpadding decision remains below.
+             * even though the padded length is public.
+             *
+             * The fast path is taken only under a *public* proof that the value fits,
+             * because a width match does not imply that when the top limb is partial:
+             *   1. Blinding was applied: `BN_BLINDING_invert_ex` reduces modulo `n`, so
+             *      the value is `< n < 2^(8*num)` regardless of the method table.
+             *   2. CRT with the builtin `rsa_ossl_mod_exp`: every arm (smooth
+             *      recombination, the generic per-prime combine, and the unblinded `d`
+             *      tail fallback) answers a residue modulo `n`, again `< n`.
+             *   3. Non-CRT with the builtin `BN_mod_exp_mont`: the result is reduced
+             *      modulo `n`, again `< n`.
+             * A custom `rsa_mod_exp`/`bn_mod_exp` is an arbitrary in-process producer
+             * and proves nothing about the range, so it passes `Unproven` and, when the
+             * top limb is partial, keeps the authority's rejecting conversion. When the
+             * top limb is fully used (`num % 8 == 0`) every width-limb value fits and the
+             * fast path is sound for every producer. The unblinded `d` fallback inside
+             * the builtin CRT arm is the case 2 tail, not a separate method table.
              */
+            let builtin_crt = {
+                let builtin: crate::rsa::RsaModExpFn = rsa_ossl_mod_exp;
+                crt && (*(*rsa).meth)
+                    .rsa_mod_exp
+                    .is_some_and(|f| core::ptr::fn_addr_eq(f, builtin))
+            };
+            let bound = if !blinding.is_null()
+                || builtin_crt
+                || (!crt && is_mont_bn_mod_exp((*rsa).meth))
+            {
+                ExportBound::ReducedBelowPublicModulus
+            } else {
+                ExportBound::Unproven
+            };
             // SAFETY: `ret` is a live `BN_CTX` temporary and `buf` is its `num`-byte
             // allocation, both established above.
-            let j = export_decrypted_fixed(ret, buf, num);
+            let j = export_decrypted_fixed(ret, buf, num, bound);
             if j < 0 {
                 break 'body;
             }
@@ -4946,6 +5012,162 @@ mod tests {
                 ) < 0
             );
             ERR_clear_error();
+
+            RSA_free(rsa);
+            BN_free(e);
+        }
+    }
+
+    /// **The fixed-width export refuses a partial-top-limb value it cannot bound.**
+    ///
+    /// The fast path is selected by a public limb-count match, but a width match does
+    /// not imply the value fits: here a 9-byte target leaves the top limb contributing
+    /// only eight bits, so a value carrying higher bits would be *silently truncated*
+    /// by `to_bytes_fixed` (the whole top limb drops out). With no producer proof the
+    /// helper must defer to `BN_bn2binpad`, which rejects an overflow.
+    ///
+    /// This drives the helper directly; the real C entry point is exercised by
+    /// [`an_oversized_custom_crt_result_is_refused_not_truncated`].
+    #[test]
+    fn the_fixed_export_refuses_an_unbounded_partial_top_limb() {
+        // 9 bytes = two limbs, byte 9 ends eight bits into the top limb (bits 64..72),
+        // so bits 72.. of the top limb do not fit.
+        let mut a = BigNum {
+            d: vec![0x1122_3344_5566_7788, 0x0000_0000_0000_ff00],
+            neg: 0,
+            flags: 0,
+        };
+        let mut out = [0xAAu8; 9];
+        // SAFETY: `a` is a live BigNum and `out` is nine writable bytes.
+        unsafe {
+            assert_eq!(
+                export_decrypted_fixed(&a, out.as_mut_ptr(), 9, ExportBound::Unproven),
+                -1,
+                "an unbounded value that overflows the byte count must be refused"
+            );
+        }
+        assert_eq!(
+            out, [0xAA; 9],
+            "a refusal must not leave the truncated value behind"
+        );
+
+        // A value that genuinely fits the partial top limb is still exported in full
+        // by the producer-bound fast path, byte-for-byte with the authority.
+        a.d[1] = 0x0000_0000_0000_00a5;
+        let mut fixed = [0u8; 9];
+        let mut reference = [0u8; 9];
+        // SAFETY: `a` is live; both buffers are nine bytes.
+        unsafe {
+            assert_eq!(
+                export_decrypted_fixed(
+                    &a,
+                    fixed.as_mut_ptr(),
+                    9,
+                    ExportBound::ReducedBelowPublicModulus,
+                ),
+                9
+            );
+            assert_eq!(BN_bn2binpad(&a, reference.as_mut_ptr(), 9), 9);
+        }
+        assert_eq!(
+            fixed, reference,
+            "the bounded fast path matches the authority"
+        );
+    }
+
+    /// **A custom CRT producer that returns an out-of-range value is refused, not
+    /// truncated.**
+    ///
+    /// The fast path cannot prove the output range for an arbitrary method table, so on
+    /// a partially used top limb it must fall back to the authority's rejecting
+    /// conversion. This drives the real entry point
+    /// (`RSA_private_decrypt` -> `rsa_ossl_private_decrypt` -> `export_decrypted_fixed`)
+    /// with a custom `rsa_mod_exp` that stores a value at the modulus' limb count but
+    /// with high bits above the modulus' byte count. The answer must be the authority's
+    /// `-1`, not the silently truncated bytes a width-only check would emit.
+    #[test]
+    fn an_oversized_custom_crt_result_is_refused_not_truncated() {
+        use crate::bn::bignum::{BN_free, BN_new, BN_set_bit};
+        use crate::rsa::gen::RSA_generate_key_ex;
+        use crate::rsa::object::{
+            RSA_free, RSA_new, RSA_private_decrypt, RSA_set_flags, RSA_set_method, RSA_size,
+            RSA_FLAG_CACHE_PUBLIC, RSA_FLAG_NO_BLINDING,
+        };
+        use crate::rsa::{RSA_meth_dup, RSA_meth_free, RSA_meth_set_mod_exp};
+
+        // A CRT producer that writes a full-width value whose top limb overflows the
+        // modulus' byte count. No real key can answer this; it models a custom method
+        // table reaching the export with an unproven range.
+        unsafe extern "C" fn oversized(
+            r0: *mut BigNum,
+            _i: *const BigNum,
+            _rsa: *mut Rsa,
+            _ctx: *mut BnCtx,
+        ) -> c_int {
+            // 17 limbs = 136 bytes, while the modulus below is 129 bytes, so the top
+            // limb carries bits above byte 129. The old width-only gate truncated it.
+            // SAFETY: `r0` is the live output BIGNUM the caller passes.
+            unsafe {
+                (*r0).d = vec![0xAAAA_AAAA_AAAA_AAAAu64; 17];
+                (*r0).neg = 0;
+            }
+            1
+        }
+
+        // SAFETY: every object is created and released here.
+        unsafe {
+            let e = BN_new();
+            assert_eq!(BN_set_word(e, 65537), 1);
+            let rsa = RSA_new();
+            assert!(RSA_generate_key_ex(rsa, 1024, e, ptr::null_mut()) == 1);
+
+            // Force a modulus whose byte count is not a multiple of 8: 2^1024 is 129
+            // bytes (17 limbs, 8 valid top-limb bits). The CRT arithmetic is replaced
+            // below, so the key need not be internally consistent for this export test.
+            let n = BN_new();
+            assert!(!n.is_null());
+            assert_eq!(BN_set_bit(n, 1024), 1);
+            BN_free((*rsa).n);
+            (*rsa).n = n;
+            assert_eq!(RSA_size(rsa), 129);
+            assert_eq!(RSA_size(rsa) % 8, 1, "the top limb must be partial");
+
+            let default = RSA_get_default_method();
+            let custom = RSA_meth_dup(default);
+            assert!(!custom.is_null());
+            assert_eq!(RSA_meth_set_mod_exp(custom, Some(oversized)), 1);
+            let saved = (*rsa).meth;
+            assert_eq!(RSA_set_method(rsa, custom), 1);
+
+            // Blinding off so the custom result is what reaches the export, and clear
+            // the public-cache flag so the even synthetic modulus is never fed to a
+            // Montgomery precomputation this test does not exercise.
+            RSA_set_flags(rsa, RSA_FLAG_NO_BLINDING);
+            (*rsa).flags &= !RSA_FLAG_CACHE_PUBLIC;
+
+            let mut input = [0u8; 129];
+            input[128] = 1;
+            let mut out = vec![0xAAu8; 129];
+            let r = RSA_private_decrypt(
+                129,
+                input.as_ptr(),
+                out.as_mut_ptr(),
+                rsa,
+                crate::evp::pkey_ctx::RSA_NO_PADDING,
+            );
+
+            (*rsa).meth = saved;
+            RSA_meth_free(custom);
+
+            assert!(
+                r < 0,
+                "an out-of-range custom CRT result must be refused, not truncated: {r}"
+            );
+            assert_eq!(
+                out,
+                vec![0xAAu8; 129],
+                "a refusal must not leave a truncated plaintext"
+            );
 
             RSA_free(rsa);
             BN_free(e);
