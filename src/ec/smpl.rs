@@ -36,15 +36,15 @@ use crate::bn::arith::{
     BN_mod_sub_quick, BN_mul_word, BN_nnmod, BN_rshift1, BN_ucmp, BN_usub,
 };
 use crate::bn::bignum::{
-    as_mut, as_ref, magnitude, store_consttime_fixed, BN_clear_free, BN_copy, BN_free, BN_is_odd,
-    BN_is_one, BN_is_zero, BN_new, BN_num_bits, BN_set_negative, BN_set_word, BN_value_one,
-    BN_zero_ex, BigNum,
+    as_mut, as_ref, magnitude, store, store_consttime_fixed, BN_clear_free, BN_copy, BN_free,
+    BN_is_odd, BN_is_one, BN_is_zero, BN_new, BN_num_bits, BN_set_negative, BN_set_word,
+    BN_value_one, BN_zero_ex, BigNum,
 };
 use crate::bn::ctx::{
     BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new_ex, BN_CTX_secure_new_ex, BN_CTX_start, BnCtx,
 };
 use crate::bn::limbs;
-use crate::bn::mont::{mod_mul_montgomery_fixed_width, MontCtx};
+use crate::bn::mont::{mod_mul_montgomery_fixed_width, to_montgomery_fixed_width, MontCtx};
 use crate::bn::rand::BN_priv_rand_range_ex;
 use crate::ec::ecdh_ossl::ossl_ecdh_simple_compute_key;
 use crate::ec::ecdsa_ossl::{
@@ -2954,6 +2954,216 @@ pub(crate) fn declassify_coordinate_fixed_owned(dst: &mut BigNum, src: &Canonica
     store_coordinate_fixed_owned(dst, src.as_limbs())
 }
 
+/// Decode a fixed-width Montgomery coordinate to its plain value, keeping the
+/// modulus' public limb count.
+///
+/// `mont_mul(a, 1)` is `a * R^-1`, the same conversion [`BN_from_montgomery`]
+/// performs, but [`mod_mul_montgomery_fixed_width`] leaves the result at the
+/// public width. Both operands have public lengths here: `a` is the ladder's
+/// fixed-width state and the one is a single limb.
+///
+/// # Safety
+///
+/// `mont` is a live, immutable Montgomery context for `group->field`; `out` and
+/// `a` are live `BIGNUM`s; `a` holds a residue in `[0, group->field)`.
+unsafe fn mont_decode_fixed_store(
+    mont: *const MontCtx,
+    out: *mut BigNum,
+    a: *const BigNum,
+    width: usize,
+) -> bool {
+    // SAFETY: the caller's contract makes every pointer live; the shared read
+    // ends before `out` is borrowed.
+    let plain = unsafe {
+        let ad = magnitude(as_ref(a));
+        match mod_mul_montgomery_fixed_width(mont, ad, &[1u64]) {
+            Some(v) => v,
+            None => return false,
+        }
+    };
+    // SAFETY: `out` is live per this function's `# Safety` section.
+    store_consttime_fixed(unsafe { as_mut(out) }, plain, false, width)
+}
+
+/// Encode a fixed-width plain coordinate into the Montgomery domain, keeping the
+/// modulus' public limb count.
+///
+/// The input is already at the public width, so the zero-extension inside
+/// [`to_montgomery_fixed_width`] never reads a secret-derived length.
+///
+/// # Safety
+///
+/// `mont` is a live, immutable Montgomery context for `group->field`; `out` and
+/// `a` are live `BIGNUM`s; `a` holds a residue in `[0, group->field)`.
+unsafe fn mont_encode_fixed_store(
+    mont: *const MontCtx,
+    out: *mut BigNum,
+    a: *const BigNum,
+    width: usize,
+) -> bool {
+    // SAFETY: the caller's contract makes every pointer live; the shared read
+    // ends before `out` is borrowed.
+    let encoded = unsafe {
+        let ad = magnitude(as_ref(a));
+        match to_montgomery_fixed_width(mont, ad) {
+            Some(v) => v,
+            None => return false,
+        }
+    };
+    // SAFETY: `out` is live per this function's `# Safety` section.
+    store_consttime_fixed(unsafe { as_mut(out) }, encoded, false, width)
+}
+
+/// The final affine-coordinate multiply, published in the normalised form
+/// `EC_POINT`'s public representation requires.
+///
+/// Every operand is at the modulus' public width, so no copy length is
+/// secret-derived; only the single boundary trim in [`store`] looks at the
+/// value, exactly where `ladder_post` hands the result back.
+///
+/// # Safety
+///
+/// `mont` is a live, immutable Montgomery context for `group->field`; `out`, `a`
+/// and `b` are live `BIGNUM`s; `a` and `b` hold residues in `[0, group->field)`.
+unsafe fn mont_mul_publish(
+    mont: *const MontCtx,
+    out: *mut BigNum,
+    a: *const BigNum,
+    b: *const BigNum,
+) -> bool {
+    // SAFETY: the caller's contract makes every pointer live; the shared reads
+    // end before `out` is borrowed.
+    let product = unsafe {
+        let ad = magnitude(as_ref(a));
+        let bd = magnitude(as_ref(b));
+        match mod_mul_montgomery_fixed_width(mont, ad, bd) {
+            Some(v) => v,
+            None => return false,
+        }
+    };
+    // SAFETY: `out` is live per this function's `# Safety` section.
+    store(unsafe { as_mut(out) }, product, false)
+}
+
+/// `int ossl_ec_GFp_simple_ladder_post` for an admitted Montgomery field, run
+/// over fixed-width state.
+///
+/// The authority's dataflow at `crypto/ec/ecp_smpl.c:1648-1720` is reproduced
+/// step for step, including the inverse's `decode`/`invert`/`encode` sequence.
+/// The difference is storage: every multiply and square goes through
+/// [`mod_mul_montgomery_fixed_width`], every add/sub through
+/// [`mod_add_reduced_ct_fixed`]/[`mod_sub_reduced_ct_fixed`], the two shifts
+/// through [`mod_lshift1_quick_fixed`], and the inverse is published by
+/// [`ossl_ec_GFp_mont_field_inv_fixed`] at the public width. The two final
+/// products are normalised in [`mont_mul_publish`], which is this function's
+/// only value-dependent trim and the point where `EC_POINT`'s canonical
+/// representation is restored.
+///
+/// Only the admitted P-384/P-521 Montgomery groups reach here; every other
+/// method keeps the authority's normalising body.
+///
+/// # Safety
+///
+/// `group` is a live admitted group; `r`, `s`, `p` are live points whose X/Z
+/// magnitudes are at `group->field.d.len()` limbs and in `[0, group->field)`;
+/// `p`'s X is at that width; `ctx` is a live context.
+#[allow(non_snake_case)] // named after the authority's post it mirrors
+pub(crate) unsafe extern "C" fn ossl_ec_GFp_mont_ladder_post(
+    group: *const EcGroup,
+    r: *mut EcPoint,
+    s: *mut EcPoint,
+    p: *mut EcPoint,
+    ctx: *mut BnCtx,
+) -> c_int {
+    let mut ret = 0;
+
+    // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
+    unsafe {
+        if BN_is_zero((*r).z) != 0 {
+            return EC_POINT_set_to_infinity(group, r);
+        }
+
+        if BN_is_zero((*s).z) != 0 {
+            if EC_POINT_copy(r, p) == 0 || EC_POINT_invert(group, r, ctx) == 0 {
+                return 0;
+            }
+            return 1;
+        }
+
+        let field = (*group).field;
+        let n = (*field).d.len();
+        if n == 0 {
+            return 0;
+        }
+        let Some(mont) = crate::ec::mont::mont_field_data(&*group) else {
+            return 0;
+        };
+        let mont = mont.cast_const();
+
+        BN_CTX_start(ctx);
+        let t0 = BN_CTX_get(ctx);
+        let t1 = BN_CTX_get(ctx);
+        let t2 = BN_CTX_get(ctx);
+        let t3 = BN_CTX_get(ctx);
+        let t4 = BN_CTX_get(ctx);
+        let t5 = BN_CTX_get(ctx);
+        let t6 = BN_CTX_get(ctx);
+
+        'err: {
+            if t6.is_null()
+                || !mod_lshift1_quick_fixed(t4, (*p).y, field)
+                || !mont_mul_fixed_store(mont, t6, (*r).x, t4, n)
+                || !mont_mul_fixed_store(mont, t6, (*s).z, t6, n)
+                || !mont_mul_fixed_store(mont, t5, (*r).z, t6, n)
+                || !mod_lshift1_quick_fixed(t1, (*group).b, field)
+                || !mont_mul_fixed_store(mont, t1, (*s).z, t1, n)
+                || !mont_mul_fixed_store(mont, t3, (*r).z, (*r).z, n)
+                || !mont_mul_fixed_store(mont, t2, t3, t1, n)
+                || !mont_mul_fixed_store(mont, t6, (*r).z, (*group).a, n)
+                || !mont_mul_fixed_store(mont, t1, (*p).x, (*r).x, n)
+                || !mod_add_reduced_ct_fixed(t1, t1, t6, field)
+                || !mont_mul_fixed_store(mont, t1, (*s).z, t1, n)
+                || !mont_mul_fixed_store(mont, t0, (*p).x, (*r).z, n)
+                || !mod_add_reduced_ct_fixed(t6, (*r).x, t0, field)
+                || !mont_mul_fixed_store(mont, t6, t6, t1, n)
+                || !mod_add_reduced_ct_fixed(t6, t6, t2, field)
+                || !mod_sub_reduced_ct_fixed(t0, t0, (*r).x, field)
+                || !mont_mul_fixed_store(mont, t0, t0, t0, n)
+                || !mont_mul_fixed_store(mont, t0, t0, (*s).x, n)
+                || !mod_sub_reduced_ct_fixed(t0, t6, t0, field)
+                || !mont_mul_fixed_store(mont, t1, (*s).z, t4, n)
+                || !mont_mul_fixed_store(mont, t1, t3, t1, n)
+                || !mont_decode_fixed_store(mont, t1, t1, n)
+                || crate::ec::mont::ossl_ec_GFp_mont_field_inv_fixed(group, t1, t1, ctx) == 0
+                || !mont_encode_fixed_store(mont, t1, t1, n)
+                || !mont_mul_publish(mont, (*r).x, t5, t1)
+                || !mont_mul_publish(mont, (*r).y, t0, t1)
+            {
+                break 'err;
+            }
+
+            let meth = (*group).meth;
+            if (*meth).field_set_to_one.is_some() {
+                if (*meth)
+                    .field_set_to_one
+                    .map_or(1, |f| f(group, (*r).z, ctx))
+                    == 0
+                {
+                    break 'err;
+                }
+            } else if BN_set_word((*r).z, 1) == 0 {
+                break 'err;
+            }
+
+            (*r).z_is_one = 1;
+            ret = 1;
+        }
+
+        BN_CTX_end(ctx);
+    }
+    ret
+}
+
 /// `int ossl_ec_GFp_simple_ladder_post(const EC_GROUP *group, EC_POINT *r, EC_POINT *s,
 /// EC_POINT *p, BN_CTX *ctx)` — `crypto/ec/ecp_smpl.c:1648-1720`.
 ///
@@ -2980,6 +3190,24 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_ladder_post(
 
     // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
     unsafe {
+        // The admitted P-384/P-521 Montgomery groups keep the ladder's coordinates
+        // at the field's public limb count, and this post is where that state ends.
+        // Its normalising body would trim every intermediate and let the next
+        // multiply read a secret-derived length, so those groups take the
+        // fixed-width dataflow instead; every other method keeps this body.
+        let meth = (*group).meth;
+        if !meth.is_null()
+            && (*meth).field_mul.is_some_and(|f| {
+                core::ptr::fn_addr_eq(
+                    f,
+                    crate::ec::mont::ossl_ec_GFp_mont_field_mul as EcFieldMulFn,
+                )
+            })
+            && (crate::ec::p384::admits(&*group) || crate::ec::p521::admits(&*group))
+        {
+            return ossl_ec_GFp_mont_ladder_post(group, r, s, p, ctx);
+        }
+
         if BN_is_zero((*r).z) != 0 {
             return EC_POINT_set_to_infinity(group, r);
         }

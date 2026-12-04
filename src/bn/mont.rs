@@ -1644,6 +1644,31 @@ pub unsafe extern "C" fn BN_mod_exp_mont_consttime(
     unsafe { bn_mod_exp_mont_consttime_stored(r, a, p, m, _ctx, in_mont, false, None) }
 }
 
+/// [`BN_mod_exp_mont_consttime`] leaving the result at the modulus' public limb
+/// count.
+///
+/// The EC ladder's fixed-width `ladder_post` inverts a secret field element and
+/// then encodes and multiplies by it. With the normalised store the inverse's
+/// limb count is a function of its value, and the following operations read that
+/// count; this entry point keeps the same arithmetic and the same refusals while
+/// publishing through [`store_consttime_fixed`].
+///
+/// # Safety
+///
+/// As [`BN_mod_exp_mont_consttime`].
+pub(crate) unsafe fn bn_mod_exp_mont_consttime_fixed_top(
+    r: *mut BigNum,
+    a: *const BigNum,
+    p: *const BigNum,
+    m: *const BigNum,
+    ctx: *mut BnCtx,
+    in_mont: *mut MontCtx,
+) -> c_int {
+    // SAFETY: the caller's contract, forwarded unchanged; `fixed_top` is a
+    // representation choice, not a precondition.
+    unsafe { bn_mod_exp_mont_consttime_stored(r, a, p, m, ctx, in_mont, true, None) }
+}
+
 /// [`BN_mod_exp_mont_consttime`]'s body with a selectable output representation.
 ///
 /// `fixed_top` leaves the result at the modulus' public limb count with every limb

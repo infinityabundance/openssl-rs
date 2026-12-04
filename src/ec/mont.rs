@@ -424,6 +424,46 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_mont_field_inv(
     a: *const BigNum,
     ctx: *mut BnCtx,
 ) -> c_int {
+    // SAFETY: forwarded unchanged to the shared body.
+    unsafe { mont_field_inv_impl(group, r, a, ctx, false) }
+}
+
+/// [`ossl_ec_GFp_mont_field_inv`] leaving the result at the field's public limb
+/// count instead of trimming it.
+///
+/// The EC ladder's `ladder_post` multiplies its secret coordinates by this
+/// inverse. With the normalising body the inverse's limb count is a function of
+/// its value, and the following `field_encode`/`field_mul` read that count. This
+/// variant keeps the same arithmetic and the same zero refusal, but publishes
+/// the result through `store_consttime_fixed` so no later operand length is
+/// secret-derived.
+///
+/// # Safety
+///
+/// As [`ossl_ec_GFp_mont_field_inv`].
+#[allow(non_snake_case)] // named after the field operation it mirrors
+pub(crate) unsafe fn ossl_ec_GFp_mont_field_inv_fixed(
+    group: *const EcGroup,
+    r: *mut BigNum,
+    a: *const BigNum,
+    ctx: *mut BnCtx,
+) -> c_int {
+    // SAFETY: forwarded unchanged to the shared body.
+    unsafe { mont_field_inv_impl(group, r, a, ctx, true) }
+}
+
+/// The shared body of the two field-inverse entry points.
+///
+/// # Safety
+///
+/// `group` is live with `field_data1` set; `r`, `a` are live; `ctx` is null or live.
+unsafe fn mont_field_inv_impl(
+    group: *const EcGroup,
+    r: *mut BigNum,
+    a: *const BigNum,
+    ctx: *mut BnCtx,
+    fixed_top: bool,
+) -> c_int {
     let mut new_ctx: *mut BnCtx = ptr::null_mut();
     let mut ret = 0;
     let mut ctx = ctx;
@@ -472,14 +512,28 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_mont_field_inv(
              * prove their base public, through `BN_mod_exp_mont` without
              * `BN_FLG_CONSTTIME`.
              */
-            if bn_mod_exp_mont_fixed_top(
-                r,
-                a,
-                e,
-                (*group).field,
-                ctx,
-                (*group).field_data1.cast::<MontCtx>(),
-            ) == 0
+            if (if fixed_top {
+                // SAFETY: the pointers are the null-or-live arguments this body
+                // already established.
+                crate::bn::mont::bn_mod_exp_mont_consttime_fixed_top(
+                    r,
+                    a,
+                    e,
+                    (*group).field,
+                    ctx,
+                    (*group).field_data1.cast::<MontCtx>(),
+                )
+            } else {
+                // SAFETY: as above.
+                bn_mod_exp_mont_fixed_top(
+                    r,
+                    a,
+                    e,
+                    (*group).field,
+                    ctx,
+                    (*group).field_data1.cast::<MontCtx>(),
+                )
+            }) == 0
             {
                 break 'err;
             }
