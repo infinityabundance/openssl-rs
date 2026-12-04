@@ -44,6 +44,15 @@ pub mod defaults;
 pub mod dir;
 pub mod dso_shared;
 pub mod err;
+// SPLIT-SINGLE-OWNER-ARCHIVE, increment 0. `err_state` is the
+// `crypto/err/err_save.c` unit: it implements only the `OSSL_ERR_STATE_*` entry
+// points and no other module references it (`ErrState` itself lives in `err`).
+// It therefore belongs to the crypto artifact, so the SSL-artifact build
+// excludes it; the monolithic default build and the crypto-artifact build
+// (`ossl_rs_artifact_crypto`) compile it. This is a structural partition only —
+// no second DSO is built here. See
+// `forensics/rt-split/SPLIT-OWNER-INCREMENT-0.md`.
+#[cfg(not(ossl_rs_artifact_ssl))]
 pub mod err_state;
 pub mod ex_data;
 // Ownership of a foreign `*_new` object the caller's own `*_free` releases. Shared by
@@ -102,3 +111,29 @@ pub mod threads_common;
 pub mod time;
 pub mod trace;
 pub mod uid;
+
+// Regression guard for the `err_state` artifact partition. The gate on the
+// declaration cannot be expressed as a Rust type, so it is pinned in the source
+// text exactly as `ssl::legacy_error_partition_tests` pins the SSL-side gate.
+// The module has no in-crate dependents, so excluding it from the SSL artifact
+// changes no other module's compilation.
+#[cfg(all(test, not(ossl_rs_artifact_ssl)))]
+mod err_state_partition_tests {
+    /// The crypto-artifact and monolithic builds compile the module and expose
+    /// the authority's `ERR_STATE *OSSL_ERR_STATE_new(void)`.
+    #[test]
+    fn err_state_module_is_compiled_outside_the_ssl_artifact() {
+        let _ = crate::runtime::err_state::OSSL_ERR_STATE_new
+            as extern "C" fn() -> *mut crate::runtime::err::ErrState;
+    }
+
+    /// The declaration carries the crypto-artifact ownership gate.
+    #[test]
+    fn err_state_declaration_is_gated_to_the_non_ssl_artifacts() {
+        let runtime_mod = include_str!("mod.rs");
+        assert!(
+            runtime_mod.contains("#[cfg(not(ossl_rs_artifact_ssl))]\npub mod err_state;"),
+            "err_state must be owned by the crypto artifact"
+        );
+    }
+}
