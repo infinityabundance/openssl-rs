@@ -355,3 +355,37 @@ fixed-store inverse), `CT-EC-FIELD-COORD-WIDTH` (`EC_POINT` at the field's
 public width, affecting every P-384/P-521 operation), the P-256 typed path,
 public non-ladder callers, CI wiring for the gate, and the runtime
 partition.
+
+### Session 4, EC ladder and signing
+
+Floor **2781**. Ledger **59 items (DONE 34 / OPEN 18 / CLOSED 1 / NOT_RUN 3 /
+BLOCKED 3)**.
+
+- **`CT-EC-FIELD-COORD-WIDTH` DONE for the ladder step.** The step now keeps
+the four projective coordinates at the field's public limb count, with
+fixed multiply/add/sub/shift and a ladder-local fixed cswap, gated on the
+admitted P-384/P-521 groups. `EC_POINT` and `BN_consttime_swap` untouched.
+P-384 scalar-mul 113 to 102, sign 128 to 111, step copy contexts 45 to 0.
+A step differential that existed only for P-256 now exists for both curves.
+- **`CT-EC-LADDER-POST` DONE.** Measurement decided the severity: ECDH's
+shared x is secret and carried 46 copy contexts there. Fixed-width
+ladder_post takes them to 0 for ECDH, ECDSA and raw scalar mul, with affine
+export zero throughout. ECDH differential includes the leading-zero case
+with a zero top byte actually reached.
+- **`CT-ECDSA-INV` DONE.** Generic signing derived `k^-1` through a
+normalising store; it now uses the per-call fixed-store inverse. Complete
+sign 79 to 35 contexts and the copy class 40 to 0, with nothing new.
+That class had been invisible because the earlier run exceeded valgrind's
+100-context detail cap -- worth remembering when a count looks stable.
+- **`CT-ECDSA-PUBLISHED-S` OPEN**: the normalising multiply and
+`BN_is_zero` on the published `s` are the authority's own boundary.
+
+Because `fixed_mont_mul`'s kernel dispatch changed, RSA and SM2 were
+re-verified at the same digest before that change landed: RSA 161/161 with
+crt 4/4/1 unchanged, SM2 Annex A byte-identical at 61 contexts, P-256
+courts pass, and the dispatch is gated on admitted curves only (RSA and SM2
+contexts carry no special reduction). SM2 at that digest is source-level
+only and is marked NOT_RUN where a DSO-bound differential would be needed.
+
+Next: `CT-ECDSA-PUBLISHED-S`, the P-256 typed path, public non-ladder
+callers, CI wiring for the gate, and the runtime partition.
