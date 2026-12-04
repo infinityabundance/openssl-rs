@@ -83,6 +83,21 @@ def ecdsa(bench, cand, auth, curve, report):
     return status
 
 
+def mul(bench, cand, auth, curve, report):
+    """k*G and k*P for one curve, compared byte for byte between libraries."""
+    outs = {}
+    for tag, lib in (("cand", cand), ("auth", auth)):
+        out = run(bench, lib, ["--op", "mul-diff", "--curve", curve])
+        with open(os.path.join(report["raw_dir"], "mul-%s-%s.txt" % (curve, tag)),
+                  "w", encoding="utf-8") as fh:
+            fh.write(out)
+        outs[tag] = [ln for ln in out.splitlines() if ln.startswith("CASE ")]
+    mism = sum(1 for a, b in zip(outs["cand"], outs["auth"]) if a != b)
+    mism += abs(len(outs["cand"]) - len(outs["auth"]))
+    return {"cases_expected": 16, "cases_cand": len(outs["cand"]),
+            "cases_auth": len(outs["auth"]), "mismatches": mism,
+            "status": "PASS" if mism == 0 and len(outs["cand"]) == 16 else "FAIL"}
+
 def deterministic(bench, cand, auth, op, name, expected, report):
     outs = {}
     for tag, lib in (("cand", cand), ("auth", auth)):
@@ -112,6 +127,8 @@ def main():
     results = {}
     for curve in ("p384", "p521"):
         results[curve] = ecdsa(args.bench, args.cand, args.auth, curve, report)
+        results[curve + "_mul"] = mul(args.bench, args.cand, args.auth, curve,
+                                      report)
     results["ed25519"] = deterministic(args.bench, args.cand, args.auth,
                                        "ed25519-diff", "ed25519", 32, report)
     results["x25519"] = deterministic(args.bench, args.cand, args.auth,
@@ -123,11 +140,14 @@ def main():
         "bench_sha256": _sha(args.bench),
         "ecdsa_p384": results["p384"],
         "ecdsa_p521": results["p521"],
+        "mul_p384": results["p384_mul"],
+        "mul_p521": results["p521_mul"],
         "ed25519": results["ed25519"],
         "x25519": results["x25519"],
     }
     out["status"] = ("PASS" if all(v["status"] == "PASS"
                                    for v in (out["ecdsa_p384"], out["ecdsa_p521"],
+                                             out["mul_p384"], out["mul_p521"],
                                              out["ed25519"], out["x25519"]))
                      else "FAIL")
     with open(args.out, "w", encoding="utf-8") as fh:

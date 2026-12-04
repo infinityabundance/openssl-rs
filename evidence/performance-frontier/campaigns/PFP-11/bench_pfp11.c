@@ -722,6 +722,102 @@ static int run_ecdsa_diff(void)
     return ok;
 }
 
+/* ---- arbitrary-base scalar multiplication ------------------------------- */
+
+/*
+ * k*P (and k*G beside it) for P-384/P-521. The public key in `ecdsa-diff`
+ * covers k*G only; the ladder's arbitrary-base arm is reached by ECDH and by
+ * `EC_POINT_mul(..., NULL, P, k, ...)`, so this op prints the encoded result for
+ * both shapes and the differential compares them byte for byte. The base is
+ * 5*G, a fixed public point; the scalars are the same deterministic population
+ * `ecdsa-diff` uses.
+ */
+static int run_mul_diff(void)
+{
+    const EC_GROUP *grp;
+    unsigned char sb[66], base_sb[66];
+    size_t n = ec_scalar_len();
+    BN_CTX *ctx = NULL;
+    EC_POINT *base = NULL, *q = NULL;
+    BIGNUM *bpriv = NULL;
+    int i, ok = 1;
+
+    eck = api.EC_KEY_new_by_curve_name(ec_curve_nid());
+    if (eck == NULL)
+        return 0;
+    grp = api.EC_KEY_get0_group(eck);
+    ctx = api.BN_CTX_new();
+    base = api.EC_POINT_new(grp);
+    q = api.EC_POINT_new(grp);
+    if (grp == NULL || ctx == NULL || base == NULL || q == NULL) {
+        ok = 0;
+        goto out;
+    }
+    memset(base_sb, 0, sizeof(base_sb));
+    base_sb[n - 1] = 5;
+    bpriv = api.BN_bin2bn(base_sb, (int)n, NULL);
+    if (bpriv == NULL || !api.EC_POINT_mul(grp, base, bpriv, NULL, NULL, ctx)) {
+        ok = 0;
+        goto out;
+    }
+
+    for (i = 0; i < 8 && ok; i++) {
+        BIGNUM *k;
+        int kind;
+
+        memset(sb, 0, sizeof(sb));
+        if (i < 3) {
+            sb[n - 1] = (unsigned char)(i + 1);
+        } else {
+            fill_seeded(UINT64_C(0x4d554c4b) + (uint64_t)i, sb, n);
+            sb[0] = 0;
+            if (n > 32)
+                sb[1] &= 0x3f;
+            sb[n - 1] |= 1;
+        }
+        k = api.BN_bin2bn(sb, (int)n, NULL);
+        if (k == NULL) {
+            ok = 0;
+            break;
+        }
+        for (kind = 0; kind < 2 && ok; kind++) {
+            unsigned char enc[300];
+            char hex[700];
+            size_t len;
+
+            if (kind == 0)
+                ok = api.EC_POINT_mul(grp, q, k, NULL, NULL, ctx);
+            else
+                ok = api.EC_POINT_mul(grp, q, NULL, base, k, ctx);
+            if (!ok)
+                break;
+            len = api.EC_POINT_point2oct(grp, q, POINT_CONVERSION_COMPRESSED,
+                                         enc, sizeof(enc), ctx);
+            if (len == 0) {
+                ok = 0;
+                break;
+            }
+            hex_enc(enc, len, hex);
+            printf("CASE mul k=%d kind=%c q=%s\n", i, kind == 0 ? 'g' : 'p',
+                   hex);
+        }
+        api.BN_free(k);
+    }
+
+out:
+    if (bpriv)
+        api.BN_free(bpriv);
+    if (q)
+        api.EC_POINT_free(q);
+    if (base)
+        api.EC_POINT_free(base);
+    if (ctx)
+        api.BN_CTX_free(ctx);
+    api.EC_KEY_free(eck);
+    eck = NULL;
+    return ok;
+}
+
 static int run_ecdsa_verify_external(const char *pubhex, const char *dgsthex,
                                      const char *sighex)
 {
@@ -931,7 +1027,7 @@ int main(int argc, char **argv)
         return 2;
     }
     if ((strcmp(g_op, "ecdsa-sign") == 0 || strcmp(g_op, "ecdsa-verify") == 0 ||
-         strcmp(g_op, "ecdsa-diff") == 0 ||
+         strcmp(g_op, "ecdsa-diff") == 0 || strcmp(g_op, "mul-diff") == 0 ||
          strcmp(g_op, "ecdsa-verify-external") == 0) &&
         g_curve == NULL) {
         usage();
@@ -957,6 +1053,8 @@ int main(int argc, char **argv)
         ok = run_ed25519(iters, runs, 0);
     else if (strcmp(g_op, "ecdsa-diff") == 0)
         ok = run_ecdsa_diff();
+    else if (strcmp(g_op, "mul-diff") == 0)
+        ok = run_mul_diff();
     else if (strcmp(g_op, "ecdsa-verify-external") == 0)
         ok = run_ecdsa_verify_external(g_pub, g_dgst, g_sig);
     else if (strcmp(g_op, "ed25519-diff") == 0)
