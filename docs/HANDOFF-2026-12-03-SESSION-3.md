@@ -278,3 +278,52 @@ python3 forensics/tools/phase24_courts.py
 > / 56 ignored, in an 8 GiB court with `available >= 28 GiB`. Do not advance
 > `main`: its two required checks are blocked by the absent FRF venue and by
 > the genuine `xilinx-bootgen` finding, both documented above.
+
+## Session 4 delta — constant-time work beyond RSA
+
+Floor is now **2772 passed / 0 failed / 56 ignored**. Ledger is **53 items
+(DONE 27 / OPEN 19 / CLOSED 1 / NOT_RUN 3 / BLOCKED 3)**.
+
+Closed or materially advanced, each with a receipt:
+
+- `F-CT-RSA-CRT-RECOMB` **DONE**, scoped: crt 241 to 4, crt_exp 220 to 4,
+crt_dec 241 to 1. Remaining contexts are the authorised public-signature
+export (3) and one fault-congruency bit. Receipt `forensics/ct-rsa-crt/`
+§16 lists the exclusions (custom method tables, unusual moduli, non-smooth
+and multiprime CRT, the fault fallback itself, noncrt, physical channels).
+- **CT release gate** strengthened: mandatory matrix (RSA crt_dec plus
+ML-KEM 512/768/1024), a distinct `UNCLASSIFIED` exit 3 so an unnamed
+secret-bearing context cannot pass, a fatal recombination class, and raw
+output retention per identity. Negative controls: legacy `708eea8c`
+exits 3, pre-fix `67371d71` exits 1 with recombination contexts, current
+PASSes.
+- **EC ladder** (`CT-EC-LADDER-MODADD` DONE): the survey's find. Measured
+99 contexts / 231,938 errors pre-fix on P-384; nine secret-coordinate adds
+(including three in `ladder_post` the survey had missed) now use
+`mod_add_reduced_ct`. P-384 +0.67%, P-521 +2.86%.
+- **ECDSA signing** (`CT-ECDSA-FIXEDTOP`): 52/47 contexts to 2/2, the two
+being the authority's own boundary on the published `s`. DER byte-identical
+including caller-supplied nonces. Timing flat.
+- **DSA** (`CT-DSA-MODADD` DONE; `CT-DSA-REDUCTION` DONE): masked add, then
+Montgomery multiplication in the order domain, so `BN_nnmod` frames go
+66 to 0 and `mul_fallible` 9 to 0 at +0.88%, signatures byte-identical and
+342/342 authority observations. `CT-DSA-NONCE-REDUCTION` remains (the
+`(g^k mod p) mod q` division, authority-identical).
+- **SM2** (`CT-SM2-MODADD` DONE): adds fixed. Correction worth keeping: the
+authority's `sm2_sign.c` uses plain `BN_mod_add`/`BN_mod_mul`, so this is a
+§17 mechanism elimination, not compatibility parity. `CT-SM2-REDUCTION`
+remains.
+- **Storage abstraction** property-tested at its edges (leading zero limbs,
+partial top limb, width boundaries, alias contract, allocation failure).
+Miri is `NOT_RUN`: the pinned 1.98.1 toolchain has no miri component and
+the installed nightly lacks `cargo-miri`.
+
+The reusable method, worth keeping: find the substitution by reading the
+authority, **confirm by ctgrind before fixing**, fix with an existing
+fixed-width helper, prove byte-identical behaviour, measure the cost, and
+record the residual as its own ledger item rather than inside a closed one.
+
+Next: `CT-DSA-NONCE-REDUCTION` and `CT-SM2-REDUCTION` (both need an
+affordable constant-pattern reduction; avoid division via Montgomery where
+the modulus is the order), the P-256 typed path, public non-ladder callers,
+and the runtime partition.
