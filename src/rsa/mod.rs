@@ -2810,6 +2810,12 @@ pub unsafe extern "C" fn RSA_X931_derive_ex(
                 break 'body;
             }
 
+            // The derive overwrites `n`, `d` and (when they are absent) `p`/`q`.
+            // Drop the domains derived from any earlier material before the
+            // generation counter at the end of this body records the new key.
+            // SAFETY: `rsa` is live and this call is its exclusive mutation boundary.
+            crate::rsa::ossl::rsa_clear_cached_mont(rsa);
+
             ctx = BN_CTX_new_ex((*rsa).libctx);
             if ctx.is_null() {
                 break 'body;
@@ -2965,6 +2971,12 @@ pub unsafe extern "C" fn RSA_X931_generate_key_ex(
     // SAFETY: the caller's contract.
     unsafe {
         let mut ok = 0;
+        // This constructor replaces `p` and `q` unconditionally once the seeds
+        // exist, and the derive below replaces the rest. Invalidate the previous
+        // key's domains at the mutation boundary.
+        // SAFETY: `rsa` is live per this function's `# Safety` section and is
+        // mutated exclusively by this call.
+        crate::rsa::ossl::rsa_clear_cached_mont(rsa);
         let ctx = BN_CTX_new_ex((*rsa).libctx);
 
         if !ctx.is_null() {

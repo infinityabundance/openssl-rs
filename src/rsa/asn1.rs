@@ -370,7 +370,20 @@ pub unsafe extern "C" fn d2i_RSAPublicKey(
     len: c_long,
 ) -> *mut Rsa {
     // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
-    unsafe { ASN1_item_d2i(a.cast(), in_, len, RSAPublicKey_it()).cast::<Rsa>() }
+    unsafe {
+        // A non-NULL `*a` means the decoder reuses that object: the ASN.1
+        // template replaces `n` and `e` in place, without touching the
+        // object's Montgomery cache. The generation must advance and the old
+        // `n` domain must be dropped before the object is observable again.
+        let reused = !a.is_null() && !(*a).is_null();
+        let key = ASN1_item_d2i(a.cast(), in_, len, RSAPublicKey_it()).cast::<Rsa>();
+        if reused && !key.is_null() {
+            // SAFETY: `key` is the live object the caller supplied, and this
+            // decode is its exclusive mutation boundary.
+            crate::rsa::ossl::rsa_invalidate_cached_key(key);
+        }
+        key
+    }
 }
 
 /// `int i2d_RSAPublicKey(const RSA *a, unsigned char **out)` — the same macro's encoder.
@@ -397,7 +410,21 @@ pub unsafe extern "C" fn d2i_RSAPrivateKey(
 ) -> *mut Rsa {
     // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
     unsafe {
+        // `ASN1_item_d2i` decodes into `*a` when it is non-NULL, replacing the
+        // key's components in place through the template's own free/alloc. That
+        // mutation does not pass through `RSA_set0_*`, so neither the generation
+        // nor the cache would otherwise move. Capture the condition before the
+        // call because a failed decode may clear the slot.
+        let reused = !a.is_null() && !(*a).is_null();
         let key = ASN1_item_d2i(a.cast(), in_, len, RSAPrivateKey_it()).cast::<Rsa>();
+        if reused && !key.is_null() {
+            // SAFETY: `key` is the live object the caller supplied, and this
+            // decode is its exclusive mutation boundary. The old `n`/`p`/`q`
+            // domains (and the blindings that borrow `_method_mod_n`) go with
+            // it; the counter advances so a context prepared below is the only
+            // one the admission check can accept.
+            crate::rsa::ossl::rsa_invalidate_cached_key(key);
+        }
         // The CRT moduli's public shape is established once, at ingestion, so a
         // private operation does not re-derive it from the secret limbs. Best
         // effort and non-observable: a shape it does not admit leaves the cache

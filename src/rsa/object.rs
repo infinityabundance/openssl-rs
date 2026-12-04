@@ -529,6 +529,16 @@ pub unsafe extern "C" fn RSA_get_method(rsa: *const Rsa) -> *const RsaMethod {
 /// engine table in [`rsa_new_intern`], so that reference is live and this is its single release.
 /// `ENGINE_finish(NULL)` remains a defined no-op for objects constructed without an engine.
 ///
+/// **Retained generation obligation: method callbacks write the object directly.** An external
+/// `RSA_METHOD` — supplied here, or adopted from an `ENGINE` in [`rsa_new_intern`] — receives this
+/// object as a raw `*mut RSA`. Its `rsa_keygen`, `bn_mod_exp` or crypt callbacks can write
+/// `n`/`e`/`d`/`p`/`q` or the `_method_mod_*` slots without advancing `dirty_cnt` or dropping a
+/// cached domain; the crate cannot interpose, and [`rsa_clear_cached_mont`] has no visibility into
+/// a table it does not own. Such a method must invalidate the object itself (or advance the
+/// counter) before a private operation relies on a cache. This is an explicit remaining
+/// obligation, not an assumption; it is the only component-mutation route the crate does not
+/// control.
+///
 /// # Safety
 /// `rsa` is a live object; `meth` is a live table that outlives its use.
 #[no_mangle]
@@ -1137,6 +1147,10 @@ pub unsafe extern "C" fn RSA_set0_crt_params(
     }
     // SAFETY: `r` is live per the contract.
     unsafe { (*r).dirty_cnt = (*r).dirty_cnt.wrapping_add(1) };
+    // The Montgomery contexts and admitted geometry depend only on `n`, `p` and
+    // `q`; `dmp1`, `dmq1` and `iqmp` are read live by the recombination. The bump
+    // invalidates the admission tag, so the next operation re-reads the (unchanged)
+    // geometry from the live primes while still using the same, still-valid domains.
 
     1
 }
@@ -1255,6 +1269,10 @@ pub unsafe extern "C" fn RSA_set0_multi_prime_params(
             (*r).version = RSA_ASN1_VERSION_MULTI;
             (*r).dirty_cnt = (*r).dirty_cnt.wrapping_add(1);
         }
+        // No cache is dropped here: this setter changes the extra-prime stack, not
+        // `n`, `p` or `q`. The new records start with a null `m`, the existing
+        // `_method_mod_p`/`_method_mod_q` still describe the same primes, and the
+        // bump above makes the next operation re-read the admitted geometry.
         true
     };
 

@@ -3442,27 +3442,47 @@ unsafe extern "C" fn rsa_ossl_init(rsa: *mut Rsa) -> c_int {
     1
 }
 
-/// Drop every cached Montgomery context an object owns.
+/// Drop every cached Montgomery context an object owns, and every blinding that
+/// borrows one.
 ///
-/// Called when key material is replaced through `RSA_set0_*`. The ingestion
-/// prewarm prepares `p` and `q` once; without this, a setter that replaces a
-/// factor would leave a context prepared for the old value, and the next private
-/// operation could use it. Clearing the slot is the same discipline
+/// Called when key material is replaced through `RSA_set0_*`, by key generation
+/// into an existing object, and by a DER decode into an existing object. The
+/// ingestion prewarm prepares `p` and `q` once; without this, a setter that
+/// replaces a factor would leave a context prepared for the old value, and the
+/// next private operation could use it. Clearing the slot is the same discipline
 /// [`rsa_ossl_finish`] applies; here it happens at the mutation boundary instead
 /// of at destruction. The authority keeps its cache across a setter because it
 /// never prewarms; this is a recorded divergence that makes the prewarm sound.
 ///
+/// **The blinding store is emptied in the same step.** Every stored
+/// `BN_BLINDING` borrows `_method_mod_n` as its `m_ctx`, so releasing that
+/// context while a blinding survives would hand the next private operation a
+/// released pointer. This is the same rule [`rsa_ossl_finish`] follows on a
+/// method transition; a key mutation is the other lifecycle event that releases
+/// the `n` domain. The values are released and their slots cleared in place, so
+/// no allocation can fail here.
+///
 /// # Safety
 ///
 /// `rsa` is a live object. No other thread may be using the object's cached
-/// contexts concurrently: a key that is being mutated is already exclusively
-/// owned by the caller.
+/// contexts or blinding store concurrently: a key that is being mutated is
+/// already exclusively owned by the caller.
 pub(crate) unsafe fn rsa_clear_cached_mont(rsa: *mut Rsa) {
     // SAFETY: the caller's contract.
     unsafe {
         if rsa.is_null() {
             return;
         }
+        // Release the blindings before the `n` cache they borrow, exactly as
+        // `rsa_ossl_finish` does. `ossl_sa_doall_arg` accepts a NULL array.
+        let blindings = (*rsa).blindings_sa.cast::<OpenSslSa>();
+        // SAFETY: `blindings` is NULL or this object's live sparse array, and
+        // `free_bn_blinding_and_clear` is the destructor for every value in it.
+        ossl_sa_doall_arg(
+            blindings,
+            Some(free_bn_blinding_and_clear),
+            blindings.cast(),
+        );
         let mut n: c_int = 0;
         while n < OPENSSL_sk_num((*rsa).prime_infos) {
             let pinfo = OPENSSL_sk_value((*rsa).prime_infos, n).cast::<super::RsaPrimeInfo>();
@@ -3477,6 +3497,35 @@ pub(crate) unsafe fn rsa_clear_cached_mont(rsa: *mut Rsa) {
         (*rsa)._method_mod_p = ptr::null_mut();
         BN_MONT_CTX_free((*rsa)._method_mod_q);
         (*rsa)._method_mod_q = ptr::null_mut();
+    }
+}
+
+/// Advance the key's generation and drop every cache derived from its old
+/// material.
+///
+/// The generation check in [`rsa_ossl_mod_exp`] (`mont_built_dirty` against
+/// `Rsa::dirty_cnt`) is only meaningful if *every* mutation of `n`, `e`, `d`,
+/// `p` or `q` advances the counter. Mutation sites that go through the
+/// `RSA_set0_*` family already do; the ones that write components directly (a
+/// DER decode into an existing object, key generation into a caller-owned
+/// object) use this entry point so the counter and the cache move together.
+///
+/// The order matters: the counter advances first, so a context prepared below
+/// records the new generation, and a cache left from the old key can never
+/// compare equal to it.
+///
+/// # Safety
+///
+/// As [`rsa_clear_cached_mont`]: `rsa` is a live object that the caller owns
+/// exclusively for the duration of the call.
+pub(crate) unsafe fn rsa_invalidate_cached_key(rsa: *mut Rsa) {
+    // SAFETY: the caller's contract.
+    unsafe {
+        if rsa.is_null() {
+            return;
+        }
+        (*rsa).dirty_cnt = (*rsa).dirty_cnt.wrapping_add(1);
+        rsa_clear_cached_mont(rsa);
     }
 }
 
@@ -5920,6 +5969,309 @@ mod tests {
             BN_free(prepared);
             BN_free(unprepared);
             BN_free(input);
+            RSA_free(rsa);
+            BN_free(e);
+        }
+    }
+
+    /// A factor replacement through `RSA_set0_*` must drop the domains prepared
+    /// from the old primes and advance the generation. The tail-fallback counter is
+    /// the mutation-sensitive control: a stale prime domain makes the CRT result
+    /// wrong, and the operation then takes its fallback even when the final value
+    /// happens to be repaired.
+    #[test]
+    fn a_factor_replacement_rebuilds_the_crt_domains() {
+        use crate::bn::arith::BN_ucmp;
+        use crate::bn::bignum::{BN_dup, BN_new, BN_set_word, BigNum};
+        use crate::bn::ctx::{BN_CTX_free, BN_CTX_new};
+        use crate::rsa::gen::RSA_generate_key_ex;
+        use crate::rsa::object::{
+            RSA_free, RSA_get0_crt_params, RSA_get0_factors, RSA_get0_key, RSA_new,
+            RSA_set0_crt_params, RSA_set0_factors, RSA_set0_key,
+        };
+
+        // SAFETY: every object is created and released here and is live for each call.
+        unsafe {
+            let e = BN_new();
+            assert!(!e.is_null());
+            assert_eq!(BN_set_word(e, 65537), 1);
+            let a = RSA_new();
+            let b = RSA_new();
+            assert!(!a.is_null() && !b.is_null());
+            assert_eq!(RSA_generate_key_ex(a, 1024, e, ptr::null_mut()), 1);
+            assert_eq!(RSA_generate_key_ex(b, 1024, e, ptr::null_mut()), 1);
+
+            let input = BN_new();
+            let out_a = BN_new();
+            let out_b = BN_new();
+            assert!(!input.is_null() && !out_a.is_null() && !out_b.is_null());
+            assert_eq!(BN_set_word(input, 0x42), 1);
+            let ctx = BN_CTX_new();
+            assert!(!ctx.is_null());
+
+            // Prewarm A: the private operation builds and caches its domains.
+            assert_eq!(rsa_ossl_mod_exp(out_a, input, a, ctx), 1);
+            assert!(!(*a)._method_mod_p.is_null());
+            let generation = (*a).dirty_cnt;
+
+            // Transplant B's material into A exactly as a caller replacing a key would.
+            let mut bn: *const BigNum = ptr::null();
+            let mut be: *const BigNum = ptr::null();
+            let mut bd: *const BigNum = ptr::null();
+            RSA_get0_key(b, &mut bn, &mut be, &mut bd);
+            let mut bp: *const BigNum = ptr::null();
+            let mut bq: *const BigNum = ptr::null();
+            RSA_get0_factors(b, &mut bp, &mut bq);
+            let mut bdmp1: *const BigNum = ptr::null();
+            let mut bdmq1: *const BigNum = ptr::null();
+            let mut biqmp: *const BigNum = ptr::null();
+            RSA_get0_crt_params(b, &mut bdmp1, &mut bdmq1, &mut biqmp);
+            assert_eq!(RSA_set0_key(a, BN_dup(bn), BN_dup(be), BN_dup(bd)), 1);
+            assert_eq!(RSA_set0_factors(a, BN_dup(bp), BN_dup(bq)), 1);
+            assert_eq!(
+                RSA_set0_crt_params(a, BN_dup(bdmp1), BN_dup(bdmq1), BN_dup(biqmp)),
+                1
+            );
+
+            // The mutation sites dropped every domain and advanced the generation.
+            assert!((*a)._method_mod_p.is_null());
+            assert!((*a)._method_mod_q.is_null());
+            assert!(
+                (*a)._method_mod_n.is_null(),
+                "the modulus domain also described the old key"
+            );
+            assert_ne!((*a).dirty_cnt, generation);
+
+            // The next operation rebuilds them, agrees with B, and needs no fallback.
+            TAIL_FALLBACK_COUNT.store(0, Ordering::Relaxed);
+            assert_eq!(rsa_ossl_mod_exp(out_a, input, a, ctx), 1);
+            assert_eq!(
+                TAIL_FALLBACK_COUNT.load(Ordering::Relaxed),
+                0,
+                "a rebuilt prime domain must not need the CRT tail fallback"
+            );
+            assert!(!(*a)._method_mod_p.is_null());
+            assert_eq!(rsa_ossl_mod_exp(out_b, input, b, ctx), 1);
+            assert_eq!(BN_ucmp(out_a, out_b), 0);
+
+            BN_free(input);
+            BN_free(out_a);
+            BN_free(out_b);
+            BN_CTX_free(ctx);
+            RSA_free(a);
+            RSA_free(b);
+            BN_free(e);
+        }
+    }
+
+    /// A DER decode into an object the caller already holds replaces the key in
+    /// place. It must advance the generation and rebuild the domains; otherwise the
+    /// prewarmed context from the old key is still accepted by the admission check
+    /// (the decode never touched the counter).
+    #[test]
+    fn a_der_import_into_an_existing_key_rebuilds_the_crt_domains() {
+        use crate::asn1::owned::OwnedBlock;
+        use crate::bn::arith::BN_ucmp;
+        use crate::bn::bignum::{BN_new, BN_set_word};
+        use crate::bn::ctx::{BN_CTX_free, BN_CTX_new};
+        use crate::rsa::asn1::{d2i_RSAPrivateKey, i2d_RSAPrivateKey};
+        use crate::rsa::gen::RSA_generate_key_ex;
+        use crate::rsa::object::{RSA_free, RSA_new};
+
+        // SAFETY: every object is created and released here and is live for each call.
+        unsafe {
+            let e = BN_new();
+            assert!(!e.is_null());
+            assert_eq!(BN_set_word(e, 65537), 1);
+            let a = RSA_new();
+            let b = RSA_new();
+            assert!(!a.is_null() && !b.is_null());
+            assert_eq!(RSA_generate_key_ex(a, 1024, e, ptr::null_mut()), 1);
+            assert_eq!(RSA_generate_key_ex(b, 1024, e, ptr::null_mut()), 1);
+
+            let input = BN_new();
+            let out_a = BN_new();
+            let out_b = BN_new();
+            assert!(!input.is_null() && !out_a.is_null() && !out_b.is_null());
+            assert_eq!(BN_set_word(input, 0x42), 1);
+            let ctx = BN_CTX_new();
+            assert!(!ctx.is_null());
+
+            assert_eq!(rsa_ossl_mod_exp(out_a, input, a, ctx), 1);
+            assert!(!(*a)._method_mod_p.is_null());
+            let generation = (*a).dirty_cnt;
+
+            let der_len = i2d_RSAPrivateKey(b, ptr::null_mut());
+            assert!(der_len > 0);
+            let mut der: *mut c_uchar = ptr::null_mut();
+            assert_eq!(i2d_RSAPrivateKey(b, &mut der), der_len);
+            assert!(!der.is_null());
+
+            let mut cursor: *const c_uchar = der;
+            let mut slot: *mut Rsa = a;
+            let decoded = d2i_RSAPrivateKey(&mut slot, &mut cursor, der_len as core::ffi::c_long);
+            assert_eq!(decoded, a, "the decoder must reuse the supplied object");
+            assert_ne!(
+                (*a).dirty_cnt,
+                generation,
+                "the import must advance the generation"
+            );
+
+            TAIL_FALLBACK_COUNT.store(0, Ordering::Relaxed);
+            assert_eq!(rsa_ossl_mod_exp(out_a, input, a, ctx), 1);
+            assert_eq!(
+                TAIL_FALLBACK_COUNT.load(Ordering::Relaxed),
+                0,
+                "an imported key must not run on the previous key's domain"
+            );
+            assert_eq!(rsa_ossl_mod_exp(out_b, input, b, ctx), 1);
+            assert_eq!(BN_ucmp(out_a, out_b), 0);
+
+            // SAFETY: `der` is the block `i2d_RSAPrivateKey` allocated and this test
+            // owns; its `Drop` is the single release at the authority's site.
+            drop(OwnedBlock::<c_uchar>::from_raw(der, ptr::null(), 0));
+            BN_free(input);
+            BN_free(out_a);
+            BN_free(out_b);
+            BN_CTX_free(ctx);
+            RSA_free(a);
+            RSA_free(b);
+            BN_free(e);
+        }
+    }
+
+    /// Key generation into a caller-owned, already-used object must drop the old
+    /// domains before it rewrites the components in place. The fresh-import
+    /// reference is a duplicate of the regenerated key.
+    #[test]
+    fn a_regenerated_key_rebuilds_the_crt_domains() {
+        use crate::bn::arith::BN_ucmp;
+        use crate::bn::bignum::{BN_new, BN_set_word};
+        use crate::bn::ctx::{BN_CTX_free, BN_CTX_new};
+        use crate::rsa::asn1::RSAPrivateKey_dup;
+        use crate::rsa::gen::RSA_generate_key_ex;
+        use crate::rsa::object::{RSA_free, RSA_new};
+
+        // SAFETY: every object is created and released here and is live for each call.
+        unsafe {
+            for bits in [1024, 2048] {
+                let e = BN_new();
+                assert!(!e.is_null());
+                assert_eq!(BN_set_word(e, 65537), 1);
+                let rsa = RSA_new();
+                assert!(!rsa.is_null());
+                assert_eq!(RSA_generate_key_ex(rsa, bits, e, ptr::null_mut()), 1);
+
+                let input = BN_new();
+                let out = BN_new();
+                assert!(!input.is_null() && !out.is_null());
+                assert_eq!(BN_set_word(input, 0x42), 1);
+                let ctx = BN_CTX_new();
+                assert!(!ctx.is_null());
+
+                // Prewarm the first key so a cache exists across the regeneration.
+                assert_eq!(rsa_ossl_mod_exp(out, input, rsa, ctx), 1);
+                assert!(!(*rsa)._method_mod_p.is_null());
+                let generation = (*rsa).dirty_cnt;
+
+                assert_eq!(RSA_generate_key_ex(rsa, bits, e, ptr::null_mut()), 1);
+                assert_ne!(
+                    (*rsa).dirty_cnt,
+                    generation,
+                    "keygen must advance the generation"
+                );
+
+                // `RSAPrivateKey_dup` is the fresh-import reference: a new object with
+                // domains admitted from the regenerated material.
+                let fresh = RSAPrivateKey_dup(rsa);
+                assert!(!fresh.is_null());
+                let fresh_out = BN_new();
+                assert!(!fresh_out.is_null());
+
+                TAIL_FALLBACK_COUNT.store(0, Ordering::Relaxed);
+                assert_eq!(rsa_ossl_mod_exp(out, input, rsa, ctx), 1);
+                assert_eq!(
+                    TAIL_FALLBACK_COUNT.load(Ordering::Relaxed),
+                    0,
+                    "bits={bits}: the regenerated key kept the previous domain"
+                );
+                assert_eq!(rsa_ossl_mod_exp(fresh_out, input, fresh, ctx), 1);
+                assert_eq!(BN_ucmp(out, fresh_out), 0, "bits={bits}");
+
+                BN_free(fresh_out);
+                RSA_free(fresh);
+                BN_free(input);
+                BN_free(out);
+                BN_CTX_free(ctx);
+                RSA_free(rsa);
+                BN_free(e);
+            }
+        }
+    }
+
+    /// Replacing a key's factors must also empty the blinding store, because every
+    /// blinding borrows `_method_mod_n` as its `m_ctx`. The observable is the
+    /// per-thread lookup: it must be NULL after the mutation, and the next private
+    /// operation must draw a fresh blinding that cancels to the same value.
+    #[test]
+    fn a_key_mutation_drops_blindings_that_borrow_the_released_cache() {
+        use crate::bn::bignum::{BN_dup, BN_new, BN_set_word, BigNum};
+        use crate::evp::pkey_ctx::RSA_NO_PADDING;
+        use crate::rsa::gen::RSA_generate_key_ex;
+        use crate::rsa::object::{
+            RSA_free, RSA_get0_factors, RSA_new, RSA_private_encrypt, RSA_set0_factors, RSA_size,
+        };
+
+        // SAFETY: every object is created and released here, and every buffer is its own length.
+        unsafe {
+            let e = BN_new();
+            assert!(!e.is_null());
+            assert_eq!(BN_set_word(e, 65537), 1);
+            let rsa = RSA_new();
+            assert!(!rsa.is_null());
+            assert_eq!(RSA_generate_key_ex(rsa, 1024, e, ptr::null_mut()), 1);
+
+            let n = RSA_size(rsa) as usize;
+            let mut pt = vec![0u8; n];
+            pt[n - 1] = 0x42;
+            let mut ct = vec![0u8; n];
+            assert_eq!(
+                RSA_private_encrypt(
+                    n as c_int,
+                    pt.as_ptr(),
+                    ct.as_mut_ptr(),
+                    rsa,
+                    RSA_NO_PADDING
+                ),
+                n as c_int
+            );
+            assert!(
+                !ossl_rsa_get_thread_bn_blinding(rsa).is_null(),
+                "the private operation left a per-thread blinding"
+            );
+
+            let mut p: *const BigNum = ptr::null();
+            let mut q: *const BigNum = ptr::null();
+            RSA_get0_factors(rsa, &mut p, &mut q);
+            assert_eq!(RSA_set0_factors(rsa, BN_dup(p), BN_dup(q)), 1);
+            assert!(
+                ossl_rsa_get_thread_bn_blinding(rsa).is_null(),
+                "a blinding must not outlive the cache it borrows as `m_ctx`"
+            );
+
+            let mut ct2 = vec![0u8; n];
+            assert_eq!(
+                RSA_private_encrypt(
+                    n as c_int,
+                    pt.as_ptr(),
+                    ct2.as_mut_ptr(),
+                    rsa,
+                    RSA_NO_PADDING
+                ),
+                n as c_int
+            );
+            assert_eq!(ct, ct2, "the fresh blinding cancels to the same value");
+
             RSA_free(rsa);
             BN_free(e);
         }
