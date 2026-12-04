@@ -246,6 +246,10 @@ inherit that verdict. Acceptance is now a `Witness`, and a symbol match alone is
 
 ### 9.1 Witness format and key
 
+> Superseded by §12: `lo`/`hi` are now load-image-relative offsets and each
+> entry also records its section and per-frame image. The shape below is the
+> historical absolute-address form.
+
 ```
 Witness(dso_sha256, profile, symbol_pattern,
         lo, hi, callers=((caller_pattern, lo, hi), ...))
@@ -311,7 +315,8 @@ gate to `67371d71…`.
 
 ### 10.1 Marker witness
 
-For such a context the recorder now records:
+For such a context the recorder now records (addresses are relative offsets
+from §12 in the current table):
 
 * `pattern` = the exact top-frame text, file:line preserved (`re.escape`, no
   `\b`), e.g. `UnknownInlinedFun\ \(library/core/src/slice/iter/macros\.rs:407\)`,
@@ -371,7 +376,9 @@ gate-measured P-256 value is shown where it differs.
 
 **Binding.** Run `6ba0f75e81e449a4`; `libcrypto d90996fa…`, `libssl
 85ca5d01…`, canary `9905dc99…`, gate `357c8c78…`, witness table `24260806…`.
-The raw `runs/6ba0f75e81e449a4/report.json` is unchanged. The annotation is
+The raw `runs/6ba0f75e81e449a4/report.json` is unchanged. This annotation is
+bound to the candidate digest; the portable-table re-run `e1b4a8ac9c5b9d0d`
+reproduces the same classification table (§12). The annotation is
 `forensics/ct-release-gate/RESIDUE-RANKING.json`; the human table is
 `RESIDUE-RANKING.md`; the derived report is
 `evidence/ct-residue-ranking/report.annotated.json`.
@@ -402,3 +409,81 @@ instruction is the inlined affine export rather than the infinity test.
 (`ecdsa-sign` 6 residue; ML-KEM 512/768/1024 each 2 matrix-expansion residue;
 0 carrier, 0 recombination, 0 unclassified; canary fired). The annotation is
 data beside the report; no pass/fail path reads it.
+
+## 12. Portable witness offsets (P1, 2026-12-04)
+
+**Defect.** Through §11 a witness stored the valgrind *client address*, which
+is a runtime virtual address. It was reproducible only in the same execution
+environment: a different ASLR state or mmap layout moved the DSO and the witness
+stopped matching even though the DSO digest was unchanged.
+
+**Representation.** Every witness instruction and caller is now a
+**load-image-relative offset**: the client address minus the load base of the
+image that contains the frame (the candidate/canary DSO, or the driver
+executable for a driver frame). The witness also stores the containing ELF
+section (`.text`) or `PT_LOAD#n` segment. The relative virtual address is used
+rather than a file offset because the client address lives in the load image:
+subtracting the base lands directly in ELF `sh_addr` space, so the section
+lookup is exact, whereas a file offset would need a `p_vaddr`/`p_offset`
+translation valid only where those are page-congruent.
+
+**Mechanism.** `ct_bn.c`, `ct_rsa.c`, `ecdsa_ct.c` and `pfp31_mlkem.c` now
+print both `*.base=` (candidate/canary) and `*.exe_base=` (driver).
+`ct_release_gate.py` converts each frame before comparison, attributes it to the
+DSO or the driver by testing the reported bases, and fails closed with
+`RG_CT_LOAD_BASE_MISSING` when a base is absent; a frame outside both images is
+`frame-outside-known-images`. `ct_witness_record.py` emits the relative form
+and refuses such frames. Acceptance is unchanged and additive: digest, exact
+top text, relative offset, section, ordered caller chain (image + offset +
+section) and classification are all required. A witness with the wrong section
+is `section-does-not-match-witness`.
+
+The table was regenerated from retained/fresh runs for the seven subject
+digests and both canary digests (261 entries: 37 per subject, 33 for the
+pre-fix recombination DSO, 3 per canary). The canary
+digest `9905dc99…` collapsed from 9 absolute entries to 3 relative entries —
+the same three contexts had been recorded once per environment at different
+absolute addresses, which is the defect in miniature.
+
+**Venue (OOM record).** `free -g` reported `available` 13 GiB; the build floor
+for a 4 GiB cap is 16 GiB, so the existing capped tools court
+`openssl-rs-ctgate` was reused under the §24.4 reuse rule (declared peak below
+half of `available`). The court's `memory.max` is 4,294,967,296 B and
+`memory.peak` is 4,294,967,296 B, with `oom_kill 0`; one heavy command ran at a
+time.
+
+**Two-environment proof.** The same DSO `d90996fa…`, the same table
+(`6f963732…`), two client layouts:
+
+| run | layout | `ctrsa.base` | top absolute | relative | verdict |
+|---|---|---:|---:|---:|---|
+| `e1b4a8ac9c5b9d0d` | ordinary | `0x4852000` | `0x4d511a7` | `0x4ff1a7` | PASS (0) |
+| `6f16529d84089351` | `LD_PRELOAD` no-op DSO | `0x4857000` | `0x4d561a7` | `0x4ff1a7` | PASS (0) |
+
+The caller chain behaves the same: `rsa_ossl_private_encrypt` `0x4d53ef7` vs
+`0x4d58ef7`, both `0x501ef7`; the driver's `run_crt` is `0x1c1d` relative to
+the executable in both. `setarch -R` was not permitted in the court (seccomp),
+so the layout change was made by preloading a shared object with no
+constructors or intercepted symbols (`forensics/ct-release-gate/mmapshift.c`);
+the current working directory and argv were confirmed not to move the valgrind
+client base. The preload does not alter the measured path.
+
+**Controls re-proved under the portable table.**
+
+| control | artefact | identity | verdict | exit |
+|---|---|---|---|---:|
+| current | `d90996fa…` | `e1b4a8ac9c5b9d0d` | PASS | 0 |
+| current, shifted layout | `d90996fa…` | `6f16529d84089351` | PASS | 0 |
+| extra branch in accepted region | scratch `b05452de…` | `90130bbe85b64af4` | UNCLASSIFIED | 3 |
+| pre-fix recombination | `67371d71…` | `322031836f013de2` | RECOMB | 1 |
+
+The scratch DSO has no witness for its digest; the unit controls additionally
+prove that the same digest and symbol one instruction past the recorded relative
+offset is `UNCLASSIFIED`. The pre-fix DSO has its own export witnesses, so the
+`RECOMB` class — not an identity miss — is what fails it.
+
+**Remaining limit.** A *different build* still needs a re-record. The relative
+offset makes a witness portable across environments with the same DSO; the
+SHA-256 digest remains the binding, and a digest with no witnesses is
+`UNCLASSIFIED` (as the legacy control shows). Relative offsets do not license
+carrying a verdict to a rebuilt DSO.

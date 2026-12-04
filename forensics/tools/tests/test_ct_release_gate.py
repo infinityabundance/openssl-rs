@@ -251,6 +251,58 @@ class WitnessTableTest(unittest.TestCase):
             self.assertLessEqual(w.lo, w.hi)
 
 
+class LayoutPortabilityTest(unittest.TestCase):
+    """A witness is stored as a load-image offset, not a runtime address."""
+
+    def layout(self):
+        dso = gate.ImageLayout("dso", 0x5000000,
+                              ((".text", 0, 0x5000000),))
+        exe = gate.ImageLayout("exe", 0x100000,
+                              ((".text", 0, 0x100000),))
+        return dso, exe
+
+    def witness(self, segment=".text"):
+        return gate.Witness(
+            DIGEST, "rsa", r"\bBN_bn2binpad\b", gate.AUTHORISED_BOUNDARY, "x",
+            0x1F000, 0x1F000,
+            ((r"\bcaller\b", "dso", 0x2A000, 0x2A000, ".text"),),
+            segment=segment,
+        )
+
+    def context(self, base):
+        return [
+            gate.Frame(base + 0x1F000,
+                      "BN_bn2binpad (in /work/libcrypto.so.3)"),
+            gate.Frame(base + 0x2A000,
+                      "caller (in /work/libcrypto.so.3)"),
+        ]
+
+    def test_same_witness_matches_two_different_load_bases(self):
+        # The absolute addresses differ by 8 MiB; the relative offsets do not.
+        dso, exe = self.layout()
+        for base in (0x4000000, 0x4800000):
+            rel = gate.normalise_context(self.context(base), base, 0x100000,
+                                        dso, exe)
+            self.assertIsNotNone(rel)
+            w, reason = gate.witness_for("rsa", rel, DIGEST, (self.witness(),))
+            self.assertIsNotNone(w, reason)
+
+    def test_frame_outside_both_images_is_refused(self):
+        dso, exe = self.layout()
+        frames = [gate.Frame(0xDEADBEEF, "x (in /work/libcrypto.so.3)")]
+        self.assertIsNone(
+            gate.normalise_context(frames, 0x4000000, 0x100000, dso, exe))
+
+    def test_wrong_section_is_unclassified(self):
+        dso, exe = self.layout()
+        rel = gate.normalise_context(self.context(0x4000000), 0x4000000,
+                                    0x100000, dso, exe)
+        w, reason = gate.witness_for("rsa", rel, DIGEST,
+                                     (self.witness(segment=".data"),))
+        self.assertIsNone(w)
+        self.assertEqual(reason, "section-does-not-match-witness")
+
+
 class MatrixTest(unittest.TestCase):
     def test_all_mlkem_parameter_sets_are_required(self):
         for bits in (512, 768, 1024):

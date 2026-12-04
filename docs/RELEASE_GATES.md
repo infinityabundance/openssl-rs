@@ -444,27 +444,42 @@ profile pattern. Acceptance is a `Witness` record, and every element is
 required:
 
 ```
-(dso_sha256, profile, top-frame symbol pattern,
- instruction address range, caller frames)
+(dso_sha256, profile, top-frame text,
+ load-image-relative offset range, containing section/segment,
+ caller frames, inline_top)
 ```
 
-`WITNESSES` in `ct_release_gate.py` is the table. Each entry records the
-exact instruction address (stored as a `[lo, hi]` range, usually one address)
-and the ordered caller-frame chain (symbol plus instruction address for every
-caller), **together with the SHA-256 of the DSO it was measured on**. The table
-is generated from a retained run by `forensics/tools/ct_witness_record.py`; the
-recorder only *proposes* entries, it never accepts a context.
+`WITNESSES` in `ct_release_gate.py` is the table. Each entry records the exact
+instruction as a `[lo, hi]` range of **load-image-relative offsets** and the
+section (or `PT_LOAD#n` segment) that contains it, **together with the SHA-256
+of the DSO it was measured on**. An offset is the valgrind client address minus
+the load base of the image that contains the frame: the candidate/canary DSO,
+or the driver executable for a driver frame. The drivers print both bases
+(`*.base=` and `*.exe_base=`); a missing base is a hard failure
+(`RG_CT_LOAD_BASE_MISSING`), never a comparison against absolute addresses. The
+ordered caller chain stores, per frame, its image, relative offset and section.
+The table is generated from a retained run by
+`forensics/tools/ct_witness_record.py`; the recorder only *proposes* entries, it
+never accepts a context.
 
-A context must match the symbol **and** fall inside the recorded instruction
-address range **and** carry the recorded caller frames **and** the run's
-`libcrypto` digest must equal `dso_sha256`. A context that matches the symbol
-but sits outside the range is `UNCLASSIFIED` (exit 3), not accepted. A
-different build has a different digest and has no witnesses, so it cannot
-silently inherit this candidate's verdict: it is `UNCLASSIFIED` until its own
-witnesses are recorded. The address is the valgrind client address, which is
-reproducible for a fixed DSO and the pinned court/valgrind; the digest binding
-is the primary guard, so a rebuilt DSO of a different size cannot move into a
-recorded range.
+The relative virtual address is used rather than a file offset because the
+valgrind client address lives in the load image, so subtracting the base yields
+exactly the ELF `sh_addr` space and the section lookup is direct. A file offset
+would additionally require a `p_vaddr`/`p_offset` translation that is only
+valid where those are page-congruent. The relative offset is invariant under
+ASLR and mmap-layout changes; the SHA-256 digest, not the address, binds the
+artefact.
+
+A context must match the symbol **and** fall inside the relative offset range
+**and** in the recorded section **and** carry the recorded caller frames (each
+with its image, relative offset and section) **and** the run's `libcrypto`
+digest must equal `dso_sha256`. A context that matches the symbol but sits
+outside the range is `UNCLASSIFIED` (exit 3), not accepted. A different build
+has a different digest and has no witnesses, so it cannot silently inherit
+this candidate's verdict: it is `UNCLASSIFIED` until its own witnesses are
+recorded. **A different build still needs a re-record**: the relative offset is
+portable across environments, not across builds, because the digest remains
+the binding.
 
 Every remaining context is accepted only through such a witness and is tagged
 as exactly one of:
@@ -497,9 +512,10 @@ while the carrier/recombination rows are still recorded as fatal.
 annotates every accepted residue context with an estimate of how often its
 non-default (leak-relevant) event occurs per operation, and orders the residue
 list by that estimate. The annotation changes no acceptance, mandatory-matrix,
-exit-code, canary, control or PASS/FAIL rule. It is bound to the current
-re-bound candidate (`d90996fa…`, run `6ba0f75e81e449a4`) and written to
-`forensics/ct-release-gate/RESIDUE-RANKING.json` (human table:
+exit-code, canary, control or PASS/FAIL rule. It is bound to the candidate
+digest `d90996fa…`, first recorded at run `6ba0f75e81e449a4`; the portable-table
+re-run `e1b4a8ac9c5b9d0d` reproduces the same classification table. It is
+written to `forensics/ct-release-gate/RESIDUE-RANKING.json` (human table:
 `RESIDUE-RANKING.md`; derived report:
 `evidence/ct-residue-ranking/report.annotated.json`). The rank is by the
 **highest-frequency supported configuration** (P-521 for curve-generic EC
@@ -544,9 +560,12 @@ The gate was run against four recorded artefacts. All four runs are retained
 under `forensics/ct-release-gate/runs/` and were re-run under the witness table:
 
 * current re-bound candidate DSO `d90996fa…` (source `440355272` + EC fixes,
-  canary `9905dc99…`), witness run identity `6ba0f75e81e449a4`: **PASS**,
-  exit **0**; see receipt §10 and the residue-class ranking above. The
-  `a64e009e…` run below is the earlier candidate and remains a retained control.
+  canary `9905dc99…`), portable witness run identity `e1b4a8ac9c5b9d0d`:
+  **PASS**, exit **0**; see receipt §10–§12 and the residue-class ranking above.
+  `6ba0f75e81e449a4` is the earlier record of the same DSO under the
+  absolute-address table; it is retained as history, not re-read under the
+  portable table. The `a64e009e…` run below is the earlier candidate and
+  remains a retained control.
 * earlier candidate DSO `a64e009e…` (source `282f21615`, canary `9905dc99…`),
   witness run identity `bcbefedce12a52e3`: **PASS**, exit **0**. The witness
 table contains entries for this digest. `crt`/`crt_exp`/`crt_primes` each
@@ -579,6 +598,28 @@ table contains entries for this digest. `crt`/`crt_exp`/`crt_primes` each
   secret-bearing branch inside an already-accepted function cannot inherit the
   function's verdict.
 
+### Portability control: relative offsets (P1, 2026-12-04)
+
+The same candidate `d90996fa…` was measured twice under different client mmap
+layouts. Run `e1b4a8ac9c5b9d0d` is the ordinary layout; run
+`6f16529d84089351` preloads `court/tmp/ctportable/libmmapshift.so`, a no-op
+shared object that only moves the mapped base. Both use the same witness table
+(`6f963732…`) and both are **PASS**, exit **0**. The absolute addresses differ
+while the witness offsets are identical:
+
+| frame | run A absolute | run B absolute | both relative |
+|---|---:|---:|---:|
+| `rsa_ossl_mod_exp` | `0x4d511a7` | `0x4d561a7` | `0x4ff1a7` |
+| `rsa_ossl_private_encrypt` | `0x4d53ef7` | `0x4d58ef7` | `0x501ef7` |
+| `run_crt` (driver) | `0x109c1d` | `0x109c1d` | `0x1c1d` (exe-relative) |
+
+`ctrsa.base` moved `0x4852000 → 0x4857000`; the DSO-relative offsets did not.
+The scratch DSO `b05452de…` remains **UNCLASSIFIED** (run
+`90130bbe85b64af4`, exit 3) and the pre-fix recombination DSO `67371d71…`
+remains **FAIL/RECOMB** (run `322031836f013de2`, exit 1). The acceptance rule is
+unchanged: digest, exact top text, relative offset, section, ordered caller
+chain and classification are all still required.
+
 A cheap witness control lives in
 `forensics/tools/tests/test_ct_release_gate.py`: it drives `witness_for` with an
  exact witness, the same symbol one instruction past the range, the same context
@@ -591,7 +632,8 @@ matrix. The address-past-range case is the direct unit proof that symbol match
 ```
 forensics/ct-release-gate/runs/<identity>/
   IDENTITY.txt      source commit, src fingerprint, both DSO digests, canary,
-                    gate_sha256, witness_table_sha256
+                    gate_sha256, witness_table_sha256, ld_preload (layout
+                    control; "none" for an ordinary run)
   summary.txt       verdict, exit code, identity, summary table
   report.json       machine report with per-row classification and the witness
                     table / witness hits used

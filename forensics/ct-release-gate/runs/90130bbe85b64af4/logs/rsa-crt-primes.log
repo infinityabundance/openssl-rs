@@ -1,0 +1,46 @@
+==44308== Memcheck, a memory error detector
+==44308== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==44308== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==44308== Command: /work/court/tmp/ct-release-gate-qqpc_cr6/bin/ct_rsa crt_primes /work/courts/phase18/timing/fixtures/rsa2048.der
+==44308== Parent PID: 44263
+==44308== 
+==44308== Conditional jump or move depends on uninitialised value(s)
+==44308==    at 0x4C9E5E7: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==44308==    by 0x4CA1317: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==44308==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==44308==    by 0x109ED8: main (ct_rsa.c:293)
+==44308== 
+==44308== Conditional jump or move depends on uninitialised value(s)
+==44308==    at 0x49FB7C9: BN_bn2binpad (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==44308==    by 0x4CA1449: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==44308==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==44308==    by 0x109ED8: main (ct_rsa.c:293)
+==44308== 
+==44308== Conditional jump or move depends on uninitialised value(s)
+==44308==    at 0x49FB7F6: BN_bn2binpad (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==44308==    by 0x4CA1449: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==44308==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==44308==    by 0x109ED8: main (ct_rsa.c:293)
+==44308== 
+==44308== Conditional jump or move depends on uninitialised value(s)
+==44308==    at 0x49FB814: BN_bn2binpad (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==44308==    by 0x4CA1449: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==44308==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==44308==    by 0x109ED8: main (ct_rsa.c:293)
+==44308== 
+==44308== Conditional jump or move depends on uninitialised value(s)
+==44308==    at 0x49FB9FB: BN_bn2binpad (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==44308==    by 0x4CA1449: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==44308==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==44308==    by 0x109ED8: main (ct_rsa.c:293)
+==44308== 
+==44308== 
+==44308== HEAP SUMMARY:
+==44308==     in use at exit: 4,861 bytes in 71 blocks
+==44308==   total heap usage: 224 allocs, 153 frees, 42,602 bytes allocated
+==44308== 
+==44308== For a detailed leak analysis, rerun with: --leak-check=full
+==44308== 
+==44308== Use --track-origins=yes to see where uninitialised values come from
+==44308== For lists of detected and suppressed errors, rerun with: -s
+==44308== ERROR SUMMARY: 5 errors from 5 contexts (suppressed: 0 from 0)

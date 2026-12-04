@@ -281,6 +281,8 @@ int main(int argc, char **argv)
                     (void *)BN_mod_exp_mont_consttime,
                     (unsigned long)((char *)BN_mod_exp_mont_consttime -
                                     (char *)di.dli_fbase));
+        if (dladdr((void *)main, &di) != 0)
+            fprintf(stderr, "ctrsa.exe_base=%p\n", di.dli_fbase);
     }
 
     if (strcmp(mode, "crt") == 0)
