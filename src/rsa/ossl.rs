@@ -133,7 +133,7 @@ use crate::bn::ctx::{BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new_ex, BN_CTX_
 use crate::bn::mont::{
     bn_mod_exp_mont_consttime_x2_fixed, bn_mod_exp_mont_public_exponent,
     bn_mont_ctx_set_locked_admitted, mont_built_dirty, mont_geometry_bits, BN_MONT_CTX_free,
-    BN_MONT_CTX_set_locked, BN_from_montgomery, BN_mod_exp_mont, BN_to_montgomery,
+    BN_MONT_CTX_set_locked, BN_from_montgomery, BN_mod_exp_mont, BN_to_montgomery, MontCtx,
 };
 use crate::digest::sha2::{SHA256, SHA256_DIGEST_LENGTH};
 use crate::evp::digest::{EVP_Digest, EVP_MD_fetch, EVP_MD_free, EvpMd};
@@ -2529,13 +2529,15 @@ unsafe extern "C" fn rsa_ossl_public_decrypt(
 /// `r0` must be null or a live, uniquely-owned `BIGNUM`; `r1` and `m1` must each be
 /// null or live and exclusively borrowable for the call (the staging extends their
 /// storage in place); `rsa->p`, `rsa->q`, `rsa->iqmp`, `rsa->n` must each be null
-/// or live; `rsa` must be live and its `_method_mod_p` must be null or a live
-/// prepared Montgomery context.
+/// or live; `rsa` must be live; `mont_p` must be null or a live prepared Montgomery
+/// context for `rsa->p` (the built-in table's cached one, or the external path's
+/// locally derived one).
 unsafe fn rsa_crt_recombine_smooth(
     r0: *mut BigNum,
     r1: *mut BigNum,
     m1: *mut BigNum,
     rsa: *const Rsa,
+    mont_p: *mut MontCtx,
 ) -> bool {
     // SAFETY: every pointer is null-or-live per this function's `# Safety` section.
     // The shared reads below end at the limb operations; `r0` is borrowed only at
@@ -2625,18 +2627,15 @@ unsafe fn rsa_crt_recombine_smooth(
 
     // r1 = r1 * iqmp mod p, entirely in the Montgomery domain and at the public
     // prime width `pw` (the prepared context's modulus width on this path).
-    // SAFETY: `rsa` is live and its cached context is prepared by the cache arm
-    // before the smooth path is selected; the helper reads the context only.
-    let Some(to) =
-        (unsafe { crate::bn::mont::to_montgomery_fixed_width((*rsa)._method_mod_p, &diff) })
-    else {
+    // SAFETY: `mont_p` is the prepared context selected by the caller, which the cache
+    // arm built for exactly this prime; the helper reads the context only.
+    let Some(to) = (unsafe { crate::bn::mont::to_montgomery_fixed_width(mont_p, &diff) }) else {
         return false;
     };
     let to = SecretBuf::from_vec(to);
     // SAFETY: as above; both operands are below the prepared modulus.
-    let Some(mp) = (unsafe {
-        crate::bn::mont::mod_mul_montgomery_fixed_width((*rsa)._method_mod_p, &to, iqmpd)
-    }) else {
+    let Some(mp) = (unsafe { crate::bn::mont::mod_mul_montgomery_fixed_width(mont_p, &to, iqmpd) })
+    else {
         return false;
     };
     let mp = SecretBuf::from_vec(mp);
@@ -2687,7 +2686,15 @@ unsafe fn rsa_crt_recombine_smooth(
 pub(crate) unsafe fn rsa_ingest_crt_geometry(rsa: *mut Rsa) {
     // SAFETY: the caller's contract.
     unsafe {
-        if rsa.is_null() || (*rsa).version == RSA_ASN1_VERSION_MULTI {
+        // The prewarm is an admitted-cache optimisation of the built-in table. An
+        // external `RSA_METHOD` can hand this object to callbacks that rewrite `p`/`q`
+        // without advancing `dirty_cnt` or dropping a domain, so an object carrying
+        // one must not receive a cache the private operation would have to invent a
+        // trust rule for. `rsa_ossl_mod_exp` makes the same public-address test.
+        if rsa.is_null()
+            || (*rsa).version == RSA_ASN1_VERSION_MULTI
+            || !ptr::eq((*rsa).meth, rsa_pkcs1_ossl_meth())
+        {
             return;
         }
         let (p, q, n) = ((*rsa).p, (*rsa).q, (*rsa).n);
@@ -2826,6 +2833,36 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
         let mut admitted_p = false;
         let mut admitted_q = false;
         let mut admission_width: usize = 0;
+        // Only the crate's own method table may reach the admitted cache. An external
+        // `RSA_METHOD` — installed with `RSA_set_method`, adopted from an `ENGINE`, or a
+        // duplicate of this table with a replaced lifecycle hook — hands the object to its
+        // callbacks, which may rewrite `n`/`p`/`q` or the `_method_mod_*` slots without
+        // advancing `dirty_cnt`. The comparison is on a public table address, the same
+        // public-data test `ossl_rsa_is_foreign` makes and the DH method makes with its own
+        // function pointer; for any other table the domains below are re-derived from the
+        // live components instead of being read from the prewarmed slots.
+        let builtin_method = ptr::eq((*rsa).meth, rsa_pkcs1_ossl_meth());
+        let mut mod_p = if builtin_method {
+            (*rsa)._method_mod_p
+        } else {
+            ptr::null_mut()
+        };
+        let mut mod_q = if builtin_method {
+            (*rsa)._method_mod_q
+        } else {
+            ptr::null_mut()
+        };
+        let mut mod_n = if builtin_method {
+            (*rsa)._method_mod_n
+        } else {
+            ptr::null_mut()
+        };
+        // Contexts this call builds for the external-method path; released at `err:`.
+        let mut local_p: *mut MontCtx = ptr::null_mut();
+        let mut local_q: *mut MontCtx = ptr::null_mut();
+        let mut local_n: *mut MontCtx = ptr::null_mut();
+        let mut local_m: [*mut MontCtx; (RSA_MAX_PRIME_NUM - 2) as usize] =
+            [ptr::null_mut(); (RSA_MAX_PRIME_NUM - 2) as usize];
         if !failed && (*rsa).flags & RSA_FLAG_CACHE_PRIVATE != 0 {
             // SAFETY: `BN_new` takes no pointers.
             let factor = BN_new();
@@ -2838,46 +2875,72 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                     // Whether each cache slot was already populated *before* this operation.
                     // A pre-populated context was prepared at key ingestion, and its recorded
                     // `dirty_cnt` says whether the key is still the one it was prepared from.
-                    let had_p = !(*rsa)._method_mod_p.is_null();
-                    let had_q = !(*rsa)._method_mod_q.is_null();
+                    let had_p = builtin_method && !(*rsa)._method_mod_p.is_null();
+                    let had_q = builtin_method && !(*rsa)._method_mod_q.is_null();
                     let dirty = (*rsa).dirty_cnt;
                     // SAFETY: `factor` is live and `rsa->p` is live.
                     BN_with_flags(factor, (*rsa).p, BN_FLG_CONSTTIME);
-                    let ctx_p = BN_MONT_CTX_set_locked(
-                        ptr::addr_of_mut!((*rsa)._method_mod_p),
-                        (*rsa).lock,
-                        factor,
-                        ctx,
-                    );
+                    // The built-in table caches under the object's lock. Any other table gets a
+                    // context built from this call's live prime into a local slot, so neither a
+                    // prewarmed domain nor one written by the table's callbacks is reused.
+                    let ctx_p = if builtin_method {
+                        BN_MONT_CTX_set_locked(
+                            ptr::addr_of_mut!((*rsa)._method_mod_p),
+                            (*rsa).lock,
+                            factor,
+                            ctx,
+                        )
+                    } else {
+                        BN_MONT_CTX_set_locked(
+                            ptr::addr_of_mut!(local_p),
+                            ptr::null_mut(),
+                            factor,
+                            ctx,
+                        )
+                    };
                     if ctx_p.is_null() {
                         break 'cache false;
                     }
-                    // An already-cached context is admitted only when the key has not
-                    // been re-set since it was prepared. Otherwise the generic
-                    // content-validated path below still detects a stale modulus.
-                    admitted_p = if had_p {
-                        mont_built_dirty(ctx_p) == Some(dirty)
-                    } else {
-                        // Built by this call from the current prime; no tag needed.
-                        true
-                    };
+                    mod_p = ctx_p;
+                    // An already-cached context is admitted only for the built-in table and
+                    // only when the key has not been re-set since it was prepared. Any other
+                    // table's slots are not trusted; the generic path below reads the live
+                    // primes instead.
+                    admitted_p = builtin_method
+                        && if had_p {
+                            mont_built_dirty(ctx_p) == Some(dirty)
+                        } else {
+                            // Built by this call from the current prime; no tag needed.
+                            true
+                        };
                     // SAFETY: as above, for `q`.
                     BN_with_flags(factor, (*rsa).q, BN_FLG_CONSTTIME);
-                    let ctx_q = BN_MONT_CTX_set_locked(
-                        ptr::addr_of_mut!((*rsa)._method_mod_q),
-                        (*rsa).lock,
-                        factor,
-                        ctx,
-                    );
+                    let ctx_q = if builtin_method {
+                        BN_MONT_CTX_set_locked(
+                            ptr::addr_of_mut!((*rsa)._method_mod_q),
+                            (*rsa).lock,
+                            factor,
+                            ctx,
+                        )
+                    } else {
+                        BN_MONT_CTX_set_locked(
+                            ptr::addr_of_mut!(local_q),
+                            ptr::null_mut(),
+                            factor,
+                            ctx,
+                        )
+                    };
                     if ctx_q.is_null() {
                         break 'cache false;
                     }
-                    admitted_q = if had_q {
-                        mont_built_dirty(ctx_q) == Some(dirty)
-                    } else {
-                        // Built by this call from the current prime; no tag needed.
-                        true
-                    };
+                    mod_q = ctx_q;
+                    admitted_q = builtin_method
+                        && if had_q {
+                            mont_built_dirty(ctx_q) == Some(dirty)
+                        } else {
+                            // Built by this call from the current prime; no tag needed.
+                            true
+                        };
                     /* the FIPS_MODULE arm's exclusion of extra primes is not this profile's:
                      * `#ifndef FIPS_MODULE` holds, so the loop is compiled */
                     let mut n: c_int = 0;
@@ -2887,14 +2950,17 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                         // SAFETY: the stack's elements are `RSA_PRIME_INFO` records this object
                         // owns, and `pinfo->r` is a live prime.
                         BN_with_flags(factor, (*pinfo).r, BN_FLG_CONSTTIME);
-                        if BN_MONT_CTX_set_locked(
-                            ptr::addr_of_mut!((*pinfo).m),
-                            (*rsa).lock,
-                            factor,
-                            ctx,
-                        )
-                        .is_null()
-                        {
+                        let slot = if builtin_method {
+                            ptr::addr_of_mut!((*pinfo).m)
+                        } else {
+                            ptr::addr_of_mut!(local_m[n as usize])
+                        };
+                        let lock = if builtin_method {
+                            (*rsa).lock
+                        } else {
+                            ptr::null_mut()
+                        };
+                        if BN_MONT_CTX_set_locked(slot, lock, factor, ctx).is_null() {
                             break 'cache false;
                         }
                         n += 1;
@@ -2912,12 +2978,12 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                     // lengths are read from the admitted contexts' public metadata when both
                     // were prepared here; the fallback recomputes them only for the case where
                     // a slot was populated by an earlier non-admitted preparation.
-                    let equal_bits = if admitted_p && admitted_q {
+                    let equal_bits = if builtin_method && admitted_p && admitted_q {
                         match (
                             // SAFETY: both contexts were non-null along the success path.
-                            mont_geometry_bits((*rsa)._method_mod_p),
+                            mont_geometry_bits(mod_p),
                             // SAFETY: as above.
-                            mont_geometry_bits((*rsa)._method_mod_q),
+                            mont_geometry_bits(mod_q),
                         ) {
                             (Some(a), Some(b)) => a == b,
                             _ => false,
@@ -2940,24 +3006,31 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                     let p_len = magnitude(as_ref((*rsa).p)).len();
                     // SAFETY: `rsa->q` is live.
                     let q_len = magnitude(as_ref((*rsa).q)).len();
-                    if admitted_p && admitted_q && p_len == q_len && p_len > 0 {
+                    if builtin_method && admitted_p && admitted_q && p_len == q_len && p_len > 0 {
                         admission_width = p_len;
                     }
                 }
             }
         }
 
-        if !failed
-            && (*rsa).flags & RSA_FLAG_CACHE_PUBLIC != 0
-            && BN_MONT_CTX_set_locked(
-                ptr::addr_of_mut!((*rsa)._method_mod_n),
-                (*rsa).lock,
-                (*rsa).n,
-                ctx,
-            )
-            .is_null()
-        {
-            failed = true;
+        if !failed && (*rsa).flags & RSA_FLAG_CACHE_PUBLIC != 0 {
+            // The built-in table keeps the domain on the object; any other table gets a
+            // fresh local one built from this call's live modulus.
+            let ctx_n = if builtin_method {
+                BN_MONT_CTX_set_locked(
+                    ptr::addr_of_mut!((*rsa)._method_mod_n),
+                    (*rsa).lock,
+                    (*rsa).n,
+                    ctx,
+                )
+            } else {
+                BN_MONT_CTX_set_locked(ptr::addr_of_mut!(local_n), ptr::null_mut(), (*rsa).n, ctx)
+            };
+            if ctx_n.is_null() {
+                failed = true;
+            } else {
+                mod_n = ctx_n;
+            }
         }
 
         if !failed && smooth != 0 {
@@ -2968,17 +3041,17 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
             // describes, because 0 <= a < p and 0 <= b < 2^w < 2p there.
             let smooth_ok = 'smooth: {
                 /* m1 = I mod q */
-                if BN_from_montgomery(m1, i, (*rsa)._method_mod_q, ctx) == 0 {
+                if BN_from_montgomery(m1, i, mod_q, ctx) == 0 {
                     break 'smooth false;
                 }
-                if BN_to_montgomery(m1, m1, (*rsa)._method_mod_q, ctx) == 0 {
+                if BN_to_montgomery(m1, m1, mod_q, ctx) == 0 {
                     break 'smooth false;
                 }
                 /* r1 = I mod p */
-                if BN_from_montgomery(r1, i, (*rsa)._method_mod_p, ctx) == 0 {
+                if BN_from_montgomery(r1, i, mod_p, ctx) == 0 {
                     break 'smooth false;
                 }
-                if BN_to_montgomery(r1, r1, (*rsa)._method_mod_p, ctx) == 0 {
+                if BN_to_montgomery(r1, r1, mod_p, ctx) == 0 {
                     break 'smooth false;
                 }
                 /*
@@ -2991,12 +3064,12 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                     m1,
                     (*rsa).dmq1,
                     (*rsa).q,
-                    (*rsa)._method_mod_q,
+                    mod_q,
                     r1,
                     r1,
                     (*rsa).dmp1,
                     (*rsa).p,
-                    (*rsa)._method_mod_p,
+                    mod_p,
                     ctx,
                     (admission_width > 0).then_some(admission_width),
                 ) == 0
@@ -3011,7 +3084,7 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                 // SAFETY: `r0`, `r1`, `m1` are BN_CTX temporaries or the caller's
                 // output; `rsa` and every field the helper reads are live per this
                 // function's `# Safety` section.
-                if !rsa_crt_recombine_smooth(r0, r1, m1, rsa) {
+                if !rsa_crt_recombine_smooth(r0, r1, m1, rsa, mod_p) {
                     break 'smooth false;
                 }
                 true
@@ -3049,9 +3122,7 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
 
                     /* compute r1^dmq1 mod q */
                     let stepped = match (*(*rsa).meth).bn_mod_exp {
-                        Some(bnexp) => {
-                            bnexp(m1, r1, dmq1, (*rsa).q, ctx, (*rsa)._method_mod_q) != 0
-                        }
+                        Some(bnexp) => bnexp(m1, r1, dmq1, (*rsa).q, ctx, mod_q) != 0,
                         None => false,
                     };
                     if !stepped {
@@ -3097,7 +3168,7 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
 
                 /* compute r1^dmp1 mod p */
                 let stepped = match (*(*rsa).meth).bn_mod_exp {
-                    Some(bnexp) => bnexp(r0, r1, dmp1, (*rsa).p, ctx, (*rsa)._method_mod_p) != 0,
+                    Some(bnexp) => bnexp(r0, r1, dmp1, (*rsa).p, ctx, mod_p) != 0,
                     None => false,
                 };
                 // We MUST free dmp1 before any further use of rsa->dmp1
@@ -3150,7 +3221,12 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                     /* compute r1 ^ d_i mod r_i */
                     let stepped = match (*(*rsa).meth).bn_mod_exp {
                         Some(bnexp) => {
-                            bnexp(m[n as usize], r1, di, (*pinfo).r, ctx, (*pinfo).m) != 0
+                            let extra_m = if builtin_method {
+                                (*pinfo).m
+                            } else {
+                                local_m[n as usize]
+                            };
+                            bnexp(m[n as usize], r1, di, (*pinfo).r, ctx, extra_m) != 0
                         }
                         None => false,
                     };
@@ -3293,21 +3369,13 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                     // flag-driven variable-time dispatch (see the entry's contract).
                     // SAFETY: `rsa` is live and its `meth` is the live table the object carries;
                     // `vrfy`, `r0` are live `BN_CTX` temporaries, `e` and `n` are live, and
-                    // `_method_mod_n` is null or live and validated inside.
+                    // `mod_n` is null or a live context for this modulus, validated inside.
                     let builtin_mod_exp = is_mont_bn_mod_exp((*rsa).meth);
                     let vrfy_ok = if builtin_mod_exp {
-                        bn_mod_exp_mont_public_exponent(
-                            vrfy,
-                            r0,
-                            (*rsa).e,
-                            (*rsa).n,
-                            (*rsa)._method_mod_n,
-                        ) != 0
+                        bn_mod_exp_mont_public_exponent(vrfy, r0, (*rsa).e, (*rsa).n, mod_n) != 0
                     } else {
                         match (*(*rsa).meth).bn_mod_exp {
-                            Some(bnexp) => {
-                                bnexp(vrfy, r0, (*rsa).e, (*rsa).n, ctx, (*rsa)._method_mod_n) != 0
-                            }
+                            Some(bnexp) => bnexp(vrfy, r0, (*rsa).e, (*rsa).n, ctx, mod_n) != 0,
                             None => false,
                         }
                     };
@@ -3392,7 +3460,7 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                     BN_with_flags(d, (*rsa).d, BN_FLG_CONSTTIME);
 
                     let stepped = match (*(*rsa).meth).bn_mod_exp {
-                        Some(bnexp) => bnexp(r0, i, d, (*rsa).n, ctx, (*rsa)._method_mod_n) != 0,
+                        Some(bnexp) => bnexp(r0, i, d, (*rsa).n, ctx, mod_n) != 0,
                         None => false,
                     };
                     if !stepped {
@@ -3418,6 +3486,12 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
 
         // The authority's `err:` label. `ret` is the answer on every path: the success arms above set
         // it to 1 and the failure arms leave it 0, which is what `int ret = 0` at the top means.
+        BN_MONT_CTX_free(local_p);
+        BN_MONT_CTX_free(local_q);
+        BN_MONT_CTX_free(local_n);
+        for m in local_m {
+            BN_MONT_CTX_free(m);
+        }
         BN_CTX_end(ctx);
         ret
     }
@@ -5970,6 +6044,129 @@ mod tests {
             BN_free(unprepared);
             BN_free(input);
             RSA_free(rsa);
+            BN_free(e);
+        }
+    }
+
+    /// PFP external-method boundary: the admitted CRT prewarm is trusted only when the
+    /// object's method table is the crate's own. An external table that shares the built-in
+    /// crypt hooks still gives its callbacks the raw `*mut RSA`; replacing `n`/`p`/`q` there
+    /// without advancing `dirty_cnt` leaves the prewarmed domains and their generation tag in
+    /// place. The operation must re-derive from the live components.
+    ///
+    /// The control is the fallback counter and the value comparison: with the method gate
+    /// removed, the stale accepted contexts drive the CRT answer off-key, so the tail falls
+    /// back (`TAIL_FALLBACK_COUNT > 0`) and the stale `n` domain makes even that answer wrong.
+    #[test]
+    fn an_external_method_does_not_trust_the_admitted_crt_cache() {
+        use crate::bn::arith::BN_ucmp;
+        use crate::bn::bignum::{BN_dup, BN_new, BN_set_word, BigNum};
+        use crate::bn::ctx::{BN_CTX_free, BN_CTX_new};
+        use crate::rsa::gen::RSA_generate_key_ex;
+        use crate::rsa::object::{
+            RSA_free, RSA_get0_crt_params, RSA_get0_factors, RSA_get0_key, RSA_new,
+        };
+        use crate::rsa::{RSA_meth_dup, RSA_meth_free};
+
+        // SAFETY: every object below is created and released here and is live for each call;
+        // every direct field write replaces an owned member with a fresh duplicate.
+        unsafe {
+            let e = BN_new();
+            assert!(!e.is_null());
+            assert_eq!(BN_set_word(e, 65537), 1);
+            let a = RSA_new();
+            let b = RSA_new();
+            assert!(!a.is_null() && !b.is_null());
+            assert_eq!(RSA_generate_key_ex(a, 1024, e, ptr::null_mut()), 1);
+            assert_eq!(RSA_generate_key_ex(b, 1024, e, ptr::null_mut()), 1);
+
+            // Prewarm A through the admitted ingestion entry point, then run one private
+            // operation so the object also caches an `n` domain. Both caches now carry A's
+            // generation tag.
+            rsa_ingest_crt_geometry(a);
+            assert!(!(*a)._method_mod_p.is_null() && !(*a)._method_mod_q.is_null());
+            let generation = (*a).dirty_cnt;
+            assert_eq!(mont_built_dirty((*a)._method_mod_p), Some(generation));
+
+            let input = BN_new();
+            let out_a = BN_new();
+            let out_b = BN_new();
+            assert!(!input.is_null() && !out_a.is_null() && !out_b.is_null());
+            assert_eq!(BN_set_word(input, 0x42), 1);
+            let ctx = BN_CTX_new();
+            assert!(!ctx.is_null());
+            assert_eq!(rsa_ossl_mod_exp(out_a, input, a, ctx), 1);
+            assert!(!(*a)._method_mod_n.is_null());
+
+            // An external table: a duplicate of the built-in one, so every crypt hook is the
+            // same function, but its address differs from `RSA_PKCS1_OpenSSL()`. This is the
+            // shape `RSA_meth_dup` produces for an ENGINE replacing one lifecycle hook.
+            let custom = RSA_meth_dup(RSA_PKCS1_OpenSSL());
+            assert!(!custom.is_null());
+            // Adopt it without running the outgoing `finish`: that is the visibility an
+            // ENGINE callback has into the object, and why the prewarmed slots and the
+            // `dirty_cnt` tag cannot be treated as the current key's identity.
+            (*a).meth = custom;
+
+            // The external callback replaces A's material with B's in place, leaving
+            // `dirty_cnt` and every cache slot untouched.
+            let mut bn: *const BigNum = ptr::null();
+            let mut be: *const BigNum = ptr::null();
+            let mut bd: *const BigNum = ptr::null();
+            RSA_get0_key(b, &mut bn, &mut be, &mut bd);
+            let mut bp: *const BigNum = ptr::null();
+            let mut bq: *const BigNum = ptr::null();
+            RSA_get0_factors(b, &mut bp, &mut bq);
+            let mut bdmp1: *const BigNum = ptr::null();
+            let mut bdmq1: *const BigNum = ptr::null();
+            let mut biqmp: *const BigNum = ptr::null();
+            RSA_get0_crt_params(b, &mut bdmp1, &mut bdmq1, &mut biqmp);
+            BN_free((*a).n);
+            BN_free((*a).e);
+            BN_free((*a).d);
+            BN_free((*a).p);
+            BN_free((*a).q);
+            BN_free((*a).dmp1);
+            BN_free((*a).dmq1);
+            BN_free((*a).iqmp);
+            (*a).n = BN_dup(bn);
+            (*a).e = BN_dup(be);
+            (*a).d = BN_dup(bd);
+            (*a).p = BN_dup(bp);
+            (*a).q = BN_dup(bq);
+            (*a).dmp1 = BN_dup(bdmp1);
+            (*a).dmq1 = BN_dup(bdmq1);
+            (*a).iqmp = BN_dup(biqmp);
+            assert_eq!(
+                (*a).dirty_cnt,
+                generation,
+                "the external callback must not advance the generation"
+            );
+            // The stale domains are still present and still tagged as A's: exactly the cache
+            // the admitted fast path used to accept.
+            assert!(!(*a)._method_mod_p.is_null());
+            assert_eq!(mont_built_dirty((*a)._method_mod_p), Some(generation));
+            assert!(!(*a)._method_mod_n.is_null());
+
+            TAIL_FALLBACK_COUNT.store(0, Ordering::Relaxed);
+            assert_eq!(rsa_ossl_mod_exp(out_a, input, a, ctx), 1);
+            assert_eq!(
+                TAIL_FALLBACK_COUNT.load(Ordering::Relaxed),
+                0,
+                "an external method must re-derive its domains, not run the stale CRT tail"
+            );
+
+            // Correctness reference: B's own operation over the same input.
+            assert_eq!(rsa_ossl_mod_exp(out_b, input, b, ctx), 1);
+            assert_eq!(BN_ucmp(out_a, out_b), 0, "external-method CRT result");
+
+            BN_free(input);
+            BN_free(out_a);
+            BN_free(out_b);
+            BN_CTX_free(ctx);
+            RSA_free(a);
+            RSA_free(b);
+            RSA_meth_free(custom);
             BN_free(e);
         }
     }

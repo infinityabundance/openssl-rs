@@ -529,13 +529,17 @@ pub unsafe extern "C" fn RSA_get_method(rsa: *const Rsa) -> *const RsaMethod {
 /// engine table in [`rsa_new_intern`], so that reference is live and this is its single release.
 /// `ENGINE_finish(NULL)` remains a defined no-op for objects constructed without an engine.
 ///
-/// **Retained generation obligation: method callbacks write the object directly.** An external
-/// `RSA_METHOD` — supplied here, or adopted from an `ENGINE` in [`rsa_new_intern`] — receives this
-/// object as a raw `*mut RSA`. Its `rsa_keygen`, `bn_mod_exp` or crypt callbacks can write
-/// `n`/`e`/`d`/`p`/`q` or the `_method_mod_*` slots without advancing `dirty_cnt` or dropping a
-/// cached domain; the crate cannot interpose, and [`rsa_clear_cached_mont`] has no visibility into
-/// a table it does not own. Such a method must invalidate the object itself (or advance the
-/// counter) before a private operation relies on a cache. This is an explicit remaining
+/// **External-method cache boundary.** An external `RSA_METHOD` — supplied here, or adopted
+/// from an `ENGINE` in [`rsa_new_intern`] — receives this object as a raw `*mut RSA`. Its
+/// callbacks can write `n`/`e`/`d`/`p`/`q` or the `_method_mod_*` slots without advancing
+/// `dirty_cnt` or dropping a cached domain. The admitted CRT prewarm is therefore never used
+/// for such a table: `rsa_ossl_mod_exp` tests the public method address (the same test
+/// `ossl_rsa_is_foreign` and the DH method make) and, for any other table, rebuilds the
+/// `p`/`q`/`n` domains from the live components instead of reading the prewarmed slots;
+/// `rsa_ingest_crt_geometry` likewise refuses to prewarm a foreign-method object. The
+/// remaining dependency is the authority's own: the private entry points' `_method_mod_n`
+/// use for blinding and the non-CRT exponentiation is the method's cache, so a callback that
+/// rewrites `n` after that cache was built must invalidate it. That is an explicit retained
 /// obligation, not an assumption; it is the only component-mutation route the crate does not
 /// control.
 ///
