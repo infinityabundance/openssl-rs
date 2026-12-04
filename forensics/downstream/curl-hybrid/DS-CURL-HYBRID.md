@@ -1,11 +1,12 @@
 # DS-CURL-HYBRID — RFC 10024 hybrid TLS 1.3 through unmodified curl
 
 - **Ledger item:** `DS-CURL-HYBRID`.
-- **Date:** 2026-12-03.
-- **Candidate:** this repository at `dc30113231754b0b5a9743e0fcefd37c08639d49`
-  (HEAD, *"rsa: make CRT recombination fixed-width so private values stop
-  shaping control flow"*), built into the untracked prefix
-  `court/curl-hybrid/install/`.
+- **Date:** 2026-12-04.
+- **Candidate:** this repository at `ac1dc33d006f0616845186a8937e3204f12a80aa`
+  (HEAD, *"release: record the 0.0.57 publication"*), rebuilt into the untracked
+  prefix `court/curl-hybrid/install/`. The rebuilt `libcrypto` digest is the
+  published 0.0.57 release digest `3192f5f1…`, so the bytes exercised here are
+  the distribution pair that ships.
 - **Verdict:** **wire-interoperability PASS — 3/3 groups + 1/1 negative control.**
   This is a compatibility result only: it is **not** a safety result, not a
   `SAFE_COMPATIBLE` graduation, and not a downgrade-resistance proof. The
@@ -31,31 +32,40 @@ only its own libraries; independence is the same one established in `INTEROP.md`
 
 ## Candidate and client build identity
 
-Built at HEAD inside the court (`openssl-rs-court-tools:1`, container
+Built at HEAD inside the reused court (`openssl-rs-court-tools:1`, container
 `openssl-rs-ctgate`; cgroup cap **4 GiB**, `RLIMIT_DATA` 4 GiB; host
-`available` = 28 GiB before the build; cgroup `memory.peak` after the runs =
-4,294,967,296 B (4.00 GiB), `memory.events` `oom=0 oom_kill=0`; an 8 GiB court
-was not created because the collective container budget was already fully
-declared by sibling courts):
+`available` = 9 GiB before and after; cgroup `memory.peak` =
+4,294,967,296 B (4.00 GiB), `memory.events` `oom=0 oom_kill=0`; `memory.current`
+after the runs 505 MB, so neither build nor courts raised the high-water mark):
 
 | artifact | sha256 |
 |---|---|
-| `install/lib/libssl.so.3` | `800186650c7c8f4645e1daa524661742949b3439bf359f891bde5872c5404542` |
-| `install/lib/libcrypto.so.3` | `75d1740cbc34a52fa1c5d13576f2d02cd2be7504732eb5f6beb1db0be081ecd8` |
+| `install/lib/libssl.so.3` | `4e2a0c14def0d80023d0ae044543b584c3795afab9cd3ace6a80eccf1a2107e4` |
+| `install/lib/libcrypto.so.3` | `3192f5f13b240987fbd5c7826de9156ea2b35c2eaf7655fc2bc9b50fcfc1cc4d` |
 | curl `src/curl` | `06e787f568b360ccc6cffdb08d8aa7cf6b531980c5a6167ca722a89c4b2519e9` |
 
-**Identity supersession.** This run supersedes the earlier candidate binding:
-the previous `libssl` `f70b032a…` / `libcrypto` `708eea8c…` binding is
-superseded by `80018665…` / `75d1740c…`. `708eea8c…` is no longer the curl
-hybrid candidate; it is retained only as the pre-fix DSO in the constant-time
-receipts. The 4 GiB cap here is lower than the 8 GiB used previously, so the
-container `memory.peak` figures are not directly comparable.
+The pair is the published **0.0.57** pair recorded in
+`docs/RELEASE-0.0.57-CANDIDATE.md`; the release note records those digests from
+source `7ca409908`, and rebuilding the same machinery at HEAD `ac1dc33d0`
+reproduced both exactly (the only build-relevant change between the two is the
+package `version` bump, which no `src/**` or `build.rs` input reads).
+
+**Identity supersession.** This run supersedes the 2026-12-03 binding
+(`dc3011323`, `libssl` `80018665…` / `libcrypto` `75d1740c…`) and the earlier
+ledger binding (`fefc23c26`, `f70b032a…` / `708eea8c…`). The current
+`DS-CURL-HYBRID` candidate is the 0.0.57 release pair `4e2a0c14…` /
+`3192f5f1…`; the older digests are retained only as historical receipts. The
+reused 4 GiB cap is lower than the 8 GiB cap of some earlier runs, so container
+`memory.peak` figures are not directly comparable across them.
 
 - **curl 8.22.0**, unmodified upstream tarball
   `https://curl.se/download/curl-8.22.0.tar.gz`,
   sha256 `d54dd598bf05927a726deb38df31c6a255ba83ff1de57c5d1464dac3ed8f44a1`,
   built by the existing court recipe `courts/phase17/downstream/curl/build.sh`
   with `CANDIDATE=/work/court/curl-hybrid/install`.
+- The curl build was bounded to 4 parallel jobs via a scratch `nproc` shim
+  (the court reports 30 CPUs and the recipe calls `make -j$(nproc)`), keeping
+  the C compile under the 4 GiB cgroup cap.
 - `curl -V`: `curl 8.22.0 ... libcurl/8.22.0 OpenSSL/3.6.4 ...`
   (`SSL: enabled (OpenSSL)`, one backend).
 - `ldd` resolves `libssl.so.3` and `libcrypto.so.3` to
@@ -97,6 +107,33 @@ For every group the response body passed an integrity check: it starts with
 ```
 * SSL connection using TLSv1.3 / TLS_AES_256_GCM_SHA384 / X25519MLKEM768 / UNDEF
 ```
+
+### Functional court on the same prefix
+
+The Phase 17 recipe `courts/phase17/downstream/curl/live_tls_probe.sh`, with the
+same candidate prefix and the same unmodified curl, against the admitted
+OpenSSL 3.6.4 authority `s_server`:
+
+```
+http_code=200
+ssl_verify_result=0
+curl_exit=0
+neg_http_code=000
+neg_ssl_verify_result=20
+curl_negative_exit=60
+concurrent_200s=16/16
+live_tls_probe.sh: OK
+```
+
+### Drift against the superseded run
+
+**No behavioural drift.** The per-group exit/HTTP/verify values, body sizes
+(4874 / 4886 / 4890), curl-reported groups, peer ServerHello witnesses, the
+control (exit 35, 0 bytes, `no suitable key share`) and the functional court
+(200 / verify 0, unrelated CA 60 / verify 20, 16/16) are identical to the
+2026-12-03 run. Only the candidate DSO identity changed, to the published
+0.0.57 pair. Nothing was re-run to force agreement; these are the first
+results of this run.
 
 ## Negative control
 
@@ -142,13 +179,16 @@ Clean failure: no group negotiated, no application data, no silent fallback.
 ## Reproduction
 
 Run from the repository root with the court up (`sh docker/openssl-rs-court.sh
-exec ...`, `CARGO_BUILD_JOBS=4`; the recorded re-run used the 4 GiB tools court
-because no larger court could be created within the collective budget; host
-`available` was 28 GiB):
+exec ...`, `CARGO_BUILD_JOBS=4`). The recorded re-run **reused** the existing
+4 GiB tools court (`openssl-rs-ctgate`) because host `available` was 9 GiB: a
+new court's §24.4 cap would have been `min(4 GiB, 9−8 GiB) = 1 GiB`, below the
+2 GiB floor, so no new court was created. Reuse is permitted because the
+declared peak of this profile (3.56 GiB) is below half of `available`
+(4.5 GiB).
 
 ```sh
 # 1. candidate DSOs at HEAD into the untracked prefix court/curl-hybrid/install
-sh docker/openssl-rs-court.sh exec env PATH=/usr/local/cargo/bin:$PATH \
+sh docker/openssl-rs-court.sh exec env PATH=/usr/local/cargo/bin:/usr/local/bin:/usr/bin:/bin \
     CARGO_BUILD_JOBS=4 sh /work/forensics/downstream/curl-hybrid/build_candidate.sh
 
 # 2. unmodified curl 8.22.0 against that prefix (existing court recipe)
@@ -159,7 +199,14 @@ sh docker/openssl-rs-court.sh exec env \
 # 3. three groups + negative control
 sh docker/openssl-rs-court.sh exec sh /work/forensics/downstream/curl-hybrid/hybrid_probe.sh
 # -> SUMMARY failures=0 ; hybrid_probe.sh: OK
+
+# 4. curl functional court against the same prefix (HTTP 200 / verify 0)
+sh docker/openssl-rs-court.sh exec env \
+    CANDIDATE=/work/court/curl-hybrid/install \
+    WORK=/work/court/curl-hybrid/curl \
+    sh /work/courts/phase17/downstream/curl/live_tls_probe.sh
+# -> http_code=200 ssl_verify_result=0 concurrent_200s=16/16
 ```
 
-Captured transcript: `forensics/downstream/curl-hybrid/transcript.txt`.
+Captured transcript (the hybrid court): `forensics/downstream/curl-hybrid/transcript.txt`.
 Machine record: `forensics/downstream/curl-hybrid/DS-CURL-HYBRID.json`.

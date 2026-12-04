@@ -1,15 +1,18 @@
 {
   "item": "DS-CURL-HYBRID",
-  "date": "2026-12-03",
+  "date": "2026-12-04",
   "verdict": "PASS",
   "scope": "wire interoperability only; no safety, SAFE_COMPATIBLE or downgrade-resistance claim",
   "candidate": {
-    "source_commit": "dc30113231754b0b5a9743e0fcefd37c08639d49",
-    "commit_subject": "rsa: make CRT recombination fixed-width so private values stop shaping control flow",
+    "source_commit": "ac1dc33d006f0616845186a8937e3204f12a80aa",
+    "commit_subject": "release: record the 0.0.57 publication",
     "install_prefix": "court/curl-hybrid/install (untracked)",
-    "libssl_so_3_sha256": "800186650c7c8f4645e1daa524661742949b3439bf359f891bde5872c5404542",
-    "libcrypto_so_3_sha256": "75d1740cbc34a52fa1c5d13576f2d02cd2be7504732eb5f6beb1db0be081ecd8",
-    "supersedes": "libssl f70b032a… / libcrypto 708eea8c… (earlier candidate binding)",
+    "release_pair": "0.0.57",
+    "release_pair_source_commit": "7ca409908edb3f07b0d577458be0d5636a527314",
+    "libssl_so_3_sha256": "4e2a0c14def0d80023d0ae044543b584c3795afab9cd3ace6a80eccf1a2107e4",
+    "libcrypto_so_3_sha256": "3192f5f13b240987fbd5c7826de9156ea2b35c2eaf7655fc2bc9b50fcfc1cc4d",
+    "release_digest_confirmed": true,
+    "supersedes": "dc3011323 (libssl 80018665… / libcrypto 75d1740c…) and fefc23c26 (libssl f70b032a… / libcrypto 708eea8c…) earlier candidate bindings",
     "artifacts_phase2_touched": false
   },
   "client": {
@@ -38,11 +41,16 @@
     "image": "openssl-rs-court-tools:1",
     "cgroup_memory_cap_bytes": 4294967296,
     "rlimit_data_bytes": 4294967296,
-    "host_available_gib_before_build": 28,
+    "host_available_gib_before_build": 9,
+    "host_available_gib_after_runs": 9,
     "cgroup_memory_peak_bytes": 4294967296,
+    "cgroup_memory_current_after_bytes": 505520128,
     "oom": 0,
     "oom_kill": 0,
-    "note": "8 GiB court not created; collective container budget already fully declared by sibling courts"
+    "reuse_clause": "AGENTS.md 24.4",
+    "new_court_cap_gib_would_be": 1,
+    "new_court_cap_below_floor": true,
+    "note": "existing 4 GiB court reused (no new court); declared release-build peak 3.56 GiB is below half of available (4.5 GiB); curl build bounded to 4 jobs; no raise in memory.peak"
   },
   "groups": [
     {
@@ -104,6 +112,21 @@
     "total": 4,
     "pass": 4,
     "fail": 0
+  },
+  "functional_court": {
+    "recipe": "courts/phase17/downstream/curl/live_tls_probe.sh",
+    "prefix": "court/curl-hybrid/install",
+    "http_code": 200,
+    "ssl_verify_result": 0,
+    "curl_exit": 0,
+    "unrelated_ca_exit": 60,
+    "unrelated_ca_verify_result": 20,
+    "concurrent_200s": "16/16",
+    "pass": true
+  },
+  "drift": {
+    "drifted": false,
+    "statement": "No behavioural drift from the superseded 2026-12-03 run: per-group exit/HTTP/verify, body sizes 4874/4886/4890, curl-reported and peer-witnessed groups, control exit 35 with 0 bytes, and the functional court (HTTP 200, verify 0, unrelated-CA exit 60, 16/16 concurrent) all match. Only the candidate DSO identity changed, to the published 0.0.57 pair."
   },
   "established": [
     "unmodified curl 8.22.0 linked against the candidate completes TLS 1.3 for all three RFC 10024 hybrid groups with certificate verification",
