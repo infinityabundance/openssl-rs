@@ -111,6 +111,24 @@ const FILE_DH_KEY_SEAM: SeamFile = SeamFile::new(c"../../src/openssl-3.6.4/crypt
 /// `__LINE__`, inert under `OPENSSL_NO_CRYPTO_MDEBUG`.
 const LINE: c_int = 0;
 
+/// The producer's proof that the agreement result fits `nbytes = DH_size(dh)`
+/// bytes, which is what makes the fixed-width export byte-identical to
+/// [`BN_bn2binpad`].
+///
+/// The proof is a *public* fact about the arithmetic that produced the value, never
+/// a comparison against the secret magnitude: a value test here would branch on
+/// secret content, which is exactly the dependence this fast path exists to remove.
+#[derive(Clone, Copy)]
+enum DhExportBound {
+    /// The builtin `dh_bn_mod_exp_impl` leaves a residue reduced modulo the public
+    /// modulus `p`, so `z < p < 2^(8*nbytes)` because `nbytes = ceil(bits(p) / 8)`.
+    ReducedBelowPublicModulus,
+    /// An externally installed `bn_mod_exp` is an arbitrary in-process producer that
+    /// proves nothing about the range. Its fast path is then allowed only when the
+    /// top limb is fully used (`nbytes % 8 == 0`), where every width-limb value fits.
+    Unproven,
+}
+
 /// `int ossl_dh_compute_key(unsigned char *key, const BIGNUM *pub_key, DH *dh)` —
 /// `dh_key.c:40-108`.
 ///
@@ -189,12 +207,22 @@ pub(crate) unsafe extern "C" fn ossl_dh_compute_key(
         } else {
             (*meth).bn_mod_exp
         };
+        // Which producer will fill `z`, as a *public* fact of the installed method
+        // pointer. The builtin entry reduces modulo `p` and stores at its width; any
+        // other callback is an arbitrary in-process producer that proves no bound.
+        let bound = match exp {
+            Some(f) if core::ptr::eq(f as *const (), dh_bn_mod_exp as *const ()) => {
+                DhExportBound::ReducedBelowPublicModulus
+            }
+            _ => DhExportBound::Unproven,
+        };
         match exp {
             Some(f) => {
                 // Our own method stores the residue at the modulus' public limb count, so
-                // the export below is fixed-width. An externally installed method keeps
-                // the authority's normalised result, which `zero_extend_storage` still
-                // stages correctly. The comparison is on a public function pointer.
+                // the export below can take the fixed-width path. An externally installed
+                // method keeps the authority's normalised result, which
+                // `zero_extend_storage` still stages correctly. The comparison is on a
+                // public function pointer.
                 let ok = if core::ptr::eq(f as *const (), dh_bn_mod_exp as *const ()) {
                     dh_bn_mod_exp_impl(dh, z, pub_key, (*dh).priv_key, (*dh).params.p, mont, true)
                 } else {
@@ -216,26 +244,20 @@ pub(crate) unsafe extern "C" fn ossl_dh_compute_key(
                         /*
                          * Return the padded key, i.e. same number of bytes as the modulus.
                          *
-                         * The fixed-top ladder leaves `z` at the modulus' public limb
-                         * count, so this export is fixed-width: `to_bytes_fixed` indexes
-                         * only that public width and zero-pads the leading bytes, exactly
-                         * as `BN_bn2binpad` did. It never scans the shared secret for its
-                         * normalised length, so the export carries no length oracle (the
-                         * unpadded `DH_compute_key` wrapper still returns the stripped
-                         * length as its documented output). `zero_extend_storage` is the
-                         * fixed-width stage for a method that stored a normalised result.
+                         * The builtin producer leaves `z` reduced below the public modulus,
+                         * so `export_shared_secret` takes the fixed-width path: it indexes
+                         * only the public width and zero-pads the leading bytes, exactly as
+                         * `BN_bn2binpad` did, and never scans the shared secret for its
+                         * normalised length (the unpadded `DH_compute_key` wrapper still
+                         * returns the stripped length as its documented output). An external
+                         * producer carries no range proof, so a partial top limb defers to
+                         * the authority's rejecting conversion instead of truncating.
                          */
                         let nbytes = (BN_num_bits((*dh).params.p) + 7) / 8;
                         let width = magnitude(Some(&*(*dh).params.p)).len();
-                        if zero_extend_storage(Some(&mut *z), width).is_none() {
-                            ret = -1;
-                        } else {
-                            // SAFETY: `key` is writable for `DH_size(dh)` bytes per the
-                            // contract and `nbytes` is exactly that width.
-                            let out = core::slice::from_raw_parts_mut(key, nbytes as usize);
-                            to_bytes_fixed(&(*z).d, out, false);
-                            ret = nbytes;
-                        }
+                        // SAFETY: `z` is the context's live scratch and `key` is writable
+                        // for `nbytes` bytes, per this function's contract.
+                        ret = export_shared_secret(z, key, nbytes, width, bound);
                     }
                 }
             }
@@ -246,6 +268,62 @@ pub(crate) unsafe extern "C" fn ossl_dh_compute_key(
 
         err_exit(z, ctx, ret)
     }
+}
+
+/// Export the agreement result at exactly `nbytes = DH_size(dh)` bytes.
+///
+/// The builtin producer leaves a residue reduced modulo the public modulus `p`, so
+/// `z < p < 2^(8*nbytes)` and a fixed-width copy emits the same bytes as
+/// [`BN_bn2binpad`] without that function's value-dependent leading-zero scan. A
+/// normalised producer's result is staged by [`zero_extend_storage`], which refuses
+/// a magnitude already wider than the modulus' limb count.
+///
+/// **The width test alone does not prove the value fits.** When `nbytes` is not a
+/// multiple of 8 the top limb carries bits above byte `nbytes`, so a value stored at
+/// the modulus' limb count can still overflow the buffer. Only
+/// [`DhExportBound::ReducedBelowPublicModulus`] proves it cannot; an
+/// [`DhExportBound::Unproven`] producer defers to `BN_bn2binpad`, which rejects the
+/// overflow (answering -1) rather than truncating and writes nothing to `key` on
+/// that path. The selection reads only public geometry and the method pointer.
+///
+/// # Safety
+///
+/// `z` must be null or live; `key` must be writable for `nbytes` bytes when
+/// `nbytes > 0`.
+unsafe fn export_shared_secret(
+    z: *mut BigNum,
+    key: *mut c_uchar,
+    nbytes: c_int,
+    width: usize,
+    bound: DhExportBound,
+) -> c_int {
+    if nbytes < 0 {
+        return -1;
+    }
+    // Public geometry only: `nbytes`, `width` and the producer bound. A partial top
+    // limb without a producer bound is the authority's rejecting conversion, which
+    // leaves `key` untouched when the value does not fit.
+    if nbytes % 8 != 0 && matches!(bound, DhExportBound::Unproven) {
+        // SAFETY: `z` is null-or-live and `key` is writable for `nbytes` bytes, per
+        // this function's `# Safety` section.
+        return unsafe { BN_bn2binpad(z, key, nbytes) };
+    }
+    if nbytes > 0 && key.is_null() {
+        return -1;
+    }
+    // SAFETY: `z` is null-or-live per the contract. A magnitude already wider than
+    // `width` is refused here, matching the rejecting conversion.
+    if unsafe { zero_extend_storage(z.as_mut(), width) }.is_none() {
+        return -1;
+    }
+    if nbytes > 0 {
+        // SAFETY: `key` is writable for `nbytes` bytes and `nbytes > 0` per the
+        // contract and the check above; `z` is live and now spans `width` limbs.
+        let out = unsafe { core::slice::from_raw_parts_mut(key, nbytes as usize) };
+        // SAFETY: `z` is live; `zero_extend_storage` succeeded above.
+        unsafe { to_bytes_fixed(&(*z).d, out, false) };
+    }
+    nbytes
 }
 
 /// The authority's `err:` label of [`ossl_dh_compute_key`]: `BN_clear(z)`, then the context's end
@@ -1074,6 +1152,128 @@ mod tests {
             // The negative control: before the repair this second call released the same block.
             DH_free(dh);
         }
+    }
+
+    /// A callback result wider than the modulus width must be refused, not truncated.
+    ///
+    /// `DH_compute_key` reaches `ossl_dh_compute_key` through a caller-installed
+    /// method. The modulus has 521 bits (`nbytes = 66`, a partial top limb) while the
+    /// callback returns `2^528`, which fits the modulus' nine limbs but needs 67
+    /// bytes. The fixed-width copy would silently drop the high bit; the authority's
+    /// rejecting conversion answers -1 and leaves the output untouched.
+    #[test]
+    fn an_external_method_result_wider_than_the_modulus_is_refused() {
+        use crate::dh::object::{DH_set0_key, DH_set0_pqg, DH_size};
+
+        unsafe extern "C" fn too_wide(
+            _dh: *const Dh,
+            r: *mut BigNum,
+            _a: *const BigNum,
+            _p: *const BigNum,
+            _m: *const BigNum,
+            _ctx: *mut BnCtx,
+            _m_ctx: *mut MontCtx,
+        ) -> c_int {
+            // 2^528: nine limbs (the modulus' width) but 67 significant bytes.
+            let mut bytes = [0u8; 67];
+            bytes[0] = 1;
+            // SAFETY: `r` is the context's live scratch and `bytes` is live.
+            if unsafe { BN_bin2bn(bytes.as_ptr(), bytes.len() as c_int, r) }.is_null() {
+                return 0;
+            }
+            1
+        }
+
+        // SAFETY: every object and buffer below is this test's own and live.
+        unsafe {
+            let dh = DH_new();
+            assert!(!dh.is_null());
+
+            // p = 2^520 + 3: 521 bits => nbytes = 66 (66 % 8 == 2), width = 9 limbs.
+            let mut p_bytes = [0u8; 66];
+            p_bytes[0] = 0x01; // big-endian: index 0 is the most significant byte
+            p_bytes[65] = 0x03;
+            let p = BN_bin2bn(p_bytes.as_ptr(), p_bytes.len() as c_int, ptr::null_mut());
+            let g = BN_bin2bn([2u8].as_ptr(), 1, ptr::null_mut());
+            assert!(!p.is_null() && !g.is_null());
+            assert_eq!(DH_set0_pqg(dh, p, ptr::null_mut(), g), 1);
+            let pub_key = BN_bin2bn([2u8].as_ptr(), 1, ptr::null_mut());
+            let priv_key = BN_bin2bn([5u8].as_ptr(), 1, ptr::null_mut());
+            assert!(!pub_key.is_null() && !priv_key.is_null());
+            assert_eq!(DH_set0_key(dh, pub_key, priv_key), 1);
+
+            // No cached Montgomery context: this exercises the callback directly.
+            (*dh).flags &= !DH_FLAG_CACHE_MONT_P;
+
+            // A copy of the default table whose exponentiation is the wide producer.
+            let mut meth = core::ptr::read(DH_OpenSSL());
+            meth.bn_mod_exp = Some(too_wide);
+            (*dh).meth = &meth;
+
+            let len = DH_size(dh) as usize;
+            assert_eq!(len, 66, "the modulus width is a partial top limb");
+            let mut out = vec![0xAAu8; len];
+            let ret = DH_compute_key(out.as_mut_ptr(), pub_key, dh);
+            assert_eq!(ret, -1, "a truncated shared secret must be refused");
+            assert!(
+                out.iter().all(|&b| b == 0xAA),
+                "the output buffer must be left untouched on refusal"
+            );
+
+            DH_free(dh);
+        }
+    }
+
+    /// The helper's partial-top-limb rule. A 13-byte modulus has two limbs, so the
+    /// top limb is partial: an unproven producer whose value reaches bit 104 fits the
+    /// limb count but overflows the byte count, and must be rejected without writing.
+    /// The builtin bound admits the same geometry on the fixed path, which agrees
+    /// with the authority's encoder for a value that fits.
+    #[test]
+    fn the_export_helper_refuses_an_unproven_partial_top_limb() {
+        let width = 2usize;
+        let nbytes = 13i32;
+        let mut z = BigNum {
+            d: vec![0, 1u64 << 40], // 2^104: byte 13, one past the buffer
+            neg: 0,
+            flags: 0,
+        };
+        let mut out = [0xAAu8; 13];
+        // SAFETY: `z` is live and `out` is writable for 13 bytes.
+        let refused = unsafe {
+            export_shared_secret(
+                &mut z,
+                out.as_mut_ptr(),
+                nbytes,
+                width,
+                DhExportBound::Unproven,
+            )
+        };
+        assert_eq!(refused, -1, "an unbounded overflow must be refused");
+        assert!(out.iter().all(|&b| b == 0xAA), "no partial write");
+
+        let mut fits = BigNum {
+            d: vec![0x0123_4567_89ab_cdef, 0x0000_0000_0000_00a5],
+            neg: 0,
+            flags: 0,
+        };
+        let mut fixed = [0u8; 13];
+        let mut reference = [0u8; 13];
+        // SAFETY: `fits` is live; both buffers are writable for 13 bytes.
+        let ok = unsafe {
+            export_shared_secret(
+                &mut fits,
+                fixed.as_mut_ptr(),
+                nbytes,
+                width,
+                DhExportBound::ReducedBelowPublicModulus,
+            )
+        };
+        assert_eq!(ok, nbytes);
+        // SAFETY: `fits` is live and `reference` is writable.
+        let rc = unsafe { BN_bn2binpad(&fits, reference.as_mut_ptr(), nbytes) };
+        assert_eq!(rc, nbytes);
+        assert_eq!(fixed, reference, "the fixed path agrees with the authority");
     }
 
     /// Sweep every seam-visible allocation in a full finite-field DH agreement

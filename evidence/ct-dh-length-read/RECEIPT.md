@@ -7,6 +7,10 @@ instruction. Test binary is the debug test profile built with
 `CARGO_PROFILE_TEST_DEBUG=0`; only test-profile codegen was measured. A
 release-profile run is `NOT_RUN`.
 
+Later hardening (2026-12-04) adds the external-method export bound below, and
+was re-measured against release DSO `ef493bc686b3…` (17,288,320 bytes); see that
+section and the gate summary.
+
 **Authority.** OpenSSL 3.6.4, `artifacts/phase2/install` (libcrypto), harness
 `target/ct-dh/authority_dh.c`. `NID_ffdhe2048`, `g = 2`.
 
@@ -54,6 +58,30 @@ the public-key derivation keeps the authority's normalised result. The export is
 value-dependent length scan. An externally installed method keeps the authority's
 normalised result and the staging still produces the same bytes.
 
+## External-method export bound (2026-12-04)
+
+The fixed-width export is sound only when the producer proves
+`z < 2^(8*nbytes)`. The builtin `dh_bn_mod_exp_impl` reduces modulo `p`, so that
+bound holds (`nbytes = ceil(bits(p)/8)`); an externally installed `bn_mod_exp`
+is an arbitrary in-process producer and proves nothing. `DhExportBound` records
+the distinction at the existing public method-pointer comparison:
+`ReducedBelowPublicModulus` for the builtin path, `Unproven` otherwise.
+`export_shared_secret` takes the fixed-width copy only for the proved bound, or
+when `nbytes % 8 == 0` (every width-limb value then fits). For an `Unproven`
+producer on a partial top limb it defers to `BN_bn2binpad`, which rejects an
+overflow with -1 and leaves `key` untouched, instead of truncating the high
+bits. The selection reads only public geometry (`nbytes`, `width`) and the
+public method pointer.
+
+Regression tests at the real entry point:
+`an_external_method_result_wider_than_the_modulus_is_refused` (a caller-installed
+method whose `bn_mod_exp` returns `2^528` against a 521-bit modulus, so
+`nbytes = 66` and the value fits nine limbs but needs 67 bytes: `-1` and the
+`0xAA` output buffer unchanged) and
+`the_export_helper_refuses_an_unproven_partial_top_limb` (the helper-level
+`2^104` against a 13-byte width, plus fixed-path agreement with
+`BN_bn2binpad`).
+
 ## Authority differential (padded export, 256 bytes)
 
 * ordinary (`a = 0x1234567890abcdef`, `b = 3`): no leading zero byte;
@@ -75,5 +103,23 @@ Both the pre-fix and post-fix binaries reproduce the authority bytes exactly
 ## Gate
 
 `cargo fmt --all -- --check` clean; `cargo clippy --all-targets -- -D warnings`
-clean; `cargo test --lib -- --test-threads=4` → **2793 passed, 0 failed,
-56 ignored** (floor 2790).
+clean; `cargo test --lib -- --test-threads=4` → **2795 passed, 0 failed,
+56 ignored** (floor 2793; the two tests above are the increase).
+
+### Re-measurement after the external-method hardening (2026-12-04)
+
+Source identity `staging@0c50e77fe` plus the uncommitted bound; release DSO
+`ef493bc686b3…` (17,288,320 bytes; whole-archive link; `court_mem_peak`
+4,188,741,632 B at a 4 GiB cap).
+
+* ctgrind `DH_compute_key` (private exponent tainted): **4 errors / 3
+  contexts**, unchanged; `CTGRIND_CONTROL=1` canary **5 / 4** (fires);
+  `DH_generate_key` **1 / 1**.
+* Timing smoke (`DH_compute_key_padded`, ffdhe2048, warm object, 1000×5,
+  pinned CPU): authority median 325.5–326.7 µs, candidate 328.6–329.4 µs
+  (+0.9–1.2%). Latency smoke only, not a constant-time result.
+* Release gate **PASS** on the candidate/canary pair (canary
+  `9905dc99…`); negative `CRYPTO_memcmp` control silent (0), positive
+  `cmpnaive` FIRED (4096), `length-taint` FIRED without a carrier (5),
+  recombination control SILENT, canary FIRED (2 carrier). 37 witnesses were
+  re-recorded for the new DSO digest and appended to `WITNESSES`.
