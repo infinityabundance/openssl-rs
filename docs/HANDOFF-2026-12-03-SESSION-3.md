@@ -522,3 +522,25 @@ P-384 `k*G`, sign and ECDH and either close `CT-EC-PUBLIC-WIDTH-SCALAR` on a
 measurement or reopen it with the contexts named.
 
 Ledger: 75 items, DONE 43 / OPEN 22 / CLOSED 3 / NOT_RUN 4 / BLOCKED 3.
+
+### Reuse clause tightened after incident 2026-12-04-1
+
+Reusing a court because its declared peak is "below half of available" is
+**not sufficient**. On 2026-12-04 a 4 GiB-cap court was reused repeatedly at
+8-9 GiB available, the kernel's global OOM killer fired, and the editor lost
+22.7 GB of anonymous RSS and its unsaved state. Every court reported
+`oom 0 / oom_kill 0` — the kill was global, outside the cgroup, so cgroup
+events alone will never show this.
+
+Operative rule from now on:
+
+* reuse only when `declared peak < 1 GiB` at `available < 14 GiB`;
+* a 4 GiB-cap court needs `available >= 16 GiB`, an 8 GiB-cap court `>= 20 GiB`;
+* before *every* heavy command, not once per session: `free -g`,
+  `ps -eo rss,comm --sort=-rss | head -3`, and the reused court's
+  `memory.events`;
+* if the largest RSS process is an editor or language server, that is the
+  holder to name in the receipt, and the build waits for headroom rather than
+  competing with it.
+
+Receipt: `evidence/incidents/2026-12-04-1/RECEIPT.md`.
