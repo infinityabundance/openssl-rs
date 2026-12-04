@@ -798,6 +798,58 @@ pub(crate) unsafe fn mod_add_reduced_ct_fixed(
     store_consttime_fixed(unsafe { as_mut(r) }, sum, false, width)
 }
 
+/// `r = (a - b) mod m` for operands reduced in `[0, m)`, at the modulus'
+/// public width `m.len()`, in a constant pattern.
+///
+/// This is the fixed-width counterpart of [`BN_mod_sub`]'s `BN_sub` +
+/// `BN_nnmod`, whose reduction follows the signed difference's value. The borrow
+/// is a value, the two conditional additions of the modulus are masked, and
+/// every loop bound is the public width; [`store_consttime_fixed`] keeps the
+/// result at that width, so a caller that feeds it to a fixed-width product
+/// reads a public limb count instead of a trimmed one.
+///
+/// # Precondition (arithmetic, not memory safety)
+///
+/// `a` and `b` are each in `[0, m)`. Testing that here would compare secrets;
+/// the one wired caller establishes it because both operands are already
+/// reduced residues.
+///
+/// # Safety
+///
+/// `r` must be null or a live, uniquely-owned `BIGNUM`; `a`, `b` and `m` must
+/// each be null or live. `r` may alias `a` or `b`: every shared read of the
+/// operands ends before `r` is borrowed for the store.
+pub(crate) unsafe fn mod_sub_reduced_ct_fixed(
+    r: *mut BigNum,
+    a: *const BigNum,
+    b: *const BigNum,
+    m: *const BigNum,
+) -> bool {
+    // SAFETY: `a`, `b` and `m` are null-or-live per this function's `# Safety`
+    // section. The three shared reads end at the limb operation below, before `r`
+    // is borrowed for the store.
+    let (ad, bd, md) = unsafe {
+        (
+            magnitude(as_ref(a)),
+            magnitude(as_ref(b)),
+            magnitude(as_ref(m)),
+        )
+    };
+    let width = md.len();
+    if width == 0 {
+        return false;
+    }
+    let Some(mut diff) = crate::runtime::alloc::try_zeroed(width, 0u64) else {
+        return false;
+    };
+    if !limbs::mod_sub_fixed_top_into(&mut diff, ad, bd, md) {
+        return false;
+    }
+    // SAFETY: `r` is null-or-live per this function's `# Safety` section, and every
+    // shared borrow above has ended.
+    store_consttime_fixed(unsafe { as_mut(r) }, diff, false, width)
+}
+
 /// `int BN_mod_sub(BIGNUM *r, const BIGNUM *a, const BIGNUM *b, const BIGNUM *m, BN_CTX *ctx)`
 ///
 /// As `BN_mod_add`: the difference keeps its sign and the reduction happens last.
@@ -3300,6 +3352,141 @@ mod tests {
     fn mod_add_reduced_ct_refuses_when_an_operand_is_wider_than_the_modulus() {
         assert!(mod_add_reduced_ct_limbs(&[1, 2, 3], &[1], &[5, 6]).is_none());
         assert!(mod_add_reduced_ct_limbs(&[1], &[1], &[]).is_none());
+    }
+
+    /// One differential case for the SM2 signing subtraction: reduce both operands
+    /// into `[0, q)`, run [`mod_sub_reduced_ct_fixed`], and compare with the generic
+    /// `BN_mod_sub`, which is exactly `BN_sub` + `BN_nnmod`. The result must also
+    /// stay below the order and keep the order's public limb width, because that
+    /// width is what the receiving Montgomery product reads.
+    fn assert_wired_sub_matches_generic(
+        a: *const BigNum,
+        b: *const BigNum,
+        q: *mut BigNum,
+        label: &str,
+    ) {
+        // SAFETY: every object is created and released here; the pointers are live.
+        unsafe {
+            let a_red = BN_new();
+            let b_red = BN_new();
+            let got = BN_new();
+            let want = BN_new();
+            assert!(!a_red.is_null() && !b_red.is_null());
+            assert!(!got.is_null() && !want.is_null());
+            assert_eq!(BN_nnmod(a_red, a, q, core::ptr::null_mut()), 1, "{label}");
+            assert_eq!(BN_nnmod(b_red, b, q, core::ptr::null_mut()), 1, "{label}");
+            assert!(BN_ucmp(a_red, q) < 0, "{label}: minuend is below q");
+            assert!(BN_ucmp(b_red, q) < 0, "{label}: subtrahend is below q");
+
+            assert!(
+                mod_sub_reduced_ct_fixed(got, a_red, b_red, q),
+                "{label}: the fixed-width subtraction accepts reduced operands"
+            );
+            assert_eq!(
+                BN_mod_sub(want, a_red, b_red, q, core::ptr::null_mut()),
+                1,
+                "{label}: BN_mod_sub accepts the operands"
+            );
+            assert_eq!(
+                BN_ucmp(got, want),
+                0,
+                "{label}: the fixed-width subtraction disagrees with BN_mod_sub"
+            );
+            assert!(BN_ucmp(got, q) < 0, "{label}: the result is below q");
+            assert_eq!(
+                magnitude(as_ref(got)).len(),
+                magnitude(as_ref(q)).len(),
+                "{label}: the result keeps the order's public width"
+            );
+
+            BN_free(a_red);
+            BN_free(b_red);
+            BN_free(got);
+            BN_free(want);
+        }
+    }
+
+    /// The named SM2 boundary cases — `k < r*dA` (a borrow), equality, and
+    /// `dA = n-1` with its negated partner — plus the same deterministic sweep as
+    /// the add differential, against `BN_sub` + `BN_nnmod` (`BN_mod_sub`).
+    #[test]
+    fn mod_sub_reduced_ct_fixed_matches_bn_mod_sub_over_boundary_shapes() {
+        // The SM2 order n:
+        // FFFFFFFEFFFFFFFFFFFFFFFFFFFFFFFF7203DF6B21C6052B53BBF40939D54123.
+        const N: [u8; 32] = [
+            0xff, 0xff, 0xff, 0xfe, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+            0xff, 0xff, 0x72, 0x03, 0xdf, 0x6b, 0x21, 0xc6, 0x05, 0x2b, 0x53, 0xbb, 0xf4, 0x09,
+            0x39, 0xd5, 0x41, 0x23,
+        ];
+
+        // SAFETY: every object is created, used and released in this function.
+        unsafe {
+            let q = BN_bin2bn(N.as_ptr(), N.len() as c_int, core::ptr::null_mut());
+            assert!(!q.is_null());
+
+            let zero = word(0);
+            let one = word(1);
+            let two = word(2);
+            let three = word(3);
+            let four = word(4);
+            let five = word(5);
+            let q_minus_1 = BN_new();
+            let q_minus_2 = BN_new();
+            let q_plus_1 = BN_new();
+            let twice_q_minus_1 = BN_new();
+            assert!(!q_minus_1.is_null() && !q_minus_2.is_null());
+            assert!(!q_plus_1.is_null() && !twice_q_minus_1.is_null());
+            assert_eq!(BN_sub(q_minus_1, q, one), 1);
+            assert_eq!(BN_sub(q_minus_2, q, two), 1);
+            assert_eq!(BN_add(q_plus_1, q, one), 1);
+            assert_eq!(BN_add(twice_q_minus_1, q, q_minus_1), 1);
+
+            let shapes = [
+                zero,
+                one,
+                three,
+                four,
+                five,
+                q_minus_2,
+                q_minus_1,
+                q,
+                q_plus_1,
+                twice_q_minus_1,
+            ];
+            for (ai, &a) in shapes.iter().enumerate() {
+                for (bi, &b) in shapes.iter().enumerate() {
+                    assert_wired_sub_matches_generic(a, b, q, &format!("shapes {ai}/{bi}"));
+                }
+            }
+
+            // The three cases named by the task, at the order boundary: a borrow
+            // (`k < r*dA`), equality, and `dA = n-1` with `k` below it.
+            assert_wired_sub_matches_generic(three, four, q, "k < r*dA");
+            assert_wired_sub_matches_generic(five, five, q, "equality");
+            assert_wired_sub_matches_generic(zero, q_minus_1, q, "k < dA=n-1");
+            assert_wired_sub_matches_generic(one, q_minus_1, q, "k=1, dA=n-1");
+            assert_wired_sub_matches_generic(q_minus_1, q_minus_1, q, "dA=n-1 equality");
+
+            let mut state: u64 = 0x0bad_f00d_5eed_5eed;
+            for case in 0..256usize {
+                let alen = 1 + (next_limb(&mut state) % 4) as usize;
+                let blen = 1 + (next_limb(&mut state) % 4) as usize;
+                let al: Vec<Limb> = (0..alen).map(|_| next_limb(&mut state)).collect();
+                let bl: Vec<Limb> = (0..blen).map(|_| next_limb(&mut state)).collect();
+                // The helper reduces each operand into `[0, q)` before the call;
+                // the raw widths here exercise the shorter-than-the-order shape.
+                let a = new_owned(al, 0);
+                let b = new_owned(bl, 0);
+                assert_wired_sub_matches_generic(a, b, q, &format!("sweep {case}"));
+                BN_free(a);
+                BN_free(b);
+            }
+
+            // `q` is one of the shapes, so this releases every object exactly once.
+            for shape in shapes {
+                BN_free(shape);
+            }
+        }
     }
 
     /// One differential case for the wired signing sequence: reduce each operand

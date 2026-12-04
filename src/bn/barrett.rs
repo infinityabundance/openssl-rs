@@ -108,8 +108,8 @@ impl BarrettCtx {
     ///
     /// After the two conditional subtractions the residue is `< m < B^k`, so
     /// limb `k` is zero and the fixed-width truncation is exact. Every width in
-    /// this routine is then public, which is what lets [`Self::reduce_wide`]
-    /// and [`Self::mul_mod_signed`] keep their loop bounds off a secret-derived
+    /// this routine is then public, which is what lets `reduce_wide` and the
+    /// test-only `mul_mod_signed` keep their loop bounds off a secret-derived
     /// magnitude length.
     fn reduce_fixed(&self, x: &[Limb]) -> Option<Vec<Limb>> {
         let k = self.k;
@@ -208,11 +208,16 @@ impl BarrettCtx {
 
     /// `a * b mod m`, or `a * (-b) mod m` when `b_negative`, for `a, b < m`.
     ///
+    /// Retained as the test-only oracle for the signed-residue shape: the SM2
+    /// signing equation no longer selects it (CT-SM2-PRODUCT-B reduces the
+    /// difference with `mod_sub_reduced_ct_fixed` before a Montgomery product).
+    ///
     /// The product is `< m^2 < B^(2k)`, so it is inside the core domain. A
     /// negative factor is reduced by magnitude and corrected with `m - u`
     /// (mapped back to zero when `u == 0`) under a mask, so `s` is preserved
     /// exactly as `BN_mod_mul`/`BN_nnmod` preserves it and the sign never
     /// selects a branch.
+    #[cfg(test)]
     pub(crate) fn mul_mod_signed(
         &self,
         a: &[Limb],

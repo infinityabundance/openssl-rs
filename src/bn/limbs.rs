@@ -669,9 +669,13 @@ pub(crate) fn mod_sub_fixed_top_in_place(out: &mut [Limb], bd: &[Limb], md: &[Li
         let mut carry = 0u64;
         for (slot, &m) in out.iter_mut().zip(md.iter()) {
             let add = m & mask;
-            let s = (*slot as u128) + (add as u128) + (carry as u128);
-            *slot = s as u64;
-            carry = (s >> 64) as u64;
+            // `overflowing_add` rather than a `u128` sum: the debug profile's
+            // overflow check is a conditional jump on the operands' values, which
+            // is exactly the branch this routine exists to keep off a secret.
+            let (low, carry_a) = (*slot).overflowing_add(add);
+            let (value, carry_b) = low.overflowing_add(carry);
+            *slot = value;
+            carry = u64::from(carry_a) | u64::from(carry_b);
         }
         borrow = borrow.wrapping_sub(carry);
     }
