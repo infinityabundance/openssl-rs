@@ -536,5 +536,76 @@ Eliminated: the uninitialised-capacity read in `copy_magnitude_fixed_width` (the
 raw read and its `unsafe fn` are gone). Relocated: none. Hidden: 0. The T8
 length residual is unchanged; this section makes no new timing claim.
 
+> **Corrected 2026-12-03 — see §13.** The residue count is *not* unchanged by
+> this refactor: the same harness and fixture report `crt` 52 / `crt_exp` 29 at
+> the refactored tree, not 43 / 20. The sentence above is preserved as what was
+> believed at the time; §13 measures and attributes the increase.
+
 Files: `src/bn/bignum.rs`, `src/bn/mont.rs`, `src/rsa/ossl.rs`,
 `src/bn/blinding.rs`, `src/rsa/sp800.rs`.
+
+## 13. Correction — the FixedWidth refactor raises the residue count (2026-12-03)
+
+**Status: measured. Not a cryptographic regression and not a carrier; a
+nine-context residue regression, attributed entirely to `5920a6e98`, with the
+width-derivation working-tree change proven neutral.**
+
+### 13.1 Identity and comparability
+
+| item | value |
+|---|---|
+| pre-refactor source | `f146e2ada` (parent of `5920a6e98`), `src` fingerprint **`34b522b3…`** |
+| pre-refactor candidate | DSO `67b1a25e` (§11): `crt` **43** / `crt_exp` **20** |
+| refactored source | `5920a6e98` (HEAD), `src` fingerprint **`279610f0…`** |
+| refactored candidate | DSO `9a9f6a2c`: `crt` **52** / `crt_exp` **29** |
+| width-derivation candidate | working tree over `5920a6e98`, DSO `ba10171c`: `crt` **52** / `crt_exp` **29** |
+| harness source | `courts/phase18/timing/ct_rsa.c` = `6d91f56e…` (identical to §11) |
+| fixture | `courts/phase18/timing/fixtures/rsa2048.der` = `e21dc604…` (identical to §11) |
+| taint modes | `crt` = `p,q,d,dmp1,dmq1`; `crt_exp` = `d,dmp1,dmq1` (identical to §11) |
+
+The parent's whole `src` tree fingerprints to `34b522b3…`, the exact source
+recorded for `67b1a25e` in §11.2, and HEAD's fingerprints to `279610f0…`, the
+tree that built `9a9f6a2c`. The harness source, fixture and taint modes are
+byte-identical to §11, so the counts **are** comparable: the only changed input
+is the refactor. A rebuild of the parent was therefore unnecessary — it is the
+same source, not a different one. `court/tmp/measure/{before,after}` hold the
+replayed logs.
+
+### 13.2 Counts at `9a9f6a2c`
+
+| case | 67b1a25e | 9a9f6a2c | carrier | errors |
+|---|---:|---:|---:|---:|
+| `crt` | 43 | **52** | 0 | 492 |
+| `crt_exp` | 20 | **29** | 0 | 469 |
+| `crt_primes` | 43 | **52** | 0 | 492 |
+| `crt_dec` | 43 | **52** | 0 | 492 |
+| `noncrt` | 9 | 9 | 0 | 263 |
+
+The width-derivation change (`ba10171c`) reports the same 52 / 29 / 52 / 52, so
+it changes no context count.
+
+### 13.3 Per-class delta (identical for `crt` and `crt_exp`)
+
+| class | 67b1a25e | 9a9f6a2c | delta | run addresses at `9a9f6a2c` |
+|---|---:|---:|---:|---|
+| `bn::bignum::zero_extend_storage` | 0 | 6 | **+6** | `0x4B46BAB`, `0x4B46B9A` (3 each) |
+| `bn::limbs::normalise_consttime` | 2 | 6 | **+4** | `0x49E62B3`, `0x49E61F8` (3 each) |
+| `bn::mont::bn_mod_exp_mont_public_exponent` | 1 | 0 | **−1** | (was `0x4AA696D` at `67b1a25e`) |
+| every other class | — | — | 0 | unchanged |
+| **total** | **43 / 20** | **52 / 29** | **+9** | |
+
+`zero_extend_storage` (`src/bn/bignum.rs:511`) now performs the extension through
+`limbs::grow_cleansed` (`:522`) and `limbs::normalise_consttime` (`:527`), so the
+taint that previously surfaced once in `bn_mod_exp_mont_public_exponent` surfaces
+six times in the constructor; `normalise_consttime` (`src/bn/limbs.rs:241`) gains
+the four extra invocations. This is the T8 secret-derived-length channel relocated
+from the caller into the constructor, not a new carrier: `carrier_contexts` is 0
+in both runs and the width derivation does not move the number.
+
+### 13.4 Consequence
+
+`43 / 20` remains the correct count for the pre-refactor candidate `67b1a25e` and
+is authoritative only for that candidate. The authoritative count for HEAD
+`5920a6e98` / DSO `9a9f6a2c`, and for the width-derivation working tree, is
+**`crt` 52, `crt_exp` 29** (primes/dec 52), carrier 0. The obligation stays OPEN
+and no constant-time claim is made for the 52.

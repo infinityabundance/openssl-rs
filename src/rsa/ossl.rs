@@ -1379,8 +1379,13 @@ unsafe fn derive_external_kdk(
 /// The PRF key derived once from the CRT primes: `SHA-256(KEY_LABEL || p || q)`.
 ///
 /// The two primes are written at their own widths, so the length is unambiguous without a
-/// separate encoding. The concatenation is held in a [`SecretBuf`] and cleansed on every exit;
-/// the resulting key is a stack [`SecretArray`], likewise cleansed.
+/// separate encoding. That width is secret-derived (a prime's normalised length depends on
+/// its value), and it is deliberately retained: this is the domain-separation input of a keyed
+/// PRF, so padding `p`/`q` to a public width would change the derived KDK and therefore the
+/// external-key implicit-rejection plaintext. Converting it is a compatibility change, not a
+/// local width fix, and is recorded rather than made here. The concatenation is held in a
+/// [`SecretBuf`] and cleansed on every exit; the resulting key is a stack [`SecretArray`],
+/// likewise cleansed.
 ///
 /// # Safety
 /// `rsa` is live and holds non-NULL `p` and `q`; `from` is readable for `flen` bytes; `kdk` is
@@ -2392,8 +2397,9 @@ unsafe extern "C" fn rsa_ossl_public_decrypt(
 /// trimmed between operations. This crate's `BIGNUM` is a normalised vector, so
 /// storing each step would run [`crate::bn::limbs::normalise`] on a private-key
 /// value — the variable-time trim this batch removes from the recombination.
-/// The whole tail is therefore computed over `p`'s and `n`'s public limb widths
-/// and stored once, through [`store_consttime`].
+/// The whole tail is therefore computed at the public prime limb width derived
+/// from the RSA modulus' bit length (which bounds `p`, `q` and `iqmp`), and
+/// stored once, through [`store_consttime`].
 ///
 /// `r1` is overwritten in place conceptually; the value is read before `r0` is
 /// stored, so `r0` may alias `r1` or `m1`.
@@ -2422,14 +2428,40 @@ unsafe fn rsa_crt_recombine_smooth(
             magnitude(as_ref((*rsa).n)),
         )
     };
-    let (np, nq, nn) = (pd.len(), qd.len(), nd.len());
-    let Some(prod_len) = np.checked_add(nq) else {
+    let nn = nd.len();
+    // Public storage geometry. The modulus is public, and its bit length fixes the
+    // smooth path's prime width: for primes of equal bit length `k` and
+    // `n = p*q` of `N` bits, `2^(2k-2) <= n < 2^(2k)`, so `N` is `2k-1` or `2k`
+    // and `k == ceil(N/2)`. Each prime therefore has exactly `k` bits (its top
+    // limb is non-zero), so `p`, `q` and `iqmp < p` all fit in `ceil(k/64)` limbs.
+    // Deriving that width from `BN_num_bits(n)` makes every buffer length, bound
+    // and limb-loop width a function of public data — not of a private
+    // magnitude's stored (normalised) length, which may depend on key material.
+    // SAFETY: `rsa->n` is live per this function's `# Safety` section.
+    let n_bits = unsafe { BN_num_bits((*rsa).n) };
+    if n_bits <= 0 {
+        return false;
+    }
+    let Some(prime_bits) = (n_bits as usize).checked_add(1).map(|b| b / 2) else {
         return false;
     };
-    // These are the public key components' stored lengths (loaded from the DER
-    // key), so the geometry tests are not on a secret-derived value. `nq == np`
-    // is the smooth path's equal-bit-length precondition at limb granularity.
-    if np == 0 || nq != np || nn == 0 || iqmpd.is_empty() || iqmpd.len() > np || nn > prod_len {
+    let Some(pw) = prime_bits.checked_add(63).map(|b| b / 64) else {
+        return false;
+    };
+    let Some(prod_len) = pw.checked_add(pw) else {
+        return false;
+    };
+    // `pd.len() == qd.len() == pw` is the smooth path's equal-width precondition
+    // restated against the public width; the comparisons decide only whether the
+    // key is well formed, and never size an allocation.
+    if pw == 0
+        || nn == 0
+        || pd.len() != pw
+        || qd.len() != pw
+        || iqmpd.is_empty()
+        || iqmpd.len() > pw
+        || nn > prod_len
+    {
         return false;
     }
 
@@ -2439,26 +2471,26 @@ unsafe fn rsa_crt_recombine_smooth(
     // writes zeros past the normalised length — and the fixed-width copy then reads
     // only that initialised range. Each view's shared borrow ends at its block, so
     // the final store may still alias `r0` with `r1`.
-    let Some(mut r1_fixed) = SecretBuf::<u64>::try_zeroed(np) else {
+    let Some(mut r1_fixed) = SecretBuf::<u64>::try_zeroed(pw) else {
         return false;
     };
     {
         // SAFETY: `r1` is live and its magnitude was produced by the constant-time
-        // exponentiation at `p`'s limb width immediately above; the extension keeps
-        // its value and normalised length.
-        let Some(view) = (unsafe { crate::bn::bignum::zero_extend_storage(as_mut(r1), np) }) else {
+        // exponentiation at the public prime width `pw` immediately above; the
+        // extension keeps its value and normalised length.
+        let Some(view) = (unsafe { crate::bn::bignum::zero_extend_storage(as_mut(r1), pw) }) else {
             return false;
         };
         if !crate::bn::bignum::copy_magnitude_fixed_width(&mut r1_fixed, &view) {
             return false;
         }
     }
-    let Some(mut m1_fixed) = SecretBuf::<u64>::try_zeroed(np) else {
+    let Some(mut m1_fixed) = SecretBuf::<u64>::try_zeroed(pw) else {
         return false;
     };
     {
-        // SAFETY: as above; `nq == np`, so `q`'s limb count is the same public width.
-        let Some(view) = (unsafe { crate::bn::bignum::zero_extend_storage(as_mut(m1), np) }) else {
+        // SAFETY: as above; `q`'s limb count is the same public width `pw`.
+        let Some(view) = (unsafe { crate::bn::bignum::zero_extend_storage(as_mut(m1), pw) }) else {
             return false;
         };
         if !crate::bn::bignum::copy_magnitude_fixed_width(&mut m1_fixed, &view) {
@@ -2467,14 +2499,15 @@ unsafe fn rsa_crt_recombine_smooth(
     }
 
     // r1 = (r1 - m1) mod p, tolerating a subtrahend wider than the modulus.
-    let Some(mut diff) = SecretBuf::<u64>::try_zeroed(np) else {
+    let Some(mut diff) = SecretBuf::<u64>::try_zeroed(pw) else {
         return false;
     };
     if !crate::bn::limbs::mod_sub_fixed_top_into(&mut diff, &r1_fixed, &m1_fixed, pd) {
         return false;
     }
 
-    // r1 = r1 * iqmp mod p, entirely in the Montgomery domain and at p's width.
+    // r1 = r1 * iqmp mod p, entirely in the Montgomery domain and at the public
+    // prime width `pw` (the prepared context's modulus width on this path).
     // SAFETY: `rsa` is live and its cached context is prepared by the cache arm
     // before the smooth path is selected; the helper reads the context only.
     let Some(to) =
