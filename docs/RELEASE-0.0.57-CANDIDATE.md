@@ -189,3 +189,18 @@ The `.crate` digest above was measured with this document present and the two
 excludes in place; re-running `cargo package` is reproducible and should yield
 the same SHA-256. If it differs, stop and report — do not publish a different
 archive.
+
+
+## Published
+
+`openssl-rs v0.0.57` was uploaded to crates.io on 2026-12-04 from
+`release/0.0.57` at `2f7785ef0`, tag `v0.0.57`.
+
+- `cargo publish` packaged 1315 files, 46.2 MiB uncompressed and 9.8 MiB
+  compressed, verified the crate by compiling it (22.93 s), and uploaded.
+- The archive contains no `evidence/**` and no `forensics/ct-*` entries.
+- `release/0.0.57` was fast-forwarded into `staging`.
+
+The non-claims stand unchanged after publication: development snapshot, not
+a verified release, not `SAFE_COMPATIBLE`, no whole-library constant-time or
+parity claim.
