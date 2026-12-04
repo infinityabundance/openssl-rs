@@ -396,7 +396,15 @@ pub unsafe extern "C" fn d2i_RSAPrivateKey(
     len: c_long,
 ) -> *mut Rsa {
     // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
-    unsafe { ASN1_item_d2i(a.cast(), in_, len, RSAPrivateKey_it()).cast::<Rsa>() }
+    unsafe {
+        let key = ASN1_item_d2i(a.cast(), in_, len, RSAPrivateKey_it()).cast::<Rsa>();
+        // The CRT moduli's public shape is established once, at ingestion, so a
+        // private operation does not re-derive it from the secret limbs. Best
+        // effort and non-observable: a shape it does not admit leaves the cache
+        // unset and the operation's existing path unchanged.
+        crate::rsa::ossl::rsa_ingest_crt_geometry(key);
+        key
+    }
 }
 
 /// `int i2d_RSAPrivateKey(const RSA *a, unsigned char **out)` — the same macro's encoder.
@@ -429,7 +437,11 @@ pub unsafe extern "C" fn RSAPublicKey_dup(rsa: *const Rsa) -> *mut Rsa {
 #[no_mangle]
 pub unsafe extern "C" fn RSAPrivateKey_dup(rsa: *const Rsa) -> *mut Rsa {
     // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
-    unsafe { ASN1_item_dup(RSAPrivateKey_it(), rsa.cast::<c_void>()).cast::<Rsa>() }
+    unsafe {
+        let key = ASN1_item_dup(RSAPrivateKey_it(), rsa.cast::<c_void>()).cast::<Rsa>();
+        crate::rsa::ossl::rsa_ingest_crt_geometry(key);
+        key
+    }
 }
 
 // ---------------------------------------------------------------------------------------------

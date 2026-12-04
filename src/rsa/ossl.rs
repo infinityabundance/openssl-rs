@@ -121,8 +121,8 @@ use crate::bn::bignum::{
     as_mut, as_ref, magnitude, store_consttime_fixed, to_bytes_fixed, FixedWidth,
 };
 use crate::bn::bignum::{
-    bn_num_bits_consttime, BN_bin2bn, BN_bn2binpad, BN_free, BN_is_negative, BN_is_zero, BN_new,
-    BN_num_bits, BN_set_flags, BN_value_one, BN_with_flags, BigNum,
+    bn_num_bits_consttime, BN_bin2bn, BN_bn2binpad, BN_free, BN_is_negative, BN_is_odd, BN_is_zero,
+    BN_new, BN_num_bits, BN_set_flags, BN_value_one, BN_with_flags, BigNum,
 };
 use crate::bn::blinding::{
     BN_BLINDING_convert_ex, BN_BLINDING_create_param, BN_BLINDING_free, BN_BLINDING_invert_ex,
@@ -130,7 +130,8 @@ use crate::bn::blinding::{
 };
 use crate::bn::ctx::{BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new_ex, BN_CTX_start, BnCtx};
 use crate::bn::mont::{
-    bn_mod_exp_mont_consttime_x2_fixed, bn_mod_exp_mont_public_exponent, BN_MONT_CTX_free,
+    bn_mod_exp_mont_consttime_x2_fixed, bn_mod_exp_mont_public_exponent,
+    bn_mont_ctx_set_locked_admitted, mont_built_dirty, mont_geometry_bits, BN_MONT_CTX_free,
     BN_MONT_CTX_set_locked, BN_from_montgomery, BN_mod_exp_mont, BN_to_montgomery,
 };
 use crate::digest::sha2::{SHA256, SHA256_DIGEST_LENGTH};
@@ -2569,17 +2570,14 @@ unsafe fn rsa_crt_recombine_smooth(
     let Some(prod_len) = pw.checked_add(pw) else {
         return false;
     };
-    // `pd.len() == qd.len() == pw` is the smooth path's equal-width precondition
-    // restated against the public width; the comparisons decide only whether the
-    // key is well formed, and never size an allocation.
-    if pw == 0
-        || nn == 0
-        || pd.len() != pw
-        || qd.len() != pw
-        || iqmpd.is_empty()
-        || iqmpd.len() > pw
-        || nn > prod_len
-    {
+    // Only public bounds remain here. The primes' stored widths and `iqmp`'s
+    // width are admission facts the key-validation boundary establishes
+    // (`RSA_check_key` requires `n = p*q` and prime factors; with the smooth arm
+    // selected on equal bit lengths that fixes every width). The fixed-width
+    // helpers below refuse a geometry mismatch (`mod_sub_fixed_top_into`,
+    // `mul_fixed_top_into`, `fixed_mont_mul`), so an unvalidated key still fails
+    // the operation, and the operation no longer pre-scans private lengths.
+    if pw == 0 || nn == 0 || nn > prod_len {
         return false;
     }
 
@@ -2666,6 +2664,99 @@ unsafe fn rsa_crt_recombine_smooth(
     store_consttime_fixed(unsafe { as_mut(r0) }, sum, false, nn)
 }
 
+/// Establish the CRT prime geometry at key ingestion, once.
+///
+/// The private operation needs the two primes' public shape — their value width
+/// and their parity — to prepare a Montgomery domain and to select the smooth CRT
+/// arm. Deriving that shape reads the secret limbs, so it belongs at the
+/// key-validation/import boundary rather than on every private operation. This
+/// helper does that derivation when a private key is imported: it admits `p` and
+/// `q` only when they are normalised at the public prime width, odd, and greater
+/// than one, then publishes their Montgomery contexts with the admitting width.
+///
+/// **Best effort, never a new refusal.** A shape this helper does not admit, or
+/// an allocation failure, leaves the cache unset; the operation then takes its
+/// existing path and rejects an inadmissible key exactly as it did before. Key
+/// import therefore accepts and rejects precisely the keys the authority does.
+///
+/// # Safety
+///
+/// `rsa` is null or a live object whose `p`, `q` and `n` are null or live. The
+/// call mutates only the object's own cache slots, under its lock.
+pub(crate) unsafe fn rsa_ingest_crt_geometry(rsa: *mut Rsa) {
+    // SAFETY: the caller's contract.
+    unsafe {
+        if rsa.is_null() || (*rsa).version == RSA_ASN1_VERSION_MULTI {
+            return;
+        }
+        let (p, q, n) = ((*rsa).p, (*rsa).q, (*rsa).n);
+        if p.is_null() || q.is_null() || n.is_null() {
+            return;
+        }
+        let n_bits = BN_num_bits(n);
+        if n_bits <= 0 {
+            return;
+        }
+        let Some(prime_bits) = (n_bits as usize).checked_add(1).map(|b| b / 2) else {
+            return;
+        };
+        let Some(width) = prime_bits.checked_add(63).map(|b| b / 64) else {
+            return;
+        };
+        if width == 0 {
+            return;
+        }
+        // Stored limb counts and low-limb parities are representation geometry the
+        // importer can already see. Admission reads them here, off the private
+        // operation's timing path, and refuses silently otherwise.
+        if magnitude(as_ref(p)).len() != width || magnitude(as_ref(q)).len() != width {
+            return;
+        }
+        if BN_is_odd(p) == 0 || BN_is_odd(q) == 0 {
+            return;
+        }
+        // The smooth CRT arm is selected only for equal-width primes. Admitting
+        // their bit length here means the operation compares two recorded public
+        // values instead of rescanning the secret limbs for it. `bn_num_bits_consttime`
+        // is branchless, and this runs at ingestion, not on the operation's path.
+        // SAFETY: `p` and `q` are live per this function's contract.
+        let p_bits = bn_num_bits_consttime(p);
+        // SAFETY: as above.
+        let q_bits = bn_num_bits_consttime(q);
+        if p_bits <= 0
+            || q_bits <= 0
+            || p_bits as usize != prime_bits
+            || q_bits as usize != prime_bits
+        {
+            return;
+        }
+        let dirty = (*rsa).dirty_cnt;
+        for (slot, m) in [
+            (ptr::addr_of_mut!((*rsa)._method_mod_p), p),
+            (ptr::addr_of_mut!((*rsa)._method_mod_q), q),
+        ] {
+            // SAFETY: `slot` names this object's own cache field; it is null until
+            // prepared and this call is the only writer at ingestion.
+            if !(*slot).is_null() {
+                continue;
+            }
+            // SAFETY: the modulus is live and admitted above; a fresh context is
+            // published under the object's lock.
+            // Best effort: a fresh, admitted context is published under the
+            // object's lock; a failure leaves the slot null and the operation's
+            // existing path unchanged.
+            let _ = bn_mont_ctx_set_locked_admitted(
+                slot,
+                (*rsa).lock,
+                m,
+                ptr::null_mut(),
+                width,
+                dirty,
+            );
+        }
+    }
+}
+
 /// `static int rsa_ossl_mod_exp(BIGNUM *r0, const BIGNUM *I, RSA *rsa, BN_CTX *ctx)` —
 /// `rsa_ossl.c:802-1171`.
 ///
@@ -2731,6 +2822,9 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
             }
         }
 
+        let mut admitted_p = false;
+        let mut admitted_q = false;
+        let mut admission_width: usize = 0;
         if !failed && (*rsa).flags & RSA_FLAG_CACHE_PRIVATE != 0 {
             // SAFETY: `BN_new` takes no pointers.
             let factor = BN_new();
@@ -2740,30 +2834,49 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                 // The `BN_with_flags` handles reuse one object three ways, which is why the
                 // authority's comment insists `factor` is freed before the primes are used again.
                 let built = 'cache: {
+                    // Whether each cache slot was already populated *before* this operation.
+                    // A pre-populated context was prepared at key ingestion, and its recorded
+                    // `dirty_cnt` says whether the key is still the one it was prepared from.
+                    let had_p = !(*rsa)._method_mod_p.is_null();
+                    let had_q = !(*rsa)._method_mod_q.is_null();
+                    let dirty = (*rsa).dirty_cnt;
                     // SAFETY: `factor` is live and `rsa->p` is live.
                     BN_with_flags(factor, (*rsa).p, BN_FLG_CONSTTIME);
-                    if BN_MONT_CTX_set_locked(
+                    let ctx_p = BN_MONT_CTX_set_locked(
                         ptr::addr_of_mut!((*rsa)._method_mod_p),
                         (*rsa).lock,
                         factor,
                         ctx,
-                    )
-                    .is_null()
-                    {
+                    );
+                    if ctx_p.is_null() {
                         break 'cache false;
                     }
+                    // An already-cached context is admitted only when the key has not
+                    // been re-set since it was prepared. Otherwise the generic
+                    // content-validated path below still detects a stale modulus.
+                    admitted_p = if had_p {
+                        mont_built_dirty(ctx_p) == Some(dirty)
+                    } else {
+                        // Built by this call from the current prime; no tag needed.
+                        true
+                    };
                     // SAFETY: as above, for `q`.
                     BN_with_flags(factor, (*rsa).q, BN_FLG_CONSTTIME);
-                    if BN_MONT_CTX_set_locked(
+                    let ctx_q = BN_MONT_CTX_set_locked(
                         ptr::addr_of_mut!((*rsa)._method_mod_q),
                         (*rsa).lock,
                         factor,
                         ctx,
-                    )
-                    .is_null()
-                    {
+                    );
+                    if ctx_q.is_null() {
                         break 'cache false;
                     }
+                    admitted_q = if had_q {
+                        mont_built_dirty(ctx_q) == Some(dirty)
+                    } else {
+                        // Built by this call from the current prime; no tag needed.
+                        true
+                    };
                     /* the FIPS_MODULE arm's exclusion of extra primes is not this profile's:
                      * `#ifndef FIPS_MODULE` holds, so the loop is compiled */
                     let mut n: c_int = 0;
@@ -2794,12 +2907,40 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                     failed = true;
                 } else {
                     // The authority's `rsa->meth->bn_mod_exp == BN_mod_exp_mont` test, through the
-                    // helper that says why the comparison is meaningful.
-                    let smooth_now = is_mont_bn_mod_exp((*rsa).meth)
-                        && ex_primes == 0
-                        && bn_num_bits_consttime((*rsa).q) == bn_num_bits_consttime((*rsa).p);
+                    // helper that says why the comparison is meaningful. The two primes' bit
+                    // lengths are read from the admitted contexts' public metadata when both
+                    // were prepared here; the fallback recomputes them only for the case where
+                    // a slot was populated by an earlier non-admitted preparation.
+                    let equal_bits = if admitted_p && admitted_q {
+                        match (
+                            // SAFETY: both contexts were non-null along the success path.
+                            mont_geometry_bits((*rsa)._method_mod_p),
+                            // SAFETY: as above.
+                            mont_geometry_bits((*rsa)._method_mod_q),
+                        ) {
+                            (Some(a), Some(b)) => a == b,
+                            _ => false,
+                        }
+                    } else {
+                        // A key re-set after a cache was prepared: the recorded tags
+                        // are stale, so read the live bit lengths exactly as the
+                        // authority does. This is the pre-existing path.
+                        bn_num_bits_consttime((*rsa).q) == bn_num_bits_consttime((*rsa).p)
+                    };
+                    let smooth_now =
+                        is_mont_bn_mod_exp((*rsa).meth) && ex_primes == 0 && equal_bits;
                     if smooth_now {
                         smooth = 1;
+                    }
+                    // The admitted width is the primes' stored limb count, which is
+                    // representation geometry the caller can already see. The exponentiation
+                    // uses it only when both contexts belong to the current key material.
+                    // SAFETY: `rsa->p` and `rsa->q` are live.
+                    let p_len = magnitude(as_ref((*rsa).p)).len();
+                    // SAFETY: `rsa->q` is live.
+                    let q_len = magnitude(as_ref((*rsa).q)).len();
+                    if admitted_p && admitted_q && p_len == q_len && p_len > 0 {
+                        admission_width = p_len;
                     }
                 }
             }
@@ -2856,6 +2997,7 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                     (*rsa).p,
                     (*rsa)._method_mod_p,
                     ctx,
+                    (admission_width > 0).then_some(admission_width),
                 ) == 0
                 {
                     break 'smooth false;
@@ -3263,6 +3405,44 @@ unsafe extern "C" fn rsa_ossl_init(rsa: *mut Rsa) -> c_int {
     // SAFETY: `rsa` is live per this function's `# Safety` section.
     unsafe { (*rsa).flags |= RSA_FLAG_CACHE_PUBLIC | RSA_FLAG_CACHE_PRIVATE };
     1
+}
+
+/// Drop every cached Montgomery context an object owns.
+///
+/// Called when key material is replaced through `RSA_set0_*`. The ingestion
+/// prewarm prepares `p` and `q` once; without this, a setter that replaces a
+/// factor would leave a context prepared for the old value, and the next private
+/// operation could use it. Clearing the slot is the same discipline
+/// [`rsa_ossl_finish`] applies; here it happens at the mutation boundary instead
+/// of at destruction. The authority keeps its cache across a setter because it
+/// never prewarms; this is a recorded divergence that makes the prewarm sound.
+///
+/// # Safety
+///
+/// `rsa` is a live object. No other thread may be using the object's cached
+/// contexts concurrently: a key that is being mutated is already exclusively
+/// owned by the caller.
+pub(crate) unsafe fn rsa_clear_cached_mont(rsa: *mut Rsa) {
+    // SAFETY: the caller's contract.
+    unsafe {
+        if rsa.is_null() {
+            return;
+        }
+        let mut n: c_int = 0;
+        while n < OPENSSL_sk_num((*rsa).prime_infos) {
+            let pinfo = OPENSSL_sk_value((*rsa).prime_infos, n).cast::<super::RsaPrimeInfo>();
+            // SAFETY: the stack's elements are this object's `RSA_PRIME_INFO` records.
+            BN_MONT_CTX_free((*pinfo).m);
+            (*pinfo).m = ptr::null_mut();
+            n += 1;
+        }
+        BN_MONT_CTX_free((*rsa)._method_mod_n);
+        (*rsa)._method_mod_n = ptr::null_mut();
+        BN_MONT_CTX_free((*rsa)._method_mod_p);
+        (*rsa)._method_mod_p = ptr::null_mut();
+        BN_MONT_CTX_free((*rsa)._method_mod_q);
+        (*rsa)._method_mod_q = ptr::null_mut();
+    }
 }
 
 /// `static int rsa_ossl_finish(RSA *rsa)` — `rsa_ossl.c:1179-1195`.

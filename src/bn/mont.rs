@@ -150,6 +150,18 @@ pub struct MontCtx {
     /// consequence: `MontCtx` is an opaque, Rust-owned `Box`, not `#[repr(C)]`,
     /// and no consumer sees its layout.
     special: SpecialReduction,
+    /// The modulus' significant bit length, computed once when the domain is
+    /// prepared. It is derived from the modulus on the ingestion path (see
+    /// [`mont_set_admitted`]), so the RSA CRT operation can compare `p` and
+    /// `q` widths without rescanning their contents. It is public geometry for
+    /// the validated primes and travels with `BN_MONT_CTX_copy`.
+    geometry_bits: usize,
+    /// The enclosing object's `dirty_cnt` at the moment this domain was
+    /// prepared, or `-1` when it was not prepared through an admitted entry
+    /// point. The RSA CRT operation uses it to decide that a cached context
+    /// still belongs to the current key material without comparing the secret
+    /// modulus contents. It is an ordinary integer and has no ABI consequence.
+    built_dirty: c_int,
 }
 
 // The cached-context slot is a caller-owned `*mut MontCtx` in the ABI structs
@@ -227,6 +239,8 @@ fn new_mont() -> *mut MontCtx {
         radix_bits: 0,
         backend: MontBackend::PortableRedc,
         special: SpecialReduction::None,
+        geometry_bits: 0,
+        built_dirty: -1,
     })
     .unwrap_or(core::ptr::null_mut())
 }
@@ -282,11 +296,46 @@ fn mont_set(mont: &mut MontCtx, m: &[Limb]) -> bool {
     if slen == 0 || refuses(m) {
         return false;
     }
-    let m = &m[..slen];
+    mont_set_with_width(mont, &m[..slen], slen)
+}
+
+/// [`mont_set`] for a modulus whose public geometry was admitted at ingestion.
+///
+/// The caller has established, at the key-validation/import boundary, that
+/// `m` is normalised at exactly `width` limbs, that its value is greater than
+/// one and that it is odd. This entry point therefore performs **no scan over
+/// the modulus contents**: the radix width, the refusals and the value length
+/// all come from the admitted public terms. That is what lets the RSA CRT path
+/// prepare `p` and `q` once at ingestion instead of re-deriving their
+/// secret-derived lengths on every private operation.
+///
+/// A width that does not describe the stored modulus is refused rather than
+/// truncated, so the admission is checked against representation geometry the
+/// caller can see; a mismatch means the caller's claim was wrong, not that the
+/// modulus needs a different width.
+fn mont_set_admitted(mont: &mut MontCtx, m: &[Limb], width: usize) -> bool {
+    if width == 0 || m.len() != width {
+        return false;
+    }
+    // The caller admitted an odd modulus greater than one; the low limb's
+    // parity is the one fact preparation cannot avoid, and it is checked at
+    // ingestion (where the value is not under a timing measurement) before
+    // this function is reached. Guard the contract in debug builds only, so
+    // release code does not branch on the secret low limb here.
+    debug_assert!(m[0] & 1 == 1, "admitted Montgomery modulus must be odd");
+    debug_assert!(
+        width > 1 || m[0] != 1,
+        "admitted Montgomery modulus must exceed one"
+    );
+    mont_set_with_width(mont, m, width)
+}
+
+/// The shared preparation body; `m` is already the admitted value width.
+fn mont_set_with_width(mont: &mut MontCtx, m: &[Limb], width: usize) -> bool {
     // Public geometry first. `ri = ceil(bits / 64) * 64`; with the value-length
     // view its top limb is non-zero, so the bit length lies in
-    // `((slen-1)*64, slen*64]` and the ceiling is `slen`.
-    let Some(ri_bits) = slen.checked_mul(64) else {
+    // `((width-1)*64, width*64]` and the ceiling is `width`.
+    let Some(ri_bits) = width.checked_mul(64) else {
         return false;
     };
     let Ok(ri) = c_int::try_from(ri_bits) else {
@@ -342,6 +391,12 @@ fn mont_set(mont: &mut MontCtx, m: &[Limb]) -> bool {
     // A new modulus invalidates any prior admission; only the EC group's
     // exact-identity predicate may re-establish it.
     mont.special = SpecialReduction::None;
+    // `bit_len_consttime` visits every limb under a mask: it had to read the
+    // admitted modulus here anyway, and this records its public value length for
+    // the CRT path selection without a later scan. A fresh preparation is not
+    // yet admitted against an object's `dirty_cnt`.
+    mont.geometry_bits = limbs::bit_len_consttime(m);
+    mont.built_dirty = -1;
     mont.rr = rr;
     mont.one = one;
     true
@@ -363,6 +418,26 @@ impl MontCtx {
             one: &self.one[..],
         }
     }
+}
+
+/// The public value width recorded when `mont` was prepared, or `None` for null.
+///
+/// # Safety
+///
+/// `mont` must be null or a live `MontCtx`.
+pub(crate) unsafe fn mont_geometry_bits(mont: *const MontCtx) -> Option<usize> {
+    // SAFETY: the caller's contract.
+    unsafe { as_ref_mont(mont) }.map(|mc| mc.geometry_bits)
+}
+
+/// The `dirty_cnt` recorded when `mont` was prepared, or `None` for null.
+///
+/// # Safety
+///
+/// `mont` must be null or a live `MontCtx`.
+pub(crate) unsafe fn mont_built_dirty(mont: *const MontCtx) -> Option<c_int> {
+    // SAFETY: the caller's contract.
+    unsafe { as_ref_mont(mont) }.map(|mc| mc.built_dirty)
 }
 
 /// Record the specialised reduction `admitted` on the `MontCtx` behind `mont`.
@@ -702,6 +777,8 @@ pub unsafe extern "C" fn BN_MONT_CTX_copy(to: *mut MontCtx, from: *mut MontCtx) 
         // copies the curve, generator, order and cofactor first, so an admitted
         // source is an admitted destination and a refused one stays refused.
         dst.special = src.special;
+        dst.geometry_bits = src.geometry_bits;
+        dst.built_dirty = src.built_dirty;
         to
     })
 }
@@ -748,6 +825,50 @@ pub unsafe extern "C" fn BN_MONT_CTX_set_locked(
     m: *const BigNum,
     ctx: *mut BnCtx,
 ) -> *mut MontCtx {
+    // SAFETY: the caller's contract, forwarded unchanged.
+    unsafe { set_locked_impl(pmont, lock, m, ctx, None) }
+}
+
+/// [`BN_MONT_CTX_set_locked`] for a modulus whose public geometry was admitted
+/// at ingestion.
+///
+/// The only difference from the exported entry point is that a freshly built
+/// context is prepared by [`mont_set_admitted`], so its radix and refusals come
+/// from the caller's admitted `width` instead of a scan of the modulus' secret
+/// limbs. That scan happened once at key import/validation; a private operation
+/// that finds the context already published pays nothing for it.
+///
+/// # Safety
+///
+/// As [`BN_MONT_CTX_set_locked`]; additionally the caller must have established
+/// that `m` is a normalised, odd modulus greater than one whose value width is
+/// exactly `width` limbs, and that `width > 0`. A width that does not match the
+/// modulus' stored length is refused, not repaired.
+pub(crate) unsafe fn bn_mont_ctx_set_locked_admitted(
+    pmont: *mut *mut MontCtx,
+    lock: *mut CryptoRwlock,
+    m: *const BigNum,
+    ctx: *mut BnCtx,
+    width: usize,
+    dirty: c_int,
+) -> *mut MontCtx {
+    // SAFETY: the caller's contract, forwarded unchanged.
+    unsafe { set_locked_impl(pmont, lock, m, ctx, Some((width, dirty))) }
+}
+
+/// The double-checked publication both public entry points above share.
+///
+/// # Safety
+///
+/// As [`BN_MONT_CTX_set_locked`]; `admitted_width` carries that function's extra
+/// admission contract when it is `Some`.
+unsafe fn set_locked_impl(
+    pmont: *mut *mut MontCtx,
+    lock: *mut CryptoRwlock,
+    m: *const BigNum,
+    ctx: *mut BnCtx,
+    admitted_width: Option<(usize, c_int)>,
+) -> *mut MontCtx {
     guard_ffi(core::ptr::null_mut(), || {
         if pmont.is_null() {
             return core::ptr::null_mut();
@@ -776,7 +897,32 @@ pub unsafe extern "C" fn BN_MONT_CTX_set_locked(
             // of which this function's caller guarantees.
             unsafe {
                 let fresh = BN_MONT_CTX_new();
-                if BN_MONT_CTX_set(fresh, m, ctx) == 1 {
+                let set = if fresh.is_null() {
+                    false
+                } else {
+                    match admitted_width {
+                        Some((width, dirty)) => {
+                            // SAFETY: the caller admitted the geometry; the modulus is
+                            // null-or-live per this function's contract.
+                            match as_ref(m) {
+                                Some(b) => {
+                                    // `fresh` is non-null and this call's own object.
+                                    let prepared =
+                                        mont_set_admitted(&mut *fresh, magnitude(Some(b)), width);
+                                    if prepared {
+                                        // Recorded before publication, so every reader
+                                        // that observes the pointer also observes the tag.
+                                        (*fresh).built_dirty = dirty;
+                                    }
+                                    prepared
+                                }
+                                None => false,
+                            }
+                        }
+                        None => BN_MONT_CTX_set(fresh, m, ctx) == 1,
+                    }
+                };
+                if set {
                     // Release: the initialised, immutable context is visible to the
                     // acquiring fast path before the pointer naming it.
                     slot.store(fresh, Ordering::Release);
@@ -1408,7 +1554,7 @@ pub unsafe extern "C" fn BN_mod_exp_mont_consttime(
     in_mont: *mut MontCtx,
 ) -> c_int {
     // SAFETY: the caller's contract, forwarded unchanged.
-    unsafe { bn_mod_exp_mont_consttime_stored(r, a, p, m, _ctx, in_mont, false) }
+    unsafe { bn_mod_exp_mont_consttime_stored(r, a, p, m, _ctx, in_mont, false, None) }
 }
 
 /// [`BN_mod_exp_mont_consttime`]'s body with a selectable output representation.
@@ -1422,6 +1568,7 @@ pub unsafe extern "C" fn BN_mod_exp_mont_consttime(
 /// # Safety
 ///
 /// As `BN_mod_exp_mont`.
+#[allow(clippy::too_many_arguments)]
 unsafe fn bn_mod_exp_mont_consttime_stored(
     r: *mut BigNum,
     a: *const BigNum,
@@ -1430,6 +1577,7 @@ unsafe fn bn_mod_exp_mont_consttime_stored(
     _ctx: *mut BnCtx,
     in_mont: *mut MontCtx,
     fixed_top: bool,
+    admitted_width: Option<usize>,
 ) -> c_int {
     guard_ffi(0, || {
         // SAFETY: `a` is null-or-live per this function's `# Safety` section.
@@ -1448,6 +1596,38 @@ unsafe fn bn_mod_exp_mont_consttime_stored(
         let Some((md, _)) = parts_fallible(z) else {
             return 0;
         };
+        // The admitted arm is reached only from the RSA CRT pair, whose caller
+        // established `md`'s oddness and value width at key ingestion. It skips
+        // the zero/even scan, the value-length scan and the whole-modulus context
+        // comparison, so no branch or address here depends on the secret modulus.
+        if let Some(width) = admitted_width {
+            if width == 0 || md.len() != width {
+                return 0;
+            }
+            // SAFETY: `in_mont` is null-or-live per this function's `# Safety`
+            // section; the caller also guarantees it is the prepared domain for
+            // this exact modulus.
+            let Some(mc) = (unsafe { as_ref_mont(in_mont) }) else {
+                return 0;
+            };
+            if mc.n.len() != width {
+                return 0;
+            }
+            let prepared = mc.prepared();
+            return match crate::bn::arith::mod_exp_core_consttime_admitted(
+                &ad, pd, &md, width, &prepared,
+            ) {
+                // SAFETY: `r` is null-or-live per this function's `# Safety` section.
+                Some(v) => c_int::from(store_consttime_fixed(
+                    // SAFETY: as above.
+                    unsafe { as_mut(r) },
+                    v,
+                    false,
+                    width,
+                )),
+                None => 0,
+            };
+        }
         if refuses(&md) {
             // SAFETY: the site is a compile-time constant.
             unsafe { raise_site(&BN_EXP_622) };
@@ -1511,15 +1691,21 @@ pub(crate) unsafe fn bn_mod_exp_mont_consttime_x2_fixed(
     m2: *const BigNum,
     mont2: *mut MontCtx,
     ctx: *mut BnCtx,
+    admitted_width: Option<usize>,
 ) -> c_int {
     guard_ffi(0, || {
         // SAFETY: the caller's `BN_mod_exp_mont_consttime` contract covers each
         // half; `fixed_top` is a private representation choice, not a precondition.
-        if unsafe { bn_mod_exp_mont_consttime_stored(r1, a1, p1, m1, ctx, mont1, true) } == 0 {
+        if unsafe {
+            bn_mod_exp_mont_consttime_stored(r1, a1, p1, m1, ctx, mont1, true, admitted_width)
+        } == 0
+        {
             return 0;
         }
         // SAFETY: as above, for the second half.
-        unsafe { bn_mod_exp_mont_consttime_stored(r2, a2, p2, m2, ctx, mont2, true) }
+        unsafe {
+            bn_mod_exp_mont_consttime_stored(r2, a2, p2, m2, ctx, mont2, true, admitted_width)
+        }
     })
 }
 
@@ -1690,6 +1876,43 @@ mod tests {
         // SAFETY: `b` is live.
         assert_eq!(unsafe { BN_set_word(b, w) }, 1);
         b
+    }
+
+    /// An admitted preparation uses the stated public width instead of scanning
+    /// the modulus, records its bit length and `dirty_cnt` tag, and refuses a
+    /// width that does not describe the stored modulus.
+    #[test]
+    fn admitted_preparation_uses_the_stated_width_and_refuses_a_mismatch() {
+        // SAFETY: every object here is allocated by this test and live.
+        unsafe {
+            let m = new_owned(vec![0xffff_ffff_ffff_fffd], 0);
+            let mut slot: *mut MontCtx = core::ptr::null_mut();
+            // Two limbs is not this modulus' stored width: refused, slot unset.
+            assert!(bn_mont_ctx_set_locked_admitted(
+                &mut slot,
+                core::ptr::null_mut(),
+                m,
+                core::ptr::null_mut(),
+                2,
+                7
+            )
+            .is_null());
+            assert!(slot.is_null());
+            let ctx = bn_mont_ctx_set_locked_admitted(
+                &mut slot,
+                core::ptr::null_mut(),
+                m,
+                core::ptr::null_mut(),
+                1,
+                7,
+            );
+            assert!(!ctx.is_null());
+            assert_eq!(slot, ctx);
+            assert_eq!(mont_geometry_bits(ctx), Some(64));
+            assert_eq!(mont_built_dirty(ctx), Some(7));
+            BN_MONT_CTX_free(ctx);
+            BN_free(m);
+        }
     }
 
     /// Copy an object so an aliased-output case does not destroy the input used by

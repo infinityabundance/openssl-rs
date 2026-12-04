@@ -214,7 +214,8 @@ use crate::rsa::mp::{
     ossl_rsa_multip_cap, ossl_rsa_multip_info_free, ossl_rsa_multip_info_new,
 };
 use crate::rsa::ossl::{
-    forget_ext_kdk_secret, ossl_rsa_alloc_blinding, ossl_rsa_free_blinding, RSA_get_default_method,
+    forget_ext_kdk_secret, ossl_rsa_alloc_blinding, ossl_rsa_free_blinding, rsa_clear_cached_mont,
+    RSA_get_default_method,
 };
 use crate::rsa::{Rsa, RsaMethod, RsaPrimeInfo, RsaPssParams, RsaPssParams30};
 use crate::runtime::bio::owned::{CtxDestroy, RawCtx};
@@ -1032,6 +1033,12 @@ pub unsafe extern "C" fn RSA_set0_key(
     }
     // SAFETY: `r` is live per the contract.
     unsafe { (*r).dirty_cnt = (*r).dirty_cnt.wrapping_add(1) };
+    if !n.is_null() || !e.is_null() || !d.is_null() {
+        // Replacing key material invalidates the Montgomery caches prepared at
+        // ingestion; drop them so the next operation prepares the new value.
+        // SAFETY: `r` is live and is being mutated by this call.
+        unsafe { rsa_clear_cached_mont(r) };
+    }
 
     1
 }
@@ -1070,6 +1077,12 @@ pub unsafe extern "C" fn RSA_set0_factors(r: *mut Rsa, p: *mut BigNum, q: *mut B
     }
     // SAFETY: `r` is live per the contract.
     unsafe { (*r).dirty_cnt = (*r).dirty_cnt.wrapping_add(1) };
+    if !p.is_null() || !q.is_null() {
+        // The primes' cached Montgomery domains were prepared at ingestion and no
+        // longer describe the key after this replacement.
+        // SAFETY: `r` is live and is being mutated by this call.
+        unsafe { rsa_clear_cached_mont(r) };
+    }
 
     1
 }

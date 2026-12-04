@@ -2530,6 +2530,38 @@ pub(crate) fn mod_exp_core_consttime_from_parts_prepared(
     }
 }
 
+/// Constant-pattern exponentiation for a modulus whose public geometry was
+/// admitted at key ingestion.
+///
+/// The caller has established, off the private-operation path, that `md` is a
+/// normalised odd modulus greater than one whose value width is exactly
+/// `width` limbs, and that `prepared` is the domain prepared from that same
+/// modulus. This function therefore skips [`ladder_geometry`] entirely: no
+/// `significant_len`, parity or modulus-word read selects a branch. The only
+/// length it consults is the exponent's normalised limb count, for the
+/// out-of-contract refusal that the generic entry point makes, and the ladder's
+/// work is fixed by the public `width`.
+///
+/// `width == 0` or a modulus whose stored length is not `width` is refused
+/// rather than truncated.
+pub(crate) fn mod_exp_core_consttime_admitted(
+    ad: &[Limb],
+    pd: &[Limb],
+    md: &[Limb],
+    width: usize,
+    prepared: &PreparedMontParams<'_>,
+) -> Option<Vec<Limb>> {
+    if width == 0 || md.len() != width || prepared.rr.len() != width || prepared.one.len() != width
+    {
+        return None;
+    }
+    if pd.len() > width {
+        return None;
+    }
+    let exponent = fixed_width_exponent(pd, width)?;
+    mod_exp_core_consttime_prepared(ad, &exponent, md, width, prepared)
+}
+
 /// The ladder with `R^2`, `R` and `n0` recomputed from the modulus.
 ///
 /// `exponent.len() == width`, and `width` is public. Splitting this from
