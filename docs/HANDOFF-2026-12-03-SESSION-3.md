@@ -7,7 +7,7 @@ Resume from this file. Do not re-derive what is recorded here.
 - `staging` HEAD at the end of this session: see the commit that adds this
   file. Working tree clean apart from untracked derived outputs
   (`artifacts/install-*`, `evidence/build-window-2026-12-02/gate-out/`).
-- Library test floor: **2750 passed / 0 failed / 56 ignored**.
+- Library test floor: **2755 passed / 0 failed / 56 ignored**.
 - `main` is unchanged at `843c91c09` and **cannot be advanced** — see below.
 - `release/0.0.55` (tag `v0.0.55`) is published to crates.io. No verified-release
   claim is made.
@@ -131,7 +131,7 @@ python3 forensics/tools/phase24_courts.py
 
 ## Open work, in priority order
 
-0a. **`F-CT-RSA-CRT-RECOMB` — repaired in two steps, still OPEN.**
+0a. **`F-CT-RSA-CRT-RECOMB` — DONE at `282f21615`, with a scoped residue.**
    The recombination at `src/rsa/ossl.rs:2580-2602` now uses fixed-width
    helpers (`mod_sub_fixed_top_into`, `mul_fixed_top_into`, untrimmed
    Montgomery conversion, `copy_magnitude_fixed_width`), and the borrow/T8
@@ -171,17 +171,28 @@ python3 forensics/tools/phase24_courts.py
    compatibility across valid PKCS#1, synthetic bad padding and the two
    length refusals.
 
-   Net from the original finding: **crt 241 to 34, crt_exp 220 to 11,
-   crt_dec 241 to 31, carrier 0 throughout.**
+   Step 5 (admission moved to ingestion, DSO `67371d71`): crt 34 to 11,
+   crt_dec 31 to 8, with `BN_MONT_CTX_set`, the stored modulus-context
+   check, the prepared exponentiation, `rsa_ossl_mod_exp` path selection
+   and both Montgomery conversions gone from the private operation.
 
-   Still OPEN: 31 contexts remain, recorded by class rather than
-   summarised: trim on secret residues (`BN_sub`, `BN_to_montgomery`,
-   `BN_from_montgomery`), the T6 modulus-content admission checks on p and
-   q, CRT path selection on key values (`rsa_ossl_mod_exp` 3), and the
-   ladder geometry. Non-CRT and tail-fallback results still take
-   `BN_bn2binpad`. `derive_crt_kdk` still sizes by prime byte length;
-   padding it would change the implicit-rejection plaintext, so it is
-   recorded rather than changed.
+   Step 6 (fixed-width tail congruency, DSO `a64e009e`): crt 11 to 4,
+   crt_dec 8 to 1, by replacing `BN_sub(vrfy, vrfy, i)` with a branch-free
+   fixed-width modular subtraction.
+
+   **Item DONE at `282f21615`, on a classified residue rather than a small
+   number.** Net: crt 241 to 4, crt_exp 220 to 4, crt_dec 241 to 1,
+   carrier 0 throughout. Three contexts are the authorised
+   public-signature export; the fourth, and the single one in `crt_dec`,
+   is the one-bit fault-congruency decision the authority also takes.
+   Scope and exclusions are in the ledger row and receipt section 16.
+
+   NOT covered by that closure, and still obligations: custom method
+   tables, unusual or non-top-bit moduli, non-smooth and multiprime CRT,
+   the fault-triggered fallback computation itself, `noncrt`, and physical
+   or statistical timing. `derive_crt_kdk` still sizes by prime byte
+   length; padding it would change the implicit-rejection plaintext, so it
+   is recorded rather than changed.
 
    `crt_dec` (driving `RSA_private_decrypt`) is now measured: its class
    table matches `crt`, but `mod_exp_core` and `BN_bn2binpad` move from
@@ -263,7 +274,7 @@ python3 forensics/tools/phase24_courts.py
 > and prove at-most-once with a default build unchanged at 608 defined
 > exports. Update `docs/CHECKPOINT.json` `increment_1` to `new_abi: 0` with
 > the corrected acceptance criteria. Gate with fmt, clippy `-D warnings`, and
-> `cargo test --lib -- --test-threads=4` at a floor of 2735 passed / 0 failed
+> `cargo test --lib -- --test-threads=4` at a floor of 2755 passed / 0 failed
 > / 56 ignored, in an 8 GiB court with `available >= 28 GiB`. Do not advance
 > `main`: its two required checks are blocked by the absent FRF venue and by
 > the genuine `xilinx-bootgen` finding, both documented above.
