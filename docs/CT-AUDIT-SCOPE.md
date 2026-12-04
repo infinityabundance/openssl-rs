@@ -86,3 +86,6 @@ executable (`forensics/mlkem-ct/RECEIPT.md`, `binsec/`).
   population this document re-scopes.
 - `docs/FRC-TODO.md` FRC-3 — the relational timing obligation, which this
   document narrows rather than discharges.
+- `forensics/ct-survey/FIXED-TOP-SUBSTITUTION-SURVEY.md` — the RSA fixed-top
+  finding applied to ECDSA, DSA, SM2 and the generic EC ladder; source read
+  only, no ctgrind/dudect at this digest.

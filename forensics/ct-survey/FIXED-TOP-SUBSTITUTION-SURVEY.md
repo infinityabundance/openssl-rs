@@ -1,0 +1,108 @@
+# Fixed-top substitution survey: the RSA finding on other secret paths
+
+**Status: source survey, 2026-12-03. No build, ctgrind, dudect, branch audit or
+authority differential was run for this document.** `CONFIRMED-EXISTS` means the
+path was read and the substitution is present; it is **not** a timing-leak proof.
+`UNVERIFIED` marks a class the read did not establish.
+
+The RSA CRT work found that a value-preserving replacement of OpenSSL's
+fixed-top arithmetic with the ordinary normalised `BIGNUM` operation preserves
+the value but discards the timing property (`forensics/ct-rsa-crt/RECEIPT.md`
+§§10–15). This survey looks for the same substitution elsewhere.
+
+**Authority:** `forensics/authorities/src/openssl-3.6.4` (3.6.4).
+**Crate:** `src/`.
+
+## 1. The authority's fixed-top / constant-time variants
+
+| authority variant | authority coordinate | crate counterpart |
+|---|---|---|
+| `bn_mod_add_fixed_top` | `crypto/bn/bn_mod.c:54`; `BN_mod_add_quick` at `:103` adds `bn_correct_top` | `BN_mod_add_quick` is `BN_uadd` + `limbs::cmp` + conditional `BN_usub` (`src/bn/arith.rs:899-920`); **no** masked fixed-top add |
+| `bn_mod_sub_fixed_top` | `crypto/bn/bn_mod.c:136`; RSA private recombination | `limbs::mod_sub_fixed_top_in_place` (`src/bn/limbs.rs:657`); RSA uses it since F-CT-RSA-CRT, no remaining secret normalised call site found |
+| `BN_mod_lshift_quick` | `crypto/bn/bn_mod.c:292` | the same loop (`src/bn/arith.rs:835-886`); variable-time in both |
+| `bn_mul_mont_fixed_top`, `bn_to_mont_fixed_top` | `bn_mul_mont_fixed_top` at `crypto/bn/bn_mont.c:36`, `bn_to_mont_fixed_top` in the `BN_to_montgomery` body; used **directly** by ECDSA sign (`crypto/ec/ecdsa_ossl.c:360-361,373`) | fixed-width helpers exist (`mod_mul_montgomery_fixed_width`, `to_montgomery_fixed_width`, `src/bn/mont.rs:974,955`), but ECDSA uses the normalising public wrappers |
+| `BN_mod_exp_mont_consttime` | `crypto/bn/bn_exp.c:1146`, over `bn_mod_exp_mont_fixed_top` | fixed-pattern ladder + `store_consttime` (`src/bn/arith.rs:1462-1501`, `src/bn/mont.rs`); no substitution found |
+| `BN_mod_exp_mont_word` | `crypto/bn/bn_exp.c:1159`; refuses a CONSTTIME operand at `:1184-1189` | the same refusal (`src/bn/mont.rs:1805-1808`); no secret caller in `src/` |
+| ECDSA/DSA fixed-width scalar | DSA `BN_consttime_swap` + fixed-top nonce (`crypto/dsa/dsa_ossl.c:294-335`); ECDSA p256 typed path | DSA mirrors it (`src/dsa/ossl.rs:624-706`); ECDSA typed path is `src/ec/p256/fixed_base.rs`; no substitution found |
+
+## 2. Candidates, ranked by secret reachability × leak class
+
+| # | operation | crate file:line | why secret | fixed helper exists? | likely leak class | verdict |
+|---|---|---|---|---|---|---|
+| 1 | EC ladder step: six `BN_mod_add_quick` per bit | `src/ec/smpl.rs:2424,2425,2435,2441,2451,2457`; impl `src/bn/arith.rs:899-920` | temporary coordinates derived from the nonce/private scalar in `k·G` (ECDSA, ECDH, keygen) on every non-P256 curve | yes: `mod_add_reduced_ct_limbs` (`src/bn/arith.rs:636`) | magnitude compare + length scan: `limbs::cmp` scans zeros from the top and branches at `arith.rs:913`; `BN_uadd`/`BN_usub` lengths are value-dependent; the authority masks the compare | **CONFIRMED-EXISTS** |
+| 2 | ECDSA `s`: `r·d`, `+m`, `·k⁻¹` | `src/ec/ecdsa_ossl.rs:1240,1281,1299-1300` (the add at `:1290` is the fixed helper) | `d` private and `k⁻¹` nonce inverse; `s` after the first product is secret (`r` itself is the public signature component) | yes: `to_montgomery_fixed_width`, `mod_mul_montgomery_fixed_width` (`src/bn/mont.rs:955,974`) | normalise-into-length: `BN_to_montgomery`/`BN_mod_mul_montgomery` call `store` (`src/bn/bignum.rs:678`) → `limbs::normalise`; the next `pad_to`/copy and the add read the secret-derived length (`mont.rs:1031,1142`) | **CONFIRMED-EXISTS** |
+| 3 | DSA `s`: `blind·d·r + blind·m`, then `·k⁻¹`, `·blind⁻¹` | `src/dsa/ossl.rs:342-349,354,359-367` | `d`, `k⁻¹`, `blind`, and their products | add: `mod_add_reduced_ct_limbs` (operands reduced); inverse already dispatches CONSTTIME (`arith.rs:1048-1054`) | add compare/length as #1; `BN_mod_mul` reduces through `BN_nnmod` → `rem_fallible` (T28) | **CONFIRMED-EXISTS** |
+| 4 | SM2 `s`: `e+x1`, `d_a·r`, `s·tmp` | `src/sm2/sign.rs:356,378,380` | `d_a`, `s=(1+d_a)⁻¹`, nonce-derived `x1` | no fixed add wired; `mod_add_reduced_ct_limbs` exists | variable-time division: `BN_mod_add`/`BN_mod_mul` → `BN_nnmod` → `limbs::rem_fallible` (`arith.rs:582`), where the authority's `BN_mod` → `BN_div` is `bn_div_fixed_top` (`bn_div.c:231`) | **CONFIRMED-EXISTS** (T28 class) |
+| 5 | EC ladder `BN_mod_lshift_quick` / `BN_mod_sub_quick` / `BN_mod_lshift1_quick` | `src/ec/smpl.rs:2428-2457` | ladder coordinates | no | value-dependent batch (`BN_num_bits`, `arith.rs:853`) and compare | NOT-A-SUBSTITUTION (authority-identical) |
+| 6 | ECDH shared-secret length `BN_num_bits(x)` | `src/ec/ecdh_ossl.rs:249` | shared x-coordinate | no | significant-length scan | NOT-A-SUBSTITUTION (authority-identical) |
+
+## 3. The most serious, and what would confirm each
+
+### 1. EC generic ladder — `BN_mod_add_quick` (`src/ec/smpl.rs`, `src/bn/arith.rs`)
+
+The ladder step calls `BN_mod_add_quick` six times per scalar bit on coordinates
+that are functions of the nonce or private scalar. The authority's quick add is
+`bn_mod_add_fixed_top`: a masked conditional subtraction at the modulus' public
+width, with only the final `bn_correct_top` trimming. The crate's add compares
+`limbs::cmp(sum, m)` and branches, then either returns or calls `BN_usub` — a
+secret-dependent magnitude comparison and a variable-length subtraction. P-256
+on the plain field is served by the fixed `ScalarLadderWorkspace`
+(`src/ec/field.rs`); **P-384/P-521 and the Montgomery method keep this step**.
+
+*Confirm:* ctgrind with the scalar tainted on a P-384 (and P-521) `k·G`, counting
+contexts in `BN_mod_add_quick`/`limbs::cmp`; then a build using
+`mod_add_reduced_ct_limbs` (both addends are reduced) and the same taint run.
+
+### 2. ECDSA generic signing — fixed-top Montgomery chain normalised (`src/ec/ecdsa_ossl.rs`)
+
+`crypto/ec/ecdsa_ossl.c:360-374` keeps `s` at the modulus' fixed word count
+through `r·d`, the add and the final multiply, normalising only the last
+`BN_mod_mul_montgomery`. The crate's generic arm
+(`ossl_ecdsa_simple_sign_sig` → `sign_sig_impl`) calls the normalising public
+wrappers at every step, so `store`'s value-dependent trim and the next
+operation's length-dependent pad/copy sit between secret products. The typed
+P-256 hand-off avoids the generic arm; **all non-P256 curves, and P-256 when the
+caller supplies `(kinv, r)` or a custom method, take it**.
+
+*Confirm:* ctgrind on a P-384 ECDSA sign with `d` and `k` tainted, contexts at
+`store`/`normalise`/`pad_to` between the Montgomery products; then a rewrite using
+the existing fixed-width helpers with a byte-identical signature.
+
+### 3. DSA signing — `BN_mod_add_quick` and the `BN_mod_mul` reductions (`src/dsa/ossl.rs`)
+
+The add at `:354` is the same substitution as #1, on `tmp`/`blindm`. The three
+`BN_mod_mul` calls at `:342-349,359,367` reduce the secret product through
+`BN_nnmod` → `limbs::rem_fallible`, while the authority's `BN_mod` reaches
+`BN_div` → `bn_div_fixed_top`; this is the already-recorded T28 obligation, not a
+new discovery, but DSA is a live secret caller of it.
+
+*Confirm:* ctgrind on a DSA sign with `d`, `k` and `blind` tainted; contexts at
+`BN_mod_add_quick` and `rem_fallible`; then the masked add and a fixed-pattern
+reduction, re-measured.
+
+## 4. Checked and not a substitution
+
+* **`BN_mod_exp_mont_consttime`**: the crate dispatches a marked base/exponent/
+modulus to the fixed-pattern ladder and stores through `store_consttime`
+(`src/bn/arith.rs:1462-1501`); this is the RSA/DH path. Residual T8 length
+storage, not a fixed-top substitution.
+* **`BN_mod_exp_mont_word`**: both sides refuse a CONSTTIME operand and the
+crate's core is variable-time; no caller in `src/` passes a secret.
+* **HMAC / CMAC / KDF**: no BIGNUM fixed-top counterpart. The key schedule and
+CMAC paths in `src/mac/{hmac,cmac}.rs` and the KDF modules perform no `BN_*`
+operation on key material, so this finding does not apply.
+* **RSA non-CRT private operation**: `BN_mod_exp_mont` with `BN_FLG_CONSTTIME`
+(`src/rsa/ossl.rs:1106-1112`) takes the fixed ladder.
+* **RSA CRT recombination**: already repaired (§§10–15 of the RSA receipt).
+* **ECDSA/DSA fixed-width scalar import**: the ECDSA p256 typed path and DSA's
+`BN_consttime_swap` nonce selection were read and do not substitute a normalised
+operation.
+
+## 5. Limits
+
+This is a source read, not a measurement. It establishes that the substitution
+exists at the named sites and names the branch class; it does not establish
+exploitability, and ctgrind/dudect/branch-audit evidence is `NOT_RUN`. Any claim
+built on it needs a digest-bound candidate (§22) and the matching instrument at
+that digest. The ranking is reachability-by-reading, not a measured attack
+surface.
