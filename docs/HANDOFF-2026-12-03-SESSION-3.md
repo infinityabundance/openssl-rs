@@ -421,15 +421,49 @@ Still carried, not closed:
   courts, so `CI-PROMOTE` stays `OPEN`;
 - `main` is unchanged at `843c91c0`.
 
+## Session 5 delta — non-ladder EC, gate re-binding, residue ranking, scalar blinding (2026-12-04)
+
+Floor **2789 passed / 0 failed / 56 ignored**. Ledger **71 items
+(DONE 42 / OPEN 21 / CLOSED 1 / NOT_RUN 4 / BLOCKED 3)**. `staging` is at
+`d8e90df09`.
+
+- **`CT-EC-NONLADDER` DONE** (`12669e4cf`). The non-ladder survey found most
+  work public: `ladder_pre` takes G or the peer's public point, and wNAF is
+  driven by a public generator while secret scalars take the ladder. Two were
+  not: the P-384 Solinas debug-only overflow branch and assertion on a secret
+  limb are gone, and ECDH's shared x is exported at the modulus' public width.
+  k*G 15 contexts / 92,430 errors to 13 / 42; ECDH 46 / 92,992 to 14 / 43.
+  Named residuals: scalar setup `BN_num_bits(k)`, the `ladder_post`
+  canonicalising trim, the infinity checks, and custom-group wNAF.
+- **`CT-GATE-REBIND` DONE** (`0c4f98f20`). An inlined top frame can now be
+  re-recorded as exact text plus address plus caller chain, so the gate re-binds
+  after a source change; acceptance is not loosened and the moved-context
+  control still returns `UNCLASSIFIED`.
+- **`CT-RESIDUE-RANKING` DONE** (`5148d8001`). Every accepted class carries a
+  mechanism and an occurrence estimate. ML-KEM matrix expansion is rank 1 at
+  ~59 per scalar and is public; secret EC classes run 2^-9 to 2^-255. The
+  ranking is explicitly not a severity claim.
+- **`CT-EC-SCALAR-BLIND` DONE** (`d8e90df09`). Fixed-width formation and swap;
+  k*G 13 to 11, sign 31 to 29, ECDH 14 to 12. The input scalar's length read is
+  relocated into four new contexts and needs a public-width scalar type.
+
 ## Verbatim next brief
 
-> Resume from `docs/HANDOFF-2026-12-03-SESSION-3.md` and `docs/TODO-LEDGER.md`.
-> (1) Continue the EC typed workspace for the remaining non-ladder callers.
-> (2) Close `CT-ECDSA-PUBLISHED-S` by recording the authorised-boundary argument
+> Resume from `docs/HANDOFF-2026-12-03-SESSION-3.md` and `docs/TODO-LEDGER.md`
+> at `staging@d8e90df09` (floor 2789 passed / 0 failed / 56 ignored).
+> (1) Close `CT-EC-PUBLIC-WIDTH-SCALAR`: introduce a public-width scalar type
+> for the ladder input scalar, which removes the four relocated
+> `add_fixed_width` length reads; re-measure P-384/P-521 k*G, sign and ECDH
+> contexts and timing, and re-run PFP-11.
+> (2) Close `CT-EC-LADDER-POST-TRIM`: make the shared-x storage/export
+> fixed-width without the value-dependent `ladder_post` trim, or record the
+> authorised-boundary argument; re-measure ECDH with the scalar and shared x
+> tainted.
+> (3) Close `CT-ECDSA-PUBLISHED-S` by recording the authorised-boundary argument
 > for the published `s` length (or establishing value-identity with the
 > authority), re-running P-384/P-521 ctgrind, PFP-11 and timing if changed.
-> (3) Move the downstream L7 count toward 200 from a re-measured P1000 plane; do
-> not claim 200 before the measurement. (4) Put the two owner decisions to the
+> (4) Move the downstream L7 count toward 200 from a re-measured P1000 plane; do
+> not claim 200 before the measurement. (5) Put the two owner decisions to the
 > owner: whether to restore the external FRF venue or change the required-check
 > configuration, and how to dispose of the genuine `xilinx-bootgen`
 > `DROP_IN_FAIL` for the Phase-24 seal. Do not advance `main` and do not
