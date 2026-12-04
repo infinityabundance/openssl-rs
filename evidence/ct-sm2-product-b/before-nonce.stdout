@@ -1,0 +1,6 @@
+
+running 1 test
+test sm2::sign::tests::ctgrind_sm2_sign_taints_private_key_and_nonce ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2831 filtered out; finished in 3.44s
+
