@@ -699,3 +699,73 @@ The T6 modulus-content residue and the T8 normalised-length residual on public
 outputs are unchanged and remain OPEN.
 
 Files: `src/bn/bignum.rs`, `src/bn/mont.rs`, `src/rsa/ossl.rs`.
+
+## 15. CRT private-component admission moved to ingestion (2026-12-03)
+
+**Status: MEASURED at one candidate. `crt` 34→11, `crt_dec` 31→8; the six
+modulus-admission classes are gone from the measured private operation, carrier
+0, gate PASS. The item stays OPEN: `BN_sub` and `BN_bn2binpad` remain.**
+
+### 15.1 Check inventory and decision
+
+Checks reached from `rsa_ossl_private_encrypt`/`decrypt` (not from import):
+
+| # | check | decision | action |
+|---|---|---|---|
+| 1 | `smooth` arm: `bitlen(p)==bitlen(q)` (`rsa_ossl_mod_exp`) | admission (balanced primes) | derived once at ingestion into `MontCtx.geometry_bits`; the operation reads the stored public value (live bit lengths only if the key was re-set) |
+| 2 | `rsa_crt_recombine_smooth`: `pd.len()==pw`, `qd.len()==pw`, `iqmp` non-empty/`<=pw` | admission (CRT shape) | removed from the operation; `RSA_check_key` (`n=p*q`, primes) and the fixed-width helpers' geometry refusals establish it; `iqmp==0` now falls back like the authority |
+| 3 | `BN_MONT_CTX_set`/`mont_set`: `significant_len` + parity on `p`,`q` | admission (odd, public width) | `mont_set_admitted()` at import/prewarm; cache reused, no per-operation scan |
+| 4 | `bn_mod_exp_mont_consttime_stored`: `context_matches` width/content | consistency admission | skipped only for the key's own cache tagged by `dirty_cnt`; exported API unchanged |
+| 5 | `ladder_geometry`: `significant_len`/parity/one on the modulus | admission (odd, width) | admitted-width path skips it; generic API unchanged |
+| 6 | `n_bits<=0`, `pw==0`, `nn>prod_len` | per-operation public bounds | kept |
+| 7 | `BN_sub` (tail verify/fallback), `BN_bn2binpad` (export) | per-operation result paths | kept |
+
+`RSA_set0_key`/`RSA_set0_factors` now drop the ingestion caches at the mutation
+boundary (`rsa_clear_cached_mont`), so a re-set key never reuses a context
+prepared for its old value.
+
+### 15.2 ctgrind before/after (`courts/phase18/timing/ct_rsa.c`)
+
+| case | before | after | carrier |
+|---|---:|---:|---:|
+| `crt` | 34 | **11** | 0 |
+| `crt_exp` | 11 | **11** | 0 |
+| `crt_dec` | 31 | **8** | 0 |
+| `crt_primes` | 34 | **11** | 0 |
+| `crt_ctl` / `crt_dec_ctl` | 0 | 0 | 0 |
+
+Six removed classes at `crt` (23 contexts): `BN_MONT_CTX_set` 6,
+`bn_mod_exp_mont_consttime_stored` 6, `mod_exp_core_consttime_from_parts_prepared`
+4, `rsa_ossl_mod_exp` 3, `BN_to_montgomery` 2, `BN_from_montgomery` 2. Remaining:
+`BN_sub` 8 and `BN_bn2binpad` 3 in `crt` (`BN_bn2binpad` 0 in `crt_dec`, whose
+export already uses the fixed-width path). Output digest `e6333307e55a0325`
+unchanged for all four modes.
+
+### 15.3 Compatibility (valid, malformed, boundary keys)
+
+`raw-admission/crt_admission_diff.c` loads one DSO per process and edits a key
+through `RSA_set0_*` before any operation. Against the 3.6.4 authority:
+**valid, `p_even`, `iqmp_wide`, `n_plus2` identical; `iqmp_zero` now identical**
+(previously the candidate refused it). Three divergences are **unchanged and
+pre-existing** — `p_small`, `p_short`, `q_small` (unbalanced primes take the slow
+path; the candidate rejects, the authority falls back to `d`); they reproduce at
+`d848e173` and `75d1740c`, so this batch introduced none. `RSA_check_key` still
+rejects every malformed shape at the boundary with the existing `RSA_CHK` family.
+
+### 15.4 Identity and gate
+
+| item | value |
+|---|---|
+| source commit | `76f49e5c8` |
+| `src` tree fingerprint | `bc72475b…` (901 files) |
+| libcrypto `sha256` | `67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57` |
+| libssl `sha256` | `ba27da95ad80d0d2b9556644bbb94dcb978513d0583d2f9b9807ae2b97c7e3fd` |
+
+`forensics/tools/ct_release_gate.py`: **PASS, exit 0**, carrier 0 in every entry
+point, memory-borne canary FIRED (2 `key::decap` contexts). Local gate:
+`cargo fmt --all -- --check` clean; `cargo clippy --all-targets -- -D warnings`
+clean; `cargo test --lib -- --test-threads=4` **2753 passed / 0 failed / 56
+ignored** (floor 2752). Build `memory.peak` 5,851,033,600 B at an 8 GiB cap.
+
+Files: `src/bn/mont.rs`, `src/bn/arith.rs`, `src/rsa/ossl.rs`, `src/rsa/asn1.rs`,
+`src/rsa/object.rs`; raw evidence `forensics/ct-rsa-crt/raw-admission/`.

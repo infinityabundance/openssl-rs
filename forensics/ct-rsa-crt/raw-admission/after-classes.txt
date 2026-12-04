@@ -1,0 +1,13 @@
+--- crt
+      8 BN_sub
+      3 BN_bn2binpad
+--- crt_exp
+      8 BN_sub
+      3 BN_bn2binpad
+--- crt_dec
+      8 BN_sub
+--- crt_primes
+      8 BN_sub
+      3 BN_bn2binpad
+--- crt_ctl
+--- crt_dec_ctl
