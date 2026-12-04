@@ -1,0 +1,9 @@
+case	mode	errors	contexts	carrier_contexts	digest	valgrind_exit
+before_crt	crt	136	11	0	e6333307e55a0325	99
+before_crt_exp	crt_exp	136	11	0	e6333307e55a0325	99
+before_crt_dec	crt_dec	133	8	0	e6333307e55a0325	99
+after_crt	crt	4	4	0	e6333307e55a0325	99
+after_crt_exp	crt_exp	4	4	0	e6333307e55a0325	99
+after_crt_dec	crt_dec	1	1	0	e6333307e55a0325	99
+after_crt_ctl	crt_ctl	0	0	0	e6333307e55a0325	0
+after_crt_dec_ctl	crt_dec_ctl	0	0	0	e6333307e55a0325	0

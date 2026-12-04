@@ -621,13 +621,37 @@ pub(crate) fn mod_sub_fixed_top_into(
     if n == 0 || out.len() != n || ad.len() > n || bd.len() > n {
         return false;
     }
+    // Stage the minuend zero-extended at the fixed width, then reduce in place.
+    // The copy and fill lengths are public geometry; no limb value is read until
+    // the branch-free subtraction below.
+    out[..ad.len()].copy_from_slice(ad);
+    out[ad.len()..].fill(0);
+    mod_sub_fixed_top_in_place(out, bd, md)
+}
+
+/// `out = (out - bd) mod m` at the fixed width `m.len()`.
+///
+/// `out` initially holds the minuend zero-extended to that width; this is the
+/// form for a caller that already has the minuend in the destination storage, so
+/// it needs no second buffer and performs no copy. The contract, precondition and
+/// constant-time discipline are exactly [`mod_sub_fixed_top_into`]'s: `out` is
+/// `m.len()` limbs, `0 <= out < m`, `0 <= bd < 2^w < 2*m`, the borrow is a value,
+/// both conditional additions are masked, and every loop bound is the public
+/// width. No limb is trimmed, so the result keeps the fixed width.
+///
+/// Answers `false` only for a geometry violation — an empty modulus, a narrower
+/// output, or a subtrahend wider than the modulus.
+pub(crate) fn mod_sub_fixed_top_in_place(out: &mut [Limb], bd: &[Limb], md: &[Limb]) -> bool {
+    let n = md.len();
+    if n == 0 || out.len() != n || bd.len() > n {
+        return false;
+    }
     // `out = a - b` at the fixed width, with the final borrow left in `borrow`
     // (0 or 1) rather than in control position.
     let mut borrow = 0u64;
     for (i, slot) in out.iter_mut().enumerate() {
-        let ta = ad.get(i).copied().unwrap_or(0);
         let tb = bd.get(i).copied().unwrap_or(0);
-        let (d1, b1) = ta.overflowing_sub(tb);
+        let (d1, b1) = (*slot).overflowing_sub(tb);
         let (d2, b2) = d1.overflowing_sub(borrow);
         *slot = d2;
         borrow = u64::from(b1) | u64::from(b2);
@@ -1667,6 +1691,45 @@ mod tests {
             &[],
             &m2
         ));
+    }
+
+    /// The in-place form is the same fixed-width reduction as
+    /// [`mod_sub_fixed_top_into`], with the minuend already in the output. It is
+    /// the form the RSA tail uses to avoid a second buffer, so the two must agree
+    /// over the whole authority domain and refuse the same geometry.
+    #[test]
+    fn mod_sub_fixed_top_in_place_matches_the_copying_form() {
+        let m = 0x8000_0000_0000_0001u64;
+        for &a in &[0u64, 1, 5, m - 1] {
+            for &b in &[0u64, 1, 5, m - 1, m, m + 7, u64::MAX] {
+                let mut copied = [0u64; 1];
+                let mut in_place = [a];
+                assert!(mod_sub_fixed_top_into(&mut copied, &[a], &[b], &[m]));
+                assert!(mod_sub_fixed_top_in_place(&mut in_place, &[b], &[m]));
+                assert_eq!(in_place, copied, "a={a:#x} b={b:#x}");
+            }
+        }
+
+        // A shorter minuend is zero-extended, as the copying form does.
+        let m2 = [0x0000_0000_0000_0001u64, 0x8000_0000_0000_0000];
+        let mut copied = [0u64; 2];
+        let mut in_place = [5u64, 0];
+        assert!(mod_sub_fixed_top_into(
+            &mut copied,
+            &[5],
+            &[7, 0x8000_0000_0000_0000],
+            &m2
+        ));
+        assert!(mod_sub_fixed_top_in_place(
+            &mut in_place,
+            &[7, 0x8000_0000_0000_0000],
+            &m2
+        ));
+        assert_eq!(in_place, copied);
+
+        assert!(!mod_sub_fixed_top_in_place(&mut [0u64; 1], &[1], &m2));
+        assert!(!mod_sub_fixed_top_in_place(&mut [0u64; 2], &[1, 2, 3], &m2));
+        assert!(!mod_sub_fixed_top_in_place(&mut [0u64; 2], &[], &[]));
     }
 
     /// The fixed-width product is the same value as [`mul`] at the public

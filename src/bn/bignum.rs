@@ -568,6 +568,35 @@ pub(crate) fn zero_extend_storage<'a>(
     Some(FixedWidth { limbs, stored_len })
 }
 
+/// [`zero_extend_storage`] that leaves the magnitude at `width` limbs and hands
+/// back the writable extent.
+///
+/// The extension zero-initialises `[len, width)` (through the same
+/// `grow_cleansed`), so the whole `0..width` extent is initialised storage the
+/// caller may both read and overwrite. The length stays at the public `width`
+/// instead of being trimmed back, which is what a fixed-width in-place routine
+/// needs. The length/growth tests are on the stored length, which the RSA
+/// ctgrind harness keeps defined (only magnitude limbs are tainted), so this
+/// introduces no value-dependent branch.
+///
+/// It allocates only when the existing capacity is short. A magnitude produced by
+/// [`store_consttime`] at this width already grew to it, so its capacity covers
+/// the extension and the normal path allocates nothing. Returns `None` for a null
+/// destination or a magnitude already wider than `width`.
+pub(crate) fn zero_extend_storage_mut(
+    dst: Option<&mut BigNum>,
+    width: usize,
+) -> Option<&mut [Limb]> {
+    let dst = dst?;
+    if dst.d.len() > width {
+        return None;
+    }
+    if !limbs::grow_cleansed(&mut dst.d, width) {
+        return None;
+    }
+    Some(&mut dst.d[..])
+}
+
 /// [`parts_fallible`] without the operand copy: magnitude borrowed in place, plus
 /// the sign.
 ///
@@ -3329,6 +3358,37 @@ mod tests {
             vec![0x0123_4567_89ab_cdef],
             "the value and normalised length are unchanged"
         );
+    }
+
+    /// The mutable extension keeps the public width, initialises the admitted
+    /// limbs, and leaves the remainder writable for a fixed-width routine. The
+    /// value's low limbs are preserved; only the length and the zero fill change.
+    #[test]
+    fn zero_extend_storage_mut_exposes_the_whole_public_width() {
+        const WIDTH: usize = 4;
+        let mut dst = BigNum {
+            d: vec![0x0123_4567_89ab_cdef],
+            neg: 0,
+            flags: 0,
+        };
+        let buf = zero_extend_storage_mut(Some(&mut dst), WIDTH)
+            .unwrap_or_else(|| unreachable!("the extension cannot fail here"));
+        assert_eq!(buf.len(), WIDTH);
+        assert_eq!(buf[0], 0x0123_4567_89ab_cdef);
+        assert!(buf[1..].iter().all(|&limb| limb == 0));
+        for slot in buf.iter_mut() {
+            *slot = 7;
+        }
+        assert_eq!(dst.d.len(), WIDTH);
+        assert!(dst.d.iter().all(|&limb| limb == 7));
+
+        let mut wider = BigNum {
+            d: vec![1, 2, 3, 4, 5],
+            neg: 0,
+            flags: 0,
+        };
+        assert!(zero_extend_storage_mut(Some(&mut wider), WIDTH).is_none());
+        assert!(zero_extend_storage_mut(None, WIDTH).is_none());
     }
 
     /// The copy masks by the stored length, so residue beyond the normalised

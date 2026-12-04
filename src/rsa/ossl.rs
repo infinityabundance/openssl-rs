@@ -118,7 +118,8 @@ use std::time::{Duration, Instant};
 
 use crate::bn::arith::{BN_add, BN_cmp, BN_div, BN_mod_inverse, BN_mul, BN_sub, BN_ucmp};
 use crate::bn::bignum::{
-    as_mut, as_ref, magnitude, store_consttime_fixed, to_bytes_fixed, FixedWidth,
+    as_mut, as_ref, magnitude, store_consttime_fixed, to_bytes_fixed, zero_extend_storage_mut,
+    FixedWidth,
 };
 use crate::bn::bignum::{
     bn_num_bits_consttime, BN_bin2bn, BN_bn2binpad, BN_free, BN_is_negative, BN_is_odd, BN_is_zero,
@@ -3293,7 +3294,8 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                     // SAFETY: `rsa` is live and its `meth` is the live table the object carries;
                     // `vrfy`, `r0` are live `BN_CTX` temporaries, `e` and `n` are live, and
                     // `_method_mod_n` is null or live and validated inside.
-                    let vrfy_ok = if is_mont_bn_mod_exp((*rsa).meth) {
+                    let builtin_mod_exp = is_mont_bn_mod_exp((*rsa).meth);
+                    let vrfy_ok = if builtin_mod_exp {
                         bn_mod_exp_mont_public_exponent(
                             vrfy,
                             r0,
@@ -3318,56 +3320,89 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                      * *always* be less than 'n' so we don't check for absolute equality, just
                      * congruency.
                      */
-                    if BN_sub(vrfy, vrfy, i) == 0 {
-                        break 'tail false;
-                    }
-                    if BN_is_zero(vrfy) != 0 {
+                    let congruent = 'congruence: {
+                        // The builtin public-exponent entry stores through
+                        // `store_consttime`, which grew the magnitude to the modulus'
+                        // limb count; the storage therefore covers that public width
+                        // and the zero-extension below allocates nothing. With an odd
+                        // modulus whose top bit is set and an input no wider than it,
+                        // the authority's fixed-top modular subtraction decides
+                        // congruency without any value-dependent length scan.
+                        if builtin_mod_exp {
+                            // SAFETY: `rsa` and `i` are live per this function's contract.
+                            let n_mag = magnitude(as_ref((*rsa).n));
+                            let nn = n_mag.len();
+                            // SAFETY: as above.
+                            let i_mag = magnitude(as_ref(i));
+                            // Public geometry only; a state outside it keeps the
+                            // authority's own representation-independent path.
+                            if nn != 0 && i_mag.len() <= nn && n_mag[nn - 1] & (1u64 << 63) != 0 {
+                                // SAFETY: `vrfy` is a live `BN_CTX` temporary.
+                                if let Some(buf) = zero_extend_storage_mut(as_mut(vrfy), nn) {
+                                    if !crate::bn::limbs::mod_sub_fixed_top_in_place(
+                                        buf, i_mag, n_mag,
+                                    ) {
+                                        break 'tail false;
+                                    }
+                                    // Branchless zero accumulation; the single
+                                    // congruent/not-congruent decision is the
+                                    // operation's accept/fallback choice.
+                                    let any = buf.iter().fold(0u64, |acc, &limb| acc | limb);
+                                    break 'congruence any == 0;
+                                }
+                            }
+                        }
+                        if BN_sub(vrfy, vrfy, i) == 0 {
+                            break 'tail false;
+                        }
+                        if BN_is_zero(vrfy) != 0 {
+                            break 'congruence true;
+                        }
+                        if BN_div(ptr::null_mut(), vrfy, vrfy, (*rsa).n, ctx) == 0 {
+                            break 'tail false;
+                        }
+                        if BN_is_negative(vrfy) != 0 && BN_add(vrfy, vrfy, (*rsa).n) == 0 {
+                            break 'tail false;
+                        }
+                        break 'congruence BN_is_zero(vrfy) != 0;
+                    };
+                    if congruent {
                         /* not actually error */
                         ret = 1;
                         break 'tail true;
                     }
-                    if BN_div(ptr::null_mut(), vrfy, vrfy, (*rsa).n, ctx) == 0 {
+                    /*
+                     * 'I' and 'vrfy' aren't congruent mod n. Don't leak miscalculated CRT
+                     * output, just do a raw (slower) mod_exp and return that instead.
+                     */
+                    // Test-only observation point for the T11 regression case: the fallback
+                    // below is the path T6 found being taken on *every* private operation.
+                    // It is compiled out of every non-test build, has no effect on the
+                    // computation, and the test reads it with a single-threaded `Relaxed`
+                    // load/store, so it cannot change exported behaviour.
+                    #[cfg(test)]
+                    TAIL_FALLBACK_COUNT.fetch_add(1, Ordering::Relaxed);
+                    // SAFETY: `BN_new` takes no pointers.
+                    let d = BN_new();
+                    if d.is_null() {
                         break 'tail false;
                     }
-                    if BN_is_negative(vrfy) != 0 && BN_add(vrfy, vrfy, (*rsa).n) == 0 {
-                        break 'tail false;
-                    }
-                    if BN_is_zero(vrfy) == 0 {
-                        /*
-                         * 'I' and 'vrfy' aren't congruent mod n. Don't leak miscalculated CRT
-                         * output, just do a raw (slower) mod_exp and return that instead.
-                         */
-                        // Test-only observation point for the T11 regression case: the fallback
-                        // below is the path T6 found being taken on *every* private operation.
-                        // It is compiled out of every non-test build, has no effect on the
-                        // computation, and the test reads it with a single-threaded `Relaxed`
-                        // load/store, so it cannot change exported behaviour.
-                        #[cfg(test)]
-                        TAIL_FALLBACK_COUNT.fetch_add(1, Ordering::Relaxed);
-                        // SAFETY: `BN_new` takes no pointers.
-                        let d = BN_new();
-                        if d.is_null() {
-                            break 'tail false;
-                        }
-                        // SAFETY: `d` is live and `rsa->d` is live; the handle borrows the key's
-                        // exponent.
-                        BN_with_flags(d, (*rsa).d, BN_FLG_CONSTTIME);
+                    // SAFETY: `d` is live and `rsa->d` is live; the handle borrows the key's
+                    // exponent.
+                    BN_with_flags(d, (*rsa).d, BN_FLG_CONSTTIME);
 
-                        let stepped = match (*(*rsa).meth).bn_mod_exp {
-                            Some(bnexp) => {
-                                bnexp(r0, i, d, (*rsa).n, ctx, (*rsa)._method_mod_n) != 0
-                            }
-                            None => false,
-                        };
-                        if !stepped {
-                            // SAFETY: `d` is this call's own handle.
-                            BN_free(d);
-                            break 'tail false;
-                        }
-                        /* We MUST free d before any further use of rsa->d */
+                    let stepped = match (*(*rsa).meth).bn_mod_exp {
+                        Some(bnexp) => bnexp(r0, i, d, (*rsa).n, ctx, (*rsa)._method_mod_n) != 0,
+                        None => false,
+                    };
+                    if !stepped {
                         // SAFETY: `d` is this call's own handle.
                         BN_free(d);
+                        break 'tail false;
                     }
+                    /* We MUST free d before any further use of rsa->d */
+                    // SAFETY: `d` is this call's own handle.
+                    BN_free(d);
                 }
                 true
             };

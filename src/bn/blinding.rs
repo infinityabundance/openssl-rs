@@ -1110,6 +1110,7 @@ unsafe fn create_param_impl(
                         mctx_eff,
                         LadderWidth::PublicExponent,
                         None,
+                        false,
                     )
                 } else {
                     // SAFETY: the pointer was installed by the caller, whose

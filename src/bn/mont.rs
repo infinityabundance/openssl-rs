@@ -1205,7 +1205,7 @@ pub unsafe extern "C" fn BN_mod_exp_mont(
     in_mont: *mut MontCtx,
 ) -> c_int {
     // SAFETY: the caller's contract, forwarded unchanged.
-    unsafe { bn_mod_exp_mont_impl(r, a, p, m, in_mont, LadderWidth::Modulus, None) }
+    unsafe { bn_mod_exp_mont_impl(r, a, p, m, in_mont, LadderWidth::Modulus, None, false) }
 }
 
 /// `BN_mod_exp_mont` for the RSA CRT tail verification: a **public** exponent
@@ -1265,7 +1265,18 @@ pub(crate) unsafe fn bn_mod_exp_mont_public_exponent(
     // SAFETY: the caller's contract, forwarded unchanged. The view carries the
     // storage-initialisation guarantee into the body, which copies it before any
     // store to `r` (so `r` may still alias `a`).
-    unsafe { bn_mod_exp_mont_impl(r, a, p, m, in_mont, LadderWidth::PublicExponent, Some(view)) }
+    unsafe {
+        bn_mod_exp_mont_impl(
+            r,
+            a,
+            p,
+            m,
+            in_mont,
+            LadderWidth::PublicExponent,
+            Some(view),
+            true,
+        )
+    }
 }
 
 /// `BN_mod_exp_mont` with the constant-time ladder bounded by a **public policy
@@ -1315,6 +1326,7 @@ pub(crate) unsafe fn bn_mod_exp_mont_policy(
                 stored_exponent_limbs,
             },
             None,
+            false,
         )
     }
 }
@@ -1384,11 +1396,18 @@ pub(crate) enum LadderWidth {
 /// the base's spare storage or its (possibly secret-derived) length. Every other
 /// caller passes `None` and the operand through unchanged.
 ///
+/// `fixed_top` stores the result through [`store_consttime_fixed`] at the
+/// modulus' public limb count. Only [`bn_mod_exp_mont_public_exponent`] asks for
+/// it: its caller re-reads the result at that width for the CRT tail congruency,
+/// where a trimmed length would itself be a tainted control value. Every other
+/// caller keeps the normalised [`store_consttime`] representation.
+///
 /// # Safety
 ///
 /// As [`BN_mod_exp_mont`]: `r` is null or a live `BIGNUM`; `a`, `p` and `m` are each
 /// null or live; `r` may alias any of them; `in_mont` is null or a live
 /// `BN_MONT_CTX`.
+#[allow(clippy::too_many_arguments)]
 pub(crate) unsafe fn bn_mod_exp_mont_impl(
     r: *mut BigNum,
     a: *const BigNum,
@@ -1397,6 +1416,7 @@ pub(crate) unsafe fn bn_mod_exp_mont_impl(
     in_mont: *mut MontCtx,
     width: LadderWidth,
     staged_base: Option<FixedWidth<'_>>,
+    fixed_top: bool,
 ) -> c_int {
     guard_ffi(0, || {
         // SAFETY: `a` is null-or-live per this function's `# Safety` section.
@@ -1521,8 +1541,13 @@ pub(crate) unsafe fn bn_mod_exp_mont_impl(
                 // SAFETY: `r` is null-or-live per this function's `# Safety` section.
                 let dst = unsafe { as_mut(r) };
                 // The consttime path may carry a secret-derived result, so it is
-                // stored without a value-dependent trim branch.
-                c_int::from(if consttime {
+                // stored without a value-dependent trim branch. `fixed_top` keeps
+                // the result at the modulus` public limb count (the RSA CRT tail
+                // reads it again at that width, and a trimmed length would be a
+                // tainted control value there).
+                c_int::from(if fixed_top {
+                    store_consttime_fixed(dst, v, false, md.len())
+                } else if consttime {
                     store_consttime(dst, v, false, md.len())
                 } else {
                     store(dst, v, false)
@@ -2734,6 +2759,7 @@ mod tests {
                                     mont,
                                     LadderWidth::PublicExponent,
                                     None,
+                                    false,
                                 ),
                                 1,
                                 "public-exponent ladder m={m_limbs:?} e_width={e_width}"
@@ -3005,7 +3031,7 @@ mod tests {
                 ladder_probe::reset();
                 let r = BN_new();
                 assert_eq!(
-                    bn_mod_exp_mont_impl(r, a, e, m, core::ptr::null_mut(), width, None),
+                    bn_mod_exp_mont_impl(r, a, e, m, core::ptr::null_mut(), width, None, false),
                     1
                 );
                 BN_free(r);

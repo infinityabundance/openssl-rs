@@ -769,3 +769,41 @@ ignored** (floor 2752). Build `memory.peak` 5,851,033,600 B at an 8 GiB cap.
 
 Files: `src/bn/mont.rs`, `src/bn/arith.rs`, `src/rsa/ossl.rs`, `src/rsa/asn1.rs`,
 `src/rsa/object.rs`; raw evidence `forensics/ct-rsa-crt/raw-admission/`.
+
+### 15.5 Tail congruency at a fixed width (2026-12-03)
+
+**Status: MEASURED at one candidate. The last `BN_sub` is gone from the measured
+private operation. `crt` 11→4 (3 `BN_bn2binpad` public-signature export + 1
+decision), `crt_exp` 11→4, `crt_dec` 8→1; carrier 0, gate PASS. The item stays
+OPEN only for the single congruency decision and the public output conversion.**
+
+The eight `BN_sub` contexts were all `BN_sub(vrfy, vrfy, i)` in
+`rsa_ossl_mod_exp` (`rsa_ossl_private_encrypt ← run_crt`): three
+significant-length scans of `vrfy` (`0x5098E7/8E9/8EE` in the `67371d71` DSO),
+one trimmed-length compare (`0x509913`), four magnitude-compare contexts
+(`0x509924/92A/92E/932`); no `normalise` (the operands are equal, so `BN_sub`
+stores an empty defined magnitude and `sub_fallible` is not reached).
+
+Replacement: `bn_mod_exp_mont_public_exponent` stores `vrfy` at the modulus'
+public limb count (`fixed_top`); `zero_extend_storage_mut` exposes that storage
+(no allocation); `mod_sub_fixed_top_in_place` (the in-place core of the audited
+`mod_sub_fixed_top_into`) computes `(vrfy - i) mod n` branch-free, and a
+branchless OR fold is zeroed. A public top-bit/width guard retains the
+`BN_sub` path for a representation outside the geometry (custom method table,
+unusual modulus).
+
+The single after-context is `rsa_ossl_mod_exp`'s `test; jne` after the fold:
+the congruent/fallback decision, one bit, always congruent in a correct
+operation. It is not a residue trim and is not claimed clean. `BN_bn2binpad` 3
+in `crt` is the public-signature output boundary (`rsa_ossl_private_encrypt`),
+retained; `crt_dec` is 0.
+
+`crt_admission_diff.c`: identical to the authority except the three unchanged
+pre-existing divergences (`p_small`, `p_short`, `q_small`). Digest
+`e6333307e55a0325`. Local gate: fmt/clippy clean, `cargo test --lib --
+--test-threads=4` **2755 passed / 0 failed / 56 ignored**.
+
+Identity: source `1d162c791`, libcrypto `a64e009e…`, before `67371d71…`.
+Files: `src/bn/mont.rs`, `src/bn/limbs.rs`, `src/bn/bignum.rs`, `src/bn/blinding.rs`,
+`src/rsa/ossl.rs`, `src/rsa/sp800.rs`; raw evidence
+`forensics/ct-rsa-crt/raw-tailsub/` (`RESULT.md`, `IDENTITY.txt`).
