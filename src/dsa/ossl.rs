@@ -51,6 +51,15 @@
 //! `err_sites::DSA_OSS_195` is the authority's only **dynamic-reason** site in this stratum —
 //! which is why the transcription routes it through `raise_site_dynamic`.
 //!
+//! ## The modular add is a constant pattern
+//!
+//! The blinded sum uses `bn::arith::mod_add_reduced_ct`, the crate's transcription of the
+//! authority's masked fixed-top add, rather than the generic `BN_mod_add_quick`, whose
+//! `limbs::cmp` branches on the (secret-derived) sum. The three `BN_mod_mul` reductions keep
+//! `BN_nnmod` -> `limbs::rem_fallible`: no constant-pattern *field* reduction exists in this
+//! crate (only the bit-at-a-time `div_rem_ct_fallible`, measured at a 2.7x signing cost and
+//! deliberately not wired into `BN_nnmod`), so that T28-class residual is recorded, not closed.
+//!
 //! ## The blinding, and why its observables are properties rather than values
 //!
 //! The second half of the signature is computed as `s = blind⁻¹ · k⁻¹ · (blind·m + blind·r·x) mod
@@ -65,7 +74,7 @@ use core::ffi::{c_char, c_int, c_uchar, c_uint, c_ulong, c_void};
 use core::ptr;
 use core::sync::atomic::{AtomicPtr, Ordering};
 
-use crate::bn::arith::{BN_add, BN_div, BN_mod_add_quick, BN_mod_inverse, BN_mod_mul, BN_sub};
+use crate::bn::arith::{mod_add_reduced_ct, BN_add, BN_div, BN_mod_inverse, BN_mod_mul, BN_sub};
 use crate::bn::bignum::{
     bn_get_top, bn_wexpand, ossl_bn_is_word_fixed_top, BN_bin2bn, BN_clear_free, BN_consttime_swap,
     BN_free, BN_is_bit_set, BN_is_negative, BN_is_zero, BN_new, BN_num_bits, BN_set_flags,
@@ -350,8 +359,18 @@ pub(crate) unsafe fn ossl_dsa_do_sign_int(
                 break 'redo;
             }
 
-            /* s : = (blind * priv_key * r) + (blind * m) mod q */
-            if BN_mod_add_quick((*ret).s, tmp, blindm, (*dsa).params.q) == 0 {
+            /*
+             * s : = (blind * priv_key * r) + (blind * m) mod q
+             *
+             * The authority's `BN_mod_add_quick` is `bn_mod_add_fixed_top`: a masked
+             * conditional subtraction over `q`'s public width. The crate's generic quick add
+             * compares the magnitudes with `limbs::cmp` and branches — on `tmp`, which is a
+             * function of the private key — and then conditionally subtracts. Both addends
+             * are reduced residues in `[0, q)` (they are `BN_mod_mul` outputs), which is the
+             * arithmetic precondition of the constant-pattern helper. `r` does not alias
+             * either addend, so the in-place-capable contract is satisfied trivially.
+             */
+            if !mod_add_reduced_ct((*ret).s, tmp, blindm, (*dsa).params.q) {
                 break 'redo;
             }
 
@@ -1168,6 +1187,189 @@ mod tests {
             BN_free(a2);
             BN_free(a1);
             BN_free(m);
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // `CT-DSA-MODADD` ctgrind harness
+    // ---------------------------------------------------------------------
+
+    /// `VALGRIND_MAKE_MEM_UNDEFINED` as the amd64 client request.
+    #[cfg(target_arch = "x86_64")]
+    unsafe fn valgrind_make_mem_undefined(addr: *mut u8, len: usize) {
+        let args: [usize; 6] = [0x4D43_0001, addr as usize, len, 0, 0, 0];
+        let _result: usize;
+        // SAFETY: the documented client-request pattern; `args` outlives the asm.
+        unsafe {
+            core::arch::asm!(
+                "rol rdi, 3",
+                "rol rdi, 13",
+                "rol rdi, 61",
+                "rol rdi, 51",
+                "xchg rbx, rbx",
+                in("rax") args.as_ptr(),
+                inout("rdx") 0usize => _result,
+                out("rdi") _,
+                options(nostack),
+            );
+        }
+    }
+
+    /// `VALGRIND_MAKE_MEM_DEFINED` as the amd64 client request.
+    #[cfg(target_arch = "x86_64")]
+    unsafe fn valgrind_make_mem_defined(addr: *mut u8, len: usize) {
+        let args: [usize; 6] = [0x4D43_0002, addr as usize, len, 0, 0, 0];
+        let _result: usize;
+        // SAFETY: as `valgrind_make_mem_undefined`.
+        unsafe {
+            core::arch::asm!(
+                "rol rdi, 3",
+                "rol rdi, 13",
+                "rol rdi, 61",
+                "rol rdi, 51",
+                "xchg rbx, rbx",
+                in("rax") args.as_ptr(),
+                inout("rdx") 0usize => _result,
+                out("rdi") _,
+                options(nostack),
+            );
+        }
+    }
+
+    /// Marks a live `BIGNUM`'s magnitude secret.
+    ///
+    /// # Safety
+    ///
+    /// `b` is a live, non-NULL `BIGNUM`.
+    #[cfg(target_arch = "x86_64")]
+    unsafe fn taint_magnitude(b: *const BigNum) {
+        // SAFETY: `b` is live per the contract.
+        unsafe {
+            let d = &(*b).d;
+            valgrind_make_mem_undefined(d.as_ptr() as *mut u8, d.len() * 8);
+        }
+    }
+
+    /// Declassifies a produced signature component (its `BigNum` header, hence its
+    /// `Vec` length word, and its limb storage) before the published value is read.
+    ///
+    /// # Safety
+    ///
+    /// `b` is a live, non-NULL `BIGNUM` this case owns.
+    #[cfg(target_arch = "x86_64")]
+    unsafe fn declassify(b: *const BigNum) {
+        // SAFETY: `b` is live per the contract; the header is defined before the
+        // `Vec` pointer/length it holds is read.
+        unsafe {
+            valgrind_make_mem_defined(b as *mut u8, core::mem::size_of::<BigNum>());
+            let d = &(*b).d;
+            valgrind_make_mem_defined(d.as_ptr() as *mut u8, d.len() * 8);
+        }
+    }
+
+    /// ctgrind case for `CT-DSA-MODADD`: DSA signing with the private key, the
+    /// derived nonce and the blinding factor marked undefined.
+    ///
+    /// The key is the fixed 1024/160 group of `courts/phase17/fixtures/dsa-key.pem`,
+    /// rebuilt from its hex parameters so no PEM/EVP machinery is on the path. `x`
+    /// is tainted directly. The nonce `k` is derived from `x` through
+    /// `ossl_bn_gen_dsa_nonce_fixed_top`, and the blinding factor is drawn from the
+    /// test-only deterministic source armed to mark its output undefined — so both
+    /// `k` and `blind` are secret, and every one of their products is too. The
+    /// published `r`/`s` are declassified before verify and the assertions, so the
+    /// harness does not itself branch on the taint.
+    ///
+    /// Gate: `valgrind --tool=memcheck --error-exitcode=99 <test-bin> --exact
+    /// dsa::ossl::tests::ctgrind_dsa_sign_taints_key_nonce_and_blind --nocapture`.
+    /// `CTGRIND_CONTROL=1` adds a deliberate branch on a marked key limb.
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn ctgrind_dsa_sign_taints_key_nonce_and_blind() {
+        use crate::bn::bignum::BN_hex2bn;
+        use crate::dsa::object::{DSA_set0_key, DSA_set0_pqg};
+        use crate::dsa::sign::{DSA_SIG_free, DSA_SIG_get0, DSA_do_sign};
+        use crate::dsa::vrf::DSA_do_verify;
+        use crate::rand::rand_lib::deterministic_test_source;
+
+        // `courts/phase17/fixtures/dsa-key.pem` (1024-bit p, 160-bit q).
+        const P: &core::ffi::CStr = c"fed9f0e3065a87eb5d8f22dda84343b6b511f03039652b103a794654abb99a9fe4e83f44b2ad3695da689a26ef6204932d1fc347a1bf25c89b5f13efcd7bf9174d4964ef4733ef71cb4312ecc233b45ccab0ddfc1084ff3748b4a6c5721aa86f903b915725732a1f6de561c0ec0b97c00f470a7b2af82a8783406d58bd98fcdb";
+        const Q: &core::ffi::CStr = c"faa892ea39244bc4701fdbd3a1afa82e75ea10e36e095c4fc9df5279";
+        const G: &core::ffi::CStr = c"b0fb0d1679b56cbcf62709ae4c6891e57acdf1e8ef56f4b3e26da747bc40b8db3efda4a67b200b6fa98c41a0719be52bc2867c44ee72dffc669a87f790146afc4438153bd753991ace262135e899b73a0fd3f4ad3a31199e7f80b842205562d29eef74150883e2d6c8c74b601f37ba2c5aa08a2f4c0b80abee300796dbbda858";
+        const X: &core::ffi::CStr = c"74dc933accd915e4446fdc8cbfe569f984f9dd7976030e1e4c06a8a9";
+        const Y: &core::ffi::CStr = c"0a7ec3f036cc0f20bcd26a68aa2b0bc8c357b48ddf3227a387c97c4f2c3ed07c8a6533d377da1cbd79917c48ba1f85e97a6154d74e7d7db5495cf13e776858ec3bbe41dd75af8e07c253a1627b7532c503edde681d5d404d8775b3e36bb313255d761965c8da4b2250ef2c878d265ca997288c50a32cb45f60aebac16a2b40ed";
+
+        // SAFETY: every object below is this case's own, null-checked, and the key
+        // parameters are the fixture's.
+        unsafe {
+            let dsa = DSA_new();
+            assert!(!dsa.is_null());
+            let mut p: *mut BigNum = ptr::null_mut();
+            let mut q: *mut BigNum = ptr::null_mut();
+            let mut g: *mut BigNum = ptr::null_mut();
+            let mut x: *mut BigNum = ptr::null_mut();
+            let mut y: *mut BigNum = ptr::null_mut();
+            assert!(BN_hex2bn(ptr::addr_of_mut!(p), P.as_ptr()) != 0);
+            assert!(BN_hex2bn(ptr::addr_of_mut!(q), Q.as_ptr()) != 0);
+            assert!(BN_hex2bn(ptr::addr_of_mut!(g), G.as_ptr()) != 0);
+            assert!(BN_hex2bn(ptr::addr_of_mut!(x), X.as_ptr()) != 0);
+            assert!(BN_hex2bn(ptr::addr_of_mut!(y), Y.as_ptr()) != 0);
+            assert_eq!(DSA_set0_pqg(dsa, p, q, g), 1);
+            assert_eq!(DSA_set0_key(dsa, y, x), 1);
+
+            taint_magnitude((*dsa).priv_key);
+            if std::env::var_os("CTGRIND_CONTROL").is_some() {
+                // Negative control: a real conditional jump on an undefined limb.
+                #[inline(never)]
+                fn control_odd(v: u64) -> u64 {
+                    core::hint::black_box(v.wrapping_add(1))
+                }
+                #[inline(never)]
+                fn control_even(v: u64) -> u64 {
+                    core::hint::black_box(v.wrapping_sub(1))
+                }
+                let mut acc = 0u64;
+                for &limb in &(*(*dsa).priv_key).d {
+                    acc = if core::hint::black_box(limb & 1) == 1 {
+                        control_odd(acc)
+                    } else {
+                        control_even(acc)
+                    };
+                }
+                core::hint::black_box(acc);
+            }
+
+            let dgst: [u8; 20] = [
+                0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0xfe, 0xdc, 0xba, 0x98, 0x76, 0x54,
+                0x32, 0x10, 0x0f, 0x1e, 0x2d, 0x3c,
+            ];
+            // The nonce derivation and the blinding factor are the two internal
+            // random draws; arming the tainted stream makes both undefined.
+            let sig = {
+                let _source = deterministic_test_source::arm_tainted(0x5a5a_1f1f_c3c3_0909);
+                DSA_do_sign(dgst.as_ptr(), dgst.len() as c_int, dsa)
+            };
+            assert!(!sig.is_null(), "the tainted sign must succeed");
+
+            let mut r: *const BigNum = ptr::null();
+            let mut s: *const BigNum = ptr::null();
+            DSA_SIG_get0(sig, ptr::addr_of_mut!(r), ptr::addr_of_mut!(s));
+            assert!(!r.is_null() && !s.is_null());
+            assert!(
+                !core::ptr::eq(r, (*dsa).priv_key) && !core::ptr::eq(s, (*dsa).priv_key),
+                "the published components must not alias the private key"
+            );
+            declassify(r);
+            declassify(s);
+            assert_eq!(BN_is_zero(r), 0);
+            assert_eq!(BN_is_zero(s), 0);
+            assert_eq!(
+                DSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, sig, dsa),
+                1,
+                "the declassified signature verifies against its key"
+            );
+
+            DSA_SIG_free(sig);
+            DSA_free(dsa);
         }
     }
 }
