@@ -260,32 +260,69 @@ Step 3 is what makes the gate behavioural rather than a claim about a file: the
 committed numbers are not trusted, they are reproduced. If a court passes on a
 developer's machine and fails in CI, CI is right and the commit is not.
 
-### The constant-time artefact release gate is not wired into CI
+### `ct-release-gate` — heavy, `release/**` and manual only, **not required**
 
 `forensics/tools/ct_release_gate.py` (documented in
-`docs/RELEASE_GATES.md` §8a) is a **release step, not a CI job**. It takes an
-already-built `libcrypto.so.3`/`libssl.so.3` pair and their SHA-256 digests,
-reuses the existing ctgrind drivers over BN exponentiation, the five RSA CRT
-taint modes (including `crt_dec`), ML-KEM decapsulation at **512/768/1024** and
-ECDSA signing, and requires the memory-borne canary to fire. The matrix is
-mandatory: a missing entry is `RG_CT_MATRIX_INCOMPLETE`. Every non-carrier
-context must be classified as authorised-boundary, inherent fault decision or
+`docs/RELEASE_GATES.md` §8a) takes an already-built
+`libcrypto.so.3`/`libssl.so.3` pair and their SHA-256 digests, reuses the
+existing ctgrind drivers over BN exponentiation, the five RSA CRT taint modes
+(including `crt_dec`), ML-KEM decapsulation at **512/768/1024** and ECDSA
+signing, and requires the memory-borne canary to fire. The matrix is mandatory:
+a missing entry is `RG_CT_MATRIX_INCOMPLETE`. Every non-carrier context must be
+classified as authorised-boundary, inherent fault decision or
 known-and-attributed residue; anything else exits **3** (`UNCLASSIFIED`), so a
 new secret-bearing context cannot pass silently. Exit 1 is a carrier,
 recombination (`BN_sub`/`BN_mul`) or control failure; exit 2 is a refusal
 (missing/mismatched digest, wrong venue, or an already-retained identity). The
-gate retains every per-entry log, the summary and `IDENTITY.txt` under
-`forensics/ct-release-gate/runs/<identity>/` and refuses to overwrite that
-identity.
+gate retains every per-entry log, the summary and `IDENTITY.txt` under its
+retain root and refuses to overwrite an identity.
 
 It cannot run cheaply in the existing `courts` step. That job uses the minimal
 `openssl-rs-court:1` image, which has no `valgrind`; it builds the authority,
 not a distribution pair; and the gate needs a canary DSO as an explicit input.
-Wiring it would mean a separate job with the `openssl-rs-court-tools:1` image,
-a distribution build, and the valgrind runs. That is a heavy job with its own
-justification, so `.github/workflows/ci.yml` is deliberately unchanged; the
-gate is invoked by hand in the release sequence in the tools court, and its
-table, JSON report and logs are retained with the release record.
+It is therefore wired as a **separate workflow**, `.github/workflows/ct-gate.yml`,
+not as a job in `ci.yml`. It triggers on pushes to `release/**` and on
+`workflow_dispatch` only, and it is explicitly **not a required check**: branch
+protection must not list it, and the required jobs in `ci.yml` are unchanged.
+
+What the workflow does:
+
+1. derives a court memory cap from the runner's live `MemAvailable` and starts
+the `openssl-rs-court-tools:1` container with it (§6.1/§24.4);
+2. acquires and builds the pinned production authority, because the gate
+compiles its drivers against the authority's public headers;
+3. runs `forensics/tools/build_phase2.sh`, which builds the distribution pair
+and the install tree from the checkout. That canonical build also re-runs the
+Phase-2 ABI courts, so a failure there fails this step;
+4. builds the memory-borne canary with
+`forensics/mlkem-ct/build_canary.sh ci memory` from a scratch `git archive
+HEAD`;
+5. runs `forensics/tools/ci_ct_release_gate.sh`, which checks every
+prerequisite **by path**, computes both DSO digests and the canary digest, and
+invokes the gate with its mandatory matrix, controls and canary. Exit 0/1/2/3
+are reported with their documented meanings; a missing prerequisite is exit 76
+(`NOT_RUN`), a canary build failure exit 77 — neither is a skip;
+6. uploads the whole retained run directory and `report.json` as an artifact,
+whether the gate passed or failed.
+
+**What it does not cover.** It does **not** record witnesses. `WITNESSES` in
+`ct_release_gate.py` is bound to the exact DSO and canary digests, so a
+candidate the gate has never measured exits **3** (`UNCLASSIFIED`) and the job
+fails closed with that diagnosis. The retained run is then the input to
+`forensics/tools/ct_witness_record.py`, which remains a deliberate,
+reviewed step; a gate that wrote its own acceptance table would certify
+nothing. The workflow is also not a parity, memory-safety or
+cryptographic-assurance result: it is one Linux x86-64 runner, one release build
+profile, and only the listed entry points, and a green run is not a proof of
+constant time (`AGENTS.md` §5, §8, §11). It does not gate publishing. If the
+authority, pair or canary build fails, the gate does not run and the job fails
+at that step with the missing prerequisite named, never silently skipped.
+
+The workflow is wired but has **not yet executed on a runner**. Until it does,
+its status is `NOT_RUN`: its YAML syntax and path references were checked
+locally, and nothing else about it is evidence. The dominant execution risk is
+the timing-tools image build; if that does not fit a hosted runner, the job
+fails in that step and needs the qualified venue, not a cheaper approximation.
 
 ## What this gate does not prove
 

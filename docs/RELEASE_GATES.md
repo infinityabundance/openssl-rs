@@ -646,12 +646,17 @@ The gate refuses to write a second record for the same identity
 
 ### CI
 
-The gate is **not** wired into `.github/workflows/ci.yml`. It needs the tools
-image (valgrind is absent from the minimal court image), an already-linked
-distribution pair, and a canary DSO; the existing court job has neither the
-tools image nor a built candidate DSO. That is a separate heavy job, not a
-cheap step in the existing court job, so CI is deliberately unchanged. See
-`docs/CI.md`.
+The gate is wired as a **separate** workflow, `.github/workflows/ct-gate.yml`,
+scoped to pushes to `release/**` and to `workflow_dispatch`. It is **not** part
+of `.github/workflows/ci.yml` and is **not** a required check. It needs the
+tools image (valgrind is absent from the minimal court image), a built
+production authority (for the public headers the drivers compile against), an
+already-linked distribution pair, and a canary DSO; that is a heavy job, and the
+workflow names it as such rather than adding it to the push path. It uploads
+the retained run directory. A candidate whose exact DSO and canary digests have
+no recorded witness fails closed with exit 3 (`UNCLASSIFIED`); recording
+witnesses with `forensics/tools/ct_witness_record.py` remains a deliberate,
+reviewed step and is not performed by CI. See `docs/CI.md`.
 
 ## 9. Definition of success
 
