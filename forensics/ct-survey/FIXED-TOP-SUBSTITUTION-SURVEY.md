@@ -4,9 +4,10 @@
 authority differential was run *for the original source read*; every verdict
 below that says `CONFIRMED-EXISTS` without a measurement is exactly that, a read.
 
-**Update 2026-12-03 (CT-EC-LADDER):** item 1 has since been confirmed by ctgrind
-and fixed; §6 records the numbers and the receipt. The other rows retain their
-source-read status.
+**Update 2026-12-03:** items 1 (`CT-EC-LADDER`), 2 (`CT-ECDSA-FIXEDTOP`) and
+  the add half of item 3 (`CT-DSA-MODADD`) have since been confirmed by ctgrind
+  and fixed (§§6–8). Item 3's `BN_mod_mul` reduction residual remains open as
+  `CT-DSA-REDUCTION`; the other rows retain their source-read status.
 
 The RSA CRT work found that a value-preserving replacement of OpenSSL's
 fixed-top arithmetic with the ordinary normalised `BIGNUM` operation preserves
@@ -34,7 +35,7 @@ the value but discards the timing property (`forensics/ct-rsa-crt/RECEIPT.md`
 |---|---|---|---|---|---|---|
 | 1 | EC ladder step: six `BN_mod_add_quick` per bit | `src/ec/smpl.rs:2424,2425,2435,2441,2451,2457`; impl `src/bn/arith.rs:899-920` | temporary coordinates derived from the nonce/private scalar in `k·G` (ECDSA, ECDH, keygen) on every non-P256 curve | yes: `mod_add_reduced_ct_limbs` (`src/bn/arith.rs:636`) | magnitude compare + length scan: `limbs::cmp` scans zeros from the top and branches at `arith.rs:913`; `BN_uadd`/`BN_usub` lengths are value-dependent; the authority masks the compare | **FIXED 2026-12-03** — ctgrind-confirmed and repaired, §6 |
 | 2 | ECDSA `s`: `r·d`, `+m`, `·k⁻¹` | `src/ec/ecdsa_ossl.rs:1240,1281,1299-1300` (the add at `:1290` is the fixed helper) | `d` private and `k⁻¹` nonce inverse; `s` after the first product is secret (`r` itself is the public signature component) | yes: `to_montgomery_fixed_width`, `mod_mul_montgomery_fixed_width` (`src/bn/mont.rs:955,974`) | normalise-into-length: `BN_to_montgomery`/`BN_mod_mul_montgomery` call `store` (`src/bn/bignum.rs:678`) → `limbs::normalise`; the next `pad_to`/copy and the add read the secret-derived length (`mont.rs:1031,1142`) | **FIXED 2026-12-03** — ctgrind-confirmed and repaired, §7 |
-| 3 | DSA `s`: `blind·d·r + blind·m`, then `·k⁻¹`, `·blind⁻¹` | `src/dsa/ossl.rs:342-349,354,359-367` | `d`, `k⁻¹`, `blind`, and their products | add: `mod_add_reduced_ct_limbs` (operands reduced); inverse already dispatches CONSTTIME (`arith.rs:1048-1054`) | add compare/length as #1; `BN_mod_mul` reduces through `BN_nnmod` → `rem_fallible` (T28) | **CONFIRMED-EXISTS** |
+| 3 | DSA `s`: `blind·d·r + blind·m`, then `·k⁻¹`, `·blind⁻¹` | `src/dsa/ossl.rs:342-349,373,359-367` | `d`, `k⁻¹`, `blind`, and their products | add: `mod_add_reduced_ct` (operands reduced); inverse already dispatches CONSTTIME (`arith.rs:1048-1054`) | add compare/length fixed; `BN_mod_mul` still reduces through `BN_nnmod` → `rem_fallible` (T28) | **FIXED 2026-12-03 (add)** — ctgrind-confirmed, §8; reduction residual `CT-DSA-REDUCTION` OPEN |
 | 4 | SM2 `s`: `e+x1`, `d_a·r`, `s·tmp` | `src/sm2/sign.rs:356,378,380` | `d_a`, `s=(1+d_a)⁻¹`, nonce-derived `x1` | no fixed add wired; `mod_add_reduced_ct_limbs` exists | variable-time division: `BN_mod_add`/`BN_mod_mul` → `BN_nnmod` → `limbs::rem_fallible` (`arith.rs:582`), where the authority's `BN_mod` → `BN_div` is `bn_div_fixed_top` (`bn_div.c:231`) | **CONFIRMED-EXISTS** (T28 class) |
 | 5 | EC ladder `BN_mod_lshift_quick` / `BN_mod_sub_quick` / `BN_mod_lshift1_quick` | `src/ec/smpl.rs:2428-2457` | ladder coordinates | no | value-dependent batch (`BN_num_bits`, `arith.rs:853`) and compare | NOT-A-SUBSTITUTION (authority-identical) |
 | 6 | ECDH shared-secret length `BN_num_bits(x)` | `src/ec/ecdh_ossl.rs:249` | shared x-coordinate | no | significant-length scan | NOT-A-SUBSTITUTION (authority-identical) |
@@ -89,15 +90,21 @@ the existing fixed-width helpers with a byte-identical signature.
 
 ### 3. DSA signing — `BN_mod_add_quick` and the `BN_mod_mul` reductions (`src/dsa/ossl.rs`)
 
-The add at `:354` is the same substitution as #1, on `tmp`/`blindm`. The three
+The add at `:373` was the same substitution as #1, on `tmp`/`blindm`. The four
 `BN_mod_mul` calls at `:342-349,359,367` reduce the secret product through
 `BN_nnmod` → `limbs::rem_fallible`, while the authority's `BN_mod` reaches
 `BN_div` → `bn_div_fixed_top`; this is the already-recorded T28 obligation, not a
 new discovery, but DSA is a live secret caller of it.
 
-*Confirm:* ctgrind on a DSA sign with `d`, `k` and `blind` tainted; contexts at
-`BN_mod_add_quick` and `rem_fallible`; then the masked add and a fixed-pattern
-reduction, re-measured.
+**Confirmed and fixed (2026-12-03).** ctgrind on a DSA sign with `d` tainted and
+the nonce/blind draws tainted: 5 contexts on the quick add
+(`BN_mod_add_quick` → `BN_uadd` → `limbs::add_fallible`, and `limbs::cmp`). The
+add now calls `mod_add_reduced_ct`; both addends are reduced `BN_mod_mul` outputs.
+Post-fix: 0 `BN_mod_add_quick`/`BN_uadd`/`BN_usub` on the signing path. The
+reduction residual is retained and tracked separately (`CT-DSA-REDUCTION`): no
+constant-pattern field reduction exists, and wiring the bit-at-a-time
+`div_rem_ct_fallible` into `BN_nnmod` was measured at 2.7× signing cost. Receipt:
+`forensics/ct-dsa-fixedtop/RECEIPT.md`.
 
 ## 4. Checked and not a substitution
 
@@ -146,9 +153,9 @@ each, 0 mismatches; library suite 2765 passed / 0 failed. Timing (paired,
 5 reps): P-384 +0.67 %, P-521 +2.86 % at the same authority anchor.
 `ct_release_gate.py` PASS (identity `2632b601e4e5ece3`).
 
-Not closed here: items 3–4 (`CT-DSA-MODADD`, SM2), the public
-`BN_mod_add_quick` callers outside the ladder, and all dudect/BINSEC and
-physical-channel evidence.
+Not closed here: item 4 (SM2), the DSA `BN_mod_mul` reduction residual
+(`CT-DSA-REDUCTION`, item 3's retained half), the public `BN_mod_add_quick`
+callers outside the ladder, and all dudect/BINSEC and physical-channel evidence.
 
 ## 7. Resolution — CT-ECDSA-FIXEDTOP (2026-12-03)
 
@@ -178,3 +185,26 @@ cross each), **caller-supplied nonce 48/48 each with byte-identical DER**, k*G/k
 16/16, Ed25519/X25519 controls 0 mismatches. Timing (paired, 5 reps): P-384
 +0.37 %, P-521 −0.08 %. Library suite 2767 passed / 0 failed; `ct_release_gate.py`
 PASS (identity `fb0a39487256d5e0`, ECDSA 6 residue / 0 carrier).
+
+## 8. Resolution — CT-DSA-MODADD (2026-12-03)
+
+Source `2aedaff13`; receipt `forensics/ct-dsa-fixedtop/RECEIPT.md`; logs and gate
+report under `evidence/ct-dsa-fixedtop/`.
+
+| class | pre-fix | post-fix |
+|---|---|---|
+| `BN_mod_add_quick` contexts | 5 | 0 |
+| `BN_uadd` (add path) | 2 | 0 |
+| `limbs::add_fallible` via quick add | 2 | 0 |
+| `limbs::cmp` via `BN_mod_add_quick` | 2 | 0 |
+| `rem_fallible`/`divide_fallible` (retained T28) | 85 | 85 |
+| ERROR SUMMARY | 1901 errors / 137 contexts | 1894 errors / 133 contexts |
+
+The add at `src/dsa/ossl.rs:373` now calls `mod_add_reduced_ct`. The four
+`BN_mod_mul` reductions remain on `BN_nnmod` → `rem_fallible`; that residual is
+`CT-DSA-REDUCTION` (OPEN). Correctness: the add is value-identical for reduced
+operands (existing differential plus the end-to-end sign/verify with the same
+deterministic nonce and blind); DSA exposes no fixed nonce, so no literal
+authority byte comparison exists. Timing (paired, 5 reps): +0.09 % (322.98 →
+323.29 µs/sign). Library suite 2768 passed / 0 failed; `ct_release_gate.py` PASS
+(libcrypto `61ecd6a7…`, canary `9905dc99…`).
