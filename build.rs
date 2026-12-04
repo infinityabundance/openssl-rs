@@ -56,6 +56,29 @@ const REQUIRED_CONSTITUTION: &[&str] = &[
 
 const PRODUCTION_AUTHORITY: &str = "openssl-3.6.4-production";
 
+/// The admitted authority's ten ML-KEM vector files, embedded by `src/ml_kem/tests.rs` with
+/// `include_str!`.
+///
+/// They are authority inputs, not crate sources: `forensics/authorities/src/**` is excluded
+/// from the package (`Cargo.toml`), so a packaged crate cannot compile those `include_str!`s.
+/// The build script emits `ossl_rs_authority_vectors` only when every one of these is present,
+/// and the tests that embed them are gated on that cfg. In a full checkout the full corpus
+/// runs; in a packaged crate the embedding tests are omitted and the source still compiles.
+/// All-or-nothing is deliberate: a partial set is not a smaller corpus, it is a different one,
+/// and the gate embeds the files as a unit.
+const AUTHORITY_ML_KEM_VECTORS: &[&str] = &[
+    "forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_512_keygen.txt",
+    "forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_768_keygen.txt",
+    "forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_1024_keygen.txt",
+    "forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_512_encap.txt",
+    "forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_768_encap.txt",
+    "forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_1024_encap.txt",
+    "forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_512_decap.txt",
+    "forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_768_decap.txt",
+    "forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_1024_decap.txt",
+    "forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_encap_decap.txt",
+];
+
 fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
@@ -73,6 +96,9 @@ fn run() -> Result<(), String> {
     // the code that reads it.
     println!("cargo:rustc-check-cfg=cfg(openssl_rs_compat_facades)");
     println!("cargo:rustc-check-cfg=cfg(kani)");
+    // Set below only when the authority's ML-KEM vector files are all present; see
+    // `AUTHORITY_ML_KEM_VECTORS`.
+    println!("cargo:rustc-check-cfg=cfg(ossl_rs_authority_vectors)");
 
     let manifest_dir =
         PathBuf::from(env::var("CARGO_MANIFEST_DIR").map_err(|_| "CARGO_MANIFEST_DIR is not set")?);
@@ -178,6 +204,22 @@ fn run() -> Result<(), String> {
                 ));
             }
         }
+    }
+
+    // The ten ML-KEM vector files are `include_str!`d by `src/ml_kem/tests.rs`. They live in the
+    // authority source tree, which is excluded from the published crate, so that embedding cannot
+    // be compiled from a package. Emit the cfg only when every one is present at its expected
+    // path: then the in-repo KATs run, and a packaged source compiles without them.
+    let vectors_present = AUTHORITY_ML_KEM_VECTORS.iter().all(|rel| {
+        let path = manifest_dir.join(rel);
+        let present = path.is_file();
+        if present {
+            println!("cargo:rerun-if-changed={}", path.display());
+        }
+        present
+    });
+    if vectors_present {
+        println!("cargo:rustc-cfg=ossl_rs_authority_vectors");
     }
 
     // The compiled-in modules directory, which `provider_init` uses when a provider module is

@@ -32,7 +32,7 @@ name = "openssl-rs"
 # be published. 0.0.x is used deliberately: no symbol is `PARITY_VERIFIED`, so the
 # version must not imply a compatibility claim it does not carry (docs/PARITY_MODEL.md,
 # docs/NON_CLAIMS.md).
-version = "0.0.54"
+version = "0.0.56"
 edition = "2021"
 rust-version = "1.98.1"
 description = "Custodian-level native-Rust reconstruction of the OpenSSL 3.x contract"
@@ -106,6 +106,15 @@ exclude = [
     "forensics/downstream/**",
     "forensics/memory-safety/**",
     "forensics/vectors/**",
+    # 0.0.56: tracked constant-time raw evidence and the reproduction index are
+    # campaign artefacts, not product. The largest are binary snapshots
+    # (`forensics/ct-rsa-crt/raw-tailsub/before/{libcrypto,libssl}.so.3`, 17 MB
+    # each) that compress poorly and pushed the crate past crates.io's 10 MiB
+    # cap. `ct_release_gate.py` and the reproduction scripts read these from the
+    # repository checkout, never from a packaged crate; neither `build.rs`, `src/`
+    # nor `tests/` includes them.
+    "forensics/ct-*/**",
+    "forensics/repro/**",
     # The per-batch closure and inventory receipts under `evidence/`: 84 files,
     # ~918 MB of element-7 witness records. They are reproducible from their
     # generators, are read by neither `build.rs`, `src/**` nor `tests/**` (the only

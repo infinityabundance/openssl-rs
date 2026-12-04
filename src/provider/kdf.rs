@@ -13281,9 +13281,7 @@ mod tests {
     /// `Ctrl.<anything> = <key>:<value>` is one parameter whose **key is the value's** -- so the
     /// file's own `Ctrl.lanes = threads:0` really does set `threads`, as it does in the harness.
     /// A `hex` prefix means the octets the hex spells; anything else is the value's own ASCII.
-    const ARGON2_VECTORS: &str = include_str!(
-        "../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evpkdf_argon2.txt"
-    );
+    const ARGON2_VECTORS: &str = include_str!("testdata/evpkdf_argon2.txt");
 
     /// A NUL-terminated copy of an ASCII token, for the C-ABI key arguments.
     fn argon2_cstr(s: &str) -> Vec<u8> {

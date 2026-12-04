@@ -54,73 +54,61 @@ use crate::digest::sha3::{
 };
 
 /// The authority's nine vector files, three per variant.
+///
+/// `ossl_rs_authority_vectors` is set by `build.rs` only when all ten authority vector files are
+/// present; the packaged crate excludes the authority source tree, so these embedding tests are
+/// absent there rather than failing to compile.
+#[cfg(ossl_rs_authority_vectors)]
 const KEYGEN_FILES: [(&str, &str); 3] = [
     (
         "ML-KEM-512",
-        include_str!(
-            "../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_512_keygen.txt"
-        ),
+        include_str!("../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_512_keygen.txt"),
     ),
     (
         "ML-KEM-768",
-        include_str!(
-            "../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_768_keygen.txt"
-        ),
+        include_str!("../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_768_keygen.txt"),
     ),
     (
         "ML-KEM-1024",
-        include_str!(
-            "../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_1024_keygen.txt"
-        ),
+        include_str!("../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_1024_keygen.txt"),
     ),
 ];
 
+#[cfg(ossl_rs_authority_vectors)]
 const ENCAP_FILES: [(&str, &str); 3] = [
     (
         "ML-KEM-512",
-        include_str!(
-            "../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_512_encap.txt"
-        ),
+        include_str!("../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_512_encap.txt"),
     ),
     (
         "ML-KEM-768",
-        include_str!(
-            "../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_768_encap.txt"
-        ),
+        include_str!("../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_768_encap.txt"),
     ),
     (
         "ML-KEM-1024",
-        include_str!(
-            "../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_1024_encap.txt"
-        ),
+        include_str!("../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_1024_encap.txt"),
     ),
 ];
 
+#[cfg(ossl_rs_authority_vectors)]
 const DECAP_FILES: [(&str, &str); 3] = [
     (
         "ML-KEM-512",
-        include_str!(
-            "../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_512_decap.txt"
-        ),
+        include_str!("../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_512_decap.txt"),
     ),
     (
         "ML-KEM-768",
-        include_str!(
-            "../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_768_decap.txt"
-        ),
+        include_str!("../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_768_decap.txt"),
     ),
     (
         "ML-KEM-1024",
-        include_str!(
-            "../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_1024_decap.txt"
-        ),
+        include_str!("../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_1024_decap.txt"),
     ),
 ];
 
 /// The ACVP `encapDecap` set, which carries a `Kem` line per record and so needs no per-file split.
-const ACVP_ENCAP_DECAP: &str = include_str!(
-    "../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_encap_decap.txt"
-);
+#[cfg(ossl_rs_authority_vectors)]
+const ACVP_ENCAP_DECAP: &str = include_str!("../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evppkey_ml_kem_encap_decap.txt");
 
 /// `ML-KEM-###` -> the crate's `EVP_PKEY_ML_KEM_###` NID.
 fn evp_type_of(name: &str) -> Option<c_int> {
@@ -133,10 +121,12 @@ fn evp_type_of(name: &str) -> Option<c_int> {
 }
 
 /// One `key = value` record of a `30-test_evp_data` file, in file order.
+#[cfg(ossl_rs_authority_vectors)]
 type Record = Vec<(&'static str, &'static str)>;
 
 /// Every record of one vector file. A record begins at each `Kem = ` or `KeyGen = ` line, which is
 /// how the authority's own `evp_test` driver splits them; comments and blank lines are skipped.
+#[cfg(ossl_rs_authority_vectors)]
 fn records(text: &'static str) -> Vec<Record> {
     let mut out: Vec<Record> = Vec::new();
     let mut cur: Record = Vec::new();
@@ -161,6 +151,7 @@ fn records(text: &'static str) -> Vec<Record> {
 }
 
 /// The first value for `key` in a record, or None.
+#[cfg(ossl_rs_authority_vectors)]
 fn field<'a>(rec: &'a Record, key: &str) -> Option<&'a str> {
     rec.iter().find(|(k, _)| *k == key).map(|(_, v)| *v)
 }
@@ -194,6 +185,7 @@ fn vinfo_of(evp_type: c_int) -> &'static MlKemVinfo {
 }
 
 /// **The keygen KAT agrees.** `hexseed` -> `hexpub` and `hexpriv`, for every record.
+#[cfg(ossl_rs_authority_vectors)]
 #[test]
 fn the_keygen_kats_agree_with_every_vector() {
     for (name, text) in KEYGEN_FILES {
@@ -260,6 +252,7 @@ fn the_keygen_kats_agree_with_every_vector() {
 /// `TEST_PARSE_PUBLIC_KEY_ERROR` — a deliberately invalid `EncodedPublicKey` whose parse must be
 /// refused. Those are checked as refusals rather than skipped, because a refusal is the whole of
 /// what such a record asserts.
+#[cfg(ossl_rs_authority_vectors)]
 #[test]
 fn the_encapsulation_kats_agree_with_every_vector() {
     for (name, text) in ENCAP_FILES {
@@ -334,6 +327,7 @@ fn the_encapsulation_kats_agree_with_every_vector() {
 /// The 768 and 1024 files also carry 120 `TEST_PARSE_PRIVATE_KEY_ERROR` records (an invalid
 /// `EncodedPrivateKey`) and 20 `TEST_DECAPSULATE_ERROR` records (a ciphertext the decapsulator
 /// must refuse — the empty `Input` is a zero length against the variant's `ctext_bytes`).
+#[cfg(ossl_rs_authority_vectors)]
 #[test]
 fn the_decapsulation_kats_agree_with_every_vector() {
     for (name, text) in DECAP_FILES {
@@ -459,6 +453,7 @@ fn the_one_shot_decode_and_decompress_agrees_with_the_two_step_path() {
 /// `Entropy` field makes the record an encapsulation: the produced ciphertext and shared secret
 /// are both compared against the file's own bytes (`test/evp_test.c:2390-2401`). The file carries
 /// 78 encapsulation records and 30 decapsulation ones.
+#[cfg(ossl_rs_authority_vectors)]
 #[test]
 fn the_acvp_encap_decap_set_agrees() {
     let mut encapped = 0;
@@ -955,8 +950,7 @@ fn valid_roundtrip_unchanged() {
 /// file also records the exact invocation. This is the Rust↔model link that
 /// `docs/CAMPAIGN-B/REFINEMENT-CHAIN.md` records as NOT_RUN: an *external* implementation's
 /// ciphertext decapsulated by the converted crate.
-const REFERENCE_VECTOR: &str =
-    include_str!("../../evidence/build-window-2026-12-02/mlkem-reference-vector.json");
+const REFERENCE_VECTOR: &str = include_str!("testdata/mlkem-reference-vector.json");
 
 /// The independent Python reference model's deterministic ML-KEM-768 vector, generated by
 /// `evidence/build-window-2026-12-02/mlkem-vectors-gen.py` from fixed `(d, z, m)` and packaged
@@ -989,7 +983,7 @@ fn reference_field(name: &str) -> Vec<u8> {
 
 /// **Rust decapsulation reproduces the independent reference model's shared secret.**
 ///
-/// The vector in `evidence/build-window-2026-12-02/mlkem-reference-vector.json` is produced by the
+/// The vector in `src/ml_kem/testdata/mlkem-reference-vector.json` is produced by the
 /// Python specification model (`forensics/reference/mlkem_kem_ref.py`) from fixed `(d, z)` and a
 /// fixed encapsulation message `m`. This test imports that *external* material through the crate's
 /// public parsers and never regenerates it:
