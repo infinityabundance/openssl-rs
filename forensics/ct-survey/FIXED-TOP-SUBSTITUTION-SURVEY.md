@@ -33,7 +33,7 @@ the value but discards the timing property (`forensics/ct-rsa-crt/RECEIPT.md`
 | # | operation | crate file:line | why secret | fixed helper exists? | likely leak class | verdict |
 |---|---|---|---|---|---|---|
 | 1 | EC ladder step: six `BN_mod_add_quick` per bit | `src/ec/smpl.rs:2424,2425,2435,2441,2451,2457`; impl `src/bn/arith.rs:899-920` | temporary coordinates derived from the nonce/private scalar in `k·G` (ECDSA, ECDH, keygen) on every non-P256 curve | yes: `mod_add_reduced_ct_limbs` (`src/bn/arith.rs:636`) | magnitude compare + length scan: `limbs::cmp` scans zeros from the top and branches at `arith.rs:913`; `BN_uadd`/`BN_usub` lengths are value-dependent; the authority masks the compare | **FIXED 2026-12-03** — ctgrind-confirmed and repaired, §6 |
-| 2 | ECDSA `s`: `r·d`, `+m`, `·k⁻¹` | `src/ec/ecdsa_ossl.rs:1240,1281,1299-1300` (the add at `:1290` is the fixed helper) | `d` private and `k⁻¹` nonce inverse; `s` after the first product is secret (`r` itself is the public signature component) | yes: `to_montgomery_fixed_width`, `mod_mul_montgomery_fixed_width` (`src/bn/mont.rs:955,974`) | normalise-into-length: `BN_to_montgomery`/`BN_mod_mul_montgomery` call `store` (`src/bn/bignum.rs:678`) → `limbs::normalise`; the next `pad_to`/copy and the add read the secret-derived length (`mont.rs:1031,1142`) | **CONFIRMED-EXISTS** |
+| 2 | ECDSA `s`: `r·d`, `+m`, `·k⁻¹` | `src/ec/ecdsa_ossl.rs:1240,1281,1299-1300` (the add at `:1290` is the fixed helper) | `d` private and `k⁻¹` nonce inverse; `s` after the first product is secret (`r` itself is the public signature component) | yes: `to_montgomery_fixed_width`, `mod_mul_montgomery_fixed_width` (`src/bn/mont.rs:955,974`) | normalise-into-length: `BN_to_montgomery`/`BN_mod_mul_montgomery` call `store` (`src/bn/bignum.rs:678`) → `limbs::normalise`; the next `pad_to`/copy and the add read the secret-derived length (`mont.rs:1031,1142`) | **FIXED 2026-12-03** — ctgrind-confirmed and repaired, §7 |
 | 3 | DSA `s`: `blind·d·r + blind·m`, then `·k⁻¹`, `·blind⁻¹` | `src/dsa/ossl.rs:342-349,354,359-367` | `d`, `k⁻¹`, `blind`, and their products | add: `mod_add_reduced_ct_limbs` (operands reduced); inverse already dispatches CONSTTIME (`arith.rs:1048-1054`) | add compare/length as #1; `BN_mod_mul` reduces through `BN_nnmod` → `rem_fallible` (T28) | **CONFIRMED-EXISTS** |
 | 4 | SM2 `s`: `e+x1`, `d_a·r`, `s·tmp` | `src/sm2/sign.rs:356,378,380` | `d_a`, `s=(1+d_a)⁻¹`, nonce-derived `x1` | no fixed add wired; `mod_add_reduced_ct_limbs` exists | variable-time division: `BN_mod_add`/`BN_mod_mul` → `BN_nnmod` → `limbs::rem_fallible` (`arith.rs:582`), where the authority's `BN_mod` → `BN_div` is `bn_div_fixed_top` (`bn_div.c:231`) | **CONFIRMED-EXISTS** (T28 class) |
 | 5 | EC ladder `BN_mod_lshift_quick` / `BN_mod_sub_quick` / `BN_mod_lshift1_quick` | `src/ec/smpl.rs:2428-2457` | ladder coordinates | no | value-dependent batch (`BN_num_bits`, `arith.rs:853`) and compare | NOT-A-SUBSTITUTION (authority-identical) |
@@ -146,6 +146,35 @@ each, 0 mismatches; library suite 2765 passed / 0 failed. Timing (paired,
 5 reps): P-384 +0.67 %, P-521 +2.86 % at the same authority anchor.
 `ct_release_gate.py` PASS (identity `2632b601e4e5ece3`).
 
-Not closed here: items 2–4 (`CT-ECDSA-FIXEDTOP`, `CT-DSA-MODADD`, SM2), the
-public `BN_mod_add_quick` callers outside the ladder, and all dudect/BINSEC and
+Not closed here: items 3–4 (`CT-DSA-MODADD`, SM2), the public
+`BN_mod_add_quick` callers outside the ladder, and all dudect/BINSEC and
 physical-channel evidence.
+
+## 7. Resolution — CT-ECDSA-FIXEDTOP (2026-12-03)
+
+Source `a8775850` + the `src/{bn/arith,ec/ecdsa_ossl}.rs` working-tree change;
+receipt `forensics/ct-ecdsa-fixedtop/RECEIPT.md`; logs under
+`evidence/ct-ecdsa-fixedtop/`.
+
+ctgrind on P-384 signing with `d` and `k⁻¹` tainted (supplied-nonce arm, so the
+`k·G` ladder and nonce KDF are excluded):
+
+| class | pre-fix | post-fix |
+|---|---|---|
+| `BN_to_montgomery` frames | 264 | 0 |
+| `pad_to` (length-dependent copy) | 16 | 0 |
+| `parts_fallible` clones | 24 | 0 |
+| ERROR SUMMARY | 52 errors / 47 contexts | 2 errors / 2 contexts |
+
+The two residuals are the authority's own boundary on the **published** `s`:
+the final `BN_mod_mul_montgomery` normalisation and `BN_is_zero(s)`. The generic
+arm now calls `to_montgomery_fixed_width`/`mod_mul_montgomery_fixed_width` plus a
+fixed-width add (`mod_add_reduced_ct_fixed`), storing each intermediate at the
+order's public width; only the last multiply normalises, as at
+`ecdsa_ossl.c:373`. P-256's typed path is unchanged.
+
+Correctness: PFP-11 differential PASS — P-384/P-521 internal-nonce 48/48 (+96
+cross each), **caller-supplied nonce 48/48 each with byte-identical DER**, k*G/k*P
+16/16, Ed25519/X25519 controls 0 mismatches. Timing (paired, 5 reps): P-384
++0.37 %, P-521 −0.08 %. Library suite 2767 passed / 0 failed; `ct_release_gate.py`
+PASS (identity `fb0a39487256d5e0`, ECDSA 6 residue / 0 carrier).

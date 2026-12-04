@@ -89,7 +89,8 @@ use core::ffi::{c_int, c_ulong};
 
 use crate::bn::bignum::{
     as_mut, as_ref, magnitude, new_owned, new_owned_consttime, parts, parts_borrowed,
-    parts_fallible, store, store_consttime, BN_copy, BN_get_flags, BigNum, BN_FLG_CONSTTIME,
+    parts_fallible, store, store_consttime, store_consttime_fixed, BN_copy, BN_get_flags, BigNum,
+    BN_FLG_CONSTTIME,
 };
 use crate::bn::ctx::BnCtx;
 use crate::bn::limbs::{self, Limb};
@@ -749,6 +750,52 @@ pub(crate) unsafe fn mod_add_reduced_ct(
     // SAFETY: `r` is null-or-live per this function's `# Safety` section, and every
     // shared borrow above has ended.
     store_consttime(unsafe { as_mut(r) }, sum, false, width)
+}
+
+/// [`mod_add_reduced_ct`], but the result is left at the modulus' public width.
+///
+/// The authority's `bn_mod_add_fixed_top` sets `r->top = m->top` and marks the
+/// result fixed-top; the normalising `BN_mod_add_quick` trim only happens on the
+/// public-facing wrapper. This variant writes through [`store_consttime_fixed`],
+/// so the destination keeps `m.len()` limbs and records no value-dependent
+/// length. It exists for the ECDSA signing chain, where the sum feeds another
+/// fixed-width Montgomery product and a trimmed length would become the next
+/// call's `pad_to` copy count.
+///
+/// # Precondition (arithmetic, not memory safety)
+///
+/// As [`mod_add_reduced_ct`]: `a` and `b` are each in `[0, m)`.
+///
+/// # Safety
+///
+/// As [`mod_add_reduced_ct`].
+pub(crate) unsafe fn mod_add_reduced_ct_fixed(
+    r: *mut BigNum,
+    a: *const BigNum,
+    b: *const BigNum,
+    m: *const BigNum,
+) -> bool {
+    // SAFETY: `a`, `b` and `m` are null-or-live per this function's `# Safety`
+    // section. The three shared reads end at the limb operation below, before `r`
+    // is borrowed for the store, so an `r` aliasing `a` or `b` is never borrowed
+    // twice.
+    let (ad, bd, md) = unsafe {
+        (
+            magnitude(as_ref(a)),
+            magnitude(as_ref(b)),
+            magnitude(as_ref(m)),
+        )
+    };
+    let width = md.len();
+    if width == 0 {
+        return false;
+    }
+    let Some(sum) = mod_add_reduced_ct_limbs(ad, bd, md) else {
+        return false;
+    };
+    // SAFETY: `r` is null-or-live per this function's `# Safety` section, and every
+    // shared borrow above has ended.
+    store_consttime_fixed(unsafe { as_mut(r) }, sum, false, width)
 }
 
 /// `int BN_mod_sub(BIGNUM *r, const BIGNUM *a, const BIGNUM *b, const BIGNUM *m, BN_CTX *ctx)`
