@@ -221,3 +221,33 @@ The timing figure in the receipt came from an ad-hoc run, not from a
 committed test: an `#[ignore]`d smoke test was written during the
 investigation and reverted, because a newly ignored test is exactly what the
 floor rule forbids. The measurement stands; the ignored test does not.
+
+## Correction — the DER export disposition reasoning was wrong
+
+The earlier disposition said the encoded length is safe to reveal "because
+anyone who receives those bytes already has the length". **That argument is
+only true for cleartext DER.** Private-key export is commonly written into an
+encrypted container -- PKCS#8 with a passphrase, or an encrypted PEM -- where
+the observer sees ciphertext whose length is rounded to the cipher block size,
+while the timing of the export reveals the exact DER length. For the common
+caller, the length is *not* already known.
+
+The disposition itself still stands, but for the correct reasons:
+
+* what is exposed is the number of leading zero bits in the key's components,
+  a few bits about the key, not the key;
+* export is a rare, caller-driven operation, not a per-request oracle, so an
+  attacker who can time it must already be able to ask for key export;
+* padding to the modulus or order width would produce non-minimal DER, which
+  is a byte-level compatibility change and is rejected by the authority's
+  `c2i_ibuf`; the crate's `bn_i2c` has no modulus context to pad from.
+
+So this is a **recorded judgement, not a proof**: the exposure is small, rare
+and bounded, and the compatible alternative does not exist. It is not
+"already public", and a receipt that said so would fail the standard it is
+written under.
+
+What would change the judgement: making export reachable per attacker request,
+or showing that the leading-bit information is decisive for a key-recovery
+attack on an admitted parameter set. Neither is established, and neither has
+been ruled out by measurement.
