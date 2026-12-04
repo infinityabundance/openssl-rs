@@ -1,10 +1,10 @@
-# CT-EC-FIELD-COORD-WIDTH — design note (no source change landed)
+# CT-EC-FIELD-COORD-WIDTH — design note and landed result
 
-Status: **recorded design, not implemented.** The smallest sound step is a
-Montgomery-domain fixed-width ladder state; a call-site patch at the field
-multiply cannot remove the `pad_to` copy without also changing the per-bit
-ladder state (see §3). No production source was edited, so the ctgrind
-baseline is unchanged.
+Status: **implemented for the ladder step at `e54ac3b92`**; `ladder_post`
+remains (`CT-EC-LADDER-POST`). The implemented design is §3 with the
+boundary narrowed as described in §7. The original diagnosis and baseline
+measurements are retained below. Receipt:
+`forensics/ct-ec-ladder-fixed-width/RECEIPT.md`.
 
 ## 1. Diagnosis (P-384/P-521 Montgomery ladder)
 
@@ -87,7 +87,7 @@ This does **not** change `EC_POINT`'s public representation (the exported
 BigNums stay normalised) and does not touch every P-384/P-521 operation; the
 points are only fixed-width between `ladder_pre` and `ladder_post`.
 
-## 4. Blockers that stop this batch
+## 4. Blockers that stopped this batch (historic; resolved at `e54ac3b92` for the step)
 
 - Requires new production unsafe (`store_consttime_fixed` call sites and a
   fixed-width swap over `BigNum.d`); each needs a `SAFETY:` contract and a
@@ -149,3 +149,34 @@ DSO, not rebuilt: `PFP-11/run_diff.py` on
   ladder and any new fixed add/sub/shift or staging class named explicitly.
   Newly exposed contexts must be 0 for `SAFETY_DISCHARGED`; any staging
   class is a relocation, not an elimination, and must be reported as such.
+
+## 7. Landed implementation and what remains (2026-12-04, `e54ac3b92`)
+
+Implemented, for P-384/P-521 only (gated by `p384::admits`/`p521::admits` and
+the admitted reduction):
+
+1. `ossl_ec_GFp_mont_ladder_step`, the §3.1 step, with
+   `mod_mul_montgomery_fixed_width`, `mod_add_reduced_ct_fixed`,
+   `mod_sub_reduced_ct_fixed`, the new
+   `mod_lshift_quick_fixed`/`mod_lshift1_quick_fixed`, and every store through
+   `store_consttime_fixed`.
+2. `ec_point_cswap_fixed`, the §3.2 swap over exactly `n` limbs that does not
+   call `limbs::normalise` (public `BN_consttime_swap` untouched).
+3. `stage_coordinate_fixed`/`stage_point_xz_fixed`, the §3.3 one-time staging;
+   `ladder_post`/affine export still normalise, so `EC_POINT`'s public
+   representation is unchanged.
+4. The §4 blockers are discharged: the P-384/P-521 step differential landed
+   first (`the_mont_ladder_step_is_bit_identical_to_the_authoritys_step`),
+   PFP-11 and the release gate pass at `1566cc3a…`, and the timing delta is
+   −10.4 % / −5.8 %. `fixed_mont_mul` also dispatches to the admitted kernel,
+   guarded by `the_fixed_width_mont_mul_uses_the_admitted_kernel`.
+
+Measured result: copy-class contexts associated with the ladder step 45 → 0
+(full-stack grouping; the note's `18` was a top-frame count). Every residual
+copy-class context is in `ossl_ec_GFp_simple_ladder_post`.
+
+Remaining (`CT-EC-LADDER-POST`): `ladder_post` and affine export still use the
+normalising `BN_mod_mul_montgomery`. For ECDSA the final affine x is the public
+`r`; for ECDH the shared x is secret, which is where the residual matters. The
+next step is either a fixed-width `ladder_post`/export or an authorised-boundary
+argument per reachable caller.
