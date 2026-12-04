@@ -496,3 +496,29 @@ Consequences that were getting lost:
   containers together held under 4 MiB.
 * Record the four quantities every time: observed peak RSS, cgroup
   `memory.peak`, the cap, and host reserve.
+
+## Next instrument change: taint the stored-length word (do this first)
+
+The length-read class is under-counted by construction and this is now the
+blocking item for it. ctgrind taints magnitude limbs, not the BigNum's
+stored-length word; `normalise` derives that length by a control-flow loop,
+so the length comes out **defined** and every downstream read of it —
+`pad_to`, `memmove` sizes, `BN_num_bits`, slice bounds — is invisible.
+
+Consequences already observed: `b73caaff2` removed real source-level length
+reads and moved the count by exactly zero (11 / 29 / 12 before and after).
+"No new contexts appeared" is therefore weaker evidence here than elsewhere,
+and no item in this class may be closed on a measured basis until the
+harness changes.
+
+The change: where an input's length can be secret-derived, mark the stored
+length word secret with the same `mark_secret` used on the limbs, in the
+shared harness so every driver benefits.
+
+The control that decides whether it worked is the **pre-fix** build of
+`b73caaff2`: it must report the reads that commit removed. If it does not,
+the taint is not reaching them and the counts mean nothing. Then re-measure
+P-384 `k*G`, sign and ECDH and either close `CT-EC-PUBLIC-WIDTH-SCALAR` on a
+measurement or reopen it with the contexts named.
+
+Ledger: 75 items, DONE 43 / OPEN 22 / CLOSED 3 / NOT_RUN 4 / BLOCKED 3.
