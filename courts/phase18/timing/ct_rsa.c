@@ -35,11 +35,17 @@
  *   the printed word are the same as crt_blind; the result must be identical
  *   in every round, and the final ctrsa.out must equal crt_blind's.
  *
- * The BIGNUM mirror is the one ct_bn.c verified against this crate's DSO:
- * BN_num_bits reads the limb pointer at +0x8 and the normalised length at +0x10
- * (Vec is preceded by one 8-byte field in the exported representation).  Only
- * the magnitude limbs are tainted; the length stays defined, so a report inside
- * the ladder is a report about the secret *value*, not its metadata.
+ * The BIGNUM header is detected at run time, not assumed.  The authority's
+ * `struct bignum_st` is { BN_ULONG *d; int top; int dmax; int neg; int flags; }
+ * while this crate's exported BIGNUM carries an 8-byte prefix before the limb
+ * vector, so a hard-coded mirror silently reads top=0 on one of them.  The
+ * harness allocates a two-limb probe BIGNUM, locates the one header word that
+ * dereferences to the probe's limb pattern, reads top/dmax from the adjacent
+ * words and caches the result.  If no layout can be established, or a non-zero
+ * BIGNUM reports top 0, the harness aborts: it must never be able to mark
+ * nothing while claiming to have run.  Only the magnitude limbs are tainted;
+ * the length stays defined, so a report inside the ladder is a report about the
+ * secret *value*, not its metadata.
  *
  * Blinding is off (RSA_blinding_off) so the DRBG is out of the path and the
  * operation is deterministic; the message stays defined.  Tainting changes only
@@ -51,8 +57,11 @@
 #endif
 #include <stdio.h>
 #include <stdint.h>
+#include <stdarg.h>
 #include <string.h>
 #include <stdlib.h>
+#include <unistd.h>
+#include <sys/mman.h>
 #include <dlfcn.h>
 
 #include <valgrind/memcheck.h>
@@ -61,31 +70,204 @@
 #include <openssl/rsa.h>
 #include <openssl/crypto.h>
 
-struct bn_mirror {
-    char pad[8];
-    BN_ULONG *d;
-    int top;
+/* Distinctive two-limb pattern for the layout probe.  BN_set_word cannot make a
+ * multi-limb value, so shift the high word into limb 1 and add the low word. */
+#define BN_PROBE_HI 0xA5A5A5A5A5A5A5A5ULL
+#define BN_PROBE_LO 0x5A5A5A5A5A5A5A5AULL
+
+struct bn_layout {
+    size_t d_off;    /* byte offset of the limb pointer from BIGNUM * */
+    size_t top_off;  /* byte offset of the `int top` (normalised length) */
+    size_t dmax_off; /* byte offset of `int dmax` (informational) */
+    int detected;
 };
 
-static void mark_secret(const BIGNUM *b)
-{
-    const struct bn_mirror *m = (const struct bn_mirror *)b;
+static struct bn_layout g_bn_layout;
+static size_t g_marked_limbs;
+static int g_taint_requested;
+static volatile int g_sink;
 
-    if (b != NULL && m->d != NULL && m->top > 0)
-        VALGRIND_MAKE_MEM_UNDEFINED(m->d, (size_t)m->top * sizeof(BN_ULONG));
+/* A tainting harness that marks nothing must not run. */
+static void ct_fail(const char *fmt, ...)
+{
+    va_list ap;
+
+    fflush(stdout);
+    fprintf(stderr, "ctrsa.FATAL: ");
+    va_start(ap, fmt);
+    vfprintf(stderr, fmt, ap);
+    va_end(ap);
+    fprintf(stderr, "\n");
+    fflush(stderr);
+    abort();
 }
 
-static void unmark_secret(const BIGNUM *b)
+/* Is the range mapped?  A header word that merely looks like a pointer (e.g.
+ * the packed `neg|flags<<32` word) must not be dereferenced. */
+static int addr_is_mapped(uintptr_t a, size_t n)
 {
-    const struct bn_mirror *m = (const struct bn_mirror *)b;
+    long ps = sysconf(_SC_PAGESIZE);
+    uintptr_t first, last;
 
-    if (b != NULL && m->d != NULL && m->top > 0)
-        VALGRIND_MAKE_MEM_DEFINED(m->d, (size_t)m->top * sizeof(BN_ULONG));
+    if (ps <= 0 || n == 0)
+        return 0;
+    first = a & ~((uintptr_t)ps - 1);
+    last = (a + n - 1) & ~((uintptr_t)ps - 1);
+    for (;;) {
+        unsigned char vec = 0;
+
+        if (mincore((void *)first, (size_t)ps, &vec) != 0)
+            return 0;
+        if (first == last)
+            break;
+        first += (uintptr_t)ps;
+    }
+    return 1;
+}
+
+static int probe_pointer_matches(const BIGNUM *b, size_t off, BN_ULONG want0,
+                                 BN_ULONG want1)
+{
+    uintptr_t w = 0;
+    const BN_ULONG *p;
+
+    memcpy(&w, (const unsigned char *)b + off, sizeof w);
+    if (w < 0x10000u || (w & (sizeof(BN_ULONG) - 1u)) != 0)
+        return 0;
+#if UINTPTR_MAX > 0xffffffffu
+    if (w > (uintptr_t)0x00007fffffffffffull)
+        return 0;
+#endif
+    if (!addr_is_mapped(w, 2 * sizeof(BN_ULONG)))
+        return 0;
+    p = (const BN_ULONG *)w;
+    return p[0] == want0 && p[1] == want1;
+}
+
+static void detect_bn_layout(void)
+{
+    BIGNUM *probe = NULL, *hi = NULL;
+    const BN_ULONG want0 = (BN_ULONG)BN_PROBE_LO;
+    const BN_ULONG want1 = (BN_ULONG)BN_PROBE_HI;
+    const int want_top = 2;
+    size_t d_off = 0, top_off = 0, dmax_off = 0, off, k;
+    int found = 0, dmax = 0;
+
+    probe = BN_new();
+    hi = BN_new();
+    if (probe == NULL || hi == NULL)
+        ct_fail("layout detection: BN_new failed");
+    if (!BN_set_word(hi, (BN_ULONG)BN_PROBE_HI) ||
+        !BN_lshift(probe, hi, (int)(sizeof(BN_ULONG) * 8)) ||
+        !BN_add_word(probe, (BN_ULONG)BN_PROBE_LO))
+        ct_fail("layout detection: cannot build the multi-limb probe");
+    if (BN_num_bits(probe) != (int)(2 * sizeof(BN_ULONG) * 8))
+        ct_fail("layout detection: probe is %d bits, expected %d",
+                BN_num_bits(probe), (int)(2 * sizeof(BN_ULONG) * 8));
+
+    /* The limb pointer is at 0 (authority) or one word in (crate); nothing
+     * beyond that is a pointer candidate, and reading past the authority's
+     * 24-byte struct is avoided entirely. */
+    for (off = 0; off < 2 * sizeof(void *); off += sizeof(void *)) {
+        if (!probe_pointer_matches(probe, off, want0, want1))
+            continue;
+        for (k = sizeof(void *); k <= 2 * sizeof(void *); k += sizeof(void *)) {
+            int v;
+
+            memcpy(&v, (const unsigned char *)probe + off + k, sizeof v);
+            if (v != want_top)
+                continue;
+            d_off = off;
+            top_off = off + k;
+            memcpy(&dmax, (const unsigned char *)probe + top_off + sizeof(int),
+                   sizeof dmax);
+            dmax_off = top_off + sizeof(int);
+            found = 1;
+            break;
+        }
+        if (found)
+            break;
+    }
+
+    if (!found)
+        ct_fail("layout detection failed: probe_bits=%d, no limb pointer with an "
+                "adjacent top=%d at offset 0 or %zu; refusing to run a harness "
+                "that would mark nothing",
+                BN_num_bits(probe), want_top, sizeof(void *));
+
+    g_bn_layout.d_off = d_off;
+    g_bn_layout.top_off = top_off;
+    g_bn_layout.dmax_off = dmax_off;
+    g_bn_layout.detected = 1;
+    fprintf(stderr,
+            "ctrsa.bn_layout=d_off=%zu top_off=%zu dmax_off=%zu top=%d dmax=%d probe_bits=%d\n",
+            d_off, top_off, dmax_off, want_top, dmax, BN_num_bits(probe));
+    BN_free(probe);
+    BN_free(hi);
+}
+
+static void ensure_layout(void)
+{
+    if (!g_bn_layout.detected)
+        detect_bn_layout();
+}
+
+static const BN_ULONG *limbs_of(const BIGNUM *b)
+{
+    const BN_ULONG *d = NULL;
+
+    memcpy(&d, (const unsigned char *)b + g_bn_layout.d_off, sizeof d);
+    return d;
 }
 
 static int top_of(const BIGNUM *b)
 {
-    return b == NULL ? -1 : ((const struct bn_mirror *)b)->top;
+    int top = 0, bits;
+
+    if (b == NULL)
+        return -1;
+    ensure_layout();
+    memcpy(&top, (const unsigned char *)b + g_bn_layout.top_off, sizeof top);
+    bits = BN_num_bits(b);
+    if (top <= 0 && bits > 0)
+        ct_fail("BIGNUM %p: BN_num_bits=%d but detected top=%d (d_off=%zu, "
+                "top_off=%zu); refusing to taint nothing",
+                (const void *)b, bits, top, g_bn_layout.d_off,
+                g_bn_layout.top_off);
+    return top;
+}
+
+static void mark_secret(const BIGNUM *b)
+{
+    const BN_ULONG *d;
+    int top;
+
+    if (b == NULL)
+        ct_fail("mark_secret: NULL BIGNUM");
+    g_taint_requested = 1;
+    top = top_of(b);
+    d = limbs_of(b);
+    if (BN_num_bits(b) > 0 && d == NULL)
+        ct_fail("BIGNUM %p: BN_num_bits=%d but limb pointer is NULL",
+                (const void *)b, BN_num_bits(b));
+    if (top > 0 && d != NULL) {
+        VALGRIND_MAKE_MEM_UNDEFINED(d, (size_t)top * sizeof(BN_ULONG));
+        g_marked_limbs += (size_t)top;
+    }
+}
+
+static void unmark_secret(const BIGNUM *b)
+{
+    const BN_ULONG *d;
+    int top;
+
+    if (b == NULL)
+        return;
+    ensure_layout();
+    memcpy(&top, (const unsigned char *)b + g_bn_layout.top_off, sizeof top);
+    d = limbs_of(b);
+    if (top > 0 && d != NULL)
+        VALGRIND_MAKE_MEM_DEFINED(d, (size_t)top * sizeof(BN_ULONG));
 }
 
 static uint64_t fnv1a(const unsigned char *p, size_t n)
@@ -363,6 +545,64 @@ static int run_noncrt(const char *der_path, int taint_d, int blind)
     return rc;
 }
 
+/* Positive control: deliberately leaky comparison, early exit on the first
+ * mismatching byte.  memcheck must report a conditional jump on the secret.
+ * It uses no BIGNUM at all, so it exercises the instrument on the authority as
+ * well as on the crate; if it stays silent the harness is still broken. */
+static int do_cmpnaive(void)
+{
+    unsigned char *a = NULL, *b = NULL;
+    volatile unsigned char acc = 0;
+    int i, r = 0;
+
+    if (posix_memalign((void **)&a, 64, 4096) != 0 ||
+        posix_memalign((void **)&b, 64, 4096) != 0) {
+        free(a);
+        free(b);
+        return 0;
+    }
+    memset(a, 0x5a, 4096);
+    memset(b, 0x5a, 4096);
+    b[4095] ^= 0x01;
+    VALGRIND_MAKE_MEM_UNDEFINED(a, 4096);
+    for (i = 0; i < 4096; i++) {
+        if (a[i] != b[i]) {   /* branch on secret */
+            r = 1;
+            break;
+        }
+        acc = (unsigned char)(acc * 3u + b[i]);
+    }
+    VALGRIND_MAKE_MEM_DEFINED(a, 4096);
+    g_sink = r + acc;
+    free(a);
+    free(b);
+    return 1;
+}
+
+/* Negative control: a full-length constant-pattern compare must stay silent. */
+static int do_cmpcmp(void)
+{
+    unsigned char *a = NULL, *b = NULL;
+    int r;
+
+    if (posix_memalign((void **)&a, 64, 4096) != 0 ||
+        posix_memalign((void **)&b, 64, 4096) != 0) {
+        free(a);
+        free(b);
+        return 0;
+    }
+    memset(a, 0x5a, 4096);
+    memset(b, 0x5a, 4096);
+    b[4095] ^= 0x01;
+    VALGRIND_MAKE_MEM_UNDEFINED(a, 4096);
+    r = CRYPTO_memcmp(a, b, 4096);
+    VALGRIND_MAKE_MEM_DEFINED(a, 4096);
+    g_sink = r;
+    free(a);
+    free(b);
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
     const char *mode = argc > 1 ? argv[1] : "";
@@ -415,15 +655,21 @@ int main(int argc, char **argv)
         ok = run_noncrt(der, 1, 1);
     else if (strcmp(mode, "crt_blind_repeat") == 0)
         ok = run_crt_repeat(der);
+    else if (strcmp(mode, "cmpnaive") == 0)
+        ok = do_cmpnaive();
+    else if (strcmp(mode, "cmpcmp") == 0)
+        ok = do_cmpcmp();
     else {
         fprintf(stderr,
                 "usage: %s crt|crt_exp|crt_primes|crt_ctl|crt_dec|crt_dec_exp|"
                 "crt_dec_primes|crt_dec_ctl|noncrt|noncrt_ctl|"
                 "crt_blind|crt_exp_blind|crt_dec_blind|noncrt_blind|"
-                "crt_blind_repeat [rsa2048.der]\n",
+                "crt_blind_repeat|cmpnaive|cmpcmp [rsa2048.der]\n",
                 argv[0]);
         return 2;
     }
+    if (g_taint_requested && g_marked_limbs == 0)
+        ct_fail("taint was requested but no BIGNUM limbs were marked");
     fprintf(stderr, "ctrsa.%s.returned=%d\n", mode, ok);
     return ok ? 0 : 1;
 }

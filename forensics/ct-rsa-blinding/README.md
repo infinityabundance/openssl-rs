@@ -293,3 +293,15 @@ No context count is statistical timing evidence. The negative above does not
 establish that `BN_BLINDING_update`/`convert_ex` are constant-time if their
 operands become secret-derived, nor does it classify the `noncrt` residue. The
 harness reuse of one `RSA` object is not an authority differential.
+
+## Authority-side harness repair (2026-12-05)
+
+The authority half of `ct_rsa.c` used to hard-code this crate's BIGNUM layout, so
+its runs marked nothing and were void. The driver now detects the header at run
+time and aborts if it would mark nothing; a `cmpnaive` positive control fires on
+the authority. Authority `noncrt`/`noncrt_blind` now report **2/3** contexts
+(`bn_correct_top`, `bn2binpad`), while the crate stays **9/11**. The repair, the
+positive control and the resulting correction to
+`forensics/ct-residue-ranking/RANKING.md` A.4/A.5 are in
+`forensics/ct-authority-harness/README.md` (ledger
+`CT-AUTHORITY-TAINT-HARNESS`).

@@ -71,35 +71,56 @@ for the `rsa_noncrt` profile.
 - No frame observes a limb *value* directly; they observe the operand **length**
   (top limb) of the secret-derived unblinding product.
 
-## A.4 Authority counterpart (pinned source; binary run invalid)
+## A.4 Authority counterpart (pinned source and repaired binary run)
 
-The authority's own non-CRT private operation is variable-time **by design**:
-`BN_mod_exp_mont` branches on secret exponent bits (`bn_exp.c:414`, `:434`,
-`BN_is_bit_set(p, wstart…)`). At the same unblinding operation the authority also
-conditions on operand tops: `BN_BLINDING_invert_ex` (`bn_blind.c:178–190`) tests
-`n->dmax >= r->top` and forms `mask` from `ntop`/`rtop`, and `bn_mul_mont_fixed_top`
-(`bn_mont.c:44`, `:56`) branches on `a->top == num && b->top == num` and
-`(a->top + b->top) > 2*num`. Only the closing trim, `bn_correct_top_consttime`, is
-branchless.
+The authority's own non-CRT private operation is not constant-time on the
+secret-derived result. With the repaired `ct_rsa.c` (runtime layout detection,
+positive control fired; ledger `CT-AUTHORITY-TAINT-HARNESS`) against the pinned
+3.6.4 binary `forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3`
+(sha256 `611e511d…`), the raw logs
+`forensics/ct-rsa-blinding/raw/auth.noncrt.repaired.log` and
+`auth.noncrt_blind.repaired.log` report:
 
-**The authority binary run is not usable as evidence.** The same driver compiled
-against the authority libcrypto prints `ctrsa.operands=top d=0`, versus `top d=32`
-for the crate: `ct_rsa.c`'s `struct bn_mirror { char pad[8]; BN_ULONG *d; int top; }`
-is crate-specific, so `mark_secret` saw `top == 0` and tainted nothing. The resulting
-`ERROR SUMMARY: 0 errors from 0 contexts` is a harness no-op, **not** evidence that
-the authority is constant-time. It is recorded as `NOT_RUN`, not PASS.
+| mode | contexts | top frames |
+|---|---:|---|
+| `noncrt` | **2** | `bn_correct_top` (called by `BN_mod_exp_mont_consttime`), `bn2binpad` |
+| `noncrt_blind` | **3** | `bn_correct_top` (same), `bn2binpad` ×2 |
+
+Two corrections to the earlier source-only statement follow from the binary run:
+
+- `rsa_ossl_private_encrypt` sets `BN_FLG_CONSTTIME` on `d` (`rsa_ossl.c:404`), so
+  `BN_mod_exp_mont` dispatches to `BN_mod_exp_mont_consttime` (`bn_exp.c:332–335`),
+  **not** to the variable-time sliding window. No context appears at the
+  `bn_exp.c:414`/`:434` `BN_is_bit_set` sites; the exponent is not branched on
+  bit-by-bit here. The earlier "variable-time on secret exponent bits" claim was
+  wrong for this call site.
+- The authority's observed variable-time point is `bn_correct_top`, the trim of the
+  secret-derived **result** inside `BN_mod_exp_mont_consttime`, plus the final
+  `bn2binpad` export. The run shows **no** context in `BN_BLINDING_invert_ex` or
+  `bn_mul_mont_fixed_top`: the harness taints limb **contents**, not the `top`
+  length metadata those functions branch on, so their source-level top branches are
+  not observable under this taint model.
+
+The operation is therefore variable-time, but at `bn_correct_top`/`bn2binpad`, not
+at the exponent window and not (observably) at the unblinding multiply. The run
+supports the broad "authority leaks the secret-derived result top" reading and
+contradicts the earlier "same places" specificity.
 
 ## A.5 Verdict per current blind-only context
 
 | contexts | verdict | evidence |
 |---|---|---|
-| 1–8 (all 8) | **`matches-authority-variable-time`** | operand-length/top dependence; the authority conditions on the same tops in `BN_BLINDING_invert_ex`/`bn_mul_mont_fixed_top`, and its non-CRT `BN_mod_exp_mont` is already variable-time on the secret exponent |
+| 1–8 (all 8) | **`authority-variable-on-the-same-secret-derived-top; same-function counterpart not observed`** | The authority binary is variable-time on the top of a secret-derived result at `bn_correct_top` (A.4, 2/3 contexts), the same **class** of quantity these crate frames observe (the operand top/length of a secret-derived value), though at a different operation. No authority context appears at `BN_BLINDING_invert_ex`/`bn_mul_mont_fixed_top`, so a same-function counterpart is **not** established by the binary; the old `matches-authority-variable-time` verdict was source-only. |
 
 **No `secret-dependent-and-not-in-authority` context remains in the current
 candidate.** The pre-fix `BN_mod_mul_montgomery` `store → limbs::normalise`
-context (`0x4D6C006` in the old log) *was* such a divergence — the authority trims
-with branchless `bn_correct_top_consttime` — and it is the defect already fixed at
-`1136a2e8c`. It is history, not a current finding.
+context (`0x4D6C006` in the old log) *was* such a divergence — the authority's
+unblinding trim is branchless `bn_correct_top_consttime` — and it is the defect
+already fixed at `1136a2e8c`. It is history, not a current finding. The repaired
+binary does **not** show the current 8 blind-only frames at the same functions as
+any authority context; it shows the authority exposing the same secret-derived
+top elsewhere (`bn_correct_top`). Treating that as equivalence is an inference,
+not an observation.
 
 ## A.6 The pre-fix 23 contexts (historical, DSO `0d5bdb7e…` only)
 
@@ -144,7 +165,7 @@ geometry; `unreachable`/`underivable` is used rather than guessed.
 | 2 | `ecdsa` `sign_sig_impl`; `known-and-attributed-residue` | `src/ec/ecdsa_ossl.rs:1360` (normalising `BN_mod_mul_montgomery`), `:1371` (`BN_is_zero`), `src/bn/limbs.rs:323` | top-limb store: P-521 521-bit top limb = 9 bits → **2⁻⁹ ≈ 1/512**; P-256/P-384 top limb 64 bits → **2⁻⁶⁴**; `BN_is_zero` low-limb scan → 2⁻⁶⁴ on all | high (request signatures), but `s` is the published output | top/low-limb position of `s`; **`s` is public** (signature component) | per signature | none for secrecy: `s` is published; `s==0` retry is `1/n ≈ 2⁻²⁵⁶` | authority normalises `s` too (`BN_mod_mul_montgomery` / `BN_is_zero`) |
 | 3 | `ecdsa` `bignum::from_bytes`; `known-and-attributed-residue` | `src/ec/ecdsa_ossl.rs:1044` (`BN_bin2bn(dgst,…)`), `src/bn/bignum.rs:1699`,`:1724`, `src/bn/limbs.rs:41` | recorded site is the **digest** import: P-256 32 B = top limb 64 bits → **2⁻⁶⁴**; P-521 66 B = 528 bits, top limb 16 bits → **2⁻¹⁶** (a 521-bit value would be 2⁻⁹) | high (message chosen by requester), but the operand is the public digest | top-limb length of the message digest — **public** | per signature | none: the operand is public; the harness taints the message only to model the derived nonce | authority `BN_bin2bn` normalises the same import |
 | 4 | `ecdsa` `ossl_bn_gen_dsa_nonce_fixed_top_be32`; `known-and-attributed-residue` | `src/bn/rand.rs:1316`; `be32_lt` `:1274`; accept at `:1428` | P-256-only (32-byte API): `(2²⁵⁶−n)/2²⁵⁶`. `2²⁵⁶−n ≈ 2²²⁴` (order starts `ffffffff00000000…`) → **≈2⁻³² = 2.33e-10** | nonce is RNG/HMAC-derived; attacker cannot choose the candidate | one bit: a discarded candidate was `≥ n`; accepted `k` stays uniform in `[0,n)` | per signature | negligible; the authority redraws on the same event | authority `BN_rand_range` rejects `≥ n` too |
-| 5 | non-CRT unblinding (not a gate witness; current set A.2) | `src/rsa/ossl.rs:1208` → `src/bn/blinding.rs:502` → `src/bn/mont.rs:1224`,`:1073`,`:1075`,`:1081` | operand `top` is secret-derived **every operation**; the distinguishable top-limb shift is RSA-2048 32×64-bit → **2⁻⁶⁴** | decryption oracle: attacker chooses ciphertexts (high trigger), but blinding randomises the top (low value control) | top-limb of the unblinded result; for signing that result is public, for decrypt it precedes padding/return | per private operation | dominated by the authority's already-variable-time `BN_mod_exp_mont`; no new class | authority `BN_BLINDING_invert_ex` masks on the same tops; non-CRT exponent is variable-time |
+| 5 | non-CRT unblinding (not a gate witness; current set A.2) | `src/rsa/ossl.rs:1208` → `src/bn/blinding.rs:502` → `src/bn/mont.rs:1224`,`:1073`,`:1075`,`:1081` | operand `top` is secret-derived **every operation**; the distinguishable top-limb shift is RSA-2048 32×64-bit → **2⁻⁶⁴** | decryption oracle: attacker chooses ciphertexts (high trigger), but blinding randomises the top (low value control) | top-limb of the unblinded result; for signing that result is public, for decrypt it precedes padding/return | per private operation | dominated by the authority's `bn_correct_top` variable trim of the same result; no new class shown | authority variable at `bn_correct_top` (repaired binary, A.4); no observable context at `BN_BLINDING_invert_ex`/`bn_mul_mont_fixed_top`, and the exponent runs `BN_mod_exp_mont_consttime` |
 | 6 | `ecdsa` `fixed_base::typed_base_mul_x`; `known-and-attributed-residue` | `src/ec/p256/fixed_base.rs:1240`; `affine.infinity` `:1251` | P-256-only. Recorded branch = infinity: **0 (unreachable)** because `ecdsa_ossl.rs:615` rejects `k==0`; if the instruction is the coordinate export instead, top limb 64 bits ×2 coords → upper bound **2⁻⁶³** | none (random `k`) | infinity (none) or x-coordinate top limb — `x` becomes the published `r` | per signature | none / published output | authority `EC_POINT_mul` + infinity check |
 | 7 | `ecdsa` `ecdsa_sign_setup`; `known-and-attributed-residue` | `src/ec/ecdsa_ossl.rs:615` (`k_scalar.is_zero_mask`), `:631` (`r_typed.is_zero_mask`); `src/ec/p256.rs:1227` | `P(k=0) ≈ 1/(n−1)`, `P(r=0) ≈ 1/n`, two tests → **≈2⁻²⁵⁵** for P-256 (2⁻³⁸³ P-384, 2⁻⁵²⁰ P-521) | none (random nonce) | essentially none (an astronomically rare redraw event) | per signature | negligible | authority `do { … } while (k==0)` / `r==0` |
 
@@ -175,10 +196,13 @@ occurrence, not by secrecy.
 
 ## Underivable / unresolved
 
-- **Authority binary differential — `NOT_RUN` (unusable).** `ct_rsa.c`'s
-  `bn_mirror` is crate-specific (`pad[8]`); on the authority `top_of(dd) == 0`, so
-  `mark_secret` was a no-op and the run proves nothing. The authority verdicts in
-  A.4/A.5 rest on the pinned 3.6.4 **source**, not the binary.
+- **Authority binary differential — repaired and runnable, but narrower than the
+  source reading.** After `CT-AUTHORITY-TAINT-HARNESS` the authority reports
+  `noncrt` **2** / `noncrt_blind` **3** contexts (A.4). It confirms a variable-time
+  `bn_correct_top`/`bn2binpad` class, but it does **not** observe the same-function
+  `BN_BLINDING_invert_ex`/`bn_mul_mont_fixed_top` branches (the taint model does not
+  taint `top` metadata), and it does not observe the exponent-window branches. The
+  same-function equivalence in A.5 is therefore **not established**.
 - **P-521 nonce-derivation rejection probability — `underivable` here.** The typed
   `ossl_bn_gen_dsa_nonce_fixed_top_be32` API is 32-byte/P-256 only; P-384/P-521 use
   the generic path, so no P-521 value is claimed.

@@ -1,0 +1,35 @@
+==9147== Memcheck, a memory error detector
+==9147== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==9147== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==9147== Command: /work/forensics/ct-rsa-blinding/raw/ct_rsa_auth noncrt_blind /work/courts/phase18/timing/fixtures/rsa2048.der
+==9147== Parent PID: 9140
+==9147== 
+==9147== Conditional jump or move depends on uninitialised value(s)
+==9147==    at 0x49950C5: bn_correct_top (in /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3)
+==9147==    by 0x498DBB7: BN_mod_exp_mont_consttime (in /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3)
+==9147==    by 0x4BA9F0E: rsa_ossl_private_encrypt (in /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3)
+==9147==    by 0x10B1BA: run_noncrt (ct_rsa.c:535)
+==9147==    by 0x10BD82: main (ct_rsa.c:655)
+==9147== 
+==9147== Conditional jump or move depends on uninitialised value(s)
+==9147==    at 0x4995574: bn2binpad (in /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3)
+==9147==    by 0x4BA9E00: rsa_ossl_private_encrypt (in /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3)
+==9147==    by 0x10B1BA: run_noncrt (ct_rsa.c:535)
+==9147==    by 0x10BD82: main (ct_rsa.c:655)
+==9147== 
+==9147== Conditional jump or move depends on uninitialised value(s)
+==9147==    at 0x4995549: bn2binpad (in /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3)
+==9147==    by 0x4BA9E00: rsa_ossl_private_encrypt (in /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3)
+==9147==    by 0x10B1BA: run_noncrt (ct_rsa.c:535)
+==9147==    by 0x10BD82: main (ct_rsa.c:655)
+==9147== 
+==9147== 
+==9147== HEAP SUMMARY:
+==9147==     in use at exit: 0 bytes in 0 blocks
+==9147==   total heap usage: 5,382 allocs, 5,382 frees, 352,621 bytes allocated
+==9147== 
+==9147== For a detailed leak analysis, rerun with: --leak-check=full
+==9147== 
+==9147== Use --track-origins=yes to see where uninitialised values come from
+==9147== For lists of detected and suppressed errors, rerun with: -s
+==9147== ERROR SUMMARY: 34 errors from 3 contexts (suppressed: 0 from 0)
