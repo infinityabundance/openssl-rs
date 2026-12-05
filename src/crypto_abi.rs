@@ -719,7 +719,543 @@ unsafe extern "C" {
         x: *mut crate::x509_leaf::X509,
         pkey: *mut crate::evp_leaf::EvpPkey,
     ) -> c_int;
+
+    // --- X509_STORE / X509_STORE_CTX / X509_VERIFY_PARAM / X509_LOOKUP ABI ---------------
+    // These are the entry points the SSL artifact consumes. Their signatures are leaf-clean:
+    // `X509Store`, `X509StoreCtx`, `X509VerifyParam`, `X509Lookup` and `X509LookupMethod` are
+    // the leaf layouts, and `X509_OBJECT`/`X509_CRL` appear only inside erased callback typedefs.
+
+    /// `X509_STORE *X509_STORE_new(void)`
+    pub(crate) unsafe fn X509_STORE_new() -> *mut crate::x509_leaf::X509Store;
+    /// `void X509_STORE_free(X509_STORE *xs)`
+    pub(crate) unsafe fn X509_STORE_free(xs: *mut crate::x509_leaf::X509Store);
+    /// `int X509_STORE_up_ref(X509_STORE *xs)`
+    pub(crate) unsafe fn X509_STORE_up_ref(xs: *mut crate::x509_leaf::X509Store) -> c_int;
+    /// `X509_LOOKUP *X509_STORE_add_lookup(X509_STORE *xs, X509_LOOKUP_METHOD *m)`
+    pub(crate) unsafe fn X509_STORE_add_lookup(
+        xs: *mut crate::x509_leaf::X509Store,
+        m: *mut crate::x509_leaf::X509LookupMethod,
+    ) -> *mut crate::x509_leaf::X509Lookup;
+    /// `int X509_STORE_add_cert(X509_STORE *xs, X509 *x)`
+    pub(crate) unsafe fn X509_STORE_add_cert(
+        xs: *mut crate::x509_leaf::X509Store,
+        x: *mut crate::x509_leaf::X509,
+    ) -> c_int;
+    /// `int X509_STORE_load_file_ex(X509_STORE *ctx, const char *file, OSSL_LIB_CTX *libctx,
+    /// const char *propq)`
+    pub(crate) unsafe fn X509_STORE_load_file_ex(
+        ctx: *mut crate::x509_leaf::X509Store,
+        file: *const c_char,
+        libctx: *mut c_void,
+        propq: *const c_char,
+    ) -> c_int;
+    /// `int X509_STORE_load_path(X509_STORE *ctx, const char *path)`
+    pub(crate) unsafe fn X509_STORE_load_path(
+        ctx: *mut crate::x509_leaf::X509Store,
+        path: *const c_char,
+    ) -> c_int;
+    /// `int X509_STORE_load_store_ex(X509_STORE *ctx, const char *uri, OSSL_LIB_CTX *libctx,
+    /// const char *propq)`
+    pub(crate) unsafe fn X509_STORE_load_store_ex(
+        ctx: *mut crate::x509_leaf::X509Store,
+        uri: *const c_char,
+        libctx: *mut c_void,
+        propq: *const c_char,
+    ) -> c_int;
+    /// `int X509_STORE_set_default_paths_ex(X509_STORE *ctx, OSSL_LIB_CTX *libctx,
+    /// const char *propq)`
+    pub(crate) unsafe fn X509_STORE_set_default_paths_ex(
+        ctx: *mut crate::x509_leaf::X509Store,
+        libctx: *mut c_void,
+        propq: *const c_char,
+    ) -> c_int;
+
+    /// `X509_STORE_CTX *X509_STORE_CTX_new_ex(OSSL_LIB_CTX *libctx, const char *propq)`
+    pub(crate) unsafe fn X509_STORE_CTX_new_ex(
+        libctx: *mut c_void,
+        propq: *const c_char,
+    ) -> *mut crate::x509_leaf::X509StoreCtx;
+    /// `void X509_STORE_CTX_free(X509_STORE_CTX *ctx)`
+    pub(crate) unsafe fn X509_STORE_CTX_free(ctx: *mut crate::x509_leaf::X509StoreCtx);
+    /// `int X509_STORE_CTX_init(X509_STORE_CTX *ctx, X509_STORE *store, X509 *x509,
+    /// STACK_OF(X509) *chain)`
+    pub(crate) unsafe fn X509_STORE_CTX_init(
+        ctx: *mut crate::x509_leaf::X509StoreCtx,
+        store: *mut crate::x509_leaf::X509Store,
+        x509: *mut crate::x509_leaf::X509,
+        chain: *mut crate::evp_leaf::OpenSslStack,
+    ) -> c_int;
+    /// `int X509_STORE_CTX_set_default(X509_STORE_CTX *ctx, const char *name)`
+    pub(crate) unsafe fn X509_STORE_CTX_set_default(
+        ctx: *mut crate::x509_leaf::X509StoreCtx,
+        name: *const c_char,
+    ) -> c_int;
+    /// `int X509_STORE_CTX_set_ex_data(X509_STORE_CTX *ctx, int idx, void *data)`
+    pub(crate) unsafe fn X509_STORE_CTX_set_ex_data(
+        ctx: *mut crate::x509_leaf::X509StoreCtx,
+        idx: c_int,
+        data: *mut c_void,
+    ) -> c_int;
+    /// `int X509_STORE_CTX_get_error(const X509_STORE_CTX *ctx)`
+    pub(crate) unsafe fn X509_STORE_CTX_get_error(
+        ctx: *const crate::x509_leaf::X509StoreCtx,
+    ) -> c_int;
+    /// `void X509_STORE_CTX_set_error(X509_STORE_CTX *ctx, int err)`
+    pub(crate) unsafe fn X509_STORE_CTX_set_error(
+        ctx: *mut crate::x509_leaf::X509StoreCtx,
+        err: c_int,
+    );
+    /// `STACK_OF(X509) *X509_STORE_CTX_get0_chain(const X509_STORE_CTX *ctx)`
+    pub(crate) unsafe fn X509_STORE_CTX_get0_chain(
+        ctx: *const crate::x509_leaf::X509StoreCtx,
+    ) -> *mut crate::evp_leaf::OpenSslStack;
+    /// `STACK_OF(X509) *X509_STORE_CTX_get1_chain(const X509_STORE_CTX *ctx)`
+    pub(crate) unsafe fn X509_STORE_CTX_get1_chain(
+        ctx: *const crate::x509_leaf::X509StoreCtx,
+    ) -> *mut crate::evp_leaf::OpenSslStack;
+    /// `void X509_STORE_CTX_set_verify_cb(X509_STORE_CTX *ctx, X509_STORE_CTX_verify_cb cb)`
+    pub(crate) unsafe fn X509_STORE_CTX_set_verify_cb(
+        ctx: *mut crate::x509_leaf::X509StoreCtx,
+        verify_cb: crate::x509_leaf::X509_STORE_CTX_verify_cb,
+    );
+    /// `X509_VERIFY_PARAM *X509_STORE_CTX_get0_param(const X509_STORE_CTX *ctx)`
+    pub(crate) unsafe fn X509_STORE_CTX_get0_param(
+        ctx: *const crate::x509_leaf::X509StoreCtx,
+    ) -> *mut crate::x509_leaf::X509VerifyParam;
+    /// `int X509_verify_cert(X509_STORE_CTX *ctx)`
+    pub(crate) unsafe fn X509_verify_cert(ctx: *mut crate::x509_leaf::X509StoreCtx) -> c_int;
+
+    /// `X509_VERIFY_PARAM *X509_VERIFY_PARAM_new(void)`
+    pub(crate) safe fn X509_VERIFY_PARAM_new() -> *mut crate::x509_leaf::X509VerifyParam;
+    /// `void X509_VERIFY_PARAM_free(X509_VERIFY_PARAM *param)`
+    pub(crate) unsafe fn X509_VERIFY_PARAM_free(param: *mut crate::x509_leaf::X509VerifyParam);
+    /// `int X509_VERIFY_PARAM_inherit(X509_VERIFY_PARAM *dest, const X509_VERIFY_PARAM *src)`
+    pub(crate) unsafe fn X509_VERIFY_PARAM_inherit(
+        dest: *mut crate::x509_leaf::X509VerifyParam,
+        src: *const crate::x509_leaf::X509VerifyParam,
+    ) -> c_int;
+    /// `int X509_VERIFY_PARAM_set1(X509_VERIFY_PARAM *to, const X509_VERIFY_PARAM *from)`
+    pub(crate) unsafe fn X509_VERIFY_PARAM_set1(
+        to: *mut crate::x509_leaf::X509VerifyParam,
+        from: *const crate::x509_leaf::X509VerifyParam,
+    ) -> c_int;
+    /// `int X509_VERIFY_PARAM_set_purpose(X509_VERIFY_PARAM *param, int purpose)`
+    pub(crate) unsafe fn X509_VERIFY_PARAM_set_purpose(
+        param: *mut crate::x509_leaf::X509VerifyParam,
+        purpose: c_int,
+    ) -> c_int;
+    /// `int X509_VERIFY_PARAM_set_trust(X509_VERIFY_PARAM *param, int trust)`
+    pub(crate) unsafe fn X509_VERIFY_PARAM_set_trust(
+        param: *mut crate::x509_leaf::X509VerifyParam,
+        trust: c_int,
+    ) -> c_int;
+    /// `void X509_VERIFY_PARAM_set_depth(X509_VERIFY_PARAM *param, int depth)`
+    pub(crate) unsafe fn X509_VERIFY_PARAM_set_depth(
+        param: *mut crate::x509_leaf::X509VerifyParam,
+        depth: c_int,
+    );
+    /// `void X509_VERIFY_PARAM_set_auth_level(X509_VERIFY_PARAM *param, int auth_level)`
+    pub(crate) unsafe fn X509_VERIFY_PARAM_set_auth_level(
+        param: *mut crate::x509_leaf::X509VerifyParam,
+        auth_level: c_int,
+    );
+    /// `char *X509_VERIFY_PARAM_get0_host(X509_VERIFY_PARAM *param, int idx)`
+    pub(crate) unsafe fn X509_VERIFY_PARAM_get0_host(
+        param: *mut crate::x509_leaf::X509VerifyParam,
+        idx: c_int,
+    ) -> *mut c_char;
+    /// `int X509_VERIFY_PARAM_set1_host(X509_VERIFY_PARAM *param, const char *name,
+    /// size_t namelen)`
+    pub(crate) unsafe fn X509_VERIFY_PARAM_set1_host(
+        param: *mut crate::x509_leaf::X509VerifyParam,
+        name: *const c_char,
+        namelen: usize,
+    ) -> c_int;
+    /// `int X509_VERIFY_PARAM_add1_host(X509_VERIFY_PARAM *param, const char *name,
+    /// size_t namelen)`
+    pub(crate) unsafe fn X509_VERIFY_PARAM_add1_host(
+        param: *mut crate::x509_leaf::X509VerifyParam,
+        name: *const c_char,
+        namelen: usize,
+    ) -> c_int;
+    /// `void X509_VERIFY_PARAM_set_hostflags(X509_VERIFY_PARAM *param, unsigned int flags)`
+    pub(crate) unsafe fn X509_VERIFY_PARAM_set_hostflags(
+        param: *mut crate::x509_leaf::X509VerifyParam,
+        flags: c_uint,
+    );
+    /// `char *X509_VERIFY_PARAM_get0_peername(const X509_VERIFY_PARAM *param)`
+    pub(crate) unsafe fn X509_VERIFY_PARAM_get0_peername(
+        param: *const crate::x509_leaf::X509VerifyParam,
+    ) -> *mut c_char;
+    /// `void X509_VERIFY_PARAM_move_peername(X509_VERIFY_PARAM *to, X509_VERIFY_PARAM *from)`
+    pub(crate) unsafe fn X509_VERIFY_PARAM_move_peername(
+        to: *mut crate::x509_leaf::X509VerifyParam,
+        from: *mut crate::x509_leaf::X509VerifyParam,
+    );
+    /// `char *X509_VERIFY_PARAM_get1_ip_asc(X509_VERIFY_PARAM *param)`
+    pub(crate) unsafe fn X509_VERIFY_PARAM_get1_ip_asc(
+        param: *mut crate::x509_leaf::X509VerifyParam,
+    ) -> *mut c_char;
+    /// `int X509_VERIFY_PARAM_set1_ip(X509_VERIFY_PARAM *param, const unsigned char *ip,
+    /// size_t iplen)`
+    pub(crate) unsafe fn X509_VERIFY_PARAM_set1_ip(
+        param: *mut crate::x509_leaf::X509VerifyParam,
+        ip: *const c_uchar,
+        iplen: usize,
+    ) -> c_int;
+    /// `int X509_VERIFY_PARAM_set1_ip_asc(X509_VERIFY_PARAM *param, const char *ipasc)`
+    pub(crate) unsafe fn X509_VERIFY_PARAM_set1_ip_asc(
+        param: *mut crate::x509_leaf::X509VerifyParam,
+        ipasc: *const c_char,
+    ) -> c_int;
+    /// `int X509_VERIFY_PARAM_get_depth(const X509_VERIFY_PARAM *param)`
+    pub(crate) unsafe fn X509_VERIFY_PARAM_get_depth(
+        param: *const crate::x509_leaf::X509VerifyParam,
+    ) -> c_int;
+
+    /// `int X509_LOOKUP_ctrl(X509_LOOKUP *ctx, int cmd, const char *argc, long argl,
+    /// char **ret)`
+    pub(crate) unsafe fn X509_LOOKUP_ctrl(
+        ctx: *mut crate::x509_leaf::X509Lookup,
+        cmd: c_int,
+        argc: *const c_char,
+        argl: c_long,
+        ret: *mut *mut c_char,
+    ) -> c_int;
+    /// `int X509_LOOKUP_ctrl_ex(X509_LOOKUP *ctx, int cmd, const char *argc, long argl,
+    /// char **ret, OSSL_LIB_CTX *libctx, const char *propq)`
+    pub(crate) unsafe fn X509_LOOKUP_ctrl_ex(
+        ctx: *mut crate::x509_leaf::X509Lookup,
+        cmd: c_int,
+        argc: *const c_char,
+        argl: c_long,
+        ret: *mut *mut c_char,
+        libctx: *mut c_void,
+        propq: *const c_char,
+    ) -> c_int;
+    /// `X509_LOOKUP_METHOD *X509_LOOKUP_hash_dir(void)`
+    pub(crate) unsafe fn X509_LOOKUP_hash_dir() -> *mut crate::x509_leaf::X509LookupMethod;
+    /// `X509_LOOKUP_METHOD *X509_LOOKUP_file(void)`
+    pub(crate) unsafe fn X509_LOOKUP_file() -> *mut crate::x509_leaf::X509LookupMethod;
+    /// `X509_LOOKUP_METHOD *X509_LOOKUP_store(void)`
+    pub(crate) unsafe fn X509_LOOKUP_store() -> *mut crate::x509_leaf::X509LookupMethod;
 }
+
+const _: unsafe extern "C" fn() -> *mut crate::x509_leaf::X509Store = X509_STORE_new;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn() -> *mut crate::x509_leaf::X509Store =
+    crate::x509::x509_lu::X509_STORE_new;
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509Store) = X509_STORE_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509Store) =
+    crate::x509::x509_lu::X509_STORE_free;
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509Store) -> c_int = X509_STORE_up_ref;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509Store) -> c_int =
+    crate::x509::x509_lu::X509_STORE_up_ref;
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509Store,
+    *mut crate::x509_leaf::X509LookupMethod,
+) -> *mut crate::x509_leaf::X509Lookup = X509_STORE_add_lookup;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509Store,
+    *mut crate::x509_leaf::X509LookupMethod,
+) -> *mut crate::x509_leaf::X509Lookup = crate::x509::x509_lu::X509_STORE_add_lookup;
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509Store,
+    *mut crate::x509_leaf::X509,
+) -> c_int = X509_STORE_add_cert;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509Store,
+    *mut crate::x509_leaf::X509,
+) -> c_int = crate::x509::x509_lu::X509_STORE_add_cert;
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509Store,
+    *const c_char,
+    *mut c_void,
+    *const c_char,
+) -> c_int = X509_STORE_load_file_ex;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509Store,
+    *const c_char,
+    *mut c_void,
+    *const c_char,
+) -> c_int = crate::x509::x509_d2::X509_STORE_load_file_ex;
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509Store, *const c_char) -> c_int =
+    X509_STORE_load_path;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509Store, *const c_char) -> c_int =
+    crate::x509::x509_d2::X509_STORE_load_path;
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509Store,
+    *const c_char,
+    *mut c_void,
+    *const c_char,
+) -> c_int = X509_STORE_load_store_ex;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509Store,
+    *const c_char,
+    *mut c_void,
+    *const c_char,
+) -> c_int = crate::x509::x509_d2::X509_STORE_load_store_ex;
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509Store,
+    *mut c_void,
+    *const c_char,
+) -> c_int = X509_STORE_set_default_paths_ex;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509Store,
+    *mut c_void,
+    *const c_char,
+) -> c_int = crate::x509::x509_d2::X509_STORE_set_default_paths_ex;
+
+const _: unsafe extern "C" fn(*mut c_void, *const c_char) -> *mut crate::x509_leaf::X509StoreCtx =
+    X509_STORE_CTX_new_ex;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut c_void, *const c_char) -> *mut crate::x509_leaf::X509StoreCtx =
+    crate::x509::x509_vfy::X509_STORE_CTX_new_ex;
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509StoreCtx) = X509_STORE_CTX_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509StoreCtx) =
+    crate::x509::x509_vfy::X509_STORE_CTX_free;
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509StoreCtx,
+    *mut crate::x509_leaf::X509Store,
+    *mut crate::x509_leaf::X509,
+    *mut crate::evp_leaf::OpenSslStack,
+) -> c_int = X509_STORE_CTX_init;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509StoreCtx,
+    *mut crate::x509_leaf::X509Store,
+    *mut crate::x509_leaf::X509,
+    *mut crate::evp_leaf::OpenSslStack,
+) -> c_int = crate::x509::x509_vfy::X509_STORE_CTX_init;
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509StoreCtx, *const c_char) -> c_int =
+    X509_STORE_CTX_set_default;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509StoreCtx, *const c_char) -> c_int =
+    crate::x509::x509_vfy::X509_STORE_CTX_set_default;
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509StoreCtx, c_int, *mut c_void) -> c_int =
+    X509_STORE_CTX_set_ex_data;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509StoreCtx, c_int, *mut c_void) -> c_int =
+    crate::x509::x509_vfy::X509_STORE_CTX_set_ex_data;
+const _: unsafe extern "C" fn(*const crate::x509_leaf::X509StoreCtx) -> c_int =
+    X509_STORE_CTX_get_error;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const crate::x509_leaf::X509StoreCtx) -> c_int =
+    crate::x509::x509_vfy::X509_STORE_CTX_get_error;
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509StoreCtx, c_int) =
+    X509_STORE_CTX_set_error;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509StoreCtx, c_int) =
+    crate::x509::x509_vfy::X509_STORE_CTX_set_error;
+const _: unsafe extern "C" fn(
+    *const crate::x509_leaf::X509StoreCtx,
+) -> *mut crate::evp_leaf::OpenSslStack = X509_STORE_CTX_get0_chain;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *const crate::x509_leaf::X509StoreCtx,
+) -> *mut crate::evp_leaf::OpenSslStack = crate::x509::x509_vfy::X509_STORE_CTX_get0_chain;
+const _: unsafe extern "C" fn(
+    *const crate::x509_leaf::X509StoreCtx,
+) -> *mut crate::evp_leaf::OpenSslStack = X509_STORE_CTX_get1_chain;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *const crate::x509_leaf::X509StoreCtx,
+) -> *mut crate::evp_leaf::OpenSslStack = crate::x509::x509_vfy::X509_STORE_CTX_get1_chain;
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509StoreCtx,
+    crate::x509_leaf::X509_STORE_CTX_verify_cb,
+) = X509_STORE_CTX_set_verify_cb;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509StoreCtx,
+    crate::x509_leaf::X509_STORE_CTX_verify_cb,
+) = crate::x509::x509_vfy::X509_STORE_CTX_set_verify_cb;
+const _: unsafe extern "C" fn(
+    *const crate::x509_leaf::X509StoreCtx,
+) -> *mut crate::x509_leaf::X509VerifyParam = X509_STORE_CTX_get0_param;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *const crate::x509_leaf::X509StoreCtx,
+) -> *mut crate::x509_leaf::X509VerifyParam = crate::x509::x509_vfy::X509_STORE_CTX_get0_param;
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509StoreCtx) -> c_int = X509_verify_cert;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509StoreCtx) -> c_int =
+    crate::x509::x509_vfy::X509_verify_cert;
+
+const _: extern "C" fn() -> *mut crate::x509_leaf::X509VerifyParam = X509_VERIFY_PARAM_new;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: extern "C" fn() -> *mut crate::x509_leaf::X509VerifyParam =
+    crate::x509::x509_vpm::X509_VERIFY_PARAM_new;
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509VerifyParam) = X509_VERIFY_PARAM_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509VerifyParam) =
+    crate::x509::x509_vpm::X509_VERIFY_PARAM_free;
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509VerifyParam,
+    *const crate::x509_leaf::X509VerifyParam,
+) -> c_int = X509_VERIFY_PARAM_inherit;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509VerifyParam,
+    *const crate::x509_leaf::X509VerifyParam,
+) -> c_int = crate::x509::x509_vpm::X509_VERIFY_PARAM_inherit;
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509VerifyParam,
+    *const crate::x509_leaf::X509VerifyParam,
+) -> c_int = X509_VERIFY_PARAM_set1;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509VerifyParam,
+    *const crate::x509_leaf::X509VerifyParam,
+) -> c_int = crate::x509::x509_vpm::X509_VERIFY_PARAM_set1;
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509VerifyParam, c_int) -> c_int =
+    X509_VERIFY_PARAM_set_purpose;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509VerifyParam, c_int) -> c_int =
+    crate::x509::x509_vpm::X509_VERIFY_PARAM_set_purpose;
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509VerifyParam, c_int) -> c_int =
+    X509_VERIFY_PARAM_set_trust;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509VerifyParam, c_int) -> c_int =
+    crate::x509::x509_vpm::X509_VERIFY_PARAM_set_trust;
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509VerifyParam, c_int) =
+    X509_VERIFY_PARAM_set_depth;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509VerifyParam, c_int) =
+    crate::x509::x509_vpm::X509_VERIFY_PARAM_set_depth;
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509VerifyParam, c_int) =
+    X509_VERIFY_PARAM_set_auth_level;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509VerifyParam, c_int) =
+    crate::x509::x509_vpm::X509_VERIFY_PARAM_set_auth_level;
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509VerifyParam, c_int) -> *mut c_char =
+    X509_VERIFY_PARAM_get0_host;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509VerifyParam, c_int) -> *mut c_char =
+    crate::x509::x509_vpm::X509_VERIFY_PARAM_get0_host;
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509VerifyParam,
+    *const c_char,
+    usize,
+) -> c_int = X509_VERIFY_PARAM_set1_host;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509VerifyParam,
+    *const c_char,
+    usize,
+) -> c_int = crate::x509::x509_vpm::X509_VERIFY_PARAM_set1_host;
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509VerifyParam,
+    *const c_char,
+    usize,
+) -> c_int = X509_VERIFY_PARAM_add1_host;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509VerifyParam,
+    *const c_char,
+    usize,
+) -> c_int = crate::x509::x509_vpm::X509_VERIFY_PARAM_add1_host;
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509VerifyParam, c_uint) =
+    X509_VERIFY_PARAM_set_hostflags;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509VerifyParam, c_uint) =
+    crate::x509::x509_vpm::X509_VERIFY_PARAM_set_hostflags;
+const _: unsafe extern "C" fn(*const crate::x509_leaf::X509VerifyParam) -> *mut c_char =
+    X509_VERIFY_PARAM_get0_peername;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const crate::x509_leaf::X509VerifyParam) -> *mut c_char =
+    crate::x509::x509_vpm::X509_VERIFY_PARAM_get0_peername;
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509VerifyParam,
+    *mut crate::x509_leaf::X509VerifyParam,
+) = X509_VERIFY_PARAM_move_peername;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509VerifyParam,
+    *mut crate::x509_leaf::X509VerifyParam,
+) = crate::x509::x509_vpm::X509_VERIFY_PARAM_move_peername;
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509VerifyParam) -> *mut c_char =
+    X509_VERIFY_PARAM_get1_ip_asc;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509VerifyParam) -> *mut c_char =
+    crate::x509::x509_vpm::X509_VERIFY_PARAM_get1_ip_asc;
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509VerifyParam,
+    *const c_uchar,
+    usize,
+) -> c_int = X509_VERIFY_PARAM_set1_ip;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509VerifyParam,
+    *const c_uchar,
+    usize,
+) -> c_int = crate::x509::x509_vpm::X509_VERIFY_PARAM_set1_ip;
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509VerifyParam, *const c_char) -> c_int =
+    X509_VERIFY_PARAM_set1_ip_asc;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509VerifyParam, *const c_char) -> c_int =
+    crate::x509::x509_vpm::X509_VERIFY_PARAM_set1_ip_asc;
+const _: unsafe extern "C" fn(*const crate::x509_leaf::X509VerifyParam) -> c_int =
+    X509_VERIFY_PARAM_get_depth;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const crate::x509_leaf::X509VerifyParam) -> c_int =
+    crate::x509::x509_vpm::X509_VERIFY_PARAM_get_depth;
+
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509Lookup,
+    c_int,
+    *const c_char,
+    c_long,
+    *mut *mut c_char,
+) -> c_int = X509_LOOKUP_ctrl;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509Lookup,
+    c_int,
+    *const c_char,
+    c_long,
+    *mut *mut c_char,
+) -> c_int = crate::x509::x509_lu::X509_LOOKUP_ctrl;
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509Lookup,
+    c_int,
+    *const c_char,
+    c_long,
+    *mut *mut c_char,
+    *mut c_void,
+    *const c_char,
+) -> c_int = X509_LOOKUP_ctrl_ex;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509Lookup,
+    c_int,
+    *const c_char,
+    c_long,
+    *mut *mut c_char,
+    *mut c_void,
+    *const c_char,
+) -> c_int = crate::x509::x509_lu::X509_LOOKUP_ctrl_ex;
+const _: unsafe extern "C" fn() -> *mut crate::x509_leaf::X509LookupMethod = X509_LOOKUP_hash_dir;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn() -> *mut crate::x509_leaf::X509LookupMethod =
+    crate::x509::by_dir::X509_LOOKUP_hash_dir;
+const _: unsafe extern "C" fn() -> *mut crate::x509_leaf::X509LookupMethod = X509_LOOKUP_file;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn() -> *mut crate::x509_leaf::X509LookupMethod =
+    crate::x509::by_file::X509_LOOKUP_file;
+const _: unsafe extern "C" fn() -> *mut crate::x509_leaf::X509LookupMethod = X509_LOOKUP_store;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn() -> *mut crate::x509_leaf::X509LookupMethod =
+    crate::x509::by_store::X509_LOOKUP_store;
 
 const _: unsafe extern "C" fn(
     *mut *mut c_void,

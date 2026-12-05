@@ -54,7 +54,23 @@ use crate::crypto_abi::{d2i_X509, X509_free};
 use crate::crypto_abi::{CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_new_ex_data};
 use crate::crypto_abi::{ERR_peek_error, ERR_pop_to_mark, ERR_set_mark};
 use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_get_security_bits, EVP_PKEY_up_ref};
+use crate::crypto_abi::{
+    X509_LOOKUP_ctrl, X509_LOOKUP_ctrl_ex, X509_STORE_add_lookup, X509_STORE_free, X509_STORE_new,
+    X509_STORE_up_ref,
+};
+use crate::crypto_abi::{X509_LOOKUP_file, X509_LOOKUP_hash_dir, X509_LOOKUP_store};
 use crate::crypto_abi::{X509_NAME_dup, X509_NAME_free};
+use crate::crypto_abi::{
+    X509_STORE_load_file_ex, X509_STORE_load_path, X509_STORE_load_store_ex,
+    X509_STORE_set_default_paths_ex,
+};
+use crate::crypto_abi::{
+    X509_VERIFY_PARAM_add1_host, X509_VERIFY_PARAM_free, X509_VERIFY_PARAM_get0_peername,
+    X509_VERIFY_PARAM_get1_ip_asc, X509_VERIFY_PARAM_get_depth, X509_VERIFY_PARAM_inherit,
+    X509_VERIFY_PARAM_new, X509_VERIFY_PARAM_set1, X509_VERIFY_PARAM_set1_host,
+    X509_VERIFY_PARAM_set1_ip, X509_VERIFY_PARAM_set1_ip_asc, X509_VERIFY_PARAM_set_depth,
+    X509_VERIFY_PARAM_set_hostflags, X509_VERIFY_PARAM_set_purpose, X509_VERIFY_PARAM_set_trust,
+};
 use crate::crypto_abi::{X509_chain_up_ref, X509_check_private_key, X509_get0_pubkey};
 use crate::crypto_async::async_wait::{
     ASYNC_WAIT_CTX_get_all_fds, ASYNC_WAIT_CTX_get_changed_fds, ASYNC_WAIT_CTX_get_status,
@@ -125,32 +141,15 @@ use crate::ssl::statem::statem::{
     ossl_statem_set_in_init, SSL_in_before, SSL_in_init, SSL_is_init_finished,
 };
 use crate::ssl::t1_lib::{ssl_cipher_disabled, ssl_set_client_disabled, SigalgsSlot};
-use crate::x509::by_dir::X509_LOOKUP_hash_dir;
-use crate::x509::by_file::X509_LOOKUP_file;
-use crate::x509::by_store::X509_LOOKUP_store;
 use crate::x509::dane::{
     danetls_enabled, danetls_usage_bit, DaneCtx, DanetlsRecord, SslDane, DANETLS_MATCHING_2256,
     DANETLS_MATCHING_2512, DANETLS_MATCHING_FULL, DANETLS_MATCHING_LAST, DANETLS_SELECTOR_CERT,
     DANETLS_SELECTOR_LAST, DANETLS_SELECTOR_SPKI, DANETLS_TA_MASK, DANETLS_USAGE_DANE_EE,
     DANETLS_USAGE_DANE_TA, DANETLS_USAGE_LAST,
 };
-use crate::x509::x509_d2::{
-    X509_STORE_load_file_ex, X509_STORE_load_path, X509_STORE_load_store_ex,
-    X509_STORE_set_default_paths_ex,
-};
-use crate::x509::x509_lu::{
-    X509Store, X509_LOOKUP_ctrl, X509_LOOKUP_ctrl_ex, X509_STORE_add_lookup, X509_STORE_free,
-    X509_STORE_new, X509_STORE_up_ref,
-};
-use crate::x509::x509_vpm::{
-    X509VerifyParam, X509_VERIFY_PARAM_add1_host, X509_VERIFY_PARAM_free,
-    X509_VERIFY_PARAM_get0_peername, X509_VERIFY_PARAM_get1_ip_asc, X509_VERIFY_PARAM_get_depth,
-    X509_VERIFY_PARAM_inherit, X509_VERIFY_PARAM_new, X509_VERIFY_PARAM_set1,
-    X509_VERIFY_PARAM_set1_host, X509_VERIFY_PARAM_set1_ip, X509_VERIFY_PARAM_set1_ip_asc,
-    X509_VERIFY_PARAM_set_depth, X509_VERIFY_PARAM_set_hostflags, X509_VERIFY_PARAM_set_purpose,
-    X509_VERIFY_PARAM_set_trust,
-};
 use crate::x509_leaf::X509Name;
+use crate::x509_leaf::X509Store;
+use crate::x509_leaf::X509VerifyParam;
 use crate::x509_leaf::X509;
 
 /// `OPENSSL_FILE` of this translation unit, used on allocation and `ERR_raise` sites.
@@ -14219,9 +14218,9 @@ mod setter_alias_tests {
     #![allow(clippy::panic)]
 
     use super::*;
+    use crate::crypto_abi::{X509_VERIFY_PARAM_get0_host, X509_VERIFY_PARAM_set1_host};
     use crate::ssl::methods::TLS_method;
     use crate::ssl::tls_srp::{SSL_get_srp_userinfo, SSL_get_srp_username};
-    use crate::x509::x509_vpm::{X509_VERIFY_PARAM_get0_host, X509_VERIFY_PARAM_set1_host};
     use core::ffi::CStr;
 
     fn new_connection() -> (*mut SslCtx, *mut Ssl) {
@@ -14555,8 +14554,8 @@ mod contract_tests {
 
     use crate::crypto_abi::EVP_PKEY_new;
     use crate::crypto_abi::X509_new;
+    use crate::crypto_abi::{X509_STORE_free, X509_STORE_new, X509_STORE_up_ref};
     use crate::ssl::methods::TLS_method;
-    use crate::x509::x509_lu::{X509_STORE_free, X509_STORE_new, X509_STORE_up_ref};
 
     fn new_ctx() -> *mut SslCtx {
         // SAFETY: the method table is process-lifetime; the answer is an owned context.

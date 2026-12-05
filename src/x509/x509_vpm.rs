@@ -180,66 +180,8 @@ const X509_VPM_469: ErrSite = vpm_site(
     ERR_R_PASSED_INVALID_ARGUMENT,
 );
 
-/// `struct X509_VERIFY_PARAM_st` — `crypto/x509/x509_local.h:21-39`.
-///
-/// The verify parameters a chain check reads: the check time, the inheritance and verify flags, the
-/// purpose/trust/depth/auth-level words, the permissible-policy set and the peer-identity members.
-/// `time_t` is `c_long` on the target, so `check_time` sits at offset 8 and the whole is 112 bytes.
-#[repr(C)]
-pub struct X509VerifyParam {
-    /// `char *name` — the table key, owned (but not released by [`X509_VERIFY_PARAM_free`]).
-    pub(crate) name: *mut c_char,
-    /// `time_t check_time` — the time [`X509_VERIFY_PARAM_set_time`] installs.
-    pub(crate) check_time: TimeT,
-    /// `uint32_t inh_flags` — the `X509_VP_FLAG_*` word.
-    pub(crate) inh_flags: c_uint,
-    /// `unsigned long flags` — the `X509_V_FLAG_*` word.
-    pub(crate) flags: c_ulong,
-    /// `int purpose` — the purpose to check untrusted certificates.
-    pub(crate) purpose: c_int,
-    /// `int trust` — the trust setting to check.
-    pub(crate) trust: c_int,
-    /// `int depth` — the verify depth.
-    pub(crate) depth: c_int,
-    /// `int auth_level` — the security level for chain verification.
-    pub(crate) auth_level: c_int,
-    /// `STACK_OF(ASN1_OBJECT) *policies` — the permissible policies, or null.
-    pub(crate) policies: *mut OpenSslStack,
-    /// `STACK_OF(OPENSSL_STRING) *hosts` — the acceptable names, or null.
-    pub(crate) hosts: *mut OpenSslStack,
-    /// `unsigned int hostflags` — the name-matching flags.
-    pub(crate) hostflags: c_uint,
-    /// `char *peername` — the name matched in the peer certificate, or null.
-    pub(crate) peername: *mut c_char,
-    /// `char *email` — the address to match, or null.
-    pub(crate) email: *mut c_char,
-    /// `size_t emaillen` — the length of `email`.
-    pub(crate) emaillen: usize,
-    /// `unsigned char *ip` — the address to match, or null.
-    pub(crate) ip: *mut c_uchar,
-    /// `size_t iplen` — the length of `ip`.
-    pub(crate) iplen: usize,
-}
-
-const _: () = {
-    assert!(core::mem::size_of::<X509VerifyParam>() == 112);
-    assert!(core::mem::offset_of!(X509VerifyParam, name) == 0);
-    assert!(core::mem::offset_of!(X509VerifyParam, check_time) == 8);
-    assert!(core::mem::offset_of!(X509VerifyParam, inh_flags) == 16);
-    assert!(core::mem::offset_of!(X509VerifyParam, flags) == 24);
-    assert!(core::mem::offset_of!(X509VerifyParam, purpose) == 32);
-    assert!(core::mem::offset_of!(X509VerifyParam, trust) == 36);
-    assert!(core::mem::offset_of!(X509VerifyParam, depth) == 40);
-    assert!(core::mem::offset_of!(X509VerifyParam, auth_level) == 44);
-    assert!(core::mem::offset_of!(X509VerifyParam, policies) == 48);
-    assert!(core::mem::offset_of!(X509VerifyParam, hosts) == 56);
-    assert!(core::mem::offset_of!(X509VerifyParam, hostflags) == 64);
-    assert!(core::mem::offset_of!(X509VerifyParam, peername) == 72);
-    assert!(core::mem::offset_of!(X509VerifyParam, email) == 80);
-    assert!(core::mem::offset_of!(X509VerifyParam, emaillen) == 88);
-    assert!(core::mem::offset_of!(X509VerifyParam, ip) == 96);
-    assert!(core::mem::offset_of!(X509VerifyParam, iplen) == 104);
-};
+// The parameter layout now lives in the leaf module; this re-export preserves the old path.
+pub use crate::x509_leaf::X509VerifyParam;
 
 // ---------------------------------------------------------------------------------------------
 // Ownership of the parameter block and its scratch strings

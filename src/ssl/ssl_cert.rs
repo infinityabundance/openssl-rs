@@ -1140,16 +1140,16 @@ pub(crate) unsafe fn ssl_cert_add1_chain_cert(
 pub(crate) unsafe fn ssl_verify_cert_chain(s: *mut Ssl, sk: *mut OpenSslStack) -> c_int {
     use core::ffi::c_long;
 
-    use crate::ssl::ssl_lib::SSL_get_security_level;
-    use crate::x509::x509_vfy::{
+    use crate::crypto_abi::{
         X509_STORE_CTX_free, X509_STORE_CTX_get0_chain, X509_STORE_CTX_get0_param,
         X509_STORE_CTX_get1_chain, X509_STORE_CTX_get_error, X509_STORE_CTX_init,
         X509_STORE_CTX_new_ex, X509_STORE_CTX_set_default, X509_STORE_CTX_set_ex_data,
         X509_STORE_CTX_set_verify_cb, X509_verify_cert,
     };
-    use crate::x509::x509_vpm::{
+    use crate::crypto_abi::{
         X509_VERIFY_PARAM_move_peername, X509_VERIFY_PARAM_set1, X509_VERIFY_PARAM_set_auth_level,
     };
+    use crate::ssl::ssl_lib::SSL_get_security_level;
 
     // `if ((sk == NULL || sk_X509_num(sk) == 0) && rpk == NULL) return 0;` — `:440-441`.
     // SAFETY: `sk` is non-NULL when the right operand runs, and the stack call is total.
@@ -1270,11 +1270,13 @@ mod app_verify_callback_tests {
     use crate::crypto_abi::ASN1_INTEGER_set;
     use crate::crypto_abi::EVP_sha256;
     use crate::crypto_abi::X509_NAME_add_entry_by_txt;
+    use crate::crypto_abi::X509_STORE_add_cert;
     use crate::crypto_abi::X509_gmtime_adj;
     use crate::crypto_abi::X509_new;
     use crate::crypto_abi::X509_sign;
     use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
     use crate::crypto_abi::{X509_NAME_free, X509_NAME_new};
+    use crate::crypto_abi::{X509_STORE_CTX_get_error, X509_STORE_CTX_set_error};
     use crate::crypto_abi::{
         X509_set_issuer_name, X509_set_pubkey, X509_set_subject_name, X509_set_version,
     };
@@ -1283,8 +1285,6 @@ mod app_verify_callback_tests {
         SSL_CTX_free, SSL_CTX_new, SSL_CTX_set_cert_verify_callback, SSL_free,
         SSL_get_verify_result, SSL_new,
     };
-    use crate::x509::x509_lu::X509_STORE_add_cert;
-    use crate::x509::x509_vfy::{X509_STORE_CTX_get_error, X509_STORE_CTX_set_error};
 
     /// `X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY` — `include/openssl/x509_vfy.h.in:235`.
     const X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY: c_int = 20;

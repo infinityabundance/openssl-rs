@@ -2034,7 +2034,7 @@ pub unsafe extern "C" fn X509_STORE_CTX_get0_current_issuer(ctx: *const X509Stor
 #[no_mangle]
 pub unsafe extern "C" fn X509_STORE_CTX_get0_current_crl(ctx: *const X509StoreCtx) -> *mut X509Crl {
     // SAFETY: `ctx` is live per the contract.
-    unsafe { (*ctx).current_crl }
+    unsafe { (*ctx).current_crl() }
 }
 
 /// `X509_STORE_CTX *X509_STORE_CTX_get0_parent_ctx(const X509_STORE_CTX *ctx)` —
@@ -3919,7 +3919,7 @@ unsafe fn check_cert_crl(ctx: *mut X509StoreCtx) -> c_int {
                 if let Some(get_crl) = (*ctx).get_crl {
                     let mut crl_issuer: *mut X509 = ptr::null_mut();
                     let mut reasons: c_uint = 0;
-                    ok = get_crl(ctx.cast(), crl.slot(), x);
+                    ok = get_crl(ctx.cast(), crl.slot().cast::<*mut c_void>(), x);
                     if !crl.as_ptr().is_null() {
                         (*ctx).current_crl_score = get_crl_score(
                             ctx,
@@ -3938,9 +3938,9 @@ unsafe fn check_cert_crl(ctx: *mut X509StoreCtx) -> c_int {
                     ok = verify_cb_crl(ctx, X509_V_ERR_UNABLE_TO_GET_CRL);
                     break 'done;
                 }
-                (*ctx).current_crl = crl.as_ptr();
+                (*ctx).set_current_crl(crl.as_ptr());
                 ok = match (*ctx).check_crl {
-                    Some(cb) => cb(ctx.cast(), crl.as_ptr()),
+                    Some(cb) => cb(ctx.cast(), crl.as_ptr().cast()),
                     None => 0,
                 };
                 if ok == 0 {
@@ -3949,14 +3949,14 @@ unsafe fn check_cert_crl(ctx: *mut X509StoreCtx) -> c_int {
 
                 if !dcrl.as_ptr().is_null() {
                     ok = match (*ctx).check_crl {
-                        Some(cb) => cb(ctx.cast(), dcrl.as_ptr()),
+                        Some(cb) => cb(ctx.cast(), dcrl.as_ptr().cast()),
                         None => 0,
                     };
                     if ok == 0 {
                         break 'done;
                     }
                     ok = match (*ctx).cert_crl {
-                        Some(cb) => cb(ctx.cast(), dcrl.as_ptr(), x),
+                        Some(cb) => cb(ctx.cast(), dcrl.as_ptr().cast(), x),
                         None => 0,
                     };
                     if ok == 0 {
@@ -3968,7 +3968,7 @@ unsafe fn check_cert_crl(ctx: *mut X509StoreCtx) -> c_int {
 
                 if ok != 2 {
                     ok = match (*ctx).cert_crl {
-                        Some(cb) => cb(ctx.cast(), crl.as_ptr(), x),
+                        Some(cb) => cb(ctx.cast(), crl.as_ptr().cast(), x),
                         None => 0,
                     };
                     if ok == 0 {
@@ -3976,7 +3976,7 @@ unsafe fn check_cert_crl(ctx: *mut X509StoreCtx) -> c_int {
                     }
                 }
 
-                (*ctx).current_crl = ptr::null_mut();
+                (*ctx).set_current_crl(ptr::null_mut());
                 // One release site for both handles on the loop's continue path; a future early
                 // exit releases through the owners instead.
                 crl.reset();
@@ -3987,7 +3987,7 @@ unsafe fn check_cert_crl(ctx: *mut X509StoreCtx) -> c_int {
                 }
             }
         }
-        (*ctx).current_crl = ptr::null_mut();
+        (*ctx).set_current_crl(ptr::null_mut());
         ok
     }
 }
@@ -4010,7 +4010,7 @@ unsafe fn check_crl_time(ctx: *mut X509StoreCtx, crl: *mut X509Crl, notify: c_in
             ptr::null_mut()
         };
         if notify != 0 {
-            (*ctx).current_crl = crl;
+            (*ctx).set_current_crl(crl);
         }
 
         let mut i = X509_cmp_time(X509_CRL_get0_lastUpdate(crl), ptime);
@@ -4051,7 +4051,7 @@ unsafe fn check_crl_time(ctx: *mut X509StoreCtx, crl: *mut X509Crl, notify: c_in
         }
 
         if notify != 0 {
-            (*ctx).current_crl = ptr::null_mut();
+            (*ctx).set_current_crl(ptr::null_mut());
         }
         1
     }
@@ -4653,10 +4653,11 @@ unsafe fn get_crl_delta(
 /// # Safety
 ///
 /// `ctx` must be the live context the callback contract promises; `crl` must be live.
-unsafe extern "C" fn check_crl(ctx: *mut c_void, crl: *mut X509Crl) -> c_int {
+unsafe extern "C" fn check_crl(ctx: *mut c_void, crl: *mut c_void) -> c_int {
     // SAFETY: `ctx` and `crl` are live per the contract; the callees obey their own contracts.
     unsafe {
         let ctx = ctx.cast::<X509StoreCtx>();
+        let crl = crl.cast::<X509Crl>();
         let param = (*ctx).param.cast::<X509VerifyParam>();
         let cnum = (*ctx).error_depth;
         let chnum = OPENSSL_sk_num((*ctx).chain) - 1;
@@ -4741,10 +4742,11 @@ unsafe extern "C" fn check_crl(ctx: *mut c_void, crl: *mut X509Crl) -> c_int {
 /// # Safety
 ///
 /// `ctx` must be the live context the callback contract promises; `crl` and `x` must be live.
-unsafe extern "C" fn cert_crl(ctx: *mut c_void, crl: *mut X509Crl, x: *mut X509) -> c_int {
-    // SAFETY: `ctx`, `crl` and `x` are live per the contract; the callees obey their contracts.
+unsafe extern "C" fn cert_crl(ctx: *mut c_void, crl: *mut c_void, x: *mut X509) -> c_int {
+    // SAFETY: `ctx`, `crl` and `x` are live per the contract; the callees obey their own contracts.
     unsafe {
         let ctx = ctx.cast::<X509StoreCtx>();
+        let crl = crl.cast::<X509Crl>();
         let param = (*ctx).param.cast::<X509VerifyParam>();
 
         if ((*param).flags & X509_V_FLAG_IGNORE_CRITICAL) == 0
@@ -5348,7 +5350,7 @@ pub unsafe extern "C" fn X509_STORE_CTX_init(
         (*ctx).error_depth = 0;
         (*ctx).current_cert = ptr::null_mut();
         (*ctx).current_issuer = ptr::null_mut();
-        (*ctx).current_crl = ptr::null_mut();
+        (*ctx).set_current_crl(ptr::null_mut());
         (*ctx).current_crl_score = 0;
         (*ctx).current_reasons = 0;
         (*ctx).tree = ptr::null_mut();
@@ -6235,7 +6237,7 @@ mod tests {
     /// The application's `get_crl`: up-ref the configured CRL and hand it to the engine.
     unsafe extern "C" fn provide_crl(
         _ctx: *mut c_void,
-        pcrl: *mut *mut X509Crl,
+        pcrl: *mut *mut c_void,
         _x: *mut X509,
     ) -> c_int {
         PROVIDED_CRL.with(|cell| {
@@ -6249,7 +6251,7 @@ mod tests {
                 if X509_CRL_up_ref(crl) == 0 {
                     return 0;
                 }
-                *pcrl = crl;
+                *pcrl = crl.cast();
             }
             1
         })

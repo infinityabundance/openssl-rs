@@ -572,7 +572,7 @@ unsafe extern "C" fn get_cert_by_subject_ex(
     xl: *mut X509Lookup,
     type_: X509_LOOKUP_TYPE,
     name: *const X509Name,
-    ret: *mut X509Object,
+    ret: *mut c_void,
     libctx: *mut c_void,
     propq: *const c_char,
 ) -> c_int {
@@ -793,7 +793,9 @@ unsafe extern "C" fn get_cert_by_subject_ex(
 
             if !tmp.is_null() {
                 ok = 1;
-                // SAFETY: `ret` is the caller's writable slot; `tmp` is a live object.
+                let ret = ret.cast::<X509Object>();
+                // SAFETY: `ret` is the caller's writable slot (an erased `X509_OBJECT *`);
+                // `tmp` is a live object.
                 unsafe {
                     (*ret).type_ = (*tmp).type_;
                     (*ret).data = (*tmp).data;
@@ -834,7 +836,7 @@ unsafe extern "C" fn get_cert_by_subject(
     xl: *mut X509Lookup,
     type_: X509_LOOKUP_TYPE,
     name: *const X509Name,
-    ret: *mut X509Object,
+    ret: *mut c_void,
 ) -> c_int {
     // SAFETY: the contract is `get_cert_by_subject_ex`'s with NULL libctx/propq.
     unsafe { get_cert_by_subject_ex(xl, type_, name, ret, ptr::null_mut(), ptr::null()) }
