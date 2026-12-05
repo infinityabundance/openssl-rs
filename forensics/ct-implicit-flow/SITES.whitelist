@@ -2,15 +2,24 @@
 # representative secret-bearing operations in
 # `src/bn/implicit_flow.rs::tests`.
 #
-# Format: `path:line  reason`. Every line needs a reason. A new site fails the
-# test until it is classified here; a stale entry fails too.
+# Format: `path:line  VERDICT: reason`. Every line needs a reason. A new site
+# fails the test until it is classified here; a stale entry fails too.
 #
-# This file is the observed-site registry, not an approval list. A `BOUNDARY:`
-# reason is a deliberate publication/declassification point; a `FINDING:`
-# reason is a genuine latent implicit-flow source that remains OPEN in
-# docs/TODO-LEDGER.json (CT-IMPLICIT-FLOW-SOURCES). Operations are the ones the
-# test drove. The authority (`bn_correct_top`) also trims at the generic BN
-# stores, so a FINDING is authority-identical, not a crate deviation.
+# VERDICT is one of:
+#   BOUNDARY  a deliberate publication/declassification point (value leaves the
+#             process, or is the documented typed exit to an exported BIGNUM).
+#   INERT     the store runs only on a value not derived from the operation's
+#             private key or nonce (public base-point coordinates, curve
+#             constants, or fresh independent blinding), so the normalised
+#             length carries no key/nonce dependence.
+#   CHANNEL   a key/nonce-derived value whose normalised length is read
+#             downstream in a secret-dependent branch or memory length. Fixed
+#             this batch if the reason says FIXED; otherwise UNRESOLVED and the
+#             ledger stays OPEN with the named consumer and missing mechanism.
+#
+# `src/bn/arith.rs:805` (mod_add_reduced_ct) and `src/bn/mont.rs:1925`
+# (BN_mod_exp_mont_consttime's normalising arm) are FIXED this batch and are
+# no longer recorded; they are kept below as comments so the change is visible.
 
 # --- published signature components: deliberate boundary -------------------
 src/dsa/ossl.rs:369  BOUNDARY: DSA published signature component s; mont_scale_order's non-fixed store; authority normalises the returned s at dsa_ossl.c
@@ -19,17 +28,31 @@ src/sm2/sign.rs:441  BOUNDARY: SM2 published signature component s; mont_scale_o
 # --- documented declassification boundary ---------------------------------
 src/ec/smpl.rs:2922  BOUNDARY: declassify_coordinate, the P-256 engine's typed exit to the exported BIGNUM; length becomes observer-visible only here
 
-# --- genuine latent sources: internal arithmetic on secret-marked values ---
-src/bn/arith.rs:141   FINDING: BN_add normalises a secret-marked sum (dsa-sign, ecdh, sm2-sign); authority bn_correct_top trims too; downstream length read NOT traced
-src/bn/arith.rs:177   FINDING: BN_sub normalises a secret-marked difference (ecdh, sm2-sign); authority trims too; downstream read NOT traced
-src/bn/arith.rs:203   FINDING: BN_uadd normalises a secret-marked sum (ecdh, sm2-sign); authority trims too; downstream read NOT traced
-src/bn/arith.rs:294   FINDING: BN_usub normalises a secret-marked difference (ecdh, sm2-sign); authority trims too; downstream read NOT traced
-src/bn/arith.rs:469   FINDING: BN_mul normalises a secret-marked product (ecdh); authority trims too; downstream read NOT traced
-src/bn/arith.rs:649   FINDING: BN_nnmod normalises a secret-derived remainder (ecdh); authority trims too; downstream read NOT traced
-src/bn/arith.rs:805   FINDING: mod_add_reduced_ct's store_consttime trims a secret-marked modular sum (ecdh, sm2-sign); fixed-pattern scan, value-derived stored length
-src/bn/arith.rs:1292  FINDING: mod_inverse_impl's constant-time branch trims a secret inverse (dsa-sign, ecdh); k^-1 / blinding inverse is internal
-src/bn/arith.rs:1382  FINDING: BN_lshift normalises a secret-derived shift (ecdh, sm2-sign); authority trims too; downstream read NOT traced
-src/bn/bignum.rs:1781 FINDING: from_bytes (BN_bin2bn) normalises secret input bytes (ecdh, sm2-sign); a leading zero byte shortens the stored length
-src/bn/mont.rs:1155   FINDING: BN_from_montgomery normalises a secret-derived residue (sm2-sign); authority trims too; downstream read NOT traced
-src/bn/mont.rs:1347   FINDING: BN_mod_mul_montgomery normalises a secret product (sm2-sign); authority trims too; downstream read NOT traced
-src/bn/mont.rs:1925   FINDING: BN_mod_exp_mont_consttime's store_consttime trims a secret-exponent result (sm2-sign); the fixed_top arm is the safe alternative
+# --- FIXED this batch (no longer reached by the representative operations) --
+# src/bn/arith.rs:805   FIXED: generic ladder_step/ladder_post now take mod_add_reduced_ct_fixed (store_consttime_fixed); CHANNEL on the secret ladder coordinates before the change
+# src/bn/mont.rs:1925   FIXED: the mont field inverse (ladder_post) and BN_to_montgomery path now use bn_mod_exp_mont_consttime_fixed_top (store_consttime_fixed); CHANNEL on SM2's nonce-derived coordinate before the change
+
+# --- INERT: reached only from ossl_ec_GFp_simple_ladder_pre ---------------
+# ladder_pre acts on the public base point (the peer public key for ECDH, the
+# generator for SM2 sign) and fresh BN_priv_rand_range blinding; neither is
+# derived from the private scalar or nonce, so the recorded length is not a
+# key/nonce channel.
+src/bn/arith.rs:141   INERT: BN_add via BN_mod_sub_quick in ladder_pre (public base point + fresh blinding); the DSA nonce path now uses add_fixed_width
+src/bn/arith.rs:177   INERT: BN_sub via BN_mod_sub_quick in ladder_pre (ecdh,sm2-sign); public base point + fresh blinding
+src/bn/arith.rs:203   INERT: BN_uadd via BN_mod_add_quick in ladder_pre (ecdh,sm2-sign); public base point + fresh blinding
+src/bn/arith.rs:294   INERT: BN_usub via BN_mod_add_quick in ladder_pre (ecdh,sm2-sign); public base point + fresh blinding
+src/bn/arith.rs:1386  INERT: BN_lshift via BN_mod_lshift_quick in ladder_pre on the curve constant and fresh blinding; public data
+src/bn/bignum.rs:1781 INERT: from_bytes (BN_bin2bn) inside BN_priv_rand_range_ex in ladder_pre; decodes fresh blinding bytes, not key/nonce
+src/bn/mont.rs:1155   INERT: BN_to_montgomery/field_encode in ladder_pre on the fresh random y/z blinding; ladder_post encodes an unmarked temporary, so no marked secret destination
+
+# --- CHANNEL (UNRESOLVED): secret ladder coordinates in non-admitted groups -
+# The non-admitted P-256 simple field and the SM2 mont field run the generic
+# ladder step/post, whose field product and inverse still normalise the result
+# point's coordinates; the next field operation reads that length. Fixing them
+# needs the fixed-width plain-field product/inverse and admission of SM2 to the
+# fixed-width (Montgomery) workspace step -- both outside this batch's
+# "reuse an existing variant" bound. Ledger CT-IMPLICIT-FLOW-SOURCES stays OPEN.
+src/bn/arith.rs:469   CHANNEL UNRESOLVED: BN_mul via BN_mod_mul=field_mul writes (*r).x/(*r).y (CONSTTIME) in the plain ladder_post on the ECDH result point; length read by the following field_mul and the fixed-width export stage; needs a plain-field fixed product
+src/bn/arith.rs:649   CHANNEL UNRESOLVED: BN_nnmod via BN_mod_mul=field_mul in the plain ladder_post on the ECDH result point; length read by the following field_mul; needs a plain-field fixed product
+src/bn/arith.rs:1296  CHANNEL UNRESOLVED: mod_inverse_impl consttime store in ossl_ec_GFp_simple_field_inv during ladder_post on the secret z^-1 (ecdh; dsa-sign's blind inverse is re-staged fixed and is inert); length read by the unblind field_mul; needs a fixed-width plain-field inverse
+src/bn/mont.rs:1347   CHANNEL UNRESOLVED: BN_mod_mul_montgomery in the mont ladder_step/post on SM2's secret coordinates; length read by the next mont field op; mod_mul_montgomery_fixed_width exists but needs the group mont context the generic step lacks (SM2 admission)

@@ -87,7 +87,7 @@ use core::ptr;
 use core::sync::atomic::{AtomicPtr, Ordering};
 
 use crate::bn::arith::{
-    mod_add_reduced_ct_fixed, BN_add, BN_div, BN_mod_inverse, BN_mod_mul, BN_sub,
+    add_fixed_width, mod_add_reduced_ct_fixed, BN_div, BN_mod_inverse, BN_mod_mul, BN_sub,
 };
 use crate::bn::barrett::BarrettCtx;
 use crate::bn::bignum::{
@@ -941,7 +941,9 @@ unsafe fn dsa_sign_setup(
      */
     // SAFETY: `l`, `k`, `dsa`, `r` and `ctx` are live.
     unsafe {
-        if BN_add(l, k, (*dsa).params.q) == 0 || BN_add(k, l, (*dsa).params.q) == 0 {
+        if !add_fixed_width(l, k, (*dsa).params.q, (q_words + 2) as usize)
+            || !add_fixed_width(k, l, (*dsa).params.q, (q_words + 2) as usize)
+        {
             sign_setup_err(0, ctx, ctx_in, k, l, kinv);
             return ret;
         }
@@ -1681,7 +1683,7 @@ mod tests {
     /// the helper and takes the `BN_mod_mul` fallback in the signing body.
     #[test]
     fn mont_scale_order_matches_bn_mod_mul() {
-        use crate::bn::arith::{BN_sub_word, BN_ucmp};
+        use crate::bn::arith::{BN_add, BN_sub_word, BN_ucmp};
         use crate::bn::bignum::BN_dup;
         use crate::bn::ctx::BN_CTX_new;
 

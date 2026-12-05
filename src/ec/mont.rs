@@ -424,8 +424,15 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_mont_field_inv(
     a: *const BigNum,
     ctx: *mut BnCtx,
 ) -> c_int {
+    // The result is published at the field's public limb count, not trimmed to its
+    // value-dependent length: the EC ladder's `ladder_post` and the affine export both
+    // multiply a secret coordinate by this inverse, and the following product reads its
+    // operand length (T8). `fixed_top` keeps that read public geometry; every consumer
+    // reads the value, and `limbs::cmp` ignores trailing zero limbs, so the value and the
+    // observable coordinates are unchanged. The explicit `_fixed` entry point remains for
+    // the admitted fixed-width `ladder_post`.
     // SAFETY: forwarded unchanged to the shared body.
-    unsafe { mont_field_inv_impl(group, r, a, ctx, false) }
+    unsafe { mont_field_inv_impl(group, r, a, ctx, true) }
 }
 
 /// [`ossl_ec_GFp_mont_field_inv`] leaving the result at the field's public limb

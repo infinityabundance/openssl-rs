@@ -776,6 +776,10 @@ pub(crate) fn mod_add_reduced_ct_limbs(ad: &[Limb], bd: &[Limb], md: &[Limb]) ->
 /// be null or live. `r` may alias `a` or `b`: every shared read of the operands
 /// ends before `r` is borrowed for the store, which is the aliasing the signing
 /// path uses for its in-place add.
+///
+/// Production now uses [`mod_add_reduced_ct_fixed`]; this normalising form is
+/// retained only as the reference the differential tests compare against.
+#[cfg(test)]
 pub(crate) unsafe fn mod_add_reduced_ct(
     r: *mut BigNum,
     a: *const BigNum,

@@ -2,9 +2,9 @@
 
 ## Identity
 
-- Source: `staging@4db7f07cc` plus the working-tree change in this batch
-  (`src/bn/implicit_flow.rs`, the two `#[cfg_attr(test, track_caller)]` stores
-  in `src/bn/bignum.rs`, and the coordinate store in `src/ec/smpl.rs`).
+- Source: `staging@af3279490` plus the working-tree change in this batch
+  (`src/bn/arith.rs`, `src/bn/implicit_flow.rs`, `src/dsa/ossl.rs`,
+  `src/ec/smpl.rs`, `src/ec/mont.rs` and the registry).
 - Registry: `forensics/ct-implicit-flow/SITES.whitelist`.
 - No commit, push, tag or publish was made by this batch.
 
@@ -58,51 +58,61 @@ The test reuses the crate's existing fixtures, not a new harness:
 | SM2 sign | the `test/sm2_internal_test.c` Annex A private key |
 | DH agreement | `DH_new_by_nid(NID_ffdhe2048)` |
 
-## Result: 16 distinct sites, 16 whitelisted
+## Result after this batch: 16 sources → 14 sites, 2 fixed
 
-No site **actually trimmed** on this input (the values were full width), so this
-is a source-*context* set, not a trim count. `RSA CRT sign/decrypt` and
-`DH agreement` recorded **zero** sites in this fixture.
+Before this batch the representative operations reached **16** distinct
+normalising stores (13 internal sources + 3 boundaries). This batch traced each
+internal site's downstream read with a test-only backtrace and applied the
+campaign's existing fixed-width pattern where the stored length escapes on a
+key/nonce-derived value. Two sites are no longer reached (**16 → 14**):
 
-| # | site | operations | class |
-|---|---|---|---|
-| 1 | `src/bn/arith.rs:141` | dsa-sign, ecdh, sm2-sign | FINDING — `BN_add`, `bn_correct_top`-identical |
-| 2 | `src/bn/arith.rs:177` | ecdh, sm2-sign | FINDING — `BN_sub` |
-| 3 | `src/bn/arith.rs:203` | ecdh, sm2-sign | FINDING — `BN_uadd` |
-| 4 | `src/bn/arith.rs:294` | ecdh, sm2-sign | FINDING — `BN_usub` |
-| 5 | `src/bn/arith.rs:469` | ecdh | FINDING — `BN_mul` |
-| 6 | `src/bn/arith.rs:649` | ecdh | FINDING — `BN_nnmod` |
-| 7 | `src/bn/arith.rs:805` | ecdh, sm2-sign | FINDING — `mod_add_reduced_ct` |
-| 8 | `src/bn/arith.rs:1292` | dsa-sign, ecdh | FINDING — `mod_inverse_impl` consttime |
-| 9 | `src/bn/arith.rs:1382` | ecdh, sm2-sign | FINDING — `BN_lshift` |
-| 10 | `src/bn/bignum.rs:1781` | ecdh, sm2-sign | FINDING — `BN_bin2bn` |
-| 11 | `src/bn/mont.rs:1155` | sm2-sign | FINDING — `BN_from_montgomery` |
-| 12 | `src/bn/mont.rs:1347` | sm2-sign | FINDING — `BN_mod_mul_montgomery` |
-| 13 | `src/bn/mont.rs:1925` | sm2-sign | FINDING — `BN_mod_exp_mont_consttime` |
-| 14 | `src/dsa/ossl.rs:369` | dsa-sign | BOUNDARY — published `s` |
-| 15 | `src/ec/smpl.rs:2922` | ecdh | BOUNDARY — P-256 `declassify_coordinate` |
-| 16 | `src/sm2/sign.rs:441` | sm2-sign | BOUNDARY — published `s` |
+| site | verdict before | disposition |
+|---|---|---|
+| `src/bn/arith.rs:805` `mod_add_reduced_ct` | CHANNEL | **FIXED** — generic `ladder_step`/`ladder_post` now use `mod_add_reduced_ct_fixed` (`store_consttime_fixed`) |
+| `src/bn/mont.rs:1925` `BN_mod_exp_mont_consttime` normalising arm | CHANNEL | **FIXED** — the mont field inverse now publishes through `bn_mod_exp_mont_consttime_fixed_top` |
 
-The 3 boundaries are publication/declassification points where the value is
-about to leave the process (or is the documented typed exit to the exported
-`BIGNUM`). The 13 findings are internal normalising stores; the authority's
-`bn_correct_top` trims at the same generic BN stores, so they are
-authority-identical rather than crate substitutions. Their downstream
-stored-length read is **not traced in this batch**, which is why they are
-`FINDING` (open), not `BOUNDARY`.
+The 14 remaining sites are classified per site in `SITES.whitelist`:
 
-The full reason text for every line — including which operation reaches it and
-whether the authority trims there — is in `SITES.whitelist`. A `FINDING:` line
-is a recorded open source, not an approval.
+- **BOUNDARY (3, unchanged):** `src/dsa/ossl.rs:369`, `src/sm2/sign.rs:441`
+  (published signature `s`) and `src/ec/smpl.rs:2922` (`declassify_coordinate`).
+- **INERT (7):** `src/bn/arith.rs:141,177,203,294,1386`;
+  `src/bn/bignum.rs:1781`; `src/bn/mont.rs:1155`. They are reached only from
+  `ossl_ec_GFp_simple_ladder_pre`, which acts on the **public base point** (the
+  peer public key for ECDH, the generator for SM2 sign) and fresh
+  `BN_priv_rand_range` blinding — never on the private scalar or nonce. The DSA
+  nonce `BN_add` path was replaced by `add_fixed_width` in `dsa_sign_setup`, so
+  `:141` no longer carries a nonce length.
+- **CHANNEL, UNRESOLVED (4):** `src/bn/arith.rs:469` (`BN_mul`), `:649`
+  (`BN_nnmod`), `:1296` (`mod_inverse_impl` constant-time store) and
+  `src/bn/mont.rs:1347` (`BN_mod_mul_montgomery`). They run on the **secret
+  result point** in the *non-admitted* P-256 simple and SM2 Montgomery
+  `ladder_step`/`ladder_post`, and the next field operation reads the normalised
+  length. The existing fixed dataflow is admitted only for P-384/P-521, and no
+  fixed-width plain-field product/inverse exists, so removing these four is
+  outside this batch's "reuse an existing variant" bound. They stay OPEN.
+
+Consumers established by the backtrace:
+
+- `469`/`649`: `ossl_ec_GFp_simple_ladder_post` writes `(*r).x`/`(*r).y`
+  (CONSTTIME) through `field_mul` = `BN_mod_mul`; the following `field_mul` and
+  the ECDH fixed-width export stage (`ossl_ecdh_simple_compute_key` →
+  `stage_coordinate_fixed`) read the length.
+- `1296`: `ossl_ec_GFp_simple_field_inv` during `ladder_post`; the unblind
+  `field_mul` reads the inverse's length.
+- `1347`: `ossl_ec_GFp_mont_field_sqr`/`_mul` in SM2's `ladder_step`/
+  `ladder_post`; the next mont field operation reads the length.
+
+None of the sites trimmed on this input (the values were full width), so this
+is a source-*context* set, not a trim count.
 
 ## Where the count appears
 
 The test prints, to stderr:
 
 ```
-implicit-flow tripwire: 16 distinct normalising-store site(s) on secret-marked
-values, 16 whitelisted (normalise-on-secret is a ctgrind-visible lower bound)
-  src/bn/arith.rs:141 [no-trim, shared] dsa-sign,ecdh,sm2-sign
+implicit-flow tripwire: 14 distinct normalising-store site(s) on secret-marked
+values, 14 whitelisted (normalise-on-secret is a ctgrind-visible lower bound)
+  src/bn/arith.rs:141 [no-trim, shared] ecdh,sm2-sign
   ...
 ```
 
@@ -114,8 +124,8 @@ and an unwhitelisted site is named in the failure message.
 
 - It finds **sources in the operations the test exercises**, not all possible
   callers of the stores.
-- It identifies the **source**, not the width of the leak; the stored length is
-  read downstream and that path is not traced here.
+- It identifies the **source**, not the width of the leak; the downstream stored
+  length is named per site in `SITES.whitelist` but not instrumented.
 - The secret signal is the destination's existing `BN_FLG_SECURE` /
   `BN_FLG_CONSTTIME` mark. A secret value stored into an **unmarked** temporary
   is outside the tripwire; no such case was assumed safe.
@@ -124,6 +134,8 @@ and an unwhitelisted site is named in the failure message.
   path; the site set is the same.
 - Zero sites for RSA and DH is a property of **this** fixture and path, not a
   claim that no other RSA/DH caller can normalise a secret.
+- The four UNRESOLVED channels are named, not counted as fixed. The ledger stays
+  OPEN until they are fixed and re-measured.
 
 ## Reproduction
 
@@ -138,5 +150,6 @@ env OPENSSL_RS_COURT_MEM=4g OPENSSL_RS_COURT_MEMSWAP=4g \
 ```
 
 Production impact: the probe and all recording are `#[cfg(test)]`; the stores
-carry `#[cfg_attr(test, track_caller)]`. No public API, no exported symbol and
-no non-test code path changed.
+carry `#[cfg_attr(test, track_caller)]`. The production change is the three
+fixed-width substitutions above and the DSA `add_fixed_width`; no public API and
+no exported symbol changed.

@@ -30,7 +30,7 @@ use core::ffi::c_int;
 use core::ptr;
 
 use crate::bn::arith::{
-    mod_add_reduced_ct, mod_add_reduced_ct_fixed, mod_lshift1_quick_fixed, mod_lshift_quick_fixed,
+    mod_add_reduced_ct_fixed, mod_lshift1_quick_fixed, mod_lshift_quick_fixed,
     mod_sub_reduced_ct_fixed, BN_add, BN_add_word, BN_cmp, BN_lshift, BN_mod_add, BN_mod_add_quick,
     BN_mod_inverse_consttime, BN_mod_lshift1_quick, BN_mod_lshift_quick, BN_mod_mul, BN_mod_sqr,
     BN_mod_sub_quick, BN_mul_word, BN_nnmod, BN_rshift1, BN_ucmp, BN_usub,
@@ -2435,40 +2435,40 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_ladder_step(
                 || field_mul(group, t4, (*r).x, (*s).z, ctx) == 0
                 || field_mul(group, t3, (*r).z, (*s).x, ctx) == 0
                 || field_mul(group, t5, (*group).a, t0, ctx) == 0
-                || !mod_add_reduced_ct(t5, t6, t5, (*group).field)
-                || !mod_add_reduced_ct(t6, t3, t4, (*group).field)
+                || !mod_add_reduced_ct_fixed(t5, t6, t5, (*group).field)
+                || !mod_add_reduced_ct_fixed(t6, t3, t4, (*group).field)
                 || field_mul(group, t5, t6, t5, ctx) == 0
                 || field_sqr(group, t0, t0, ctx) == 0
-                || BN_mod_lshift_quick(t2, (*group).b, 2, (*group).field) == 0
+                || !mod_lshift_quick_fixed(t2, (*group).b, 2, (*group).field)
                 || field_mul(group, t0, t2, t0, ctx) == 0
-                || BN_mod_lshift1_quick(t5, t5, (*group).field) == 0
-                || BN_mod_sub_quick(t3, t4, t3, (*group).field) == 0
+                || !mod_lshift1_quick_fixed(t5, t5, (*group).field)
+                || !mod_sub_reduced_ct_fixed(t3, t4, t3, (*group).field)
                 /* s->Z coord output */
                 || field_sqr(group, (*s).z, t3, ctx) == 0
                 || field_mul(group, t4, (*s).z, (*p).x, ctx) == 0
-                || !mod_add_reduced_ct(t0, t0, t5, (*group).field)
+                || !mod_add_reduced_ct_fixed(t0, t0, t5, (*group).field)
                 /* s->X coord output */
-                || BN_mod_sub_quick((*s).x, t0, t4, (*group).field) == 0
+                || !mod_sub_reduced_ct_fixed((*s).x, t0, t4, (*group).field)
                 || field_sqr(group, t4, (*r).x, ctx) == 0
                 || field_sqr(group, t5, (*r).z, ctx) == 0
                 || field_mul(group, t6, t5, (*group).a, ctx) == 0
-                || !mod_add_reduced_ct(t1, (*r).x, (*r).z, (*group).field)
+                || !mod_add_reduced_ct_fixed(t1, (*r).x, (*r).z, (*group).field)
                 || field_sqr(group, t1, t1, ctx) == 0
-                || BN_mod_sub_quick(t1, t1, t4, (*group).field) == 0
-                || BN_mod_sub_quick(t1, t1, t5, (*group).field) == 0
-                || BN_mod_sub_quick(t3, t4, t6, (*group).field) == 0
+                || !mod_sub_reduced_ct_fixed(t1, t1, t4, (*group).field)
+                || !mod_sub_reduced_ct_fixed(t1, t1, t5, (*group).field)
+                || !mod_sub_reduced_ct_fixed(t3, t4, t6, (*group).field)
                 || field_sqr(group, t3, t3, ctx) == 0
                 || field_mul(group, t0, t5, t1, ctx) == 0
                 || field_mul(group, t0, t2, t0, ctx) == 0
                 /* r->X coord output */
-                || BN_mod_sub_quick((*r).x, t3, t0, (*group).field) == 0
-                || !mod_add_reduced_ct(t3, t4, t6, (*group).field)
+                || !mod_sub_reduced_ct_fixed((*r).x, t3, t0, (*group).field)
+                || !mod_add_reduced_ct_fixed(t3, t4, t6, (*group).field)
                 || field_sqr(group, t4, t5, ctx) == 0
                 || field_mul(group, t4, t4, t2, ctx) == 0
                 || field_mul(group, t1, t1, t3, ctx) == 0
-                || BN_mod_lshift1_quick(t1, t1, (*group).field) == 0
+                || !mod_lshift1_quick_fixed(t1, t1, (*group).field)
                 /* r->Z coord output */
-                || !mod_add_reduced_ct((*r).z, t4, t1, (*group).field)
+                || !mod_add_reduced_ct_fixed((*r).z, t4, t1, (*group).field)
             {
                 break 'err;
             }
@@ -3304,26 +3304,26 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_ladder_post(
             };
 
             if t6.is_null()
-                || BN_mod_lshift1_quick(t4, (*p).y, (*group).field) == 0
+                || !mod_lshift1_quick_fixed(t4, (*p).y, (*group).field)
                 || field_mul(group, t6, (*r).x, t4, ctx) == 0
                 || field_mul(group, t6, (*s).z, t6, ctx) == 0
                 || field_mul(group, t5, (*r).z, t6, ctx) == 0
-                || BN_mod_lshift1_quick(t1, (*group).b, (*group).field) == 0
+                || !mod_lshift1_quick_fixed(t1, (*group).b, (*group).field)
                 || field_mul(group, t1, (*s).z, t1, ctx) == 0
                 || field_sqr(group, t3, (*r).z, ctx) == 0
                 || field_mul(group, t2, t3, t1, ctx) == 0
                 || field_mul(group, t6, (*r).z, (*group).a, ctx) == 0
                 || field_mul(group, t1, (*p).x, (*r).x, ctx) == 0
-                || !mod_add_reduced_ct(t1, t1, t6, (*group).field)
+                || !mod_add_reduced_ct_fixed(t1, t1, t6, (*group).field)
                 || field_mul(group, t1, (*s).z, t1, ctx) == 0
                 || field_mul(group, t0, (*p).x, (*r).z, ctx) == 0
-                || !mod_add_reduced_ct(t6, (*r).x, t0, (*group).field)
+                || !mod_add_reduced_ct_fixed(t6, (*r).x, t0, (*group).field)
                 || field_mul(group, t6, t6, t1, ctx) == 0
-                || !mod_add_reduced_ct(t6, t6, t2, (*group).field)
-                || BN_mod_sub_quick(t0, t0, (*r).x, (*group).field) == 0
+                || !mod_add_reduced_ct_fixed(t6, t6, t2, (*group).field)
+                || !mod_sub_reduced_ct_fixed(t0, t0, (*r).x, (*group).field)
                 || field_sqr(group, t0, t0, ctx) == 0
                 || field_mul(group, t0, t0, (*s).x, ctx) == 0
-                || BN_mod_sub_quick(t0, t6, t0, (*group).field) == 0
+                || !mod_sub_reduced_ct_fixed(t0, t6, t0, (*group).field)
                 || field_mul(group, t1, (*s).z, t4, ctx) == 0
                 || field_mul(group, t1, t3, t1, ctx) == 0
                 || ((*meth).field_decode.is_some()
