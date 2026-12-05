@@ -1,9 +1,10 @@
-//! `ASN1_STRING` and `ASN1_TEMPLATE` — dependency-free ASN.1 layout types.
+//! `ASN1_STRING`, `ASN1_TEMPLATE` and `ASN1_ITEM` — dependency-free ASN.1
+//! layout types, plus the handful of constants that only those layouts need.
 //!
-//! Both are plain `#[repr(C)]` data: scalar fields and raw pointers, with no
+//! The types are plain `#[repr(C)]` data: scalar fields and raw pointers, with no
 //! methods and no crate dependency beyond `core::ffi`. They live here, rather
 //! than in `crate::asn1::layout`, so an artifact that only needs to name a
-//! template or a string layout — the SSL artifact builds a static
+//! template, a string layout or an item — the SSL artifact builds a static
 //! `[Asn1Template; 26]` and reads `Asn1String` fields directly — does not
 //! thereby depend on the ASN.1 tree for those definitions.
 //!
@@ -72,3 +73,64 @@ pub struct Asn1Template {
 // other: an item points at a *function* that answers a template, so the template
 // has to be shareable on its own for the item's `static` initialiser to be valid.
 unsafe impl Sync for Asn1Template {}
+
+/// `ASN1_ITEM` — a type's template.
+///
+/// ```text
+/// struct ASN1_ITEM_st {
+///     char itype;                      /* ASN1_ITYPE_* */
+///     long utype;                      /* the underlying V_ASN1_* */
+///     const ASN1_TEMPLATE *templates;   /* fields, for SEQUENCE and CHOICE */
+///     long tcount;                     /* how many */
+///     const void *funcs;               /* AUX*, PRIMITIVE_FUNCS* or EXTERN_FUNCS* */
+///     long size;                       /* sizeof the structure, usually */
+///     const char *sname;               /* the type's name */
+/// };
+/// ```
+///
+/// The most observable structure in the stratum: `X_it()` returns a pointer to a
+/// *function-local static*, so two calls compare equal, the fields are readable
+/// through that pointer, and `ASN1_item_i2d` on a caller-built template of this
+/// exact shape is how a third-party structure gets DER-encoded.
+#[repr(C)]
+pub struct Asn1Item {
+    /// `ASN1_ITYPE_*`.
+    pub(crate) itype: c_char,
+    /// The underlying `V_ASN1_*`, or a mask of them for `MSTRING`.
+    pub(crate) utype: c_long,
+    /// The template array, for `SEQUENCE` and `CHOICE`.
+    pub(crate) templates: *const Asn1Template,
+    /// Number of entries in `templates`.
+    pub(crate) tcount: c_long,
+    /// `ASN1_AUX *`, `ASN1_PRIMITIVE_FUNCS *` or `ASN1_EXTERN_FUNCS *`.
+    pub(crate) funcs: *const c_void,
+    /// `sizeof` the described structure; the selector offset for `CHOICE`.
+    pub(crate) size: c_long,
+    /// The item's name, as the constructing macro spelled it.
+    pub(crate) sname: *const c_char,
+}
+
+// SAFETY: an `Asn1Item` the crate builds is a `static` compiled from constants —
+// every field is written once by the loader and never again — so sharing
+// `&Asn1Item` across threads exposes no data race. The fields are scalars and raw
+// pointers, with no interior mutability reachable through the reference, which is
+// why the automatic impl is absent and why asserting it is sound. A caller can
+// build one on its own stack and hand it to the `ASN1_item_*` entry points; that
+// value is the caller's to synchronise, exactly as it is in C.
+unsafe impl Sync for Asn1Item {}
+
+// ---------------------------------------------------------------------------
+// `ASN1_ITYPE_*` and `V_ASN1_*` values the SSL session template needs.
+// ---------------------------------------------------------------------------
+
+/// A `SEQUENCE`: `templates` is the field list.
+pub(crate) const ASN1_ITYPE_SEQUENCE: c_char = 0x1;
+
+/// `data` points at memory this structure does not own.
+pub(crate) const ASN1_STRING_FLAG_EMBED: c_long = 0x080;
+
+/// `OCTET STRING`.
+pub(crate) const V_ASN1_OCTET_STRING: c_int = 4;
+
+/// `SEQUENCE`.
+pub(crate) const V_ASN1_SEQUENCE: c_int = 16;

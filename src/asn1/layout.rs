@@ -36,12 +36,17 @@ use core::ffi::{c_char, c_int, c_long, c_uchar, c_ulong, c_void};
 
 use crate::runtime::bio::Bio;
 
-// `Asn1String` and `Asn1Template` are dependency-free leaf types defined in
-// [`crate::asn1_leaf`]. Re-exported here so the established
-// `crate::asn1::layout::{Asn1String, Asn1Template}` paths keep resolving for
-// every existing caller, while an artifact that needs only these definitions can
-// name them without depending on this tree.
-pub use crate::asn1_leaf::{Asn1String, Asn1Template};
+// `Asn1Item`, `Asn1String` and `Asn1Template` are dependency-free leaf types
+// defined in [`crate::asn1_leaf`]. Re-exported here so the established
+// `crate::asn1::layout::*` paths keep resolving for every existing caller, while
+// an artifact that needs only these definitions can name them without depending
+// on this tree.
+pub use crate::asn1_leaf::{Asn1Item, Asn1String, Asn1Template};
+
+// Leaf constants, likewise re-exported so the established paths keep resolving.
+pub(crate) use crate::asn1_leaf::{
+    ASN1_ITYPE_SEQUENCE, ASN1_STRING_FLAG_EMBED, V_ASN1_OCTET_STRING, V_ASN1_SEQUENCE,
+};
 
 /// `ASN1_TYPE` — the type/value pair `ANY` is.
 ///
@@ -172,51 +177,6 @@ pub struct Asn1AdbTable {
     /// The template to use when it does.
     pub(crate) tt: Asn1Template,
 }
-
-/// `ASN1_ITEM` — a type's template.
-///
-/// ```text
-/// struct ASN1_ITEM_st {
-///     char itype;                      /* ASN1_ITYPE_* */
-///     long utype;                      /* the underlying V_ASN1_* */
-///     const ASN1_TEMPLATE *templates;   /* fields, for SEQUENCE and CHOICE */
-///     long tcount;                     /* how many */
-///     const void *funcs;               /* AUX*, PRIMITIVE_FUNCS* or EXTERN_FUNCS* */
-///     long size;                       /* sizeof the structure, usually */
-///     const char *sname;               /* the type's name */
-/// };
-/// ```
-///
-/// The most observable structure in the stratum: `X_it()` returns a pointer to a
-/// *function-local static*, so two calls compare equal, the fields are readable
-/// through that pointer, and `ASN1_item_i2d` on a caller-built template of this
-/// exact shape is how a third-party structure gets DER-encoded.
-#[repr(C)]
-pub struct Asn1Item {
-    /// `ASN1_ITYPE_*`.
-    pub(crate) itype: c_char,
-    /// The underlying `V_ASN1_*`, or a mask of them for `MSTRING`.
-    pub(crate) utype: c_long,
-    /// The template array, for `SEQUENCE` and `CHOICE`.
-    pub(crate) templates: *const Asn1Template,
-    /// Number of entries in `templates`.
-    pub(crate) tcount: c_long,
-    /// `ASN1_AUX *`, `ASN1_PRIMITIVE_FUNCS *` or `ASN1_EXTERN_FUNCS *`.
-    pub(crate) funcs: *const c_void,
-    /// `sizeof` the described structure; the selector offset for `CHOICE`.
-    pub(crate) size: c_long,
-    /// The item's name, as the constructing macro spelled it.
-    pub(crate) sname: *const c_char,
-}
-
-// SAFETY: an `Asn1Item` the crate builds is a `static` compiled from constants —
-// every field is written once by the loader and never again — so sharing
-// `&Asn1Item` across threads exposes no data race. The fields are scalars and raw
-// pointers, with no interior mutability reachable through the reference, which is
-// why the automatic impl is absent and why asserting it is sound. A caller can
-// build one on its own stack and hand it to the `ASN1_item_*` entry points; that
-// value is the caller's to synchronise, exactly as it is in C.
-unsafe impl Sync for Asn1Item {}
 
 // SAFETY: as `Asn1Item` above. An `Asn1PrimitiveFuncs` the crate builds is a `static`
 // whose fields are scalars, raw pointers and function pointers, none of which is mutated
@@ -476,8 +436,7 @@ pub struct Asn1PrintArg {
 
 /// A primitive type: one of the `ASN1_STRING` family, or whatever `funcs` says.
 pub(crate) const ASN1_ITYPE_PRIMITIVE: c_char = 0x0;
-/// A `SEQUENCE`: `templates` is the field list.
-pub(crate) const ASN1_ITYPE_SEQUENCE: c_char = 0x1;
+
 /// A `CHOICE`: `templates` is the alternative list and `size` the selector offset.
 pub(crate) const ASN1_ITYPE_CHOICE: c_char = 0x2;
 /// An extern type: `funcs` does everything.
@@ -563,8 +522,7 @@ pub(crate) const ASN1_STRING_FLAG_NDEF: c_long = 0x010;
 pub(crate) const ASN1_STRING_FLAG_CONT: c_long = 0x020;
 /// The type came from a `MSTRING` decode of unknown type.
 pub(crate) const ASN1_STRING_FLAG_MSTRING: c_long = 0x040;
-/// `data` points at memory this structure does not own.
-pub(crate) const ASN1_STRING_FLAG_EMBED: c_long = 0x080;
+
 /// The string is an X.509 time whose type may be adjusted on assignment.
 pub(crate) const ASN1_STRING_FLAG_X509_TIME: c_long = 0x100;
 /// Mask of the unused-bit count a bit string keeps in the low bits.
@@ -582,8 +540,7 @@ pub(crate) const V_ASN1_BOOLEAN: c_int = 1;
 pub(crate) const V_ASN1_INTEGER: c_int = 2;
 /// `BIT STRING`.
 pub(crate) const V_ASN1_BIT_STRING: c_int = 3;
-/// `OCTET STRING`.
-pub(crate) const V_ASN1_OCTET_STRING: c_int = 4;
+
 /// `NULL`.
 pub(crate) const V_ASN1_NULL: c_int = 5;
 /// `OBJECT IDENTIFIER`.
@@ -598,8 +555,7 @@ pub(crate) const V_ASN1_REAL: c_int = 9;
 pub(crate) const V_ASN1_ENUMERATED: c_int = 10;
 /// `UTF8String`.
 pub(crate) const V_ASN1_UTF8STRING: c_int = 12;
-/// `SEQUENCE`.
-pub(crate) const V_ASN1_SEQUENCE: c_int = 16;
+
 /// `SET`.
 pub(crate) const V_ASN1_SET: c_int = 17;
 /// `NumericString`.

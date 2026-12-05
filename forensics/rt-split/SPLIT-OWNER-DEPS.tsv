@@ -1124,11 +1124,12 @@ crypto	asn1	src/asn1/items.rs	55	use crate::asn1::layout::*;
 crypto	asn1	src/asn1/items.rs	412	/// `ASN1_ITEM_ref(type)` expands to and what [`crate::asn1::utl::call_item_exp`] calls.
 crypto	runtime	src/asn1/layout.rs	16	//! [`crate::runtime::obj`], where the object database is. `ASN1_PCTX` and
 crypto	runtime	src/asn1/layout.rs	37	use crate::runtime::bio::Bio;
-crypto	asn1	src/asn1/layout.rs	41	// `crate::asn1::layout::{Asn1String, Asn1Template}` paths keep resolving for
-crypto	asn1_leaf	src/asn1/layout.rs	44	pub use crate::asn1_leaf::{Asn1String, Asn1Template};
-crypto	asn1	src/asn1/layout.rs	127	/// The array a caller passes to [`crate::asn1::bitstr::ASN1_BIT_STRING_name_print`]
-crypto	asn1	src/asn1/layout.rs	496	// the same (crate) visibility so the established `crate::asn1::layout::
-crypto	asn1_flags	src/asn1/layout.rs	500	pub(crate) use crate::asn1_flags::*;
+crypto	asn1	src/asn1/layout.rs	41	// `crate::asn1::layout::*` paths keep resolving for every existing caller, while
+crypto	asn1_leaf	src/asn1/layout.rs	44	pub use crate::asn1_leaf::{Asn1Item, Asn1String, Asn1Template};
+crypto	asn1_leaf	src/asn1/layout.rs	47	pub(crate) use crate::asn1_leaf::{
+crypto	asn1	src/asn1/layout.rs	132	/// The array a caller passes to [`crate::asn1::bitstr::ASN1_BIT_STRING_name_print`]
+crypto	asn1	src/asn1/layout.rs	455	// the same (crate) visibility so the established `crate::asn1::layout::
+crypto	asn1_flags	src/asn1/layout.rs	459	pub(crate) use crate::asn1_flags::*;
 crypto	asn1	src/asn1/new.rs	7	//! [`crate::asn1::fre`], which are in `tasn_fre.c` in the authority for the same
 crypto	asn1	src/asn1/new.rs	37	use crate::asn1::fre::item_embed_free;
 crypto	asn1	src/asn1/new.rs	38	use crate::asn1::layout::*;
@@ -1462,9 +1463,9 @@ crypto	bn	src/asn1_dsa.rs	35	use crate::bn::bignum::{BN_bin2bn, BN_bn2binpad, BN
 crypto	packet	src/asn1_dsa.rs	36	use crate::packet::{
 crypto	asn1	src/asn1_flags.rs	4	//! here, rather than in `crate::asn1::layout`, so an artifact that only needs to
 crypto	asn1	src/asn1_flags.rs	10	//! the `ABI-CONSTANTS` court via the re-export in `crate::asn1::layout`.
-crypto	asn1	src/asn1_leaf.rs	5	//! than in `crate::asn1::layout`, so an artifact that only needs to name a
-crypto	asn1	src/asn1_leaf.rs	10	//! The types stay reachable through the re-export in `crate::asn1::layout`, so
-crypto	asn1	src/asn1_leaf.rs	11	//! every established `crate::asn1::layout::{Asn1String,Asn1Template}` path keeps
+crypto	asn1	src/asn1_leaf.rs	6	//! than in `crate::asn1::layout`, so an artifact that only needs to name a
+crypto	asn1	src/asn1_leaf.rs	11	//! The types stay reachable through the re-export in `crate::asn1::layout`, so
+crypto	asn1	src/asn1_leaf.rs	12	//! every established `crate::asn1::layout::{Asn1String,Asn1Template}` path keeps
 crypto	crypto_abi	src/async/arch/async_posix.rs	26	use crate::crypto_abi::{CRYPTO_free, CRYPTO_zalloc};
 crypto	ffi	src/async/arch/async_posix.rs	27	use crate::ffi::guard_ffi;
 crypto	runtime	src/async/arch/async_posix.rs	28	use crate::runtime::init::{OPENSSL_init_crypto, OPENSSL_INIT_ASYNC};
@@ -11962,10 +11963,9 @@ ssl	runtime	src/ssl/s3_lib.rs	48	use crate::runtime::owned_str::OwnedCStr;
 ssl	asn1	src/ssl/ssl_asn1.rs	36	use crate::asn1::d2i::ASN1_item_d2i;
 ssl	asn1	src/ssl/ssl_asn1.rs	37	use crate::asn1::i2d::ASN1_item_i2d;
 ssl	asn1	src/ssl/ssl_asn1.rs	38	use crate::asn1::items::ASN1_OCTET_STRING_it;
-ssl	asn1	src/ssl/ssl_asn1.rs	39	use crate::asn1::layout::{
-ssl	asn1	src/ssl/ssl_asn1.rs	42	use crate::asn1::x_int64::{INT32_it, UINT32_it, ZINT32_it, ZINT64_it, ZUINT32_it, ZUINT64_it};
-ssl	asn1_flags	src/ssl/ssl_asn1.rs	43	use crate::asn1_flags::{
-ssl	asn1_leaf	src/ssl/ssl_asn1.rs	46	use crate::asn1_leaf::{Asn1String, Asn1Template};
+ssl	asn1	src/ssl/ssl_asn1.rs	39	use crate::asn1::x_int64::{INT32_it, UINT32_it, ZINT32_it, ZINT64_it, ZUINT32_it, ZUINT64_it};
+ssl	asn1_flags	src/ssl/ssl_asn1.rs	40	use crate::asn1_flags::{
+ssl	asn1_leaf	src/ssl/ssl_asn1.rs	43	use crate::asn1_leaf::{
 ssl	crypto_abi	src/ssl/ssl_asn1.rs	47	use crate::crypto_abi::openssl_rs_err_raise_with as raise_with;
 ssl	evp	src/ssl/ssl_asn1.rs	48	use crate::evp::pkey::EVP_PKEY_free;
 ssl	ffi	src/ssl/ssl_asn1.rs	49	use crate::ffi::guard_ffi;
