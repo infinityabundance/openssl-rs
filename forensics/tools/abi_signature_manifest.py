@@ -1,0 +1,590 @@
+#!/usr/bin/env python3
+"""Cross-check the ABI signatures in ``src/crypto_abi.rs`` against their definitions.
+
+Why this exists
+---------------
+``SSL-ABI-SIGNATURE-PARITY`` is open because the definition-side ``const _``
+coercions in ``src/crypto_abi.rs`` are compiled only in the crypto
+configuration.  In the SSL build the declarations are therefore checked to
+*parse* but not to agree with the implementation.  This tool supplies the
+missing, build-independent half: it reads the two sides from source text and
+compares them without invoking ``rustc`` or ``cargo``.
+
+What it reports
+---------------
+For every symbol that carries a definition-side coercion
+(``const _: ... = crate::path::SYMBOL;``) it emits::
+
+    {"SYMBOL": {"declaration": "(...)", "definition": "(...)", "status": ...}}
+
+``status`` is ``agree``, ``disagree`` or ``unresolved``.  ``unresolved`` means
+the resolver could not locate the definition (a tool limitation, not a pass).
+Types are normalised textually: whitespace is collapsed and module qualifiers
+are reduced to the final path segment, so ``crate::evp_leaf::EvpCipher`` in the
+declaration matches ``EvpCipher`` in the definition.
+
+What it does not do
+-------------------
+It does not compile anything, so it says nothing about layout, ABI, calling
+convention or symbol visibility.  The compiler coercion remains authoritative
+in the crypto configuration; this is a source-level parity check that every
+build can run.
+
+SPDX-License-Identifier: Apache-2.0
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Dict, Iterable, List, Optional, Tuple
+
+
+# --------------------------------------------------------------------------
+# Lexical helpers
+# --------------------------------------------------------------------------
+
+
+def strip_comments(text: str) -> str:
+    """Remove ``//`` and nested ``/* ... */`` comments, preserving strings."""
+    out: List[str] = []
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if ch == '"':
+            out.append(ch)
+            i += 1
+            while i < n:
+                out.append(text[i])
+                if text[i] == "\\" and i + 1 < n:
+                    out.append(text[i + 1])
+                    i += 2
+                    continue
+                if text[i] == '"':
+                    i += 1
+                    break
+                i += 1
+        elif text.startswith("//", i):
+            j = text.find("\n", i)
+            if j < 0:
+                break
+            i = j
+        elif text.startswith("/*", i):
+            depth = 1
+            i += 2
+            while i < n and depth:
+                if text.startswith("/*", i):
+                    depth += 1
+                    i += 2
+                elif text.startswith("*/", i):
+                    depth -= 1
+                    i += 2
+                else:
+                    i += 1
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
+def find_matching(text: str, open_idx: int, open_ch: str, close_ch: str) -> int:
+    """Return the index of the delimiter matching ``text[open_idx]``."""
+    depth = 0
+    i = open_idx
+    while i < len(text):
+        ch = text[i]
+        if ch == open_ch:
+            depth += 1
+        elif ch == close_ch:
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    return -1
+
+
+def split_top_level(text: str, sep: str = ",") -> List[str]:
+    """Split on ``sep`` ignoring commas inside parens, generics and brackets."""
+    parts: List[str] = []
+    start = 0
+    depth = 0
+    i = 0
+    while i < len(text):
+        ch = text[i]
+        if ch in "(<[":
+            depth += 1
+        elif ch in ")>]":
+            # ``->`` and ``=>`` are arrows, not generic closers.
+            if ch == ">" and i > 0 and text[i - 1] in "-=":
+                pass
+            else:
+                depth -= 1
+        elif ch == sep and depth == 0:
+            parts.append(text[start:i])
+            start = i + 1
+        i += 1
+    parts.append(text[start:])
+    return parts
+
+
+def _param_type(part: str) -> str:
+    """Drop a parameter name and its attributes, returning only the type."""
+    part = re.sub(r"#\[[^\]]*\]", " ", part).strip()
+    depth = 0
+    i = 0
+    while i < len(part):
+        ch = part[i]
+        if ch in "(<[":
+            depth += 1
+        elif ch in ")>]":
+            if ch == ">" and i > 0 and part[i - 1] in "-=":
+                pass
+            else:
+                depth -= 1
+        elif ch == ":" and depth == 0:
+            # Skip ``::`` path separators; the first single colon is the split.
+            if (i + 1 < len(part) and part[i + 1] == ":") or (
+                i > 0 and part[i - 1] == ":"
+            ):
+                i += 1
+                continue
+            return part[i + 1 :].strip()
+        i += 1
+    return part
+
+
+_PATH_RE = re.compile(r"(?:[A-Za-z_][A-Za-z0-9_]*::)+([A-Za-z_][A-Za-z0-9_]*)")
+
+
+def _strip_paths(text: str) -> str:
+    """Reduce every qualified path to its final segment."""
+    previous = None
+    while text != previous:
+        previous = text
+        text = _PATH_RE.sub(r"\1", text)
+    return text
+
+
+def _canon_type(raw: str) -> str:
+    text = re.sub(r"\s+", " ", _strip_paths(raw)).strip()
+    # Formatting inside expanded fn-pointer types is not significant.
+    text = re.sub(r"\(\s+", "(", text)
+    text = re.sub(r"\s+\)", ")", text)
+    text = re.sub(r",\s*(?=[)>])", "", text)
+    text = re.sub(r",\s*", ", ", text)
+    return text
+
+
+def _type_key(raw: str) -> str:
+    key = re.sub(r"\s+", "", raw)
+    return re.sub(r",(?=[)>])", "", key)
+
+
+_ALIAS_DEPTH = 8
+
+
+def parse_type_aliases(text: str) -> Dict[str, str]:
+    """Return ``type NAME = <type>;`` aliases defined in one source file."""
+    clean = strip_comments(text)
+    aliases: Dict[str, str] = {}
+    for match in re.finditer(r"\btype\s+([A-Za-z_][A-Za-z0-9_]*)", clean):
+        i = match.end()
+        while i < len(clean) and clean[i].isspace():
+            i += 1
+        if i < len(clean) and clean[i] == "<":
+            close = find_matching(clean, i, "<", ">")
+            if close < 0:
+                continue
+            i = close + 1
+        while i < len(clean) and clean[i].isspace():
+            i += 1
+        if i >= len(clean) or clean[i] != "=":
+            continue
+        i += 1
+        depth = 0
+        k = i
+        while k < len(clean):
+            ch = clean[k]
+            if ch in "(<[":
+                depth += 1
+            elif ch in ")>]":
+                if ch == ">" and k > 0 and clean[k - 1] in "-=":
+                    pass
+                else:
+                    depth -= 1
+            elif ch == ";" and depth == 0:
+                break
+            k += 1
+        aliases[match.group(1)] = _canon_type(clean[i:k])
+    return aliases
+
+
+def expand_aliases(
+    text: str, aliases: Dict[str, str], depth: int = 0
+) -> str:
+    """Replace locally-defined type aliases with their canonical definitions."""
+    if depth >= _ALIAS_DEPTH or not aliases:
+        return text
+    out: List[str] = []
+    changed = False
+    i = 0
+    while i < len(text):
+        match = re.match(r"[A-Za-z_][A-Za-z0-9_]*", text[i:])
+        if match:
+            name = match.group(0)
+            if name in aliases:
+                out.append(expand_aliases(aliases[name], aliases, depth + 1))
+                changed = True
+            else:
+                out.append(name)
+            i += len(name)
+        else:
+            out.append(text[i])
+            i += 1
+    result = "".join(out)
+    return _canon_type(result) if changed else text
+
+
+@dataclass(frozen=True)
+class Signature:
+    params: Tuple[str, ...]
+    ret: str
+
+    def render(self) -> str:
+        return "(" + ", ".join(self.params) + ") -> " + self.ret
+
+    def key(self) -> Tuple[Tuple[str, ...], str]:
+        return (
+            tuple(_type_key(p) for p in self.params),
+            _type_key(self.ret),
+        )
+
+
+def _signature_from_params(
+    params_raw: str,
+    ret_raw: str,
+    aliases: Optional[Dict[str, str]] = None,
+) -> Signature:
+    aliases = aliases or {}
+    params: List[str] = []
+    for part in split_top_level(params_raw):
+        part = part.strip()
+        if not part:
+            continue
+        if part == "...":
+            params.append("...")
+        else:
+            params.append(expand_aliases(_canon_type(_param_type(part)), aliases))
+    ret = _canon_type(ret_raw) if ret_raw.strip() else "()"
+    ret = expand_aliases(ret, aliases)
+    return Signature(tuple(params), ret)
+
+
+def parse_fn_at(
+    text: str, fn_idx: int
+) -> Optional[Tuple[Optional[str], str, str]]:
+    """Parse ``fn [name](params) [-> ret]`` starting at ``fn_idx``."""
+    i = fn_idx + 2
+    while i < len(text) and text[i].isspace():
+        i += 1
+    name: Optional[str] = None
+    if i < len(text) and text[i] != "(":
+        match = re.match(r"[A-Za-z_][A-Za-z0-9_]*", text[i:])
+        if not match:
+            return None
+        name = match.group(0)
+        i += len(name)
+        while i < len(text) and text[i].isspace():
+            i += 1
+    if i >= len(text) or text[i] != "(":
+        return None
+    close = find_matching(text, i, "(", ")")
+    if close < 0:
+        return None
+    params_raw = text[i + 1 : close]
+    j = close + 1
+    while j < len(text) and text[j].isspace():
+        j += 1
+    ret_raw = ""
+    if text.startswith("->", j):
+        j += 2
+        depth = 0
+        k = j
+        while k < len(text):
+            ch = text[k]
+            if ch in "(<[":
+                depth += 1
+            elif ch in ")>]":
+                if ch == ">" and k > 0 and text[k - 1] in "-=":
+                    pass
+                else:
+                    depth -= 1
+            elif depth == 0 and ch in "{;":
+                break
+            k += 1
+        ret_raw = text[j:k]
+    return name, params_raw, ret_raw
+
+
+def _signature_from_fn_type(
+    fn_type: str, aliases: Optional[Dict[str, str]] = None
+) -> Optional[Signature]:
+    match = re.search(r"\bfn\b", fn_type)
+    if not match:
+        return None
+    parsed = parse_fn_at(fn_type, match.start())
+    if not parsed:
+        return None
+    _, params_raw, ret_raw = parsed
+    return _signature_from_params(params_raw, ret_raw, aliases)
+
+
+# --------------------------------------------------------------------------
+# Parsing the two sides
+# --------------------------------------------------------------------------
+
+
+_EXTERN_BLOCK = re.compile(r'(?:unsafe\s+)?extern\s+"C"\s*\{')
+
+
+def parse_declarations(
+    text: str, aliases: Optional[Dict[str, str]] = None
+) -> Dict[str, Signature]:
+    """Return every symbol declared in an ``extern "C"`` block."""
+    clean = strip_comments(text)
+    aliases = aliases if aliases is not None else parse_type_aliases(text)
+    declarations: Dict[str, Signature] = {}
+    for block in _EXTERN_BLOCK.finditer(clean):
+        open_idx = clean.index("{", block.start())
+        close = find_matching(clean, open_idx, "{", "}")
+        if close < 0:
+            continue
+        body = clean[open_idx + 1 : close]
+        for match in re.finditer(r"\bfn\b", body):
+            parsed = parse_fn_at(body, match.start())
+            if not parsed:
+                continue
+            name, params_raw, ret_raw = parsed
+            if name is None:
+                # A function-pointer type inside a parameter, not a declaration.
+                continue
+            declarations[name] = _signature_from_params(
+                params_raw, ret_raw, aliases
+            )
+    return declarations
+
+
+@dataclass(frozen=True)
+class Coercion:
+    declared_type: str
+    rhs: str
+
+
+def parse_coercions(text: str) -> List[Coercion]:
+    """Return every ``const _: <fn type> = <path>;`` item."""
+    clean = strip_comments(text)
+    coercions: List[Coercion] = []
+    token = "const _:"
+    position = 0
+    while True:
+        start = clean.find(token, position)
+        if start < 0:
+            break
+        eq = clean.find("=", start + len(token))
+        semi = clean.find(";", eq + 1) if eq >= 0 else -1
+        if eq < 0 or semi < 0:
+            break
+        declared_type = clean[start + len(token) : eq].strip()
+        rhs = clean[eq + 1 : semi].strip()
+        coercions.append(Coercion(declared_type, rhs))
+        position = semi + 1
+    return coercions
+
+
+def parse_definition_refs(coercions: Iterable[Coercion]) -> Dict[str, List[str]]:
+    """Map each symbol to the module segments named by its definition coercion."""
+    refs: Dict[str, List[str]] = {}
+    for coercion in coercions:
+        rhs = re.sub(r"\s+", "", coercion.rhs)
+        if not rhs.startswith("crate::"):
+            continue
+        parts = rhs.split("::")
+        if len(parts) < 3:
+            continue
+        symbol = parts[-1]
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", symbol):
+            continue
+        refs[symbol] = parts[1:-1]
+    return refs
+
+
+def parse_declaration_coercion_types(
+    coercions: Iterable[Coercion],
+    aliases: Optional[Dict[str, str]] = None,
+) -> Dict[str, Signature]:
+    """Fallback declaration types taken from bare-symbol coercions."""
+    aliases = aliases or {}
+    fallback: Dict[str, Signature] = {}
+    for coercion in coercions:
+        rhs = re.sub(r"\s+", "", coercion.rhs)
+        if rhs.startswith("crate::") or not re.fullmatch(
+            r"[A-Za-z_][A-Za-z0-9_]*", rhs
+        ):
+            continue
+        signature = _signature_from_fn_type(coercion.declared_type, aliases)
+        if signature is not None:
+            fallback.setdefault(rhs, signature)
+    return fallback
+
+
+def parse_definition(text: str, symbol: str) -> Optional[Signature]:
+    """Find the exported ``fn SYMBOL`` in a module's source text."""
+    clean = strip_comments(text)
+    aliases = parse_type_aliases(clean)
+    pattern = re.compile(r"\bfn\s+" + re.escape(symbol) + r"\s*\(")
+    best: Optional[Signature] = None
+    best_score = -1
+    for match in pattern.finditer(clean):
+        parsed = parse_fn_at(clean, match.start())
+        if not parsed:
+            continue
+        name, params_raw, ret_raw = parsed
+        if name != symbol:
+            continue
+        prefix = clean[max(0, match.start() - 200) : match.start()]
+        score = 0
+        if re.search(r'extern\s+"C"', prefix):
+            score += 2
+        if re.search(r"\bpub\b", prefix):
+            score += 1
+        if score > best_score:
+            best_score = score
+            best = _signature_from_params(params_raw, ret_raw, aliases)
+    return best
+
+
+def resolve_definition(
+    root: Path, module_parts: List[str], symbol: str
+) -> Optional[Signature]:
+    """Resolve ``crate::a::b::SYMBOL`` to ``src/a/b.rs`` or ``src/a/b/mod.rs``."""
+    base = root / "src"
+    if not module_parts:
+        candidates = [base / "lib.rs"]
+    else:
+        module = base.joinpath(*module_parts)
+        candidates = [module.with_suffix(".rs"), module / "mod.rs"]
+    for candidate in candidates:
+        if not candidate.is_file():
+            continue
+        signature = parse_definition(
+            candidate.read_text(encoding="utf-8"), symbol
+        )
+        if signature is not None:
+            return signature
+    return None
+
+
+# --------------------------------------------------------------------------
+# Manifest
+# --------------------------------------------------------------------------
+
+
+def build_manifest(root: Path, abi_path: str = "src/crypto_abi.rs") -> Dict[str, dict]:
+    text = (root / abi_path).read_text(encoding="utf-8")
+    aliases = parse_type_aliases(text)
+    declarations = parse_declarations(text, aliases)
+    coercions = parse_coercions(text)
+    definition_refs = parse_definition_refs(coercions)
+    fallback = parse_declaration_coercion_types(coercions, aliases)
+
+    symbols = set(declarations) | set(definition_refs) | set(fallback)
+    manifest: Dict[str, dict] = {}
+    for symbol in sorted(symbols):
+        declared = declarations.get(symbol) or fallback.get(symbol)
+        definition: Optional[Signature] = None
+        if symbol in definition_refs:
+            definition = resolve_definition(
+                root, definition_refs[symbol], symbol
+            )
+        if declared is None or definition is None:
+            status = "unresolved"
+        elif declared.key() == definition.key():
+            status = "agree"
+        else:
+            status = "disagree"
+        manifest[symbol] = {
+            "declaration": declared.render() if declared else None,
+            "definition": definition.render() if definition else None,
+            "status": status,
+        }
+    return manifest
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = argparse.ArgumentParser(
+        description=(
+            "Compare src/crypto_abi.rs extern declarations with their Rust "
+            "definitions without compiling.  Emits a sorted JSON manifest."
+        ),
+        epilog=(
+            "--check exits non-zero only when a symbol is 'disagree'.  An "
+            "'unresolved' symbol means the resolver could not locate the "
+            "definition; that is a tool limitation, not a pass, and it does "
+            "not fail --check."
+        ),
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help=(
+            "print each disagreement and exit non-zero if any; unresolved "
+            "symbols are reported but do not fail the check"
+        ),
+    )
+    parser.add_argument(
+        "--root",
+        default=str(Path(__file__).resolve().parents[2]),
+        help="repository root (default: the checkout containing this tool)",
+    )
+    parser.add_argument(
+        "--abi",
+        default="src/crypto_abi.rs",
+        help="path of the ABI declaration file, relative to --root",
+    )
+    args = parser.parse_args(argv)
+
+    manifest = build_manifest(Path(args.root).resolve(), args.abi)
+    counts = {"agree": 0, "disagree": 0, "unresolved": 0}
+    for record in manifest.values():
+        counts[record["status"]] += 1
+
+    if args.check:
+        for symbol, record in manifest.items():
+            if record["status"] == "disagree":
+                print(f"DISAGREE {symbol}")
+                print(f"  declaration: {record['declaration']}")
+                print(f"  definition:  {record['definition']}")
+        print(
+            "agree={agree} disagree={disagree} unresolved={unresolved}".format(
+                **counts
+            ),
+            file=sys.stderr,
+        )
+        print(
+            "note: 'unresolved' is a resolver limitation and does not fail "
+            "--check; only 'disagree' does.",
+            file=sys.stderr,
+        )
+        return 1 if counts["disagree"] else 0
+
+    print(json.dumps(manifest, indent=2, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
