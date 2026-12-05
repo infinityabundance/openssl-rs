@@ -41,7 +41,6 @@
 //! SPDX-License-Identifier: Apache-2.0
 
 use core::ffi::{c_int, c_uchar, c_ulong, c_void};
-use core::sync::atomic::AtomicI32;
 
 use crate::digest::sha1::{ossl_sha1_ctrl, SHA1_Final, SHA1_Init, SHA1_Update, ShaCtx};
 use crate::digest::sha2::{
@@ -79,10 +78,6 @@ const SHA512_CBLOCK: c_int = 128;
 /// objects carry**; the oracle reads `flags` `8` off `EVP_sha1()` rather than trusting this constant,
 /// which is why the value is stated with its measurement beside it.
 const EVP_MD_FLAG_DIGALGID_ABSENT: c_ulong = 0x0008;
-
-/// `EVP_ORIG_GLOBAL` — `include/crypto/evp.h:255`. The origin that makes every mutating arm of
-/// `EVP_MD_up_ref`/`EVP_MD_free` refuse: a global method is not reference counted and not freed.
-const EVP_ORIG_GLOBAL: c_int = 1;
 
 /// `EVP_MD_CTX_get0_md_data(ctx)` — `crypto/evp/evp_lib.c:1087`, which the authority's legacy macros
 /// call. It is a bare `return ctx->md_data;`, and it is factored out here because the update, final
@@ -196,45 +191,18 @@ const fn legacy_md(
     final_: Option<MdLegacyFinalFn>,
     md_ctrl: Option<MdLegacyCtrlFn>,
 ) -> StaticMd {
-    let md = EvpMd {
+    let md = EvpMd::legacy(
         type_,
         pkey_type,
         md_size,
-        flags: EVP_MD_FLAG_DIGALGID_ABSENT,
-        origin: EVP_ORIG_GLOBAL,
+        EVP_MD_FLAG_DIGALGID_ABSENT,
         init,
         update,
         final_,
-        // The authority's table writes `NULL, NULL` for `copy` and `cleanup`, and the oracle reads
-        // both back as NULL.
-        copy: None,
-        cleanup: None,
         block_size,
-        // **Zero, and that is the authority's value rather than an omission.** D290 explains why the
-        // zero is harmless: the library replaces this method before any callback reads `md_data`.
-        ctx_size: 0,
+        0,
         md_ctrl,
-        name_id: 0,
-        type_name: core::ptr::null_mut(),
-        description: core::ptr::null(),
-        prov: core::ptr::null_mut(),
-        refcnt: AtomicI32::new(0),
-        newctx: None,
-        dinit: None,
-        dupdate: None,
-        dfinal: None,
-        dsqueeze: None,
-        digest: None,
-        freectx: None,
-        copyctx: None,
-        dupctx: None,
-        get_params: None,
-        set_ctx_params: None,
-        get_ctx_params: None,
-        gettable_params: None,
-        settable_ctx_params: None,
-        gettable_ctx_params: None,
-    };
+    );
     // The owner-identity arm of `init_md_data_any` (`:151-153`) admits a context bound to one of
     // these tables **without** the extent check, and that is sound only while every table built
     // here has `ctx_size == 0`: `evp_md_init_legacy` then allocates no block (`digest.rs:2336`), so
@@ -1045,6 +1013,10 @@ pub extern "C" fn EVP_sha512_224() -> *const EvpMd {
 pub extern "C" fn EVP_sha512_256() -> *const EvpMd {
     core::ptr::addr_of!(SHA512_256_MD.0)
 }
+
+/// `EVP_ORIG_GLOBAL` — `include/crypto/evp.h:255`; the tests read it back.
+#[cfg(test)]
+const EVP_ORIG_GLOBAL: c_int = 1;
 
 #[cfg(test)]
 mod tests {

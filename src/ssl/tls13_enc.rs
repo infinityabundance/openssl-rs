@@ -57,14 +57,15 @@ use crate::crypto_abi::{
 use crate::crypto_abi::{
     EVP_CIPHER_fetch, EVP_CIPHER_free, EVP_CIPHER_get_iv_length, EVP_CIPHER_get_key_length,
 };
-use crate::evp::digest::{
+use crate::crypto_abi::{
     EVP_DigestFinal_ex, EVP_DigestInit_ex, EVP_DigestUpdate, EVP_MD_CTX_copy_ex, EVP_MD_CTX_free,
-    EVP_MD_CTX_new, EVP_MD_get_size, EvpMd,
+    EVP_MD_CTX_new, EVP_MD_get_size,
 };
 use crate::evp::exchange::{EVP_PKEY_derive, EVP_PKEY_derive_init, EVP_PKEY_derive_set_peer};
 use crate::evp::legacy_sha::{EVP_sha256, EVP_sha384};
 use crate::evp::pkey::{EVP_PKEY_new_raw_public_key_ex, EvpPkey};
 use crate::evp::pkey_ctx::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_pkey};
+use crate::evp_leaf::EvpMd;
 use crate::mac::hmac::HMAC;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
@@ -417,7 +418,7 @@ unsafe fn hash_empty(md: *const EvpMd, out: &mut [u8]) -> c_int {
         return 0;
     }
     // SAFETY: no preconditions.
-    let ctx = EVP_MD_CTX_new();
+    let ctx = unsafe { EVP_MD_CTX_new() };
     if ctx.is_null() {
         return 0;
     }
@@ -1004,7 +1005,7 @@ pub(crate) unsafe fn tls13_psk_do_binder(
     }
     // `hash = Hash(msgstart[..binderoffset])` (`extensions.c:1574-1591`).
     // SAFETY: no preconditions.
-    let ctx = EVP_MD_CTX_new();
+    let ctx = unsafe { EVP_MD_CTX_new() };
     if ctx.is_null() {
         return 0;
     }

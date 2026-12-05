@@ -44,6 +44,7 @@ use crate::bn::bignum::BigNum;
 use crate::crypto_abi::openssl_rs_err_raise_with as raise_with;
 use crate::crypto_abi::ASN1_STRING_free;
 use crate::crypto_abi::BIO_new;
+use crate::crypto_abi::EVP_MD_get_size;
 use crate::crypto_abi::OBJ_nid2sn;
 use crate::crypto_abi::{CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_new_ex_data};
 use crate::crypto_abi::{ERR_peek_error, ERR_pop_to_mark, ERR_set_mark};
@@ -56,9 +57,9 @@ use crate::ct::ct_log::{
     CtlogStore,
 };
 use crate::engine::eng_lib::Engine;
-use crate::evp::digest::{EVP_MD_get_size, EvpMd};
 use crate::evp::legacy_evp::EVP_get_digestbyname;
 use crate::evp::pkey::{EVP_PKEY_free, EVP_PKEY_get_security_bits, EVP_PKEY_up_ref, EvpPkey};
+use crate::evp_leaf::EvpMd;
 use crate::ffi::guard_ffi;
 use crate::packet::Packet;
 use crate::runtime::bio::bss_sock::BIO_s_socket;
@@ -3794,7 +3795,7 @@ unsafe impl CtxDestroy for Ssl {
             BIO_free_all((*s).wbio);
             BIO_free_all((*s).rbio);
             // Phase 17.2c — release the reduced key-schedule and record-protection state.
-            crate::evp::digest::EVP_MD_CTX_free((*s).hs_md_ctx.cast());
+            crate::crypto_abi::EVP_MD_CTX_free((*s).hs_md_ctx.cast());
             crate::crypto_abi::EVP_CIPHER_CTX_free((*s).enc_ctx.cast());
             crate::crypto_abi::EVP_CIPHER_CTX_free((*s).dec_ctx.cast());
             crate::crypto_abi::EVP_CIPHER_free((*s).tls13_cipher.cast());
@@ -3827,7 +3828,7 @@ unsafe impl CtxDestroy for Ssl {
             CRYPTO_free((*s).supportedgroups.cast(), FILE, 0);
             CRYPTO_free((*s).ext_ocsp_resp.cast(), FILE, 0);
             (*s).pha_context_slot().clear(FILE, 0);
-            crate::evp::digest::EVP_MD_CTX_free((*s).pha_dgst.cast());
+            crate::crypto_abi::EVP_MD_CTX_free((*s).pha_dgst.cast());
             CRYPTO_free_ex_data(
                 CRYPTO_EX_INDEX_SSL,
                 s.cast(),

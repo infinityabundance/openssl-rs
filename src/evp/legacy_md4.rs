@@ -18,7 +18,6 @@
 //! SPDX-License-Identifier: Apache-2.0
 
 use core::ffi::{c_int, c_uchar, c_ulong, c_void};
-use core::sync::atomic::AtomicI32;
 
 use crate::digest::md4::{MD4_Final, MD4_Init, MD4_Update, Md4Ctx};
 use crate::evp::digest::{
@@ -30,10 +29,6 @@ use crate::runtime::obj::{NID_md4, NID_md4WithRSAEncryption};
 const MD4_DIGEST_LENGTH: c_int = 16;
 /// `MD4_CBLOCK` — `include/openssl/md4.h:39`.
 const MD4_CBLOCK: c_int = 64;
-
-/// `EVP_ORIG_GLOBAL` — `include/crypto/evp.h:255`. A global method is not reference counted and not
-/// freed, which is why the mutating arms of `EVP_MD_up_ref`/`EVP_MD_free` both refuse it.
-const EVP_ORIG_GLOBAL: c_int = 1;
 
 /// `EVP_MD_CTX_get0_md_data(ctx)` — `crypto/evp/evp_lib.c:1087`, which the authority's legacy macro
 /// calls. It is a bare `return ctx->md_data;` and is factored out here for the same reason
@@ -116,44 +111,9 @@ const fn legacy_md(
     final_: Option<MdLegacyFinalFn>,
     md_ctrl: Option<MdLegacyCtrlFn>,
 ) -> StaticMd {
-    StaticMd(EvpMd {
-        type_,
-        pkey_type,
-        md_size,
-        flags,
-        origin: EVP_ORIG_GLOBAL,
-        init,
-        update,
-        final_,
-        // The authority's table writes `NULL, NULL` for `copy` and `cleanup`.
-        copy: None,
-        cleanup: None,
-        block_size,
-        // **Zero, and that is the authority's value rather than an omission**; the fetch-replacement
-        // arm replaces this method before any callback would read `md_data`.
-        ctx_size: 0,
-        md_ctrl,
-        name_id: 0,
-        type_name: core::ptr::null_mut(),
-        description: core::ptr::null(),
-        prov: core::ptr::null_mut(),
-        refcnt: AtomicI32::new(0),
-        newctx: None,
-        dinit: None,
-        dupdate: None,
-        dfinal: None,
-        dsqueeze: None,
-        digest: None,
-        freectx: None,
-        copyctx: None,
-        dupctx: None,
-        get_params: None,
-        set_ctx_params: None,
-        get_ctx_params: None,
-        gettable_params: None,
-        settable_ctx_params: None,
-        gettable_ctx_params: None,
-    })
+    StaticMd(EvpMd::legacy(
+        type_, pkey_type, md_size, flags, init, update, final_, block_size, 0, md_ctrl,
+    ))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -285,6 +245,10 @@ static MD4_MD: StaticMd = legacy_md(
 pub extern "C" fn EVP_md4() -> *const EvpMd {
     core::ptr::addr_of!(MD4_MD.0)
 }
+
+/// `EVP_ORIG_GLOBAL` — `include/crypto/evp.h:255`; the tests read it back.
+#[cfg(test)]
+const EVP_ORIG_GLOBAL: c_int = 1;
 
 #[cfg(test)]
 mod tests {

@@ -3196,7 +3196,7 @@ pub(crate) unsafe fn tls13_construct_certificate(s: *mut Ssl, context: &[u8]) ->
 /// matches against `ssl_get_EC_curve_nid`. `None` for a curve with no TLS1.3 ECDSA scheme.
 pub(crate) fn ec_sigalg_for_curve(
     curve_nid: c_int,
-) -> Option<(u16, *const crate::evp::digest::EvpMd)> {
+) -> Option<(u16, *const crate::evp_leaf::EvpMd)> {
     use crate::evp::legacy_sha::{EVP_sha256, EVP_sha384, EVP_sha512};
     use crate::runtime::obj as o;
     match curve_nid {
@@ -3269,7 +3269,7 @@ fn choose_sigalg(
     base_id: c_int,
     curve_nid: c_int,
     offered: &[u16],
-) -> Option<(u16, *const crate::evp::digest::EvpMd)> {
+) -> Option<(u16, *const crate::evp_leaf::EvpMd)> {
     if base_id == crate::evp::pkey_ctx::EVP_PKEY_EC {
         let (scheme, md) = ec_sigalg_for_curve(curve_nid)?;
         offered.contains(&scheme).then_some((scheme, md))
@@ -3292,7 +3292,8 @@ fn choose_sigalg(
 /// # Safety
 /// `s` is live.
 pub(crate) unsafe fn tls13_construct_cert_verify(s: *mut Ssl, is_server: bool) -> c_int {
-    use crate::evp::digest::{EVP_DigestSign, EVP_DigestSignInit, EVP_MD_CTX_new};
+    use crate::crypto_abi::{EVP_DigestSign, EVP_MD_CTX_new};
+    use crate::evp::digest::EVP_DigestSignInit;
     use crate::evp::pkey::EvpPkey;
     use crate::evp::pkey_ctx::{EVP_PKEY_CTX_set_signature_md, EvpPkeyCtx};
     use crate::rsa::ctrl::{
@@ -3367,7 +3368,7 @@ pub(crate) unsafe fn tls13_construct_cert_verify(s: *mut Ssl, is_server: bool) -
     // block (or NULL, which yields `None`), live and owned solely by this handle, whose `Drop` runs
     // `EVP_MD_CTX_free` -- its single release.
     let Some(mctx_owner) =
-        (unsafe { OwnedCtx::<crate::evp::digest::EvpMdCtx>::new(EVP_MD_CTX_new()) })
+        (unsafe { OwnedCtx::<crate::evp_leaf::EvpMdCtx>::new(EVP_MD_CTX_new()) })
     else {
         return 0;
     };
@@ -3821,7 +3822,8 @@ unsafe fn tls12_choose_group(s: *const Ssl, clnt_groups: &[u16]) -> u16 {
 /// # Safety
 /// `s` is live; `sig` is writable.
 pub(crate) unsafe fn tls12_sign(s: *mut Ssl, data: &[u8], sig: &mut [u8]) -> Option<(u16, usize)> {
-    use crate::evp::digest::{EVP_DigestSign, EVP_DigestSignInit, EVP_MD_CTX_new};
+    use crate::crypto_abi::{EVP_DigestSign, EVP_MD_CTX_new};
+    use crate::evp::digest::EVP_DigestSignInit;
     use crate::evp::pkey::EvpPkey;
     use crate::evp::pkey_ctx::{EVP_PKEY_CTX_set_signature_md, EvpPkeyCtx};
     // SAFETY: `s` is live.
@@ -3856,7 +3858,7 @@ pub(crate) unsafe fn tls12_sign(s: *mut Ssl, data: &[u8], sig: &mut [u8]) -> Opt
     // SAFETY: `EVP_MD_CTX_new` is the matching constructor: it answered the whole, aligned
     // `EVP_MD_CTX` block (or NULL, which yields `None`), live and owned solely by this handle, whose
     // `Drop` runs `EVP_MD_CTX_free` -- its single release.
-    let mctx_owner = unsafe { OwnedCtx::<crate::evp::digest::EvpMdCtx>::new(EVP_MD_CTX_new()) }?;
+    let mctx_owner = unsafe { OwnedCtx::<crate::evp_leaf::EvpMdCtx>::new(EVP_MD_CTX_new()) }?;
     // The owned `EVP_MD_CTX`'s stable address, for the raw calls below; its single release is the
     // handle's `Drop` at the end of the frame.
     let mctx = mctx_owner.as_ptr();
@@ -3910,7 +3912,8 @@ pub(crate) unsafe fn tls12_verify(
     sigalg: u16,
     sig: &[u8],
 ) -> bool {
-    use crate::evp::digest::{EVP_DigestVerify, EVP_DigestVerifyInit, EVP_MD_CTX_new};
+    use crate::crypto_abi::{EVP_DigestVerify, EVP_MD_CTX_new};
+    use crate::evp::digest::EVP_DigestVerifyInit;
     use crate::evp::legacy_sha::{EVP_sha256, EVP_sha384, EVP_sha512};
     use crate::evp::pkey_ctx::{EVP_PKEY_CTX_set_signature_md, EvpPkeyCtx};
     use crate::rsa::ctrl::{
@@ -3958,7 +3961,7 @@ pub(crate) unsafe fn tls12_verify(
     // `EVP_MD_CTX` block (or NULL, which yields `None`), live and owned solely by this handle, whose
     // `Drop` runs `EVP_MD_CTX_free` -- its single release.
     let Some(mctx_owner) =
-        (unsafe { OwnedCtx::<crate::evp::digest::EvpMdCtx>::new(EVP_MD_CTX_new()) })
+        (unsafe { OwnedCtx::<crate::evp_leaf::EvpMdCtx>::new(EVP_MD_CTX_new()) })
     else {
         return false;
     };

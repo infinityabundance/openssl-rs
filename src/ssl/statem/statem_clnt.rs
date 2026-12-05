@@ -2035,7 +2035,8 @@ pub(crate) unsafe fn tls13_process_peer_certificate(
 /// # Safety
 /// `s` is live; `msg` is the full handshake message.
 pub(crate) unsafe fn tls_process_cert_verify(s: *mut Ssl, msg: &[u8], is_server: bool) -> c_int {
-    use crate::evp::digest::{EVP_DigestVerify, EVP_DigestVerifyInit, EVP_MD_CTX_new};
+    use crate::crypto_abi::{EVP_DigestVerify, EVP_MD_CTX_new};
+    use crate::evp::digest::EVP_DigestVerifyInit;
     use crate::evp::pkey_ctx::{EVP_PKEY_CTX_set_signature_md, EvpPkeyCtx};
     use crate::rsa::ctrl::{
         EVP_PKEY_CTX_set_rsa_mgf1_md, EVP_PKEY_CTX_set_rsa_padding,
@@ -2133,7 +2134,7 @@ pub(crate) unsafe fn tls_process_cert_verify(s: *mut Ssl, msg: &[u8], is_server:
     // block (or NULL, which yields `None`), live and owned solely by this handle, whose `Drop` runs
     // `EVP_MD_CTX_free` -- its single release.
     let Some(mctx_owner) =
-        (unsafe { OwnedCtx::<crate::evp::digest::EvpMdCtx>::new(EVP_MD_CTX_new()) })
+        (unsafe { OwnedCtx::<crate::evp_leaf::EvpMdCtx>::new(EVP_MD_CTX_new()) })
     else {
         return 0;
     };
@@ -6251,7 +6252,8 @@ mod dhe_tests {
     use crate::bn::bignum::{BN_bin2bn, BN_bn2bin, BN_free, BigNum};
     use crate::crypto_abi::BIO_new;
     use crate::crypto_abi::{ERR_clear_error, ERR_get_error};
-    use crate::evp::digest::{EVP_DigestSign, EVP_DigestSignInit, EVP_MD_CTX_new};
+    use crate::crypto_abi::{EVP_DigestSign, EVP_MD_CTX_new};
+    use crate::evp::digest::EVP_DigestSignInit;
     use crate::evp::legacy_sha::EVP_sha256;
     use crate::evp::pkey::{
         openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free, EVP_PKEY_get_bn_param, EvpPkey,
@@ -6420,7 +6422,7 @@ mod dhe_tests {
     unsafe fn sign_pss(pkey: *mut EvpPkey, data: &[u8]) -> Vec<u8> {
         // SAFETY: `EVP_MD_CTX_new` is the matching constructor for the owned handle below.
         let Some(mctx_owner) =
-            (unsafe { OwnedCtx::<crate::evp::digest::EvpMdCtx>::new(EVP_MD_CTX_new()) })
+            (unsafe { OwnedCtx::<crate::evp_leaf::EvpMdCtx>::new(EVP_MD_CTX_new()) })
         else {
             panic!("an EVP_MD_CTX must be allocatable");
         };

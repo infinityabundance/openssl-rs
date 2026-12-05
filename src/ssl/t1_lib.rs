@@ -70,7 +70,7 @@ use core::ffi::{c_char, c_int, c_void, CStr};
 use core::ptr;
 
 use crate::crypto_abi::openssl_rs_err_raise_with as raise_with;
-use crate::evp::digest::{EVP_MD_fetch, EVP_MD_free};
+use crate::crypto_abi::{EVP_MD_fetch, EVP_MD_free};
 use crate::evp::pkey::{EVP_PKEY_free, EVP_PKEY_new, EVP_PKEY_set_type};
 use crate::evp::pkey_ctx::{
     EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_pkey, EVP_PKEY_DSA, EVP_PKEY_EC, EVP_PKEY_ED25519,

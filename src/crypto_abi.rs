@@ -28,7 +28,7 @@
 //!
 //! SPDX-License-Identifier: Apache-2.0
 
-use core::ffi::{c_char, c_int, c_long, c_uchar, c_ulong, c_void};
+use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong, c_void};
 
 extern "C" {
     /// `void *CRYPTO_malloc(size_t num, const char *file, int line)`
@@ -1020,6 +1020,188 @@ const _: unsafe extern "C" fn(
     *mut c_uchar,
     *mut c_int,
 ) -> c_int = crate::evp::cipher_ctx::EVP_DecryptFinal_ex;
+
+// ---------------------------------------------------------------------------------------------
+// Digest (`EVP_MD`, `EVP_MD_CTX`)
+//
+// The leaf-clean digest entry points the SSL tree calls. `EVP_DigestSignInit` and
+// `EVP_DigestVerifyInit` are **not** declared here: their signatures name `EvpPkeyCtx`,
+// `EvpPkey` and `Engine`, which are not leaf-clean, so the SSL sites keep importing them
+// from `crate::evp::digest`.
+// ---------------------------------------------------------------------------------------------
+
+unsafe extern "C" {
+    /// `EVP_MD *EVP_MD_fetch(OSSL_LIB_CTX *ctx, const char *algorithm, const char *properties)`
+    ///
+    /// # Safety
+    /// `algorithm` and `properties` are NULL or NUL-terminated; `ctx` is the caller's lib context.
+    pub(crate) unsafe fn EVP_MD_fetch(
+        ctx: *mut c_void,
+        algorithm: *const c_char,
+        properties: *const c_char,
+    ) -> *mut crate::evp_leaf::EvpMd;
+
+    /// `void EVP_MD_free(EVP_MD *md)`
+    ///
+    /// # Safety
+    /// `md` is NULL or a live method reference this crate owns.
+    pub(crate) unsafe fn EVP_MD_free(md: *mut crate::evp_leaf::EvpMd);
+
+    /// `int EVP_MD_get_size(const EVP_MD *md)`
+    ///
+    /// # Safety
+    /// `md` is NULL or a live method.
+    pub(crate) unsafe fn EVP_MD_get_size(md: *const crate::evp_leaf::EvpMd) -> c_int;
+
+    /// `EVP_MD_CTX *EVP_MD_CTX_new(void)`
+    pub(crate) unsafe fn EVP_MD_CTX_new() -> *mut crate::evp_leaf::EvpMdCtx;
+
+    /// `void EVP_MD_CTX_free(EVP_MD_CTX *ctx)`
+    ///
+    /// # Safety
+    /// `ctx` is NULL or a live context this crate allocated.
+    pub(crate) unsafe fn EVP_MD_CTX_free(ctx: *mut crate::evp_leaf::EvpMdCtx);
+
+    /// `int EVP_MD_CTX_copy_ex(EVP_MD_CTX *out, const EVP_MD_CTX *in)`
+    ///
+    /// # Safety
+    /// `out` is live and distinct from `in`; `in` is live.
+    pub(crate) unsafe fn EVP_MD_CTX_copy_ex(
+        out: *mut crate::evp_leaf::EvpMdCtx,
+        in_: *const crate::evp_leaf::EvpMdCtx,
+    ) -> c_int;
+
+    /// `int EVP_DigestInit_ex(EVP_MD_CTX *ctx, const EVP_MD *type, ENGINE *impl)`
+    ///
+    /// # Safety
+    /// `ctx` is live; `type` is NULL or live; `impl` is the caller's engine or NULL.
+    pub(crate) unsafe fn EVP_DigestInit_ex(
+        ctx: *mut crate::evp_leaf::EvpMdCtx,
+        type_: *const crate::evp_leaf::EvpMd,
+        impl_: *mut c_void,
+    ) -> c_int;
+
+    /// `int EVP_DigestUpdate(EVP_MD_CTX *ctx, const void *data, size_t count)`
+    ///
+    /// # Safety
+    /// `ctx` is live; `data` is readable for `count` bytes.
+    pub(crate) unsafe fn EVP_DigestUpdate(
+        ctx: *mut crate::evp_leaf::EvpMdCtx,
+        data: *const c_void,
+        count: usize,
+    ) -> c_int;
+
+    /// `int EVP_DigestFinal_ex(EVP_MD_CTX *ctx, unsigned char *md, unsigned int *isize)`
+    ///
+    /// # Safety
+    /// `ctx` is live; `md` is writable for the method's size; `isize` is NULL or writable.
+    pub(crate) unsafe fn EVP_DigestFinal_ex(
+        ctx: *mut crate::evp_leaf::EvpMdCtx,
+        md: *mut c_uchar,
+        isize: *mut c_uint,
+    ) -> c_int;
+
+    /// `int EVP_DigestSign(EVP_MD_CTX *ctx, unsigned char *sigret, size_t *siglen,
+    /// const unsigned char *tbs, size_t tbslen)`
+    ///
+    /// # Safety
+    /// `ctx` is live; `sigret`/`siglen` follow the two-pass signing contract; `tbs` is readable.
+    pub(crate) unsafe fn EVP_DigestSign(
+        ctx: *mut crate::evp_leaf::EvpMdCtx,
+        sigret: *mut u8,
+        siglen: *mut usize,
+        tbs: *const u8,
+        tbslen: usize,
+    ) -> c_int;
+
+    /// `int EVP_DigestVerify(EVP_MD_CTX *ctx, const unsigned char *sigret, size_t siglen,
+    /// const unsigned char *tbs, size_t tbslen)`
+    ///
+    /// # Safety
+    /// `ctx` is live; `sigret` and `tbs` are readable for their lengths.
+    pub(crate) unsafe fn EVP_DigestVerify(
+        ctx: *mut crate::evp_leaf::EvpMdCtx,
+        sigret: *const u8,
+        siglen: usize,
+        tbs: *const u8,
+        tbslen: usize,
+    ) -> c_int;
+}
+
+const _: unsafe extern "C" fn(
+    *mut c_void,
+    *const c_char,
+    *const c_char,
+) -> *mut crate::evp_leaf::EvpMd = EVP_MD_fetch;
+const _: unsafe extern "C" fn(
+    *mut c_void,
+    *const c_char,
+    *const c_char,
+) -> *mut crate::evp_leaf::EvpMd = crate::evp::digest::EVP_MD_fetch;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMd) = EVP_MD_free;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMd) = crate::evp::digest::EVP_MD_free;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpMd) -> c_int = EVP_MD_get_size;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpMd) -> c_int =
+    crate::evp::digest::EVP_MD_get_size;
+const _: unsafe extern "C" fn() -> *mut crate::evp_leaf::EvpMdCtx = EVP_MD_CTX_new;
+const _: unsafe extern "C" fn() -> *mut crate::evp_leaf::EvpMdCtx =
+    crate::evp::digest::EVP_MD_CTX_new;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMdCtx) = EVP_MD_CTX_free;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMdCtx) = crate::evp::digest::EVP_MD_CTX_free;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpMdCtx,
+    *const crate::evp_leaf::EvpMdCtx,
+) -> c_int = EVP_MD_CTX_copy_ex;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpMdCtx,
+    *const crate::evp_leaf::EvpMdCtx,
+) -> c_int = crate::evp::digest::EVP_MD_CTX_copy_ex;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpMdCtx,
+    *const crate::evp_leaf::EvpMd,
+    *mut c_void,
+) -> c_int = EVP_DigestInit_ex;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpMdCtx,
+    *const crate::evp_leaf::EvpMd,
+    *mut c_void,
+) -> c_int = crate::evp::digest::EVP_DigestInit_ex;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMdCtx, *const c_void, usize) -> c_int =
+    EVP_DigestUpdate;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMdCtx, *const c_void, usize) -> c_int =
+    crate::evp::digest::EVP_DigestUpdate;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMdCtx, *mut c_uchar, *mut c_uint) -> c_int =
+    EVP_DigestFinal_ex;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMdCtx, *mut c_uchar, *mut c_uint) -> c_int =
+    crate::evp::digest::EVP_DigestFinal_ex;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpMdCtx,
+    *mut u8,
+    *mut usize,
+    *const u8,
+    usize,
+) -> c_int = EVP_DigestSign;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpMdCtx,
+    *mut u8,
+    *mut usize,
+    *const u8,
+    usize,
+) -> c_int = crate::evp::digest::EVP_DigestSign;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpMdCtx,
+    *const u8,
+    usize,
+    *const u8,
+    usize,
+) -> c_int = EVP_DigestVerify;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpMdCtx,
+    *const u8,
+    usize,
+    *const u8,
+    usize,
+) -> c_int = crate::evp::digest::EVP_DigestVerify;
 
 /// Typed facade over the exported [`OPENSSL_cleanse`] for `u8`-typed callers.
 ///

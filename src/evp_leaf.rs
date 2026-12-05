@@ -246,3 +246,164 @@ pub struct EvpCipherCtx {
     /// `EVP_CIPHER *fetched_cipher` — erased; owned, and `cipher` borrows it.
     pub(crate) fetched_cipher: *mut c_void,
 }
+
+// ---------------------------------------------------------------------------------------------
+// Digest (`EVP_MD`, `EVP_MD_CTX`). The legacy callback types are leaf-clean because they name
+// only `EvpMdCtx`; the provider ones that mention `OsslParam` stay in `evp::digest` and their
+// fields are the erased `*mut c_void` slots below.
+// ---------------------------------------------------------------------------------------------
+
+/// `int (*init)(EVP_MD_CTX *)`.
+pub(crate) type MdLegacyInitFn = unsafe extern "C" fn(*mut EvpMdCtx) -> c_int;
+/// `int (*update)(EVP_MD_CTX *, const void *, size_t)` — also `EVP_MD_CTX`'s own member.
+pub(crate) type MdLegacyUpdateFn =
+    unsafe extern "C" fn(*mut EvpMdCtx, *const c_void, usize) -> c_int;
+/// `int (*final)(EVP_MD_CTX *, unsigned char *)`.
+pub(crate) type MdLegacyFinalFn = unsafe extern "C" fn(*mut EvpMdCtx, *mut c_uchar) -> c_int;
+/// `int (*copy)(EVP_MD_CTX *, const EVP_MD_CTX *)`.
+pub(crate) type MdLegacyCopyFn = unsafe extern "C" fn(*mut EvpMdCtx, *const EvpMdCtx) -> c_int;
+/// `int (*cleanup)(EVP_MD_CTX *)`.
+pub(crate) type MdLegacyCleanupFn = unsafe extern "C" fn(*mut EvpMdCtx) -> c_int;
+/// `int (*md_ctrl)(EVP_MD_CTX *, int, int, void *)`.
+pub(crate) type MdLegacyCtrlFn =
+    unsafe extern "C" fn(*mut EvpMdCtx, c_int, c_int, *mut c_void) -> c_int;
+
+/// `OSSL_FUNC_digest_newctx_fn` — `void *(*)(void *provctx)`.
+pub(crate) type DigestNewCtxFn = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
+/// `OSSL_FUNC_digest_update_fn` — `int (*)(void *dctx, const unsigned char *in, size_t inl)`.
+pub(crate) type DigestUpdateFn = unsafe extern "C" fn(*mut c_void, *const c_uchar, usize) -> c_int;
+/// `OSSL_FUNC_digest_final_fn` — `int (*)(void *dctx, unsigned char *out, size_t *outl,
+/// size_t outsz)`.
+pub(crate) type DigestFinalFn =
+    unsafe extern "C" fn(*mut c_void, *mut c_uchar, *mut usize, usize) -> c_int;
+/// `OSSL_FUNC_digest_squeeze_fn` — the same signature as `_final`.
+pub(crate) type DigestSqueezeFn =
+    unsafe extern "C" fn(*mut c_void, *mut c_uchar, *mut usize, usize) -> c_int;
+/// `OSSL_FUNC_digest_digest_fn` — the one-shot form.
+pub(crate) type DigestDigestFn = unsafe extern "C" fn(
+    *mut c_void,
+    *const c_uchar,
+    usize,
+    *mut c_uchar,
+    *mut usize,
+    usize,
+) -> c_int;
+/// `OSSL_FUNC_digest_freectx_fn` — `void (*)(void *dctx)`.
+pub(crate) type DigestFreeCtxFn = unsafe extern "C" fn(*mut c_void);
+/// `OSSL_FUNC_digest_dupctx_fn` — `void *(*)(void *dctx)`.
+pub(crate) type DigestDupCtxFn = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
+/// `OSSL_FUNC_digest_copyctx_fn` — `void (*)(void *outctx, void *inctx)`.
+pub(crate) type DigestCopyCtxFn = unsafe extern "C" fn(*mut c_void, *mut c_void);
+
+/// `struct evp_md_st` — `EVP_MD`, from `include/crypto/evp.h`.
+///
+/// Field order is the authority's: everything above `name_id` is the legacy method and
+/// everything below is the provider-side one, with `origin` saying which is live.
+///
+/// **`pub` for the reason every internal type in an exported signature is**: `EVP_MD_fetch` and
+/// its siblings are exported and the authority keeps this struct in a non-installed header.
+/// Every field is `pub(crate)`, so nothing outside this crate can name or reach one.
+///
+/// Fields typed `*mut c_void` are the erased cross-links: `prov` (an `OsslProvider *`) and the
+/// provider callbacks whose signature names `OsslParam` (`dinit`, `get_params`,
+/// `set_ctx_params`, `get_ctx_params`, `gettable_params`, `settable_ctx_params`,
+/// `gettable_ctx_params`). The typed accessors live in `evp::digest`.
+#[repr(C)]
+pub struct EvpMd {
+    /// `int type` — the legacy NID, or `NID_undef`.
+    pub(crate) type_: c_int,
+    /// `int pkey_type`.
+    pub(crate) pkey_type: c_int,
+    /// `int md_size` — filled by `evp_md_cache_constants` from the provider.
+    pub(crate) md_size: c_int,
+    /// `unsigned long flags` — `EVP_MD_FLAG_*`.
+    pub(crate) flags: c_ulong,
+    /// `int origin` — `EVP_ORIG_DYNAMIC` or `EVP_ORIG_METH`.
+    pub(crate) origin: c_int,
+    /// `int (*init)(EVP_MD_CTX *)`.
+    pub(crate) init: Option<MdLegacyInitFn>,
+    /// `int (*update)(EVP_MD_CTX *, const void *, size_t)`.
+    pub(crate) update: Option<MdLegacyUpdateFn>,
+    /// `int (*final)(EVP_MD_CTX *, unsigned char *)`.
+    pub(crate) final_: Option<MdLegacyFinalFn>,
+    /// `int (*copy)(EVP_MD_CTX *, const EVP_MD_CTX *)`.
+    pub(crate) copy: Option<MdLegacyCopyFn>,
+    /// `int (*cleanup)(EVP_MD_CTX *)`.
+    pub(crate) cleanup: Option<MdLegacyCleanupFn>,
+    /// `int block_size`.
+    pub(crate) block_size: c_int,
+    /// `int ctx_size` — how big `ctx->md_data` must be; the legacy half's business.
+    pub(crate) ctx_size: c_int,
+    /// `int (*md_ctrl)(EVP_MD_CTX *, int, int, void *)`.
+    pub(crate) md_ctrl: Option<MdLegacyCtrlFn>,
+    /// `int name_id` — the namemap identity the method was fetched under.
+    pub(crate) name_id: c_int,
+    /// `char *type_name` — the first alias, owned.
+    pub(crate) type_name: *mut c_char,
+    /// `const char *description` — the provider's own string, **not** owned.
+    pub(crate) description: *const c_char,
+    /// `OSSL_PROVIDER *prov` — erased; see `EvpMd::provider`.
+    pub(crate) prov: *mut c_void,
+    /// `CRYPTO_REF_COUNT refcnt`.
+    pub(crate) refcnt: AtomicI32,
+    /// `OSSL_FUNC_digest_newctx_fn *newctx`.
+    pub(crate) newctx: Option<DigestNewCtxFn>,
+    /// `OSSL_FUNC_digest_init_fn *dinit` — erased; see `EvpMd::dinit`.
+    pub(crate) dinit: *mut c_void,
+    /// `OSSL_FUNC_digest_update_fn *dupdate`.
+    pub(crate) dupdate: Option<DigestUpdateFn>,
+    /// `OSSL_FUNC_digest_final_fn *dfinal`.
+    pub(crate) dfinal: Option<DigestFinalFn>,
+    /// `OSSL_FUNC_digest_squeeze_fn *dsqueeze`.
+    pub(crate) dsqueeze: Option<DigestSqueezeFn>,
+    /// `OSSL_FUNC_digest_digest_fn *digest`.
+    pub(crate) digest: Option<DigestDigestFn>,
+    /// `OSSL_FUNC_digest_freectx_fn *freectx`.
+    pub(crate) freectx: Option<DigestFreeCtxFn>,
+    /// `OSSL_FUNC_digest_copyctx_fn *copyctx`.
+    pub(crate) copyctx: Option<DigestCopyCtxFn>,
+    /// `OSSL_FUNC_digest_dupctx_fn *dupctx`.
+    pub(crate) dupctx: Option<DigestDupCtxFn>,
+    /// `OSSL_FUNC_digest_get_params_fn *get_params` — erased; see `EvpMd::get_params`.
+    pub(crate) get_params: *mut c_void,
+    /// `OSSL_FUNC_digest_set_ctx_params_fn *set_ctx_params` — erased.
+    pub(crate) set_ctx_params: *mut c_void,
+    /// `OSSL_FUNC_digest_get_ctx_params_fn *get_ctx_params` — erased.
+    pub(crate) get_ctx_params: *mut c_void,
+    /// `OSSL_FUNC_digest_gettable_params_fn *gettable_params` — erased.
+    pub(crate) gettable_params: *mut c_void,
+    /// `OSSL_FUNC_digest_settable_ctx_params_fn *settable_ctx_params` — erased.
+    pub(crate) settable_ctx_params: *mut c_void,
+    /// `OSSL_FUNC_digest_gettable_ctx_params_fn *gettable_ctx_params` — erased.
+    pub(crate) gettable_ctx_params: *mut c_void,
+}
+
+/// `struct evp_md_ctx_st` — `EVP_MD_CTX`, from `crypto/evp/evp_local.h`.
+///
+/// Field order is the authority's: `reqdigest` first (what the caller asked for), then the
+/// method that will actually run; `algctx` and `fetched_digest` arrived with the provider
+/// interface. **`pub` for the reason every internal type in an exported signature is**:
+/// `EVP_MD_CTX_new` returns one and twenty siblings take one. Every field is `pub(crate)`.
+///
+/// `pctx` is erased to `void *`; the typed accessor lives in `evp::digest`.
+#[repr(C)]
+pub struct EvpMdCtx {
+    /// `const EVP_MD *reqdigest` — `EVP_MD_CTX_get0_md` answers this.
+    pub(crate) reqdigest: *const EvpMd,
+    /// `const EVP_MD *digest` — what will actually run.
+    pub(crate) digest: *const EvpMd,
+    /// `ENGINE *engine` — **always NULL** here; ENGINE is Phase 13's.
+    pub(crate) engine: *mut c_void,
+    /// `unsigned long flags` — the `EVP_MD_CTX_FLAG_*` bits.
+    pub(crate) flags: c_ulong,
+    /// `void *md_data` — the legacy half's block, `digest->ctx_size` bytes.
+    pub(crate) md_data: *mut c_void,
+    /// `EVP_PKEY_CTX *pctx` — erased; see `EvpMdCtx::pctx`.
+    pub(crate) pctx: *mut c_void,
+    /// `int (*update)(EVP_MD_CTX *, const void *, size_t)` — copied from the method.
+    pub(crate) update: Option<MdLegacyUpdateFn>,
+    /// `void *algctx` — the provider half's opaque context, from `newctx`.
+    pub(crate) algctx: *mut c_void,
+    /// `EVP_MD *fetched_digest` — a second reference to a method this context fetched itself.
+    pub(crate) fetched_digest: *mut EvpMd,
+}

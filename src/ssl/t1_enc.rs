@@ -32,13 +32,13 @@
 use core::ffi::{c_int, c_uint};
 use core::ptr;
 
+use crate::crypto_abi::EVP_MD_get_size;
 use crate::crypto_abi::{
     EVP_CIPHER_CTX_ctrl, EVP_CIPHER_CTX_free, EVP_CIPHER_CTX_new, EVP_DecryptFinal_ex,
     EVP_DecryptInit_ex, EVP_DecryptUpdate, EVP_EncryptFinal_ex, EVP_EncryptInit_ex,
     EVP_EncryptUpdate,
 };
 use crate::crypto_abi::{EVP_CIPHER_fetch, EVP_CIPHER_free, EVP_CIPHER_get_key_length};
-use crate::evp::digest::EVP_MD_get_size;
 use crate::evp::legacy_sha::{EVP_sha256, EVP_sha384};
 use crate::mac::hmac::HMAC;
 use crate::runtime::mem_coords::SeamFile;
@@ -84,7 +84,7 @@ fn cipher_for_id(id: u16) -> Option<(&'static [u8], usize, usize, c_int)> {
 
 /// The connection's TLS1.2 PRF hash (`ssl_handshake_md`, `t1_enc.c`): SHA-256 for `md_kind` 0,
 /// SHA-384 for 1.
-fn prf_md(md_kind: c_int) -> *const crate::evp::digest::EvpMd {
+fn prf_md(md_kind: c_int) -> *const crate::evp_leaf::EvpMd {
     if md_kind == 1 {
         EVP_sha384()
     } else {
@@ -135,7 +135,7 @@ pub(crate) unsafe fn tls12_setup_cipher(s: *mut Ssl, cipher_id: u16) -> c_int {
 /// # Safety
 /// `md` is live.
 unsafe fn p_hash(
-    md: *const crate::evp::digest::EvpMd,
+    md: *const crate::evp_leaf::EvpMd,
     secret: &[u8],
     seed: &[u8],
     out: &mut [u8],
