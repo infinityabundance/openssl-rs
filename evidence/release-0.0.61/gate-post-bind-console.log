@@ -1,0 +1,99 @@
+=== canary: memory-borne control (must fire) ===
+=== canary-ci: cargo build --release --lib --offline (JOBS=4) ===
+   Compiling openssl-rs v0.0.60 (/work/court/tmp/pqmlkem/canary-ci/src)
+warning: unused import: `constant_time_select_8`
+  --> src/ml_kem/key.rs:37:61
+   |
+37 | use crate::runtime::constant_time::{constant_time_eq_int_8, constant_time_select_8};
+   |                                                             ^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `openssl-rs` (lib) generated 1 warning (run `cargo fix --lib -p openssl-rs` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 24.61s
+warning: unused import: `core::ffi::c_int`
+  --> /work/artifacts/phase2/shell/libcrypto.shell.rs:19:5
+   |
+19 | use core::ffi::c_int;
+   |     ^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused macro definition: `scaffolded`
+  --> /work/artifacts/phase2/shell/libcrypto.shell.rs:30:14
+   |
+30 | macro_rules! scaffolded {
+   |              ^^^^^^^^^^
+   |
+   = note: `#[warn(unused_macros)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `openssl_rs_scaffolded` is never used
+  --> /work/artifacts/phase2/shell/libcrypto.shell.rs:24:4
+   |
+24 | fn openssl_rs_scaffolded(name: &str) -> ! {
+   |    ^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: 3 warnings emitted
+
+canary ci mode memory
+source_commit b99392c1c569e90d950f28bded1d2c2f89b699f4
+dso_sha256 e0faf078dc2dd7cd15ccd0eda371eb0b081590810eb8baf822417a1b4de98cc6
+dso_size 17292752
+key_rs_sha256 594afa382eaa93ef7dcdbe9117565f91897168ad647bd5841893e027549821cc
+canary-ci: done
+subject libcrypto sha256=c96d3738470a9cd9a1e8d8d2a5d32627634847e6cc027fb0413b6cd26c528601
+subject libssl    sha256=7dfb54dc6c9c6f6381dc14082cbe061430ee237f1e3766e889ca47591a2c126f
+canary            sha256=e0faf078dc2dd7cd15ccd0eda371eb0b081590810eb8baf822417a1b4de98cc6
+source commit     b99392c1c569e90d950f28bded1d2c2f89b699f4
+retain root       /work/court/tmp/ct-release-gate/runs
+report json       /work/court/tmp/ct-release-gate/report.json
+
+=== ct_release_gate.py (mandatory matrix + controls + canary) ===
+ct-release-gate: subject libcrypto=c96d3738470a9cd9a1e8d8d2a5d32627634847e6cc027fb0413b6cd26c528601
+ct-release-gate: subject libssl=7dfb54dc6c9c6f6381dc14082cbe061430ee237f1e3766e889ca47591a2c126f
+ct-release-gate: canary=e0faf078dc2dd7cd15ccd0eda371eb0b081590810eb8baf822417a1b4de98cc6
+ct-release-gate: identity=8fb16105c9d00f53 retain=court/tmp/ct-release-gate/runs/8fb16105c9d00f53
+  ran ct_bn modexp -> exit 0 in 0.4s
+  ran ct_rsa crt /work/courts/phase18/timing/fixtures/rsa2048.der -> exit 99 in 0.5s
+  ran ct_rsa crt_exp /work/courts/phase18/timing/fixtures/rsa2048.der -> exit 99 in 0.5s
+  ran ct_rsa crt_primes /work/courts/phase18/timing/fixtures/rsa2048.der -> exit 99 in 0.5s
+  ran ct_rsa crt_dec /work/courts/phase18/timing/fixtures/rsa2048.der -> exit 99 in 0.5s
+  ran ct_rsa crt_blind /work/courts/phase18/timing/fixtures/rsa2048.der -> exit 99 in 0.7s
+  ran ct_rsa crt_dec_blind /work/courts/phase18/timing/fixtures/rsa2048.der -> exit 99 in 0.7s
+  ran ct_rsa noncrt /work/courts/phase18/timing/fixtures/rsa2048.der -> exit 99 in 0.5s
+  ran ct_rsa noncrt_blind /work/courts/phase18/timing/fixtures/rsa2048.der -> exit 99 in 0.7s
+  ran ecdsa_ct ecdsa -> exit 99 in 0.8s
+  ran pfp31_mlkem --lib /work/artifacts/phase2/libcrypto.so.3 --mode taint --param 512 -> exit 99 in 0.7s
+  ran pfp31_mlkem --lib /work/artifacts/phase2/libcrypto.so.3 --mode taint --param 768 -> exit 99 in 0.7s
+  ran pfp31_mlkem --lib /work/artifacts/phase2/libcrypto.so.3 --mode taint --param 1024 -> exit 99 in 0.7s
+  ran ct_bn cmpcmp -> exit 0 in 0.4s
+  ran ct_bn cmpnaive -> exit 99 in 0.4s
+  ran ct_bn modexp_len -> exit 99 in 0.4s
+  ran ct_rsa crt_dec /work/courts/phase18/timing/fixtures/rsa2048.der -> exit 99 in 0.5s
+  ran pfp31_mlkem --lib /work/court/tmp/pqmlkem/canary-ci/distribution/libcrypto.so.3 --mode taint --param 512 -> exit 99 in 0.6s
+ct-release-gate: PASS -- required matrix complete; no carrier or recombination context; every context classified; the memory-borne canary fired; residue is reported above and is not certified clean
+
+entry point              kind     mode       tainted                                          errors   ctx carrier recomb unclass decap residue  verdict
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+bn-modexp                entry    modexp     BN_mod_exp_mont_consttime, exponent contents          0     0       0      0       0     0       0  PASS
+rsa-crt                  entry    crt        RSA_private_encrypt CRT, p,q,d,dmp1,dmq1              4     4       0      0       0     0       4  PASS
+rsa-crt-exp              entry    crt_exp    RSA CRT, d,dmp1,dmq1                                  4     4       0      0       0     0       4  PASS
+rsa-crt-primes           entry    crt_primes RSA CRT, p,q                                          4     4       0      0       0     0       4  PASS
+rsa-crt-dec              entry    crt_dec    RSA_private_decrypt CRT, p,q,d,dmp1,dmq1              1     1       0      0       0     0       1  PASS
+rsa-crt-blind            entry    crt_blind  RSA_private_encrypt CRT with blinding, p,q,d,dmp1,dmq1        4     4       0      0       0     0       4  PASS
+rsa-crt-dec-blind        entry    crt_dec_blind RSA_private_decrypt CRT with blinding, p,q,d,dmp1,dmq1        1     1       0      0       0     0       1  PASS
+rsa-noncrt               entry    noncrt     RSA non-CRT, d                                        3     3       0      0       0     0       3  PASS
+rsa-noncrt-blind         entry    noncrt_blind RSA non-CRT with blinding, d                          3     3       0      0       0     0       3  PASS
+ecdsa-sign               entry    ecdsa      ECDSA_do_sign, message digest                         9     6       0      0       0     0       6  PASS
+mlkem-decap-512          entry    taint      ML-KEM decapsulation, FIPS 203 seed                1271     3       0      0       0     0       3  PASS
+mlkem-decap-768          entry    taint      ML-KEM decapsulation, FIPS 203 seed                2895     3       0      0       0     0       3  PASS
+mlkem-decap-1024         entry    taint      ML-KEM decapsulation, FIPS 203 seed                4990     3       0      0       0     0       3  PASS
+control-bn-cmpcmp        control  cmpcmp     negative control: CRYPTO_memcmp                       0     0       0      0       0     0       0  PASS
+control-bn-cmpnaive      control  cmpnaive   positive control: deliberately leaky comparator     4096     1       0      0       0     0       1  FIRED
+control-length-taint     control  modexp_len length-taint sensitivity: exponent length             5     5       0      0       0     0       5  PASS
+control-recomb           control  crt_dec    recombination sensitivity: BN_sub/BN_mul must be absent        1     1       0      0       0     0       1  SILENT
+control-canary-B         control  taint      memory-borne canary (must fire)                    1273     5       2      0       0     2       3  FIRED
+
+ct release gate: PASS (exit 0)
