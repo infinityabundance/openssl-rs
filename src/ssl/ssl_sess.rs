@@ -3253,7 +3253,9 @@ mod cache_lifecycle_tests {
     use crate::crypto_abi::BIO_new;
     use crate::crypto_abi::CRYPTO_get_ex_new_index;
     use crate::crypto_abi::EVP_sha256;
+    use crate::crypto_abi::X509_NAME_add_entry_by_txt;
     use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
+    use crate::crypto_abi::{X509_NAME_free, X509_NAME_new};
     use crate::evp_leaf::EvpPkey;
     use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_read, BIO_write, Bio};
     use crate::runtime::ex_data::CryptoExData;
@@ -3269,9 +3271,7 @@ mod cache_lifecycle_tests {
         X509_set_issuer_name, X509_set_pubkey, X509_set_subject_name, X509_set_version,
     };
     use crate::x509::x509_vfy::X509_gmtime_adj;
-    use crate::x509::x509name::X509_NAME_add_entry_by_txt;
     use crate::x509::x_all::X509_sign;
-    use crate::x509::x_name::{X509_NAME_free, X509_NAME_new};
     use crate::x509::x_x509::{X509_free, X509_new, X509};
     use core::sync::atomic::AtomicUsize;
 

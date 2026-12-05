@@ -151,21 +151,10 @@ extern "C" {
 /// The raw pointers are written only before the object becomes reachable (at
 /// construction, or table-generation time) and are never mutated afterwards,
 /// which is what makes the `Send`/`Sync` assertions below sound.
-#[repr(C)]
-pub struct Asn1Object {
-    /// Short name, or NULL.
-    pub(crate) sn: *const c_char,
-    /// Long name, or NULL.
-    pub(crate) ln: *const c_char,
-    /// Numeric id; `NID_undef` (0) means "unnamed".
-    pub(crate) nid: c_int,
-    /// Number of DER *content* octets in `data`.
-    pub(crate) length: c_int,
-    /// DER content octets, or NULL when there are none.
-    pub(crate) data: *const u8,
-    /// `ASN1_OBJECT_FLAG_*` bits.
-    pub(crate) flags: c_int,
-}
+/// The C `ASN1_OBJECT` structure, now defined in the dependency-free
+/// `crate::x509_leaf` so an artifact can name it without the `runtime::obj`
+/// tree. The field order, names and types are ABI and are unchanged.
+pub use crate::x509_leaf::Asn1Object;
 
 // SAFETY: every field is immutable once the object is published: static table
 // entries are const data, and dynamically created objects are built under the

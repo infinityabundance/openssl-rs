@@ -6946,14 +6946,14 @@ mod adv_probe {
         use crate::asn1_leaf::MBSTRING_UTF8;
         use crate::crypto_abi::ASN1_INTEGER_set;
         use crate::crypto_abi::EVP_sha256;
+        use crate::crypto_abi::X509_NAME_add_entry_by_txt;
         use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
+        use crate::crypto_abi::{X509_NAME_free, X509_NAME_new};
         use crate::x509::x509_set::{
             X509_set_issuer_name, X509_set_pubkey, X509_set_subject_name, X509_set_version,
         };
         use crate::x509::x509_vfy::X509_gmtime_adj;
-        use crate::x509::x509name::X509_NAME_add_entry_by_txt;
         use crate::x509::x_all::X509_sign;
-        use crate::x509::x_name::{X509_NAME_free, X509_NAME_new};
         use crate::x509::x_x509::{i2d_X509, X509_new};
         // SAFETY: every pointer below is this frame's own fresh object.
         unsafe {
@@ -7082,11 +7082,13 @@ mod tls12_group_tests {
     use core::ffi::{c_int, c_long, c_uint, c_void, CStr};
 
     use crate::crypto_abi::EVP_sha256;
+    use crate::crypto_abi::X509_NAME_add_entry_by_txt;
     use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free, EVP_PKEY_get_size};
     use crate::crypto_abi::{BIO_free, BIO_new};
     use crate::crypto_abi::{ERR_clear_error, ERR_get_error, ERR_peek_error};
     use crate::crypto_abi::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_pkey};
     use crate::crypto_abi::{EVP_PKEY_encrypt, EVP_PKEY_encrypt_init};
+    use crate::crypto_abi::{X509_NAME_free, X509_NAME_new};
     use crate::evp_leaf::EvpPkey;
     use crate::evp_leaf::{RSA_NO_PADDING, RSA_PKCS1_PADDING};
     use crate::rsa::ctrl::EVP_PKEY_CTX_set_rsa_padding;
@@ -7112,9 +7114,7 @@ mod tls12_group_tests {
         X509_set_issuer_name, X509_set_pubkey, X509_set_subject_name, X509_set_version,
     };
     use crate::x509::x509_vfy::X509_gmtime_adj;
-    use crate::x509::x509name::X509_NAME_add_entry_by_txt;
     use crate::x509::x_all::X509_sign;
-    use crate::x509::x_name::{X509_NAME_free, X509_NAME_new};
     use crate::x509::x_x509::{X509_free, X509_new, X509};
 
     const SSL_CTRL_SET_GROUPS: c_int = 91;

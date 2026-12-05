@@ -5853,13 +5853,13 @@ mod certificate_request_sigalgs {
         use crate::asn1_leaf::MBSTRING_UTF8;
         use crate::crypto_abi::ASN1_INTEGER_set;
         use crate::crypto_abi::EVP_sha256;
+        use crate::crypto_abi::X509_NAME_add_entry_by_txt;
+        use crate::crypto_abi::{X509_NAME_free, X509_NAME_new};
         use crate::x509::x509_set::{
             X509_set_issuer_name, X509_set_pubkey, X509_set_subject_name, X509_set_version,
         };
         use crate::x509::x509_vfy::X509_gmtime_adj;
-        use crate::x509::x509name::X509_NAME_add_entry_by_txt;
         use crate::x509::x_all::X509_sign;
-        use crate::x509::x_name::{X509_NAME_free, X509_NAME_new};
         let group = match nid {
             o::NID_secp384r1 => c"P-384",
             o::NID_secp521r1 => c"P-521",
@@ -6255,6 +6255,7 @@ mod dhe_tests {
     use crate::crypto_abi::EVP_DigestSignInit;
     use crate::crypto_abi::EVP_PKEY_get_bn_param;
     use crate::crypto_abi::EVP_sha256;
+    use crate::crypto_abi::X509_NAME_add_entry_by_txt;
     use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
     use crate::crypto_abi::{ERR_clear_error, ERR_get_error};
     use crate::crypto_abi::{EVP_DigestSign, EVP_MD_CTX_new};
@@ -6262,6 +6263,7 @@ mod dhe_tests {
         EVP_PKEY_CTX_new_from_name, EVP_PKEY_CTX_new_from_pkey, EVP_PKEY_CTX_set_signature_md,
     };
     use crate::crypto_abi::{EVP_PKEY_fromdata, EVP_PKEY_fromdata_init};
+    use crate::crypto_abi::{X509_NAME_free, X509_NAME_new};
     use crate::evp_leaf::EvpPkey;
     use crate::evp_leaf::EvpPkeyCtx;
     use crate::params::build::{
@@ -6284,9 +6286,7 @@ mod dhe_tests {
         X509_set_issuer_name, X509_set_pubkey, X509_set_subject_name, X509_set_version,
     };
     use crate::x509::x509_vfy::X509_gmtime_adj;
-    use crate::x509::x509name::X509_NAME_add_entry_by_txt;
     use crate::x509::x_all::X509_sign;
-    use crate::x509::x_name::{X509_NAME_free, X509_NAME_new};
     use crate::x509::x_x509::{X509_new, X509};
 
     const TLS1_2_VERSION: c_int = 0x0303;

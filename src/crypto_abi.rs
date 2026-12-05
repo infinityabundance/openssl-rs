@@ -427,9 +427,62 @@ unsafe extern "C" {
     /// `out` is a live BIO; `nm` is null or a live name.
     pub(crate) unsafe fn X509_NAME_print_ex(
         out: *mut crate::evp_leaf::Bio,
-        nm: *const crate::x509::x_name::X509Name,
+        nm: *const crate::x509_leaf::X509Name,
         indent: c_int,
         flags: c_ulong,
+    ) -> c_int;
+
+    /// `X509_NAME *X509_NAME_new(void)`
+    pub(crate) safe fn X509_NAME_new() -> *mut crate::x509_leaf::X509Name;
+
+    /// `void X509_NAME_free(X509_NAME *a)`
+    ///
+    /// # Safety
+    /// `a` is null or a value the item layer built.
+    pub(crate) unsafe fn X509_NAME_free(a: *mut crate::x509_leaf::X509Name);
+
+    /// `X509_NAME *X509_NAME_dup(const X509_NAME *a)`
+    ///
+    /// # Safety
+    /// `a` is null or a live value.
+    pub(crate) unsafe fn X509_NAME_dup(
+        a: *const crate::x509_leaf::X509Name,
+    ) -> *mut crate::x509_leaf::X509Name;
+
+    /// `X509_NAME *d2i_X509_NAME(X509_NAME **a, const unsigned char **in, long len)`
+    ///
+    /// # Safety
+    /// `a` is null or a writable slot; `in_` points at a readable cursor; `len`
+    /// describes the input.
+    pub(crate) unsafe fn d2i_X509_NAME(
+        a: *mut *mut crate::x509_leaf::X509Name,
+        in_: *mut *const c_uchar,
+        len: c_long,
+    ) -> *mut crate::x509_leaf::X509Name;
+
+    /// `int X509_NAME_cmp(const X509_NAME *a, const X509_NAME *b)`
+    ///
+    /// # Safety
+    /// `a` and `b` are null or live names.
+    pub(crate) unsafe fn X509_NAME_cmp(
+        a: *const crate::x509_leaf::X509Name,
+        b: *const crate::x509_leaf::X509Name,
+    ) -> c_int;
+
+    /// `int X509_NAME_add_entry_by_txt(X509_NAME *name, const char *field, int type,
+    /// const unsigned char *bytes, int len, int loc, int set)`
+    ///
+    /// # Safety
+    /// `name` is live; `field` is NUL-terminated; `bytes`/`len` describe a
+    /// readable range.
+    pub(crate) unsafe fn X509_NAME_add_entry_by_txt(
+        name: *mut crate::x509_leaf::X509Name,
+        field: *const c_char,
+        type_: c_int,
+        bytes: *const c_uchar,
+        len: c_int,
+        loc: c_int,
+        set: c_int,
     ) -> c_int;
 
     /// `const ASN1_ITEM *ASN1_OCTET_STRING_it(void)` and the numeric item
@@ -505,17 +558,76 @@ const _: unsafe extern "C" fn(
 
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::Bio,
-    *const crate::x509::x_name::X509Name,
+    *const crate::x509_leaf::X509Name,
     c_int,
     c_ulong,
 ) -> c_int = X509_NAME_print_ex;
 #[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::Bio,
-    *const crate::x509::x_name::X509Name,
+    *const crate::x509_leaf::X509Name,
     c_int,
     c_ulong,
 ) -> c_int = crate::asn1::a_strex::X509_NAME_print_ex;
+
+const _: extern "C" fn() -> *mut crate::x509_leaf::X509Name = X509_NAME_new;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: extern "C" fn() -> *mut crate::x509_leaf::X509Name = crate::x509::x_name::X509_NAME_new;
+
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509Name) = X509_NAME_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509Name) =
+    crate::x509::x_name::X509_NAME_free;
+
+const _: unsafe extern "C" fn(
+    *const crate::x509_leaf::X509Name,
+) -> *mut crate::x509_leaf::X509Name = X509_NAME_dup;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *const crate::x509_leaf::X509Name,
+) -> *mut crate::x509_leaf::X509Name = crate::x509::x_name::X509_NAME_dup;
+
+const _: unsafe extern "C" fn(
+    *mut *mut crate::x509_leaf::X509Name,
+    *mut *const c_uchar,
+    c_long,
+) -> *mut crate::x509_leaf::X509Name = d2i_X509_NAME;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut *mut crate::x509_leaf::X509Name,
+    *mut *const c_uchar,
+    c_long,
+) -> *mut crate::x509_leaf::X509Name = crate::x509::x_name::d2i_X509_NAME;
+
+const _: unsafe extern "C" fn(
+    *const crate::x509_leaf::X509Name,
+    *const crate::x509_leaf::X509Name,
+) -> c_int = X509_NAME_cmp;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *const crate::x509_leaf::X509Name,
+    *const crate::x509_leaf::X509Name,
+) -> c_int = crate::x509::x509_cmp::X509_NAME_cmp;
+
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509Name,
+    *const c_char,
+    c_int,
+    *const c_uchar,
+    c_int,
+    c_int,
+    c_int,
+) -> c_int = X509_NAME_add_entry_by_txt;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509Name,
+    *const c_char,
+    c_int,
+    *const c_uchar,
+    c_int,
+    c_int,
+    c_int,
+) -> c_int = crate::x509::x509name::X509_NAME_add_entry_by_txt;
 
 const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = ASN1_OCTET_STRING_it;
 #[cfg(not(ossl_rs_artifact_ssl))]

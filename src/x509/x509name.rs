@@ -133,7 +133,7 @@ pub unsafe extern "C" fn X509_NAME_entry_count(name: *const X509Name) -> c_int {
         return 0;
     }
     // SAFETY: `name` is non-NULL and live per the contract.
-    let ret = unsafe { OPENSSL_sk_num((*name).entries) };
+    let ret = unsafe { OPENSSL_sk_num((*name).entries()) };
     if ret > 0 {
         ret
     } else {
@@ -182,7 +182,7 @@ pub unsafe extern "C" fn X509_NAME_get_index_by_OBJ(
     }
     let mut lastpos = if lastpos < 0 { -1 } else { lastpos };
     // SAFETY: `name` is non-NULL and live per the contract.
-    let sk = unsafe { (*name).entries };
+    let sk = unsafe { (*name).entries() };
     // SAFETY: `sk` is the name's always-non-NULL entry stack.
     let n = unsafe { OPENSSL_sk_num(sk) };
     lastpos += 1;
@@ -211,13 +211,13 @@ pub unsafe extern "C" fn X509_NAME_get_entry(
 ) -> *mut X509NameEntry {
     if name.is_null()
         // SAFETY: `name` is non-NULL and live per the contract.
-        || unsafe { OPENSSL_sk_num((*name).entries) } <= loc
+        || unsafe { OPENSSL_sk_num((*name).entries()) } <= loc
         || loc < 0
     {
         return ptr::null_mut();
     }
     // SAFETY: `0 <= loc < num` per the guard above and `name` is live.
-    unsafe { OPENSSL_sk_value((*name).entries, loc) }.cast::<X509NameEntry>()
+    unsafe { OPENSSL_sk_value((*name).entries(), loc) }.cast::<X509NameEntry>()
 }
 
 /// `X509_NAME_ENTRY *X509_NAME_delete_entry(X509_NAME *name, int loc)` —
@@ -237,14 +237,14 @@ pub unsafe extern "C" fn X509_NAME_delete_entry(
 ) -> *mut X509NameEntry {
     if name.is_null()
         // SAFETY: `name` is non-NULL and live per the contract.
-        || unsafe { OPENSSL_sk_num((*name).entries) } <= loc
+        || unsafe { OPENSSL_sk_num((*name).entries()) } <= loc
         || loc < 0
     {
         return ptr::null_mut();
     }
 
     // SAFETY: `name` is live.
-    let sk = unsafe { (*name).entries };
+    let sk = unsafe { (*name).entries() };
     // SAFETY: `sk` is live and `0 <= loc < num`.
     let ret = unsafe { OPENSSL_sk_delete(sk, loc) }.cast::<X509NameEntry>();
     // SAFETY: `sk` is live.
@@ -396,7 +396,7 @@ pub unsafe extern "C" fn X509_NAME_add_entry(
         return 0;
     }
     // SAFETY: `name` is non-NULL and live per the contract.
-    let sk = unsafe { (*name).entries };
+    let sk = unsafe { (*name).entries() };
     // SAFETY: `sk` is live.
     let n = unsafe { OPENSSL_sk_num(sk) };
     // The authority clamps both `loc > n` and `loc < 0` to `n` (an append).

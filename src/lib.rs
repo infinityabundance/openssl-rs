@@ -186,6 +186,10 @@ pub mod evp_leaf;
 // Dependency-free `OPENSSL_INIT_SETTINGS` layout leaf: the type an artifact names
 // without pulling in the `runtime::conf` tree.
 pub mod init_leaf;
+// Dependency-free `X509_NAME`/`X509_NAME_ENTRY`/`BUF_MEM`/`ASN1_OBJECT` layout
+// leaf: the types an artifact names without pulling in the `x509`,
+// `runtime::buffer` or `runtime::obj` trees.
+pub mod x509_leaf;
 // Phase 8.5's `crypto/ffc/` primitives: the FFC domain-parameter object, its generators and
 // validators, and the private-key generator and validators DH and DSA are built on. Every name
 // in the subtree is internal, so no ledger row moves when it lands.

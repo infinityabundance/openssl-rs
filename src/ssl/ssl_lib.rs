@@ -49,6 +49,7 @@ use crate::crypto_abi::OBJ_nid2sn;
 use crate::crypto_abi::{CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_new_ex_data};
 use crate::crypto_abi::{ERR_peek_error, ERR_pop_to_mark, ERR_set_mark};
 use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_get_security_bits, EVP_PKEY_up_ref};
+use crate::crypto_abi::{X509_NAME_dup, X509_NAME_free};
 use crate::crypto_async::async_wait::{
     ASYNC_WAIT_CTX_get_all_fds, ASYNC_WAIT_CTX_get_changed_fds, ASYNC_WAIT_CTX_get_status,
     AsyncWaitCtx, OsslAsyncFd,
@@ -147,9 +148,9 @@ use crate::x509::x509_vpm::{
     X509_VERIFY_PARAM_set_depth, X509_VERIFY_PARAM_set_hostflags, X509_VERIFY_PARAM_set_purpose,
     X509_VERIFY_PARAM_set_trust,
 };
-use crate::x509::x_name::{X509Name, X509_NAME_dup, X509_NAME_free};
 use crate::x509::x_pubkey::{d2i_PUBKEY, i2d_PUBKEY};
 use crate::x509::x_x509::{d2i_X509, X509_free, X509};
+use crate::x509_leaf::X509Name;
 
 /// `OPENSSL_FILE` of this translation unit, used on allocation and `ERR_raise` sites.
 const FILE: *const c_char = c"ssl/ssl_lib.c".as_ptr();

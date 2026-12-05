@@ -1032,8 +1032,8 @@ unsafe fn set_dist_point_name(
             unsafe { X509V3_section_free(ctx, dnsect) };
             // SAFETY: `nm` is live; its `entries` is the fragment this call takes over.
             unsafe {
-                rnm = (*nm).entries;
-                (*nm).entries = ptr::null_mut();
+                rnm = (*nm).entries();
+                (*nm).set_entries(ptr::null_mut());
             }
             // SAFETY: `nm` is a live value this call owns.
             unsafe { X509_NAME_free(nm) };
@@ -1450,7 +1450,7 @@ unsafe fn print_distpoint(out: *mut Bio, dpn: *mut DistPointName, indent: c_int)
         // SAFETY: `X509Name` is a plain-old-data struct for which all-zeroes is valid.
         let mut ntmp: X509Name = unsafe { core::mem::zeroed() };
         // SAFETY: `dpn` is live; `dpn`'s `relativename` is the fragment.
-        ntmp.entries = unsafe { (*dpn).name.relativename };
+        ntmp.set_entries(unsafe { (*dpn).name.relativename });
         // SAFETY: `out` is live; the literal is static.
         unsafe {
             BIO_printf(
