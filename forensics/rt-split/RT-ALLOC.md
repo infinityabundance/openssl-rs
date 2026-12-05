@@ -342,3 +342,20 @@ Until that label exists per item, "94 stateful references" is not 94 pieces of
 work of the same kind, and the batch estimate in
 `ARCHIVE-SPLIT-BREAKDOWN.md` should be read as a lower bound. The next batch is
 the labelling, not more repointing.
+
+### 9.1.1 Labelling result
+
+`RUNTIME-LABELS.md` labels every STATEFUL item. The 94 references are **24
+distinct items**: `EXPORTED-C` **16 items / 51 refs**, `CRATE-PRIVATE-FN` **6 /
+38**, `MACRO-OR-TYPE` **2 / 5**, `UNRESOLVED` **0**.
+
+The `EXPORTED-C` set is therefore **not small**: it is two-thirds of the
+distinct items and 51 of 94 stateful references, so the split's remaining work
+is **not** dominated by promoting private functions and declaring exported ones
+is likewise not the whole job. The private work that remains is concentrated in
+one function, `raise_with` (32 of the 38 private references); the other five
+private items carry 1–2 references each and are test hooks (`events`, `reset`)
+or thin bridges (`peek_last_lib`, `peek_last_reason`, `openssl_init_crypto`).
+No private item is a thin wrapper over a same-named exported symbol, so none can
+be resolved by repointing alone; the test/hook items (`events`, `reset`,
+`zero_state_sweep`, `free_probe`) stay compiled into both or behind `cfg(test)`.
