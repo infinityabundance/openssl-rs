@@ -5,11 +5,11 @@ asn1_leaf	STATELESS	9	src/asn1_leaf.rs	-	no state token
 bn	STATEFUL	13	src/bn/bn_srp.rs	542	static
 cms	STATEFUL	0	src/cms/cms_asn1.rs	896	static
 context	STATEFUL	3	src/context/core_bio.rs	308	static
-crypto_abi	STATELESS	380	src/crypto_abi.rs	-	no state token
+crypto_abi	STATELESS	386	src/crypto_abi.rs	-	no state token
 crypto_async	STATEFUL	1	src/async/arch/async_posix.rs	85	static
 ct	STATEFUL	1	src/ct/ct_x509v3.rs	254	static
 dh	STATEFUL	1	src/dh/ameth.rs	1099	static
-digest	STATEFUL	3	src/digest/md4.rs	221	static
+digest	STATEFUL	2	src/digest/md4.rs	221	static
 dsa	STATEFUL	0	src/dsa/ameth.rs	934	static
 ec	STATEFUL	8	src/ec/ameth.rs	1169	static
 engine	STATEFUL	5	src/engine/eng_cnf.rs	63	static

@@ -107,6 +107,16 @@ class CbomTests(unittest.TestCase):
             json.loads(GRAPH.read_text(encoding="utf-8"))["mechanisms"]
         )
         self.assertEqual(len(bom["components"]), mechanism_count)
+        # The root's edges are generated from Cargo.toml + the graph's in-tree
+        # mechanism records: it must name exactly the bundled components, and no
+        # mechanism component may claim an invented mechanism-to-mechanism edge.
+        root_ref = bom["metadata"]["component"]["bom-ref"]
+        refs = {c["bom-ref"] for c in bom["components"]}
+        root_dep = next(d for d in bom["dependencies"] if d["ref"] == root_ref)
+        self.assertEqual(set(root_dep["dependsOn"]), refs)
+        for dep in bom["dependencies"]:
+            if dep["ref"] != root_ref:
+                self.assertEqual(dep.get("dependsOn"), [])
 
     def test_negative_control_fails(self) -> None:
         """A copy missing a required field and carrying a numeric security field

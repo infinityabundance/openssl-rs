@@ -565,6 +565,10 @@ trust boundary. Only the **277** stateful edges measure duplicated-state risk.
 
 > Emitted-state baseline (what each DSO actually contains, from the built
 > artefacts): `forensics/rt-split/BINARY-STATE-INVENTORY.md`.
+>
+> Runtime witness — the emitted error-queue duplication is **not** a split queue:
+> `dso_shared::err_state_ptr` shares libcrypto's `ERR_get_state`, so a raise through
+> either DSO is visible through the other (`forensics/rt-split/RUNTIME-WITNESS.md`).
 
 ### 12.2 Per-owner verdict table
 

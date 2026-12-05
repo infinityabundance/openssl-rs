@@ -24,8 +24,8 @@ BLOCKED 3, CLOSED 3 (n=91).
 |---|---|---|
 | DS-SAFECOMPAT-CURL | OPEN | Run `forensics/tools/consumer_closure.py` at the current lib/consumer pair; treat the libssl embedded copy as its own FRC-5/6 subject. |
 | FORMAL-ARITH | OPEN | Draft the lemma statements for the checked `checked_mul`/`checked_add` sites (e.g. `src/asn1/owned.rs`) plus a proof plan; proving itself is deferred. |
-| CBOM-SCHEMA | OPEN | Fetch the official CycloneDX JSON schema and diff it against `docs/CAMPAIGN-B/cbom.cdx.json`; `cbom_check.py` is explicitly *not* a schema validator (`forensics/tools/cbom_check.py:5-6`). |
-| CBOM-DEPS | OPEN | Populate the hybrid component `dependsOn` edges in `forensics/tools/cbom_export.py` / `cbom.cdx.json`; all edges currently empty (`cbom.cdx.json:1844`). |
+| CBOM-SCHEMA | DONE | 2026-12-05: validated against the official CycloneDX 1.6 JSON Schema fetched from cyclonedx.org; **0 violations** (see `docs/CAMPAIGN-B/CBOM.md` §5.1). |
+| CBOM-DEPS | OPEN (blocked) | Root `root:openssl-rs` now has generated `dependsOn` over the 29 bundled in-tree mechanisms; hybrid→base edges need X448/P-384 ECDH components the BOM does not list (`CBOM.md` §3). |
 | ACC-51 | OPEN | Compile the Section 51 vertical-chain checklist from existing receipts; identify the one missing link. |
 | ACC-52 | NOT_RUN | Draft the Section 52 criteria mapping; sequence after ACC-51's missing link is named. |
 | CT-ECDSA-PUBLISHED-S | OPEN | Record the authorised-boundary argument for the published-`s` length, or show it value-identical to the authority; ctgrind only if it changes. |
@@ -75,11 +75,10 @@ image/profile / resource-cap infra), DIV-FRODOKEM (normative text), DIV-HQC
    total 88 / DONE 59 / OPEN 20, but the `items` array has 91 entries and
    computes DONE 60 / OPEN 22 / NOT_RUN 3 / BLOCKED 3 / CLOSED 3. The counts in
    the summary, not the item statuses, are the defect.
-3. Checked and **not** stale: CBOM-DEPS (`cbom.cdx.json:1844` still empty),
-   CT-AUTHORITY-LAYOUT-PROBE-SOUNDNESS (`mincore` still at
-   `courts/phase18/timing/ct_rsa.c:119`), FORMAL-LEAN (no `*.lean` files),
-   CBOM-SCHEMA (`cbom_check.py:5-6` disclaims schema validation),
-   RT-SINGLE-OWNER (no artifact crate).
+3. Checked and **not** stale: CT-AUTHORITY-LAYOUT-PROBE-SOUNDNESS (`mincore`
+   still at `courts/phase18/timing/ct_rsa.c:119`), FORMAL-LEAN (no `*.lean`
+   files), RT-SINGLE-OWNER (no artifact crate). CBOM-SCHEMA and CBOM-DEPS were
+   re-checked and changed on 2026-12-05 (see the table above).
 
 ## Memory recovery
 

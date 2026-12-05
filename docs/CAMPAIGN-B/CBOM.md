@@ -22,9 +22,9 @@ JSON document with:
 |------|---------|
 | `bomFormat` / `specVersion` / `version` | `"CycloneDX"` / `"1.6"` / `1` |
 | `serialNumber` | deterministic `urn:uuid:` derived from the graph's SHA-256 (§4) |
-| `metadata` | present; `timestamp` only when `SOURCE_DATE_EPOCH` is set (§4) |
+| `metadata` | present; `component` is the crate root `root:openssl-rs` read from `Cargo.toml` (name, version, `pkg:cargo/` purl); `timestamp` only when `SOURCE_DATE_EPOCH` is set (§4) |
 | `components[]` | **one `cryptographic-asset` component per mechanism** (29 today) |
-| `dependencies[]` | one entry per component; `dependsOn` is empty (§3) |
+| `dependencies[]` | one root entry (`root:openssl-rs`) naming the 29 bundled mechanisms in `dependsOn`, plus one entry per mechanism whose `dependsOn` is explicitly empty (§3) |
 | `properties[]` (top level) | graph SHA-256, validator result, `generated-by`, and the omission/non-claim notes |
 
 Each component carries:
@@ -70,20 +70,36 @@ Each component carries:
   `surviving_component_model` are carried as `openssl-rs:*` properties. They are
   recorded, not re-interpreted.
 
-## 3. Dependencies — and why they are empty
+## 3. Dependencies — root edges and the empty mechanism edges
 
-The graph models dependency as **assumption → assumption** edges
-(`edges[]`, e.g. `EC_DH_CDH → EC_DLOG`). It does not contain mechanism →
-mechanism edges: mechanisms are leaves that consume an assumption set, and no
-mechanism is expressed in terms of another mechanism's output. A CycloneDX
-`dependencies[]` array links *components to components*, so there is no
-faithful non-empty mapping to emit.
+`Cargo.toml` declares **no `[dependencies]` and no `[build-dependencies]`**
+(`docs/CUSTODIAN_CONTRACT.md` §2 requires the implementation to be self-contained;
+the only dev dependency is `loom` under `cfg(loom)`, which is not linked into the
+product). The BOM therefore has no external Cargo component to name.
 
-The export therefore emits one dependency entry per component with an empty
-`dependsOn`, and records the reason in the top-level
-`openssl-rs:dependency-semantics` property. Emitting an invented mechanism
-graph (for example, drawing hybrid → base-mechanism edges the graph does not
-state) would be fabrication, so it is not done.
+The root component `root:openssl-rs` is read from `Cargo.toml` and its
+`dependsOn` lists the 29 mechanism components. That edge expresses
+**containment**: the single staticlib bundles those in-tree implementations, and
+each mechanism's `source_refs` in `assumptions.json` names the `src/` files that
+implement it. It is not an external link and adds no component the manifests do
+not show.
+
+Mechanism → mechanism edges remain explicitly empty. The graph models
+dependency as **assumption → assumption** edges (`edges[]`, e.g.
+`EC_DH_CDH → EC_DLOG`); it contains no mechanism → mechanism edge. The four hybrid
+mechanisms name *assumption* ids (`combiner.components = [EC_DH_CDH]`,
+`combiner.pq_components = [MLKEM_INDCCA_REDUCTION]`), not mechanism ids, and two
+of their classical halves (X448, P-384 ECDH) are **not components** in this BOM
+(the graph lists `X25519` and `P256_ECDH`, not those). Drawing hybrid → base
+edges would therefore require inventing a component the graph does not list, so
+it is not done. Every mechanism component carries an explicit empty `dependsOn`,
+which is the schema's way to say "declared to have no dependencies".
+
+This is why the ledger item `CBOM-DEPS` remains open: the hybrid edges the item
+names cannot be populated from the current graph without adding X448 and P-384
+ECDH components. Adding those components is a separate, evidence-bearing change
+(each would need `source_refs` and a graph mechanism record), not a mechanical
+edit.
 
 ## 4. Reproducibility
 
@@ -105,17 +121,43 @@ Measured on the current graph:
 ```
 sha256(assumptions.json) = 40fa502fd6096102088ee2b885361c21e86cab7b9896a87dc8580d260c453764
 serialNumber             = urn:uuid:40fa502f-d609-5102-888e-e2b885361c21
-sha256(cbom.cdx.json)    = 3fa7324848f2258ea10fc4b541c6f5d10d8aaf808163633301ce7f8be53448b0
+sha256(cbom.cdx.json)    = 836f2cd3e36c73112b7c5ab9027b1d80052960a0ba13bafaa8240760988b27d8
 ```
 
 A second export produced the identical file (`cmp` silent, equal SHA-256); the
 record is in `docs/CAMPAIGN-B/cbom-export.log`.
 
-## 5. NON-CLAIM — read this before citing the BOM
+## 5. Schema conformance and NON-CLAIM — read this before citing the BOM
 
-- **Structural export, not certified CycloneDX conformance.** This document has
-  not been validated against the official CycloneDX 1.6 JSON schema or a
-  conformance tool. It uses a small, conservative subset of the format.
+### 5.1 Official schema validation
+
+On 2026-12-05 the document was validated against the **official CycloneDX 1.6
+JSON Schema**, fetched at that time from
+`https://cyclonedx.org/schema/bom-1.6.schema.json` (with its `spdx.schema.json`
+and `jsf-0.82.schema.json` siblings). Result: **valid, 0 violations**. The court
+image does not ship `jsonschema`, so the check is self-contained:
+`forensics/tools/cbom_schema_check.py` implements the draft-07 subset the
+CycloneDX schema uses. `format` annotations are not enforced, which is stated in
+the tool's output. Reproduction:
+
+```
+curl -sSL -o /tmp/bom-1.6.schema.json https://cyclonedx.org/schema/bom-1.6.schema.json
+curl -sSL -o /tmp/spdx.schema.json    https://cyclonedx.org/schema/spdx.schema.json
+curl -sSL -o /tmp/jsf-0.82.schema.json https://cyclonedx.org/schema/jsf-0.82.schema.json
+python3 forensics/tools/cbom_schema_check.py docs/CAMPAIGN-B/cbom.cdx.json \
+    --schema /tmp/bom-1.6.schema.json
+```
+
+The schema does **not** require `version` or `purl` on a component (only `type`
+and `name`); the 29 mechanism components therefore carry neither, and that is not
+a violation. The root component does carry both, read from `Cargo.toml`.
+
+**Schema conformance is not conformance to CycloneDX semantics, and neither is a
+safety or cryptographic result** (AGENTS.md §8).
+
+- **Structural export, not a certified CycloneDX conformance claim.** It now
+  passes the official 1.6 JSON Schema, but no CycloneDX conformance tool was run
+  and the security-number fields remain omitted.
 - **No security number is invented.** `nistQuantumSecurityLevel` and
   `classicalSecurityLevel` are emitted only if the graph itself carries a value;
   the graph carries none, so both are absent. The graph deliberately records no
@@ -145,16 +187,22 @@ Recorded in the top-level `openssl-rs:omitted-fields` property:
 
 ## 6. Where it is gated
 
+- **`forensics/tools/cbom_schema_check.py`** — validates the committed BOM against
+  the official CycloneDX 1.6 JSON Schema (path supplied with `--schema`; the
+  court has no `jsonschema`). It reports `format` annotations as unenforced.
 - **`forensics/tools/cbom_check.py`** — structural checker. It verifies the
   required top-level keys, `bomFormat`/`specVersion`/`version`, the deterministic
-  `serialNumber`, per-component `name`/`type`/`assetType`/`algorithmProperties`,
-  that every mechanism has a component, that every component carries at least one
-  `assumption:<ID>` whose id exists in `assumptions.json` **and whose
-  health_state matches the graph**, that dependencies name only known refs, that
-  the top-level properties record the current `graph_sha256`, validator result and
-  `generated-by`, and that **no forbidden numeric security field** appears at any
-  depth. It exits nonzero with named violations. Because it compares the serial
-  and `graph_sha256` to the *current* graph, a stale BOM fails rather than passes.
+  `serialNumber`, the `metadata.component` root (name/version/`pkg:cargo/` purl
+  read from `Cargo.toml`), per-component `name`/`type`/`assetType`/
+  `algorithmProperties`, that every mechanism has a component, that every component
+  carries at least one `assumption:<ID>` whose id exists in `assumptions.json`
+  **and whose health_state matches the graph**, that dependencies name only known
+  refs and the root's `dependsOn` names exactly the bundled mechanism components,
+  that the top-level properties record the current `graph_sha256`, validator
+  result and `generated-by`, and that **no forbidden numeric security field**
+  appears at any depth. It exits nonzero with named violations. Because it
+  compares the serial and `graph_sha256` to the *current* graph, a stale BOM fails
+  rather than passes.
 - **`forensics/tools/docs_consistency.py`** — the release-gate script runs
   `cbom_check.py` on the committed BOM as a subprocess, **immediately after** the
   Campaign-B `campaign-b-assumption-graph` check, and fails closed if the checker,
@@ -171,6 +219,7 @@ Run it yourself:
 ```
 python3 forensics/tools/cbom_export.py            # regenerate the BOM
 python3 forensics/tools/cbom_check.py docs/CAMPAIGN-B/cbom.cdx.json
+python3 forensics/tools/cbom_schema_check.py docs/CAMPAIGN-B/cbom.cdx.json --schema /tmp/bom-1.6.schema.json
 python3 -m unittest forensics.tools.tests.test_cbom -v
 python3 forensics/tools/docs_consistency.py
 ```

@@ -1842,6 +1842,40 @@
   ],
   "dependencies": [
     {
+      "dependsOn": [
+        "mechanism:MLKEM_512",
+        "mechanism:MLKEM_768",
+        "mechanism:MLKEM_1024",
+        "mechanism:MLDSA_44",
+        "mechanism:MLDSA_65",
+        "mechanism:MLDSA_87",
+        "mechanism:SLHDSA_SHA2_128S",
+        "mechanism:SLHDSA_SHA2_128F",
+        "mechanism:SLHDSA_SHA2_192S",
+        "mechanism:SLHDSA_SHA2_192F",
+        "mechanism:SLHDSA_SHA2_256S",
+        "mechanism:SLHDSA_SHA2_256F",
+        "mechanism:SLHDSA_SHAKE_128S",
+        "mechanism:SLHDSA_SHAKE_128F",
+        "mechanism:SLHDSA_SHAKE_192S",
+        "mechanism:SLHDSA_SHAKE_192F",
+        "mechanism:SLHDSA_SHAKE_256S",
+        "mechanism:SLHDSA_SHAKE_256F",
+        "mechanism:AES_128_GCM",
+        "mechanism:AES_256_GCM",
+        "mechanism:X25519",
+        "mechanism:P256_ECDH",
+        "mechanism:P256_ECDSA",
+        "mechanism:RSA_2048",
+        "mechanism:RSA_3072",
+        "mechanism:X25519MLKEM768",
+        "mechanism:X448MLKEM1024",
+        "mechanism:SecP256r1MLKEM768",
+        "mechanism:SecP384r1MLKEM1024"
+      ],
+      "ref": "root:openssl-rs"
+    },
+    {
       "dependsOn": [],
       "ref": "mechanism:MLKEM_512"
     },
@@ -1958,7 +1992,15 @@
       "ref": "mechanism:SecP384r1MLKEM1024"
     }
   ],
-  "metadata": {},
+  "metadata": {
+    "component": {
+      "bom-ref": "root:openssl-rs",
+      "name": "openssl-rs",
+      "purl": "pkg:cargo/openssl-rs@0.0.62",
+      "type": "library",
+      "version": "0.0.62"
+    }
+  },
   "properties": [
     {
       "name": "openssl-rs:graph",
@@ -1990,11 +2032,15 @@
     },
     {
       "name": "openssl-rs:omitted-fields",
-      "value": "nistQuantumSecurityLevel, classicalSecurityLevel omitted: the assumption graph records no numeric security level and none may be invented (AGENTS.md section 8). certificationLevel, curve, mode, padding, cryptoFunctions, executionEnvironment, implementationPlatform omitted: not derivable from the graph and their CycloneDX 1.6 field semantics were not verified offline. metadata.tools omitted for the same reason; metadata carries only a deterministic timestamp when SOURCE_DATE_EPOCH is set."
+      "value": "nistQuantumSecurityLevel, classicalSecurityLevel omitted: the assumption graph records no numeric security level and none may be invented (AGENTS.md section 8). certificationLevel, curve, mode, padding, cryptoFunctions, executionEnvironment, implementationPlatform omitted: not derivable from the graph and their CycloneDX 1.6 field semantics were not verified offline. metadata.tools omitted for the same reason; metadata carries only the root component (read from Cargo.toml) and a deterministic timestamp when SOURCE_DATE_EPOCH is set."
     },
     {
       "name": "openssl-rs:dependency-semantics",
-      "value": "The graph models dependency as assumption->assumption edges (edges[]), not mechanism->mechanism. Mechanisms are leaves that consume an assumption set, so every component's dependsOn is empty by construction. Emitting empty entries is intentional and documented in docs/CAMPAIGN-B/CBOM.md."
+      "value": "Cargo.toml declares no [dependencies] and no [build-dependencies], so the root library root:openssl-rs has no external dependency component to name. Its dependsOn lists the mechanism components only because the single staticlib bundles those in-tree implementations (each mechanism's source_refs name src/ files); this is containment, not an external link. Mechanism-to-mechanism edges are absent by construction: the graph models assumption->assumption edges, and its hybrid combiners name assumption ids (EC_DH_CDH, MLKEM_INDCCA_REDUCTION), not mechanism ids. The base algorithms for X448MLKEM1024 and SecP384r1MLKEM1024 (X448, P-384 ECDH) are not components here, so drawing hybrid edges would require inventing a component. Every mechanism component therefore carries an explicit empty dependsOn. See docs/CAMPAIGN-B/CBOM.md section 3."
+    },
+    {
+      "name": "openssl-rs:root-depends-on",
+      "value": "in-tree mechanism implementations bundled by the staticlib; no external Cargo dependency"
     }
   ],
   "serialNumber": "urn:uuid:40fa502f-d609-5102-888e-e2b885361c21",

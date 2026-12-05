@@ -43,6 +43,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -52,8 +53,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_GRAPH = REPO_ROOT / "docs" / "CAMPAIGN-B" / "assumptions.json"
 DEFAULT_OUTPUT = REPO_ROOT / "docs" / "CAMPAIGN-B" / "cbom.cdx.json"
 VALIDATOR = REPO_ROOT / "docs" / "CAMPAIGN-B" / "validate.py"
+CARGO_TOML = REPO_ROOT / "Cargo.toml"
 
 GENERATED_BY = "forensics/tools/cbom_export.py"
+ROOT_BOM_REF = "root:openssl-rs"
 
 # Project-local primitive descriptors, derived from the graph's `family`.
 # These are descriptive labels for a structural export; their membership in any
@@ -77,8 +80,9 @@ OMITTED_FIELDS_NOTE = (
     "(AGENTS.md section 8). certificationLevel, curve, mode, padding, "
     "cryptoFunctions, executionEnvironment, implementationPlatform omitted: not "
     "derivable from the graph and their CycloneDX 1.6 field semantics were not "
-    "verified offline. metadata.tools omitted for the same reason; metadata "
-    "carries only a deterministic timestamp when SOURCE_DATE_EPOCH is set."
+    "verified offline. metadata.tools omitted for the same reason; metadata carries "
+    "only the root component (read from Cargo.toml) and a deterministic timestamp "
+    "when SOURCE_DATE_EPOCH is set."
 )
 
 NONCLAIM = (
@@ -87,11 +91,38 @@ NONCLAIM = (
 )
 
 DEPENDENCY_SEMANTICS = (
-    "The graph models dependency as assumption->assumption edges (edges[]), not "
-    "mechanism->mechanism. Mechanisms are leaves that consume an assumption set, "
-    "so every component's dependsOn is empty by construction. Emitting empty "
-    "entries is intentional and documented in docs/CAMPAIGN-B/CBOM.md."
+    "Cargo.toml declares no [dependencies] and no [build-dependencies], so the "
+    "root library root:openssl-rs has no external dependency component to name. "
+    "Its dependsOn lists the mechanism components only because the single "
+    "staticlib bundles those in-tree implementations (each mechanism's "
+    "source_refs name src/ files); this is containment, not an external link. "
+    "Mechanism-to-mechanism edges are absent by construction: the graph models "
+    "assumption->assumption edges, and its hybrid combiners name assumption ids "
+    "(EC_DH_CDH, MLKEM_INDCCA_REDUCTION), not mechanism ids. The base algorithms "
+    "for X448MLKEM1024 and SecP384r1MLKEM1024 (X448, P-384 ECDH) are not "
+    "components here, so drawing hybrid edges would require inventing a "
+    "component. Every mechanism component therefore carries an explicit empty "
+    "dependsOn. See docs/CAMPAIGN-B/CBOM.md section 3."
 )
+
+
+def crate_identity() -> tuple[str, str]:
+    """Read the package name and version from Cargo.toml's [package] table.
+
+    The root component must name the artifact this BOM describes, so it is read
+    from the manifest rather than hard-coded. A missing or malformed [package]
+    entry is a hard error: a BOM that silently invents a version would be wrong.
+    """
+    text = CARGO_TOML.read_text(encoding="utf-8")
+    match = re.search(r"(?ms)^\[package\]\s*$(.*?)(?=^\[)", text)
+    if match is None:
+        raise SystemExit(f"Cargo.toml has no [package] table: {CARGO_TOML}")
+    body = match.group(1)
+    name = re.search(r'(?m)^name\s*=\s*"([^"]+)"', body)
+    version = re.search(r'(?m)^version\s*=\s*"([^"]+)"', body)
+    if name is None or version is None:
+        raise SystemExit("Cargo.toml [package] lacks name or version")
+    return name.group(1), version.group(1)
 
 
 def graph_digest(graph_path: Path) -> str:
@@ -221,7 +252,24 @@ def build_bom(graph: dict, graph_sha256: str, validator_ok: bool) -> dict:
         )
         dependencies.append({"ref": bref, "dependsOn": []})
 
-    metadata: dict = {}
+    root_name, root_version = crate_identity()
+    root_component = {
+        "type": "library",
+        "bom-ref": ROOT_BOM_REF,
+        "name": root_name,
+        "version": root_version,
+        "purl": f"pkg:cargo/{root_name}@{root_version}",
+    }
+    # The root component depends on the in-tree mechanism implementations that
+    # the single staticlib bundles. It has no external Cargo dependency: both
+    # [dependencies] and [build-dependencies] are empty in Cargo.toml.
+    root_dependency = {
+        "ref": ROOT_BOM_REF,
+        "dependsOn": [f"mechanism:{m['id']}" for m in mechanisms],
+    }
+    dependencies.insert(0, root_dependency)
+
+    metadata: dict = {"component": root_component}
     timestamp = _timestamp_from_epoch()
     if timestamp is not None:
         metadata["timestamp"] = timestamp
@@ -239,6 +287,11 @@ def build_bom(graph: dict, graph_sha256: str, validator_ok: bool) -> dict:
         {"name": "openssl-rs:nonclaim", "value": NONCLAIM},
         {"name": "openssl-rs:omitted-fields", "value": OMITTED_FIELDS_NOTE},
         {"name": "openssl-rs:dependency-semantics", "value": DEPENDENCY_SEMANTICS},
+        {
+            "name": "openssl-rs:root-depends-on",
+            "value": "in-tree mechanism implementations bundled by the staticlib; "
+                     "no external Cargo dependency",
+        },
     ]
 
     return {

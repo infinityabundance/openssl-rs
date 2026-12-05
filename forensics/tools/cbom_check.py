@@ -10,6 +10,8 @@ Checks (each failure is reported with the JSON pointer / component name):
   * required top-level keys, and bomFormat/specVersion/version values;
   * the serialNumber is exactly the deterministic value derived from the graph's
     SHA-256 (so a stale or hand-edited BOM is rejected);
+  * metadata.component names the crate root with a non-empty bom-ref, type
+    "library", name, version and a pkg:cargo/ purl;
   * every component has a non-empty name, type "cryptographic-asset", and a
     cryptoProperties object with assetType "algorithm" and an algorithmProperties
     object carrying primitive and parameterSetIdentifier;
@@ -18,7 +20,8 @@ Checks (each failure is reported with the JSON pointer / component name):
     such ID exists in assumptions.json, with the recorded health_state matching
     the graph;
   * the dependencies[] array is well formed and names only known bom-refs, with
-    one entry per component;
+    one entry per component and one for the root whose dependsOn names exactly the
+    bundled mechanism components;
   * top-level properties record the matching graph_sha256, a PASS validator
     result, and generated-by == "forensics/tools/cbom_export.py";
   * no forbidden numeric security field appears at any depth.
@@ -200,6 +203,36 @@ def validate(cbom_path: Path, graph_path: Path) -> list[str]:
     if bom.get("version") != 1:
         problems.append(f"top-level: version must be 1, got {bom.get('version')!r}")
 
+    root_ref: str | None = None
+    metadata = bom.get("metadata")
+    if not isinstance(metadata, dict):
+        problems.append("top-level: 'metadata' must be an object")
+    else:
+        root = metadata.get("component")
+        if not isinstance(root, dict):
+            problems.append(
+                "metadata.component: missing required root component object; the "
+                "BOM must describe the artifact it inventories"
+            )
+        else:
+            for field in ("bom-ref", "type", "name", "version", "purl"):
+                if not isinstance(root.get(field), str) or not root.get(field):
+                    problems.append(
+                        f"metadata.component: missing or empty required field {field!r}"
+                    )
+            if root.get("type") != "library":
+                problems.append(
+                    "metadata.component: type must be 'library', got "
+                    f"{root.get('type')!r}"
+                )
+            purl = root.get("purl")
+            if isinstance(purl, str) and not purl.startswith("pkg:cargo/"):
+                problems.append(
+                    f"metadata.component: purl {purl!r} is not a pkg:cargo/ purl"
+                )
+            if isinstance(root.get("bom-ref"), str):
+                root_ref = root["bom-ref"]
+
     expected_serial = cbom_export.serial_number(graph_sha)
     if bom.get("serialNumber") != expected_serial:
         problems.append(
@@ -242,6 +275,9 @@ def validate(cbom_path: Path, graph_path: Path) -> list[str]:
     if not isinstance(dependencies, list):
         problems.append("top-level: 'dependencies' must be a list")
     else:
+        known_refs = set(bom_refs)
+        if root_ref is not None:
+            known_refs.add(root_ref)
         dep_refs: set[str] = set()
         for index, dep in enumerate(dependencies):
             if not isinstance(dep, dict) or "ref" not in dep:
@@ -250,10 +286,15 @@ def validate(cbom_path: Path, graph_path: Path) -> list[str]:
                 )
                 continue
             ref = dep["ref"]
-            dep_refs.add(ref)
-            if ref not in bom_refs:
+            if ref in dep_refs:
                 problems.append(
-                    f"dependencies[{index}]: ref {ref!r} names no component bom-ref"
+                    f"dependencies[{index}]: duplicate entry for ref {ref!r}"
+                )
+            dep_refs.add(ref)
+            if ref not in known_refs:
+                problems.append(
+                    f"dependencies[{index}]: ref {ref!r} names no component or "
+                    "root bom-ref"
                 )
             depends_on = dep.get("dependsOn", [])
             if not isinstance(depends_on, list):
@@ -267,8 +308,42 @@ def validate(cbom_path: Path, graph_path: Path) -> list[str]:
                         f"dependencies[{index}] ({ref!r}): dependsOn {target!r} names "
                         "no component bom-ref"
                     )
+            provides = dep.get("provides", [])
+            if not isinstance(provides, list):
+                problems.append(
+                    f"dependencies[{index}]: 'provides' must be a list when present"
+                )
+            else:
+                for target in provides:
+                    if target not in bom_refs:
+                        problems.append(
+                            f"dependencies[{index}] ({ref!r}): provides {target!r} "
+                            "names no component bom-ref"
+                        )
         for ref in sorted(bom_refs - dep_refs):
             problems.append(f"dependencies: missing entry for component {ref!r}")
+        if root_ref is not None:
+            root_entries = [d for d in dependencies
+                            if isinstance(d, dict) and d.get("ref") == root_ref]
+            if not root_entries:
+                problems.append(
+                    f"dependencies: missing entry for the root component {root_ref!r}"
+                )
+            else:
+                root_on = root_entries[0].get("dependsOn", [])
+                if isinstance(root_on, list) and set(root_on) != set(bom_refs):
+                    missing = sorted(set(bom_refs) - set(root_on))
+                    extra = sorted(set(root_on) - set(bom_refs))
+                    detail = []
+                    if missing:
+                        detail.append(f"missing {missing}")
+                    if extra:
+                        detail.append(f"unexpected {extra}")
+                    problems.append(
+                        "dependencies[root]: the root's dependsOn must name exactly "
+                        "the bundled in-tree mechanism components ("
+                        + "; ".join(detail) + ")"
+                    )
 
     top_props = bom.get("properties")
     if not isinstance(top_props, list):
