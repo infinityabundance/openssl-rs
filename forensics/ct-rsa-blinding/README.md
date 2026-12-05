@@ -532,3 +532,75 @@ This removes the last normalising store on the blinding multiply path, but the
 are unchanged. The tripwire does not see this site (destination is the unmarked
 message, factor is only an operand); that is the recorded limitation and was not
 extended.
+
+## Non-CRT blinded producer fix (2026-12-05) — carrier and memmoves removed
+
+Status: the `fixed_mont_mul` operand-length carrier and the six `memmove`
+contexts are gone from `noncrt_blind`; the three `BN_bn2binpad` contexts (the
+export class) remain. This closes the source-side blocker recorded in
+`CT-GATE-NONCRT-BLIND-MATRIX`. The release-gate matrix entry itself is
+deliberately **not** added in this batch.
+
+Mechanism (three producers write width at creation):
+
+- `fixed_mont_mul` now takes an explicit public `width`. Width-defined operands
+  (`a.len() == width`, the representation `store_consttime_fixed` leaves) go
+  straight to the kernel through `&a[..width]` with no `pad_to` and no
+  length-dependent copy; shorter public-length operands keep the general
+  zero-extend path; an oversized operand is refused on the public limb count.
+  Call sites `mont.rs:1049,1069` pass `mc.n.len()`;
+  `bn_mod_mul_montgomery_fixed_top` passes its computed `width`.
+- RSA non-CRT private encrypt/decrypt run the built-in `BN_mod_exp_mont`
+  through the new internal `bn_mod_exp_mont_fixed_top_secret`, which stores the
+  ladder result through `store_consttime_fixed_secret` at the modulus width. A
+  method-supplied hook is still called verbatim and the public
+  `BN_mod_exp_mont` output representation is unchanged.
+- `BN_BLINDING_create_param`'s built-in path stores `a` width-defined
+  (fixed-top modexp) and `ai` width-defined (`int_bn_mod_inverse` now uses
+  `store_consttime_fixed`; both inverse routes return the modulus width), then
+  converts each with `to_montgomery_fixed_width_store`.
+
+Measurement (rebuilt DSO `artifacts/phase2/install/lib/libcrypto.so.3` sha256
+`cdf26521a07ad1646d0e1dc97ac1448677c22a8241fe34606ebc2cf58f7834e5`,
+`ctrsa.out=e6333307e55a0325`):
+
+| mode | before | after |
+|---|---|---|
+| `noncrt_blind` | 11 contexts (3 `BN_bn2binpad`, 1 `bn_mod_mul_montgomery_fixed_top`, 1 `fixed_mont_mul` CARRIER, 6 `memmove`) | **3 contexts, all `BN_bn2binpad`** |
+| errors | 18 | 3 |
+
+Full context list: three `Conditional jump or move depends on uninitialised
+value(s)` at `BN_bn2binpad`, each called from
+`rsa_ossl_private_encrypt` → `run_noncrt` (`ct_rsa.c:535`). No `fixed_mont_mul`,
+no `bn_mod_mul_montgomery_fixed_top`, no `memmove`, and no residual at
+`bignum.rs:864`/`grow_cleansed`: the fix removes, it does not relocate.
+
+In-crate blinding ctgrind tests, same gate shape (test binary
+`target/debug/deps/openssl_rs-873c01b0ce841882`, `CARGO_PROFILE_TEST_DEBUG=0`):
+
+| test | contexts / errors |
+|---|---|
+| `ctgrind_rsa_blinding_factor` | 21 / 1827 |
+| `ctgrind_rsa_blinding_factor_repeated` | 12 / 3656 |
+| `ctgrind_rsa_blinding_factor_branch_control` | **1 / 32 (fires)** |
+
+The CRT tests are unchanged from the convert-site closure; their remaining
+contexts are CRT recombination, Montgomery convert and `BN_bn2binpad`, not the
+non-CRT carrier.
+
+Courts: full suite **2813 passed / 0 failed / 56 ignored**; `pfp5_diff`
+**161/161** identical (RSA 8, DH 2); phase-2 ABI courts **11/11**; `fmt` exit 0;
+`clippy -D warnings` exit 0. The line-keyed implicit-flow whitelist was updated
+for the two shifted `mont.rs` sites (`1155→1216`, `1347→1408`).
+
+Memory: host `available` 26–30 GiB, cap 4 GiB; both courts `4294967296` B;
+`memory.events` oom=0, oom_kill=0.
+
+### Not established
+
+The three `BN_bn2binpad` length-dependent branches on the secret-derived result
+remain (the export class); this is not statistical timing evidence (dudect
+`NOT_RUN`); the non-CRT blinded authority comparison here is the `pfp5_diff`
+C-ABI transcript, not a ctgrind differential; and the release-gate witness for
+`rsa-noncrt-blind` is not added, so the gate matrix still does not list the
+path.

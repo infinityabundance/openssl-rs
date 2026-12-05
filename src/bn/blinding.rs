@@ -44,14 +44,14 @@ use core::ffi::{c_int, c_ulong};
 
 use crate::bn::arith::{BN_mod_exp, BN_mod_mul};
 use crate::bn::bignum::{
-    as_mut, as_ref, parts_fallible, store, store_consttime, BN_clear_free, BN_copy, BN_dup,
+    as_mut, as_ref, parts_fallible, store, store_consttime_fixed, BN_clear_free, BN_copy, BN_dup,
     BN_free, BN_get_flags, BN_new, BN_set_flags, BN_swap, BigNum,
 };
 use crate::bn::ctx::BnCtx;
 use crate::bn::limbs;
 use crate::bn::mont::{
-    bn_mod_exp_mont_impl, bn_mod_mul_montgomery_fixed_top, BN_mod_exp_mont, BN_to_montgomery,
-    LadderWidth, MontCtx,
+    bn_mod_exp_mont_impl, bn_mod_mul_montgomery_fixed_top, to_montgomery_fixed_width_store,
+    BN_mod_exp_mont, BN_to_montgomery, LadderWidth, MontCtx,
 };
 use crate::bn::rand::BN_priv_rand_range_ex;
 use crate::ffi::guard_ffi;
@@ -943,8 +943,12 @@ unsafe fn int_bn_mod_inverse(dst: *mut BigNum, a: *const BigNum, n: *const BigNu
     };
     match inverse {
         Some(inv) => {
+            // Both inverse routes return the modulus' fixed width `nd.len()`
+            // (untrimmed), so the fixed-width store reads public geometry and the
+            // blinding factor keeps a width-defined representation for the
+            // following Montgomery conversion.
             // SAFETY: `dst` is live per this function's `# Safety` section.
-            unsafe { store_consttime(as_mut(dst), inv, false, nd.len()) };
+            unsafe { store_consttime_fixed(as_mut(dst), inv, false, nd.len()) };
             false
         }
         None => true,
@@ -1094,6 +1098,12 @@ unsafe fn create_param_impl(
             (*ret).bn_mod_exp
         };
         let mctx_eff = if m_ctx.is_null() { (*ret).m_ctx } else { m_ctx };
+        // Whether the effective exponentiation is the crate's own built-in hook,
+        // which is the arm that may switch the factor to width-defined storage.
+        let builtin_exp = matches!(
+            exp_eff,
+            Some(f) if core::ptr::fn_addr_eq(f, BN_mod_exp_mont as BnModExpFn)
+        );
 
         let mut retry_counter: c_int = 32;
         loop {
@@ -1124,7 +1134,9 @@ unsafe fn create_param_impl(
                 // authority's `bn_mod_exp_mont_fixed_top` uses `p->top *
                 // BN_BITS2` (the whole-limb length) for exactly this reason.
                 // A method-supplied hook is still honoured verbatim.
-                let rc = if core::ptr::fn_addr_eq(f, BN_mod_exp_mont as BnModExpFn) {
+                let rc = if builtin_exp {
+                    // Fixed-top: the factor is stored width-defined at creation so
+                    // the update/convert/invert multiplies read public geometry.
                     // SAFETY: the pointer was installed by the caller, whose
                     // contract says it is safe to call with these arguments, and
                     // `mctx_eff` is live and validated inside.
@@ -1136,7 +1148,7 @@ unsafe fn create_param_impl(
                         mctx_eff,
                         LadderWidth::PublicExponent,
                         None,
-                        false,
+                        true,
                     )
                 } else {
                     // SAFETY: the pointer was installed by the caller, whose
@@ -1155,11 +1167,20 @@ unsafe fn create_param_impl(
             return false;
         }
 
-        if !mctx_eff.is_null()
-            && (BN_to_montgomery(ai.get(), ai.get(), mctx_eff, ctx) == 0
-                || BN_to_montgomery(a.get(), a.get(), mctx_eff, ctx) == 0)
-        {
-            return false;
+        if !mctx_eff.is_null() {
+            // The built-in path's `a` and `ai` are width-defined at creation, so the
+            // conversion is done at that width and stored back fixed; a
+            // method-supplied hook keeps the authority's trimming conversion.
+            let convert_failed = if builtin_exp {
+                !to_montgomery_fixed_width_store(ai.get(), ai.get(), mctx_eff)
+                    || !to_montgomery_fixed_width_store(a.get(), a.get(), mctx_eff)
+            } else {
+                BN_to_montgomery(ai.get(), ai.get(), mctx_eff, ctx) == 0
+                    || BN_to_montgomery(a.get(), a.get(), mctx_eff, ctx) == 0
+            };
+            if convert_failed {
+                return false;
+            }
         }
 
         // Commit. Every fallible step has succeeded, and each publication below is

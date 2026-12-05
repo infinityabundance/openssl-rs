@@ -53,7 +53,7 @@ src/bn/arith.rs:204   INERT: BN_uadd via BN_mod_add_quick in ladder_pre (ecdh,sm
 src/bn/arith.rs:295   INERT: BN_usub via BN_mod_add_quick in ladder_pre (ecdh,sm2-sign); public base point + fresh blinding
 src/bn/arith.rs:1474  INERT: BN_lshift via BN_mod_lshift_quick in ladder_pre on the curve constant and fresh blinding; public data
 src/bn/bignum.rs:1781 INERT: from_bytes (BN_bin2bn) inside BN_priv_rand_range_ex in ladder_pre; decodes fresh blinding bytes, not key/nonce
-src/bn/mont.rs:1155   INERT: BN_to_montgomery/field_encode in ladder_pre on the fresh random y/z blinding; ladder_post encodes an unmarked temporary, so no marked secret destination
+src/bn/mont.rs:1216   INERT: BN_to_montgomery/field_encode in ladder_pre on the fresh random y/z blinding; ladder_post encodes an unmarked temporary, so no marked secret destination
 
 # --- INERT: Montgomery field_mul in ladder_pre (both chains) ----------------
 # SM2 ECDH and SM2 sign both reach the mont BN_mod_mul_montgomery below only
@@ -66,4 +66,4 @@ src/bn/mont.rs:1155   INERT: BN_to_montgomery/field_encode in ladder_pre on the 
 # path and the fixed decode and does not call field_mul on the shared-secret
 # coordinate. The sm2-ecdh tripwire case (two generated SM2 keys, both shared
 # secrets equal) records this site too, with no trim, alongside sm2-sign.
-src/bn/mont.rs:1347   INERT: BN_mod_mul_montgomery reached via mont field_sqr/field_mul in ladder_pre on the public input point (peer public key for sm2-ecdh, generator for sm2-sign) + public curve constant; the admitted fixed step/post leave z_is_one=1 so affine export takes the fixed decode path and does not field_mul the secret shared result; no trim
+src/bn/mont.rs:1408   INERT: BN_mod_mul_montgomery reached via mont field_sqr/field_mul in ladder_pre on the public input point (peer public key for sm2-ecdh, generator for sm2-sign) + public curve constant; the admitted fixed step/post leave z_is_one=1 so affine export takes the fixed decode path and does not field_mul the secret shared result; no trim

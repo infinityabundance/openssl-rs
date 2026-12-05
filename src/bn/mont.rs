@@ -50,7 +50,7 @@ use crate::bn::arith::{
 };
 use crate::bn::bignum::{
     as_mut, as_ref, copy_magnitude_fixed_width, magnitude, parts_fallible, store, store_consttime,
-    store_consttime_fixed, zero_extend_storage, BigNum, FixedWidth,
+    store_consttime_fixed, store_consttime_fixed_secret, zero_extend_storage, BigNum, FixedWidth,
 };
 use crate::bn::ctx::BnCtx;
 use crate::bn::limbs::{self, Limb};
@@ -1046,7 +1046,46 @@ pub(crate) unsafe fn to_montgomery_fixed_width(
 ) -> Option<Vec<Limb>> {
     // SAFETY: the caller guarantees `mont` is null or a live, unmutated context.
     let mc = unsafe { as_ref_mont(mont) }?;
-    fixed_mont_mul(mc, a, &mc.rr)
+    fixed_mont_mul(mc, a, &mc.rr, mc.n.len())
+}
+
+/// [`to_montgomery_fixed_width`] stored back into `r` at the modulus' public
+/// limb count, so a converted blinding factor keeps a width-defined
+/// representation for its next read.
+///
+/// # Safety
+///
+/// `r` is null or a live, uniquely-owned `BIGNUM`; `a` is null or live, and
+/// `r` may alias `a` (the shared read ends before the store); `mont` is null or
+/// a live, immutable [`MontCtx`].
+pub(crate) unsafe fn to_montgomery_fixed_width_store(
+    r: *mut BigNum,
+    a: *const BigNum,
+    mont: *const MontCtx,
+) -> bool {
+    // The modulus' public limb count, read before any borrow of `a`.
+    let width = {
+        // SAFETY: `mont` is null-or-live per this function's `# Safety` section.
+        let Some(mc) = (unsafe { as_ref_mont(mont) }) else {
+            return false;
+        };
+        mc.n.len()
+    };
+    let computed = {
+        // SAFETY: `a` is null-or-live per this function's `# Safety` section.
+        let Some(x) = (unsafe { as_ref(a) }) else {
+            return false;
+        };
+        let ad = magnitude(Some(x));
+        // SAFETY: `mont` is live (checked above); the read ends with this block.
+        unsafe { to_montgomery_fixed_width(mont, ad) }
+    };
+    let Some(v) = computed else {
+        return false;
+    };
+    // SAFETY: `r` is null-or-live per this function's `# Safety` section, and the
+    // shared read above has ended.
+    store_consttime_fixed(unsafe { as_mut(r) }, v, false, width)
 }
 
 /// Fixed-width Montgomery multiplication for the RSA CRT recombination boundary.
@@ -1066,31 +1105,53 @@ pub(crate) unsafe fn mod_mul_montgomery_fixed_width(
 ) -> Option<Vec<Limb>> {
     // SAFETY: the caller guarantees `mont` is null or a live, unmutated context.
     let mc = unsafe { as_ref_mont(mont) }?;
-    fixed_mont_mul(mc, a, b)
+    fixed_mont_mul(mc, a, b, mc.n.len())
 }
 
 /// The shared body of the two fixed-width Montgomery helpers.
-fn fixed_mont_mul(mc: &MontCtx, a: &[Limb], b: &[Limb]) -> Option<Vec<Limb>> {
-    let n = mc.n.len();
-    if n == 0 || a.len() > n || b.len() > n {
+///
+/// `width` is the caller's declared public modulus limb count. Width-defined
+/// storage (exactly `width` limbs, the representation [`store_consttime_fixed`]
+/// leaves) is used directly, so no length-dependent copy or branch runs on the
+/// RSA non-CRT blinding path. A shorter operand is zero-extended; the callers
+/// that legitimately pass a short slice (the EC/SM2 ladder bases and the direct
+/// DSA/ECDSA helper inputs) do so at a length that is public geometry, so the
+/// extension is not a branch on a secret.
+///
+/// An operand wider than `width` is refused; that comparison is on the public
+/// limb count, never on a limb value.
+fn fixed_mont_mul(mc: &MontCtx, a: &[Limb], b: &[Limb], width: usize) -> Option<Vec<Limb>> {
+    if width == 0 || a.len() > width || b.len() > width {
         return None;
     }
-    // `pad_to`'s length and copy count are the public modulus width. The padded
-    // operands are secret-derived, so they are held in secret storage rather than
-    // released intact on the failure path.
-    let pa = SecretBuf::from_vec(pad_to(a, n)?);
-    let pb = SecretBuf::from_vec(pad_to(b, n)?);
+    if a.len() == width && b.len() == width {
+        // Width-defined storage: no copy, and the extent handed to the kernel is
+        // the public modulus width.
+        return fixed_mont_mul_at_width(mc, &a[..width], &b[..width]);
+    }
+    // Shorter public-length operands are zero-extended. The padded operands are
+    // secret-derived, so they are held in secret storage rather than released
+    // intact on the failure path; the copy count is the public width.
+    let pa = SecretBuf::from_vec(pad_to(a, width)?);
+    let pb = SecretBuf::from_vec(pad_to(b, width)?);
+    fixed_mont_mul_at_width(mc, &pa, &pb)
+}
+
+/// The `width`-limb product body shared by both [`fixed_mont_mul`] paths.
+fn fixed_mont_mul_at_width(mc: &MontCtx, a: &[Limb], b: &[Limb]) -> Option<Vec<Limb>> {
+    debug_assert_eq!(a.len(), mc.n.len());
+    debug_assert_eq!(b.len(), mc.n.len());
     // Use the same specialised reduction arms as `BN_mod_mul_montgomery` when
-    // the prepared domain admits one. The operands are now exactly `n` limbs, so
+    // the prepared domain admits one. The operands are exactly `n` limbs, so
     // each kernel's width precondition holds; without this dispatch an admitted
     // P-384/P-521 domain would silently take the slower generic REDC and the EC
     // ladder's timing delta would come from the kernel change, not the width.
     if mersenne521_active(mc) {
-        crate::bn::mersenne::mont_mul_p521_fallible(&pa, &pb)
+        crate::bn::mersenne::mont_mul_p521_fallible(a, b)
     } else if solinas384_active(mc) {
-        crate::bn::solinas::mont_mul_p384_fallible(&pa, &pb)
+        crate::bn::solinas::mont_mul_p384_fallible(a, b)
     } else {
-        mont_mul_fallible(&pa, &pb, &mc.n, mc.n0[0])
+        mont_mul_fallible(a, b, &mc.n, mc.n0[0])
     }
 }
 
@@ -1247,7 +1308,7 @@ pub(crate) unsafe fn bn_mod_mul_montgomery_fixed_top(
         // every caller, as in `BN_mod_mul_montgomery`) keeps the general reduction;
         // the dispatch is on the public limb count, never on a value.
         let value = if ad.len() <= width && bd.len() <= width {
-            match fixed_mont_mul(mc, ad, bd) {
+            match fixed_mont_mul(mc, ad, bd, width) {
                 Some(v) => v,
                 None => return 0,
             }
@@ -1629,6 +1690,47 @@ pub(crate) unsafe fn bn_mod_exp_mont_impl(
     staged_base: Option<FixedWidth<'_>>,
     fixed_top: bool,
 ) -> c_int {
+    // SAFETY: forwarded under this function's contract.
+    unsafe { bn_mod_exp_mont_impl_store(r, a, p, m, in_mont, width, staged_base, fixed_top, false) }
+}
+
+/// Internal fixed-width entry for the RSA non-CRT exponentiation.
+///
+/// Identical to [`bn_mod_exp_mont_fixed_top`] except that the result is stored
+/// width-defined at creation through [`store_consttime_fixed_secret`], so the
+/// blinding inversion reads an operand whose length is public geometry. The
+/// value is unchanged; the public [`BN_mod_exp_mont`] output representation is
+/// untouched.
+///
+/// # Safety
+///
+/// As [`BN_mod_exp_mont`]; additionally the caller expects a fixed-width result.
+pub(crate) unsafe fn bn_mod_exp_mont_fixed_top_secret(
+    r: *mut BigNum,
+    a: *const BigNum,
+    p: *const BigNum,
+    m: *const BigNum,
+    _ctx: *mut BnCtx,
+    in_mont: *mut MontCtx,
+) -> c_int {
+    // SAFETY: forwarded under this function's contract.
+    unsafe {
+        bn_mod_exp_mont_impl_store(r, a, p, m, in_mont, LadderWidth::Modulus, None, true, true)
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+unsafe fn bn_mod_exp_mont_impl_store(
+    r: *mut BigNum,
+    a: *const BigNum,
+    p: *const BigNum,
+    m: *const BigNum,
+    in_mont: *mut MontCtx,
+    width: LadderWidth,
+    staged_base: Option<FixedWidth<'_>>,
+    fixed_top: bool,
+    secret_store: bool,
+) -> c_int {
     guard_ffi(0, || {
         // SAFETY: `a` is null-or-live per this function's `# Safety` section.
         let x = unsafe { as_ref(a) };
@@ -1756,7 +1858,14 @@ pub(crate) unsafe fn bn_mod_exp_mont_impl(
                 // the result at the modulus` public limb count (the RSA CRT tail
                 // reads it again at that width, and a trimmed length would be a
                 // tainted control value there).
-                c_int::from(if fixed_top {
+                c_int::from(if secret_store {
+                    store_consttime_fixed_secret(
+                        dst,
+                        crate::runtime::secret::SecretBuf::from_vec(v),
+                        false,
+                        md.len(),
+                    )
+                } else if fixed_top {
                     store_consttime_fixed(dst, v, false, md.len())
                 } else if consttime {
                     store_consttime(dst, v, false, md.len())

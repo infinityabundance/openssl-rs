@@ -131,10 +131,10 @@ use crate::bn::blinding::{
 };
 use crate::bn::ctx::{BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new_ex, BN_CTX_start, BnCtx};
 use crate::bn::mont::{
-    bn_mod_exp_mont_consttime_x2_fixed, bn_mod_exp_mont_public_exponent,
-    bn_mont_ctx_set_locked_admitted, mont_built_dirty, mont_geometry_bits, BN_MONT_CTX_free,
-    BN_MONT_CTX_set_locked, BN_from_montgomery, BN_mod_exp_mont, BN_to_montgomery, MontCtx,
-    OwnedMontCtx,
+    bn_mod_exp_mont_consttime_x2_fixed, bn_mod_exp_mont_fixed_top_secret,
+    bn_mod_exp_mont_public_exponent, bn_mont_ctx_set_locked_admitted, mont_built_dirty,
+    mont_geometry_bits, BN_MONT_CTX_free, BN_MONT_CTX_set_locked, BN_from_montgomery,
+    BN_mod_exp_mont, BN_to_montgomery, MontCtx, OwnedMontCtx,
 };
 use crate::digest::sha2::{SHA256, SHA256_DIGEST_LENGTH};
 use crate::evp::digest::{EVP_Digest, EVP_MD_fetch, EVP_MD_free, EvpMd};
@@ -1188,7 +1188,17 @@ unsafe extern "C" fn rsa_ossl_private_encrypt(
                 let bnexp = (*(*rsa).meth).bn_mod_exp;
                 match bnexp {
                     Some(f_) => {
-                        if f_(ret, f, d, (*rsa).n, ctx, mod_n) == 0 {
+                        // The built-in exponentiation is run at fixed width so the
+                        // unblinding multiply below reads a width-defined operand; a
+                        // method-supplied hook is still honoured verbatim.
+                        let ok = if is_mont_bn_mod_exp((*rsa).meth) {
+                            // SAFETY: `ret`, `f`, `d` and `rsa->n` are live per this
+                            // function's contract; `mod_n` is null-or-live.
+                            bn_mod_exp_mont_fixed_top_secret(ret, f, d, (*rsa).n, ctx, mod_n) != 0
+                        } else {
+                            f_(ret, f, d, (*rsa).n, ctx, mod_n) != 0
+                        };
+                        if !ok {
                             // SAFETY: `d` is this call's own handle.
                             BN_free(d);
                             break 'body;
@@ -2305,7 +2315,16 @@ unsafe extern "C" fn rsa_ossl_private_decrypt(
                 BN_with_flags(d, (*rsa).d, BN_FLG_CONSTTIME);
                 match (*(*rsa).meth).bn_mod_exp {
                     Some(bnexp) => {
-                        if bnexp(ret, f, d, (*rsa).n, ctx, mod_n) == 0 {
+                        // Built-in exponentiation at fixed width (see the private-encrypt
+                        // arm); a method-supplied hook is honoured verbatim.
+                        let ok = if is_mont_bn_mod_exp((*rsa).meth) {
+                            // SAFETY: `ret`, `f`, `d` and `rsa->n` are live per this
+                            // function's contract; `mod_n` is null-or-live.
+                            bn_mod_exp_mont_fixed_top_secret(ret, f, d, (*rsa).n, ctx, mod_n) != 0
+                        } else {
+                            bnexp(ret, f, d, (*rsa).n, ctx, mod_n) != 0
+                        };
+                        if !ok {
                             // SAFETY: `d` is this call's own handle.
                             BN_free(d);
                             break 'body;
