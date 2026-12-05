@@ -236,10 +236,14 @@ impl BarrettCtx {
         // accumulator and lives in a `SecretBuf` for the whole walk, so no later
         // buffer can reuse its allocation and it is wiped on return.
         let mut r = SecretBuf::<Limb>::try_zeroed(k)?;
+        // Test-only: take a pending arm request here, before any pass runs, so an
+        // intervening `fixed_mul` inside `reduce_fixed_secret` cannot consume it.
+        // The probe is armed later, once `r` holds non-zero secret bytes: arming
+        // this freshly zeroed accumulator would observe zero, and under Miri the
+        // allocator never reuses a freed address, so the populated buffer would
+        // never be reached.
         #[cfg(test)]
-        if crate::bn::secret::drop_probe::take_request() {
-            crate::bn::secret::drop_probe::arm(r.as_ptr());
-        }
+        let arm_accumulator = crate::bn::secret::drop_probe::take_request();
         for pass in (0..passes).rev() {
             let base = pass.checked_mul(chunk)?;
             let mut t = SecretBuf::<Limb>::try_zeroed(k.checked_add(chunk)?)?;
@@ -249,6 +253,16 @@ impl BarrettCtx {
             }
             t[chunk..].copy_from_slice(&r);
             if pass == 0 {
+                // Test-only: `r` now holds the accumulator carried from the
+                // previous window and is about to be dropped as the function
+                // returns. Arm it here -- while it holds live secret bytes -- so
+                // the probe reads nonzero before the wipe and zero after it, all
+                // while the storage is still valid. For a single pass there is no
+                // carried accumulator and nothing to observe.
+                #[cfg(test)]
+                if arm_accumulator && passes > 1 {
+                    crate::bn::secret::drop_probe::arm(r.as_ptr());
+                }
                 // The final window's result is returned to the caller, so the
                 // trimming (or fixed-width) store happens here. The window `t`
                 // is a `SecretBuf` and is wiped when it drops.

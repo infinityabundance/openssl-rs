@@ -182,3 +182,60 @@ and passed.
 - The runs executed on the **host**, not in the court, because the court image
   lacks the component. They were bounded by a 4 GiB cgroup; this is weaker
   isolation than a court run and is recorded as an infrastructure gap.
+
+## Test repair (2026-12-05)
+
+Two earlier non-UB findings were repaired and re-run. Source identity: the
+working tree on `staging` @ `3b8830fd1` (`src/bn/barrett.rs`,
+`src/runtime/bio/owned.rs`, `src/bn/mont.rs`).
+
+### `wide_dividend_accumulator_is_cleansed_on_release`
+
+The earlier failure (`nonzero_before == 0`) armed the freshly zeroed accumulator
+`r`; the system allocator later reused that freed address on the normal build,
+but Miri never reuses a freed address, so the probe kept observing zeros. The
+repair consumes the pending arm request **before** the pass loop and arms `r` at
+`pass == 0`, when it holds the non-zero accumulator carried from the previous
+window (so an intervening `fixed_mul` cannot consume the request either).
+
+- **`passes` for this fixture.** `k = significant_len(P-256 order) = 4`,
+  `width = 2k + 4 = 12`, `chunk = k = 4`, so `passes = ceil(12/4) = 3`. The
+  `passes > 1` guard therefore arms. The fixture is **not** single-pass, so the
+  vacuous-pass risk is **not realised**. Even a `passes == 1` fixture could not
+  pass silently: `drop_probe::take()` would return `None` and the test would
+  panic at `unreachable!("the armed accumulator's Drop was observed")`.
+- **Both sides observed.** `Drop` records `nonzero_before` (counted on the
+  initialised slice before the wipe) and `nonzero_bytes` (counted across the
+  whole allocation after the wipe, while the storage is still live). The test
+  asserts `nonzero_before > 0` **and** `nonzero_bytes == 0`; it does not merely
+  assert "did not panic".
+- **Result:** `bn::barrett` **8/8 passed** under Miri (was 7/8).
+
+### `bn::mont::tests::aliased_outputs_match_the_distinct_form` heap leaks
+
+The 38 diagnostics were **test-scope**: every leaked stack began in the test's
+own `word`/`copy_of`/`BN_new`/`BN_MONT_CTX_new` objects, which were never
+released. The test now `BN_free`s every object (including the per-iteration
+aliased copy) and `BN_MONT_CTX_free`s the context. Re-run: **1 passed, 0 leak
+diagnostics.**
+
+### Re-run counts (host nightly 1.102.0, `MemoryMax=4G`, `MemorySwapMax=0`)
+
+| model | filter | result | cgroup peak | oom/oom_kill |
+|---|---|---|---|---|
+| Stacked (default) | `bn::barrett` | 8/8 passed | not captured (first run, pre-wrapper) | 0 |
+| Stacked (default) | `runtime::bio::owned` | 26/26 passed | 2.22 GiB | 0 |
+| Stacked + `-Zmiri-strict-provenance` | `runtime::bio::owned` | 26/26 passed | 2.08 GiB | 0 |
+| Stacked (default) | `asn1::owned` | 3/3 passed | 1.98 GiB | 0 |
+| Stacked (default) | `bn::mont` (skips below) | 20/20 passed, **0 leaks** | 2.50 GiB | 0 |
+| Stacked (default) | `bn::mont::tests::aliased_outputs_match_the_distinct_form` | 1/1 passed, 0 leaks | 2.29 GiB | 0 |
+
+`bn::mont` has 22 tests. Two are `NOT_RUN` under Miri and neither skip is a
+safety result: `etp4_mont_mul_one_limb_exhaustive` (175,056 cases) did not
+complete within 40 min and is pure arithmetic with no leftover test objects;
+`ctgrind_context_matches_declassifies_at_the_equality_decision` calls
+`core::arch::asm!`, which Miri refuses as an unsupported operation.
+
+Normal gate after the repairs (court, 4 GiB): **2807 passed / 0 failed /
+56 ignored**, `cargo fmt --all -- --check` clean, `cargo clippy --all-targets --
+-D warnings` clean.

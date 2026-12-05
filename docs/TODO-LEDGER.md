@@ -125,7 +125,7 @@ below are the gate at each item's own commit, not the current floor.
 | ID | Item | Status | Blocker |
 |---|---|---|---|
 | FORMAL-LEAN | Lean/nanoda replay of the lattice result | NOT_RUN | toolchain + measured cap |
-| MIRI-STORAGE | Miri on the storage/ownership abstractions | DONE | `forensics/miri/FIRST-RUN.md` (focused, not whole-library): `runtime::bio::owned` 26 + `asn1::owned` 3 = 29 tests pass under Stacked and Tree Borrows (0 aliasing/UAF/uninit/OOB); `bn::mont` aliasing + width-contract 2 pass; `bn::barrett` 7/8 (1 test-probe assertion depends on allocator address reuse; passes on normal build). Ran on host nightly 1.102.0 because the court image has only 1.98.1 and no miri; `gf2m` blocked by `pthread_once` FFI | — |
+| MIRI-STORAGE | Miri on the storage/ownership abstractions | DONE | `forensics/miri/FIRST-RUN.md` (focused, not whole-library; repaired 2026-12-05): `bn::barrett` **8/8**, `runtime::bio::owned` **26** (default) + **26** (strict provenance), `asn1::owned` **3**, `bn::mont` **20/22** (0 leaks; `etp4_mont_mul_one_limb_exhaustive` NOT_RUN — too slow, pure arithmetic; `ctgrind_...` NOT_RUN — inline asm unsupported). The former barrett assertion and 38 mont test-scope leaks are fixed. Ran on host nightly 1.102.0 because the court image has only 1.98.1 and no miri; `gf2m` blocked by `pthread_once` FFI | — |
 | FORMAL-ARITH | Machine-checked arithmetic proofs | OPEN | reference models exist; proofs not |
 | CBOM-SCHEMA | Validate CBOM against official CycloneDX schema | OPEN | schema fetch |
 | CBOM-DEPS | Hybrid component `dependsOn` | OPEN | graph mechanism edges |

@@ -99,3 +99,6 @@ __pycache__/
 # committed and ARTEFACTS-NOT-COMMITTED.md explains the omission; ~39 MB per
 # release of rebuildable .so/.debug bytes must never enter the repository.
 /evidence/performance-frontier/campaigns/*/raw/artefacts/
+
+# Valgrind core dumps (test/debug crash artefacts, never evidence).
+vgcore.*

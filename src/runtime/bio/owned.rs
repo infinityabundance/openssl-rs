@@ -709,8 +709,15 @@ mod alloc_own_tests {
         };
         assert!(!member.is_null(), "the member block allocates");
         let block_addr;
+        // Retain the actual block pointer for the seam check: re-deriving a
+        // pointer from `block_addr` (a `usize`) would be an integer-to-pointer
+        // cast, which strict provenance rejects. The pointer is only compared and
+        // hashed to an address by `free_probe::count`; it is never dereferenced
+        // after the owner releases it.
+        let block_ptr;
         {
             let owned = OwnedCtx::<MemberCtx>::zalloc().expect("a zeroed context allocates");
+            block_ptr = owned.as_ptr();
             block_addr = owned.as_ptr() as usize;
             // SAFETY: `owned` is live and uniquely owned; the member is a fresh block this test
             // transfers to it.
@@ -738,7 +745,7 @@ mod alloc_own_tests {
             "the seam saw exactly one release of the member"
         );
         assert_eq!(
-            free_probe::count(block_addr as *const c_void),
+            free_probe::count(block_ptr as *const c_void),
             1,
             "the seam saw exactly one release of the block"
         );
@@ -755,8 +762,10 @@ mod alloc_own_tests {
     #[test]
     fn free_probe_counts_a_second_release_at_the_same_address() {
         free_probe::reset();
-        // An address-shaped value; `record` only stores the number and never dereferences it.
-        let p = 0x1000 as *mut c_void;
+        // An address-shaped value; `record` only stores the number and never
+        // dereferences it. `without_provenance_mut` forms it without an
+        // integer-to-pointer cast, so strict provenance is satisfied.
+        let p = core::ptr::without_provenance_mut::<c_void>(0x1000);
         free_probe::record(p);
         assert_eq!(free_probe::count(p), 1);
         free_probe::record(p);
