@@ -1,0 +1,33 @@
+{
+  "id": "DS-CURL-HYBRID",
+  "binding": "0.0.58",
+  "date": "2026-12-04",
+  "source_head": "f4ccf80729d8051d59cb3141b0f7491b25446e3a",
+  "candidate": {
+    "libssl.so.3": "b31be2f405df9e5c9d7ec050e01a115a3d8ae34d04e54d14132fb051858773fb",
+    "libcrypto.so.3": "0d5bdb7e9935be6edb384f3bb51cdba651dd080c77ce5f504fd9547cc55cdd5d"
+  },
+  "curl": {
+    "path": "court/curl-hybrid/curl/curl-8.22.0/src/curl",
+    "sha256": "06e787f568b360ccc6cffdb08d8aa7cf6b531980c5a6167ca722a89c4b2519e9",
+    "runpath": "/work/court/curl-hybrid/install/lib",
+    "relinked": false
+  },
+  "harness": "forensics/downstream/curl-hybrid/hybrid_probe.sh",
+  "raw_log": "hybrid-court.log",
+  "groups": [
+    {"group": "X25519MLKEM768",    "curl_exit": 0, "http_code": 200, "size_download": 4874, "body_bytes": 4874, "ssl_verify": 0, "curl_reports_group": "X25519MLKEM768",    "peer_witness": "NamedGroup: X25519MLKEM768 (4588)",    "body_intact": true, "result": "PASS"},
+    {"group": "SecP256r1MLKEM768", "curl_exit": 0, "http_code": 200, "size_download": 4886, "body_bytes": 4886, "ssl_verify": 0, "curl_reports_group": "SecP256r1MLKEM768", "peer_witness": "NamedGroup: SecP256r1MLKEM768 (4587)", "body_intact": true, "result": "PASS"},
+    {"group": "SecP384r1MLKEM1024","curl_exit": 0, "http_code": 200, "size_download": 4890, "body_bytes": 4890, "ssl_verify": 0, "curl_reports_group": "SecP384r1MLKEM1024","peer_witness": "NamedGroup: SecP384r1MLKEM1024 (4589)", "body_intact": true, "result": "PASS"}
+  ],
+  "negative_control": {
+    "peer_group": "curveSM2MLKEM768",
+    "curl_group": "X25519MLKEM768",
+    "curl_exit": 35,
+    "body_bytes": 0,
+    "curl_sent": "NamedGroup: X25519MLKEM768 (4588)",
+    "peer_error": "error:0A000065:SSL routines:final_key_share:no suitable key share:ssl/statem/extensions.c:1814",
+    "result": "PASS"
+  },
+  "summary": {"failures": 0, "ok": true}
+}
