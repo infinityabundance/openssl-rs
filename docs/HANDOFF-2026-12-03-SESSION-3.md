@@ -544,3 +544,38 @@ Operative rule from now on:
   competing with it.
 
 Receipt: `evidence/incidents/2026-12-04-1/RECEIPT.md`.
+
+## P0 before anything else: the internal ECDSA nonce length channel
+
+`forensics/ct-ec-nonce-length/TRACE.md` establishes by reading that the
+internally generated nonce is **normalised** after the KDF masks it, so its
+stored limb count is 8 or 9 on P-521 — 8 exactly when the top nine bits are
+zero, about one signature in 512. `PublicWidthScalar::from_bn` then reads
+that count as its copy length, and the setup guard's `BN_num_bits(k)` scans
+the same property. That is the input a Minerva-style lattice attack wants.
+The authority keeps `r->top` fixed through the same masking step; this is a
+port-side divergence.
+
+Fix, in this order:
+
+1. `ossl_bn_mask_bits_fixed_top` must store the masked magnitude at its
+   pre-mask public width with `store_consttime_fixed`, not `store`.
+2. Route the ladder guard's `BN_num_bits(k)` (`src/ec/mult.rs:574`) through
+   `bn_num_bits_consttime`.
+3. Measure with `CTGRIND_TAINT=length` on **P-521** (`k*G`, sign, ECDH)
+   before and after — P-521 is the case that matters, P-384 and P-256 sit at
+   2^-64.
+4. Prove values unchanged: PFP-11 byte-identical including the ECDH
+   leading-zero arm and caller-supplied nonce.
+
+A caller-side post-draw widening is unsound: it would have to read the
+tainted length to do it.
+
+## Resource state and the editor cap
+
+The editor cgroup is now capped at 20 GiB
+(`app-dev.zed.Zed@<id>.service`), because 12 GiB sat at its live working set
+(anon 11.3 GiB) and would have killed it. A fresh editor reaches that size
+quickly, so a cap below ~16 GiB is a deadline, not a remedy. Before every
+heavy command: `free -g`, top-3 by RSS, and the reused court's
+`memory.events`.
