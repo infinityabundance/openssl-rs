@@ -12,10 +12,10 @@
   ],
   "summary": {
     "total": 84,
-    "DONE": 55,
+    "DONE": 56,
     "OPEN": 19,
     "CLOSED": 3,
-    "NOT_RUN": 4,
+    "NOT_RUN": 3,
     "BLOCKED": 3
   },
   "current_test_floor": "2807 passed / 0 failed / 56 ignored",
@@ -432,9 +432,9 @@
       "id": "MIRI-STORAGE",
       "area": "VERIFICATION",
       "item": "Miri on the storage/ownership abstractions",
-      "status": "NOT_RUN",
-      "evidence": "toolchain: the pinned 1.98.1 has no miri component and the installed nightly lacks cargo-miri",
-      "next": "install a toolchain with cargo-miri and run targeted storage/ownership units"
+      "status": "DONE",
+      "evidence": "focused, not whole-library (forensics/miri/FIRST-RUN.md): runtime::bio::owned 26 + asn1::owned 3 = 29 tests pass under Stacked and Tree Borrows (0 aliasing/UAF/uninit/OOB); bn::mont aliasing + width-contract 2 pass; bn::barrett 7/8 (1 test-probe assertion depends on allocator address reuse; passes on normal build); host nightly 1.102.0 because the court image has only 1.98.1 and no miri; gf2m blocked by pthread_once FFI",
+      "next": "—"
     },
     {
       "id": "FORMAL-ARITH",

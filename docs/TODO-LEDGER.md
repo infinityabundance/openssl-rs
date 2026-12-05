@@ -4,7 +4,7 @@ Authority: this file and `TODO-LEDGER.json` are the single tracked backlog. Ever
 closed item names its evidence; every open item names its blocker and next action.
 Status ∈ {DONE, IN_PROGRESS, OPEN, BLOCKED, NOT_RUN, CLOSED}.
 
-Last updated: 2026-12-05. Integration head: `staging` @ `0657c142f`. Summary (counted from the JSON, not by hand): **DONE 55 / OPEN 19 / CLOSED 3 / NOT_RUN 4 / BLOCKED 3** (84 items)
+Last updated: 2026-12-05. Integration head: `staging` @ `0657c142f`. Summary (counted from the JSON, not by hand): **DONE 56 / OPEN 19 / CLOSED 3 / NOT_RUN 3 / BLOCKED 3** (84 items)
 **2807 passed / 0 failed / 56 ignored**. The per-item counts
 below are the gate at each item's own commit, not the current floor.
 
@@ -125,7 +125,7 @@ below are the gate at each item's own commit, not the current floor.
 | ID | Item | Status | Blocker |
 |---|---|---|---|
 | FORMAL-LEAN | Lean/nanoda replay of the lattice result | NOT_RUN | toolchain + measured cap |
-| MIRI-STORAGE | Miri on the storage/ownership abstractions | NOT_RUN | toolchain: the pinned 1.98.1 has no miri component and the installed nightly lacks `cargo-miri`; next: install a toolchain with `cargo-miri` and run targeted storage/ownership units |
+| MIRI-STORAGE | Miri on the storage/ownership abstractions | DONE | `forensics/miri/FIRST-RUN.md` (focused, not whole-library): `runtime::bio::owned` 26 + `asn1::owned` 3 = 29 tests pass under Stacked and Tree Borrows (0 aliasing/UAF/uninit/OOB); `bn::mont` aliasing + width-contract 2 pass; `bn::barrett` 7/8 (1 test-probe assertion depends on allocator address reuse; passes on normal build). Ran on host nightly 1.102.0 because the court image has only 1.98.1 and no miri; `gf2m` blocked by `pthread_once` FFI | — |
 | FORMAL-ARITH | Machine-checked arithmetic proofs | OPEN | reference models exist; proofs not |
 | CBOM-SCHEMA | Validate CBOM against official CycloneDX schema | OPEN | schema fetch |
 | CBOM-DEPS | Hybrid component `dependsOn` | OPEN | graph mechanism edges |
