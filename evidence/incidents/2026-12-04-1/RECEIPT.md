@@ -71,3 +71,34 @@ ran with adequate reserve.
 The test results obtained in this window are unaffected as *test results* —
 the runs completed and reported. The **resource discipline** under which they
 ran was inadequate and is not a pass. The corrective rule is above.
+
+## Editor cap applied, and why 12 GiB was not viable
+
+The direct fix was to cap the editor rather than shrink the courts. Measured
+before touching it:
+
+```
+unit:    app-dev.zed.Zed@9ca1a3fb...service   (MemoryMax=infinity)
+cgroup:  memory.current 12,879,024,128 B
+         memory.stat    anon 11,286,413,312 B   file 890,433,536 B
+process: zed-editor RSS 9,145,656 KiB
+```
+
+`MemoryMax=12G` was applied and immediately shown to sit **at or below the
+editor's live working set** — anon was already 11.3 GiB, so the cap would
+have killed the editor within minutes, reproducing the incident by another
+route. It was raised to `MemoryMax=20G` in the same minute, leaving about
+8 GiB of headroom above the observed working set while still bounding the
+runaway that reached 22.7 GB.
+
+Two facts worth keeping:
+
+* A freshly started editor reached 11.3 GiB of anonymous memory quickly, so
+  the growth is not a slow leak over a long session — it happens early.
+* Any cap below roughly 16 GiB is not a remedy here, it is a deadline.
+
+Command used (reversible; `MemoryMax=infinity` restores the old behaviour):
+
+```
+systemctl --user set-property app-dev.zed.Zed@<id>.service MemoryMax=20G
+```
