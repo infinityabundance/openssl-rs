@@ -1,0 +1,4 @@
+ctgrind.base=0x4852000 consttime=0x4ba1a90 off=0x34fa90
+ctgrind.inverse=0x4ba2970 off=0x350970
+ctgrind.exe_base=0x108000
+ctgrind.cmpnaive.returned=1

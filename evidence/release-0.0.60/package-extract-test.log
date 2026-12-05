@@ -1,0 +1,8 @@
+   Compiling openssl-rs v0.0.60 (/tmp/crate0060/openssl-rs-0.0.60)
+error: couldn't read `src/bn/../../forensics/ct-implicit-flow/SITES.whitelist`: No such file or directory (os error 2)
+  --> src/bn/implicit_flow.rs:92:29
+   |
+92 |     const WHITELIST: &str = include_str!("../../forensics/ct-implicit-flow/SITES.whitelist");
+   |                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: could not compile `openssl-rs` (lib test) due to 1 previous error

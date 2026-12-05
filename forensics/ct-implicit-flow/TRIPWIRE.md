@@ -5,7 +5,9 @@
 - Source: `staging@d4657af2d` plus the working-tree change in this batch
   (`src/bn/barrett.rs`, `src/bn/arith.rs`, `src/ec/smpl.rs`, `src/dsa/ossl.rs`
   and the registry).
-- Registry: `forensics/ct-implicit-flow/SITES.whitelist`.
+- Registry (authoritative): `src/bn/implicit_flow.sites.whitelist`
+  (sha256 `b662ad2ab10a01379597b74ac14e2afcebee76ff0d10e9bd5d9d598424ea80d3`).
+  It ships inside the packaged `src/` tree; no forensics-side duplicate is kept.
 - No commit, push, tag or publish was made by this batch.
 
 ## Why this exists
@@ -83,7 +85,8 @@ The inverse raises the base to the public exponent `m - 2` by a fixed-window
 iteration count depend only on the public modulus. Both results are stored at
 exactly `k` limbs, so the next field operation reads public geometry.
 
-The 11 remaining sites are classified per site in `SITES.whitelist`:
+The 11 remaining sites are classified per site in
+`src/bn/implicit_flow.sites.whitelist`:
 
 - **BOUNDARY (3, unchanged):** `src/dsa/ossl.rs:370`, `src/sm2/sign.rs:441`
   (published signature `s`) and `src/ec/smpl.rs:2979` (`declassify_coordinate`).
@@ -194,7 +197,8 @@ and an unwhitelisted site is named in the failure message.
 - It finds **sources in the operations the test exercises**, not all possible
   callers of the stores.
 - It identifies the **source**, not the width of the leak; the downstream stored
-  length is named per site in `SITES.whitelist` but not instrumented.
+  length is named per site in `src/bn/implicit_flow.sites.whitelist` but not
+  instrumented.
 - The secret signal is the destination's existing `BN_FLG_SECURE` /
   `BN_FLG_CONSTTIME` mark. A secret value stored into an **unmarked** temporary
   is outside the tripwire; no such case was assumed safe.

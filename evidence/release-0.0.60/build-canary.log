@@ -1,0 +1,44 @@
+=== canary-ci: cargo build --release --lib --offline (JOBS=4) ===
+   Compiling openssl-rs v0.0.59 (/work/court/tmp/pqmlkem/canary-ci/src)
+warning: unused import: `constant_time_select_8`
+  --> src/ml_kem/key.rs:37:61
+   |
+37 | use crate::runtime::constant_time::{constant_time_eq_int_8, constant_time_select_8};
+   |                                                             ^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `openssl-rs` (lib) generated 1 warning (run `cargo fix --lib -p openssl-rs` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 23.76s
+warning: unused import: `core::ffi::c_int`
+  --> /work/artifacts/phase2/shell/libcrypto.shell.rs:19:5
+   |
+19 | use core::ffi::c_int;
+   |     ^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused macro definition: `scaffolded`
+  --> /work/artifacts/phase2/shell/libcrypto.shell.rs:30:14
+   |
+30 | macro_rules! scaffolded {
+   |              ^^^^^^^^^^
+   |
+   = note: `#[warn(unused_macros)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `openssl_rs_scaffolded` is never used
+  --> /work/artifacts/phase2/shell/libcrypto.shell.rs:24:4
+   |
+24 | fn openssl_rs_scaffolded(name: &str) -> ! {
+   |    ^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: 3 warnings emitted
+
+canary ci mode memory
+source_commit 22c27eded834729a830328f57256620eff4fd108
+dso_sha256 6071fb634a1e515f82943a40e9f5bc9adc2e449a8e2a1ecb01d7d84a1599482b
+dso_size 17211792
+key_rs_sha256 594afa382eaa93ef7dcdbe9117565f91897168ad647bd5841893e027549821cc
+canary-ci: done
