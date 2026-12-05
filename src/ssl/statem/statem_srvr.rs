@@ -3293,8 +3293,7 @@ fn choose_sigalg(
 /// `s` is live.
 pub(crate) unsafe fn tls13_construct_cert_verify(s: *mut Ssl, is_server: bool) -> c_int {
     use crate::crypto_abi::EVP_PKEY_CTX_set_signature_md;
-    use crate::crypto_abi::{EVP_DigestSign, EVP_MD_CTX_new};
-    use crate::evp::digest::EVP_DigestSignInit;
+    use crate::crypto_abi::{EVP_DigestSign, EVP_DigestSignInit, EVP_MD_CTX_new};
     use crate::evp_leaf::EvpPkey;
     use crate::evp_leaf::EvpPkeyCtx;
     use crate::rsa::ctrl::{
@@ -3824,8 +3823,7 @@ unsafe fn tls12_choose_group(s: *const Ssl, clnt_groups: &[u16]) -> u16 {
 /// `s` is live; `sig` is writable.
 pub(crate) unsafe fn tls12_sign(s: *mut Ssl, data: &[u8], sig: &mut [u8]) -> Option<(u16, usize)> {
     use crate::crypto_abi::EVP_PKEY_CTX_set_signature_md;
-    use crate::crypto_abi::{EVP_DigestSign, EVP_MD_CTX_new};
-    use crate::evp::digest::EVP_DigestSignInit;
+    use crate::crypto_abi::{EVP_DigestSign, EVP_DigestSignInit, EVP_MD_CTX_new};
     use crate::evp_leaf::EvpPkey;
     use crate::evp_leaf::EvpPkeyCtx;
     // SAFETY: `s` is live.
@@ -3915,8 +3913,7 @@ pub(crate) unsafe fn tls12_verify(
     sig: &[u8],
 ) -> bool {
     use crate::crypto_abi::EVP_PKEY_CTX_set_signature_md;
-    use crate::crypto_abi::{EVP_DigestVerify, EVP_MD_CTX_new};
-    use crate::evp::digest::EVP_DigestVerifyInit;
+    use crate::crypto_abi::{EVP_DigestVerify, EVP_DigestVerifyInit, EVP_MD_CTX_new};
     use crate::evp::legacy_sha::{EVP_sha256, EVP_sha384, EVP_sha512};
     use crate::evp_leaf::EvpPkeyCtx;
     use crate::rsa::ctrl::{
@@ -4227,7 +4224,7 @@ pub(crate) unsafe fn tls12_generate_ecdh_key(
     s: *mut Ssl,
     group: u16,
 ) -> Option<OwnedCtx<crate::evp_leaf::EvpPkey>> {
-    use crate::evp::pkey::evp_pkey_keygen;
+    use crate::crypto_abi::evp_pkey_keygen;
     use crate::params::{OSSL_PARAM_construct_end, OSSL_PARAM_construct_utf8_string};
 
     // SAFETY: `s` is live per the contract.
@@ -5166,7 +5163,7 @@ unsafe fn tls12_process_client_key_exchange(s: *mut Ssl, msg: &[u8]) -> c_int {
                     ctx,
                     crate::evp::pkey_ctx::RSA_PKCS1_WITH_TLS_PADDING,
                 ) > 0
-                && crate::evp::pkey_ctx::EVP_PKEY_CTX_set_params(ctx, params.as_ptr()) > 0
+                && crate::crypto_abi::EVP_PKEY_CTX_set_params(ctx, params.as_ptr()) > 0
         };
         let mut outlen = crate::ssl::ssl_lib::SSL_MAX_MASTER_KEY_LENGTH;
         // SAFETY: `ctx` is live; `pms` is writable for `outlen` bytes; `body[2..]` is readable.

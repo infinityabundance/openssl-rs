@@ -77,7 +77,7 @@ use crate::runtime::err::err_sites::{ErrSite, EX_DATA_37, EX_DATA_474, EX_DATA_4
 use crate::runtime::err::raise_site;
 use crate::runtime::stack::{
     OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_num, OPENSSL_sk_push, OPENSSL_sk_set,
-    OPENSSL_sk_value, OpenSslStack,
+    OPENSSL_sk_value,
 };
 
 /// `CRYPTO_EX_INDEX__COUNT` from the authority's `crypto.h`.
@@ -126,19 +126,10 @@ pub const CRYPTO_EX_INDEX_EVP_PKEY: c_int = 17;
 /// `CRYPTO_EX_INDEX__COUNT`.
 pub const CRYPTO_EX_INDEX__COUNT: c_int = CLASS_COUNT as c_int;
 
-/// The layout-compatible representation of C's `CRYPTO_EX_DATA`.
-///
-/// The struct is public and caller-allocated, so its field order and size are
-/// ABI. See the module documentation for the header this reproduces.
-#[repr(C)]
-pub struct CryptoExData {
-    /// `OSSL_LIB_CTX *ctx` — stored and copied verbatim; not otherwise used
-    /// yet because this crate has no `OSSL_LIB_CTX`.
-    pub ctx: *mut c_void,
-    /// `STACK_OF(void) *sk` — one slot per registered index, allocated lazily
-    /// by [`CRYPTO_set_ex_data`].
-    pub sk: *mut OpenSslStack,
-}
+/// The layout-compatible representation of C's `CRYPTO_EX_DATA` — defined in
+/// [`crate::evp_leaf`]. The struct is public and caller-allocated, so its field
+/// order and size are ABI.
+pub use crate::evp_leaf::CryptoExData;
 
 /// `void (*)(void *parent, void *ptr, CRYPTO_EX_DATA *ad, int idx, long argl,
 /// void *argp)` — `CRYPTO_EX_new`.

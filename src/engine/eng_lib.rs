@@ -47,7 +47,7 @@
 //!
 //! SPDX-License-Identifier: Apache-2.0
 
-use core::ffi::{c_char, c_int, c_long, c_uint, c_void};
+use core::ffi::{c_char, c_int, c_void};
 use core::mem::size_of;
 use core::ptr;
 use core::sync::atomic::{AtomicI32, AtomicPtr, Ordering};
@@ -57,7 +57,7 @@ use crate::ffi::guard_ffi;
 use crate::runtime::err::err_sites::{ENG_LIB_206, ENG_LIB_216, ENG_LIB_33};
 use crate::runtime::err::raise_site;
 use crate::runtime::ex_data::{
-    CRYPTO_free_ex_data, CRYPTO_get_ex_data, CRYPTO_new_ex_data, CRYPTO_set_ex_data, CryptoExData,
+    CRYPTO_free_ex_data, CRYPTO_get_ex_data, CRYPTO_new_ex_data, CRYPTO_set_ex_data,
     CRYPTO_EX_INDEX_ENGINE,
 };
 use crate::runtime::stack::{
@@ -77,58 +77,11 @@ const LINE_FREE: c_int = 39;
 /// `OPENSSL_LINE` of `int_cleanup_item`'s `OPENSSL_malloc` (`:132`).
 const LINE_ITEM: c_int = 132;
 
-/// `ENGINE_GEN_INT_FUNC_PTR` — `int (*)(ENGINE *)`.
-pub type EngineGenIntFuncPtr = unsafe extern "C" fn(*mut Engine) -> c_int;
-/// `ENGINE_CTRL_FUNC_PTR` — `int (*)(ENGINE *, int, long, void *, void (*)(void))`.
-pub type EngineCtrlFuncPtr = unsafe extern "C" fn(
-    *mut Engine,
-    c_int,
-    c_long,
-    *mut c_void,
-    Option<unsafe extern "C" fn()>,
-) -> c_int;
-/// `ENGINE_LOAD_KEY_PTR` — the `EVP_PKEY *(*)(...)` key loader. `EVP_PKEY`, `UI_METHOD`
-/// and the callback data are opaque here.
-pub type EngineLoadKeyPtr =
-    unsafe extern "C" fn(*mut Engine, *const c_char, *mut c_void, *mut c_void) -> *mut c_void;
-/// `ENGINE_SSL_CLIENT_CERT_PTR` — the seven-argument SSL client-certificate loader. Every
-/// structured parameter is opaque: the digest path never reads one.
-pub type EngineSslClientCertPtr = unsafe extern "C" fn(
-    *mut Engine,
-    *mut c_void,
-    *mut c_void,
-    *mut *mut c_void,
-    *mut *mut c_void,
-    *mut *mut c_void,
-    *mut c_void,
-    *mut c_void,
-) -> c_int;
-/// `ENGINE_CIPHERS_PTR` — `int (*)(ENGINE *, const EVP_CIPHER **, const int **, int)`.
-pub type EngineCiphersPtr =
-    unsafe extern "C" fn(*mut Engine, *mut *const c_void, *mut *const c_int, c_int) -> c_int;
-/// `ENGINE_DIGESTS_PTR` — `int (*)(ENGINE *, const EVP_MD **, const int **, int)`.
-pub type EngineDigestsPtr =
-    unsafe extern "C" fn(*mut Engine, *mut *const c_void, *mut *const c_int, c_int) -> c_int;
-/// `ENGINE_PKEY_METHS_PTR` — `int (*)(ENGINE *, EVP_PKEY_METHOD **, const int **, int)`.
-pub type EnginePkeyMethsPtr =
-    unsafe extern "C" fn(*mut Engine, *mut *mut c_void, *mut *const c_int, c_int) -> c_int;
-/// `ENGINE_PKEY_ASN1_METHS_PTR` — `int (*)(ENGINE *, EVP_PKEY_ASN1_METHOD **, const int **, int)`.
-pub type EnginePkeyAsn1MethsPtr =
-    unsafe extern "C" fn(*mut Engine, *mut *mut c_void, *mut *const c_int, c_int) -> c_int;
-
-/// `ENGINE_CMD_DEFN` (`openssl/engine.h:257-262`) — the caller-supplied control-command
-/// definition a registered `cmd_defns` list is walked over.
-#[repr(C)]
-pub struct EngineCmdDefn {
-    /// `unsigned int cmd_num` — the command number; zero marks the list's end.
-    pub cmd_num: c_uint,
-    /// `const char *cmd_name` — NULL marks the list's end.
-    pub cmd_name: *const c_char,
-    /// `const char *cmd_desc` — optional; `eng_ctrl.c` substitutes `""`.
-    pub cmd_desc: *const c_char,
-    /// `unsigned int cmd_flags` — one of `ENGINE_CMD_FLAG_*`.
-    pub cmd_flags: c_uint,
-}
+pub use crate::evp_leaf::{
+    Engine, EngineCiphersPtr, EngineCmdDefn, EngineCtrlFuncPtr, EngineDigestsPtr,
+    EngineGenIntFuncPtr, EngineLoadKeyPtr, EnginePkeyAsn1MethsPtr, EnginePkeyMethsPtr,
+    EngineSslClientCertPtr,
+};
 
 const _: () = {
     assert!(size_of::<EngineCmdDefn>() == 32);
@@ -138,71 +91,8 @@ const _: () = {
     assert!(core::mem::offset_of!(EngineCmdDefn, cmd_flags) == 24);
 };
 
-/// `struct engine_st` (`crypto/engine/eng_local.h:111-155`) — the `ENGINE` object.
-///
-/// The five legacy method slots are typed `*const c_void`: their objects are other
-/// strata's and this module never dereferences one. The callback slots the registry does
-/// call are typed.
-#[repr(C)]
-pub struct Engine {
-    /// `const char *id`
-    pub(crate) id: *const c_char,
-    /// `const char *name`
-    pub(crate) name: *const c_char,
-    /// `const RSA_METHOD *rsa_meth`
-    pub(crate) rsa_meth: *const c_void,
-    /// `const DSA_METHOD *dsa_meth`
-    pub(crate) dsa_meth: *const c_void,
-    /// `const DH_METHOD *dh_meth`
-    pub(crate) dh_meth: *const c_void,
-    /// `const EC_KEY_METHOD *ec_meth`
-    pub(crate) ec_meth: *const c_void,
-    /// `const RAND_METHOD *rand_meth`
-    pub(crate) rand_meth: *const c_void,
-    /// `ENGINE_CIPHERS_PTR ciphers`
-    pub(crate) ciphers: Option<EngineCiphersPtr>,
-    /// `ENGINE_DIGESTS_PTR digests`
-    pub(crate) digests: Option<EngineDigestsPtr>,
-    /// `ENGINE_PKEY_METHS_PTR pkey_meths`
-    pub(crate) pkey_meths: Option<EnginePkeyMethsPtr>,
-    /// `ENGINE_PKEY_ASN1_METHS_PTR pkey_asn1_meths`
-    pub(crate) pkey_asn1_meths: Option<EnginePkeyAsn1MethsPtr>,
-    /// `ENGINE_GEN_INT_FUNC_PTR destroy`
-    pub(crate) destroy: Option<EngineGenIntFuncPtr>,
-    /// `ENGINE_GEN_INT_FUNC_PTR init`
-    pub(crate) init: Option<EngineGenIntFuncPtr>,
-    /// `ENGINE_GEN_INT_FUNC_PTR finish`
-    pub(crate) finish: Option<EngineGenIntFuncPtr>,
-    /// `ENGINE_CTRL_FUNC_PTR ctrl`
-    pub(crate) ctrl: Option<EngineCtrlFuncPtr>,
-    /// `ENGINE_LOAD_KEY_PTR load_privkey`
-    pub(crate) load_privkey: Option<EngineLoadKeyPtr>,
-    /// `ENGINE_LOAD_KEY_PTR load_pubkey`
-    pub(crate) load_pubkey: Option<EngineLoadKeyPtr>,
-    /// `ENGINE_SSL_CLIENT_CERT_PTR load_ssl_client_cert`
-    pub(crate) load_ssl_client_cert: Option<EngineSslClientCertPtr>,
-    /// `const ENGINE_CMD_DEFN *cmd_defns`
-    pub(crate) cmd_defns: *const EngineCmdDefn,
-    /// `int flags`
-    pub(crate) flags: c_int,
-    /// `CRYPTO_REF_COUNT struct_ref` — the structural reference count. `CRYPTO_REF_COUNT` is
-    /// the authority's C11 `_Atomic int`; [`AtomicI32`] is its layout-compatible Rust form.
-    pub(crate) struct_ref: AtomicI32,
-    /// `int funct_ref` — the functional reference count; `funct_ref <= struct_ref`.
-    pub(crate) funct_ref: c_int,
-    /// `CRYPTO_EX_DATA ex_data` — the per-ENGINE data block.
-    pub(crate) ex_data: CryptoExData,
-    /// `ENGINE *prev` — the list's predecessor; not itself a reference.
-    pub(crate) prev: *mut Engine,
-    /// `ENGINE *next` — the list's successor; each non-NULL `next` is one reference.
-    pub(crate) next: *mut Engine,
-    /// `ENGINE *prev_dyn` — the dynamic-engine list's predecessor.
-    pub(crate) prev_dyn: *mut Engine,
-    /// `ENGINE *next_dyn` — the dynamic-engine list's successor.
-    pub(crate) next_dyn: *mut Engine,
-    /// `ENGINE_DYNAMIC_ID dynamic_id` — the dynamic engine's unload hook, or NULL.
-    pub(crate) dynamic_id: Option<unsafe extern "C" fn()>,
-}
+// `Engine` is the shared leaf definition ([`crate::evp_leaf::Engine`]); the layout
+// assertions immediately below pin its offsets against the authority's header.
 
 const _: () = {
     assert!(size_of::<AtomicI32>() == size_of::<c_int>());
@@ -970,8 +860,9 @@ pub extern "C" fn ENGINE_get_static_state() -> *mut c_void {
 mod refcount_tests {
     use super::*;
     use crate::engine::eng_list::ENGINE_up_ref;
-    use crate::runtime::ex_data::CRYPTO_get_ex_new_index;
+    use crate::runtime::ex_data::{CRYPTO_get_ex_new_index, CryptoExData};
     use crate::runtime::refcount::REF_DESTROYING;
+    use core::ffi::c_long;
     use core::sync::atomic::AtomicUsize;
     use std::sync::Barrier;
     use std::thread;

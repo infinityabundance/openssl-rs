@@ -2036,8 +2036,7 @@ pub(crate) unsafe fn tls13_process_peer_certificate(
 /// `s` is live; `msg` is the full handshake message.
 pub(crate) unsafe fn tls_process_cert_verify(s: *mut Ssl, msg: &[u8], is_server: bool) -> c_int {
     use crate::crypto_abi::EVP_PKEY_CTX_set_signature_md;
-    use crate::crypto_abi::{EVP_DigestVerify, EVP_MD_CTX_new};
-    use crate::evp::digest::EVP_DigestVerifyInit;
+    use crate::crypto_abi::{EVP_DigestVerify, EVP_DigestVerifyInit, EVP_MD_CTX_new};
     use crate::evp_leaf::EvpPkeyCtx;
     use crate::rsa::ctrl::{
         EVP_PKEY_CTX_set_rsa_mgf1_md, EVP_PKEY_CTX_set_rsa_padding,
@@ -4882,8 +4881,8 @@ mod server_hello_parse {
     /// The returned connection is owned by the caller and released with `SSL_free`; the context
     /// is owned by the caller and released with `SSL_CTX_free`.
     unsafe fn tls13_connection() -> (*mut SslCtx, *mut Ssl, [u8; 32]) {
+        use crate::crypto_abi::evp_pkey_keygen;
         use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_get1_encoded_public_key};
-        use crate::evp::pkey::evp_pkey_keygen;
         // SAFETY: every constructor below answers a fresh object owned by this frame.
         unsafe {
             let ctx = SSL_CTX_new(crate::ssl::methods::TLS_method());
@@ -6253,15 +6252,15 @@ mod dhe_tests {
     use super::*;
     use crate::bn::bignum::{BN_bin2bn, BN_bn2bin, BN_free, BigNum};
     use crate::crypto_abi::BIO_new;
+    use crate::crypto_abi::EVP_DigestSignInit;
+    use crate::crypto_abi::EVP_PKEY_get_bn_param;
     use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
     use crate::crypto_abi::{ERR_clear_error, ERR_get_error};
     use crate::crypto_abi::{EVP_DigestSign, EVP_MD_CTX_new};
     use crate::crypto_abi::{
         EVP_PKEY_CTX_new_from_name, EVP_PKEY_CTX_new_from_pkey, EVP_PKEY_CTX_set_signature_md,
     };
-    use crate::evp::digest::EVP_DigestSignInit;
     use crate::evp::legacy_sha::EVP_sha256;
-    use crate::evp::pkey::EVP_PKEY_get_bn_param;
     use crate::evp::pmeth_gn::{EVP_PKEY_fromdata, EVP_PKEY_fromdata_init};
     use crate::evp_leaf::EvpPkey;
     use crate::evp_leaf::EvpPkeyCtx;

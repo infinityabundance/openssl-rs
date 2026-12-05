@@ -1338,8 +1338,8 @@ pub(crate) unsafe fn tls13_generate_key_share(
     out: *mut u8,
     out_cap: usize,
 ) -> Option<(*mut c_void, usize)> {
+    use crate::crypto_abi::evp_pkey_keygen;
     use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_get1_encoded_public_key};
-    use crate::evp::pkey::evp_pkey_keygen;
     use crate::ssl::crypto_abi::CRYPTO_free;
 
     let info = crate::ssl::t1_lib::tls13_group_info(group)?;
@@ -3261,7 +3261,7 @@ mod tls13_ecdhe_exchange {
                     );
                 }
                 // SAFETY: the names are static; `params` is terminated; the answer is a fresh key.
-                let key = crate::evp::pkey::evp_pkey_keygen(
+                let key = crate::crypto_abi::evp_pkey_keygen(
                     core::ptr::null_mut(),
                     alg.as_ptr(),
                     core::ptr::null(),

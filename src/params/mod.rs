@@ -112,27 +112,7 @@ pub const OSSL_PARAM_OCTET_PTR: c_uint = 7;
 /// Every field is trivially copyable and the authority treats a descriptor as a
 /// value, which is what `OSSL_PARAM_construct_*` returning one by value and
 /// `OSSL_PARAM_merge` copying entries both rely on.
-#[derive(Clone, Copy)]
-#[repr(C)]
-pub struct OsslParam {
-    /// The parameter's name, or NULL for the terminating entry.
-    pub key: *const c_char,
-    /// One of the `OSSL_PARAM_*` type constants, or `0` on the terminator.
-    pub data_type: c_uint,
-    /// The buffer the caller supplies, or NULL to ask how large one would need to be.
-    pub data: *mut c_void,
-    /// The size of `data`, or the size the parameter would occupy.
-    pub data_size: usize,
-    /// Written by whoever fills the parameter; `OSSL_PARAM_UNMODIFIED` until then.
-    pub return_size: usize,
-}
-
-// SAFETY: a descriptor is a C value with no interior mutability the type system needs to see;
-// the raw pointers either point at `'static` literals (the digest tables) or at a caller's
-// buffer the caller owns. A shared static of descriptors is read-only, and every entry point
-// that writes a descriptor's `data` does so through a pointer the caller supplied. The same
-// reasoning the crate already applies to `OsslDispatch` and `StaticMd`.
-unsafe impl Sync for OsslParam {}
+pub use crate::evp_leaf::OsslParam;
 
 /// Read a `*const OsslParam` as a reference.
 ///

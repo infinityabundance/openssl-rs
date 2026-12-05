@@ -18,11 +18,10 @@
 //!
 //! SPDX-License-Identifier: Apache-2.0
 
-use core::ffi::{c_char, c_int, c_uchar, c_ulong, c_void};
+use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong, c_void};
 use core::sync::atomic::AtomicI32;
 
-use crate::runtime::ex_data::CryptoExData;
-use crate::runtime::stack::OpenSslStack;
+use crate::bn::limbs::Limb;
 use crate::runtime::thread::CryptoRwlock;
 
 /// `EVP_MAX_IV_LENGTH`.
@@ -556,4 +555,178 @@ pub struct EvpPkeyCtx {
     pub(crate) flag_call_digest_custom: c_int,
     /// `BIGNUM *rsa_pubexp` — erased; see `EvpPkeyCtx::rsa_pubexp`.
     pub(crate) rsa_pubexp: *mut c_void,
+}
+
+// ---------------------------------------------------------------------------------------------
+// Shared leaf definitions moved here so the exported ABI can name them without an
+// `evp`/`bn`/`runtime`/`engine`/`params` implementation dependency. Their impls stay with
+// their owner modules, which re-export the type under its original path.
+// ---------------------------------------------------------------------------------------------
+
+/// The authority's `BIGNUM`.
+///
+/// The definition lives here so `EVP_PKEY_get_bn_param`'s exported signature can name it;
+/// `crate::bn::bignum` owns the representation invariants and re-exports it.
+#[repr(C)]
+pub struct BigNum {
+    /// Little-endian magnitude with no trailing zero limbs.
+    pub(crate) d: Vec<Limb>,
+    /// Non-zero when the value is negative. Never set on zero.
+    pub(crate) neg: c_int,
+    /// The `BN_FLG_*` bits `BN_get_flags` reports.
+    pub(crate) flags: c_int,
+}
+
+/// Opaque handle matching the C `OPENSSL_STACK *`.
+#[repr(C)]
+pub struct OpenSslStack {
+    _private: [u8; 0],
+}
+
+/// The layout-compatible representation of C's `CRYPTO_EX_DATA`.
+///
+/// The struct is public and caller-allocated, so its field order and size are ABI.
+#[repr(C)]
+pub struct CryptoExData {
+    /// `OSSL_LIB_CTX *ctx` — stored and copied verbatim.
+    pub ctx: *mut c_void,
+    /// `STACK_OF(void) *sk` — one slot per registered index, allocated lazily.
+    pub sk: *mut OpenSslStack,
+}
+
+/// The authority's `struct ossl_param_st` — `include/openssl/core.h`.
+///
+/// Every field is trivially copyable and the authority treats a descriptor as a value, which
+/// is what `OSSL_PARAM_construct_*` returning one by value and `OSSL_PARAM_merge` copying
+/// entries both rely on.
+#[derive(Clone, Copy)]
+#[repr(C)]
+pub struct OsslParam {
+    /// The parameter's name, or NULL for the terminating entry.
+    pub key: *const c_char,
+    /// One of the `OSSL_PARAM_*` type constants, or `0` on the terminator.
+    pub data_type: c_uint,
+    /// The buffer the caller supplies, or NULL to ask how large one would need to be.
+    pub data: *mut c_void,
+    /// The size of `data`, or the size the parameter would occupy.
+    pub data_size: usize,
+    /// Written by whoever fills the parameter; `OSSL_PARAM_UNMODIFIED` until then.
+    pub return_size: usize,
+}
+
+// SAFETY: a descriptor is a C value with no interior mutability the type system needs to see;
+// the raw pointers either point at `'static` literals or at a caller-owned buffer, and every
+// entry point that writes a descriptor's `data` does so through a caller-supplied pointer.
+unsafe impl Sync for OsslParam {}
+
+/// `ENGINE_GEN_INT_FUNC_PTR` — `int (*)(ENGINE *)`.
+pub type EngineGenIntFuncPtr = unsafe extern "C" fn(*mut Engine) -> c_int;
+/// `ENGINE_CTRL_FUNC_PTR` — `int (*)(ENGINE *, int, long, void *, void (*)(void))`.
+pub type EngineCtrlFuncPtr = unsafe extern "C" fn(
+    *mut Engine,
+    c_int,
+    c_long,
+    *mut c_void,
+    Option<unsafe extern "C" fn()>,
+) -> c_int;
+/// `ENGINE_LOAD_KEY_PTR` — the `EVP_PKEY *(*)(...)` key loader; the structured parameters are
+/// opaque here.
+pub type EngineLoadKeyPtr =
+    unsafe extern "C" fn(*mut Engine, *const c_char, *mut c_void, *mut c_void) -> *mut c_void;
+/// `ENGINE_SSL_CLIENT_CERT_PTR` — the seven-argument SSL client-certificate loader.
+pub type EngineSslClientCertPtr = unsafe extern "C" fn(
+    *mut Engine,
+    *mut c_void,
+    *mut c_void,
+    *mut *mut c_void,
+    *mut *mut c_void,
+    *mut *mut c_void,
+    *mut c_void,
+    *mut c_void,
+) -> c_int;
+/// `ENGINE_CIPHERS_PTR` — `int (*)(ENGINE *, const EVP_CIPHER **, const int **, int)`.
+pub type EngineCiphersPtr =
+    unsafe extern "C" fn(*mut Engine, *mut *const c_void, *mut *const c_int, c_int) -> c_int;
+/// `ENGINE_DIGESTS_PTR` — `int (*)(ENGINE *, const EVP_MD **, const int **, int)`.
+pub type EngineDigestsPtr =
+    unsafe extern "C" fn(*mut Engine, *mut *const c_void, *mut *const c_int, c_int) -> c_int;
+/// `ENGINE_PKEY_METHS_PTR` — `int (*)(ENGINE *, EVP_PKEY_METHOD **, const int **, int)`.
+pub type EnginePkeyMethsPtr =
+    unsafe extern "C" fn(*mut Engine, *mut *mut c_void, *mut *const c_int, c_int) -> c_int;
+/// `ENGINE_PKEY_ASN1_METHS_PTR` — `int (*)(ENGINE *, EVP_PKEY_ASN1_METHOD **, const int **, int)`.
+pub type EnginePkeyAsn1MethsPtr =
+    unsafe extern "C" fn(*mut Engine, *mut *mut c_void, *mut *const c_int, c_int) -> c_int;
+
+/// `ENGINE_CMD_DEFN` (`openssl/engine.h:257-262`) — a caller-supplied control-command definition.
+#[repr(C)]
+pub struct EngineCmdDefn {
+    /// `unsigned int cmd_num` — the command number; zero marks the list's end.
+    pub cmd_num: c_uint,
+    /// `const char *cmd_name` — NULL marks the list's end.
+    pub cmd_name: *const c_char,
+    /// `const char *cmd_desc` — optional; `eng_ctrl.c` substitutes `""`.
+    pub cmd_desc: *const c_char,
+    /// `unsigned int cmd_flags` — one of `ENGINE_CMD_FLAG_*`.
+    pub cmd_flags: c_uint,
+}
+
+/// `struct engine_st` (`crypto/engine/eng_local.h:111-155`) — the `ENGINE` object.
+#[repr(C)]
+pub struct Engine {
+    /// `const char *id`
+    pub(crate) id: *const c_char,
+    /// `const char *name`
+    pub(crate) name: *const c_char,
+    /// `const RSA_METHOD *rsa_meth`
+    pub(crate) rsa_meth: *const c_void,
+    /// `const DSA_METHOD *dsa_meth`
+    pub(crate) dsa_meth: *const c_void,
+    /// `const DH_METHOD *dh_meth`
+    pub(crate) dh_meth: *const c_void,
+    /// `const EC_KEY_METHOD *ec_meth`
+    pub(crate) ec_meth: *const c_void,
+    /// `const RAND_METHOD *rand_meth`
+    pub(crate) rand_meth: *const c_void,
+    /// `ENGINE_CIPHERS_PTR ciphers`
+    pub(crate) ciphers: Option<EngineCiphersPtr>,
+    /// `ENGINE_DIGESTS_PTR digests`
+    pub(crate) digests: Option<EngineDigestsPtr>,
+    /// `ENGINE_PKEY_METHS_PTR pkey_meths`
+    pub(crate) pkey_meths: Option<EnginePkeyMethsPtr>,
+    /// `ENGINE_PKEY_ASN1_METHS_PTR pkey_asn1_meths`
+    pub(crate) pkey_asn1_meths: Option<EnginePkeyAsn1MethsPtr>,
+    /// `ENGINE_GEN_INT_FUNC_PTR destroy`
+    pub(crate) destroy: Option<EngineGenIntFuncPtr>,
+    /// `ENGINE_GEN_INT_FUNC_PTR init`
+    pub(crate) init: Option<EngineGenIntFuncPtr>,
+    /// `ENGINE_GEN_INT_FUNC_PTR finish`
+    pub(crate) finish: Option<EngineGenIntFuncPtr>,
+    /// `ENGINE_CTRL_FUNC_PTR ctrl`
+    pub(crate) ctrl: Option<EngineCtrlFuncPtr>,
+    /// `ENGINE_LOAD_KEY_PTR load_privkey`
+    pub(crate) load_privkey: Option<EngineLoadKeyPtr>,
+    /// `ENGINE_LOAD_KEY_PTR load_pubkey`
+    pub(crate) load_pubkey: Option<EngineLoadKeyPtr>,
+    /// `ENGINE_SSL_CLIENT_CERT_PTR load_ssl_client_cert`
+    pub(crate) load_ssl_client_cert: Option<EngineSslClientCertPtr>,
+    /// `const ENGINE_CMD_DEFN *cmd_defns`
+    pub(crate) cmd_defns: *const EngineCmdDefn,
+    /// `int flags`
+    pub(crate) flags: c_int,
+    /// `CRYPTO_REF_COUNT struct_ref` — the structural reference count.
+    pub(crate) struct_ref: AtomicI32,
+    /// `int funct_ref` — the functional reference count.
+    pub(crate) funct_ref: c_int,
+    /// `CRYPTO_EX_DATA ex_data` — the per-ENGINE data block.
+    pub(crate) ex_data: CryptoExData,
+    /// `ENGINE *prev` — the list's predecessor; not itself a reference.
+    pub(crate) prev: *mut Engine,
+    /// `ENGINE *next` — the list's successor; each non-NULL `next` is one reference.
+    pub(crate) next: *mut Engine,
+    /// `ENGINE *prev_dyn` — the dynamic-engine list's predecessor.
+    pub(crate) prev_dyn: *mut Engine,
+    /// `ENGINE *next_dyn` — the dynamic-engine list's successor.
+    pub(crate) next_dyn: *mut Engine,
+    /// `ENGINE_DYNAMIC_ID dynamic_id` — the dynamic engine's unload hook, or NULL.
+    pub(crate) dynamic_id: Option<unsafe extern "C" fn()>,
 }

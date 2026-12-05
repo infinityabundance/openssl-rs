@@ -87,16 +87,9 @@ pub(crate) const BN_FLG_STATIC_DATA: c_int = 0x02;
 /// `BN_get_flags` reports it as the authority does.
 pub(crate) const BN_FLG_SECURE: c_int = 0x08;
 
-/// The authority's `BIGNUM`.
-#[repr(C)]
-pub struct BigNum {
-    /// Little-endian magnitude with no trailing zero limbs.
-    pub(crate) d: Vec<Limb>,
-    /// Non-zero when the value is negative. Never set on zero.
-    pub(crate) neg: c_int,
-    /// The `BN_FLG_*` bits `BN_get_flags` reports.
-    pub(crate) flags: c_int,
-}
+/// The authority's `BIGNUM` — the definition lives in [`crate::evp_leaf`] so the exported
+/// `EVP_PKEY_get_bn_param` signature can name it without a `bn` implementation dependency.
+pub use crate::evp_leaf::BigNum;
 
 /// Test-only live-object counter for heap `BIGNUM`s.
 ///

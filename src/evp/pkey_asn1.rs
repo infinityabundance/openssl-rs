@@ -303,15 +303,13 @@ pub struct EvpPkeyAsn1Method {
     >,
 }
 
-/// `ENGINE` — Phase 13's object.
+/// `ENGINE` — the real engine object.
 ///
-/// Declared opaque because both `find` functions take `ENGINE **`: the parameter has to exist for
-/// the signature to be the authority's, even though the crate has no engine to put in it. This is
-/// the crate's documented idiom for a type that appears in a signature before its body does.
-#[repr(C)]
-pub struct Engine {
-    _private: [u8; 0],
-}
+/// This was once an opaque placeholder, declared before Phase 13 landed the engine
+/// framework. The body now exists as [`crate::evp_leaf::Engine`], so this is a re-export:
+/// every `evp` signature that names `Engine` denotes the one engine type the registry
+/// allocates.
+pub use crate::evp_leaf::Engine;
 
 // SAFETY: every `EVP_PKEY_ASN1_METHOD` the `standard_methods[]` table names is an immutable
 // compile-time object whose pointer members are function addresses or string literals and whose

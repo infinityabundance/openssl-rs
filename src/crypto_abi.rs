@@ -1024,13 +1024,53 @@ const _: unsafe extern "C" fn(
 // ---------------------------------------------------------------------------------------------
 // Digest (`EVP_MD`, `EVP_MD_CTX`)
 //
-// The leaf-clean digest entry points the SSL tree calls. `EVP_DigestSignInit` and
-// `EVP_DigestVerifyInit` are **not** declared here: their signatures name `EvpPkeyCtx`,
-// `EvpPkey` and `Engine`, which are not leaf-clean, so the SSL sites keep importing them
-// from `crate::evp::digest`.
+// The leaf-clean digest entry points the SSL tree calls. `EVP_MD`, `EVP_MD_CTX`,
+// `EVP_PKEY`, `EVP_PKEY_CTX` and `Engine` are all leaf types, so `EVP_DigestSignInit`
+// and `EVP_DigestVerifyInit` are declared here too.
 // ---------------------------------------------------------------------------------------------
 
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpMdCtx,
+    *mut *mut crate::evp_leaf::EvpPkeyCtx,
+    *const crate::evp_leaf::EvpMd,
+    *mut crate::evp_leaf::Engine,
+    *mut crate::evp_leaf::EvpPkey,
+) -> c_int = crate::evp::digest::EVP_DigestSignInit;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpMdCtx,
+    *mut *mut crate::evp_leaf::EvpPkeyCtx,
+    *const crate::evp_leaf::EvpMd,
+    *mut crate::evp_leaf::Engine,
+    *mut crate::evp_leaf::EvpPkey,
+) -> c_int = crate::evp::digest::EVP_DigestVerifyInit;
+
 unsafe extern "C" {
+    /// `int EVP_DigestSignInit(EVP_MD_CTX *ctx, EVP_PKEY_CTX **pctx, const EVP_MD *type,
+    /// ENGINE *e, EVP_PKEY *pkey)`
+    ///
+    /// # Safety
+    /// `ctx` and `pkey` are live; `pctx` is NULL or writable; `type_` is NULL or a live method;
+    /// `e` is NULL or a live engine.
+    pub(crate) unsafe fn EVP_DigestSignInit(
+        ctx: *mut crate::evp_leaf::EvpMdCtx,
+        pctx: *mut *mut crate::evp_leaf::EvpPkeyCtx,
+        type_: *const crate::evp_leaf::EvpMd,
+        e: *mut crate::evp_leaf::Engine,
+        pkey: *mut crate::evp_leaf::EvpPkey,
+    ) -> c_int;
+
+    /// `int EVP_DigestVerifyInit(...)` — same shape as the signing initialiser.
+    ///
+    /// # Safety
+    /// As for [`EVP_DigestSignInit`].
+    pub(crate) unsafe fn EVP_DigestVerifyInit(
+        ctx: *mut crate::evp_leaf::EvpMdCtx,
+        pctx: *mut *mut crate::evp_leaf::EvpPkeyCtx,
+        type_: *const crate::evp_leaf::EvpMd,
+        e: *mut crate::evp_leaf::Engine,
+        pkey: *mut crate::evp_leaf::EvpPkey,
+    ) -> c_int;
+
     /// `EVP_MD *EVP_MD_fetch(OSSL_LIB_CTX *ctx, const char *algorithm, const char *properties)`
     ///
     /// # Safety
@@ -1206,12 +1246,48 @@ const _: unsafe extern "C" fn(
 // --- Exported EVP_PKEY ABI -------------------------------------------------
 //
 // The leaf-clean `EVP_PKEY` / `EVP_PKEY_CTX` entry points the SSL tree calls. The
-// handle types are the leaf's; definitions stay in `crate::evp::{pkey,pkey_ctx}`.
-// `EVP_PKEY_set1_DH`, `EVP_PKEY_print_public`, `EVP_PKEY_get_bn_param`,
-// `EVP_PKEY_CTX_set_params`, `evp_pkey_keygen` and the two `EVP_Digest*Init`
-// functions are **not** declared: their signatures still name `Dh`, `Asn1Pctx`,
-// `BigNum`, `OsslParam` or `Engine`, which are not leaf-clean.
+// handle types and `BigNum`/`OsslParam` are leaf definitions; the implementing
+// definitions stay in `crate::evp::{pkey,pkey_ctx}`.
+// `EVP_PKEY_set1_DH` and `EVP_PKEY_print_public` are **not** declared: their
+// signatures still name `Dh`, `Asn1Pctx` and `Bio`, which are not leaf-clean.
+// `evp_pkey_keygen` is a crate-internal Rust-ABI helper, re-exported below.
+pub(crate) use crate::evp::pkey::evp_pkey_keygen;
+
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpPkeyCtx,
+    *const crate::evp_leaf::OsslParam,
+) -> c_int = crate::evp::pkey_ctx::EVP_PKEY_CTX_set_params;
+const _: unsafe extern "C" fn(
+    *const crate::evp_leaf::EvpPkey,
+    *const c_char,
+    *mut *mut crate::evp_leaf::BigNum,
+) -> c_int = crate::evp::pkey::EVP_PKEY_get_bn_param;
+
 unsafe extern "C" {
+    /// `int EVP_PKEY_CTX_set_params(EVP_PKEY_CTX *ctx, const OSSL_PARAM params[])`
+    ///
+    /// # Safety
+    /// `ctx` is live or NULL; `params` is NULL or a terminated array of live descriptors.
+    pub(crate) unsafe fn EVP_PKEY_CTX_set_params(
+        ctx: *mut crate::evp_leaf::EvpPkeyCtx,
+        params: *const crate::evp_leaf::OsslParam,
+    ) -> c_int;
+
+    /// `int EVP_PKEY_get_bn_param(const EVP_PKEY *pkey, const char *key_name, BIGNUM **bn)`
+    ///
+    /// # Safety
+    /// `pkey` is live; `key_name` is NUL-terminated; `bn` is writable.
+    ///
+    /// `BigNum` is a leaf handle whose magnitude is a Rust `Vec`, so the pointee is not
+    /// FFI-safe even though the C ABI only ever sees an opaque `BIGNUM **`; the definition
+    /// has carried that shape since before this declaration existed.
+    #[allow(dead_code, improper_ctypes)]
+    pub(crate) unsafe fn EVP_PKEY_get_bn_param(
+        pkey: *const crate::evp_leaf::EvpPkey,
+        key_name: *const c_char,
+        bn: *mut *mut crate::evp_leaf::BigNum,
+    ) -> c_int;
+
     /// `void EVP_PKEY_free(EVP_PKEY *pkey)`
     /// # Safety
     /// `pkey` is NULL or a live key whose reference is released here.

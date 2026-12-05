@@ -25,10 +25,10 @@
 //!
 //! # The engine pointer's type at the boundary
 //!
-//! `struct evp_pkey_st` models its two engine slots as `*mut Engine` where `Engine` is
-//! [`crate::evp::pkey_asn1`]'s opaque placeholder, declared before Phase 13.1 landed the framework.
-//! This module works with the concrete [`crate::engine::eng_lib::Engine`], because that is what the
-//! `ENGINE_*` entry points take, so the two crossings are explicit `.cast()`s. Both are thin
+//! `struct evp_pkey_st` models its two engine slots as `*mut Engine`, where `Engine` is the
+//! shared leaf type [`crate::evp_leaf::Engine`], re-exported by both [`crate::evp::pkey_asn1`]
+//! and [`crate::engine::eng_lib`]. The `.cast()` crossings below are therefore width-preserving
+//! no-ops on one type, kept because the accessor surfaces still spell the cast. Both are thin
 //! pointers to the same object, so the re-typing is free and preserves the stored value.
 //!
 //! SPDX-License-Identifier: Apache-2.0
