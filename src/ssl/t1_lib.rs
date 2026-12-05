@@ -78,8 +78,7 @@ use crate::evp::pkey_ctx::{
 };
 use crate::runtime::err::err_reasons::SSL_R_SSL3_EXT_INVALID_MAX_FRAGMENT_LENGTH;
 
-use crate::asn1::owned::OwnedBlock;
-use crate::crypto_abi::OBJ_nid2ln;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, OBJ_nid2ln};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
     NID_dsaWithSHA1, NID_dsa_with_SHA256, NID_ecdsa_with_SHA1, NID_ecdsa_with_SHA224,
@@ -1368,28 +1367,44 @@ pub(crate) unsafe fn record_session_kex_group(s: *mut Ssl) {
 /// [`SigalgsSlot::replace`] transfers it to a connection, this value is the block's only owner and
 /// its `Drop` is the block's single release.
 struct OwnedSigalgs {
-    block: OwnedBlock<u16>,
+    ptr: ptr::NonNull<u16>,
+    file: *const c_char,
+    line: c_int,
     count: usize,
 }
 
 impl OwnedSigalgs {
+    /// Allocate exactly `count` writable `u16`s through the crate's `CRYPTO_malloc` seam at
+    /// `FILE_SEAM`/0. `None` when `count * size_of::<u16>()` overflows or the allocator answers
+    /// NULL; no block is allocated on the overflow arm.
+    fn alloc(count: usize) -> Option<OwnedSigalgs> {
+        let size = count.checked_mul(core::mem::size_of::<u16>())?;
+        let file = FILE_SEAM.as_ptr();
+        // SAFETY: `file` is NULL or a NUL-terminated static coordinate valid for the call, so the
+        // installed hook may read it.
+        let raw = unsafe { CRYPTO_malloc(size, file, 0) }.cast::<u16>();
+        let ptr = ptr::NonNull::new(raw)?;
+        Some(OwnedSigalgs {
+            ptr,
+            file,
+            line: 0,
+            count,
+        })
+    }
+
     /// Copy `codes` into a fresh block. `None` (nothing allocated, nothing published) when `codes`
-    /// is empty or the block cannot be allocated; the extent is `checked_mul`-guarded inside
-    /// [`OwnedBlock::malloc`].
+    /// is empty or the block cannot be allocated; the extent is `checked_mul`-guarded in [`alloc`].
     fn from_codes(codes: &[u16]) -> Option<OwnedSigalgs> {
         if codes.is_empty() {
             return None;
         }
-        let block = OwnedBlock::<u16>::malloc(codes.len(), FILE_SEAM, 0)?;
-        // SAFETY: `block` is a fresh allocation of exactly `codes.len()` writable `u16`s, and the
+        let list = OwnedSigalgs::alloc(codes.len())?;
+        // SAFETY: `list.ptr` is a fresh allocation of exactly `codes.len()` writable `u16`s, and the
         // source is a live slice of the same length that cannot alias the fresh block. Every slot
         // is initialised exactly once through the raw pointer; no typed reference is formed over
         // uninitialised storage.
-        unsafe { ptr::copy_nonoverlapping(codes.as_ptr(), block.as_ptr(), codes.len()) };
-        Some(OwnedSigalgs {
-            block,
-            count: codes.len(),
-        })
+        unsafe { ptr::copy_nonoverlapping(codes.as_ptr(), list.ptr.as_ptr(), codes.len()) };
+        Some(list)
     }
 
     /// Copy big-endian wire pairs into a fresh block. The caller has established a non-empty, even
@@ -1399,23 +1414,40 @@ impl OwnedSigalgs {
             return None;
         }
         let count = schemes.len() / 2;
-        let block = OwnedBlock::<u16>::malloc(count, FILE_SEAM, 0)?;
+        let list = OwnedSigalgs::alloc(count)?;
         for (i, pair) in schemes.as_chunks::<2>().0.iter().enumerate() {
-            // SAFETY: `block` names exactly `count` writable `u16`s and `i < count`; the slot was
+            // SAFETY: `list.ptr` names exactly `count` writable `u16`s and `i < count`; the slot was
             // uninitialised until this write, which goes through the raw pointer so no typed
             // reference is formed over uninitialised storage.
-            unsafe { block.as_ptr().add(i).write(u16::from_be_bytes(*pair)) };
+            unsafe { list.ptr.as_ptr().add(i).write(u16::from_be_bytes(*pair)) };
         }
-        Some(OwnedSigalgs { block, count })
+        Some(list)
+    }
+
+    /// Hand the block to the connection's stored `(ptr, len)` pair; `Drop` no longer releases it.
+    fn into_raw(self) -> *mut u16 {
+        let p = self.ptr.as_ptr();
+        core::mem::forget(self);
+        p
     }
 
     /// The stored schemes. Every slot was initialised by the constructor and `count` is the
     /// allocation's own element count, so the slice never reaches outside the block.
     #[cfg(test)]
     fn as_slice(&self) -> &[u16] {
-        // SAFETY: `block` is a live allocation of exactly `count` initialised `u16`s owned by
+        // SAFETY: `self.ptr` is a live allocation of exactly `count` initialised `u16`s owned by
         // `self`; the returned borrow cannot outlive `self`.
-        unsafe { core::slice::from_raw_parts(self.block.as_ptr(), self.count) }
+        unsafe { core::slice::from_raw_parts(self.ptr.as_ptr(), self.count) }
+    }
+}
+
+impl Drop for OwnedSigalgs {
+    /// Release the block through the same allocator seam it was allocated on, at the authority's
+    /// own `(file, line)`; this is its single release unless [`into_raw`](Self::into_raw) gave it up.
+    fn drop(&mut self) {
+        // SAFETY: `self.ptr` is the exclusively owned block this handle allocated and has not
+        // released; `Drop` runs once, so this is its single release.
+        unsafe { CRYPTO_free(self.ptr.as_ptr().cast::<c_void>(), self.file, self.line) };
     }
 }
 
@@ -1455,7 +1487,7 @@ impl<'a> SigalgsSlot<'a> {
         let count = list.count;
         // `into_raw` gives up the owner's single release; no allocator call or callback lies
         // between the two publications, so the pair is never observable in a half-updated state.
-        *self.ptr = list.block.into_raw();
+        *self.ptr = list.into_raw();
         *self.len = count;
     }
 

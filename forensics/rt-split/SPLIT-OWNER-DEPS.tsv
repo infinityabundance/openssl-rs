@@ -12631,22 +12631,21 @@ ssl	evp	src/ssl/t1_lib.rs	73	use crate::evp::digest::{EVP_MD_fetch, EVP_MD_free}
 ssl	evp	src/ssl/t1_lib.rs	74	use crate::evp::pkey::{EVP_PKEY_free, EVP_PKEY_new, EVP_PKEY_set_type};
 ssl	evp	src/ssl/t1_lib.rs	75	use crate::evp::pkey_ctx::{
 ssl	runtime	src/ssl/t1_lib.rs	79	use crate::runtime::err::err_reasons::SSL_R_SSL3_EXT_INVALID_MAX_FRAGMENT_LENGTH;
-ssl	asn1	src/ssl/t1_lib.rs	81	use crate::asn1::owned::OwnedBlock;
-ssl	crypto_abi	src/ssl/t1_lib.rs	82	use crate::crypto_abi::OBJ_nid2ln;
-ssl	runtime	src/ssl/t1_lib.rs	83	use crate::runtime::mem_coords::SeamFile;
-ssl	runtime	src/ssl/t1_lib.rs	84	use crate::runtime::obj::{
-ssl	runtime	src/ssl/t1_lib.rs	91	use crate::runtime::owned_buf::OwnedBuf;
-ssl	ml_kem	src/ssl/t1_lib.rs	976	/// authority's own: ML-KEM public keys/ciphertexts come from [`crate::ml_kem::MlKemVinfo`], and
-ssl	ml_kem	src/ssl/t1_lib.rs	1098	== h.classical_secret_len + crate::ml_kem::ML_KEM_SHARED_SECRET_BYTES
-ssl	ml_kem	src/ssl/t1_lib.rs	1133	h.classical_secret_len + crate::ml_kem::ML_KEM_SHARED_SECRET_BYTES,
-ssl	ml_kem	src/ssl/t1_lib.rs	1137	let vinfo = crate::ml_kem::key::ossl_ml_kem_get_vinfo(match row.group_id {
-ssl	ml_kem	src/ssl/t1_lib.rs	1139	crate::ml_kem::EVP_PKEY_ML_KEM_768
-ssl	ml_kem	src/ssl/t1_lib.rs	1141	OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024 => crate::ml_kem::EVP_PKEY_ML_KEM_1024,
-ssl	runtime	src/ssl/t1_lib.rs	1208	use crate::runtime::obj as o;
-ssl	runtime	src/ssl/t1_lib.rs	1231	use crate::runtime::obj as o;
-ssl	provider	src/ssl/t1_lib.rs	1260	/// capability rows ([`crate::provider::capabilities::tls_group_tls_name`]) that would populate one.
-ssl	provider	src/ssl/t1_lib.rs	1263	match crate::provider::capabilities::tls_group_tls_name(group_id) {
-ssl	crypto_abi	src/ssl/t1_lib.rs	1994	use crate::crypto_abi::ERR_clear_error;
+ssl	crypto_abi	src/ssl/t1_lib.rs	81	use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, OBJ_nid2ln};
+ssl	runtime	src/ssl/t1_lib.rs	82	use crate::runtime::mem_coords::SeamFile;
+ssl	runtime	src/ssl/t1_lib.rs	83	use crate::runtime::obj::{
+ssl	runtime	src/ssl/t1_lib.rs	90	use crate::runtime::owned_buf::OwnedBuf;
+ssl	ml_kem	src/ssl/t1_lib.rs	975	/// authority's own: ML-KEM public keys/ciphertexts come from [`crate::ml_kem::MlKemVinfo`], and
+ssl	ml_kem	src/ssl/t1_lib.rs	1097	== h.classical_secret_len + crate::ml_kem::ML_KEM_SHARED_SECRET_BYTES
+ssl	ml_kem	src/ssl/t1_lib.rs	1132	h.classical_secret_len + crate::ml_kem::ML_KEM_SHARED_SECRET_BYTES,
+ssl	ml_kem	src/ssl/t1_lib.rs	1136	let vinfo = crate::ml_kem::key::ossl_ml_kem_get_vinfo(match row.group_id {
+ssl	ml_kem	src/ssl/t1_lib.rs	1138	crate::ml_kem::EVP_PKEY_ML_KEM_768
+ssl	ml_kem	src/ssl/t1_lib.rs	1140	OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024 => crate::ml_kem::EVP_PKEY_ML_KEM_1024,
+ssl	runtime	src/ssl/t1_lib.rs	1207	use crate::runtime::obj as o;
+ssl	runtime	src/ssl/t1_lib.rs	1230	use crate::runtime::obj as o;
+ssl	provider	src/ssl/t1_lib.rs	1259	/// capability rows ([`crate::provider::capabilities::tls_group_tls_name`]) that would populate one.
+ssl	provider	src/ssl/t1_lib.rs	1262	match crate::provider::capabilities::tls_group_tls_name(group_id) {
+ssl	crypto_abi	src/ssl/t1_lib.rs	2026	use crate::crypto_abi::ERR_clear_error;
 ssl	asn1_leaf	src/ssl/t1_trce.rs	35	use crate::asn1_leaf::XN_FLAG_ONELINE;
 ssl	crypto_abi	src/ssl/t1_trce.rs	36	use crate::crypto_abi::X509_NAME_print_ex;
 ssl	evp	src/ssl/t1_trce.rs	37	use crate::evp::pkey::{EVP_PKEY_free, EVP_PKEY_print_public};
