@@ -332,3 +332,92 @@ examined is `artifacts/phase2/install/lib/libcrypto.so.3`, sha256
 rebuilt and ctgrind was not run. Unblocking needs a small in-crate test-only
 hook (or setter) that lets an external harness mark the installed blinding's
 `a`/`ai` limbs undefined; that is a `src/` change and out of this batch.
+
+## Blinding factor taint, in-crate (2026-12-05)
+
+The external route above stays blocked. The in-crate route needs no setter:
+`src/bn/blinding.rs` now carries a `#[cfg(test)]` `Blinding::factor_pair()` view,
+so a test in `src/rsa/ossl.rs` can mark the **installed** context's own `a`/`ai`
+limbs with the existing `valgrind_make_mem_undefined` client request.
+
+Identity: source `ff539ad19`; test binary
+`target/debug/deps/openssl_rs-bbd926a658e09206` (sha256 `faa681ad…`), built
+with `CARGO_PROFILE_TEST_DEBUG=0`; valgrind 3.19.0 in the 4 GiB tools court.
+
+| test | what it runs |
+|---|---|
+| `rsa::ossl::tests::ctgrind_rsa_blinding_factor` | warm-up private op installs the per-thread blinding; mark its `a`/`ai`; CRT sign then CRT decrypt on the same object (the sign advances counter 0, so `BN_BLINDING_update` runs). |
+| `rsa::ossl::tests::ctgrind_rsa_blinding_factor_repeated` | warm-up, then 4 private ops, re-tainting the current factor before each (update replaces it with its square). |
+| `rsa::ossl::tests::ctgrind_rsa_blinding_factor_branch_control` | warm-up, mark `a`, deliberately branch on a marked limb. |
+
+Gate shape:
+
+```
+valgrind --tool=memcheck --error-exitcode=99 --error-limit=no --leak-check=no \
+  --num-callers=12 --log-file=<log> \
+  <test-bin> --exact <test-name> --test-threads=1 --nocapture
+```
+
+### Results
+
+| test | contexts | errors |
+|---|---|---|
+| `ctgrind_rsa_blinding_factor` | **22** | 1833 |
+| `ctgrind_rsa_blinding_factor_repeated` | **13** | 3668 |
+| `ctgrind_rsa_blinding_factor_branch_control` | **1** | 32 |
+
+Raw logs: `raw/incrate_measure.log`, `raw/incrate_repeat.log`,
+`raw/incrate_control.log`.
+
+### Per-context classification (measurement test)
+
+| count | top frame → caller | observes | what an observer learns per occurrence |
+|---|---|---|---|
+| 8 | `limbs::mul_fixed_top_into` → `rsa_crt_recombine_smooth` | message × factor (blinded CRT recombination operands) | top-zero-limb / limb count of the blinded recombination values |
+| 1 | `limbs::normalise` → `store` → `BN_mod_mul_montgomery` → `BN_BLINDING_update` | **the factor's square** (`a²`, `ai²`) | bit-length band of the secret factor, from the square's top limb |
+| 1 | `limbs::normalise` → `store` → `BN_to_montgomery` | message × factor | top/limb count of the blinded base entering Montgomery |
+| 1 | `limbs::normalise` → `store` → `BN_from_montgomery` | message × factor | top/limb count of the blinded result leaving Montgomery |
+| 1 | `limbs::normalise` → `store` → `from_bytes`/`BN_bin2bn` | blinded output re-read as a message | top/limb count of the tainted output bytes |
+| 2 | `limbs::cmp` → `BN_ucmp` | message × factor vs modulus | whether the blinded message is `>= n` |
+| 2 | `rsa_ossl_mod_exp` | blinded base/result | top/limb count inside the exponentiation |
+| 2 | `limbs::bit_len` → `padded_bytes` → `BN_bn2binpad` | tainted result | byte length of the result |
+| 1 | `usize::div_ceil` → `padded_bytes` | tainted result | length rounding |
+| 1 | `padded_bytes` → `BN_bn2binpad` | tainted result | length decision |
+| 1 | `rposition` → `bit_len` | tainted result | top-limb position |
+
+Total 22. `BN_BLINDING_update` appears in the stack of **1** measurement
+context and **3** repeated contexts; `BN_BLINDING_convert_ex` appears in **0**.
+
+### Verdict — FINDING
+
+`BN_BLINDING_update` squares the blinding factor through
+`BN_mod_mul_montgomery`, whose store calls `limbs::normalise`, which pops
+trailing zero limbs in a value-dependent loop. With the factor tainted, that
+loop branches on the secret, so the factor's square top limb leaks. Site:
+`src/bn/blinding.rs:727,736` (the two squares) → `src/bn/mont.rs:1288`
+(`BN_mod_mul_montgomery`) → `src/bn/bignum.rs:752` (`store`) →
+`src/bn/limbs.rs:41` (`normalise`). `BN_BLINDING_convert_ex` shows no context
+under this taint set. **Not fixed in this batch** — recorded for a follow-up
+of the same shape as the earlier invert fix (`bn_mod_mul_montgomery_fixed_top`).
+
+The other 21 contexts are the blinded message/product and its output top or
+length on the CRT recombination, `BN_ucmp`, Montgomery convert and
+`BN_bn2binpad`; they are the same class as `CT-RSA-NONCRT-BLIND-RESIDUE` and
+are not new.
+
+### Control
+
+`ctgrind_rsa_blinding_factor_branch_control` marks the installed factor and
+branches on its low limb; memcheck fires (**1 context / 32 errors**), so the
+instrument sees a branch on this marking and the zero `convert_ex` result is
+not a silent instrument failure.
+
+### What this does and does not establish
+
+- Establishes: under the installed-factor taint set, `update` observably leaks
+  the factor's square top limb; `convert_ex` produces no context.
+- Does not establish: that the other operations are constant time; that the
+  authority behaves the same; statistical timing (dudect `NOT_RUN`); that the
+  symbol-level attribution survives a different build profile (`debug=0`
+  carries no line numbers); or a fix. No gate witness was added and
+  `ct_release_gate.py` is unchanged.

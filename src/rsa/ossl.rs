@@ -5993,6 +5993,232 @@ mod tests {
         }
     }
 
+    /// Mark the installed blinding's factor and inverse magnitude limbs
+    /// undefined.
+    ///
+    /// # Safety
+    /// `b` is a live blinding this thread installed, and its `A`/`Ai` are set.
+    #[cfg(target_arch = "x86_64")]
+    unsafe fn taint_installed_blinding_factor(b: *mut Blinding) {
+        // SAFETY: `b` is live per this helper's contract.
+        let (a, ai) = unsafe { (*b).factor_pair() };
+        assert!(!a.is_null() && !ai.is_null());
+        for p in [a, ai] {
+            // SAFETY: each member is a live `BIGNUM`; the request only marks the
+            // definedness of storage this test owns.
+            let limbs = unsafe { &(*p).d };
+            // SAFETY: `limbs` is the live magnitude vector of this `BIGNUM`; the
+            // request only marks the definedness of storage this test owns.
+            unsafe {
+                valgrind_make_mem_undefined(limbs.as_ptr() as *mut u8, limbs.len() * 8);
+            }
+        }
+    }
+
+    /// ctgrind case for the **installed** RSA blinding factor.
+    ///
+    /// A private operation installs a per-thread `BN_BLINDING` exactly as the
+    /// authority does. This test then marks that context's own `A` and `Ai`
+    /// magnitude limbs undefined and runs a CRT private encrypt (sign) followed by
+    /// a CRT private decrypt on the same object. The second operation advances the
+    /// counter, so `BN_BLINDING_update` squares the tainted factor before
+    /// `BN_BLINDING_convert_ex` multiplies the message by it and
+    /// `BN_BLINDING_invert_ex` multiplies by the tainted inverse.
+    ///
+    /// Gate: `valgrind --tool=memcheck --error-exitcode=99 --error-limit=no
+    /// <test-bin> --exact rsa::ossl::tests::ctgrind_rsa_blinding_factor
+    /// --test-threads=1 --nocapture`.
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn ctgrind_rsa_blinding_factor() {
+        use crate::evp::pkey_ctx::RSA_NO_PADDING;
+        use crate::rsa::gen::RSA_generate_key_ex;
+        use crate::rsa::object::{
+            RSA_free, RSA_new, RSA_private_decrypt, RSA_private_encrypt, RSA_size,
+        };
+
+        // SAFETY: every pointer is a fresh object this test owns, null-checked,
+        // and released here.
+        unsafe {
+            let e = BN_new();
+            assert!(!e.is_null());
+            assert_eq!(BN_set_word(e, 65537), 1);
+            let rsa = RSA_new();
+            assert!(!rsa.is_null());
+            assert_eq!(RSA_generate_key_ex(rsa, 2048, e, ptr::null_mut()), 1);
+
+            let n = RSA_size(rsa) as usize;
+            let mut pt = vec![0u8; n];
+            pt[n - 1] = 0x42;
+            let mut warm = vec![0u8; n];
+            // A private operation installs the per-thread blinding and leaves its
+            // counter at 0, so the measured operation takes the update path.
+            assert_eq!(
+                RSA_private_encrypt(
+                    n as c_int,
+                    pt.as_ptr(),
+                    warm.as_mut_ptr(),
+                    rsa,
+                    RSA_NO_PADDING
+                ),
+                n as c_int
+            );
+            let b = ossl_rsa_get_thread_bn_blinding(rsa);
+            assert!(!b.is_null(), "the private operation installed a blinding");
+            taint_installed_blinding_factor(b);
+
+            // Sign, then decrypt the signature. The factor stays tainted through
+            // the update squares, so both operations observe it.
+            let mut sig = vec![0u8; n];
+            assert_eq!(
+                RSA_private_encrypt(
+                    n as c_int,
+                    pt.as_ptr(),
+                    sig.as_mut_ptr(),
+                    rsa,
+                    RSA_NO_PADDING
+                ),
+                n as c_int
+            );
+            let mut dec = vec![0u8; n];
+            assert_eq!(
+                RSA_private_decrypt(
+                    n as c_int,
+                    sig.as_ptr(),
+                    dec.as_mut_ptr(),
+                    rsa,
+                    RSA_NO_PADDING
+                ),
+                n as c_int
+            );
+
+            RSA_free(rsa);
+            BN_free(e);
+        }
+    }
+
+    /// ctgrind case for several private operations in a row on one blinding.
+    ///
+    /// The factor is re-tainted before each operation because
+    /// `BN_BLINDING_update` replaces it with its square, so every iteration
+    /// genuinely exercises the tainted `update -> convert -> invert` sequence.
+    ///
+    /// Gate: `valgrind --tool=memcheck --error-exitcode=99 --error-limit=no
+    /// <test-bin> --exact rsa::ossl::tests::ctgrind_rsa_blinding_factor_repeated
+    /// --test-threads=1 --nocapture`.
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn ctgrind_rsa_blinding_factor_repeated() {
+        use crate::evp::pkey_ctx::RSA_NO_PADDING;
+        use crate::rsa::gen::RSA_generate_key_ex;
+        use crate::rsa::object::{RSA_free, RSA_new, RSA_private_encrypt, RSA_size};
+
+        // SAFETY: every pointer is a fresh object this test owns, null-checked,
+        // and released here.
+        unsafe {
+            let e = BN_new();
+            assert!(!e.is_null());
+            assert_eq!(BN_set_word(e, 65537), 1);
+            let rsa = RSA_new();
+            assert!(!rsa.is_null());
+            assert_eq!(RSA_generate_key_ex(rsa, 2048, e, ptr::null_mut()), 1);
+
+            let n = RSA_size(rsa) as usize;
+            let mut pt = vec![0u8; n];
+            pt[n - 1] = 0x42;
+            let mut warm = vec![0u8; n];
+            assert_eq!(
+                RSA_private_encrypt(
+                    n as c_int,
+                    pt.as_ptr(),
+                    warm.as_mut_ptr(),
+                    rsa,
+                    RSA_NO_PADDING
+                ),
+                n as c_int
+            );
+
+            for _ in 0..4 {
+                let b = ossl_rsa_get_thread_bn_blinding(rsa);
+                assert!(!b.is_null());
+                taint_installed_blinding_factor(b);
+                let mut out = vec![0u8; n];
+                assert_eq!(
+                    RSA_private_encrypt(
+                        n as c_int,
+                        pt.as_ptr(),
+                        out.as_mut_ptr(),
+                        rsa,
+                        RSA_NO_PADDING
+                    ),
+                    n as c_int
+                );
+            }
+
+            RSA_free(rsa);
+            BN_free(e);
+        }
+    }
+
+    /// Negative control for the blinding-factor gate: it branches on a limb of the
+    /// same installed factor the measurement test marks, so memcheck must report at
+    /// least one context. A zero-context measurement is only meaningful beside a
+    /// firing control.
+    ///
+    /// Gate: `valgrind --tool=memcheck --error-exitcode=99 --error-limit=no
+    /// <test-bin> --exact
+    /// rsa::ossl::tests::ctgrind_rsa_blinding_factor_branch_control
+    /// --test-threads=1 --nocapture`.
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn ctgrind_rsa_blinding_factor_branch_control() {
+        use crate::evp::pkey_ctx::RSA_NO_PADDING;
+        use crate::rsa::gen::RSA_generate_key_ex;
+        use crate::rsa::object::{RSA_free, RSA_new, RSA_private_encrypt, RSA_size};
+
+        // SAFETY: every pointer is a fresh object this test owns, null-checked,
+        // and released here.
+        unsafe {
+            let e = BN_new();
+            assert!(!e.is_null());
+            assert_eq!(BN_set_word(e, 65537), 1);
+            let rsa = RSA_new();
+            assert!(!rsa.is_null());
+            assert_eq!(RSA_generate_key_ex(rsa, 2048, e, ptr::null_mut()), 1);
+
+            let n = RSA_size(rsa) as usize;
+            let mut pt = vec![0u8; n];
+            pt[n - 1] = 0x42;
+            let mut warm = vec![0u8; n];
+            assert_eq!(
+                RSA_private_encrypt(
+                    n as c_int,
+                    pt.as_ptr(),
+                    warm.as_mut_ptr(),
+                    rsa,
+                    RSA_NO_PADDING
+                ),
+                n as c_int
+            );
+            let b = ossl_rsa_get_thread_bn_blinding(rsa);
+            assert!(!b.is_null());
+            let (a, _ai) = (*b).factor_pair();
+            assert!(!a.is_null());
+            let limbs = &(*a).d;
+            valgrind_make_mem_undefined(limbs.as_ptr() as *mut u8, limbs.len() * 8);
+            let mut acc = 0u64;
+            for &limb in limbs {
+                if limb & 1 == 1 {
+                    acc += 1;
+                }
+            }
+            assert!(acc > 0);
+
+            RSA_free(rsa);
+            BN_free(e);
+        }
+    }
+
     /// Sweep every seam-visible allocation in the CRT private operation
     /// (`rsa_ossl_mod_exp`) through both arms: the smooth combined exponentiation
     /// and the generic per-prime arm. Each injected failure must return the

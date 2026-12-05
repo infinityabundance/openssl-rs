@@ -180,6 +180,19 @@ pub struct Blinding {
     lock: *mut CryptoRwlock,
 }
 
+#[cfg(test)]
+impl Blinding {
+    /// Test-only view of the installed factor pair `(A, Ai)`.
+    ///
+    /// The ctgrind blinding-factor gate marks the magnitude limbs of the factor
+    /// this context actually installed, which the exported functions do not
+    /// expose. No release caller reads the pair this way; both are NULL before
+    /// `create_param` publishes them.
+    pub(crate) fn factor_pair(&self) -> (*mut BigNum, *mut BigNum) {
+        (self.a, self.ai)
+    }
+}
+
 /// Read a `*mut Blinding` as a mutable reference.
 ///
 /// # Safety
