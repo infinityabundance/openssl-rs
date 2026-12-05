@@ -50,8 +50,8 @@ use crate::bn::bignum::{
 use crate::bn::ctx::BnCtx;
 use crate::bn::limbs;
 use crate::bn::mont::{
-    bn_mod_exp_mont_impl, BN_mod_exp_mont, BN_mod_mul_montgomery, BN_to_montgomery, LadderWidth,
-    MontCtx,
+    bn_mod_exp_mont_impl, bn_mod_mul_montgomery_fixed_top, BN_mod_exp_mont, BN_mod_mul_montgomery,
+    BN_to_montgomery, LadderWidth, MontCtx,
 };
 use crate::bn::rand::BN_priv_rand_range_ex;
 use crate::ffi::guard_ffi;
@@ -487,10 +487,12 @@ pub unsafe extern "C" fn BN_BLINDING_invert(
 /// only shape in which `BN_BLINDING_create_param` can have left `A`/`Ai` when the
 /// caller passed a Montgomery context. The authority's body writes that branch with
 /// `bn_mul_mont_fixed_top` plus a hand-rolled `dmax`/`top` fix-up and a closing
-/// `bn_correct_top_consttime`; here it is `BN_mod_mul_montgomery`, whose *value* is
-/// the same and which normalises the top itself. The fix-up is representation only —
-/// it exists so the multiply takes the constant-time path — so nothing a caller can
-/// observe differs. See the module note.
+/// `bn_correct_top_consttime`. Here it is `bn_mod_mul_montgomery_fixed_top`, which
+/// keeps the product at the modulus' public limb count instead of trimming it, so
+/// `BN_mod_mul_montgomery`'s value-dependent `while v.last() == 0` `normalise` loop —
+/// a timing oracle on the secret-derived `(blinded_result * Ai) mod n` — is never
+/// reached. The value is unchanged; the representation keeps the public width (as
+/// the crate's RSA CRT result does), a recorded divergence from the authority's trim.
 ///
 /// # Safety
 ///
@@ -519,9 +521,9 @@ pub unsafe extern "C" fn BN_BLINDING_invert_ex(
         }
         if !bc.m_ctx.is_null() {
             // SAFETY: `n` and `factor` are live per this function's contract and the
-            // Montgomery context belongs to the caller; `BN_mod_mul_montgomery` has
-            // exactly that contract.
-            return unsafe { BN_mod_mul_montgomery(n, n, factor, bc.m_ctx, ctx) };
+            // Montgomery context belongs to the caller; the operands are reduced
+            // residues (`n` is a Montgomery result, `factor` is `Ai`).
+            return unsafe { bn_mod_mul_montgomery_fixed_top(n, n, factor, bc.m_ctx) };
         }
         // SAFETY: `BN_mod_mul`'s contract is this function's contract.
         unsafe { BN_mod_mul(n, n, factor, bc.mod_, ctx) }

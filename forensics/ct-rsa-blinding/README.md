@@ -158,3 +158,80 @@ valgrind --tool=memcheck --error-exitcode=99 --leak-check=no --error-limit=no \
 
 Modes: `crt`, `crt_dec`, `crt_exp`, `noncrt` (off); `crt_blind`,
 `crt_dec_blind`, `crt_exp_blind`, `noncrt_blind` (on).
+
+## Fixed state (2026-12-04)
+
+**Status: FIXED at `staging` HEAD `416ccd04c` plus this change.** The
+variable-time normalisation found above is gone from the unblinding multiply.
+The numbers below are a **ctgrind context count**, still not a statistical
+timing result.
+
+### Identity
+
+- Pre-fix distribution DSO (the negative-control artefact above):
+  `0d5bdb7e9935be6edb384f3bb51cdba651dd080c77ce5f504fd9547cc55cdd5d`.
+- Post-fix distribution DSO (rebuilt from the changed tree, same shell, version
+  script and `[profile.release]`):
+  `e52f6893f3043d58ef929db301f7a7353fb441270e1d09c6194722933bd652e3`.
+- Same driver `ct_rsa.c`, same fixture `rsa2048.der`, same valgrind
+  (`--tool=memcheck --error-exitcode=99 --leak-check=no --error-limit=no
+  --num-callers=8`).
+
+### Before / after
+
+| case | mode | pre-fix contexts | post-fix contexts | target |
+|---|---|---|---|---|
+| CRT sign (`RSA_private_encrypt`) | `crt_blind` | **5** | **4** | 4 |
+| CRT decrypt (`RSA_private_decrypt`) | `crt_dec_blind` | **2** | **1** | 1 |
+| exponent-only, CRT | `crt_exp_blind` | **5** | **4** | 4 |
+| blinding off (control) | `crt` / `crt_dec` / `crt_exp` | 4 / 1 / 4 | 4 / 1 / 4 | unchanged |
+
+Top frames make the attribution explicit. Pre-fix `crt_blind` was 3
+`BN_bn2binpad` + 1 `BN_mod_mul_montgomery` + 1 `rsa_ossl_mod_exp`; post-fix it is
+3 `BN_bn2binpad` + 1 `rsa_ossl_mod_exp`, i.e. exactly the blinding-off baseline.
+The `BN_mod_mul_montgomery` context is removed, not reclassified. All six modes
+returned `returned=1` and produced the unchanged `ctrsa.out=e6333307e55a0325`.
+
+### Mechanism
+
+`src/bn/mont.rs` adds `bn_mod_mul_montgomery_fixed_top` (reusing the existing
+`fixed_mont_mul` / `mod_mul_montgomery_fixed_width` fixed-top multiply and its
+`SecretBuf` scratch) and `BN_BLINDING_invert_ex`'s Montgomery arm calls it. The
+product is stored through `store_consttime_fixed`, so the result keeps the
+modulus' public limb count and no limb value reaches a control-flow decision.
+
+Recorded, not hidden: a literal `bn_correct_top_consttime`-shaped branchless
+**trim** (via `limbs::normalise_consttime`) was implemented and measured first.
+It removed the multiply branch but computed the result **length** from the
+secret limbs, and the caller's `BN_bn2binpad` then branched on that length:
+`crt_blind` went to **10** contexts (9 `BN_bn2binpad`), not 4. The leak was
+relocated, not eliminated. Keeping the fixed width keeps the length public and
+matches the crate's existing RSA strategy (`rsa_ossl_mod_exp` and
+`export_decrypted_fixed` already retain the public width to avoid exactly that
+`BN_bn2binpad` scan). This is therefore a deliberate representation divergence
+from the authority's trim: the value is identical, `d.len()` is the modulus
+width.
+
+### Negative control
+
+The pre-fix DSO was preserved before the rebuild and re-run with the same harness
+and fixture: it still reports `crt_blind` **5**, `crt_dec_blind` **2**,
+`crt_exp_blind` **5**. The delta is attributable to the source change, not to the
+harness or fixture.
+
+### Byte identity
+
+`pfp5_diff` against the OpenSSL 3.6.4 authority prefix: **161/161** transcript
+lines identical, **RSA 8/8** identical, `sig-crt-blinded` == `sig-crt-unblinded`
+== `sig-noncrt`, decrypt round-trip 1. Full library gate: fmt clean, clippy
+`-D warnings` clean, **2804 passed / 0 failed / 56 ignored** (no new ignores).
+
+### Not established
+
+A context count is not statistical timing evidence (dudect remains `NOT_RUN`).
+The pre-unblinding operand is randomised by the per-operation blinding factor, so
+exploitability was never established. This fixes one multiply site, not the whole
+blinding path (`BN_BLINDING_update`/`convert_ex` still use
+`BN_mod_mul_montgomery`; the `noncrt` residue is unchanged). `ct_release_gate.py`
+was **not** modified: no witness or acceptance data was added, and re-binding the
+gate to the new DSO is a separate, human-reviewed step.

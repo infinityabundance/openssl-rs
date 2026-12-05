@@ -1199,6 +1199,84 @@ pub unsafe extern "C" fn BN_from_montgomery(
     })
 }
 
+/// `BN_BLINDING_invert_ex`'s Montgomery unblinding step, written the way the authority
+/// writes it: a fixed-top Montgomery product retained at the operands' public width.
+///
+/// [`BN_mod_mul_montgomery`] computes the same product but stores through [`store`],
+/// whose [`limbs::normalise`] pops trailing zero limbs in a `while v.last() == 0`
+/// loop. On the RSA blinding path the operand is the secret-derived product
+/// `(blinded_result * Ai) mod n`, so that loop is a timing oracle on the unblinded
+/// result's top limbs. This entry point keeps the product at the modulus' public
+/// limb count (via [`fixed_mont_mul`], whose padded operands are `SecretBuf`s) and
+/// stores it through [`store_consttime_fixed`], which has no value-dependent control
+/// flow. The value is byte-identical to `BN_mod_mul_montgomery`'s; the representation
+/// keeps the public width, as the crate's RSA CRT result already does, rather than
+/// trimming to the normalised length (the authority's `bn_correct_top_consttime`).
+/// A branchless trim would compute the length from the secret limbs and relocate the
+/// leak into the caller's `BN_bn2binpad` length checks, so it is not used here.
+///
+/// # Safety
+///
+/// As [`BN_mod_mul_montgomery`], except the operands are residues in `[0, mont->n)`
+/// (every blinding caller satisfies this: `n` and `Ai` are reduced). `mont` must be a
+/// live, immutable context; `r` may alias `a` or `b`, since both shared reads end
+/// before the product is stored.
+pub(crate) unsafe fn bn_mod_mul_montgomery_fixed_top(
+    r: *mut BigNum,
+    a: *const BigNum,
+    b: *const BigNum,
+    mont: *const MontCtx,
+) -> c_int {
+    guard_ffi(0, || {
+        // SAFETY: `a` is null-or-live per this function's `# Safety` section.
+        let x = unsafe { as_ref(a) };
+        // SAFETY: `b` is null-or-live per this function's `# Safety` section.
+        let y = unsafe { as_ref(b) };
+        let ad = magnitude(x);
+        let bd = magnitude(y);
+        // SAFETY: `mont` is null-or-live per this function's `# Safety` section.
+        let Some(mc) = (unsafe { as_ref_mont(mont) }) else {
+            return 0;
+        };
+        let width = mc.n.len();
+        if width == 0 {
+            return 0;
+        }
+        // The operands are reduced by contract, so REDC's `a * b < m * R` bound holds
+        // and the fixed-pattern product serves directly. A wider operand (outside
+        // every caller, as in `BN_mod_mul_montgomery`) keeps the general reduction;
+        // the dispatch is on the public limb count, never on a value.
+        let value = if ad.len() <= width && bd.len() <= width {
+            match fixed_mont_mul(mc, ad, bd) {
+                Some(v) => v,
+                None => return 0,
+            }
+        } else {
+            let Some(prod) = limbs::mul_fallible(ad, bd) else {
+                return 0;
+            };
+            match mont_reduce(&prod, &mc.n, mc.n0[0]) {
+                Some(v) => v,
+                None => return 0,
+            }
+        };
+        // The product is stored at the modulus' public limb count. `store_consttime_fixed`
+        // keeps that width (a defined length in the ctgrind model) and masks the sign on a
+        // branchless OR-fold of the limbs, so nothing here branches on a limb value. Trimming
+        // to the normalised length instead would compute the length from the secret limbs
+        // (`normalise_consttime`'s mask/select), moving the leak into the caller's
+        // `BN_bn2binpad` length-dependent branches; the crate's RSA path deliberately keeps
+        // its result fixed-width for that reason (see `rsa_ossl_mod_exp` / `export_decrypted_fixed`).
+        // SAFETY: `r` is null-or-live per this function's `# Safety` section.
+        c_int::from(store_consttime_fixed(
+            unsafe { as_mut(r) },
+            value,
+            false,
+            width,
+        ))
+    })
+}
+
 /// `int BN_mod_mul_montgomery(BIGNUM *r, const BIGNUM *a, const BIGNUM *b,`
 /// `BN_MONT_CTX *mont, BN_CTX *ctx)`
 ///
