@@ -124,6 +124,25 @@ and freed through the other's is a concrete cross-allocator defect; an error
 pushed on one queue is invisible to the other. This is exactly the duplicated
 state the split exists to remove.
 
+**Correction, 2026-12-05 — the error-queue half of the paragraph above is
+contradicted by measurement.** `RUNTIME-WITNESS.md` exercised the shipped
+`605ae6c2…`/`a281a757…` pair at runtime and observed
+`(E_C, E_C, E_S, E_S)`: an error raised through either library's code is
+visible through the other's peek, and `ERR_get_state()` through either
+handle returns the **same pointer**. The reason is explicit code, not the
+loader: both DSOs' `ERR_*` call `runtime::dso_shared::err_state_ptr`, which
+resolves libcrypto's exported `ERR_get_state` whenever
+`allocator().is_shared()`. The 912-byte `STATE` is still emitted but the
+queue path bypasses it.
+
+So the paragraph above conflates **emitted duplication** with **effective
+ownership**. This inventory measures the former only. The claim stands for
+the allocator hooks, init/`STOPPED`, RNG and the provider store; it is
+withdrawn for the error queue, and even there the sharing is *conditional*
+on `allocator().is_shared()`, which is not itself witnessed here. Every
+other class needs its own runtime witness before it can be called a live
+cross-DSO defect (ledger `RT-RUNTIME-STATE-WITNESSES`).
+
 ## 5. Read-only duplication baseline (contrast, not the defect)
 
 Text symbols (`[TtWw]`) defined in each DSO:
