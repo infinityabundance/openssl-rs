@@ -457,3 +457,36 @@ versus 12 `E0432`/`E0433` sites in the non-test instrument. This is a known
 limitation of the source-occurrence census, not a claim about the artifact.
 
 Status above is unchanged.
+
+## 11. The EVP handle types are a closure, not a list (2026-12-05)
+
+An attempt to leaf the EVP handle structs the way `asn1_leaf` leafed the wire
+types failed, and the failure is instructive. Of the six handles `src/ssl` holds
+by pointer (`EvpPkey`, `EvpMd`, `EvpMdCtx`, `EvpPkeyCtx`, `EvpCipher`,
+`EvpCipherCtx`), **none** could move, because each has a field whose type is
+another crypto type: `Engine`, `BigNum`, `EvpKeyMgmt`, `OsslProvider`, the
+`MdLegacy*Fn`/`Cipher*Fn` aliases. A handle is not opaque in the C sense until
+every type reachable from its fields is also outside the crypto tree.
+
+The batch was reverted rather than kept. It moved three helpers and left the
+census at 196, and the new `evp_leaf` module imported `crate::runtime::stack`
+for `CryptoExData` — so it was **not a leaf**: `src/ssl` naming it would have
+pulled `runtime`, and the census would have shown the dependency under a new
+owner name instead of removing it. A leaf module that imports the crypto tree is
+a rename, and this campaign does not count renames.
+
+The options for the EVP layer, none of them small:
+
+1. **Type closure.** Move the transitive set (`Engine`, `BigNum`, key-management
+   traits, provider handles, the legacy fn aliases) to a truly dependency-free
+   leaf. Correct, and large; it is the same exercise as the x509 chain
+   `X509 -> X509Cinf -> X509Algor/X509Val/Asn1Encoding`.
+2. **Erase the links.** Make the cross-links `*mut c_void`. Small and mechanical,
+   and it trades type safety for partition progress — a real cost that must be
+   recorded, not hidden.
+3. **Leave EVP inside both artifacts.** Honest, and it means the split's gain is
+   the layers already done (asn1 to zero) until a decision is made.
+
+`X509` remains the single hardest type: `src/ssl` reads `cert_info` and
+`X509VerifyParam.hosts` directly, so unlike the other handles it is not opaque to
+its consumer at all.
