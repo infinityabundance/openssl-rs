@@ -1,0 +1,42 @@
+ct-release-gate summary
+verdict UNCLASSIFIED
+exit_code 3
+started 2026-12-05T14:37:24Z
+finished 2026-12-05T14:37:35Z
+libcrypto 5d4cd0fd64b46ae9a3fad7f3257135d3061cf94353258fb2ffa332b754644caf
+libssl ef254428a052db57b865089ec2759ecd9c73dde70722ff1848dd11cfe3667fe7
+canary a5c4096d6ec440e4c1dffdda327cb7a4851bf3377ea63de5693bc36f8c59feef
+source_commit d7d542f999123edc70733c3c7bfc43afb979eca1
+src_fingerprint 68c7ce0fe482e58b3b1ff89f3048d4f1dfc0b9d9f85ca92da6574250cc24f2a0
+libcrypto_sha256 5d4cd0fd64b46ae9a3fad7f3257135d3061cf94353258fb2ffa332b754644caf
+libssl_sha256 ef254428a052db57b865089ec2759ecd9c73dde70722ff1848dd11cfe3667fe7
+canary_sha256 a5c4096d6ec440e4c1dffdda327cb7a4851bf3377ea63de5693bc36f8c59feef
+rsa_fixture_sha256 e21dc60477d01d7524cbeb840f15f6d03abf043adebff811d0ad2a9d8fa4e4f1
+gate_sha256 52f84e4a3b91227d5db8b5af9b716fe37323907787f294aef0841e3783d2ca85
+witness_table_sha256 4fac236d8e4adee6c53de18bc685359c5351e637d173bb6183484e9c4e812d1f
+ld_preload none
+gate_identity 9881df92fd8d8bb2
+retain_dir court/tmp/ct-release-gate/runs/9881df92fd8d8bb2
+
+
+entry point              kind     mode       tainted                                          errors   ctx carrier recomb unclass decap residue  verdict
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+bn-modexp                entry    modexp     BN_mod_exp_mont_consttime, exponent contents          0     0       0      0       0     0       0  PASS
+rsa-crt                  entry    crt        RSA_private_encrypt CRT, p,q,d,dmp1,dmq1              4     4       0      0       4     0       0  UNCLASSIFIED
+rsa-crt-exp              entry    crt_exp    RSA CRT, d,dmp1,dmq1                                  4     4       0      0       4     0       0  UNCLASSIFIED
+rsa-crt-primes           entry    crt_primes RSA CRT, p,q                                          4     4       0      0       4     0       0  UNCLASSIFIED
+rsa-crt-dec              entry    crt_dec    RSA_private_decrypt CRT, p,q,d,dmp1,dmq1              1     1       0      0       1     0       0  UNCLASSIFIED
+rsa-crt-blind            entry    crt_blind  RSA_private_encrypt CRT with blinding, p,q,d,dmp1,dmq1        4     4       0      0       4     0       0  UNCLASSIFIED
+rsa-crt-dec-blind        entry    crt_dec_blind RSA_private_decrypt CRT with blinding, p,q,d,dmp1,dmq1        1     1       0      0       1     0       0  UNCLASSIFIED
+rsa-noncrt               entry    noncrt     RSA non-CRT, d                                        3     3       0      0       3     0       0  UNCLASSIFIED
+rsa-noncrt-blind         entry    noncrt_blind RSA non-CRT with blinding, d                          3     3       0      0       3     0       0  UNCLASSIFIED
+ecdsa-sign               entry    ecdsa      ECDSA_do_sign, message digest                         9     6       0      0       6     0       0  UNCLASSIFIED
+mlkem-decap-512          entry    taint      ML-KEM decapsulation, FIPS 203 seed                1271     3       0      0       3     0       0  UNCLASSIFIED
+mlkem-decap-768          entry    taint      ML-KEM decapsulation, FIPS 203 seed                2895     3       0      0       3     0       0  UNCLASSIFIED
+mlkem-decap-1024         entry    taint      ML-KEM decapsulation, FIPS 203 seed                4990     3       0      0       3     0       0  UNCLASSIFIED
+control-bn-cmpcmp        control  cmpcmp     negative control: CRYPTO_memcmp                       0     0       0      0       0     0       0  PASS
+control-bn-cmpnaive      control  cmpnaive   positive control: deliberately leaky comparator     4096     1       0      0       1     0       0  UNCLASSIFIED
+control-length-taint     control  modexp_len length-taint sensitivity: exponent length             5     5       0      0       5     0       0  UNCLASSIFIED
+control-recomb           control  crt_dec    recombination sensitivity: BN_sub/BN_mul must be absent        1     1       0      0       1     0       0  UNCLASSIFIED
+control-canary-B         control  taint      memory-borne canary (must fire)                    1273     5       2      0       3     2       0  UNCLASSIFIED
+failure RG_CT_UNCLASSIFIED_CONTEXT unclassified secret-bearing contexts in: rsa-crt, rsa-crt-exp, rsa-crt-primes, rsa-crt-dec, rsa-crt-blind, rsa-crt-dec-blind, rsa-noncrt, rsa-noncrt-blind, ecdsa-sign, mlkem-decap-512, mlkem-decap-768, mlkem-decap-1024, control-bn-cmpnaive, control-length-taint, control-recomb, control-canary-B

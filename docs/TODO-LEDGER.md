@@ -5,7 +5,7 @@ closed item names its evidence; every open item names its blocker and next actio
 Status ∈ {DONE, IN_PROGRESS, OPEN, BLOCKED, NOT_RUN, CLOSED}.
 
 Last updated: 2026-12-05. Integration head: `staging` @ `0657c142f`. Summary (counted from the JSON, not by hand): **DONE 59 / OPEN 20 / CLOSED 3 / NOT_RUN 3 / BLOCKED 3** (88 items)
-**2813 passed / 0 failed / 56 ignored**. The per-item counts
+**2814 passed / 0 failed / 56 ignored**. The per-item counts
 below are the gate at each item's own commit, not the current floor.
 
 ## A. Integration / CI (blocking promotion and SAFE_COMPATIBLE)
