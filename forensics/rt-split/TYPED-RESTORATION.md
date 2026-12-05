@@ -1,0 +1,138 @@
+# Typed restoration of erased fields
+
+Status: **read-only analysis at `e46812d7b`; nothing built or run.** This is a
+planning document for restoring typed pointers where the target type is now a
+leaf type (§0–§7 apply). It changes no source.
+
+Source of the field list: `ERASURE-AUDIT.md` §2 (50 erased fields). Leaf modules
+are `src/evp_leaf.rs`, `src/x509_leaf.rs`, `src/asn1_leaf.rs`, `src/init_leaf.rs`,
+`src/err_shim.rs`.
+
+Classification:
+
+- **RESTORE** — target already defined in a leaf module (imported or trivially
+  importable without a non-leaf dependency), or a callback signature whose
+  parameter/return types are all leaf/primitive. The field returns to its
+  original typed form; the accessor and its cast are deleted.
+- **KEEP** — target is still non-leaf; its definition's dependency closure names
+  at least one non-leaf type. Erasure must stay.
+- **UNRESOLVED** — target's *dependency closure* is leaf, but the definition
+  still lives in a non-leaf module. Restoring in the leaf would invert the leaf
+  dependency direction (see `x509_leaf.rs:1-14`), so this first needs an
+  explicit move of the type into a leaf module. Not a safe batch until moved.
+
+## 1. Counts
+
+| class | named pointer fields | callback slots | total |
+|---|---|---|---|
+| RESTORE | 13 | 19 | **32** |
+| KEEP | 12 | 0 | **12** |
+| UNRESOLVED | 6 | 0 | **6** |
+| **total** | **31** | **19** | **50** |
+
+`X509StoreCtx.param` (audit #15) is the audit's only
+`OBLIGATION`; it is in the RESTORE set, so this plan would eliminate the last
+obligation-class erasure.
+
+## 2. RESTORE — 13 named pointer fields
+
+| field | current erased | original target | target defined now | accessors removed |
+|---|---|---|---|---|
+| `EvpCipherCtx.cipher` | `*mut c_void` | `*const EvpCipher` | `evp_leaf.rs:140` | `cipher_ctx.rs:250` |
+| `EvpCipherCtx.fetched_cipher` | `*mut c_void` | `*mut EvpCipher` | `evp_leaf.rs:140` | `cipher_ctx.rs:263` |
+| `EvpMdCtx.pctx` | `*mut c_void` | `*mut EvpPkeyCtx` | `evp_leaf.rs:542` | `digest.rs:1846/1853` |
+| `EvpPkey.engine` | `*mut c_void` | `*mut Engine` | `evp_leaf.rs:968` | `pkey.rs:276` |
+| `EvpPkey.pmeth_engine` | `*mut c_void` | `*mut Engine` | `evp_leaf.rs:968` | `pkey.rs:288` |
+| `EvpPkeyCtx.op_kex_exchange` | `*mut c_void` | `*mut EvpKeyExch` | `evp_leaf.rs:684` | `pkey_ctx.rs` setter |
+| `EvpPkeyCtx.op_sig_signature` | `*mut c_void` | `*mut EvpSignature` | `evp_leaf.rs:813` | `pkey_ctx.rs` setter |
+| `EvpPkeyCtx.engine` | `*mut c_void` | `*mut Engine` | `evp_leaf.rs:968` | `pkey_ctx.rs` setter |
+| `EvpPkeyCtx.rsa_pubexp` | `*mut c_void` | `*mut BigNum` | `evp_leaf.rs:611` | `pkey_ctx.rs` setter |
+| `X509Name.entries` | `*mut c_void` | `*mut OpenSslStack` | `evp_leaf.rs:622` | `x_name.rs:133/138` |
+| `X509.crldp` | `*mut c_void` | `*mut OpenSslStack` | `evp_leaf.rs:622` | `x_x509.rs` get/set |
+| `X509.altname` | `*mut c_void` | `*mut OpenSslStack` | `evp_leaf.rs:622` | `x_x509.rs` get/set |
+| `X509StoreCtx.param` | `*mut c_void` | `*mut X509VerifyParam` | `x509_leaf.rs:455` | none — delete ~20 direct `.cast()` sites |
+
+`X509Name.entries` note: `x509_leaf.rs:9` still calls `OpenSslStack` non-leaf,
+but `OpenSslStack` moved to `evp_leaf.rs:622` and is already imported at
+`x509_leaf.rs:34`; restoring the field also lets that stale paragraph go.
+
+## 3. RESTORE — 19 callback slots
+
+| group | count | current | original target | aliases today |
+|---|---|---|---|---|
+| `EvpCipher` fn slots (`einit`,`dinit`,`p_einit`,`p_dinit`,`get_params`,`get_ctx_params`,`set_ctx_params`,`gettable_params`,`gettable_ctx_params`,`settable_ctx_params`,`einit_skey`,`dinit_skey`) | 12 | `*mut c_void` | `Option<Cipher*Fn>` | `src/evp/cipher.rs:205-243` |
+| `EvpMd` fn slots (`dinit`,`get_params`,`set_ctx_params`,`get_ctx_params`,`gettable_params`,`settable_ctx_params`,`gettable_ctx_params`) | 7 | `*mut c_void` | `Option<Digest*Fn>` | `src/evp/digest.rs:292-307` |
+
+Every signature names only `c_void`, `c_int`/integers and `OsslParam`
+(`evp_leaf.rs:897`), so each alias is leaf-clean. Restoring requires moving the
+alias block into `evp_leaf.rs` (no non-leaf import); the field then stores
+`Option<fn>` directly and the `transmute` accessor in `cipher.rs:269-453` /
+`digest.rs:328-446` is deleted.
+
+## 4. KEEP — 12 fields and the blocking type
+
+| field(s) | target | blocker |
+|---|---|---|
+| `EvpCipher.prov`, `EvpMd.prov`, `EvpKeyExch.prov`, `EvpSignature.prov` (4) | `*mut OsslProvider` | `provider/mod.rs:434` refs `CryptoRwlock`, `Dso`, `ProviderStore` |
+| `EvpPkey.keymgmt`, `EvpPkeyCtx.keymgmt` (2) | `*mut EvpKeyMgmt` | `evp/keymgmt.rs:241` refs `OsslProvider` |
+| `EvpPkey.ameth` (1) | `*mut EvpPkeyAsn1Method` | `evp/pkey_asn1.rs:162` refs `Pkcs8PrivKeyInfo` |
+| `EvpPkeyCtx.op_ciph_cipher` (1) | `*mut EvpAsymCipher` | `evp/asymcipher.rs:160` refs `OsslProvider` |
+| `EvpPkeyCtx.op_encap_kem` (1) | `*mut EvpKem` | `evp/kem.rs:155` refs `OsslProvider` |
+| `Dh.meth` (1) | `*const DhMethod` | `dh/mod.rs:333` fn aliases ref `BnCtx`, `BnGencb`, `MontCtx` |
+| `Dh.method_mont_p` (1) | `*mut MontCtx` | `bn/mont.rs:127` refs `SecretLimbs`, `Limb`, `MontBackend` |
+| `X509StoreCtx.current_crl` (1) | `*mut X509Crl` | `x509/x_crl.rs:290` refs `X509CrlInfo`, `X509CrlMethod`, `CryptoRwlock` |
+
+`Dh.method_mont_p` keeps its documented `method_mont_p_addr` slot-address escape
+either way; erasure is not what makes that escape safe.
+
+## 5. UNRESOLVED — 6 fields (leaf-clean target outside a leaf module)
+
+| field | target | target defined now | why it is not yet RESTORE |
+|---|---|---|---|
+| `EvpPkeyCtx.pmeth` | `*mut EvpPkeyMethod` | `evp/pkey_ctx.rs:2052` | all fields are `EvpPkeyCtx`/`EvpPkey`/leaf fn aliases; needs the type moved to `evp_leaf` |
+| `X509Cinf.key` | `*mut X509Pubkey` | `x509/x_pubkey.rs:213` | fields are `X509Algor`, `Asn1String`, `EvpPkey` (all leaf); needs a move to `x509_leaf` |
+| `X509.akid` | `*mut AuthorityKeyid` | `x509/v3_akeya.rs:63` | `Asn1String` + `OpenSslStack` only; needs a move |
+| `X509.policy_cache` | `*mut X509PolicyCache` | `x509/pcy_lib.rs:155` | `X509PolicyData` (`pcy_lib.rs:55`, also leaf-clean) + `OpenSslStack`; move both |
+| `X509.nc` | `*mut NameConstraints` | `x509/v3_ncons.rs:231` | `OpenSslStack` only; needs a move |
+| `X509.aux` | `*mut X509CertAux` | `x509/x_x509a.rs:78` | `OpenSslStack` + `Asn1String` only; needs a move |
+
+These are restoration-eligible in principle, but moving the definitions changes
+`x509_leaf`/`evp_leaf` ownership and re-export paths; each move is its own
+reviewable batch, not a mechanical field edit.
+
+## 6. Layout
+
+No `#[repr(C)]` layout can change in the RESTORE set. Every restored field is a
+pointer whose erased form is also a pointer (`*const T` vs `*mut T` vs
+`*mut c_void` differ only in mutability/pointee, not size or alignment), and an
+`Option<unsafe extern "C" fn>` is pointer-sized via the null niche. The existing
+`const _: () = { assert!(size_of/offset_of) }` blocks in `evp_leaf.rs` /
+`x509_leaf.rs` already pin the offsets and will keep doing so. No exported
+signature changes because the accessors return the same type the field will now
+carry.
+
+## 7. Batch order (small, independently verifiable)
+
+1. **A — x509 pointer fields (4).** `X509Name.entries`, `X509.crldp`,
+   `X509.altname`, `X509StoreCtx.param`. Files: `x_name.rs`, `x_x509.rs`,
+   `x509_lu.rs`, plus `x509_leaf.rs`. Deletes 6 accessors and ~20 `param` casts;
+   this is the batch that removes the last `OBLIGATION`.
+2. **B — EVP pointer fields (9).** Split by owner module so each is one-file:
+   `cipher_ctx` (2), `digest` (1), `pkey` (2), `pkey_ctx` (4). Deletes 10
+   accessors.
+3. **C1 — cipher callback slots (12).** Move `Cipher*Fn` aliases to `evp_leaf`,
+   retype 12 fields, delete `cipher.rs:269-453`.
+4. **C2 — digest callback slots (7).** Move `Digest*Fn` aliases to `evp_leaf`,
+   retype 7 fields, delete `digest.rs:328-446`.
+5. **D — UNRESOLVED moves (6).** One move per type/cluster: `EvpPkeyMethod`
+   (D1), `X509Pubkey` (D2), `AuthorityKeyid`+`X509PolicyCache`(+`X509PolicyData`)+
+   `NameConstraints`+`X509CertAux` (D3). Each then becomes a 1–4 field restore.
+
+A+B (13 pointer restores) are the low-risk core; C is a mechanical alias move
+per module; D carries the design decision and should follow only after A–C land.
+
+## 8. Notes
+
+- `ERASURE-AUDIT.md` §3 records 49 `SOUND` / 1 `OBLIGATION`; `RT-ALLOC.md:515`
+  still says 41/9. That line is stale; it is cited, not corrected, here.
+- No source was edited and no build/test run for this document.

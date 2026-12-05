@@ -512,7 +512,7 @@ The options for the EVP layer, none of them small:
 `X509VerifyParam.hosts` directly, so unlike the other handles it is not opaque to
 its consumer at all.
 
-Erasure audit: `ERASURE-AUDIT.md` — 50 erased fields, 41 `SOUND` / 9 `OBLIGATION` / **0 `DEFECT`**.
+Erasure audit: `ERASURE-AUDIT.md` — 50 erased fields, 41 `SOUND` / 9 `OBLIGATION` / **0 `DEFECT`**. Typed-restoration plan: `TYPED-RESTORATION.md`.
 
 ## 12. The goal metric: edges that cross into STATEFUL owners (2026-12-05)
 
