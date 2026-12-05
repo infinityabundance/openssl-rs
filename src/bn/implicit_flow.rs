@@ -89,7 +89,7 @@ mod tests {
 
     /// One line per site: `path:line  reason`. Blank lines and lines starting
     /// with `#` are ignored. Every entry needs a non-empty reason.
-    const WHITELIST: &str = include_str!("../../forensics/ct-implicit-flow/SITES.whitelist");
+    const WHITELIST: &str = include_str!("implicit_flow.sites.whitelist");
 
     /// The crate fixtures the operations below reuse.
     const DSA_P: &core::ffi::CStr = c"fed9f0e3065a87eb5d8f22dda84343b6b511f03039652b103a794654abb99a9fe4e83f44b2ad3695da689a26ef6204932d1fc347a1bf25c89b5f13efcd7bf9174d4964ef4733ef71cb4312ecc233b45ccab0ddfc1084ff3748b4a6c5721aa86f903b915725732a1f6de561c0ec0b97c00f470a7b2af82a8783406d58bd98fcdb";
