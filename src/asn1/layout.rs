@@ -369,21 +369,9 @@ pub struct Asn1Tlc {
 
 /// `ASN1_PCTX` — the printing options `ASN1_item_print` takes.
 ///
-/// Opaque in the installed headers, so this representation is ours; the five
-/// accessors in `asn1.h` pair with the five fields.
-#[repr(C)]
-pub struct Asn1Pctx {
-    /// `ASN1_PCTX_FLAGS_*`.
-    pub(crate) flags: c_ulong,
-    /// Flags restricting name lookup.
-    pub(crate) nm_flags: c_ulong,
-    /// Flags restricting certificate printing.
-    pub(crate) cert_flags: c_ulong,
-    /// Flags restricting OID printing.
-    pub(crate) oid_flags: c_ulong,
-    /// Flags restricting string printing.
-    pub(crate) str_flags: c_ulong,
-}
+/// Opaque in the installed headers, so its representation is ours; the definition
+/// lives in `evp_leaf` so the exported `EVP_PKEY_print_public` signature can name it.
+pub use crate::evp_leaf::Asn1Pctx;
 
 /// `ASN1_SCTX` — the state a streaming decode carries.
 ///

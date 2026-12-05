@@ -160,18 +160,13 @@ pub mod rfc5114;
 
 use core::ffi::{c_char, c_int, c_uchar, c_void};
 use core::ptr::NonNull;
-use core::sync::atomic::AtomicI32;
 
 use crate::bn::bignum::BigNum;
 use crate::bn::ctx::{BnCtx, BnGencb};
 use crate::bn::mont::MontCtx;
 use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup, CRYPTO_zalloc};
-use crate::engine::eng_lib::Engine;
-use crate::ffc::FfcParams;
-use crate::runtime::ex_data::CryptoExData;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_str::OwnedStr;
-use crate::runtime::thread::CryptoRwlock;
 
 /// `DH_MIN_MODULUS_BITS` — `crypto/dh/dh_local.h:14`.
 ///
@@ -238,7 +233,8 @@ pub(crate) const DH_CHECK_PUBKEY_INVALID: c_int = 0x04;
 /// **208 bytes, alignment 8**, measured by `courts/layout/measure-dh.c` and asserted member by
 /// member in the test below. The first two members are the authority's own comment made concrete:
 /// `pad` is "used to pick up errors when a DH is passed instead of a EVP_PKEY" and `version` is the
-/// second, so both are plain `int`s at 0 and 4 and the embedded [`FfcParams`] starts eight-aligned
+/// second, so both are plain `int`s at 0 and 4 and the embedded
+/// [`FfcParams`](crate::evp_leaf::FfcParams) starts eight-aligned
 /// at 8. `length` at 104 is a four-byte `int32_t`, so 108..112 is padding in the authority before
 /// `pub_key`; this crate's [`Dh::priv_limbs`] (PFP-39, a Rust-side cache that is **not** part of
 /// `struct dh_st`) occupies those four padding bytes, so `pub_key` stays at 112 and the size stays
@@ -249,48 +245,41 @@ pub(crate) const DH_CHECK_PUBKEY_INVALID: c_int = 0x04;
 /// this profile, so both members are present and part of the layout. `dirty_cnt` is a `size_t`
 /// rather than an `int` — the provider's change counter — which is why it is the one member after
 /// `lock` and why its width is pointer-sized.
-#[repr(C)]
-pub struct Dh {
-    /// `int pad` — the first of the two `EVP_PKEY` type-check words.
-    pub(crate) pad: c_int,
-    /// `int version`.
-    pub(crate) version: c_int,
-    /// `FFC_PARAMS params` — the domain parameters, **embedded by value**, so their 96 bytes are
-    /// part of this object and `ossl_ffc_params_init`'s `memset` writes inside it.
-    pub(crate) params: FfcParams,
-    /// `int32_t length` — the maximum generated private-key length; may be less than `len(q)`.
-    pub(crate) length: i32,
-    /// The private key's normalised limb count, captured **once at ingestion** (PFP-39) and
-    /// refreshed on every replacement or clear. `0` means "no private key"; `u32::MAX` is the
-    /// saturation sentinel for a count that does not fit `u32` (unreachable for any allocatable
-    /// key) and the operation path refuses it rather than truncating. It lives in the four bytes
-    /// of padding the authority leaves at 108..112, so it adds no size and moves no asserted
-    /// offset. This is Rust-side state, not a member of `struct dh_st`.
-    pub(crate) priv_limbs: u32,
-    /// `BIGNUM *pub_key` — `g^x mod p`.
-    pub(crate) pub_key: *mut BigNum,
-    /// `BIGNUM *priv_key` — `x`.
-    pub(crate) priv_key: *mut BigNum,
-    /// `int flags` — the `DH_FLAG_*` bit set.
-    pub(crate) flags: c_int,
-    /// `BN_MONT_CTX *method_mont_p` — the cached Montgomery context, valid only while
-    /// `DH_FLAG_CACHE_MONT_P` is set.
-    pub(crate) method_mont_p: *mut MontCtx,
-    /// `CRYPTO_REF_COUNT references` — `_Atomic int` in this profile, so [`AtomicI32`] rather than
-    /// a plain integer, exactly as [`crate::rsa::Rsa::references`] is.
-    pub(crate) references: AtomicI32,
-    /// `CRYPTO_EX_DATA ex_data` — inside `#ifndef FIPS_MODULE`.
-    pub(crate) ex_data: CryptoExData,
-    /// `ENGINE *engine` — inside `#ifndef FIPS_MODULE`. NULL on every object this crate can build.
-    pub(crate) engine: *mut Engine,
-    /// `OSSL_LIB_CTX *libctx`.
-    pub(crate) libctx: *mut c_void,
-    /// `const DH_METHOD *meth` — borrowed, never owned.
-    pub(crate) meth: *const DhMethod,
-    /// `CRYPTO_RWLOCK *lock` — guards `method_mont_p`.
-    pub(crate) lock: *mut CryptoRwlock,
-    /// `size_t dirty_cnt` — bumped by every mutator so provider caches are discarded.
-    pub(crate) dirty_cnt: usize,
+/// The definition lives in `evp_leaf` so the exported `EVP_PKEY_set1_DH` signature can
+/// name it; this re-export preserves the original path. The two non-leaf members
+/// (`method_mont_p`, `meth`) are erased there and reached through the accessors below.
+pub use crate::evp_leaf::Dh;
+
+impl Dh {
+    /// `const DH_METHOD *meth` — the erased field, typed for the owning module.
+    #[inline]
+    pub(crate) fn meth(&self) -> *const DhMethod {
+        self.meth.cast()
+    }
+
+    /// Writes the erased `meth` field.
+    #[inline]
+    pub(crate) fn set_meth(&mut self, meth: *const DhMethod) {
+        self.meth = meth.cast();
+    }
+
+    /// `BN_MONT_CTX *method_mont_p` — the erased field, typed for the owning module.
+    #[inline]
+    pub(crate) fn method_mont_p(&self) -> *mut MontCtx {
+        self.method_mont_p.cast()
+    }
+
+    /// Writes the erased `method_mont_p` field.
+    #[inline]
+    pub(crate) fn set_method_mont_p(&mut self, mont: *mut MontCtx) {
+        self.method_mont_p = mont.cast();
+    }
+
+    /// The address of the erased `method_mont_p` slot, for `BN_MONT_CTX_set_locked`.
+    #[inline]
+    pub(crate) fn method_mont_p_addr(&mut self) -> *mut *mut c_void {
+        &mut self.method_mont_p
+    }
 }
 
 /// `int (*generate_key)(DH *dh)` — `crypto/dh/dh_local.h:50`.

@@ -730,3 +730,255 @@ pub struct Engine {
     /// `ENGINE_DYNAMIC_ID dynamic_id` — the dynamic engine's unload hook, or NULL.
     pub(crate) dynamic_id: Option<unsafe extern "C" fn()>,
 }
+
+/// `ASN1_PCTX` — the printing options `ASN1_item_print` takes.
+///
+/// Opaque in the installed headers, so this representation is ours; the five
+/// accessors in `asn1.h` pair with the five fields. Moved here so the exported
+/// `EVP_PKEY_print_public` signature can name it without an `asn1` dependency;
+/// `crate::asn1::layout` re-exports it under its original path.
+#[repr(C)]
+pub struct Asn1Pctx {
+    /// `ASN1_PCTX_FLAGS_*`.
+    pub(crate) flags: c_ulong,
+    /// Flags restricting name lookup.
+    pub(crate) nm_flags: c_ulong,
+    /// Flags restricting certificate printing.
+    pub(crate) cert_flags: c_ulong,
+    /// Flags restricting OID printing.
+    pub(crate) oid_flags: c_ulong,
+    /// Flags restricting string printing.
+    pub(crate) str_flags: c_ulong,
+}
+
+/// `struct ffc_params_st` — `include/internal/ffc.h:90-123`.
+///
+/// Embedded **by value** in `struct dh_st`, so this definition has to travel with
+/// [`Dh`]; `crate::ffc` re-exports it under its original path. Every field is a
+/// leaf type (a [`BigNum`] pointer, integers, borrowed `const char *`).
+#[repr(C)]
+pub(crate) struct FfcParams {
+    /// `p` — the prime modulus.
+    pub p: *mut BigNum,
+    /// `q` — the subgroup order. Optional for some DH groups.
+    pub q: *mut BigNum,
+    /// `g` — the generator.
+    pub g: *mut BigNum,
+    /// `j` — the DH X9.42 optional subgroup factor `j >= 2` where `p = j * q + 1`.
+    pub j: *mut BigNum,
+    /// `seed` — required for the FIPS 186-4 validation of `p`, `q` and optionally canonical `g`.
+    pub seed: *mut u8,
+    /// `seedlen` — if zero, the hash size is used as the seed length.
+    pub seedlen: usize,
+    /// `pcounter` — the counter `p` was found at. `-1` means "not set".
+    pub pcounter: c_int,
+    /// `nid` — the identity of a named group, or `NID_undef`.
+    pub nid: c_int,
+    /// `gindex` — required for canonical generation and validation of `g`; `-1` selects
+    /// unverifiable `g`.
+    pub gindex: c_int,
+    /// `h` — the loop counter the unverifiable-`g` search finished at.
+    pub h: c_int,
+    /// `flags` — the `FFC_PARAM_FLAG_*` bit set.
+    pub flags: c_uint,
+    /// `mdname` — the digest to use for generation or validation, or NULL to choose one from `N`.
+    pub mdname: *const c_char,
+    /// `mdprops` — the property query for that digest.
+    pub mdprops: *const c_char,
+    /// `keylength` — the default key length for known named groups, from RFC 7919.
+    pub keylength: c_int,
+}
+
+/// `struct dh_st` (`crypto/dh/dh_local.h:18-44`) — the `DH` object.
+///
+/// Moved here so the exported `EVP_PKEY_set1_DH` signature can name it; `crate::dh`
+/// owns the representation invariants and re-exports it under its original path.
+/// `method_mont_p` and `meth` name types that are not leaf-clean, so they are
+/// erased to raw pointers and reached through typed accessors in `crate::dh`.
+#[repr(C)]
+pub struct Dh {
+    /// `int pad` — the first of the two `EVP_PKEY` type-check words.
+    pub(crate) pad: c_int,
+    /// `int version`.
+    pub(crate) version: c_int,
+    /// `FFC_PARAMS params` — the domain parameters, embedded by value.
+    pub(crate) params: FfcParams,
+    /// `int32_t length` — the maximum generated private-key length; may be less than `len(q)`.
+    pub(crate) length: i32,
+    /// The private key's normalised limb count, captured once at ingestion; `0` means
+    /// "no private key". Occupies the authority's padding at 108..112.
+    pub(crate) priv_limbs: u32,
+    /// `BIGNUM *pub_key` — `g^x mod p`.
+    pub(crate) pub_key: *mut BigNum,
+    /// `BIGNUM *priv_key` — `x`.
+    pub(crate) priv_key: *mut BigNum,
+    /// `int flags` — the `DH_FLAG_*` bit set.
+    pub(crate) flags: c_int,
+    /// `BN_MONT_CTX *method_mont_p` — erased; see `crate::dh::Dh::method_mont_p`.
+    pub(crate) method_mont_p: *mut c_void,
+    /// `CRYPTO_REF_COUNT references` — `_Atomic int` in this profile.
+    pub(crate) references: AtomicI32,
+    /// `CRYPTO_EX_DATA ex_data` — inside `#ifndef FIPS_MODULE`.
+    pub(crate) ex_data: CryptoExData,
+    /// `ENGINE *engine` — inside `#ifndef FIPS_MODULE`. NULL on every object this crate can build.
+    pub(crate) engine: *mut Engine,
+    /// `OSSL_LIB_CTX *libctx`.
+    pub(crate) libctx: *mut c_void,
+    /// `const DH_METHOD *meth` — erased; see `crate::dh::Dh::meth`.
+    pub(crate) meth: *const c_void,
+    /// `CRYPTO_RWLOCK *lock` — guards `method_mont_p`.
+    pub(crate) lock: *mut CryptoRwlock,
+    /// `size_t dirty_cnt` — bumped by every mutator so provider caches are discarded.
+    pub(crate) dirty_cnt: usize,
+}
+
+// ---------------------------------------------------------------------------------------------
+// BIO definitions. `Bio` names its vtable (`BioMethod`) and its callback slots, so
+// that whole cluster moves with it; every member is a pointer, an integer, a function
+// pointer or the leaf `CryptoExData`. `crate::runtime::bio` re-exports the names and
+// keeps the `impl` blocks.
+// ---------------------------------------------------------------------------------------------
+
+/// `BIO_MSG` (`bio.h`) — one message for the `sendmmsg`/`recvmmsg` methods.
+#[repr(C)]
+pub struct BioMsg {
+    /// Payload pointer.
+    pub data: *mut c_void,
+    /// Payload length.
+    pub data_len: usize,
+    /// Peer address.
+    pub peer: *mut c_void,
+    /// Local address.
+    pub local: *mut c_void,
+    /// Per-message flags.
+    pub flags: u64,
+}
+
+/// The `bio_info_cb` callback type: `int (*)(BIO *, int, int)`.
+pub type BioInfoCb = unsafe extern "C" fn(*mut Bio, c_int, c_int) -> c_int;
+
+/// The deprecated `BIO_callback_fn`.
+pub type BioCallbackFn =
+    unsafe extern "C" fn(*mut Bio, c_int, *const c_char, c_int, c_long, c_long) -> c_long;
+
+/// The modern `BIO_callback_fn_ex`.
+#[allow(clippy::type_complexity)]
+pub type BioCallbackExFn = unsafe extern "C" fn(
+    *mut Bio,
+    c_int,
+    *const c_char,
+    usize,
+    c_int,
+    c_long,
+    c_int,
+    *mut usize,
+) -> c_long;
+
+/// `int (*)(BIO *, const char *, int)` — `BIO_meth_set_write`.
+pub type BioWriteFn = unsafe extern "C" fn(*mut Bio, *const c_char, c_int) -> c_int;
+/// `int (*)(BIO *, const char *, size_t, size_t *)` — `BIO_meth_set_write_ex`.
+pub type BioWriteExFn = unsafe extern "C" fn(*mut Bio, *const c_char, usize, *mut usize) -> c_int;
+/// `int (*)(BIO *, char *, int)` — `BIO_meth_set_read`.
+pub type BioReadFn = unsafe extern "C" fn(*mut Bio, *mut c_char, c_int) -> c_int;
+/// `int (*)(BIO *, char *, size_t, size_t *)` — `BIO_meth_set_read_ex`.
+pub type BioReadExFn = unsafe extern "C" fn(*mut Bio, *mut c_char, usize, *mut usize) -> c_int;
+/// `int (*)(BIO *, const char *)` — `BIO_meth_set_puts`.
+pub type BioPutsFn = unsafe extern "C" fn(*mut Bio, *const c_char) -> c_int;
+/// `int (*)(BIO *, char *, int)` — `BIO_meth_set_gets`.
+pub type BioGetsFn = unsafe extern "C" fn(*mut Bio, *mut c_char, c_int) -> c_int;
+/// `long (*)(BIO *, int, long, void *)` — `BIO_meth_set_ctrl`.
+pub type BioCtrlFn = unsafe extern "C" fn(*mut Bio, c_int, c_long, *mut c_void) -> c_long;
+/// `int (*)(BIO *)` — `BIO_meth_set_create`.
+pub type BioCreateFn = unsafe extern "C" fn(*mut Bio) -> c_int;
+/// `int (*)(BIO *)` — `BIO_meth_set_destroy`.
+pub type BioDestroyFn = unsafe extern "C" fn(*mut Bio) -> c_int;
+/// `long (*)(BIO *, int, BIO_info_cb *)` — `BIO_meth_set_callback_ctrl`. The
+/// `BIO_info_cb *` argument is a pointer to a function *type*, which in C is the
+/// function pointer itself, so it is one level here rather than two.
+pub type BioCallbackCtrlFn = unsafe extern "C" fn(*mut Bio, c_int, Option<BioInfoCb>) -> c_long;
+/// `int (*)(BIO *, BIO_MSG *, size_t, size_t, uint64_t, size_t *)` — `BIO_meth_set_sendmmsg`.
+#[allow(clippy::type_complexity)]
+pub type BioSendmmsgFn =
+    unsafe extern "C" fn(*mut Bio, *mut BioMsg, usize, usize, u64, *mut usize) -> c_int;
+/// `int (*)(BIO *, BIO_MSG *, size_t, size_t, uint64_t, size_t *)` — `BIO_meth_set_recvmmsg`.
+pub type BioRecvmmsgFn = BioSendmmsgFn;
+
+/// A `BIO_METHOD`, the vtable every BIO instance points at.
+///
+/// Opaque to callers (`bio.h` only forward-declares `struct bio_method_st`), so
+/// the field order is ours. Moved here with [`Bio`]; `crate::runtime::bio` keeps
+/// the `impl` and `unsafe impl Sync` blocks.
+#[repr(C)]
+pub struct BioMethod {
+    /// The `BIO_TYPE_*` value, including the class bits.
+    pub type_: c_int,
+    /// The human-readable method name returned by `BIO_method_name`.
+    pub name: *const c_char,
+    /// Modern write: `int (*)(BIO *, const char *, size_t, size_t *)`.
+    pub bwrite: Option<BioWriteExFn>,
+    /// Legacy write, installed by `BIO_meth_set_write`.
+    pub bwrite_old: Option<BioWriteFn>,
+    /// Modern read: `int (*)(BIO *, char *, size_t, size_t *)`.
+    pub bread: Option<BioReadExFn>,
+    /// Legacy read, installed by `BIO_meth_set_read`.
+    pub bread_old: Option<BioReadFn>,
+    /// `BIO_puts`.
+    pub bputs: Option<BioPutsFn>,
+    /// `BIO_gets`.
+    pub bgets: Option<BioGetsFn>,
+    /// `BIO_ctrl`.
+    pub ctrl: Option<BioCtrlFn>,
+    /// Called by `BIO_new` after allocation.
+    pub create: Option<BioCreateFn>,
+    /// Called by `BIO_free` before `ex_data` is torn down.
+    pub destroy: Option<BioDestroyFn>,
+    /// `BIO_callback_ctrl`.
+    pub callback_ctrl: Option<BioCallbackCtrlFn>,
+    /// `BIO_sendmmsg`.
+    pub sendmmsg: Option<BioSendmmsgFn>,
+    /// `BIO_recvmmsg`.
+    pub recvmmsg: Option<BioRecvmmsgFn>,
+}
+
+/// A `BIO`.
+///
+/// Opaque to callers (`bio.h` forward-declares `struct bio_st`), so this layout
+/// is not ABI. Moved here so the exported `EVP_PKEY_print_public` signature can
+/// name it; `crate::runtime::bio` re-exports it and keeps the `impl` blocks.
+#[repr(C)]
+pub struct Bio {
+    /// The method this BIO dispatches to.
+    pub method: *const BioMethod,
+    /// The library context this BIO was created on, or NULL for the default one.
+    pub libctx: *mut c_void,
+    /// `BIO_set_callback_ex` handler.
+    pub callback_ex: Option<BioCallbackExFn>,
+    /// `BIO_set_callback` handler (deprecated).
+    pub callback: Option<BioCallbackFn>,
+    /// `BIO_set_callback_arg` payload.
+    pub cb_arg: *mut c_char,
+    /// Set by a method's `create`; `BIO_get_init`/`BIO_set_init`.
+    pub init: c_int,
+    /// Whether `BIO_free` should close the underlying resource.
+    pub shutdown: c_int,
+    /// The `BIO_FLAGS_*` word.
+    pub flags: c_int,
+    /// The `BIO_RR_*` reason for an I/O-special retry.
+    pub retry_reason: c_int,
+    /// The method's `int` slot (file descriptor, socket, …).
+    pub num: c_int,
+    /// The method's private data.
+    pub ptr: *mut c_void,
+    /// The next BIO in the chain.
+    pub next_bio: *mut Bio,
+    /// The previous BIO in the chain.
+    pub prev_bio: *mut Bio,
+    /// Reference count.
+    pub references: AtomicI32,
+    /// Bytes read through this BIO.
+    pub num_read: u64,
+    /// Bytes written through this BIO.
+    pub num_write: u64,
+    /// Per-object extension data.
+    pub ex_data: CryptoExData,
+}

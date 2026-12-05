@@ -11718,7 +11718,7 @@ pub unsafe extern "C" fn SSL_set0_tmp_dh_pkey(s: *mut Ssl, dhpkey: *mut c_void) 
 /// `dh` must be a live `DH *` or NULL.
 unsafe fn ssl_dh_to_pkey(dh: *mut c_void) -> *mut EvpPkey {
     use crate::crypto_abi::EVP_PKEY_new;
-    use crate::evp::pkey::EVP_PKEY_set1_DH;
+    use crate::crypto_abi::EVP_PKEY_set1_DH;
     if dh.is_null() {
         return ptr::null_mut();
     }

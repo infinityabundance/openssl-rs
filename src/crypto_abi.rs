@@ -1248,9 +1248,9 @@ const _: unsafe extern "C" fn(
 // The leaf-clean `EVP_PKEY` / `EVP_PKEY_CTX` entry points the SSL tree calls. The
 // handle types and `BigNum`/`OsslParam` are leaf definitions; the implementing
 // definitions stay in `crate::evp::{pkey,pkey_ctx}`.
-// `EVP_PKEY_set1_DH` and `EVP_PKEY_print_public` are **not** declared: their
-// signatures still name `Dh`, `Asn1Pctx` and `Bio`, which are not leaf-clean.
-// `evp_pkey_keygen` is a crate-internal Rust-ABI helper, re-exported below.
+// `EVP_PKEY_set1_DH` and `EVP_PKEY_print_public` are declared below: `Dh`, `Asn1Pctx`
+// and `Bio` are now leaf definitions in `crate::evp_leaf`, so their signatures are
+// leaf-clean. `evp_pkey_keygen` is a crate-internal Rust-ABI helper, re-exported below.
 pub(crate) use crate::evp::pkey::evp_pkey_keygen;
 
 const _: unsafe extern "C" fn(
@@ -1263,8 +1263,16 @@ const _: unsafe extern "C" fn(
     *mut *mut crate::evp_leaf::BigNum,
 ) -> c_int = crate::evp::pkey::EVP_PKEY_get_bn_param;
 
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkey, *mut crate::evp_leaf::Dh) -> c_int =
+    crate::evp::pkey::EVP_PKEY_set1_DH;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::Bio,
+    *const crate::evp_leaf::EvpPkey,
+    c_int,
+    *mut crate::evp_leaf::Asn1Pctx,
+) -> c_int = crate::evp::pkey::EVP_PKEY_print_public;
+
 unsafe extern "C" {
-    /// `int EVP_PKEY_CTX_set_params(EVP_PKEY_CTX *ctx, const OSSL_PARAM params[])`
     ///
     /// # Safety
     /// `ctx` is live or NULL; `params` is NULL or a terminated array of live descriptors.
@@ -1298,6 +1306,24 @@ unsafe extern "C" {
     pub(crate) unsafe fn EVP_PKEY_up_ref(pkey: *mut crate::evp_leaf::EvpPkey) -> c_int;
     /// `EVP_PKEY *EVP_PKEY_new(void)`
     pub(crate) unsafe fn EVP_PKEY_new() -> *mut crate::evp_leaf::EvpPkey;
+    /// `int EVP_PKEY_set1_DH(EVP_PKEY *pkey, DH *dhkey)`
+    /// # Safety
+    /// `pkey` is live; `dhkey` is live and the key takes a reference on success.
+    #[allow(improper_ctypes)]
+    pub(crate) unsafe fn EVP_PKEY_set1_DH(
+        pkey: *mut crate::evp_leaf::EvpPkey,
+        dhkey: *mut crate::evp_leaf::Dh,
+    ) -> c_int;
+    /// `int EVP_PKEY_print_public(BIO *out, const EVP_PKEY *pkey, int indent, ASN1_PCTX *pctx)`
+    /// # Safety
+    /// `out` and `pkey` are live; `pctx` is NULL or live.
+    #[allow(dead_code)]
+    pub(crate) unsafe fn EVP_PKEY_print_public(
+        out: *mut crate::evp_leaf::Bio,
+        pkey: *const crate::evp_leaf::EvpPkey,
+        indent: c_int,
+        pctx: *mut crate::evp_leaf::Asn1Pctx,
+    ) -> c_int;
     /// `int EVP_PKEY_get_id(const EVP_PKEY *pkey)`
     /// # Safety
     /// `pkey` is NULL or a live key.

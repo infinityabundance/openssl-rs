@@ -34,8 +34,8 @@ use core::ptr;
 
 use crate::asn1_leaf::XN_FLAG_ONELINE;
 use crate::crypto_abi::EVP_PKEY_free;
+use crate::crypto_abi::EVP_PKEY_print_public;
 use crate::crypto_abi::X509_NAME_print_ex;
-use crate::evp::pkey::EVP_PKEY_print_public;
 use crate::pem::pem_x509::PEM_write_bio_X509;
 use crate::runtime::bio::dump::BIO_dump_indent;
 use crate::runtime::bio::iolib::{BIO_puts, BIO_write};

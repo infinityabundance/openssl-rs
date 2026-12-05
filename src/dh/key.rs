@@ -189,7 +189,7 @@ pub(crate) unsafe extern "C" fn ossl_dh_compute_key(
 
         if ((*dh).flags & DH_FLAG_CACHE_MONT_P) != 0 {
             mont = BN_MONT_CTX_set_locked(
-                ptr::addr_of_mut!((*dh).method_mont_p),
+                (*dh).method_mont_p_addr().cast(),
                 (*dh).lock,
                 (*dh).params.p,
                 ctx,
@@ -201,7 +201,7 @@ pub(crate) unsafe extern "C" fn ossl_dh_compute_key(
         }
 
         /* (Step 1) Z = pub_key^priv_key mod p */
-        let meth = (*dh).meth;
+        let meth = (*dh).meth();
         let exp = if meth.is_null() {
             None
         } else {
@@ -359,7 +359,7 @@ pub unsafe extern "C" fn DH_compute_key(
     dh: *mut Dh,
 ) -> c_int {
     // SAFETY: `dh` is live per the contract.
-    let meth = unsafe { (*dh).meth };
+    let meth = unsafe { (*dh).meth() };
     // SAFETY: `meth` is the object's own table; the header marks `compute_key` nullable and the
     // authority calls it without a test. An absent member answers 0, the failure answer below.
     let ret = match unsafe { (*meth).compute_key } {
@@ -413,7 +413,7 @@ pub unsafe extern "C" fn DH_compute_key_padded(
     dh: *mut Dh,
 ) -> c_int {
     // SAFETY: `dh` is live per the contract.
-    let meth = unsafe { (*dh).meth };
+    let meth = unsafe { (*dh).meth() };
     // SAFETY: as `DH_compute_key`'s; an absent member answers 0.
     let rv = match unsafe { (*meth).compute_key } {
         // SAFETY: as `DH_compute_key`'s arm: the table's own entry point, its own arguments.
@@ -638,8 +638,8 @@ unsafe extern "C" fn dh_init(dh: *mut Dh) -> c_int {
 unsafe extern "C" fn dh_finish(dh: *mut Dh) -> c_int {
     // SAFETY: `dh` is live and `method_mont_p` is NULL or the object's own context.
     unsafe {
-        BN_MONT_CTX_free((*dh).method_mont_p);
-        (*dh).method_mont_p = ptr::null_mut();
+        BN_MONT_CTX_free((*dh).method_mont_p());
+        (*dh).set_method_mont_p(ptr::null_mut());
     }
     1
 }
@@ -668,7 +668,7 @@ pub unsafe extern "C" fn DH_set_default_method(meth: *const DhMethod) {
 #[no_mangle]
 pub unsafe extern "C" fn DH_generate_key(dh: *mut Dh) -> c_int {
     // SAFETY: `dh` is live per the contract.
-    let meth = unsafe { (*dh).meth };
+    let meth = unsafe { (*dh).meth() };
     // SAFETY: `meth` is the object's own table; the header marks `generate_key` nullable and the
     // authority calls it without a test. An absent member answers 0, the failure answer.
     match unsafe { (*meth).generate_key } {
@@ -710,7 +710,7 @@ pub(crate) unsafe fn ossl_dh_generate_public_key(
     unsafe {
         if ((*dh).flags & DH_FLAG_CACHE_MONT_P) != 0 {
             mont = BN_MONT_CTX_set_locked(
-                ptr::addr_of_mut!((*dh.cast_mut()).method_mont_p),
+                (*dh.cast_mut()).method_mont_p_addr().cast(),
                 (*dh).lock,
                 (*dh).params.p,
                 ctx,
@@ -723,7 +723,7 @@ pub(crate) unsafe fn ossl_dh_generate_public_key(
         BN_with_flags(prk, priv_key, BN_FLG_CONSTTIME);
 
         /* pub_key = g^priv_key mod p */
-        let meth = (*dh).meth;
+        let meth = (*dh).meth();
         let exp = if meth.is_null() {
             None
         } else {
@@ -1142,11 +1142,11 @@ mod tests {
         unsafe {
             let dh = DH_new();
             assert!(!dh.is_null());
-            (*dh).method_mont_p = BN_MONT_CTX_new();
-            assert!(!(*dh).method_mont_p.is_null());
+            (*dh).set_method_mont_p(BN_MONT_CTX_new());
+            assert!(!(*dh).method_mont_p().is_null());
             assert_eq!(DH_set_method(dh, DH_OpenSSL()), 1);
             assert!(
-                (*dh).method_mont_p.is_null(),
+                (*dh).method_mont_p().is_null(),
                 "the finished cache must not remain installed"
             );
             // The negative control: before the repair this second call released the same block.
@@ -1208,7 +1208,7 @@ mod tests {
             // A copy of the default table whose exponentiation is the wide producer.
             let mut meth = core::ptr::read(DH_OpenSSL());
             meth.bn_mod_exp = Some(too_wide);
-            (*dh).meth = &meth;
+            (*dh).set_meth(&meth);
 
             let len = DH_size(dh) as usize;
             assert_eq!(len, 66, "the modulus width is a partial top limb");
@@ -1346,7 +1346,7 @@ mod tests {
             // Warm the object and publish the cached Montgomery context.
             assert!(ossl_dh_compute_key(out.as_mut_ptr(), pub_key, dh) > 0);
             assert!(
-                !(*dh).method_mont_p.is_null(),
+                !(*dh).method_mont_p().is_null(),
                 "the warm-up must leave a cached context"
             );
 
@@ -1359,8 +1359,8 @@ mod tests {
             // Disable reuse on the same object: remove the flag and release the
             // cached context. The key, parameters, pool and method stay as they are.
             (*dh).flags &= !DH_FLAG_CACHE_MONT_P;
-            BN_MONT_CTX_free((*dh).method_mont_p);
-            (*dh).method_mont_p = ptr::null_mut();
+            BN_MONT_CTX_free((*dh).method_mont_p());
+            (*dh).set_method_mont_p(ptr::null_mut());
 
             let rebuilt = {
                 let _count = test_fail::count_start();

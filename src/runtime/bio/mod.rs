@@ -44,7 +44,7 @@
 //! the invariant the caller must hold; they are not decoration
 //! (`docs/UNSAFE.md` §4).
 
-use core::ffi::{c_char, c_int, c_long, c_void};
+use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 use core::sync::atomic::{AtomicI32, Ordering};
 
@@ -54,6 +54,14 @@ use crate::runtime::ex_data::{
     CRYPTO_EX_INDEX_BIO,
 };
 use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
+
+// `Bio`, its vtable (`BioMethod`) and the vtable's callback/entry types are defined in
+// `evp_leaf` so the exported ABI can name `BIO *`; this module keeps their `impl` blocks.
+pub use crate::evp_leaf::{
+    Bio, BioCallbackCtrlFn, BioCallbackExFn, BioCallbackFn, BioCreateFn, BioCtrlFn, BioDestroyFn,
+    BioGetsFn, BioInfoCb, BioMethod, BioMsg, BioPutsFn, BioReadExFn, BioReadFn, BioRecvmmsgFn,
+    BioSendmmsgFn, BioWriteExFn, BioWriteFn,
+};
 
 pub mod addr;
 pub mod addr_info;
@@ -682,21 +690,6 @@ pub const BIO_DGRAM_CAP_PROVIDES_DST_ADDR: c_int = 1 << 3;
 // The public opaque types
 // ---------------------------------------------------------------------------
 
-/// The C `BIO_MSG` structure (`bio.h`), used by `BIO_sendmmsg`/`BIO_recvmmsg`.
-#[repr(C)]
-pub struct BioMsg {
-    /// Payload pointer.
-    pub data: *mut c_void,
-    /// Payload length.
-    pub data_len: usize,
-    /// Peer address.
-    pub peer: *mut c_void,
-    /// Local address.
-    pub local: *mut c_void,
-    /// Per-message flags.
-    pub flags: u64,
-}
-
 /// The C `BIO_MMSG_CB_ARGS` structure (`bio.h`).
 #[repr(C)]
 pub struct BioMmsgCbArgs {
@@ -747,93 +740,6 @@ pub const BIO_POLL_DESCRIPTOR_TYPE_SOCK_FD: u32 = 1;
 /// `BIO_POLL_DESCRIPTOR_TYPE_SSL`.
 pub const BIO_POLL_DESCRIPTOR_TYPE_SSL: u32 = 2;
 
-/// The `bio_info_cb` callback type: `int (*)(BIO *, int, int)`.
-pub type BioInfoCb = unsafe extern "C" fn(*mut Bio, c_int, c_int) -> c_int;
-
-/// The deprecated `BIO_callback_fn`.
-pub type BioCallbackFn =
-    unsafe extern "C" fn(*mut Bio, c_int, *const c_char, c_int, c_long, c_long) -> c_long;
-
-/// The modern `BIO_callback_fn_ex`.
-#[allow(clippy::type_complexity)]
-pub type BioCallbackExFn = unsafe extern "C" fn(
-    *mut Bio,
-    c_int,
-    *const c_char,
-    usize,
-    c_int,
-    c_long,
-    c_int,
-    *mut usize,
-) -> c_long;
-
-/// `int (*)(BIO *, const char *, int)` — `BIO_meth_set_write`.
-pub type BioWriteFn = unsafe extern "C" fn(*mut Bio, *const c_char, c_int) -> c_int;
-/// `int (*)(BIO *, const char *, size_t, size_t *)` — `BIO_meth_set_write_ex`.
-pub type BioWriteExFn = unsafe extern "C" fn(*mut Bio, *const c_char, usize, *mut usize) -> c_int;
-/// `int (*)(BIO *, char *, int)` — `BIO_meth_set_read`.
-pub type BioReadFn = unsafe extern "C" fn(*mut Bio, *mut c_char, c_int) -> c_int;
-/// `int (*)(BIO *, char *, size_t, size_t *)` — `BIO_meth_set_read_ex`.
-pub type BioReadExFn = unsafe extern "C" fn(*mut Bio, *mut c_char, usize, *mut usize) -> c_int;
-/// `int (*)(BIO *, const char *)` — `BIO_meth_set_puts`.
-pub type BioPutsFn = unsafe extern "C" fn(*mut Bio, *const c_char) -> c_int;
-/// `int (*)(BIO *, char *, int)` — `BIO_meth_set_gets`.
-pub type BioGetsFn = unsafe extern "C" fn(*mut Bio, *mut c_char, c_int) -> c_int;
-/// `long (*)(BIO *, int, long, void *)` — `BIO_meth_set_ctrl`.
-pub type BioCtrlFn = unsafe extern "C" fn(*mut Bio, c_int, c_long, *mut c_void) -> c_long;
-/// `int (*)(BIO *)` — `BIO_meth_set_create`.
-pub type BioCreateFn = unsafe extern "C" fn(*mut Bio) -> c_int;
-/// `int (*)(BIO *)` — `BIO_meth_set_destroy`.
-pub type BioDestroyFn = unsafe extern "C" fn(*mut Bio) -> c_int;
-/// `long (*)(BIO *, int, BIO_info_cb *)` — `BIO_meth_set_callback_ctrl`. The
-/// `BIO_info_cb *` argument is a pointer to a function *type*, which in C is the
-/// function pointer itself, so it is one level here rather than two.
-pub type BioCallbackCtrlFn = unsafe extern "C" fn(*mut Bio, c_int, Option<BioInfoCb>) -> c_long;
-/// `int (*)(BIO *, BIO_MSG *, size_t, size_t, uint64_t, size_t *)` — `BIO_meth_set_sendmmsg`.
-#[allow(clippy::type_complexity)]
-pub type BioSendmmsgFn =
-    unsafe extern "C" fn(*mut Bio, *mut BioMsg, usize, usize, u64, *mut usize) -> c_int;
-/// `int (*)(BIO *, BIO_MSG *, size_t, size_t, uint64_t, size_t *)` — `BIO_meth_set_recvmmsg`.
-pub type BioRecvmmsgFn = BioSendmmsgFn;
-
-/// A `BIO_METHOD`, the vtable every BIO instance points at.
-///
-/// Opaque to callers (`bio.h` only forward-declares `struct bio_method_st`), so
-/// the field order is ours; what matters is that `BIO_meth_new`/`BIO_meth_set_*`
-/// and `BIO_meth_get_*` round-trip through it, and that methods built by
-/// `BIO_meth_new` and the built-in ones behave identically.
-#[repr(C)]
-pub struct BioMethod {
-    /// The `BIO_TYPE_*` value, including the class bits.
-    pub type_: c_int,
-    /// The human-readable method name returned by `BIO_method_name`.
-    pub name: *const c_char,
-    /// Modern write: `int (*)(BIO *, const char *, size_t, size_t *)`.
-    pub bwrite: Option<BioWriteExFn>,
-    /// Legacy write, installed by `BIO_meth_set_write`.
-    pub bwrite_old: Option<BioWriteFn>,
-    /// Modern read: `int (*)(BIO *, char *, size_t, size_t *)`.
-    pub bread: Option<BioReadExFn>,
-    /// Legacy read, installed by `BIO_meth_set_read`.
-    pub bread_old: Option<BioReadFn>,
-    /// `BIO_puts`.
-    pub bputs: Option<BioPutsFn>,
-    /// `BIO_gets`.
-    pub bgets: Option<BioGetsFn>,
-    /// `BIO_ctrl`.
-    pub ctrl: Option<BioCtrlFn>,
-    /// Called by `BIO_new` after allocation.
-    pub create: Option<BioCreateFn>,
-    /// Called by `BIO_free` before `ex_data` is torn down.
-    pub destroy: Option<BioDestroyFn>,
-    /// `BIO_callback_ctrl`.
-    pub callback_ctrl: Option<BioCallbackCtrlFn>,
-    /// `BIO_sendmmsg`.
-    pub sendmmsg: Option<BioSendmmsgFn>,
-    /// `BIO_recvmmsg`.
-    pub recvmmsg: Option<BioRecvmmsgFn>,
-}
-
 // SAFETY: a `BioMethod` is fully initialised before it is published through a
 // `*const BioMethod` and is never mutated afterwards; its fields are an integer,
 // a pointer to a `'static` name, and function pointers, all of which are
@@ -861,57 +767,6 @@ impl BioMethod {
             recvmmsg: None,
         }
     }
-}
-
-/// A `BIO`.
-///
-/// Opaque to callers (`bio.h` forward-declares `struct bio_st`), so this layout
-/// is not ABI. The reference count is a real atomic because `BIO_up_ref` and
-/// `BIO_free` are documented to be thread-safe; the chain links are raw pointers
-/// because `BIO_push`/`BIO_pop`/`BIO_next` hand them to C.
-#[repr(C)]
-pub struct Bio {
-    /// The method this BIO dispatches to.
-    pub method: *const BioMethod,
-    /// The library context this BIO was created on, or NULL for the default one.
-    ///
-    /// The authority sets it in `BIO_new_ex` and reads it in exactly one place:
-    /// `bss_core.c`'s `get_globals(bio->libctx)`, which is how a core BIO finds
-    /// the dispatch table its context was given. Phase 4 recorded the omission as
-    /// a Phase 6 obligation; 6.6c discharges it. Nothing else copies it —
-    /// `BIO_dup_chain` does **not**, so a duplicated core BIO falls back to the
-    /// default context's table, which is the authority's own behaviour.
-    pub libctx: *mut c_void,
-    /// `BIO_set_callback_ex` handler.
-    pub callback_ex: Option<BioCallbackExFn>,
-    /// `BIO_set_callback` handler (deprecated).
-    pub callback: Option<BioCallbackFn>,
-    /// `BIO_set_callback_arg` payload.
-    pub cb_arg: *mut c_char,
-    /// Set by a method's `create`; `BIO_get_init`/`BIO_set_init`.
-    pub init: c_int,
-    /// Whether `BIO_free` should close the underlying resource.
-    pub shutdown: c_int,
-    /// The `BIO_FLAGS_*` word.
-    pub flags: c_int,
-    /// The `BIO_RR_*` reason for an I/O-special retry.
-    pub retry_reason: c_int,
-    /// The method's `int` slot (file descriptor, socket, …).
-    pub num: c_int,
-    /// The method's private data.
-    pub ptr: *mut c_void,
-    /// The next BIO in the chain.
-    pub next_bio: *mut Bio,
-    /// The previous BIO in the chain.
-    pub prev_bio: *mut Bio,
-    /// Reference count.
-    pub references: AtomicI32,
-    /// Bytes read through this BIO.
-    pub num_read: u64,
-    /// Bytes written through this BIO.
-    pub num_write: u64,
-    /// Per-object extension data.
-    pub ex_data: CryptoExData,
 }
 
 impl Bio {
@@ -2013,6 +1868,7 @@ pub use retry::{BIO_dgram_non_fatal_error, BIO_fd_non_fatal_error, BIO_fd_should
 mod free_veto_tests {
     use super::*;
     use crate::runtime::refcount::REF_DESTROYING;
+    use core::ffi::c_long;
     use core::sync::atomic::Ordering;
 
     const VETO_NAME: &[u8] = b"veto test\0";
