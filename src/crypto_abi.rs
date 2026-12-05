@@ -285,6 +285,19 @@ const _: extern "C" fn() -> c_int = crate::runtime::err::ERR_pop_to_mark;
 const _: extern "C" fn() -> c_int = ERR_clear_last_mark;
 const _: extern "C" fn() -> c_int = crate::runtime::err::ERR_clear_last_mark;
 
+// --- Exported object ABI ----------------------------------------------------
+//
+// `OBJ_nid2sn` is the short-name lookup the SSL tree uses to compare algorithm
+// identities. The definition lives in the private object module; the coercion
+// items below tie the declaration to it.
+unsafe extern "C" {
+    /// `const char *OBJ_nid2sn(int n)` — NULL when there is no such NID.
+    pub(crate) safe fn OBJ_nid2sn(n: c_int) -> *const c_char;
+}
+
+const _: extern "C" fn(c_int) -> *const c_char = OBJ_nid2sn;
+const _: extern "C" fn(c_int) -> *const c_char = crate::runtime::obj::OBJ_nid2sn;
+
 /// Typed facade over the exported [`OPENSSL_cleanse`] for `u8`-typed callers.
 ///
 /// This replaces the private `crate::crypto_abi::cleanse` at its call sites. The two

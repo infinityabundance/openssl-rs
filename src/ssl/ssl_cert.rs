@@ -871,7 +871,7 @@ pub(crate) unsafe fn ssl_cert_lookup_by_pkey(
     // SAFETY: `pk` is live per the contract.
     unsafe {
         for (i, tmp_lu) in SSL_CERT_INFO.iter().enumerate() {
-            let sn = crate::runtime::obj::OBJ_nid2sn(tmp_lu.pkey_nid);
+            let sn = crate::crypto_abi::OBJ_nid2sn(tmp_lu.pkey_nid);
             let ln = crate::runtime::obj::OBJ_nid2ln(tmp_lu.pkey_nid);
             // The authority compares through `EVP_PKEY_is_a` alone. This crate's
             // `evp_pkey_name2type` (Phase 8) answers `NID_undef` for the two provider names

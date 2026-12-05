@@ -42,6 +42,7 @@ use core::sync::atomic::{AtomicI32, AtomicPtr, AtomicU64, Ordering};
 
 use crate::asn1::string::ASN1_STRING_free;
 use crate::bn::bignum::BigNum;
+use crate::crypto_abi::OBJ_nid2sn;
 use crate::crypto_abi::{ERR_peek_error, ERR_pop_to_mark, ERR_set_mark};
 use crate::crypto_async::async_wait::{
     ASYNC_WAIT_CTX_get_all_fds, ASYNC_WAIT_CTX_get_changed_fds, ASYNC_WAIT_CTX_get_status,
@@ -80,7 +81,7 @@ use crate::runtime::ex_data::{
     CRYPTO_set_ex_data, CryptoExData, CRYPTO_EX_INDEX_SSL, CRYPTO_EX_INDEX_SSL_CTX,
 };
 use crate::runtime::mem_coords::SeamFile;
-use crate::runtime::obj::{NID_sha256, NID_sha512, NID_undef, OBJ_nid2sn};
+use crate::runtime::obj::{NID_sha256, NID_sha512, NID_undef};
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::owned_str::OwnedCStr;
 use crate::runtime::refcount::{down_ref, up_ref, DownRef};
