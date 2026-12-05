@@ -1238,7 +1238,7 @@ pub(crate) mod test_hooks {
 mod tests {
     use super::*;
     use crate::bn::arith::{BN_cmp, BN_sub_word};
-    use crate::bn::bignum::{BN_hex2bn, BN_is_one};
+    use crate::bn::bignum::{BN_bn2binpad, BN_hex2bn, BN_is_one, BN_num_bits};
     use crate::bn::ctx::{BN_CTX_free, BN_CTX_new};
     use crate::bn::mont::{BN_MONT_CTX_free, BN_MONT_CTX_new, BN_MONT_CTX_set};
     use crate::runtime::err::{err_sites, ERR_clear_error, ERR_peek_error};
@@ -1578,6 +1578,96 @@ mod tests {
             BN_CTX_free(ctx);
             BN_free(keep);
             BN_free(expect);
+            BN_free(d);
+            BN_free(e);
+            BN_free(m);
+        }
+    }
+
+    /// Repeated private operations on ONE blinded key must stay byte-identical to
+    /// the same operation under a fresh blinding each time. Round 0 of the shared
+    /// context takes the fresh `convert_ex` arm; every later round drives
+    /// `BN_BLINDING_update` (both the factor and its inverse are squared). A change
+    /// to the update path that altered a result would surface here as a byte
+    /// difference, rather than as a silently changed ciphertext.
+    ///
+    /// The Montgomery context is supplied on purpose, so the update path's
+    /// `BN_mod_mul_montgomery` arm is the one exercised.
+    #[test]
+    fn repeated_operations_on_one_blinded_key_match_a_fresh_blinding_each_time() {
+        let m = hex(MODULUS);
+        let e = hex("010001");
+        let d = hex(PRIVATE_EXPONENT);
+        let keep = hex("123456789abcdef0fedcba9876543210");
+        // SAFETY: `BN_CTX_new` and `BN_MONT_CTX_new` take no pointers.
+        let ctx = unsafe { BN_CTX_new() };
+        // SAFETY: `BN_MONT_CTX_new` takes no pointers.
+        let mont = unsafe { BN_MONT_CTX_new() };
+        // SAFETY: every pointer is live.
+        unsafe { assert_eq!(BN_MONT_CTX_set(mont, m, ctx), 1) };
+        // SAFETY: every argument is live; the modulus is odd and large enough.
+        let shared =
+            unsafe { BN_BLINDING_create_param(core::ptr::null_mut(), e, m, ctx, None, mont) };
+        assert!(!shared.is_null());
+
+        // SAFETY: `m` is live.
+        let width = ((unsafe { BN_num_bits(m) } + 7) / 8) as usize;
+        let mut got = vec![0u8; width];
+        let mut want = vec![0u8; width];
+
+        for round in 0..8 {
+            // SAFETY: `BN_new` takes no pointers.
+            let n = unsafe { BN_new() };
+            // SAFETY: `BN_new` takes no pointers.
+            let r = unsafe { BN_new() };
+            // SAFETY: every pointer is live.
+            let shared_ok = unsafe {
+                BN_copy(n, keep) == n
+                    && BN_BLINDING_convert_ex(n, r, shared, ctx) == 1
+                    && BN_mod_exp(n, n, d, m, ctx) == 1
+                    && BN_BLINDING_invert_ex(n, r, shared, ctx) == 1
+                    && BN_bn2binpad(n, got.as_mut_ptr(), width as c_int) == width as c_int
+            };
+            assert!(shared_ok, "round {round}: shared-context operation failed");
+
+            // SAFETY: every argument is live.
+            let fresh =
+                unsafe { BN_BLINDING_create_param(core::ptr::null_mut(), e, m, ctx, None, mont) };
+            assert!(!fresh.is_null(), "round {round}: fresh blinding");
+            // SAFETY: `BN_new` takes no pointers.
+            let fn_ = unsafe { BN_new() };
+            // SAFETY: `BN_new` takes no pointers.
+            let fr = unsafe { BN_new() };
+            // SAFETY: every pointer is live.
+            let fresh_ok = unsafe {
+                BN_copy(fn_, keep) == fn_
+                    && BN_BLINDING_convert_ex(fn_, fr, fresh, ctx) == 1
+                    && BN_mod_exp(fn_, fn_, d, m, ctx) == 1
+                    && BN_BLINDING_invert_ex(fn_, fr, fresh, ctx) == 1
+                    && BN_bn2binpad(fn_, want.as_mut_ptr(), width as c_int) == width as c_int
+            };
+            assert!(fresh_ok, "round {round}: fresh-context operation failed");
+            assert_eq!(
+                got, want,
+                "round {round}: shared key diverged from a fresh key"
+            );
+
+            // SAFETY: allocated in this iteration.
+            unsafe {
+                BN_BLINDING_free(fresh);
+                BN_free(fr);
+                BN_free(fn_);
+                BN_free(r);
+                BN_free(n);
+            }
+        }
+
+        // SAFETY: allocated in this test.
+        unsafe {
+            BN_BLINDING_free(shared);
+            BN_MONT_CTX_free(mont);
+            BN_CTX_free(ctx);
+            BN_free(keep);
             BN_free(d);
             BN_free(e);
             BN_free(m);

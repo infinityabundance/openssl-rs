@@ -235,3 +235,61 @@ blinding path (`BN_BLINDING_update`/`convert_ex` still use
 `BN_mod_mul_montgomery`; the `noncrt` residue is unchanged). `ct_release_gate.py`
 was **not** modified: no witness or acceptance data was added, and re-binding the
 gate to the new DSO is a separate, human-reviewed step.
+
+## Repeated-operation follow-up (2026-12-04)
+
+**Status: measured negative, not a fix.** The one-operation fixture above could
+not reach `BN_BLINDING_update`, because a fresh blinding context takes the
+`counter == -1` arm of `BN_BLINDING_convert_ex` and no update runs. This
+follow-up adds `crt_blind_repeat` to `courts/phase18/timing/ct_rsa.c`: eight
+private operations on **one** `RSA` object with blinding on, so the same
+`BN_BLINDING` is reused and rounds 1..7 run `BN_BLINDING_update`. Every existing
+mode, including `crt_blind`, is untouched.
+
+- DSO rebuilt from `staging@1136a2e8c` plus this harness/test change:
+  `92d6d2543d2d753cbfa0c17bd8bf1877ad2cd1fd110ebc48803451a5a71b315a`
+  (build-id `6fa9424a3947444f8cea5717156e8003ba2560d3`). This digest differs
+  from the earlier `e52f6893…` recorded above; the numbers in this section are
+  bound to `92d6d254…` and no byte-reproducibility claim is made here.
+- Output word: `ctrsa.out=e6333307e55a0325` for `crt_blind` and for every one
+  of the eight `crt_blind_repeat` rounds (`ctrsa.repeat=identical`).
+- ctgrind contexts: `crt_blind` **4**, `crt_blind_repeat` **4** — the same
+  three `BN_bn2binpad` frames and one `rsa_ossl_mod_exp` frame, at identical
+  offsets. **No context appears on `BN_BLINDING_update` or
+  `BN_BLINDING_convert_ex`.**
+- Callgrind confirms the path actually ran: `BN_BLINDING_update` **7** calls
+  (rounds 1..7), `BN_BLINDING_convert_ex` **8**, `BN_BLINDING_invert_ex` **8**.
+
+### Why the update/convert sites are silent here
+
+`BN_BLINDING_update` multiplies `a*a` and `ai*ai`; `BN_BLINDING_convert_ex`
+multiplies the message by `a` (all on `BN_mod_mul_montgomery`, whose
+`store → limbs::normalise` is the same value-dependent loop the invert fix
+removed). In this fixture only `p,q,d,dmp1,dmq1` are tainted. The blinding
+factor `a` (and `ai`) is drawn from the DRBG by `BN_BLINDING_create_param` and
+is **not** derived from the key, and the convert operand `n` is the defined
+message, so none of those multiply operands carries the taint. The absence is a
+property of the fixture's taint set, not evidence that the multiplies are
+constant-time for a secret-derived operand. They remain latent mechanisms and
+are not claimed clean; no source change was made to the update/convert path.
+
+### Regression contract
+
+`bn::blinding::tests::repeated_operations_on_one_blinded_key_match_a_fresh_blinding_each_time`
+pins the contract this measurement relies on: eight corrected operations on one
+shared (update-driven, Montgomery) blinding context are byte-identical to a
+fresh blinding per operation. A future change to the update path that alters a
+result fails that test rather than silently changing a ciphertext.
+
+### Gate at this identity
+
+`cargo fmt --all -- --check` clean; `cargo clippy --all-targets -- -D warnings`
+clean; **2805 passed / 0 failed / 56 ignored**; `pfp5_diff` **161/161** lines
+identical, **RSA 8/8**. `ct_release_gate.py` was **not** modified.
+
+### Not established
+
+No context count is statistical timing evidence. The negative above does not
+establish that `BN_BLINDING_update`/`convert_ex` are constant-time if their
+operands become secret-derived, nor does it classify the `noncrt` residue. The
+harness reuse of one `RSA` object is not an authority differential.

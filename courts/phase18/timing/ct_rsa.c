@@ -27,6 +27,14 @@
  *   RSA_blinding_off are skipped).  The measured operation then includes the
  *   blinding convert/update pair, while the tainted operands are the same.
  *
+ * Repeated-operation mode (new, does not change any mode above):
+ *   crt_blind_repeat performs REPEAT_ROUNDS private operations on ONE RSA
+ *   object with blinding ON, so the same BN_BLINDING is reused and
+ *   BN_BLINDING_update runs between operations (round 0 takes the fresh
+ *   convert_ex arm, rounds 1.. take the update arm).  The tainted operands and
+ *   the printed word are the same as crt_blind; the result must be identical
+ *   in every round, and the final ctrsa.out must equal crt_blind's.
+ *
  * The BIGNUM mirror is the one ct_bn.c verified against this crate's DSO:
  * BN_num_bits reads the limb pointer at +0x8 and the normalised length at +0x10
  * (Vec is preceded by one 8-byte field in the exported representation).  Only
@@ -209,6 +217,88 @@ out:
     return rc;
 }
 
+/* Repeated private operation on ONE blinded RSA object.  Same taint set and
+ * same printed word as run_crt(crt_blind); the difference is that the object
+ * and its BN_BLINDING context survive between operations, so only round 0 is
+ * fresh and rounds 1.. drive BN_BLINDING_update. */
+#define REPEAT_ROUNDS 8
+
+static int run_crt_repeat(const char *der_path)
+{
+    long len = 0;
+    unsigned char *der = read_file(der_path, &len);
+    const unsigned char *pp;
+    RSA *rsa = NULL;
+    const BIGNUM *n = NULL, *e = NULL, *d = NULL;
+    const BIGNUM *p = NULL, *q = NULL, *dmp1 = NULL, *dmq1 = NULL, *iqmp = NULL;
+    unsigned char msg[512], out[512];
+    int size, rc = 0, round;
+    uint64_t h = 0, first = 0;
+
+    if (der == NULL)
+        return 0;
+    pp = der;
+    rsa = d2i_RSAPrivateKey(NULL, &pp, len);
+    if (rsa == NULL) {
+        fprintf(stderr, "ctrsa: d2i_RSAPrivateKey failed\n");
+        free(der);
+        return 0;
+    }
+    size = RSA_size(rsa);
+    if (size <= 0 || size > (int)sizeof(msg)) {
+        fprintf(stderr, "ctrsa: bad RSA_size %d\n", size);
+        goto out;
+    }
+    RSA_get0_key(rsa, &n, &e, &d);
+    RSA_get0_factors(rsa, &p, &q);
+    RSA_get0_crt_params(rsa, &dmp1, &dmq1, &iqmp);
+    if (n == NULL || e == NULL || d == NULL || p == NULL || q == NULL ||
+        dmp1 == NULL || dmq1 == NULL) {
+        fprintf(stderr, "ctrsa: key lacks CRT components\n");
+        goto out;
+    }
+    fprintf(stderr,
+            "ctrsa.operands=top p=%d q=%d d=%d dmp1=%d dmq1=%d iqmp=%d\n",
+            top_of(p), top_of(q), top_of(d), top_of(dmp1), top_of(dmq1),
+            top_of(iqmp));
+    fprintf(stderr, "ctrsa.blinding=on\nctrsa.rounds=%d\n", REPEAT_ROUNDS);
+    fill_message(msg, size);
+
+    mark_secret(d);
+    mark_secret(dmp1);
+    mark_secret(dmq1);
+    mark_secret(p);
+    mark_secret(q);
+
+    for (round = 0; round < REPEAT_ROUNDS; round++) {
+        rc = RSA_private_encrypt(size, msg, out, rsa, RSA_NO_PADDING) == size;
+        if (!rc)
+            break;
+        VALGRIND_MAKE_MEM_DEFINED(out, (size_t)size);
+        h = fnv1a(out, (size_t)size);
+        if (round == 0)
+            first = h;
+        fprintf(stderr, "ctrsa.round=%d out=%016llx\n", round,
+                (unsigned long long)h);
+    }
+    if (rc && h != first)
+        fprintf(stderr, "ctrsa.repeat=DIFFER\n");
+    else if (rc)
+        fprintf(stderr, "ctrsa.repeat=identical\n");
+
+    unmark_secret(p);
+    unmark_secret(q);
+    unmark_secret(dmq1);
+    unmark_secret(dmp1);
+    unmark_secret(d);
+
+out:
+    RSA_free(rsa);
+    free(der);
+    fprintf(stderr, "ctrsa.out=%016llx\n", (unsigned long long)h);
+    return rc;
+}
+
 /* Non-CRT contrast: a key carrying only n, e and d, so the private operation is
  * a single modular exponentiation with the secret exponent d over public n. */
 static int run_noncrt(const char *der_path, int taint_d, int blind)
@@ -323,12 +413,14 @@ int main(int argc, char **argv)
         ok = run_noncrt(der, 0, 0);
     else if (strcmp(mode, "noncrt_blind") == 0)
         ok = run_noncrt(der, 1, 1);
+    else if (strcmp(mode, "crt_blind_repeat") == 0)
+        ok = run_crt_repeat(der);
     else {
         fprintf(stderr,
                 "usage: %s crt|crt_exp|crt_primes|crt_ctl|crt_dec|crt_dec_exp|"
                 "crt_dec_primes|crt_dec_ctl|noncrt|noncrt_ctl|"
-                "crt_blind|crt_exp_blind|crt_dec_blind|noncrt_blind"
-                " [rsa2048.der]\n",
+                "crt_blind|crt_exp_blind|crt_dec_blind|noncrt_blind|"
+                "crt_blind_repeat [rsa2048.der]\n",
                 argv[0]);
         return 2;
     }
