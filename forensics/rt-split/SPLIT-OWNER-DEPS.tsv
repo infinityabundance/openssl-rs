@@ -5663,45 +5663,45 @@ crypto	runtime	src/evp/cipher.rs	66	use crate::runtime::bio::owned::{CtxDestroy,
 crypto	runtime	src/evp/cipher.rs	67	use crate::runtime::err::{err_sites, raise_site};
 crypto	runtime	src/evp/cipher.rs	68	use crate::runtime::init::{OPENSSL_init_crypto, OPENSSL_INIT_ADD_ALL_CIPHERS};
 crypto	runtime	src/evp/cipher.rs	69	use crate::runtime::obj::{
-crypto	context	src/evp/cipher.rs	746	while (*fns).function_id != crate::context::dispatch::OSSL_DISPATCH_END {
-crypto	evp	src/evp/cipher.rs	953	crate::evp::fetch::evp_generic_fetch_from_prov(
-crypto	runtime	src/evp/cipher.rs	1011	return crate::runtime::refcount::up_ref(&(*cipher).refcnt);
-crypto	runtime	src/evp/cipher.rs	1036	match unsafe { crate::runtime::refcount::down_ref(&(*cipher).refcnt) } {
-crypto	runtime	src/evp/cipher.rs	1037	crate::runtime::refcount::DownRef::Last => {}
-crypto	runtime	src/evp/cipher.rs	1040	crate::runtime::refcount::DownRef::Remaining
-crypto	runtime	src/evp/cipher.rs	1041	| crate::runtime::refcount::DownRef::Retired => return,
-crypto	runtime	src/evp/cipher.rs	1108	crate::runtime::obj::NID_rc2_cbc
-crypto	runtime	src/evp/cipher.rs	1109	| crate::runtime::obj::NID_rc2_64_cbc
-crypto	runtime	src/evp/cipher.rs	1110	| crate::runtime::obj::NID_rc2_40_cbc => return crate::runtime::obj::NID_rc2_cbc,
-crypto	runtime	src/evp/cipher.rs	1110	| crate::runtime::obj::NID_rc2_40_cbc => return crate::runtime::obj::NID_rc2_cbc,
-crypto	runtime	src/evp/cipher.rs	1111	crate::runtime::obj::NID_rc4 | crate::runtime::obj::NID_rc4_40 => {
-crypto	runtime	src/evp/cipher.rs	1111	crate::runtime::obj::NID_rc4 | crate::runtime::obj::NID_rc4_40 => {
-crypto	runtime	src/evp/cipher.rs	1112	return crate::runtime::obj::NID_rc4;
-crypto	runtime	src/evp/cipher.rs	1114	crate::runtime::obj::NID_aes_128_cfb128
-crypto	runtime	src/evp/cipher.rs	1115	| crate::runtime::obj::NID_aes_128_cfb8
-crypto	runtime	src/evp/cipher.rs	1116	| crate::runtime::obj::NID_aes_128_cfb1 => return crate::runtime::obj::NID_aes_128_cfb128,
-crypto	runtime	src/evp/cipher.rs	1116	| crate::runtime::obj::NID_aes_128_cfb1 => return crate::runtime::obj::NID_aes_128_cfb128,
-crypto	runtime	src/evp/cipher.rs	1117	crate::runtime::obj::NID_aes_192_cfb128
-crypto	runtime	src/evp/cipher.rs	1118	| crate::runtime::obj::NID_aes_192_cfb8
-crypto	runtime	src/evp/cipher.rs	1119	| crate::runtime::obj::NID_aes_192_cfb1 => return crate::runtime::obj::NID_aes_192_cfb128,
-crypto	runtime	src/evp/cipher.rs	1119	| crate::runtime::obj::NID_aes_192_cfb1 => return crate::runtime::obj::NID_aes_192_cfb128,
-crypto	runtime	src/evp/cipher.rs	1120	crate::runtime::obj::NID_aes_256_cfb128
-crypto	runtime	src/evp/cipher.rs	1121	| crate::runtime::obj::NID_aes_256_cfb8
-crypto	runtime	src/evp/cipher.rs	1122	| crate::runtime::obj::NID_aes_256_cfb1 => return crate::runtime::obj::NID_aes_256_cfb128,
-crypto	runtime	src/evp/cipher.rs	1122	| crate::runtime::obj::NID_aes_256_cfb1 => return crate::runtime::obj::NID_aes_256_cfb128,
-crypto	runtime	src/evp/cipher.rs	1123	crate::runtime::obj::NID_des_cfb64
-crypto	runtime	src/evp/cipher.rs	1124	| crate::runtime::obj::NID_des_cfb8
-crypto	runtime	src/evp/cipher.rs	1125	| crate::runtime::obj::NID_des_cfb1 => return crate::runtime::obj::NID_des_cfb64,
-crypto	runtime	src/evp/cipher.rs	1125	| crate::runtime::obj::NID_des_cfb1 => return crate::runtime::obj::NID_des_cfb64,
-crypto	runtime	src/evp/cipher.rs	1126	crate::runtime::obj::NID_des_ede3_cfb64
-crypto	runtime	src/evp/cipher.rs	1127	| crate::runtime::obj::NID_des_ede3_cfb8
-crypto	runtime	src/evp/cipher.rs	1128	| crate::runtime::obj::NID_des_ede3_cfb1 => return crate::runtime::obj::NID_des_ede3_cfb64,
-crypto	runtime	src/evp/cipher.rs	1128	| crate::runtime::obj::NID_des_ede3_cfb1 => return crate::runtime::obj::NID_des_ede3_cfb64,
-crypto	provider	src/evp/cipher.rs	2024	let prov = crate::provider::provider_new(
-crypto	provider	src/evp/cipher.rs	2030	(*prov).flags |= crate::provider::FLAG_INITIALIZED;
-crypto	runtime	src/evp/cipher.rs	2253	let m = EVP_CIPHER_meth_new(crate::runtime::obj::NID_aes_128_cfb8, 1, 16);
-crypto	runtime	src/evp/cipher.rs	2256	crate::runtime::obj::NID_aes_128_cfb128,
-crypto	runtime	src/evp/cipher.rs	2276	crate::runtime::bio::zero_state::zero_state_sweep!(EvpCipher => zero_state_sweep_evp_cipher);
+crypto	context	src/evp/cipher.rs	818	while (*fns).function_id != crate::context::dispatch::OSSL_DISPATCH_END {
+crypto	evp	src/evp/cipher.rs	1029	crate::evp::fetch::evp_generic_fetch_from_prov(
+crypto	runtime	src/evp/cipher.rs	1087	return crate::runtime::refcount::up_ref(&(*cipher).refcnt);
+crypto	runtime	src/evp/cipher.rs	1112	match unsafe { crate::runtime::refcount::down_ref(&(*cipher).refcnt) } {
+crypto	runtime	src/evp/cipher.rs	1113	crate::runtime::refcount::DownRef::Last => {}
+crypto	runtime	src/evp/cipher.rs	1116	crate::runtime::refcount::DownRef::Remaining
+crypto	runtime	src/evp/cipher.rs	1117	| crate::runtime::refcount::DownRef::Retired => return,
+crypto	runtime	src/evp/cipher.rs	1184	crate::runtime::obj::NID_rc2_cbc
+crypto	runtime	src/evp/cipher.rs	1185	| crate::runtime::obj::NID_rc2_64_cbc
+crypto	runtime	src/evp/cipher.rs	1186	| crate::runtime::obj::NID_rc2_40_cbc => return crate::runtime::obj::NID_rc2_cbc,
+crypto	runtime	src/evp/cipher.rs	1186	| crate::runtime::obj::NID_rc2_40_cbc => return crate::runtime::obj::NID_rc2_cbc,
+crypto	runtime	src/evp/cipher.rs	1187	crate::runtime::obj::NID_rc4 | crate::runtime::obj::NID_rc4_40 => {
+crypto	runtime	src/evp/cipher.rs	1187	crate::runtime::obj::NID_rc4 | crate::runtime::obj::NID_rc4_40 => {
+crypto	runtime	src/evp/cipher.rs	1188	return crate::runtime::obj::NID_rc4;
+crypto	runtime	src/evp/cipher.rs	1190	crate::runtime::obj::NID_aes_128_cfb128
+crypto	runtime	src/evp/cipher.rs	1191	| crate::runtime::obj::NID_aes_128_cfb8
+crypto	runtime	src/evp/cipher.rs	1192	| crate::runtime::obj::NID_aes_128_cfb1 => return crate::runtime::obj::NID_aes_128_cfb128,
+crypto	runtime	src/evp/cipher.rs	1192	| crate::runtime::obj::NID_aes_128_cfb1 => return crate::runtime::obj::NID_aes_128_cfb128,
+crypto	runtime	src/evp/cipher.rs	1193	crate::runtime::obj::NID_aes_192_cfb128
+crypto	runtime	src/evp/cipher.rs	1194	| crate::runtime::obj::NID_aes_192_cfb8
+crypto	runtime	src/evp/cipher.rs	1195	| crate::runtime::obj::NID_aes_192_cfb1 => return crate::runtime::obj::NID_aes_192_cfb128,
+crypto	runtime	src/evp/cipher.rs	1195	| crate::runtime::obj::NID_aes_192_cfb1 => return crate::runtime::obj::NID_aes_192_cfb128,
+crypto	runtime	src/evp/cipher.rs	1196	crate::runtime::obj::NID_aes_256_cfb128
+crypto	runtime	src/evp/cipher.rs	1197	| crate::runtime::obj::NID_aes_256_cfb8
+crypto	runtime	src/evp/cipher.rs	1198	| crate::runtime::obj::NID_aes_256_cfb1 => return crate::runtime::obj::NID_aes_256_cfb128,
+crypto	runtime	src/evp/cipher.rs	1198	| crate::runtime::obj::NID_aes_256_cfb1 => return crate::runtime::obj::NID_aes_256_cfb128,
+crypto	runtime	src/evp/cipher.rs	1199	crate::runtime::obj::NID_des_cfb64
+crypto	runtime	src/evp/cipher.rs	1200	| crate::runtime::obj::NID_des_cfb8
+crypto	runtime	src/evp/cipher.rs	1201	| crate::runtime::obj::NID_des_cfb1 => return crate::runtime::obj::NID_des_cfb64,
+crypto	runtime	src/evp/cipher.rs	1201	| crate::runtime::obj::NID_des_cfb1 => return crate::runtime::obj::NID_des_cfb64,
+crypto	runtime	src/evp/cipher.rs	1202	crate::runtime::obj::NID_des_ede3_cfb64
+crypto	runtime	src/evp/cipher.rs	1203	| crate::runtime::obj::NID_des_ede3_cfb8
+crypto	runtime	src/evp/cipher.rs	1204	| crate::runtime::obj::NID_des_ede3_cfb1 => return crate::runtime::obj::NID_des_ede3_cfb64,
+crypto	runtime	src/evp/cipher.rs	1204	| crate::runtime::obj::NID_des_ede3_cfb1 => return crate::runtime::obj::NID_des_ede3_cfb64,
+crypto	provider	src/evp/cipher.rs	2100	let prov = crate::provider::provider_new(
+crypto	provider	src/evp/cipher.rs	2106	(*prov).flags |= crate::provider::FLAG_INITIALIZED;
+crypto	runtime	src/evp/cipher.rs	2329	let m = EVP_CIPHER_meth_new(crate::runtime::obj::NID_aes_128_cfb8, 1, 16);
+crypto	runtime	src/evp/cipher.rs	2332	crate::runtime::obj::NID_aes_128_cfb128,
+crypto	runtime	src/evp/cipher.rs	2352	crate::runtime::bio::zero_state::zero_state_sweep!(EvpCipher => zero_state_sweep_evp_cipher);
 crypto	asn1	src/evp/cipher_ctx.rs	63	use crate::asn1::a_type::{d2i_ASN1_TYPE, i2d_ASN1_TYPE, ASN1_TYPE_set};
 crypto	asn1	src/evp/cipher_ctx.rs	64	use crate::asn1::evp_asn1::{
 crypto	asn1	src/evp/cipher_ctx.rs	68	use crate::asn1::layout::*;
@@ -5719,21 +5719,21 @@ crypto	runtime	src/evp/cipher_ctx.rs	88	use crate::runtime::obj::NID_undef;
 crypto	runtime	src/evp/cipher_ctx.rs	89	use crate::runtime::obj::OBJ_nid2sn;
 crypto	asn1	src/evp/cipher_ctx.rs	233	/// **The definition is [`crate::asn1::x_algor::X509Algor`]'s and this is a re-export (D348).**
 crypto	asn1	src/evp/cipher_ctx.rs	240	pub use crate::asn1::x_algor::X509Algor;
-crypto	crypto_abi	src/evp/cipher_ctx.rs	403	unsafe { crate::crypto_abi::OPENSSL_cleanse(cipher_data, ctx_size as usize) };
-crypto	provider	src/evp/cipher_ctx.rs	1334	unsafe { crate::provider::ossl_provider_ctx(prov) }
-crypto	evp	src/evp/cipher_ctx.rs	2030	unsafe { crate::evp::cipher::EVP_CIPHER_fetch(ptr::null_mut(), name, c"".as_ptr()) };
-crypto	evp	src/evp/cipher_ctx.rs	2068	if unsafe { crate::evp::cipher::EVP_CIPHER_can_pipeline(cipher, enc) } == 0 {
-crypto	provider	src/evp/cipher_ctx.rs	2080	let provctx = unsafe { crate::provider::ossl_provider_ctx(prov) };
-crypto	runtime	src/evp/cipher_ctx.rs	2808	site: &crate::runtime::err::err_sites::ErrSite,
-crypto	runtime	src/evp/cipher_ctx.rs	2809	missing_site: &crate::runtime::err::err_sites::ErrSite,
-crypto	runtime	src/evp/cipher_ctx.rs	3111	unsupported: &crate::runtime::err::err_sites::ErrSite,
-crypto	runtime	src/evp/cipher_ctx.rs	3112	param_error: &crate::runtime::err::err_sites::ErrSite,
-crypto	provider	src/evp/cipher_ctx.rs	4846	cipher.prov = core::ptr::dangling_mut::<crate::provider::OsslProvider>();
-crypto	provider	src/evp/cipher_ctx.rs	4907	cipher.prov = core::ptr::dangling_mut::<crate::provider::OsslProvider>();
-crypto	params	src/evp/cipher_ctx.rs	4945	let p = crate::params::OSSL_PARAM_locate_const(params, c"tlsivfixed".as_ptr());
-crypto	params	src/evp/cipher_ctx.rs	4967	let p = crate::params::OSSL_PARAM_locate(params, c"tls1multi_enclen".as_ptr());
-crypto	params	src/evp/cipher_ctx.rs	4969	crate::params::OSSL_PARAM_set_size_t(p, 9);
-crypto	runtime	src/evp/cipher_ctx.rs	5236	crate::runtime::bio::zero_state::zero_state_sweep!(EvpCipherCtx => zero_state_sweep_evp_cipher_ctx);
+crypto	crypto_abi	src/evp/cipher_ctx.rs	368	unsafe { crate::crypto_abi::OPENSSL_cleanse(cipher_data, ctx_size as usize) };
+crypto	provider	src/evp/cipher_ctx.rs	1299	unsafe { crate::provider::ossl_provider_ctx(prov) }
+crypto	evp	src/evp/cipher_ctx.rs	1995	unsafe { crate::evp::cipher::EVP_CIPHER_fetch(ptr::null_mut(), name, c"".as_ptr()) };
+crypto	evp	src/evp/cipher_ctx.rs	2033	if unsafe { crate::evp::cipher::EVP_CIPHER_can_pipeline(cipher, enc) } == 0 {
+crypto	provider	src/evp/cipher_ctx.rs	2045	let provctx = unsafe { crate::provider::ossl_provider_ctx(prov) };
+crypto	runtime	src/evp/cipher_ctx.rs	2773	site: &crate::runtime::err::err_sites::ErrSite,
+crypto	runtime	src/evp/cipher_ctx.rs	2774	missing_site: &crate::runtime::err::err_sites::ErrSite,
+crypto	runtime	src/evp/cipher_ctx.rs	3076	unsupported: &crate::runtime::err::err_sites::ErrSite,
+crypto	runtime	src/evp/cipher_ctx.rs	3077	param_error: &crate::runtime::err::err_sites::ErrSite,
+crypto	provider	src/evp/cipher_ctx.rs	4811	cipher.set_provider(core::ptr::dangling_mut::<crate::provider::OsslProvider>());
+crypto	provider	src/evp/cipher_ctx.rs	4872	cipher.set_provider(core::ptr::dangling_mut::<crate::provider::OsslProvider>());
+crypto	params	src/evp/cipher_ctx.rs	4910	let p = crate::params::OSSL_PARAM_locate_const(params, c"tlsivfixed".as_ptr());
+crypto	params	src/evp/cipher_ctx.rs	4932	let p = crate::params::OSSL_PARAM_locate(params, c"tls1multi_enclen".as_ptr());
+crypto	params	src/evp/cipher_ctx.rs	4934	crate::params::OSSL_PARAM_set_size_t(p, 9);
+crypto	runtime	src/evp/cipher_ctx.rs	5201	crate::runtime::bio::zero_state::zero_state_sweep!(EvpCipherCtx => zero_state_sweep_evp_cipher_ctx);
 crypto	asn1	src/evp/digest.rs	130	use crate::asn1::layout::Asn1String;
 crypto	context	src/evp/digest.rs	131	use crate::context::dispatch::{entry_function, OsslDispatch, OSSL_DISPATCH_END};
 crypto	crypto_abi	src/evp/digest.rs	132	use crate::crypto_abi::{cleanse, CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
@@ -5790,8 +5790,8 @@ crypto	runtime	src/evp/e_aes.rs	79	use crate::runtime::err::{err_sites, raise_si
 crypto	runtime	src/evp/e_aes.rs	80	use crate::runtime::mem_coords::SeamFile;
 crypto	runtime	src/evp/e_aes.rs	81	use crate::runtime::obj::{
 crypto	runtime	src/evp/e_aes.rs	91	use crate::runtime::owned_buf::OwnedBuf;
-crypto	evp	src/evp/e_aes.rs	753	(*gctx).ivlen = crate::evp::cipher::EVP_CIPHER_get_iv_length((*c).cipher);
-crypto	evp	src/evp/e_aes.rs	1915	(*octx).ivlen = crate::evp::cipher::EVP_CIPHER_get_iv_length((*c).cipher);
+crypto	evp	src/evp/e_aes.rs	753	(*gctx).ivlen = crate::evp::cipher::EVP_CIPHER_get_iv_length((*c).cipher());
+crypto	evp	src/evp/e_aes.rs	1915	(*octx).ivlen = crate::evp::cipher::EVP_CIPHER_get_iv_length((*c).cipher());
 crypto	asn1	src/evp/e_aes_cbc_hmac_sha1.rs	34	use crate::asn1::layout::Asn1Type;
 crypto	digest	src/evp/e_aes_cbc_hmac_sha1.rs	35	use crate::digest::sha1::SHA1_Update;
 crypto	evp	src/evp/e_aes_cbc_hmac_sha1.rs	36	use crate::evp::cipher::EvpCipher;
@@ -6951,7 +6951,7 @@ crypto	runtime	src/http/http_lib.rs	51	use crate::runtime::err::{raise_site, rai
 crypto	runtime	src/http/http_lib.rs	52	use crate::runtime::getenv::ossl_safe_getenv;
 crypto	runtime	src/http/http_lib.rs	53	use crate::runtime::mem_coords::SeamFile;
 crypto	runtime	src/http/http_lib.rs	54	use crate::runtime::owned_str::OwnedStr;
-crypto	bn	src/lib.rs	261	// `crate::bn::bn_srp`) land here; `SRP_VBASE_init` waits on Phase 13's `TXT_DB_read`. See
+crypto	bn	src/lib.rs	263	// `crate::bn::bn_srp`) land here; `SRP_VBASE_init` waits on Phase 13's `TXT_DB_read`. See
 crypto	crypto_abi	src/mac/cmac.rs	47	use crate::crypto_abi::{cleanse, CRYPTO_free, CRYPTO_malloc};
 crypto	evp	src/mac/cmac.rs	48	use crate::evp::cipher::EvpCipher;
 crypto	evp	src/mac/cmac.rs	49	use crate::evp::cipher_ctx::{
@@ -12096,18 +12096,18 @@ ssl	runtime	src/ssl/ssl_cert_comp.rs	594	use crate::runtime::refcount::REF_DESTR
 ssl	context	src/ssl/ssl_ciph.rs	43	use crate::context::OSSL_LIB_CTX_get_data;
 ssl	crypto_abi	src/ssl/ssl_ciph.rs	44	use crate::crypto_abi::OBJ_nid2sn;
 ssl	crypto_abi	src/ssl/ssl_ciph.rs	45	use crate::crypto_abi::{ERR_pop_to_mark, ERR_set_mark};
-ssl	evp	src/ssl/ssl_ciph.rs	46	use crate::evp::cipher::{EVP_CIPHER_fetch, EVP_CIPHER_free, EvpCipher};
+ssl	evp	src/ssl/ssl_ciph.rs	46	use crate::evp::cipher::{EVP_CIPHER_fetch, EVP_CIPHER_free};
 ssl	evp	src/ssl/ssl_ciph.rs	47	use crate::evp::digest::{EVP_MD_fetch, EVP_MD_free, EvpMd};
 ssl	evp	src/ssl/ssl_ciph.rs	48	use crate::evp::exchange::{EVP_KEYEXCH_fetch, EVP_KEYEXCH_free};
 ssl	evp	src/ssl/ssl_ciph.rs	49	use crate::evp::legacy_evp::EVP_get_digestbyname;
 ssl	evp	src/ssl/ssl_ciph.rs	50	use crate::evp::signature::{EVP_SIGNATURE_fetch, EVP_SIGNATURE_free};
-ssl	ffi	src/ssl/ssl_ciph.rs	51	use crate::ffi::guard_ffi;
-ssl	runtime	src/ssl/ssl_ciph.rs	52	use crate::runtime::bio::comp::{COMP_get_name, COMP_get_type, CompMethod};
-ssl	runtime	src/ssl/ssl_ciph.rs	53	use crate::runtime::mem_coords::SeamFile;
-ssl	runtime	src/ssl/ssl_ciph.rs	54	use crate::runtime::obj::NID_undef;
-ssl	runtime	src/ssl/ssl_ciph.rs	55	use crate::runtime::owned_buf::OwnedBuf;
-ssl	runtime	src/ssl/ssl_ciph.rs	56	use crate::runtime::stack::{
-ssl	crypto_abi	src/ssl/ssl_ciph.rs	892	crate::crypto_abi::CONF_parse_list(
+ssl	ffi	src/ssl/ssl_ciph.rs	52	use crate::ffi::guard_ffi;
+ssl	runtime	src/ssl/ssl_ciph.rs	53	use crate::runtime::bio::comp::{COMP_get_name, COMP_get_type, CompMethod};
+ssl	runtime	src/ssl/ssl_ciph.rs	54	use crate::runtime::mem_coords::SeamFile;
+ssl	runtime	src/ssl/ssl_ciph.rs	55	use crate::runtime::obj::NID_undef;
+ssl	runtime	src/ssl/ssl_ciph.rs	56	use crate::runtime::owned_buf::OwnedBuf;
+ssl	runtime	src/ssl/ssl_ciph.rs	57	use crate::runtime::stack::{
+ssl	crypto_abi	src/ssl/ssl_ciph.rs	893	crate::crypto_abi::CONF_parse_list(
 ssl	crypto_abi	src/ssl/ssl_conf.rs	82	use crate::crypto_abi::CONF_parse_list;
 ssl	ffi	src/ssl/ssl_conf.rs	83	use crate::ffi::guard_ffi;
 ssl	runtime	src/ssl/ssl_conf.rs	84	use crate::runtime::mem_coords::SeamFile;
@@ -12537,84 +12537,82 @@ ssl	rand	src/ssl/statem/statem_srvr.rs	4478	if unsafe { crate::rand::rand_lib::R
 ssl	digest	src/ssl/statem/statem_srvr.rs	4515	crate::digest::sha2::SHA256(ticket.as_ptr(), TLS12_TICKET_LEN, digest.as_mut_ptr());
 ssl	evp	src/ssl/statem/statem_srvr.rs	4561	use crate::evp::cipher_ctx::{
 ssl	mac	src/ssl/statem/statem_srvr.rs	4564	use crate::mac::hmac::{HMAC_CTX_new, HMAC_Final, HMAC_Update};
-ssl	evp	src/ssl/statem/statem_srvr.rs	4601	let ctx = OwnedCtx::<crate::evp::cipher_ctx::EvpCipherCtx>::new(EVP_CIPHER_CTX_new())?;
 ssl	mac	src/ssl/statem/statem_srvr.rs	4605	let hctx = OwnedCtx::<crate::mac::hmac::HmacCtx>::new(HMAC_CTX_new())?;
 ssl	evp	src/ssl/statem/statem_srvr.rs	4693	use crate::evp::cipher_ctx::{
 ssl	mac	src/ssl/statem/statem_srvr.rs	4696	use crate::mac::hmac::{HMAC_CTX_new, HMAC_Final, HMAC_Update};
-ssl	evp	src/ssl/statem/statem_srvr.rs	4713	let Some(ctx) = OwnedCtx::<crate::evp::cipher_ctx::EvpCipherCtx>::new(EVP_CIPHER_CTX_new())
-ssl	mac	src/ssl/statem/statem_srvr.rs	4720	let Some(hctx) = OwnedCtx::<crate::mac::hmac::HmacCtx>::new(HMAC_CTX_new()) else {
-ssl	mac	src/ssl/statem/statem_srvr.rs	4746	let mlen = crate::mac::hmac::HMAC_size(hctx.as_ptr());
-ssl	rand	src/ssl/statem/statem_srvr.rs	4832	if crate::rand::rand_lib::RAND_bytes(age_add.as_mut_ptr(), 4) <= 0 {
-ssl	runtime	src/ssl/statem/statem_srvr.rs	5117	let mut pms = crate::runtime::secret::SecretArray::<80>::new();
-ssl	evp	src/ssl/statem/statem_srvr.rs	5135	let rsa = unsafe { (*cpk).privatekey }.cast::<crate::evp::pkey::EvpPkey>();
-ssl	evp	src/ssl/statem/statem_srvr.rs	5139	let ctx = unsafe { crate::evp::pkey_ctx::EVP_PKEY_CTX_new_from_pkey(libctx, rsa, propq) };
-ssl	params	src/ssl/statem/statem_srvr.rs	5148	let mut params = [crate::params::OSSL_PARAM_construct_end(); 2];
-ssl	params	src/ssl/statem/statem_srvr.rs	5151	crate::params::OSSL_PARAM_construct_uint(
-ssl	evp	src/ssl/statem/statem_srvr.rs	5158	crate::evp::asymcipher::EVP_PKEY_decrypt_init(ctx) > 0
-ssl	rsa	src/ssl/statem/statem_srvr.rs	5159	&& crate::rsa::ctrl::EVP_PKEY_CTX_set_rsa_padding(
-ssl	evp	src/ssl/statem/statem_srvr.rs	5161	crate::evp::pkey_ctx::RSA_PKCS1_WITH_TLS_PADDING,
-ssl	evp	src/ssl/statem/statem_srvr.rs	5163	&& crate::evp::pkey_ctx::EVP_PKEY_CTX_set_params(ctx, params.as_ptr()) > 0
-ssl	evp	src/ssl/statem/statem_srvr.rs	5169	crate::evp::asymcipher::EVP_PKEY_decrypt(
-ssl	evp	src/ssl/statem/statem_srvr.rs	5178	unsafe { crate::evp::pkey_ctx::EVP_PKEY_CTX_free(ctx) };
-ssl	evp	src/ssl/statem/statem_srvr.rs	5198	crate::evp::pkey::EVP_PKEY_free((*s).peer_tmp.cast());
-ssl	packet	src/ssl/statem/statem_srvr.rs	6078	let mut pkt: crate::packet::Wpacket = core::mem::zeroed();
-ssl	packet	src/ssl/statem/statem_srvr.rs	6080	crate::packet::WPACKET_init_static_len(&mut pkt, buf.as_mut_ptr(), buf.len(), 0),
-ssl	packet	src/ssl/statem/statem_srvr.rs	6084	crate::packet::WPACKET_cleanup(&mut pkt);
-ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	6771	use crate::crypto_abi::BIO_new;
-ssl	runtime	src/ssl/statem/statem_srvr.rs	6772	use crate::runtime::bio::bss_mem::BIO_s_mem;
-ssl	runtime	src/ssl/statem/statem_srvr.rs	6773	use crate::runtime::bio::{BIO_ctrl_pending, BIO_read};
-ssl	rand	src/ssl/statem/statem_srvr.rs	6844	unsafe { crate::rand::rand_lib::RAND_bytes(warm.as_mut_ptr(), 8) };
-ssl	x509	src/ssl/statem/statem_srvr.rs	6943	unsafe fn oversized_certificate() -> *mut crate::x509::x_x509::X509 {
-ssl	asn1_leaf	src/ssl/statem/statem_srvr.rs	6944	use crate::asn1_leaf::MBSTRING_UTF8;
-ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	6945	use crate::crypto_abi::ASN1_INTEGER_set;
-ssl	evp	src/ssl/statem/statem_srvr.rs	6946	use crate::evp::legacy_sha::EVP_sha256;
-ssl	evp	src/ssl/statem/statem_srvr.rs	6947	use crate::evp::pkey::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
-ssl	x509	src/ssl/statem/statem_srvr.rs	6948	use crate::x509::x509_set::{
-ssl	x509	src/ssl/statem/statem_srvr.rs	6951	use crate::x509::x509_vfy::X509_gmtime_adj;
-ssl	x509	src/ssl/statem/statem_srvr.rs	6952	use crate::x509::x509name::X509_NAME_add_entry_by_txt;
-ssl	x509	src/ssl/statem/statem_srvr.rs	6953	use crate::x509::x_all::X509_sign;
-ssl	x509	src/ssl/statem/statem_srvr.rs	6954	use crate::x509::x_name::{X509_NAME_free, X509_NAME_new};
-ssl	x509	src/ssl/statem/statem_srvr.rs	6955	use crate::x509::x_x509::{i2d_X509, X509_new};
-ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	7046	let bio = crate::crypto_abi::BIO_new(crate::runtime::bio::bss_mem::BIO_s_mem());
-ssl	runtime	src/ssl/statem/statem_srvr.rs	7046	let bio = crate::crypto_abi::BIO_new(crate::runtime::bio::bss_mem::BIO_s_mem());
-ssl	x509	src/ssl/statem/statem_srvr.rs	7055	crate::x509::x_x509::X509_free(x);
-ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	7082	use crate::crypto_abi::{BIO_free, BIO_new};
-ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	7083	use crate::crypto_abi::{ERR_clear_error, ERR_get_error, ERR_peek_error};
-ssl	evp	src/ssl/statem/statem_srvr.rs	7084	use crate::evp::asymcipher::{EVP_PKEY_encrypt, EVP_PKEY_encrypt_init};
-ssl	evp	src/ssl/statem/statem_srvr.rs	7085	use crate::evp::legacy_sha::EVP_sha256;
-ssl	evp	src/ssl/statem/statem_srvr.rs	7086	use crate::evp::pkey::{
-ssl	evp	src/ssl/statem/statem_srvr.rs	7089	use crate::evp::pkey_ctx::{
-ssl	rsa	src/ssl/statem/statem_srvr.rs	7092	use crate::rsa::ctrl::EVP_PKEY_CTX_set_rsa_padding;
-ssl	runtime	src/ssl/statem/statem_srvr.rs	7093	use crate::runtime::bio::Bio;
-ssl	runtime	src/ssl/statem/statem_srvr.rs	7094	use crate::runtime::bio::{
-ssl	runtime	src/ssl/statem/statem_srvr.rs	7097	use crate::runtime::obj as o;
-ssl	x509	src/ssl/statem/statem_srvr.rs	7111	use crate::x509::x509_set::{
-ssl	x509	src/ssl/statem/statem_srvr.rs	7114	use crate::x509::x509_vfy::X509_gmtime_adj;
-ssl	x509	src/ssl/statem/statem_srvr.rs	7115	use crate::x509::x509name::X509_NAME_add_entry_by_txt;
-ssl	x509	src/ssl/statem/statem_srvr.rs	7116	use crate::x509::x_all::X509_sign;
-ssl	x509	src/ssl/statem/statem_srvr.rs	7117	use crate::x509::x_name::{X509_NAME_free, X509_NAME_new};
-ssl	x509	src/ssl/statem/statem_srvr.rs	7118	use crate::x509::x_x509::{X509_free, X509_new, X509};
-ssl	asn1_leaf	src/ssl/statem/statem_srvr.rs	7131	use crate::asn1_leaf::MBSTRING_UTF8;
-ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	7132	use crate::crypto_abi::ASN1_INTEGER_set;
-ssl	asn1_leaf	src/ssl/statem/statem_srvr.rs	7182	use crate::asn1_leaf::MBSTRING_UTF8;
-ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	7183	use crate::crypto_abi::ASN1_INTEGER_set;
-ssl	evp	src/ssl/statem/statem_srvr.rs	7184	use crate::evp::legacy_sha::{EVP_sha384, EVP_sha512};
-ssl	x509	src/ssl/statem/statem_srvr.rs	7685	let server_key = crate::x509::x509_cmp::X509_get0_pubkey((*cpk).x509);
-ssl	provider	src/ssl/statem/statem_srvr.rs	8307	let cached = crate::provider::capabilities::tls_group_tls_name(row.group_id)
-ssl	evp	src/ssl/statem/statem_srvr.rs	8365	use crate::evp::pkey_ctx::{EVP_PKEY_EC, EVP_PKEY_RSA};
-ssl	ec	src/ssl/statem/statem_srvr.rs	8744	use crate::ec::key::EC_KEY_new_by_curve_name;
-ssl	evp	src/ssl/statem/statem_srvr.rs	8745	use crate::evp::pkey_ctx::EVP_PKEY_EC;
-ssl	evp	src/ssl/statem/statem_srvr.rs	8754	let pkey = crate::evp::pkey::EVP_PKEY_new();
-ssl	evp	src/ssl/statem/statem_srvr.rs	8758	crate::evp::pkey::EVP_PKEY_assign(pkey, EVP_PKEY_EC, ec.cast()),
-ssl	runtime	src/ssl/statem/statem_srvr.rs	9204	unsafe fn cipher_names(sk: *mut crate::runtime::stack::OpenSslStack) -> Vec<String> {
-ssl	runtime	src/ssl/statem/statem_srvr.rs	9209	let n = unsafe { crate::runtime::stack::OPENSSL_sk_num(sk) };
-ssl	runtime	src/ssl/statem/statem_srvr.rs	9213	let c = unsafe { crate::runtime::stack::OPENSSL_sk_value(sk, i) }
-ssl	ec	src/ssl/statem/statem_srvr.rs	9364	use crate::ec::key::{EC_KEY_free, EC_KEY_new_by_curve_name};
-ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	9858	use crate::crypto_abi::BIO_new;
-ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	9859	use crate::crypto_abi::ERR_clear_error;
-ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	9860	use crate::crypto_abi::ERR_get_error;
-ssl	runtime	src/ssl/statem/statem_srvr.rs	9861	use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_read};
-ssl	runtime	src/ssl/statem/statem_srvr.rs	9862	use crate::runtime::stack::{OPENSSL_sk_num, OPENSSL_sk_value};
+ssl	mac	src/ssl/statem/statem_srvr.rs	4719	let Some(hctx) = OwnedCtx::<crate::mac::hmac::HmacCtx>::new(HMAC_CTX_new()) else {
+ssl	mac	src/ssl/statem/statem_srvr.rs	4745	let mlen = crate::mac::hmac::HMAC_size(hctx.as_ptr());
+ssl	rand	src/ssl/statem/statem_srvr.rs	4831	if crate::rand::rand_lib::RAND_bytes(age_add.as_mut_ptr(), 4) <= 0 {
+ssl	runtime	src/ssl/statem/statem_srvr.rs	5116	let mut pms = crate::runtime::secret::SecretArray::<80>::new();
+ssl	evp	src/ssl/statem/statem_srvr.rs	5134	let rsa = unsafe { (*cpk).privatekey }.cast::<crate::evp::pkey::EvpPkey>();
+ssl	evp	src/ssl/statem/statem_srvr.rs	5138	let ctx = unsafe { crate::evp::pkey_ctx::EVP_PKEY_CTX_new_from_pkey(libctx, rsa, propq) };
+ssl	params	src/ssl/statem/statem_srvr.rs	5147	let mut params = [crate::params::OSSL_PARAM_construct_end(); 2];
+ssl	params	src/ssl/statem/statem_srvr.rs	5150	crate::params::OSSL_PARAM_construct_uint(
+ssl	evp	src/ssl/statem/statem_srvr.rs	5157	crate::evp::asymcipher::EVP_PKEY_decrypt_init(ctx) > 0
+ssl	rsa	src/ssl/statem/statem_srvr.rs	5158	&& crate::rsa::ctrl::EVP_PKEY_CTX_set_rsa_padding(
+ssl	evp	src/ssl/statem/statem_srvr.rs	5160	crate::evp::pkey_ctx::RSA_PKCS1_WITH_TLS_PADDING,
+ssl	evp	src/ssl/statem/statem_srvr.rs	5162	&& crate::evp::pkey_ctx::EVP_PKEY_CTX_set_params(ctx, params.as_ptr()) > 0
+ssl	evp	src/ssl/statem/statem_srvr.rs	5168	crate::evp::asymcipher::EVP_PKEY_decrypt(
+ssl	evp	src/ssl/statem/statem_srvr.rs	5177	unsafe { crate::evp::pkey_ctx::EVP_PKEY_CTX_free(ctx) };
+ssl	evp	src/ssl/statem/statem_srvr.rs	5197	crate::evp::pkey::EVP_PKEY_free((*s).peer_tmp.cast());
+ssl	packet	src/ssl/statem/statem_srvr.rs	6077	let mut pkt: crate::packet::Wpacket = core::mem::zeroed();
+ssl	packet	src/ssl/statem/statem_srvr.rs	6079	crate::packet::WPACKET_init_static_len(&mut pkt, buf.as_mut_ptr(), buf.len(), 0),
+ssl	packet	src/ssl/statem/statem_srvr.rs	6083	crate::packet::WPACKET_cleanup(&mut pkt);
+ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	6770	use crate::crypto_abi::BIO_new;
+ssl	runtime	src/ssl/statem/statem_srvr.rs	6771	use crate::runtime::bio::bss_mem::BIO_s_mem;
+ssl	runtime	src/ssl/statem/statem_srvr.rs	6772	use crate::runtime::bio::{BIO_ctrl_pending, BIO_read};
+ssl	rand	src/ssl/statem/statem_srvr.rs	6843	unsafe { crate::rand::rand_lib::RAND_bytes(warm.as_mut_ptr(), 8) };
+ssl	x509	src/ssl/statem/statem_srvr.rs	6942	unsafe fn oversized_certificate() -> *mut crate::x509::x_x509::X509 {
+ssl	asn1_leaf	src/ssl/statem/statem_srvr.rs	6943	use crate::asn1_leaf::MBSTRING_UTF8;
+ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	6944	use crate::crypto_abi::ASN1_INTEGER_set;
+ssl	evp	src/ssl/statem/statem_srvr.rs	6945	use crate::evp::legacy_sha::EVP_sha256;
+ssl	evp	src/ssl/statem/statem_srvr.rs	6946	use crate::evp::pkey::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
+ssl	x509	src/ssl/statem/statem_srvr.rs	6947	use crate::x509::x509_set::{
+ssl	x509	src/ssl/statem/statem_srvr.rs	6950	use crate::x509::x509_vfy::X509_gmtime_adj;
+ssl	x509	src/ssl/statem/statem_srvr.rs	6951	use crate::x509::x509name::X509_NAME_add_entry_by_txt;
+ssl	x509	src/ssl/statem/statem_srvr.rs	6952	use crate::x509::x_all::X509_sign;
+ssl	x509	src/ssl/statem/statem_srvr.rs	6953	use crate::x509::x_name::{X509_NAME_free, X509_NAME_new};
+ssl	x509	src/ssl/statem/statem_srvr.rs	6954	use crate::x509::x_x509::{i2d_X509, X509_new};
+ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	7045	let bio = crate::crypto_abi::BIO_new(crate::runtime::bio::bss_mem::BIO_s_mem());
+ssl	runtime	src/ssl/statem/statem_srvr.rs	7045	let bio = crate::crypto_abi::BIO_new(crate::runtime::bio::bss_mem::BIO_s_mem());
+ssl	x509	src/ssl/statem/statem_srvr.rs	7054	crate::x509::x_x509::X509_free(x);
+ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	7081	use crate::crypto_abi::{BIO_free, BIO_new};
+ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	7082	use crate::crypto_abi::{ERR_clear_error, ERR_get_error, ERR_peek_error};
+ssl	evp	src/ssl/statem/statem_srvr.rs	7083	use crate::evp::asymcipher::{EVP_PKEY_encrypt, EVP_PKEY_encrypt_init};
+ssl	evp	src/ssl/statem/statem_srvr.rs	7084	use crate::evp::legacy_sha::EVP_sha256;
+ssl	evp	src/ssl/statem/statem_srvr.rs	7085	use crate::evp::pkey::{
+ssl	evp	src/ssl/statem/statem_srvr.rs	7088	use crate::evp::pkey_ctx::{
+ssl	rsa	src/ssl/statem/statem_srvr.rs	7091	use crate::rsa::ctrl::EVP_PKEY_CTX_set_rsa_padding;
+ssl	runtime	src/ssl/statem/statem_srvr.rs	7092	use crate::runtime::bio::Bio;
+ssl	runtime	src/ssl/statem/statem_srvr.rs	7093	use crate::runtime::bio::{
+ssl	runtime	src/ssl/statem/statem_srvr.rs	7096	use crate::runtime::obj as o;
+ssl	x509	src/ssl/statem/statem_srvr.rs	7110	use crate::x509::x509_set::{
+ssl	x509	src/ssl/statem/statem_srvr.rs	7113	use crate::x509::x509_vfy::X509_gmtime_adj;
+ssl	x509	src/ssl/statem/statem_srvr.rs	7114	use crate::x509::x509name::X509_NAME_add_entry_by_txt;
+ssl	x509	src/ssl/statem/statem_srvr.rs	7115	use crate::x509::x_all::X509_sign;
+ssl	x509	src/ssl/statem/statem_srvr.rs	7116	use crate::x509::x_name::{X509_NAME_free, X509_NAME_new};
+ssl	x509	src/ssl/statem/statem_srvr.rs	7117	use crate::x509::x_x509::{X509_free, X509_new, X509};
+ssl	asn1_leaf	src/ssl/statem/statem_srvr.rs	7130	use crate::asn1_leaf::MBSTRING_UTF8;
+ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	7131	use crate::crypto_abi::ASN1_INTEGER_set;
+ssl	asn1_leaf	src/ssl/statem/statem_srvr.rs	7181	use crate::asn1_leaf::MBSTRING_UTF8;
+ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	7182	use crate::crypto_abi::ASN1_INTEGER_set;
+ssl	evp	src/ssl/statem/statem_srvr.rs	7183	use crate::evp::legacy_sha::{EVP_sha384, EVP_sha512};
+ssl	x509	src/ssl/statem/statem_srvr.rs	7684	let server_key = crate::x509::x509_cmp::X509_get0_pubkey((*cpk).x509);
+ssl	provider	src/ssl/statem/statem_srvr.rs	8306	let cached = crate::provider::capabilities::tls_group_tls_name(row.group_id)
+ssl	evp	src/ssl/statem/statem_srvr.rs	8364	use crate::evp::pkey_ctx::{EVP_PKEY_EC, EVP_PKEY_RSA};
+ssl	ec	src/ssl/statem/statem_srvr.rs	8743	use crate::ec::key::EC_KEY_new_by_curve_name;
+ssl	evp	src/ssl/statem/statem_srvr.rs	8744	use crate::evp::pkey_ctx::EVP_PKEY_EC;
+ssl	evp	src/ssl/statem/statem_srvr.rs	8753	let pkey = crate::evp::pkey::EVP_PKEY_new();
+ssl	evp	src/ssl/statem/statem_srvr.rs	8757	crate::evp::pkey::EVP_PKEY_assign(pkey, EVP_PKEY_EC, ec.cast()),
+ssl	runtime	src/ssl/statem/statem_srvr.rs	9203	unsafe fn cipher_names(sk: *mut crate::runtime::stack::OpenSslStack) -> Vec<String> {
+ssl	runtime	src/ssl/statem/statem_srvr.rs	9208	let n = unsafe { crate::runtime::stack::OPENSSL_sk_num(sk) };
+ssl	runtime	src/ssl/statem/statem_srvr.rs	9212	let c = unsafe { crate::runtime::stack::OPENSSL_sk_value(sk, i) }
+ssl	ec	src/ssl/statem/statem_srvr.rs	9363	use crate::ec::key::{EC_KEY_free, EC_KEY_new_by_curve_name};
+ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	9857	use crate::crypto_abi::BIO_new;
+ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	9858	use crate::crypto_abi::ERR_clear_error;
+ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	9859	use crate::crypto_abi::ERR_get_error;
+ssl	runtime	src/ssl/statem/statem_srvr.rs	9860	use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_read};
+ssl	runtime	src/ssl/statem/statem_srvr.rs	9861	use crate::runtime::stack::{OPENSSL_sk_num, OPENSSL_sk_value};
 ssl	evp	src/ssl/t1_enc.rs	35	use crate::evp::cipher::{EVP_CIPHER_fetch, EVP_CIPHER_free, EVP_CIPHER_get_key_length};
 ssl	evp	src/ssl/t1_enc.rs	36	use crate::evp::cipher_ctx::{
 ssl	evp	src/ssl/t1_enc.rs	41	use crate::evp::digest::EVP_MD_get_size;

@@ -358,7 +358,7 @@ unsafe extern "C" fn aes_init_key(
         return 0;
     }
     // SAFETY: `ctx` is live and `cipher` is the method it borrowed.
-    let mode = unsafe { EVP_CIPHER_get_mode((*ctx).cipher) };
+    let mode = unsafe { EVP_CIPHER_get_mode((*ctx).cipher()) };
     let ret;
     if (mode == EVP_CIPH_ECB_MODE || mode == EVP_CIPH_CBC_MODE) && enc == 0 {
         // SAFETY: `key` is readable and `ks` writable per the contract.
@@ -750,7 +750,7 @@ unsafe extern "C" fn aes_gcm_ctrl(
             unsafe {
                 (*gctx).key_set = 0;
                 (*gctx).iv_set = 0;
-                (*gctx).ivlen = crate::evp::cipher::EVP_CIPHER_get_iv_length((*c).cipher);
+                (*gctx).ivlen = crate::evp::cipher::EVP_CIPHER_get_iv_length((*c).cipher());
                 (*gctx).iv = (*c).iv.as_mut_ptr();
                 (*gctx).taglen = -1;
                 (*gctx).iv_gen = 0;
@@ -1912,7 +1912,7 @@ unsafe extern "C" fn aes_ocb_ctrl(
             unsafe {
                 (*octx).key_set = 0;
                 (*octx).iv_set = 0;
-                (*octx).ivlen = crate::evp::cipher::EVP_CIPHER_get_iv_length((*c).cipher);
+                (*octx).ivlen = crate::evp::cipher::EVP_CIPHER_get_iv_length((*c).cipher());
                 (*octx).iv = (*c).iv.as_mut_ptr();
                 (*octx).taglen = 16;
                 (*octx).data_buf_len = 0;
@@ -2286,25 +2286,25 @@ const fn legacy_cipher(
         prov: ptr::null_mut(),
         refcnt: AtomicI32::new(0),
         newctx: None,
-        einit: None,
-        dinit: None,
+        einit: ptr::null_mut(),
+        dinit: ptr::null_mut(),
         cupdate: None,
         cfinal: None,
         ccipher: None,
-        p_einit: None,
-        p_dinit: None,
+        p_einit: ptr::null_mut(),
+        p_dinit: ptr::null_mut(),
         p_cupdate: None,
         p_cfinal: None,
         freectx: None,
         dupctx: None,
-        get_params: None,
-        get_ctx_params: None,
-        set_ctx_params: None,
-        gettable_params: None,
-        gettable_ctx_params: None,
-        settable_ctx_params: None,
-        einit_skey: None,
-        dinit_skey: None,
+        get_params: ptr::null_mut(),
+        get_ctx_params: ptr::null_mut(),
+        set_ctx_params: ptr::null_mut(),
+        gettable_params: ptr::null_mut(),
+        gettable_ctx_params: ptr::null_mut(),
+        settable_ctx_params: ptr::null_mut(),
+        einit_skey: ptr::null_mut(),
+        dinit_skey: ptr::null_mut(),
     })
 }
 

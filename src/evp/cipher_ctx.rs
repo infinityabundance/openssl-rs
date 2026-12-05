@@ -239,71 +239,36 @@ const LINE_FREE_AID: c_int = 1517;
 /// a second one.
 pub use crate::asn1::x_algor::X509Algor;
 
-/// `struct evp_cipher_ctx_st` — `EVP_CIPHER_CTX`, from `crypto/evp/evp_local.h`.
-///
-/// The authority's field order, and the two runs of it are commented as the authority comments
-/// them: everything above `numpipes` is the state the legacy half maintains, and `algctx` /
-/// `fetched_cipher` are the provider-side pair. `engine` is always NULL in this crate — see the
-/// module documentation — and is kept so the layout is the authority's.
-///
-/// **`pub` for the reason every internal type in an exported signature is**: `EVP_CIPHER_CTX_new`,
-/// `EVP_CIPHER_CTX_dup` and the rest are exported, Rust requires an exported parameter's type to
-/// be at least as visible, and the authority keeps this struct in a non-installed header. Every
-/// field is `pub(crate)`.
-#[repr(C)]
-pub struct EvpCipherCtx {
-    /// `const EVP_CIPHER *cipher` — borrowed; the reference is held by `fetched_cipher`.
-    pub(crate) cipher: *const EvpCipher,
-    /// `ENGINE *engine` — **always NULL** here; ENGINE is Phase 13's.
-    pub(crate) engine: *mut c_void,
-    /// `int encrypt` — 1 while encrypting, 0 while decrypting.
-    pub(crate) encrypt: c_int,
-    /// `int buf_len` — how many bytes of a partial block are held in `buf`.
-    pub(crate) buf_len: c_int,
-    /// `unsigned char oiv[EVP_MAX_IV_LENGTH]` — the IV as it was given.
-    pub(crate) oiv: [c_uchar; EVP_MAX_IV_LENGTH],
-    /// `unsigned char iv[EVP_MAX_IV_LENGTH]` — the running IV.
-    pub(crate) iv: [c_uchar; EVP_MAX_IV_LENGTH],
-    /// `unsigned char buf[EVP_MAX_BLOCK_LENGTH]` — the partial block.
-    pub(crate) buf: [c_uchar; EVP_MAX_BLOCK_LENGTH],
-    /// `int num` — the counter CFB, OFB and CTR keep; not a byte count.
-    pub(crate) num: c_int,
-    /// `void *app_data` — untouched by this crate.
-    pub(crate) app_data: *mut c_void,
-    /// `int key_len` — cached, and **-1 means "ask the provider"**.
-    pub(crate) key_len: c_int,
-    /// `int iv_len` — cached, and -1 means "ask the provider".
-    pub(crate) iv_len: c_int,
-    /// `unsigned long flags` — `EVP_CIPH_*`, and on a context the caller may set.
-    pub(crate) flags: c_ulong,
-    /// `void *cipher_data` — the legacy implementation's own block.
-    ///
-    /// **Retained raw boundary.** The block is a `#[repr(C)]` member whose stable address the ABI
-    /// hands out (`EVP_CIPHER_CTX_get_cipher_data`), whose size is the *dynamic* `cipher->ctx_size`
-    /// rather than `size_of::<Self>()`, and whose release the authority performs inline in
-    /// `EVP_CIPHER_CTX_reset` and in the two legacy init sites at their own `__LINE__`s. It cannot
-    /// become an owned Rust block without changing the layout the ABI publishes or the release
-    /// coordinate a caller's `CRYPTO_set_mem_functions` hook observes, so it stays a raw pointer
-    /// released by the authority's own `CRYPTO_free`/`CRYPTO_clear_free` at those sites.
-    ///
-    /// The allocation provenance and extent come from one of two places: this file's own
-    /// `CRYPTO_zalloc` in `evp_cipher_init_legacy_internal` (where the size is exactly
-    /// `cipher->ctx_size`), or the caller of `EVP_CIPHER_CTX_set_cipher_data` (whose contract
-    /// requires a seam-allocated block of at least that size). Both release sites rely on that
-    /// contract; see the setter's `# Safety` section.
-    pub(crate) cipher_data: *mut c_void,
-    /// `int final_used`.
-    pub(crate) final_used: c_int,
-    /// `int block_mask` — `block_size - 1`, set at init.
-    pub(crate) block_mask: c_int,
-    /// `unsigned char final[EVP_MAX_BLOCK_LENGTH]`.
-    pub(crate) final_: [c_uchar; EVP_MAX_BLOCK_LENGTH],
-    /// `size_t numpipes` — 0 unless this context was armed for a pipeline.
-    pub(crate) numpipes: usize,
-    /// `void *algctx` — the provider's own context, from `newctx`.
-    pub(crate) algctx: *mut c_void,
-    /// `EVP_CIPHER *fetched_cipher` — **owned**; `cipher` borrows it.
-    pub(crate) fetched_cipher: *mut EvpCipher,
+/// `struct evp_cipher_ctx_st` — see [`crate::evp_leaf::EvpCipherCtx`].
+pub use crate::evp_leaf::EvpCipherCtx;
+
+/// Typed accessors for the fields `EvpCipherCtx` stores as `void *`.
+impl EvpCipherCtx {
+    /// # Contract
+    /// `cipher` is NULL or a live `EvpCipher` this context borrowed; the owning reference is held
+    /// by `fetched_cipher`. Only this module writes the field.
+    pub(crate) fn cipher(&self) -> *const EvpCipher {
+        self.cipher.cast::<EvpCipher>()
+    }
+
+    /// # Contract
+    /// The same as [`Self::cipher`].
+    pub(crate) fn set_cipher(&mut self, cipher: *const EvpCipher) {
+        self.cipher = cipher.cast::<c_void>();
+    }
+
+    /// # Contract
+    /// `fetched_cipher` is NULL or a live `EvpCipher` this context owns (the reference
+    /// `EVP_CIPHER_up_ref` took). Only this module writes the field.
+    pub(crate) fn fetched_cipher(&self) -> *mut EvpCipher {
+        self.fetched_cipher.cast::<EvpCipher>()
+    }
+
+    /// # Contract
+    /// The same as [`Self::fetched_cipher`].
+    pub(crate) fn set_fetched_cipher(&mut self, cipher: *mut EvpCipher) {
+        self.fetched_cipher = cipher.cast::<c_void>();
+    }
 }
 
 /// The context's destructor is the authority's `EVP_CIPHER_CTX_free` body: `EVP_CIPHER_CTX_reset`
@@ -373,13 +338,13 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_reset(ctx: *mut EvpCipherCtx) -> c_int {
         return 1;
     }
     // SAFETY: `ctx` is live per the contract.
-    let cipher = unsafe { (*ctx).cipher };
+    let cipher = unsafe { (*ctx).cipher() };
     // SAFETY: `cipher` is NULL or the live method this context borrowed.
     let prov = if cipher.is_null() {
         ptr::null_mut()
     } else {
         // SAFETY: `cipher` is NULL or the live method this context holds.
-        unsafe { (*cipher).prov }
+        unsafe { (*cipher).provider() }
     };
 
     if cipher.is_null() || prov.is_null() {
@@ -426,7 +391,7 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_reset(ctx: *mut EvpCipherCtx) -> c_int {
             unsafe { (*ctx).algctx = ptr::null_mut() };
         }
         // SAFETY: `ctx` is live.
-        let fetched = unsafe { (*ctx).fetched_cipher };
+        let fetched = unsafe { (*ctx).fetched_cipher() };
         // SAFETY: `fetched` is NULL or the method this context holds a reference to.
         unsafe { EVP_CIPHER_free(fetched) };
     }
@@ -542,7 +507,7 @@ unsafe fn ctx_cipher(ctx: *const EvpCipherCtx) -> *const EvpCipher {
         return ptr::null();
     }
     // SAFETY: `ctx` is live per the contract.
-    unsafe { (*ctx).cipher }
+    unsafe { (*ctx).cipher() }
 }
 
 /// `const EVP_CIPHER *EVP_CIPHER_CTX_cipher(const EVP_CIPHER_CTX *ctx)`.
@@ -712,7 +677,7 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_get_num(ctx: *const EvpCipherCtx) -> c_i
     unsafe { params[0] = OSSL_PARAM_construct_uint(c"num".as_ptr(), &mut v) };
     // SAFETY: `ctx` is live, so its cipher and `algctx` are the ones to ask.
     let ok =
-        unsafe { evp_do_ciph_ctx_getparams((*ctx).cipher, (*ctx).algctx, params.as_mut_ptr()) };
+        unsafe { evp_do_ciph_ctx_getparams((*ctx).cipher(), (*ctx).algctx, params.as_mut_ptr()) };
     if ok != 0 {
         v as c_int
     } else {
@@ -736,7 +701,7 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_set_num(ctx: *mut EvpCipherCtx, num: c_i
     unsafe { params[0] = OSSL_PARAM_construct_uint(c"num".as_ptr(), &mut n) };
     // SAFETY: `ctx` is live, so its cipher and `algctx` are the ones to ask.
     let ok =
-        unsafe { evp_do_ciph_ctx_setparams((*ctx).cipher, (*ctx).algctx, params.as_mut_ptr()) };
+        unsafe { evp_do_ciph_ctx_setparams((*ctx).cipher(), (*ctx).algctx, params.as_mut_ptr()) };
     if ok != 0 {
         // SAFETY: `ctx` is live per the contract.
         unsafe { (*ctx).num = n as c_int };
@@ -754,7 +719,7 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_get_block_size(ctx: *const EvpCipherCtx)
         return 0;
     }
     // SAFETY: `ctx` is live per the contract.
-    let cipher = unsafe { (*ctx).cipher };
+    let cipher = unsafe { (*ctx).cipher() };
     // SAFETY: `cipher` is NULL or the live method this context holds.
     unsafe { EVP_CIPHER_get_block_size(cipher) }
 }
@@ -766,7 +731,7 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_get_block_size(ctx: *const EvpCipherCtx)
 #[no_mangle]
 pub unsafe extern "C" fn EVP_CIPHER_CTX_get_nid(ctx: *const EvpCipherCtx) -> c_int {
     // SAFETY: `ctx` is live per the contract.
-    let cipher = unsafe { (*ctx).cipher };
+    let cipher = unsafe { (*ctx).cipher() };
     // SAFETY: `cipher` is NULL or the live method this context holds.
     unsafe { EVP_CIPHER_get_nid(cipher) }
 }
@@ -783,12 +748,12 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_get_nid(ctx: *const EvpCipherCtx) -> c_i
 #[no_mangle]
 pub unsafe extern "C" fn EVP_CIPHER_CTX_get_key_length(ctx: *const EvpCipherCtx) -> c_int {
     // SAFETY: `ctx` is live per the contract.
-    let cipher = unsafe { (*ctx).cipher };
+    let cipher = unsafe { (*ctx).cipher() };
     if cipher.is_null() {
         return 0;
     }
     // SAFETY: `ctx` and `cipher` are live.
-    let (key_len, prov, algctx) = unsafe { ((*ctx).key_len, (*cipher).prov, (*ctx).algctx) };
+    let (key_len, prov, algctx) = unsafe { ((*ctx).key_len, (*cipher).provider(), (*ctx).algctx) };
     if key_len <= 0 && !prov.is_null() {
         let mut len: usize = 0;
         let mut params: [OsslParam; 2] = [OSSL_PARAM_construct_end(); 2];
@@ -824,7 +789,7 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_get_key_length(ctx: *const EvpCipherCtx)
 #[no_mangle]
 pub unsafe extern "C" fn EVP_CIPHER_CTX_get_iv_length(ctx: *const EvpCipherCtx) -> c_int {
     // SAFETY: `ctx` is live per the contract.
-    let cipher = unsafe { (*ctx).cipher };
+    let cipher = unsafe { (*ctx).cipher() };
     if cipher.is_null() {
         return 0;
     }
@@ -838,7 +803,7 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_get_iv_length(ctx: *const EvpCipherCtx) 
         // SAFETY: the constructor writes one entry into this frame's own array.
         unsafe { params[0] = OSSL_PARAM_construct_size_t(c"ivlen".as_ptr(), &mut v) };
         // SAFETY: `cipher` is live.
-        let has_ctx_params = unsafe { (*cipher).get_ctx_params.is_some() };
+        let has_ctx_params = unsafe { (*cipher).get_ctx_params().is_some() };
         if has_ctx_params {
             // SAFETY: `cipher` and `ctx` are live.
             let rv =
@@ -904,7 +869,7 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_get_tag_length(ctx: *const EvpCipherCtx)
     unsafe { params[0] = OSSL_PARAM_construct_size_t(c"taglen".as_ptr(), &mut v) };
     // SAFETY: `ctx` is live per the contract.
     let ret =
-        unsafe { evp_do_ciph_ctx_getparams((*ctx).cipher, (*ctx).algctx, params.as_mut_ptr()) };
+        unsafe { evp_do_ciph_ctx_getparams((*ctx).cipher(), (*ctx).algctx, params.as_mut_ptr()) };
     if ret == 1 {
         v as c_int
     } else {
@@ -936,7 +901,7 @@ unsafe fn ctx_iv_triplet(
     };
     // SAFETY: `ctx` is live per the contract.
     let ok =
-        unsafe { evp_do_ciph_ctx_getparams((*ctx).cipher, (*ctx).algctx, params.as_mut_ptr()) };
+        unsafe { evp_do_ciph_ctx_getparams((*ctx).cipher(), (*ctx).algctx, params.as_mut_ptr()) };
     if ok != 0 {
         v
     } else {
@@ -997,7 +962,7 @@ unsafe fn ctx_iv_into(
     unsafe { params[0] = OSSL_PARAM_construct_octet_string(key, buf, len) };
     // SAFETY: `ctx` is live per the contract.
     let ok =
-        unsafe { evp_do_ciph_ctx_getparams((*ctx).cipher, (*ctx).algctx, params.as_mut_ptr()) };
+        unsafe { evp_do_ciph_ctx_getparams((*ctx).cipher(), (*ctx).algctx, params.as_mut_ptr()) };
     c_int::from(ok > 0)
 }
 
@@ -1082,14 +1047,14 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_copy(
         return 0;
     }
     // SAFETY: `in_` is live per the contract.
-    let cipher = unsafe { (*in_).cipher };
+    let cipher = unsafe { (*in_).cipher() };
     if cipher.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::EVP_ENC_1785) };
         return 0;
     }
     // SAFETY: `cipher` is live.
-    let prov = unsafe { (*cipher).prov };
+    let prov = unsafe { (*cipher).provider() };
     if !prov.is_null() {
         // SAFETY: `cipher` is live.
         let dupctx = unsafe { (*cipher).dupctx };
@@ -1107,12 +1072,12 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_copy(
         // SAFETY: `out` is live. The copy brought `in`'s `algctx` across, and it belongs to `in`.
         unsafe { (*out).algctx = ptr::null_mut() };
         // SAFETY: `out` is live.
-        let fetched = unsafe { (*out).fetched_cipher };
+        let fetched = unsafe { (*out).fetched_cipher() };
         if !fetched.is_null() {
             // SAFETY: `fetched` is the method this copy now names.
             if unsafe { EVP_CIPHER_up_ref(fetched) } == 0 {
                 // SAFETY: `out` is live.
-                unsafe { (*out).fetched_cipher = ptr::null_mut() };
+                unsafe { (*out).set_fetched_cipher(ptr::null_mut()) };
                 return 0;
             }
         }
@@ -1147,7 +1112,7 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_copy(
         };
         if fresh.is_null() {
             // SAFETY: `out` is live.
-            unsafe { (*out).cipher = ptr::null() };
+            unsafe { (*out).set_cipher(ptr::null()) };
             return 0;
         }
         // SAFETY: `fresh` holds `ctx_size` bytes and `in_data` does too, and the two blocks are
@@ -1166,7 +1131,7 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_copy(
             // the copy it is being asked to fix up, and both are live and distinct.
             if unsafe { f(in_ as *mut c_void, EVP_CTRL_COPY, 0, out.cast::<c_void>()) } == 0 {
                 // SAFETY: `out` is live.
-                unsafe { (*out).cipher = ptr::null() };
+                unsafe { (*out).set_cipher(ptr::null()) };
                 // SAFETY: a compile-time-constant site.
                 unsafe { raise_site(&err_sites::EVP_ENC_1841) };
                 return 0;
@@ -1192,14 +1157,14 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_set_params(
     params: *const OsslParam,
 ) -> c_int {
     // SAFETY: `ctx` is live per the contract.
-    let cipher = unsafe { (*ctx).cipher };
+    let cipher = unsafe { (*ctx).cipher() };
     let mut r: c_int = 0;
     // SAFETY: `cipher` is NULL or the live method this context holds.
     let set_ctx_params = if cipher.is_null() {
         None
     } else {
         // SAFETY: `cipher` is NULL or the live method this context holds.
-        unsafe { (*cipher).set_ctx_params }
+        unsafe { (*cipher).set_ctx_params() }
     };
     if let Some(f) = set_ctx_params {
         // SAFETY: `f` is the provider's own callback and `ctx`'s `algctx` is the context it made.
@@ -1250,13 +1215,13 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_get_params(
     params: *mut OsslParam,
 ) -> c_int {
     // SAFETY: `ctx` is live per the contract.
-    let cipher = unsafe { (*ctx).cipher };
+    let cipher = unsafe { (*ctx).cipher() };
     // SAFETY: `cipher` is NULL or the live method this context holds.
     let get_ctx_params = if cipher.is_null() {
         None
     } else {
         // SAFETY: `cipher` is NULL or the live method this context holds.
-        unsafe { (*cipher).get_ctx_params }
+        unsafe { (*cipher).get_ctx_params() }
     };
     let Some(f) = get_ctx_params else {
         return 0;
@@ -1280,12 +1245,12 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_settable_params(
         return ptr::null();
     }
     // SAFETY: `cctx` is live per the contract.
-    let cipher = unsafe { (*cctx).cipher };
+    let cipher = unsafe { (*cctx).cipher() };
     if cipher.is_null() {
         return ptr::null();
     }
     // SAFETY: `cipher` is live.
-    let settable = unsafe { (*cipher).settable_ctx_params };
+    let settable = unsafe { (*cipher).settable_ctx_params() };
     let Some(f) = settable else {
         return ptr::null();
     };
@@ -1307,12 +1272,12 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_gettable_params(
         return ptr::null();
     }
     // SAFETY: `cctx` is live per the contract.
-    let cipher = unsafe { (*cctx).cipher };
+    let cipher = unsafe { (*cctx).cipher() };
     if cipher.is_null() {
         return ptr::null();
     }
     // SAFETY: `cipher` is live, and `cctx->cipher` was non-NULL so this is too.
-    let gettable = unsafe { (*cipher).gettable_ctx_params };
+    let gettable = unsafe { (*cipher).gettable_ctx_params() };
     let Some(f) = gettable else {
         return ptr::null();
     };
@@ -1346,7 +1311,7 @@ unsafe fn ossl_provider_ctx_for(cipher: *const EvpCipher) -> *mut c_void {
 #[allow(non_snake_case)]
 unsafe fn EVP_CIPHER_CTX_get_libctx(ctx: *mut EvpCipherCtx) -> *mut c_void {
     // SAFETY: `ctx` is live per the contract.
-    let cipher = unsafe { (*ctx).cipher };
+    let cipher = unsafe { (*ctx).cipher() };
     if cipher.is_null() {
         return ptr::null_mut();
     }
@@ -1427,14 +1392,14 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_set_key_length(
     keylen: c_int,
 ) -> c_int {
     // SAFETY: `c` is live per the contract.
-    let cipher = unsafe { (*c).cipher };
+    let cipher = unsafe { (*c).cipher() };
     if cipher.is_null() {
         // §17: the authority would dereference this NULL; a context with no cipher has no key
         // length to set.
         return 0;
     }
     // SAFETY: `cipher` is live.
-    let prov = unsafe { (*cipher).prov };
+    let prov = unsafe { (*cipher).provider() };
     if !prov.is_null() {
         let mut len: usize = 0;
         let mut params: [OsslParam; 2] = [OSSL_PARAM_construct_end(); 2];
@@ -1514,17 +1479,17 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_set_padding(ctx: *mut EvpCipherCtx, pad:
         }
     }
     // SAFETY: `ctx` is live.
-    let cipher = unsafe { (*ctx).cipher };
+    let cipher = unsafe { (*ctx).cipher() };
     if !cipher.is_null() {
         // SAFETY: `cipher` is live.
-        if unsafe { (*cipher).prov }.is_null() {
+        if unsafe { (*cipher).provider() }.is_null() {
             return 1;
         }
     }
     // SAFETY: the constructor writes one entry into this frame's own array.
     unsafe { params[0] = OSSL_PARAM_construct_uint(c"padding".as_ptr(), &mut pd) };
     // SAFETY: `ctx` is live and `params` is this frame's own array.
-    let ok = unsafe { evp_do_ciph_ctx_setparams((*ctx).cipher, (*ctx).algctx, params.as_ptr()) };
+    let ok = unsafe { evp_do_ciph_ctx_setparams((*ctx).cipher(), (*ctx).algctx, params.as_ptr()) };
     c_int::from(ok != 0)
 }
 
@@ -1595,7 +1560,7 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_ctrl(
         return 0;
     }
     // SAFETY: `ctx` is live per the contract.
-    let cipher = unsafe { (*ctx).cipher };
+    let cipher = unsafe { (*ctx).cipher() };
     if cipher.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::EVP_ENC_1444) };
@@ -1603,7 +1568,7 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_ctrl(
     }
 
     // SAFETY: `cipher` is live.
-    if unsafe { (*cipher).prov }.is_null() {
+    if unsafe { (*cipher).provider() }.is_null() {
         // The legacy arm.
         // SAFETY: `cipher` is live.
         let ctrl = unsafe { (*cipher).ctrl };
@@ -1929,7 +1894,7 @@ unsafe fn evp_cipher_init_internal(
 
     if cipher.is_null() {
         // SAFETY: `ctx` is live.
-        let existing = unsafe { (*ctx).cipher };
+        let existing = unsafe { (*ctx).cipher() };
         if existing.is_null() {
             // SAFETY: a compile-time-constant site.
             unsafe { raise_site(&err_sites::EVP_ENC_118) };
@@ -1947,7 +1912,7 @@ unsafe fn evp_cipher_init_internal(
             return 0;
         }
         // SAFETY: `ctx` is live.
-        let (engine, ctx_cipher) = unsafe { ((*ctx).engine, (*ctx).cipher) };
+        let (engine, ctx_cipher) = unsafe { ((*ctx).engine, (*ctx).cipher()) };
         let mut goes_legacy = !engine.is_null();
         if !cipher.is_null() {
             // SAFETY: `cipher` is live.
@@ -1959,11 +1924,11 @@ unsafe fn evp_cipher_init_internal(
         if goes_legacy {
             // SAFETY: `ctx` is live.
             unsafe {
-                if (*ctx).cipher == (*ctx).fetched_cipher {
-                    (*ctx).cipher = ptr::null();
+                if (*ctx).cipher() == (*ctx).fetched_cipher() {
+                    (*ctx).set_cipher(ptr::null());
                 }
-                EVP_CIPHER_free((*ctx).fetched_cipher);
-                (*ctx).fetched_cipher = ptr::null_mut();
+                EVP_CIPHER_free((*ctx).fetched_cipher());
+                (*ctx).set_fetched_cipher(ptr::null_mut());
             }
             // SAFETY: the arguments are forwarded under this function's contract.
             return unsafe { evp_cipher_init_legacy_internal(ctx, cipher, key, iv, enc) };
@@ -1971,7 +1936,7 @@ unsafe fn evp_cipher_init_internal(
         // The legacy-only clearing, which the non-legacy path does not do.
         if !cipher.is_null() {
             // SAFETY: `ctx` is live.
-            let ctx_cipher = unsafe { (*ctx).cipher };
+            let ctx_cipher = unsafe { (*ctx).cipher() };
             if !ctx_cipher.is_null() {
                 // SAFETY: `ctx_cipher` is live.
                 let cleanup = unsafe { (*ctx_cipher).cleanup };
@@ -1996,7 +1961,7 @@ unsafe fn evp_cipher_init_internal(
     // The non-legacy path.
     if !cipher.is_null() {
         // SAFETY: `ctx` is live.
-        if !unsafe { (*ctx).cipher }.is_null() {
+        if !unsafe { (*ctx).cipher() }.is_null() {
             // SAFETY: `ctx` is live.
             let flags = unsafe { (*ctx).flags };
             // SAFETY: `ctx` is live.
@@ -2011,11 +1976,11 @@ unsafe fn evp_cipher_init_internal(
 
     if cipher.is_null() {
         // SAFETY: `ctx` is live.
-        cipher = unsafe { (*ctx).cipher };
+        cipher = unsafe { (*ctx).cipher() };
     }
 
     // SAFETY: `cipher` is live.
-    if unsafe { (*cipher).prov }.is_null() {
+    if unsafe { (*cipher).provider() }.is_null() {
         // A legacy method is replaced by its provider counterpart, looked up by short name. The
         // fetch is against the **default** context, which is the authority's own argument.
         // SAFETY: `cipher` is live.
@@ -2034,20 +1999,20 @@ unsafe fn evp_cipher_init_internal(
         cipher = provciph;
         // SAFETY: `ctx` is live.
         unsafe {
-            EVP_CIPHER_free((*ctx).fetched_cipher);
-            (*ctx).fetched_cipher = provciph;
+            EVP_CIPHER_free((*ctx).fetched_cipher());
+            (*ctx).set_fetched_cipher(provciph);
         }
     }
 
     // SAFETY: `cipher` is live.
-    if unsafe { (*cipher).prov }.is_null() {
+    if unsafe { (*cipher).provider() }.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::EVP_ENC_322) };
         return 0;
     }
 
     // SAFETY: `ctx` is live.
-    if cipher != unsafe { (*ctx).fetched_cipher } {
+    if cipher != unsafe { (*ctx).fetched_cipher() } {
         // SAFETY: `cipher` is live.
         if unsafe { EVP_CIPHER_up_ref(cipher.cast_mut()) } == 0 {
             // SAFETY: a compile-time-constant site.
@@ -2056,12 +2021,12 @@ unsafe fn evp_cipher_init_internal(
         }
         // SAFETY: `ctx` is live.
         unsafe {
-            EVP_CIPHER_free((*ctx).fetched_cipher);
-            (*ctx).fetched_cipher = cipher.cast_mut();
+            EVP_CIPHER_free((*ctx).fetched_cipher());
+            (*ctx).set_fetched_cipher(cipher.cast_mut());
         }
     }
     // SAFETY: `ctx` is live.
-    unsafe { (*ctx).cipher = cipher };
+    unsafe { (*ctx).set_cipher(cipher) };
 
     if is_pipeline != 0 {
         // SAFETY: `cipher` is live.
@@ -2075,7 +2040,7 @@ unsafe fn evp_cipher_init_internal(
     // SAFETY: `ctx` is live.
     if unsafe { (*ctx).algctx }.is_null() {
         // SAFETY: `cipher` is live.
-        let prov = unsafe { (*cipher).prov };
+        let prov = unsafe { (*cipher).provider() };
         // SAFETY: `prov` is the live provider that published this method.
         let provctx = unsafe { crate::provider::ossl_provider_ctx(prov) };
         // SAFETY: `cipher` is live.
@@ -2139,10 +2104,10 @@ unsafe fn evp_cipher_init_internal(
     // SAFETY: `cipher` is live.
     let (einit, dinit, einit_skey, dinit_skey) = unsafe {
         (
-            (*cipher).einit,
-            (*cipher).dinit,
-            (*cipher).einit_skey,
-            (*cipher).dinit_skey,
+            (*cipher).einit(),
+            (*cipher).dinit(),
+            (*cipher).einit_skey(),
+            (*cipher).dinit_skey(),
         )
     };
     // SAFETY: `ctx` is live, so its `algctx` is the implementation's context.
@@ -2243,7 +2208,7 @@ unsafe fn evp_cipher_init_legacy_internal(
 ) -> c_int {
     if !cipher.is_null() {
         // SAFETY: `ctx` is live.
-        if !unsafe { (*ctx).cipher }.is_null() {
+        if !unsafe { (*ctx).cipher() }.is_null() {
             // SAFETY: `ctx` is live.
             let flags = unsafe { (*ctx).flags };
             // SAFETY: `ctx` is live.
@@ -2259,7 +2224,7 @@ unsafe fn evp_cipher_init_legacy_internal(
         unsafe { (*ctx).engine = ptr::null_mut() };
 
         // SAFETY: `ctx` is live.
-        unsafe { (*ctx).cipher = cipher };
+        unsafe { (*ctx).set_cipher(cipher) };
         // SAFETY: `cipher` is live.
         let ctx_size = unsafe { (*cipher).ctx_size };
         if ctx_size != 0 {
@@ -2271,7 +2236,7 @@ unsafe fn evp_cipher_init_legacy_internal(
             .cast::<c_void>();
             if data.is_null() {
                 // SAFETY: `ctx` is live.
-                unsafe { (*ctx).cipher = ptr::null() };
+                unsafe { (*ctx).set_cipher(ptr::null()) };
                 return 0;
             }
             // SAFETY: `ctx` is live.
@@ -2290,7 +2255,7 @@ unsafe fn evp_cipher_init_legacy_internal(
             // SAFETY: `ctx` is live.
             if unsafe { EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_INIT, 0, ptr::null_mut()) } <= 0 {
                 // SAFETY: `ctx` is live.
-                unsafe { (*ctx).cipher = ptr::null() };
+                unsafe { (*ctx).set_cipher(ptr::null()) };
                 // SAFETY: a compile-time-constant site.
                 unsafe { raise_site(&err_sites::EVP_ENC_189) };
                 return 0;
@@ -2300,12 +2265,12 @@ unsafe fn evp_cipher_init_legacy_internal(
 
     // `skip_to_init:`
     // SAFETY: `ctx` is live.
-    if unsafe { (*ctx).cipher }.is_null() {
+    if unsafe { (*ctx).cipher() }.is_null() {
         return 0;
     }
 
     // SAFETY: `ctx` is live.
-    let cipher = unsafe { (*ctx).cipher };
+    let cipher = unsafe { (*ctx).cipher() };
     // The authority asserts the block size is a power of two in *cryptUpdate. `ossl_assert` under
     // `NDEBUG` is `(x) != 0` and non-fatal, so a block size that is none of the three is *not*
     // refused here -- only the wrap and IV tests below can refuse it.
@@ -2462,7 +2427,7 @@ unsafe fn evp_cipher_init_skey_internal(
 
     if cipher.is_null() {
         // SAFETY: `ctx` is live.
-        if unsafe { (*ctx).cipher }.is_null() {
+        if unsafe { (*ctx).cipher() }.is_null() {
             // SAFETY: a compile-time-constant site.
             unsafe { raise_site(&err_sites::EVP_ENC_500) };
             return 0;
@@ -2479,7 +2444,7 @@ unsafe fn evp_cipher_init_skey_internal(
         refuses |= unsafe { (*cipher).origin == EVP_ORIG_METH };
     } else {
         // SAFETY: `ctx` is live.
-        let ctx_cipher = unsafe { (*ctx).cipher };
+        let ctx_cipher = unsafe { (*ctx).cipher() };
         if !ctx_cipher.is_null() {
             // SAFETY: `ctx_cipher` is live.
             refuses |= unsafe { (*ctx_cipher).origin == EVP_ORIG_METH };
@@ -2494,7 +2459,7 @@ unsafe fn evp_cipher_init_skey_internal(
     // The legacy clearing, which happens when a *new* cipher is being installed over an old one.
     if !cipher.is_null() {
         // SAFETY: `ctx` is live.
-        let ctx_cipher = unsafe { (*ctx).cipher };
+        let ctx_cipher = unsafe { (*ctx).cipher() };
         if !ctx_cipher.is_null() {
             // SAFETY: `ctx_cipher` is live.
             let cleanup = unsafe { (*ctx_cipher).cleanup };
@@ -2518,7 +2483,7 @@ unsafe fn evp_cipher_init_skey_internal(
     // The reset, with `encrypt` and `flags` carried across it by hand.
     if !cipher.is_null() {
         // SAFETY: `ctx` is live.
-        let ctx_cipher = unsafe { (*ctx).cipher };
+        let ctx_cipher = unsafe { (*ctx).cipher() };
         if !ctx_cipher.is_null() {
             // SAFETY: `ctx` is live.
             let flags = unsafe { (*ctx).flags };
@@ -2534,11 +2499,11 @@ unsafe fn evp_cipher_init_skey_internal(
 
     if cipher.is_null() {
         // SAFETY: `ctx` is live.
-        cipher = unsafe { (*ctx).cipher };
+        cipher = unsafe { (*ctx).cipher() };
     }
 
     // SAFETY: `cipher` is live, either as the argument or as the context's own.
-    if unsafe { (*cipher).prov }.is_null() {
+    if unsafe { (*cipher).provider() }.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::EVP_ENC_539) };
         return 0;
@@ -2546,7 +2511,7 @@ unsafe fn evp_cipher_init_skey_internal(
 
     // SAFETY: `ctx` and `cipher` are live. The comparison is between the argument and the field the
     // context already holds, which is what makes a repeated init on the same cipher free.
-    if cipher != unsafe { (*ctx).fetched_cipher.cast_const() } {
+    if cipher != unsafe { (*ctx).fetched_cipher().cast_const() } {
         // SAFETY: `cipher` is live.
         if unsafe { EVP_CIPHER_up_ref(cipher.cast_mut()) } == 0 {
             // SAFETY: a compile-time-constant site.
@@ -2554,17 +2519,17 @@ unsafe fn evp_cipher_init_skey_internal(
             return 0;
         }
         // SAFETY: `ctx` is live.
-        unsafe { EVP_CIPHER_free((*ctx).fetched_cipher) };
+        unsafe { EVP_CIPHER_free((*ctx).fetched_cipher()) };
         // SAFETY: `ctx` is live.
-        unsafe { (*ctx).fetched_cipher = cipher.cast_mut() };
+        unsafe { (*ctx).set_fetched_cipher(cipher.cast_mut()) };
     }
     // SAFETY: `ctx` is live.
-    unsafe { (*ctx).cipher = cipher };
+    unsafe { (*ctx).set_cipher(cipher) };
 
     // SAFETY: `ctx` is live.
     if unsafe { (*ctx).algctx }.is_null() {
         // SAFETY: `cipher` is live, so its provider is readable.
-        let prov = unsafe { (*cipher).prov };
+        let prov = unsafe { (*cipher).provider() };
         // SAFETY: `prov` is live, so its context is readable.
         let provctx = unsafe { ossl_provider_ctx(prov) };
         // SAFETY: `cipher` is live, so its constructor is readable.
@@ -2594,7 +2559,7 @@ unsafe fn evp_cipher_init_skey_internal(
             // SAFETY: `skey_mgmt` is the method this key holds a reference to.
             let skey_prov = unsafe { (*skey_mgmt).prov };
             // SAFETY: `cipher` is live.
-            if skey_prov != unsafe { (*cipher).prov } {
+            if skey_prov != unsafe { (*cipher).provider() } {
                 // SAFETY: a compile-time-constant site.
                 unsafe { raise_site(&err_sites::EVP_ENC_563) };
                 return 0;
@@ -2618,10 +2583,10 @@ unsafe fn evp_cipher_init_skey_internal(
     // SAFETY: `cipher` and `ctx` are live.
     let (einit, dinit, einit_skey, dinit_skey) = unsafe {
         (
-            (*cipher).einit,
-            (*cipher).dinit,
-            (*cipher).einit_skey,
-            (*cipher).dinit_skey,
+            (*cipher).einit(),
+            (*cipher).dinit(),
+            (*cipher).einit_skey(),
+            (*cipher).dinit_skey(),
         )
     };
     // SAFETY: `ctx` is live and its `algctx` is the implementation's context.
@@ -2832,13 +2797,13 @@ unsafe fn pipeline_init(
         return 0;
     }
     // SAFETY: `ctx` is live, so its cipher is the one just armed.
-    let armed = unsafe { (*ctx).cipher };
+    let armed = unsafe { (*ctx).cipher() };
     // SAFETY: `armed` is live.
     let f = unsafe {
         if enc != 0 {
-            (*armed).p_einit
+            (*armed).p_einit()
         } else {
-            (*armed).p_dinit
+            (*armed).p_dinit()
         }
     };
     let Some(f) = f else {
@@ -3146,7 +3111,7 @@ pub(crate) unsafe fn evp_cipher_param_to_asn1_ex(
         ptr::null()
     } else {
         // SAFETY: the arguments are forwarded under this function's contract.
-        unsafe { (*c).cipher }
+        unsafe { (*c).cipher() }
     };
     if cipher.is_null() {
         return evp_cipher_asn1_tail(ret, &err_sites::EVP_LIB_144, &err_sites::EVP_LIB_146);
@@ -3179,7 +3144,7 @@ pub(crate) unsafe fn evp_cipher_param_to_asn1_ex(
             }
         }
     // SAFETY: `cipher` is NULL or the live method this context holds.
-    } else if !(unsafe { (*cipher).prov }).is_null() {
+    } else if !(unsafe { (*cipher).provider() }).is_null() {
         let mut alg = X509Algor {
             algorithm: ptr::null_mut(),
             parameter: type_,
@@ -3212,7 +3177,7 @@ pub(crate) unsafe fn evp_cipher_asn1_to_param_ex(
         ptr::null()
     } else {
         // SAFETY: the arguments are forwarded under this function's contract.
-        unsafe { (*c).cipher }
+        unsafe { (*c).cipher() }
     };
     if cipher.is_null() {
         return evp_cipher_asn1_tail(ret, &err_sites::EVP_LIB_213, &err_sites::EVP_LIB_215);
@@ -3242,7 +3207,7 @@ pub(crate) unsafe fn evp_cipher_asn1_to_param_ex(
             }
         }
     // SAFETY: `cipher` is NULL or the live method this context holds.
-    } else if !(unsafe { (*cipher).prov }).is_null() {
+    } else if !(unsafe { (*cipher).provider() }).is_null() {
         let alg = X509Algor {
             algorithm: ptr::null_mut(),
             parameter: type_,
@@ -3586,7 +3551,7 @@ unsafe fn evp_EncryptDecryptUpdate(
     inl: c_int,
 ) -> c_int {
     // SAFETY: `ctx` is live per the contract.
-    let cipher = unsafe { (*ctx).cipher };
+    let cipher = unsafe { (*ctx).cipher() };
     let mut cmpl = inl;
     // SAFETY: `ctx` is live.
     if unsafe { EVP_CIPHER_CTX_test_flags(ctx, EVP_CIPH_FLAG_LENGTH_BITS as c_int) } != 0 {
@@ -3803,14 +3768,14 @@ pub unsafe extern "C" fn EVP_EncryptUpdate(
         return 0;
     }
     // SAFETY: `ctx` is live.
-    let cipher = unsafe { (*ctx).cipher };
+    let cipher = unsafe { (*ctx).cipher() };
     if cipher.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::EVP_ENC_1001) };
         return 0;
     }
     // SAFETY: `cipher` is live.
-    if (unsafe { (*cipher).prov }).is_null() {
+    if (unsafe { (*cipher).provider() }).is_null() {
         // SAFETY: `ctx` is live and the rest is the caller's.
         return unsafe { evp_EncryptDecryptUpdate(ctx, out, outl, in_, inl) };
     }
@@ -3906,14 +3871,14 @@ pub unsafe extern "C" fn EVP_EncryptFinal_ex(
         return 0;
     }
     // SAFETY: `ctx` is live.
-    let cipher = unsafe { (*ctx).cipher };
+    let cipher = unsafe { (*ctx).cipher() };
     if cipher.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::EVP_ENC_1063) };
         return 0;
     }
     // SAFETY: `cipher` is live.
-    if (unsafe { (*cipher).prov }).is_null() {
+    if (unsafe { (*cipher).provider() }).is_null() {
         // The legacy arm, below.
     } else {
         // SAFETY: `ctx` is live.
@@ -4081,14 +4046,14 @@ pub unsafe extern "C" fn EVP_DecryptUpdate(
         return 0;
     }
     // SAFETY: `ctx` is live.
-    let cipher = unsafe { (*ctx).cipher };
+    let cipher = unsafe { (*ctx).cipher() };
     if cipher.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::EVP_ENC_1155) };
         return 0;
     }
     // SAFETY: `cipher` is live.
-    if (unsafe { (*cipher).prov }).is_null() {
+    if (unsafe { (*cipher).provider() }).is_null() {
         // The legacy arm, below.
     } else {
         // SAFETY: `ctx` is live.
@@ -4309,14 +4274,14 @@ pub unsafe extern "C" fn EVP_DecryptFinal_ex(
         return 0;
     }
     // SAFETY: `ctx` is live.
-    let cipher = unsafe { (*ctx).cipher };
+    let cipher = unsafe { (*ctx).cipher() };
     if cipher.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::EVP_ENC_1289) };
         return 0;
     }
     // SAFETY: `cipher` is live.
-    if !(unsafe { (*cipher).prov }).is_null() {
+    if !(unsafe { (*cipher).provider() }).is_null() {
         // SAFETY: `ctx` is live.
         let blocksize = unsafe { EVP_CIPHER_CTX_get_block_size(ctx) };
         // SAFETY: `cipher` is live.
@@ -4458,12 +4423,12 @@ pub unsafe extern "C" fn EVP_Cipher(
         return 0;
     }
     // SAFETY: `ctx` is live per the contract.
-    let cipher = unsafe { (*ctx).cipher };
+    let cipher = unsafe { (*ctx).cipher() };
     if cipher.is_null() {
         return 0;
     }
     // SAFETY: `cipher` is live.
-    if !(unsafe { (*cipher).prov }).is_null() {
+    if !(unsafe { (*cipher).provider() }).is_null() {
         // SAFETY: `ctx` is live.
         let blocksize = unsafe { EVP_CIPHER_CTX_get_block_size(ctx) } as usize;
         if blocksize == 0 {
@@ -4606,14 +4571,14 @@ pub unsafe extern "C" fn EVP_CipherPipelineUpdate(
         return 0;
     }
     // SAFETY: `ctx` is live per the contract.
-    let cipher = unsafe { (*ctx).cipher };
+    let cipher = unsafe { (*ctx).cipher() };
     if cipher.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::EVP_ENC_738) };
         return 0;
     }
     // SAFETY: `cipher` is live.
-    if (unsafe { (*cipher).prov }).is_null() {
+    if (unsafe { (*cipher).provider() }).is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::EVP_ENC_743) };
         return 0;
@@ -4657,14 +4622,14 @@ pub unsafe extern "C" fn EVP_CipherPipelineFinal(
         return 0;
     }
     // SAFETY: `ctx` is live per the contract.
-    let cipher = unsafe { (*ctx).cipher };
+    let cipher = unsafe { (*ctx).cipher() };
     if cipher.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::EVP_ENC_788) };
         return 0;
     }
     // SAFETY: `cipher` is live.
-    if (unsafe { (*cipher).prov }).is_null() {
+    if (unsafe { (*cipher).provider() }).is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::EVP_ENC_793) };
         return 0;
@@ -4843,22 +4808,22 @@ mod tests {
         // to be non-NULL so the provider arm would be selected without the guard.
         let mut cipher: EvpCipher = unsafe { core::mem::zeroed() };
         cipher.block_size = 16;
-        cipher.prov = core::ptr::dangling_mut::<crate::provider::OsslProvider>();
+        cipher.set_provider(core::ptr::dangling_mut::<crate::provider::OsslProvider>());
         cipher.dupctx = Some(refusing_dupctx);
         // SAFETY: `ctx` is this test's live context; the dummy is a live local and is never
         // dereferenced on the guarded path.
         unsafe {
-            (*ctx).cipher = &cipher;
+            (*ctx).set_cipher(&cipher);
             (*ctx).encrypt = 1;
             (*ctx).iv_len = 16;
             assert_eq!(EVP_CIPHER_CTX_copy(ctx, ctx), 0, "self-copy is refused");
             assert!(
-                ptr::eq((*ctx).cipher, &cipher),
+                ptr::eq((*ctx).cipher(), &cipher),
                 "the source cipher was not reset"
             );
             assert_eq!((*ctx).encrypt, 1, "the source was not reset");
             assert_eq!((*ctx).iv_len, 16, "the source was not reset");
-            (*ctx).cipher = ptr::null();
+            (*ctx).set_cipher(ptr::null());
             EVP_CIPHER_CTX_free(ctx);
         }
     }
@@ -4904,9 +4869,9 @@ mod tests {
         // SAFETY: the all-zero block is a valid `EvpCipher`; the `CtxDestroy` comment in
         // `evp/cipher.rs` records why.
         let mut cipher: EvpCipher = unsafe { core::mem::zeroed() };
-        cipher.prov = core::ptr::dangling_mut::<crate::provider::OsslProvider>();
-        cipher.set_ctx_params = Some(fake_set_ctx_params);
-        cipher.get_ctx_params = Some(fake_get_ctx_params);
+        cipher.set_provider(core::ptr::dangling_mut::<crate::provider::OsslProvider>());
+        cipher.set_set_ctx_params(Some(fake_set_ctx_params));
+        cipher.set_get_ctx_params(Some(fake_get_ctx_params));
         cipher
     }
 
@@ -4982,7 +4947,7 @@ mod tests {
         let ctx = Ctx::new();
         // SAFETY: `ctx.0` is live and the fake method is live for the duration of the test.
         unsafe {
-            (*ctx.0).cipher = &cipher;
+            (*ctx.0).set_cipher(&cipher);
             for (command, expected) in [
                 (EVP_CTRL_RAND_KEY, 0),
                 (EVP_CTRL_AEAD_GET_TAG, 0),
@@ -5006,13 +4971,13 @@ mod tests {
     #[test]
     fn aead_set_iv_fixed_passes_the_documented_minus_one_sentinel() {
         let mut cipher = provider_control_cipher();
-        cipher.set_ctx_params = Some(recording_set_ctx_params);
+        cipher.set_set_ctx_params(Some(recording_set_ctx_params));
         let ctx = Ctx::new();
         let mut observed = ObservedFixed::default();
         let mut iv = [0u8; 12];
         // SAFETY: `ctx.0` is live, the method outlives the call, and `observed` outlives the ctrl.
         unsafe {
-            (*ctx.0).cipher = &cipher;
+            (*ctx.0).set_cipher(&cipher);
             (*ctx.0).algctx = (&mut observed as *mut ObservedFixed).cast();
             assert_eq!(
                 EVP_CIPHER_CTX_ctrl(
@@ -5042,13 +5007,13 @@ mod tests {
     #[test]
     fn aead_set_iv_fixed_passes_a_normal_length_unchanged() {
         let mut cipher = provider_control_cipher();
-        cipher.set_ctx_params = Some(recording_set_ctx_params);
+        cipher.set_set_ctx_params(Some(recording_set_ctx_params));
         let ctx = Ctx::new();
         let mut observed = ObservedFixed::default();
         let mut iv = [0u8; 12];
         // SAFETY: as in the sentinel test above.
         unsafe {
-            (*ctx.0).cipher = &cipher;
+            (*ctx.0).set_cipher(&cipher);
             (*ctx.0).algctx = (&mut observed as *mut ObservedFixed).cast();
             assert_eq!(
                 EVP_CIPHER_CTX_ctrl(ctx.0, EVP_CTRL_AEAD_SET_IV_FIXED, 4, iv.as_mut_ptr().cast()),
@@ -5068,13 +5033,13 @@ mod tests {
     #[test]
     fn aead_set_iv_fixed_still_refuses_other_negative_lengths() {
         let mut cipher = provider_control_cipher();
-        cipher.set_ctx_params = Some(recording_set_ctx_params);
+        cipher.set_set_ctx_params(Some(recording_set_ctx_params));
         let ctx = Ctx::new();
         let mut observed = ObservedFixed::default();
         let mut iv = [0u8; 12];
         // SAFETY: as in the sentinel test above.
         unsafe {
-            (*ctx.0).cipher = &cipher;
+            (*ctx.0).set_cipher(&cipher);
             (*ctx.0).algctx = (&mut observed as *mut ObservedFixed).cast();
             for arg in [-2, c_int::MIN] {
                 assert_eq!(
@@ -5104,7 +5069,7 @@ mod tests {
         // SAFETY: `ctx.0` is live; `dispatched` outlives the context's drop; the final call uses a
         // fully initialised `MultiblockParam`.
         unsafe {
-            (*ctx.0).cipher = &cipher;
+            (*ctx.0).set_cipher(&cipher);
             (*ctx.0).algctx = (&mut dispatched as *mut bool).cast();
             assert_eq!(
                 EVP_CIPHER_CTX_ctrl(
@@ -5173,7 +5138,7 @@ mod tests {
         let ctx = Ctx::new();
         // SAFETY: `ctx.0` is live and the fake method outlives it.
         unsafe {
-            (*ctx.0).cipher = &cipher;
+            (*ctx.0).set_cipher(&cipher);
             (*ctx.0).encrypt = 1;
             (*ctx.0).block_mask = cipher.block_size - 1;
             let mut outl = -1;
@@ -5192,7 +5157,7 @@ mod tests {
         let ctx = Ctx::new();
         // SAFETY: `ctx.0` is live and the fake method outlives it.
         unsafe {
-            (*ctx.0).cipher = &cipher;
+            (*ctx.0).set_cipher(&cipher);
             (*ctx.0).encrypt = 0;
             (*ctx.0).block_mask = cipher.block_size - 1;
             (*ctx.0).final_used = 1;
@@ -5224,7 +5189,7 @@ mod tests {
         let ctx = Ctx::new();
         // SAFETY: `ctx.0` is live.
         unsafe {
-            assert!((*ctx.0).cipher.is_null());
+            assert!((*ctx.0).cipher().is_null());
             assert_eq!(EVP_CIPHER_CTX_set_key_length(ctx.0, 16), 0);
             assert_eq!(EVP_CIPHER_CTX_set_key_length(ctx.0, -1), 0);
         }

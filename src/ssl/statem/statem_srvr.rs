@@ -4598,7 +4598,7 @@ unsafe fn construct_stateless_ticket(s: *mut Ssl) -> Option<Vec<u8>> {
         // SAFETY: `EVP_CIPHER_CTX_new` is the matching constructor: it answered the whole, aligned
         // `EVP_CIPHER_CTX` block (or NULL, which yields `None`), live and owned solely by this
         // handle, whose `Drop` runs `EVP_CIPHER_CTX_free` -- its single release.
-        let ctx = OwnedCtx::<crate::evp::cipher_ctx::EvpCipherCtx>::new(EVP_CIPHER_CTX_new())?;
+        let ctx = OwnedCtx::<crate::evp_leaf::EvpCipherCtx>::new(EVP_CIPHER_CTX_new())?;
         // SAFETY: `HMAC_CTX_new` is the matching constructor: it answered the whole, aligned
         // `HMAC_CTX` block (or NULL, which yields `None`), live and owned solely by this handle,
         // whose `Drop` runs `HMAC_CTX_free` -- its single release.
@@ -4710,8 +4710,7 @@ unsafe fn tls13_decrypt_ticket(s: *mut Ssl, etick: &[u8]) -> *mut crate::ssl::ss
         // SAFETY: `EVP_CIPHER_CTX_new` is the matching constructor: it answered the whole, aligned
         // `EVP_CIPHER_CTX` block (or NULL, which yields `None`), live and owned solely by this
         // handle, whose `Drop` runs `EVP_CIPHER_CTX_free` -- its single release.
-        let Some(ctx) = OwnedCtx::<crate::evp::cipher_ctx::EvpCipherCtx>::new(EVP_CIPHER_CTX_new())
-        else {
+        let Some(ctx) = OwnedCtx::<crate::evp_leaf::EvpCipherCtx>::new(EVP_CIPHER_CTX_new()) else {
             return core::ptr::null_mut();
         };
         // SAFETY: `HMAC_CTX_new` is the matching constructor: it answered the whole, aligned

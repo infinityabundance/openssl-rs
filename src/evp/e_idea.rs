@@ -278,7 +278,7 @@ unsafe extern "C" fn idea_init_key(
 ) -> c_int {
     let ctx = ctx.cast::<EvpCipherCtx>();
     // SAFETY: `ctx` is live per the contract.
-    let mode = unsafe { EVP_CIPHER_get_mode((*ctx).cipher) };
+    let mode = unsafe { EVP_CIPHER_get_mode((*ctx).cipher()) };
     if enc == 0 && (mode == EVP_CIPH_OFB_MODE || mode == EVP_CIPH_CFB_MODE) {
         enc = 1;
     }
@@ -349,25 +349,25 @@ const fn legacy_cipher(
         prov: ptr::null_mut(),
         refcnt: AtomicI32::new(0),
         newctx: None,
-        einit: None,
-        dinit: None,
+        einit: ptr::null_mut(),
+        dinit: ptr::null_mut(),
         cupdate: None,
         cfinal: None,
         ccipher: None,
-        p_einit: None,
-        p_dinit: None,
+        p_einit: ptr::null_mut(),
+        p_dinit: ptr::null_mut(),
         p_cupdate: None,
         p_cfinal: None,
         freectx: None,
         dupctx: None,
-        get_params: None,
-        get_ctx_params: None,
-        set_ctx_params: None,
-        gettable_params: None,
-        gettable_ctx_params: None,
-        settable_ctx_params: None,
-        einit_skey: None,
-        dinit_skey: None,
+        get_params: ptr::null_mut(),
+        get_ctx_params: ptr::null_mut(),
+        set_ctx_params: ptr::null_mut(),
+        gettable_params: ptr::null_mut(),
+        gettable_ctx_params: ptr::null_mut(),
+        settable_ctx_params: ptr::null_mut(),
+        einit_skey: ptr::null_mut(),
+        dinit_skey: ptr::null_mut(),
     })
 }
 

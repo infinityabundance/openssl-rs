@@ -171,7 +171,9 @@ pub mod ec;
 // graph needs it. The `ENGINE_*` exports it defines remain Phase 13's by their `engine.h`
 // declaration; no Phase-10 export, row, or Phase-11 evidence is created.
 pub mod engine;
+// Leaf definitions of the EVP handle structs shared across owner modules (see `evp_leaf`).
 pub mod evp;
+pub mod evp_leaf;
 // Phase 8.5's `crypto/ffc/` primitives: the FFC domain-parameter object, its generators and
 // validators, and the private-key generator and validators DH and DSA are built on. Every name
 // in the subtree is internal, so no ledger row moves when it lands.

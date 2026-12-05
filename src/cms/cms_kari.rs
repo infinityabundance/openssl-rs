@@ -1167,7 +1167,7 @@ mod tests {
         }
         // SAFETY: an all-zero `EvpCipherCtx` is its constructed empty state.
         let mut ctx: EvpCipherCtx = unsafe { core::mem::zeroed() };
-        ctx.cipher = cipher;
+        ctx.set_cipher(cipher);
         ctx.encrypt = 0;
         ctx.algctx = state.cast();
         (cipher, ctx)
@@ -1453,7 +1453,7 @@ mod tests {
             assert!(!cipher.is_null());
             (*cipher).init = Some(refusing_init);
             let ctx = (*kari).ctx.cast::<EvpCipherCtx>();
-            (*ctx).cipher = cipher;
+            (*ctx).set_cipher(cipher);
             (*ctx).key_len = 16;
             (*ctx).encrypt = 0;
             let ctx_addr = (*kari).ctx;
