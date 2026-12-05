@@ -1,6 +1,6 @@
 {
   "schema": "openssl-rs.todo-ledger.v1",
-  "updated": "2026-12-04",
+  "updated": "2026-12-05",
   "integration_head": "staging@0657c142f",
   "statuses": [
     "DONE",
@@ -11,9 +11,9 @@
     "CLOSED"
   ],
   "summary": {
-    "total": 84,
+    "total": 85,
     "DONE": 56,
-    "OPEN": 19,
+    "OPEN": 20,
     "CLOSED": 3,
     "NOT_RUN": 3,
     "BLOCKED": 3
@@ -658,7 +658,7 @@
       "item": "RSA blinding unblinding multiplied the secret-derived product through a value-dependent normalise",
       "status": "DONE",
       "evidence": "Fixed 2026-12-04 at staging@416ccd04c plus this change (receipt forensics/ct-rsa-blinding/README.md 'Fixed state'). BN_BLINDING_invert_ex's Montgomery arm called BN_mod_mul_montgomery, whose store -> limbs::normalise pops trailing zero limbs in a while v.last()==0 loop. New bn_mod_mul_montgomery_fixed_top (src/bn/mont.rs) reuses the existing fixed_mont_mul fixed-top multiply (SecretBuf scratch) and stores through store_consttime_fixed, so no limb value reaches a control-flow decision. Pre-fix DSO 0d5bdb7e vs post-fix DSO e52f6893, same harness ct_rsa.c and fixture: crt_blind 5->4, crt_dec_blind 2->1, crt_exp_blind 5->4; blind-off crt/crt_dec/crt_exp unchanged 4/1/4; all outputs e6333307e55a0325. Removed top frame is BN_mod_mul_montgomery; post-fix equals the blind-off baseline. Negative control: the preserved pre-fix DSO re-run still reports 5/2/5. pfp5_diff 161/161 lines and RSA 8/8 identical to OpenSSL 3.6.4. fmt/clippy clean, 2804 passed / 0 failed / 56 ignored. Recorded divergence: the result keeps the modulus' public limb count (fixed-top) rather than trimming like the authority's bn_correct_top_consttime; a literal branchless trim was measured first and gave crt_blind 10 contexts because the computed secret length reached BN_bn2binpad, so the leak was relocated rather than eliminated. ct_release_gate.py was not modified; no witness rebind. Repeated-operation follow-up 2026-12-04 (measured NEGATIVE, not a fix): new ct_rsa.c mode crt_blind_repeat runs 8 private operations on one RSA object (same BN_BLINDING), so BN_BLINDING_update runs 7 times (callgrind: update 7, convert 8, invert 8). At DSO 92d6d2543d2d753cbfa0c17bd8bf1877ad2cd1fd110ebc48803451a5a71b315a (HEAD 1136a2e8c plus harness/test), crt_blind and crt_blind_repeat both report 4 contexts with identical top frames and offsets; no context appears on BN_BLINDING_update or BN_BLINDING_convert_ex. The update/convert multiply operands are the DRBG-drawn blinding factor a/ai and the defined message, not the tainted key material, so the fixture's taint set does not reach them. No source change was made. Single-op word e6333307e55a0325 preserved; 2805 passed / 0 failed / 56 ignored; pfp5_diff 161/161, RSA 8/8. Regression test repeated_operations_on_one_blinded_key_match_a_fresh_blinding_each_time pins shared-context byte identity against fresh blinding per operation.",
-      "next": "none for this site; the repeated-op run shows no update/convert context under this taint set (a negative result, not a discharge), so those multiplies remain unclassified against a secret-derived operand. The noncrt residue is now classified in CT-RSA-NONCRT-BLIND-RESIDUE (forensics/ct-residue-ranking/RANKING.md): all current blind-only contexts match-authority-variable-time. statistical timing (dudect) is NOT_RUN, and gate re-binding is a separate human-reviewed step"
+      "next": "none for this site; the repeated-op run shows no update/convert context under this taint set (a negative result, not a discharge), so those multiplies remain unclassified against a secret-derived operand. The noncrt residue is now classified in CT-RSA-NONCRT-BLIND-RESIDUE (forensics/ct-residue-ranking/RANKING.md): all current blind-only contexts match-authority-variable-time. Correction 2026-12-05: that verdict string is superseded by the repaired authority harness; RANKING.md A.5 now reads authority-variable-on-the-same-secret-derived-top; same-function counterpart not observed, and the old matches-authority-variable-time was source-only; see forensics/ct-authority-harness/AUDIT.md. statistical timing (dudect) is NOT_RUN, and gate re-binding is a separate human-reviewed step"
     },
     {
       "id": "CT-GATE-BLINDING-MATRIX",
@@ -685,6 +685,14 @@
       "evidence": "Closed 2026-12-05. courts/phase18/timing/ct_rsa.c now detects the BIGNUM header at run time: a two-limb probe locates the limb pointer (authority d_off=0/top_off=8/dmax_off=12; crate d_off=8/top_off=16), verifies the pointer is mapped and dereferences to the probe limbs, caches the result and prints ctrsa.bn_layout=...; there is no compile-time switch. Hard failure: ct_fail() aborts when detection finds no layout, when top<=0 for a non-zero BN_num_bits, when the limb pointer is NULL for a non-zero value, or when taint was requested but zero limbs were marked. Exercised: a test-only copy with an unmatchable probe prints ctrsa.FATAL: layout detection failed ... and exits 134. Positive control: new cmpnaive/cmpcmp modes; on the pinned authority binary 611e511d... cmpnaive fires (4096 errors / 1 context) and cmpcmp is silent (0/0). Authority re-runs (raw/auth.noncrt.repaired.log, auth.noncrt_blind.repaired.log): noncrt 0->2 contexts (bn_correct_top called by BN_mod_exp_mont_consttime; bn2binpad), noncrt_blind 0->3 (bn_correct_top + bn2binpad x2). The crate stays 9/11 with the repaired driver (raw/noncrt.repaired.log, noncrt_blind.repaired.log). RANKING.md A.4/A.5 corrected: rsa_ossl_private_encrypt sets BN_FLG_CONSTTIME, so BN_mod_exp_mont_consttime runs, not the variable-time exponent window; no authority context appears at bn_exp.c:414/434, BN_BLINDING_invert_ex or bn_mul_mont_fixed_top. The authority is variable-time on the result top at bn_correct_top/bn2binpad, so the crate's 8 blind-only frames are narrowed to authority-variable-on-the-same-secret-derived-top with no same-function counterpart observed. Receipt forensics/ct-authority-harness/README.md. forensics/tools/ct_release_gate.py and all gate witnesses were not modified.",
       "scope": "courts/phase18/timing/ct_rsa.c taint setup; any receipt citing an authority ctgrind context count.",
       "next": "none; dudect/statistical timing is NOT_RUN, and the authority binary cannot observe top-metadata branches under this limb-contents taint model."
+    },
+    {
+      "id": "CT-AUTHORITY-LAYOUT-PROBE-SOUNDNESS",
+      "area": "CT",
+      "item": "The repaired authority taint harness decides a BIGNUM header by mincore-probing a candidate pointer, which is not a sound object-validity test",
+      "status": "OPEN",
+      "evidence": "forensics/ct-authority-harness/AUDIT.md section 4. detect_bn_layout accepts a header word when it looks like a pointer, mincore reports its pages mapped, and the first two limbs equal the probe. mincore proves a page is mapped, not that the address is a live BN_ULONG[2] object: it ignores protection (a PROT_NONE page reports mapped) and object extent, so a false-positive header word could pass and the dereference could fault or read a foreign object. For the two audited layouts the candidate words are the real d, the crate Vec capacity (a small integer, rejected) and the authority's packed top|dmax (misaligned, rejected), so the empirical detection is correct; it is not proven sound and must not be claimed as a general oracle.",
+      "next": "Replace runtime probing with per-implementation adapters compiled against verified layout information (the authority's pinned bn_local.h, the crate's BigNum), each selecting fixed offsets and carrying a mandatory positive control that exercises the BIGNUM marking path, not only cmpnaive. Blocking for any claim that treats the current probe as a layout oracle."
     },
     {
       "id": "CT-SYMMETRIC-TABLE-AUDIT",
