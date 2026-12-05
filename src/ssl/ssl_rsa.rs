@@ -34,7 +34,7 @@
 use core::ffi::{c_char, c_int, c_long, c_uint, c_void};
 use core::ptr;
 
-use crate::asn1::d2i_pr::d2i_PrivateKey_ex;
+use crate::crypto_abi::d2i_PrivateKey_ex;
 use crate::crypto_abi::openssl_rs_err_raise_with as raise_with;
 use crate::crypto_abi::{BIO_free, BIO_new};
 use crate::crypto_abi::{ERR_clear_error, ERR_peek_error};

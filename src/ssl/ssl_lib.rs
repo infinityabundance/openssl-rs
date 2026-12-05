@@ -40,9 +40,9 @@ use core::mem::MaybeUninit;
 use core::ptr;
 use core::sync::atomic::{AtomicI32, AtomicPtr, AtomicU64, Ordering};
 
-use crate::asn1::string::ASN1_STRING_free;
 use crate::bn::bignum::BigNum;
 use crate::crypto_abi::openssl_rs_err_raise_with as raise_with;
+use crate::crypto_abi::ASN1_STRING_free;
 use crate::crypto_abi::BIO_new;
 use crate::crypto_abi::OBJ_nid2sn;
 use crate::crypto_abi::{CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_new_ex_data};

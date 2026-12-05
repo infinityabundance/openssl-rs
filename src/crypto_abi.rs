@@ -28,7 +28,7 @@
 //!
 //! SPDX-License-Identifier: Apache-2.0
 
-use core::ffi::{c_char, c_int, c_long, c_ulong, c_void};
+use core::ffi::{c_char, c_int, c_long, c_uchar, c_ulong, c_void};
 
 extern "C" {
     /// `void *CRYPTO_malloc(size_t num, const char *file, int line)`
@@ -298,6 +298,181 @@ unsafe extern "C" {
 
 const _: extern "C" fn(c_int) -> *const c_char = OBJ_nid2sn;
 const _: extern "C" fn(c_int) -> *const c_char = crate::runtime::obj::OBJ_nid2sn;
+
+// --- Exported ASN.1 codec ABI -----------------------------------------------
+//
+// The SSL tree consumes these `libcrypto` entry points directly: the session
+// codec (`d2i`/`i2d`), item and string teardown, the integer setter, private-key
+// decoding, the name printer and the compiled-in item accessors. Declaring them
+// at the exported ABI rather than on the implementing `asn1` module lets a
+// separate crypto artifact provide them, as for the memory and error entry
+// points above. Types come from the leaf module (`asn1_leaf`), where the same
+// wire types the definitions use live.
+unsafe extern "C" {
+    /// `ASN1_VALUE *ASN1_item_d2i(ASN1_VALUE **pval, const unsigned char **in,
+    /// long len, const ASN1_ITEM *it)`
+    ///
+    /// # Safety
+    /// `pval`, `in` and `it` are the caller's live pointers, per the item
+    /// decoder's contract.
+    pub(crate) unsafe fn ASN1_item_d2i(
+        pval: *mut *mut c_void,
+        in_: *mut *const c_uchar,
+        len: c_long,
+        it: *const crate::asn1_leaf::Asn1Item,
+    ) -> *mut c_void;
+
+    /// `int ASN1_item_i2d(const ASN1_VALUE *val, unsigned char **out,
+    /// const ASN1_ITEM *it)`
+    ///
+    /// # Safety
+    /// `val` and `it` are the caller's live pointers; `out` is a live slot.
+    pub(crate) unsafe fn ASN1_item_i2d(
+        val: *const c_void,
+        out: *mut *mut c_uchar,
+        it: *const crate::asn1_leaf::Asn1Item,
+    ) -> c_int;
+
+    /// `void ASN1_item_free(ASN1_VALUE *val, const ASN1_ITEM *it)`
+    ///
+    /// # Safety
+    /// `val` is null or a live value of the item's type; `it` is a live item.
+    pub(crate) unsafe fn ASN1_item_free(val: *mut c_void, it: *const crate::asn1_leaf::Asn1Item);
+
+    /// `void ASN1_STRING_free(ASN1_STRING *a)`
+    ///
+    /// # Safety
+    /// `a` is null or a live, non-embedded `ASN1_STRING`.
+    pub(crate) unsafe fn ASN1_STRING_free(a: *mut crate::asn1_leaf::Asn1String);
+
+    /// `int ASN1_INTEGER_set(ASN1_INTEGER *a, long v)`
+    ///
+    /// # Safety
+    /// `a` is null or a live, uniquely-owned integer.
+    pub(crate) unsafe fn ASN1_INTEGER_set(a: *mut crate::asn1_leaf::Asn1String, v: c_long)
+        -> c_int;
+
+    /// `EVP_PKEY *d2i_PrivateKey_ex(int keytype, EVP_PKEY **a,
+    /// const unsigned char **pp, long length, OSSL_LIB_CTX *libctx,
+    /// const char *propq)`
+    ///
+    /// # Safety
+    /// `a` and `pp` are the caller's; `libctx`/`propq` are null or valid for
+    /// the decoder's hooks.
+    pub(crate) unsafe fn d2i_PrivateKey_ex(
+        keytype: c_int,
+        a: *mut *mut crate::evp::pkey::EvpPkey,
+        pp: *mut *const c_uchar,
+        length: c_long,
+        libctx: *mut c_void,
+        propq: *const c_char,
+    ) -> *mut crate::evp::pkey::EvpPkey;
+
+    /// `int X509_NAME_print_ex(BIO *out, const X509_NAME *nm, int indent,
+    /// unsigned long flags)`
+    ///
+    /// # Safety
+    /// `out` is a live BIO; `nm` is null or a live name.
+    pub(crate) unsafe fn X509_NAME_print_ex(
+        out: *mut crate::runtime::bio::Bio,
+        nm: *const crate::x509::x_name::X509Name,
+        indent: c_int,
+        flags: c_ulong,
+    ) -> c_int;
+
+    /// `const ASN1_ITEM *ASN1_OCTET_STRING_it(void)` and the numeric item
+    /// accessors. Each answers a pointer to a compile-time static item.
+    pub(crate) safe fn ASN1_OCTET_STRING_it() -> *const crate::asn1_leaf::Asn1Item;
+    pub(crate) safe fn INT32_it() -> *const crate::asn1_leaf::Asn1Item;
+    pub(crate) safe fn UINT32_it() -> *const crate::asn1_leaf::Asn1Item;
+    pub(crate) safe fn ZINT32_it() -> *const crate::asn1_leaf::Asn1Item;
+    pub(crate) safe fn ZUINT32_it() -> *const crate::asn1_leaf::Asn1Item;
+    pub(crate) safe fn ZINT64_it() -> *const crate::asn1_leaf::Asn1Item;
+    pub(crate) safe fn ZUINT64_it() -> *const crate::asn1_leaf::Asn1Item;
+}
+
+const _: unsafe extern "C" fn(
+    *mut *mut c_void,
+    *mut *const c_uchar,
+    c_long,
+    *const crate::asn1_leaf::Asn1Item,
+) -> *mut c_void = ASN1_item_d2i;
+const _: unsafe extern "C" fn(
+    *mut *mut c_void,
+    *mut *const c_uchar,
+    c_long,
+    *const crate::asn1_leaf::Asn1Item,
+) -> *mut c_void = crate::asn1::d2i::ASN1_item_d2i;
+
+const _: unsafe extern "C" fn(
+    *const c_void,
+    *mut *mut c_uchar,
+    *const crate::asn1_leaf::Asn1Item,
+) -> c_int = ASN1_item_i2d;
+const _: unsafe extern "C" fn(
+    *const c_void,
+    *mut *mut c_uchar,
+    *const crate::asn1_leaf::Asn1Item,
+) -> c_int = crate::asn1::i2d::ASN1_item_i2d;
+
+const _: unsafe extern "C" fn(*mut c_void, *const crate::asn1_leaf::Asn1Item) = ASN1_item_free;
+const _: unsafe extern "C" fn(*mut c_void, *const crate::asn1_leaf::Asn1Item) =
+    crate::asn1::fre::ASN1_item_free;
+
+const _: unsafe extern "C" fn(*mut crate::asn1_leaf::Asn1String) = ASN1_STRING_free;
+const _: unsafe extern "C" fn(*mut crate::asn1_leaf::Asn1String) =
+    crate::asn1::string::ASN1_STRING_free;
+
+const _: unsafe extern "C" fn(*mut crate::asn1_leaf::Asn1String, c_long) -> c_int =
+    ASN1_INTEGER_set;
+const _: unsafe extern "C" fn(*mut crate::asn1_leaf::Asn1String, c_long) -> c_int =
+    crate::asn1::prim::ASN1_INTEGER_set;
+
+const _: unsafe extern "C" fn(
+    c_int,
+    *mut *mut crate::evp::pkey::EvpPkey,
+    *mut *const c_uchar,
+    c_long,
+    *mut c_void,
+    *const c_char,
+) -> *mut crate::evp::pkey::EvpPkey = d2i_PrivateKey_ex;
+const _: unsafe extern "C" fn(
+    c_int,
+    *mut *mut crate::evp::pkey::EvpPkey,
+    *mut *const c_uchar,
+    c_long,
+    *mut c_void,
+    *const c_char,
+) -> *mut crate::evp::pkey::EvpPkey = crate::asn1::d2i_pr::d2i_PrivateKey_ex;
+
+const _: unsafe extern "C" fn(
+    *mut crate::runtime::bio::Bio,
+    *const crate::x509::x_name::X509Name,
+    c_int,
+    c_ulong,
+) -> c_int = X509_NAME_print_ex;
+const _: unsafe extern "C" fn(
+    *mut crate::runtime::bio::Bio,
+    *const crate::x509::x_name::X509Name,
+    c_int,
+    c_ulong,
+) -> c_int = crate::asn1::a_strex::X509_NAME_print_ex;
+
+const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = ASN1_OCTET_STRING_it;
+const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item =
+    crate::asn1::items::ASN1_OCTET_STRING_it;
+const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = INT32_it;
+const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = crate::asn1::x_int64::INT32_it;
+const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = UINT32_it;
+const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = crate::asn1::x_int64::UINT32_it;
+const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = ZINT32_it;
+const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = crate::asn1::x_int64::ZINT32_it;
+const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = ZUINT32_it;
+const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = crate::asn1::x_int64::ZUINT32_it;
+const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = ZINT64_it;
+const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = crate::asn1::x_int64::ZINT64_it;
+const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = ZUINT64_it;
+const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = crate::asn1::x_int64::ZUINT64_it;
 
 // --- Exported object-name ABI (continued) -----------------------------------
 //

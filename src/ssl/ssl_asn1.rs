@@ -33,10 +33,6 @@ use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong, c_void};
 use core::ptr;
 use core::sync::atomic::Ordering;
 
-use crate::asn1::d2i::ASN1_item_d2i;
-use crate::asn1::i2d::ASN1_item_i2d;
-use crate::asn1::items::ASN1_OCTET_STRING_it;
-use crate::asn1::x_int64::{INT32_it, UINT32_it, ZINT32_it, ZINT64_it, ZUINT32_it, ZUINT64_it};
 use crate::asn1_flags::{
     ASN1_TFLG_EMBED, ASN1_TFLG_EXPLICIT, ASN1_TFLG_IMPLICIT, ASN1_TFLG_OPTIONAL,
 };
@@ -45,6 +41,10 @@ use crate::asn1_leaf::{
     V_ASN1_OCTET_STRING, V_ASN1_SEQUENCE,
 };
 use crate::crypto_abi::openssl_rs_err_raise_with as raise_with;
+use crate::crypto_abi::{
+    ASN1_OCTET_STRING_it, ASN1_item_d2i, ASN1_item_i2d, INT32_it, UINT32_it, ZINT32_it, ZINT64_it,
+    ZUINT32_it, ZUINT64_it,
+};
 use crate::evp::pkey::EVP_PKEY_free;
 use crate::ffi::guard_ffi;
 use crate::runtime::mem_coords::SeamFile;
@@ -986,7 +986,7 @@ pub unsafe extern "C" fn d2i_SSL_SESSION_ex(
 unsafe fn asn1_free_as(as_: *mut SslSessionAsn1) {
     // SAFETY: the item is this module's static and `as_` is its value.
     unsafe {
-        crate::asn1::fre::ASN1_item_free(as_.cast::<c_void>(), &SSL_SESSION_ASN1_ITEM);
+        crate::crypto_abi::ASN1_item_free(as_.cast::<c_void>(), &SSL_SESSION_ASN1_ITEM);
     }
 }
 

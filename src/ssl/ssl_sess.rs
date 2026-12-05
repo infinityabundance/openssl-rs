@@ -4144,7 +4144,7 @@ mod cache_lifecycle_tests {
     /// The returned objects are owned by the caller.
     unsafe fn rsa_identity() -> (*mut EvpPkey, *mut X509) {
         use crate::asn1::layout::MBSTRING_UTF8;
-        use crate::asn1::prim::ASN1_INTEGER_set;
+        use crate::crypto_abi::ASN1_INTEGER_set;
         // SAFETY: constructors below answer fresh objects owned by this frame.
         unsafe {
             let pkey = openssl_rs_evp_pkey_q_keygen(
