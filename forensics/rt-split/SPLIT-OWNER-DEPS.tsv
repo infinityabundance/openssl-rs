@@ -3898,80 +3898,80 @@ crypto	bn	src/dh/mod.rs	166	use crate::bn::mont::MontCtx;
 crypto	crypto_abi	src/dh/mod.rs	167	use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup, CRYPTO_zalloc};
 crypto	runtime	src/dh/mod.rs	168	use crate::runtime::mem_coords::SeamFile;
 crypto	runtime	src/dh/mod.rs	169	use crate::runtime::owned_str::OwnedStr;
-crypto	dh	src/dh/mod.rs	505	/// [`crate::dh::key::DH_OpenSSL`]'s, whose `name` is not a `CRYPTO_strdup` block and whose
-crypto	dh	src/dh/mod.rs	1097	use crate::dh::object::{
-crypto	dh	src/dh/mod.rs	1132	assert_eq!(crate::dh::object::DH_up_ref(dh), 1);
-crypto	bn	src/dh/mod.rs	1143	use crate::bn::bignum::{BN_dup, BN_free, BN_num_bits, BN_value_one};
-crypto	dh	src/dh/mod.rs	1148	let a = crate::dh::object::DH_new();
-crypto	dh	src/dh/mod.rs	1151	crate::dh::gen::DH_generate_parameters_ex(a, 512, 2, core::ptr::null_mut()),
-crypto	dh	src/dh/mod.rs	1154	assert_eq!(crate::dh::object::DH_bits(a), 512);
-crypto	dh	src/dh/mod.rs	1155	assert_eq!(crate::dh::object::DH_size(a), 64);
-crypto	dh	src/dh/mod.rs	1160	crate::dh::object::DH_get0_pqg(a, &raw mut p, core::ptr::null_mut(), &raw mut g);
-crypto	dh	src/dh/mod.rs	1162	let b = crate::dh::object::DH_new();
-crypto	dh	src/dh/mod.rs	1167	crate::dh::object::DH_set0_pqg(b, p2, core::ptr::null_mut(), g2),
-crypto	dh	src/dh/mod.rs	1171	assert_eq!(crate::dh::key::DH_generate_key(a), 1);
-crypto	dh	src/dh/mod.rs	1172	assert_eq!(crate::dh::key::DH_generate_key(b), 1);
-crypto	dh	src/dh/mod.rs	1176	let length = crate::dh::object::DH_get_length(a) as i32;
-crypto	dh	src/dh/mod.rs	1178	assert_eq!(BN_num_bits(crate::dh::object::DH_get0_priv_key(a)), length);
-crypto	dh	src/dh/mod.rs	1179	assert_eq!(crate::dh::object::DH_get_length(b), 0);
-crypto	dh	src/dh/mod.rs	1180	assert!(BN_num_bits(crate::dh::object::DH_get0_priv_key(b)) <= 510);
-crypto	dh	src/dh/mod.rs	1185	let n1 = crate::dh::key::DH_compute_key_padded(
-crypto	dh	src/dh/mod.rs	1187	crate::dh::object::DH_get0_pub_key(b),
-crypto	dh	src/dh/mod.rs	1190	let n2 = crate::dh::key::DH_compute_key_padded(
-crypto	dh	src/dh/mod.rs	1192	crate::dh::object::DH_get0_pub_key(a),
-crypto	dh	src/dh/mod.rs	1199	let un = crate::dh::key::DH_compute_key(
-crypto	dh	src/dh/mod.rs	1201	crate::dh::object::DH_get0_pub_key(b),
-crypto	dh	src/dh/mod.rs	1209	let c = crate::dh::object::DH_new();
-crypto	dh	src/dh/mod.rs	1213	crate::dh::object::DH_set0_pqg(c, p3, core::ptr::null_mut(), g3),
-crypto	dh	src/dh/mod.rs	1217	crate::dh::key::DH_compute_key(
-crypto	dh	src/dh/mod.rs	1219	crate::dh::object::DH_get0_pub_key(a),
-crypto	dh	src/dh/mod.rs	1227	crate::dh::check::DH_check_pub_key(
-crypto	dh	src/dh/mod.rs	1229	crate::dh::object::DH_get0_pub_key(a),
-crypto	dh	src/dh/mod.rs	1237	crate::dh::check::DH_check_pub_key(a, one, &raw mut flags),
-crypto	bn	src/dh/mod.rs	1241	let pm1 = crate::bn::bignum::BN_new();
-crypto	bn	src/dh/mod.rs	1242	assert!(!crate::bn::bignum::BN_copy(pm1, p).is_null());
-crypto	bn	src/dh/mod.rs	1243	assert_ne!(crate::bn::arith::BN_sub_word(pm1, 1), 0);
-crypto	dh	src/dh/mod.rs	1245	crate::dh::check::DH_check_pub_key(a, pm1, &raw mut flags),
-crypto	dh	src/dh/mod.rs	1251	crate::dh::object::DH_free(c);
-crypto	dh	src/dh/mod.rs	1252	crate::dh::object::DH_free(b);
-crypto	dh	src/dh/mod.rs	1253	crate::dh::object::DH_free(a);
-crypto	bn	src/dh/mod.rs	1261	use crate::bn::bignum::{BN_new, BN_set_word, BN_value_one};
-crypto	dh	src/dh/mod.rs	1266	let dh = crate::dh::object::DH_new();
-crypto	dh	src/dh/mod.rs	1271	crate::dh::gen::DH_generate_parameters_ex(dh, 256, 2, core::ptr::null_mut()),
-crypto	dh	src/dh/mod.rs	1277	crate::dh::gen::DH_generate_parameters_ex(dh, 512, 1, core::ptr::null_mut()),
-crypto	dh	src/dh/mod.rs	1280	crate::dh::object::DH_free(dh);
-crypto	dh	src/dh/mod.rs	1284	let tiny = crate::dh::object::DH_new();
-crypto	dh	src/dh/mod.rs	1291	assert_eq!(crate::dh::object::DH_set0_pqg(tiny, p, q, g), 1);
-crypto	dh	src/dh/mod.rs	1292	assert_eq!(crate::dh::object::DH_bits(tiny), 5);
-crypto	dh	src/dh/mod.rs	1293	assert_eq!(crate::dh::key::DH_generate_key(tiny), 0);
-crypto	dh	src/dh/mod.rs	1295	assert_eq!(crate::dh::check::DH_check_params(tiny, &raw mut flags), 1);
-crypto	dh	src/dh/mod.rs	1297	assert_eq!(crate::dh::check::DH_check(tiny, &raw mut flags), 1);
-crypto	dh	src/dh/mod.rs	1299	assert_eq!(crate::dh::check::DH_check_params_ex(tiny), 0);
-crypto	dh	src/dh/mod.rs	1300	assert_eq!(crate::dh::check::DH_check_ex(tiny), 0);
-crypto	dh	src/dh/mod.rs	1301	crate::dh::object::DH_free(tiny);
-crypto	dh	src/dh/mod.rs	1305	let empty = crate::dh::object::DH_new();
-crypto	dh	src/dh/mod.rs	1306	assert_eq!(crate::dh::check::DH_check_params(empty, &raw mut flags), 1);
-crypto	dh	src/dh/mod.rs	1309	crate::dh::check::DH_check_pub_key(empty, BN_value_one(), &raw mut flags),
-crypto	dh	src/dh/mod.rs	1313	crate::dh::object::DH_free(empty);
-crypto	bn	src/dh/mod.rs	1322	use crate::bn::bignum::{BN_free, BN_new, BN_set_word};
-crypto	dh	src/dh/mod.rs	1327	let dh = crate::dh::object::DH_new();
-crypto	dh	src/dh/mod.rs	1330	crate::dh::object::DH_set_flags(dh, 0x1234);
-crypto	dh	src/dh/mod.rs	1331	assert_ne!(crate::dh::object::DH_test_flags(dh, 0x1234), 0);
-crypto	dh	src/dh/mod.rs	1332	crate::dh::object::DH_clear_flags(dh, 0x0034);
-crypto	dh	src/dh/mod.rs	1333	assert_eq!(crate::dh::object::DH_test_flags(dh, 0x1234), 0x1200);
-crypto	dh	src/dh/mod.rs	1334	assert_eq!(crate::dh::object::DH_set_length(dh, 42), 1);
-crypto	dh	src/dh/mod.rs	1335	assert_eq!(crate::dh::object::DH_get_length(dh), 42);
-crypto	dh	src/dh/mod.rs	1337	assert_eq!(crate::dh::object::DH_set_ex_data(dh, 0, marker), 1);
-crypto	dh	src/dh/mod.rs	1338	assert_eq!(crate::dh::object::DH_get_ex_data(dh, 0), marker);
-crypto	dh	src/dh/mod.rs	1339	assert!(crate::dh::object::DH_get_ex_data(dh, 999).is_null());
-crypto	dh	src/dh/mod.rs	1343	crate::dh::object::DH_set0_pqg(
-crypto	dh	src/dh/mod.rs	1354	crate::dh::object::DH_set0_pqg(dh, p, core::ptr::null_mut(), core::ptr::null_mut()),
-crypto	dh	src/dh/mod.rs	1357	assert!(crate::dh::object::DH_get0_p(dh).is_null());
-crypto	dh	src/dh/mod.rs	1362	crate::dh::object::DH_set0_key(dh, core::ptr::null_mut(), core::ptr::null_mut()),
-crypto	dh	src/dh/mod.rs	1365	assert!(crate::dh::object::DH_get0_pub_key(dh).is_null());
-crypto	dh	src/dh/mod.rs	1369	crate::dh::object::DH_set0_key(dh, pub_key, core::ptr::null_mut()),
-crypto	dh	src/dh/mod.rs	1372	assert_eq!(crate::dh::object::DH_get0_pub_key(dh), pub_key);
-crypto	dh	src/dh/mod.rs	1374	crate::dh::object::DH_free(dh);
+crypto	dh	src/dh/mod.rs	513	/// [`crate::dh::key::DH_OpenSSL`]'s, whose `name` is not a `CRYPTO_strdup` block and whose
+crypto	dh	src/dh/mod.rs	1105	use crate::dh::object::{
+crypto	dh	src/dh/mod.rs	1140	assert_eq!(crate::dh::object::DH_up_ref(dh), 1);
+crypto	bn	src/dh/mod.rs	1151	use crate::bn::bignum::{BN_dup, BN_free, BN_num_bits, BN_value_one};
+crypto	dh	src/dh/mod.rs	1156	let a = crate::dh::object::DH_new();
+crypto	dh	src/dh/mod.rs	1159	crate::dh::gen::DH_generate_parameters_ex(a, 512, 2, core::ptr::null_mut()),
+crypto	dh	src/dh/mod.rs	1162	assert_eq!(crate::dh::object::DH_bits(a), 512);
+crypto	dh	src/dh/mod.rs	1163	assert_eq!(crate::dh::object::DH_size(a), 64);
+crypto	dh	src/dh/mod.rs	1168	crate::dh::object::DH_get0_pqg(a, &raw mut p, core::ptr::null_mut(), &raw mut g);
+crypto	dh	src/dh/mod.rs	1170	let b = crate::dh::object::DH_new();
+crypto	dh	src/dh/mod.rs	1175	crate::dh::object::DH_set0_pqg(b, p2, core::ptr::null_mut(), g2),
+crypto	dh	src/dh/mod.rs	1179	assert_eq!(crate::dh::key::DH_generate_key(a), 1);
+crypto	dh	src/dh/mod.rs	1180	assert_eq!(crate::dh::key::DH_generate_key(b), 1);
+crypto	dh	src/dh/mod.rs	1184	let length = crate::dh::object::DH_get_length(a) as i32;
+crypto	dh	src/dh/mod.rs	1186	assert_eq!(BN_num_bits(crate::dh::object::DH_get0_priv_key(a)), length);
+crypto	dh	src/dh/mod.rs	1187	assert_eq!(crate::dh::object::DH_get_length(b), 0);
+crypto	dh	src/dh/mod.rs	1188	assert!(BN_num_bits(crate::dh::object::DH_get0_priv_key(b)) <= 510);
+crypto	dh	src/dh/mod.rs	1193	let n1 = crate::dh::key::DH_compute_key_padded(
+crypto	dh	src/dh/mod.rs	1195	crate::dh::object::DH_get0_pub_key(b),
+crypto	dh	src/dh/mod.rs	1198	let n2 = crate::dh::key::DH_compute_key_padded(
+crypto	dh	src/dh/mod.rs	1200	crate::dh::object::DH_get0_pub_key(a),
+crypto	dh	src/dh/mod.rs	1207	let un = crate::dh::key::DH_compute_key(
+crypto	dh	src/dh/mod.rs	1209	crate::dh::object::DH_get0_pub_key(b),
+crypto	dh	src/dh/mod.rs	1217	let c = crate::dh::object::DH_new();
+crypto	dh	src/dh/mod.rs	1221	crate::dh::object::DH_set0_pqg(c, p3, core::ptr::null_mut(), g3),
+crypto	dh	src/dh/mod.rs	1225	crate::dh::key::DH_compute_key(
+crypto	dh	src/dh/mod.rs	1227	crate::dh::object::DH_get0_pub_key(a),
+crypto	dh	src/dh/mod.rs	1235	crate::dh::check::DH_check_pub_key(
+crypto	dh	src/dh/mod.rs	1237	crate::dh::object::DH_get0_pub_key(a),
+crypto	dh	src/dh/mod.rs	1245	crate::dh::check::DH_check_pub_key(a, one, &raw mut flags),
+crypto	bn	src/dh/mod.rs	1249	let pm1 = crate::bn::bignum::BN_new();
+crypto	bn	src/dh/mod.rs	1250	assert!(!crate::bn::bignum::BN_copy(pm1, p).is_null());
+crypto	bn	src/dh/mod.rs	1251	assert_ne!(crate::bn::arith::BN_sub_word(pm1, 1), 0);
+crypto	dh	src/dh/mod.rs	1253	crate::dh::check::DH_check_pub_key(a, pm1, &raw mut flags),
+crypto	dh	src/dh/mod.rs	1259	crate::dh::object::DH_free(c);
+crypto	dh	src/dh/mod.rs	1260	crate::dh::object::DH_free(b);
+crypto	dh	src/dh/mod.rs	1261	crate::dh::object::DH_free(a);
+crypto	bn	src/dh/mod.rs	1269	use crate::bn::bignum::{BN_new, BN_set_word, BN_value_one};
+crypto	dh	src/dh/mod.rs	1274	let dh = crate::dh::object::DH_new();
+crypto	dh	src/dh/mod.rs	1279	crate::dh::gen::DH_generate_parameters_ex(dh, 256, 2, core::ptr::null_mut()),
+crypto	dh	src/dh/mod.rs	1285	crate::dh::gen::DH_generate_parameters_ex(dh, 512, 1, core::ptr::null_mut()),
+crypto	dh	src/dh/mod.rs	1288	crate::dh::object::DH_free(dh);
+crypto	dh	src/dh/mod.rs	1292	let tiny = crate::dh::object::DH_new();
+crypto	dh	src/dh/mod.rs	1299	assert_eq!(crate::dh::object::DH_set0_pqg(tiny, p, q, g), 1);
+crypto	dh	src/dh/mod.rs	1300	assert_eq!(crate::dh::object::DH_bits(tiny), 5);
+crypto	dh	src/dh/mod.rs	1301	assert_eq!(crate::dh::key::DH_generate_key(tiny), 0);
+crypto	dh	src/dh/mod.rs	1303	assert_eq!(crate::dh::check::DH_check_params(tiny, &raw mut flags), 1);
+crypto	dh	src/dh/mod.rs	1305	assert_eq!(crate::dh::check::DH_check(tiny, &raw mut flags), 1);
+crypto	dh	src/dh/mod.rs	1307	assert_eq!(crate::dh::check::DH_check_params_ex(tiny), 0);
+crypto	dh	src/dh/mod.rs	1308	assert_eq!(crate::dh::check::DH_check_ex(tiny), 0);
+crypto	dh	src/dh/mod.rs	1309	crate::dh::object::DH_free(tiny);
+crypto	dh	src/dh/mod.rs	1313	let empty = crate::dh::object::DH_new();
+crypto	dh	src/dh/mod.rs	1314	assert_eq!(crate::dh::check::DH_check_params(empty, &raw mut flags), 1);
+crypto	dh	src/dh/mod.rs	1317	crate::dh::check::DH_check_pub_key(empty, BN_value_one(), &raw mut flags),
+crypto	dh	src/dh/mod.rs	1321	crate::dh::object::DH_free(empty);
+crypto	bn	src/dh/mod.rs	1330	use crate::bn::bignum::{BN_free, BN_new, BN_set_word};
+crypto	dh	src/dh/mod.rs	1335	let dh = crate::dh::object::DH_new();
+crypto	dh	src/dh/mod.rs	1338	crate::dh::object::DH_set_flags(dh, 0x1234);
+crypto	dh	src/dh/mod.rs	1339	assert_ne!(crate::dh::object::DH_test_flags(dh, 0x1234), 0);
+crypto	dh	src/dh/mod.rs	1340	crate::dh::object::DH_clear_flags(dh, 0x0034);
+crypto	dh	src/dh/mod.rs	1341	assert_eq!(crate::dh::object::DH_test_flags(dh, 0x1234), 0x1200);
+crypto	dh	src/dh/mod.rs	1342	assert_eq!(crate::dh::object::DH_set_length(dh, 42), 1);
+crypto	dh	src/dh/mod.rs	1343	assert_eq!(crate::dh::object::DH_get_length(dh), 42);
+crypto	dh	src/dh/mod.rs	1345	assert_eq!(crate::dh::object::DH_set_ex_data(dh, 0, marker), 1);
+crypto	dh	src/dh/mod.rs	1346	assert_eq!(crate::dh::object::DH_get_ex_data(dh, 0), marker);
+crypto	dh	src/dh/mod.rs	1347	assert!(crate::dh::object::DH_get_ex_data(dh, 999).is_null());
+crypto	dh	src/dh/mod.rs	1351	crate::dh::object::DH_set0_pqg(
+crypto	dh	src/dh/mod.rs	1362	crate::dh::object::DH_set0_pqg(dh, p, core::ptr::null_mut(), core::ptr::null_mut()),
+crypto	dh	src/dh/mod.rs	1365	assert!(crate::dh::object::DH_get0_p(dh).is_null());
+crypto	dh	src/dh/mod.rs	1370	crate::dh::object::DH_set0_key(dh, core::ptr::null_mut(), core::ptr::null_mut()),
+crypto	dh	src/dh/mod.rs	1373	assert!(crate::dh::object::DH_get0_pub_key(dh).is_null());
+crypto	dh	src/dh/mod.rs	1377	crate::dh::object::DH_set0_key(dh, pub_key, core::ptr::null_mut()),
+crypto	dh	src/dh/mod.rs	1380	assert_eq!(crate::dh::object::DH_get0_pub_key(dh), pub_key);
+crypto	dh	src/dh/mod.rs	1382	crate::dh::object::DH_free(dh);
 crypto	dh	src/dh/object.rs	15	//! once, which is why [`crate::dh::key`] exists in the same slice.
 crypto	bn	src/dh/object.rs	34	//! ([`crate::bn::dh`], [`crate::ffc::dh`], [`crate::dh::group_params`]), so the call is
 crypto	dh	src/dh/object.rs	34	//! ([`crate::bn::dh`], [`crate::ffc::dh`], [`crate::dh::group_params`]), so the call is
@@ -14361,30 +14361,30 @@ crypto	x509	src/x509/v3_purp.rs	120	use crate::x509::x_all::X509_digest;
 crypto	x509	src/x509/v3_purp.rs	121	use crate::x509::x_exten::X509Extension;
 crypto	x509	src/x509/v3_purp.rs	122	use crate::x509::x_name::X509Name;
 crypto	x509	src/x509/v3_purp.rs	123	use crate::x509::x_x509::X509;
-crypto	asn1	src/x509/v3_purp.rs	2700	) -> *const crate::asn1::layout::Asn1String {
-crypto	asn1	src/x509/v3_purp.rs	2718	) -> *const crate::asn1::layout::Asn1String {
-crypto	asn1	src/x509/v3_purp.rs	2762	) -> *const crate::asn1::layout::Asn1String {
-crypto	runtime	src/x509/v3_purp.rs	2819	crate::runtime::bio::zero_state::zero_state_sweep!(X509Purpose => zero_state_sweep_x509_purpose);
-crypto	asn1	src/x509/v3_purp.rs	2826	use crate::asn1::layout::MBSTRING_UTF8;
-crypto	asn1	src/x509/v3_purp.rs	2827	use crate::asn1::string::{ASN1_OCTET_STRING_new, ASN1_OCTET_STRING_set};
-crypto	x509	src/x509/v3_purp.rs	2828	use crate::x509::v3_crld::DIST_POINT_set_dpname;
-crypto	x509	src/x509/v3_purp.rs	2829	use crate::x509::x509_ext::X509_add_ext;
-crypto	x509	src/x509/v3_purp.rs	2830	use crate::x509::x509_set::{X509_set_issuer_name, X509_set_subject_name, X509_set_version};
-crypto	x509	src/x509/v3_purp.rs	2831	use crate::x509::x509_v3::X509_EXTENSION_create_by_NID;
-crypto	x509	src/x509/v3_purp.rs	2832	use crate::x509::x509name::X509_NAME_add_entry_by_txt;
-crypto	x509	src/x509/v3_purp.rs	2833	use crate::x509::x_exten::X509_EXTENSION_free;
-crypto	x509	src/x509/v3_purp.rs	2834	use crate::x509::x_x509::{X509_free, X509_new, X509};
-crypto	x509	src/x509/v3_purp.rs	2893	let issuer = crate::x509::x_name::X509_NAME_new();
-crypto	x509	src/x509/v3_purp.rs	2894	let subject = crate::x509::x_name::X509_NAME_new();
-crypto	x509	src/x509/v3_purp.rs	2925	crate::x509::x_name::X509_NAME_free(issuer);
-crypto	x509	src/x509/v3_purp.rs	2926	crate::x509::x_name::X509_NAME_free(subject);
-crypto	x509	src/x509/v3_purp.rs	3047	let name_len = crate::x509::x_name::i2d_X509_NAME(full, ptr::null_mut());
-crypto	x509	src/x509/v3_purp.rs	3049	crate::x509::x_name::X509_NAME_free(full);
-crypto	x509	src/x509/v3_purp.rs	3077	let issuer = crate::x509::x509_cmp::X509_get_issuer_name(x);
-crypto	x509	src/x509/v3_purp.rs	3079	let issuer_entries = crate::x509::x509name::X509_NAME_entry_count(issuer);
-crypto	x509	src/x509/v3_purp.rs	3082	crate::x509::x509name::X509_NAME_entry_count(full),
-crypto	x509	src/x509/v3_purp.rs	3092	crate::x509::x509_cmp::X509_NAME_cmp(full, (*(*dp).distpoint).dpname),
-crypto	x509	src/x509/v3_purp.rs	3095	crate::x509::x_name::X509_NAME_free(full);
+crypto	asn1	src/x509/v3_purp.rs	2688	) -> *const crate::asn1::layout::Asn1String {
+crypto	asn1	src/x509/v3_purp.rs	2706	) -> *const crate::asn1::layout::Asn1String {
+crypto	asn1	src/x509/v3_purp.rs	2750	) -> *const crate::asn1::layout::Asn1String {
+crypto	runtime	src/x509/v3_purp.rs	2807	crate::runtime::bio::zero_state::zero_state_sweep!(X509Purpose => zero_state_sweep_x509_purpose);
+crypto	asn1	src/x509/v3_purp.rs	2814	use crate::asn1::layout::MBSTRING_UTF8;
+crypto	asn1	src/x509/v3_purp.rs	2815	use crate::asn1::string::{ASN1_OCTET_STRING_new, ASN1_OCTET_STRING_set};
+crypto	x509	src/x509/v3_purp.rs	2816	use crate::x509::v3_crld::DIST_POINT_set_dpname;
+crypto	x509	src/x509/v3_purp.rs	2817	use crate::x509::x509_ext::X509_add_ext;
+crypto	x509	src/x509/v3_purp.rs	2818	use crate::x509::x509_set::{X509_set_issuer_name, X509_set_subject_name, X509_set_version};
+crypto	x509	src/x509/v3_purp.rs	2819	use crate::x509::x509_v3::X509_EXTENSION_create_by_NID;
+crypto	x509	src/x509/v3_purp.rs	2820	use crate::x509::x509name::X509_NAME_add_entry_by_txt;
+crypto	x509	src/x509/v3_purp.rs	2821	use crate::x509::x_exten::X509_EXTENSION_free;
+crypto	x509	src/x509/v3_purp.rs	2822	use crate::x509::x_x509::{X509_free, X509_new, X509};
+crypto	x509	src/x509/v3_purp.rs	2881	let issuer = crate::x509::x_name::X509_NAME_new();
+crypto	x509	src/x509/v3_purp.rs	2882	let subject = crate::x509::x_name::X509_NAME_new();
+crypto	x509	src/x509/v3_purp.rs	2913	crate::x509::x_name::X509_NAME_free(issuer);
+crypto	x509	src/x509/v3_purp.rs	2914	crate::x509::x_name::X509_NAME_free(subject);
+crypto	x509	src/x509/v3_purp.rs	3035	let name_len = crate::x509::x_name::i2d_X509_NAME(full, ptr::null_mut());
+crypto	x509	src/x509/v3_purp.rs	3037	crate::x509::x_name::X509_NAME_free(full);
+crypto	x509	src/x509/v3_purp.rs	3065	let issuer = crate::x509::x509_cmp::X509_get_issuer_name(x);
+crypto	x509	src/x509/v3_purp.rs	3067	let issuer_entries = crate::x509::x509name::X509_NAME_entry_count(issuer);
+crypto	x509	src/x509/v3_purp.rs	3070	crate::x509::x509name::X509_NAME_entry_count(full),
+crypto	x509	src/x509/v3_purp.rs	3080	crate::x509::x509_cmp::X509_NAME_cmp(full, (*(*dp).distpoint).dpname),
+crypto	x509	src/x509/v3_purp.rs	3083	crate::x509::x_name::X509_NAME_free(full);
 crypto	asn1	src/x509/v3_rolespec.rs	48	use crate::asn1::d2i::ASN1_item_d2i;
 crypto	asn1	src/x509/v3_rolespec.rs	49	use crate::asn1::fre::ASN1_item_free;
 crypto	asn1	src/x509/v3_rolespec.rs	50	use crate::asn1::i2d::ASN1_item_i2d;
@@ -14698,7 +14698,7 @@ crypto	x509	src/x509/x509_cmp.rs	82	use crate::x509::x509_set::{X509_get_version
 crypto	x509	src/x509/x509_cmp.rs	83	use crate::x509::x509_vfy::X509_self_signed;
 crypto	x509	src/x509/x509_cmp.rs	84	use crate::x509::x_crl::X509Crl;
 crypto	x509	src/x509/x509_cmp.rs	85	use crate::x509::x_name::{i2d_X509_NAME, X509Name};
-crypto	x509	src/x509/x509_cmp.rs	86	use crate::x509::x_pubkey::{X509Pubkey, X509_PUBKEY_get, X509_PUBKEY_get0};
+crypto	x509	src/x509/x509_cmp.rs	86	use crate::x509::x_pubkey::{X509_PUBKEY_get, X509_PUBKEY_get0};
 crypto	x509	src/x509/x509_cmp.rs	87	use crate::x509::x_x509::{X509_free, X509_get_signature_nid, X509};
 crypto	crypto_abi	src/x509/x509_cmp.rs	233	crate::crypto_abi::CRYPTO_free(f.cast::<c_void>(), c"crypto/x509/x509_cmp.c".as_ptr(), 65);
 crypto	x509	src/x509/x509_d2.rs	5	//! [`X509_STORE_add_lookup`](crate::x509::x509_lu::X509_STORE_add_lookup) and one
@@ -14825,9 +14825,9 @@ crypto	x509	src/x509/x509_set.rs	81	use crate::x509::x_x509::X509;
 crypto	runtime	src/x509/x509_set.rs	234	/// The shared [`crate::runtime::refcount::up_ref`] protocol: a relaxed fetch-add that answers
 crypto	runtime	src/x509/x509_set.rs	249	unsafe { crate::runtime::refcount::up_ref(refs) }
 crypto	evp	src/x509/x509_set.rs	280	pubkey: *const crate::evp::pkey::EvpPkey,
-crypto	asn1	src/x509/x509_set.rs	725	use crate::asn1::utl::do_lock;
-crypto	runtime	src/x509/x509_set.rs	726	use crate::runtime::ex_data::{CRYPTO_get_ex_new_index, CryptoExData, CRYPTO_EX_INDEX_X509};
-crypto	x509	src/x509/x509_set.rs	727	use crate::x509::x_x509::{X509_free, X509_it, X509_new, X509_set_ex_data};
+crypto	asn1	src/x509/x509_set.rs	723	use crate::asn1::utl::do_lock;
+crypto	runtime	src/x509/x509_set.rs	724	use crate::runtime::ex_data::{CRYPTO_get_ex_new_index, CryptoExData, CRYPTO_EX_INDEX_X509};
+crypto	x509	src/x509/x509_set.rs	725	use crate::x509::x_x509::{X509_free, X509_it, X509_new, X509_set_ex_data};
 crypto	x509	src/x509/x509_trust.rs	11	//! [`crate::x509::by_file`] and [`crate::x509::by_dir`] for the two that cannot).
 crypto	x509	src/x509/x509_trust.rs	11	//! [`crate::x509::by_file`] and [`crate::x509::by_dir`] for the two that cannot).
 crypto	crypto_abi	src/x509/x509_trust.rs	54	use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup};
@@ -14841,8 +14841,7 @@ crypto	runtime	src/x509/x509_trust.rs	64	use crate::runtime::owned_str::OwnedStr
 crypto	runtime	src/x509/x509_trust.rs	65	use crate::runtime::stack::{
 crypto	x509	src/x509/x509_trust.rs	69	use crate::x509::v3_purp::X509_check_purpose;
 crypto	x509	src/x509/x509_trust.rs	70	use crate::x509::x_x509::X509;
-crypto	x509	src/x509/x509_trust.rs	71	use crate::x509::x_x509a::X509CertAux;
-crypto	runtime	src/x509/x509_trust.rs	884	crate::runtime::bio::zero_state::zero_state_sweep!(X509Trust => zero_state_sweep_x509_trust);
+crypto	runtime	src/x509/x509_trust.rs	883	crate::runtime::bio::zero_state::zero_state_sweep!(X509Trust => zero_state_sweep_x509_trust);
 crypto	runtime	src/x509/x509_v3.rs	34	//! constant `X509_V3_*` in [`crate::runtime::err::err_sites`], because `crypto/x509/x509_v3.c`
 crypto	asn1	src/x509/x509_v3.rs	44	use crate::asn1::prim::ASN1_OBJECT_free;
 crypto	asn1	src/x509/x509_v3.rs	45	use crate::asn1::string::ASN1_OCTET_STRING_set;
@@ -14890,7 +14889,7 @@ crypto	x509	src/x509/x509_vfy.rs	143	use crate::x509::v3_akeya::AuthorityKeyid;
 crypto	x509	src/x509/x509_vfy.rs	144	use crate::x509::v3_asid::X509v3_asid_validate_path;
 crypto	x509	src/x509/x509_vfy.rs	145	use crate::x509::v3_crld::{DistPoint, DistPointName, IssuingDistPoint};
 crypto	x509	src/x509/x509_vfy.rs	146	use crate::x509::v3_genn::{GENERAL_NAMES_free, GENERAL_NAME_cmp, GeneralName};
-crypto	x509	src/x509/x509_vfy.rs	147	use crate::x509::v3_ncons::{NAME_CONSTRAINTS_check, NAME_CONSTRAINTS_check_CN, NameConstraints};
+crypto	x509	src/x509/x509_vfy.rs	147	use crate::x509::v3_ncons::{NAME_CONSTRAINTS_check, NAME_CONSTRAINTS_check_CN};
 crypto	x509	src/x509/x509_vfy.rs	148	use crate::x509::v3_purp::{
 crypto	x509	src/x509/x509_vfy.rs	153	use crate::x509::v3_utl::{X509_check_email, X509_check_host, X509_check_ip};
 crypto	x509	src/x509/x509_vfy.rs	154	use crate::x509::x509_cmp::{
@@ -15239,16 +15238,19 @@ crypto	asn1	src/x509/x_x509.rs	62	use crate::asn1::new::{ASN1_item_new, ASN1_ite
 crypto	asn1	src/x509/x_x509.rs	63	use crate::asn1::string::ASN1_OCTET_STRING_free;
 crypto	asn1	src/x509/x_x509.rs	64	use crate::asn1::x_algor::{X509Algor, X509_ALGOR_it};
 crypto	asn1	src/x509/x_x509.rs	65	use crate::asn1::x_val::X509_VAL_it;
-crypto	runtime	src/x509/x_x509.rs	66	use crate::runtime::ex_data::{
-crypto	runtime	src/x509/x_x509.rs	70	use crate::runtime::mem_coords::SeamFile;
-crypto	runtime	src/x509/x_x509.rs	71	use crate::runtime::obj::{Asn1Object, OBJ_obj2nid};
-crypto	runtime	src/x509/x_x509.rs	72	use crate::runtime::owned_buf::OwnedBuf;
-crypto	runtime	src/x509/x_x509.rs	73	use crate::runtime::owned_str::OwnedCStr;
-crypto	x509	src/x509/x_x509.rs	74	use crate::x509::v3_purp::ossl_x509v3_cache_free;
-crypto	x509	src/x509/x_x509.rs	75	use crate::x509::x_exten::X509_EXTENSION_it;
-crypto	x509	src/x509/x_x509.rs	76	use crate::x509::x_name::X509_NAME_it;
-crypto	x509	src/x509/x_x509.rs	77	use crate::x509::x_pubkey::X509_PUBKEY_it;
-crypto	x509	src/x509/x_x509.rs	78	use crate::x509::x_x509a::{d2i_X509_CERT_AUX, i2d_X509_CERT_AUX, X509CertAux, X509_CERT_AUX_free};
+crypto	runtime	src/x509/x_x509.rs	67	use crate::runtime::ex_data::{
+crypto	runtime	src/x509/x_x509.rs	71	use crate::runtime::mem_coords::SeamFile;
+crypto	runtime	src/x509/x_x509.rs	72	use crate::runtime::obj::{Asn1Object, OBJ_obj2nid};
+crypto	runtime	src/x509/x_x509.rs	73	use crate::runtime::owned_buf::OwnedBuf;
+crypto	runtime	src/x509/x_x509.rs	74	use crate::runtime::owned_str::OwnedCStr;
+crypto	x509	src/x509/x_x509.rs	75	use crate::x509::pcy_lib::X509PolicyCache;
+crypto	x509	src/x509/x_x509.rs	76	use crate::x509::v3_akeya::AuthorityKeyid;
+crypto	x509	src/x509/x_x509.rs	77	use crate::x509::v3_ncons::NameConstraints;
+crypto	x509	src/x509/x_x509.rs	78	use crate::x509::v3_purp::ossl_x509v3_cache_free;
+crypto	x509	src/x509/x_x509.rs	79	use crate::x509::x_exten::X509_EXTENSION_it;
+crypto	x509	src/x509/x_x509.rs	80	use crate::x509::x_name::X509_NAME_it;
+crypto	x509	src/x509/x_x509.rs	81	use crate::x509::x_pubkey::{X509Pubkey, X509_PUBKEY_it};
+crypto	x509	src/x509/x_x509.rs	82	use crate::x509::x_x509a::{d2i_X509_CERT_AUX, i2d_X509_CERT_AUX, X509CertAux, X509_CERT_AUX_free};
 crypto	asn1	src/x509/x_x509a.rs	48	use crate::asn1::d2i::ASN1_item_d2i;
 crypto	asn1	src/x509/x_x509a.rs	49	use crate::asn1::fre::ASN1_item_free;
 crypto	asn1	src/x509/x_x509a.rs	50	use crate::asn1::i2d::ASN1_item_i2d;

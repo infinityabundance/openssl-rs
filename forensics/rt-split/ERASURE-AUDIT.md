@@ -36,11 +36,11 @@ store to the field.
 | 8 | :692 | `EvpKeyExch.prov` | `*mut OsslProvider` | `exchange.rs:236` | typed setter | SOUND |
 | 9 | :821 | `EvpSignature.prov` | `*mut OsslProvider` | `signature.rs:202` | typed setter | SOUND |
 | 10 | :1120 | `Dh.meth` | `*const DhMethod` | `dh/mod.rs:256` | typed setter | SOUND |
-| 11 | :1110 | `Dh.method_mont_p` | `*mut MontCtx` | `dh/mod.rs:268` | typed setter **plus** raw address escape `method_mont_p_addr` (`dh/mod.rs:280`, used `dh/key.rs:192,713`) | **OB** |
+| 11 | :1110 | `Dh.method_mont_p` | `*mut MontCtx` | `dh/mod.rs:268` | typed setter **plus** deliberate address escape `method_mont_p_addr` (`dh/mod.rs:280`, used `dh/key.rs:192,713`), now carrying an explicit slot-address contract | SOUND |
 | 12 | x509_leaf.rs:92 | `X509Name.entries` | `*mut OpenSslStack` | `x_name.rs:133/138` | typed setters | SOUND |
-| 13 | x509_leaf.rs:181 | `X509Cinf.key` | `*mut X509Pubkey` | **none** — doc link `X509Cinf::key_ptr` (`:180`) is dangling | reads cast directly: `v3_skid.rs:240`, `x509_cmp.rs:666,682`, `x509_set.rs:392,619`, `x_pubkey.rs:1114`; writer `x509_set.rs:528` via `*mut *mut X509Pubkey` | **OB** |
-| 14 | :237,239,241,243,245,253 | `X509.akid`,`policy_cache`,`crldp`,`altname`,`nc`,`aux` | `*mut AuthorityKeyid`,`*mut X509PolicyCache`,`*mut OpenSslStack`,`*mut OpenSslStack`,`*mut NameConstraints`,`*mut X509CertAux` | **none** — direct `.cast::<T>()` at use sites | typed only by site convention; init null (`x_x509.rs:315-323`), typed writers (`v3_purp.rs:1703-1709`, `pcy_cache.rs:309`, `x_x509a.rs:238`) | **OB** |
-| 15 | :662 | `X509StoreCtx.param` | `*mut X509VerifyParam` | **none** — direct `.cast::<T>()` | `x509_lu.rs:1285`, `x509_vfy.rs:2447,5437`; ~20 consistent read sites | **OB** |
+| 13 | x509_leaf.rs:181 | `X509Cinf.key` | `*mut X509Pubkey` | `key()`/`set_key()` (`x_x509.rs`) | reads repointed: `v3_skid.rs`, `x509_cmp.rs`, `x509_set.rs`, `x_pubkey.rs`; writer `x509_set.rs:528` through `set_key`; doc link now `X509Cinf::key` | SOUND |
+| 14 | :237,239,241,243,245,253 | `X509.akid`,`policy_cache`,`crldp`,`altname`,`nc`,`aux` | `*mut AuthorityKeyid`,`*mut X509PolicyCache`,`*mut OpenSslStack`,`*mut OpenSslStack`,`*mut NameConstraints`,`*mut X509CertAux` | typed getter + setter per field (`x_x509.rs`; take paths for the four cache releases) | init and typed writers now go through setters (`x_x509.rs`, `v3_purp.rs`, `pcy_cache.rs`, `x_x509a.rs`); direct cast reads repointed | SOUND |
+| 15 | :662 | `X509StoreCtx.param` | `*mut X509VerifyParam` | **none** — direct `.cast::<T>()` | `x509_lu.rs:1285`, `x509_vfy.rs:2447,5437`; ~20 consistent read sites | **OB** (only remaining) |
 | 16 | :708 | `X509StoreCtx.current_crl` | `*mut X509Crl` | `x509_lu.rs:156/161` | typed setter | SOUND |
 
 `X509.rfc3779_addr` (:247), `rfc3779_asid` (:249) and `libctx` (:261) are
@@ -50,7 +50,7 @@ store to the field.
 ## 3. Counts (the reviewer's number)
 
 - **Erased fields: 50** (40 in `evp_leaf`, 10 in `x509_leaf`).
-- **SOUND: 41. OBLIGATION: 9. DEFECT: 0.**
+- **SOUND: 49. OBLIGATION: 1 (`X509StoreCtx.param`). DEFECT: 0.**
 
 ## 4. Could a writer store a different type?
 
@@ -66,13 +66,13 @@ setter receiving a *different* provider/engine/keymgmt/operation type:
   stores, say, an `EvpKem` through `op_sig_signature`.
 - `engine`/`pmeth_engine` casts are all `*mut Engine`. (`Engine` is itself a leaf
   type at `evp_leaf.rs:968`, so these erasures are unnecessary but harmless.)
-- `key` is written only through `*mut *mut X509Pubkey` (`x509_set.rs:528`) and
-  read only as `X509Pubkey`.
+- `key` is written only through `set_key` (`x509_set.rs:528`, from the pointer
+  `X509_PUBKEY_set` installs) and read only through `key()` as `X509Pubkey`.
 
-The 9 OBLIGATIONs are not "wrong type today"; they are fields whose type
-discipline rests on convention rather than one audited accessor — several direct
-`.cast::<T>()` sites must all agree, and `method_mont_p_addr` hands the slot's
-address to a callback that may write it.
+The remaining OBLIGATION (`X509StoreCtx.param`) is not "wrong type today": its
+discipline still rests on convention rather than one audited accessor — several
+direct `.cast::<T>()` sites must all agree. The eight now-SOUND fields each have
+one typed accessor; `method_mont_p_addr` remains a documented address escape.
 
 ## 5. `Option<fn>` / `transmute` niche check
 
@@ -102,17 +102,16 @@ is a pre-existing contract at the dispatch-table read, not introduced by erasure
 - **No DEFECT.** The reviewer's worry — a writer storing a different provider /
   engine / keymgmt type through the same setter, or a transmute seeing a non-null
   non-fn — does **not** occur in the landed code.
-- **Cost of the technique as implemented:** 50 erased fields, 9 of which are
+- **Cost of the technique as implemented:** 50 erased fields, 1 of which remains
   OBLIGATION-class rather than self-contained:
-  - `X509Cinf.key` has **no** accessor despite the leaf doc claiming one (the
-    `[X509Cinf::key_ptr]` link at `x509_leaf.rs:180` is dangling) — 6 read sites
-    and 1 raw-pointer write rely on convention;
-  - `X509.akid/policy_cache/crldp/altname/nc/aux` and `X509StoreCtx.param` have
-    many direct casts instead of one accessor;
-  - `Dh::method_mont_p_addr` is a deliberate address escape.
-- **Documentation defect (not memory-safety):** the dangling `key_ptr` link.
-  Fixing it (add the accessor or correct the link) would move field 13 to SOUND.
-- **Generalising the pattern** should first close those 9: give each erased field
-  one accessor and delete the direct `.cast::<T>()` sites. Until then, the
-  per-field proof is "all sites happen to agree", which is exactly the surface
-  the reviewer warned about — real, but bounded to 9 fields and currently sound.
+  - `X509Cinf.key` now has `key()`/`set_key()`; the 6 read sites and the raw
+    write go through them, and the dangling link is corrected;
+  - `X509.akid/policy_cache/crldp/altname/nc/aux` now have typed getters and
+    setters (and take paths for the four released by the cache);
+  - `Dh::method_mont_p_addr` remains a deliberate, now explicitly contracted,
+    address escape;
+  - `X509StoreCtx.param` still has many direct casts instead of one accessor.
+- **Documentation defect (not memory-safety):** fixed — the link now names
+  `[X509Cinf::key]`.
+- **Generalising the pattern** has closed 8 of the 9; `X509StoreCtx.param` is
+  the one left, and its per-field proof is still "all sites happen to agree".

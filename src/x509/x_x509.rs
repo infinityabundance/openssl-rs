@@ -63,6 +63,7 @@ use crate::asn1::new::{ASN1_item_new, ASN1_item_new_ex};
 use crate::asn1::string::ASN1_OCTET_STRING_free;
 use crate::asn1::x_algor::{X509Algor, X509_ALGOR_it};
 use crate::asn1::x_val::X509_VAL_it;
+use crate::evp_leaf::OpenSslStack;
 use crate::runtime::ex_data::{
     CRYPTO_free_ex_data, CRYPTO_get_ex_data, CRYPTO_new_ex_data, CRYPTO_set_ex_data,
     CRYPTO_EX_INDEX_X509,
@@ -71,10 +72,13 @@ use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{Asn1Object, OBJ_obj2nid};
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::owned_str::OwnedCStr;
+use crate::x509::pcy_lib::X509PolicyCache;
+use crate::x509::v3_akeya::AuthorityKeyid;
+use crate::x509::v3_ncons::NameConstraints;
 use crate::x509::v3_purp::ossl_x509v3_cache_free;
 use crate::x509::x_exten::X509_EXTENSION_it;
 use crate::x509::x_name::X509_NAME_it;
-use crate::x509::x_pubkey::X509_PUBKEY_it;
+use crate::x509::x_pubkey::{X509Pubkey, X509_PUBKEY_it};
 use crate::x509::x_x509a::{d2i_X509_CERT_AUX, i2d_X509_CERT_AUX, X509CertAux, X509_CERT_AUX_free};
 
 /// The `OPENSSL_FILE` strings for this unit's `OPENSSL_free`/`OPENSSL_strdup` expansions and the
@@ -312,15 +316,15 @@ unsafe fn x509_new_post(ret: *mut X509) -> c_int {
         (*ret).ex_pathlen = -1;
         (*ret).ex_pcpathlen = -1;
         (*ret).skid = ptr::null_mut();
-        (*ret).akid = ptr::null_mut();
-        (*ret).policy_cache = ptr::null_mut();
-        (*ret).altname = ptr::null_mut();
-        (*ret).nc = ptr::null_mut();
+        (*ret).set_akid(ptr::null_mut());
+        (*ret).set_policy_cache(ptr::null_mut());
+        (*ret).set_altname(ptr::null_mut());
+        (*ret).set_nc(ptr::null_mut());
         (*ret).rfc3779_addr = ptr::null_mut();
         (*ret).rfc3779_asid = ptr::null_mut();
         (*ret).distinguishing_id = ptr::null_mut();
-        (*ret).aux = ptr::null_mut();
-        (*ret).crldp = ptr::null_mut();
+        (*ret).set_aux(ptr::null_mut());
+        (*ret).set_crldp(ptr::null_mut());
         if CRYPTO_new_ex_data(
             CRYPTO_EX_INDEX_X509,
             ret.cast::<c_void>(),
@@ -359,7 +363,7 @@ unsafe extern "C" fn x509_cb(
                     ret.cast::<c_void>(),
                     &raw mut (*ret).ex_data,
                 );
-                X509_CERT_AUX_free((*ret).aux.cast());
+                X509_CERT_AUX_free((*ret).aux());
                 ASN1_OCTET_STRING_free((*ret).distinguishing_id);
                 ossl_x509v3_cache_free(ret);
             }
@@ -381,7 +385,7 @@ unsafe extern "C" fn x509_cb(
                     ret.cast::<c_void>(),
                     &raw mut (*ret).ex_data,
                 );
-                X509_CERT_AUX_free((*ret).aux.cast());
+                X509_CERT_AUX_free((*ret).aux());
                 ASN1_OCTET_STRING_free((*ret).distinguishing_id);
                 ossl_x509v3_cache_free(ret);
                 // `ret` is live and its `propq` obeys the member-buffer invariant, so `clear` is
@@ -560,7 +564,7 @@ pub unsafe extern "C" fn d2i_X509_AUX(
         let consumed = (q as isize - *pp as isize) as c_long;
         let remaining = length - consumed;
         if remaining > 0 {
-            let auxslot = &raw mut (*ret).aux as *mut *mut X509CertAux;
+            let auxslot = (*ret).aux_addr();
             if d2i_X509_CERT_AUX(auxslot, &raw mut q, remaining).is_null() {
                 if freeret {
                     X509_free(ret);
@@ -594,7 +598,7 @@ unsafe fn i2d_x509_aux_internal(a: *const X509, pp: *mut *mut c_uchar) -> c_int 
         if length <= 0 || a.is_null() {
             return length;
         }
-        let tmplen = i2d_X509_CERT_AUX((*a).aux.cast::<X509CertAux>(), pp);
+        let tmplen = i2d_X509_CERT_AUX((*a).aux(), pp);
         if tmplen < 0 {
             if !start.is_null() {
                 *pp = start;
@@ -796,6 +800,107 @@ pub unsafe extern "C" fn X509_set0_distinguishing_id(x: *mut X509, d_id: *mut As
 pub unsafe extern "C" fn X509_get0_distinguishing_id(x: *mut X509) -> *mut Asn1String {
     // SAFETY: `x` is live.
     unsafe { (*x).distinguishing_id }
+}
+
+impl X509Cinf {
+    /// `X509_PUBKEY *key` — the subject public key, typed. NULL only before the item is
+    /// populated; once set it is the whole `X509_PUBKEY` block, never a sub-range.
+    pub(crate) fn key(&self) -> *mut X509Pubkey {
+        self.key.cast()
+    }
+
+    /// Install the `key` slot from a typed pointer. This is the only typed store into the
+    /// erased field, so every writer is forced through the `X509Pubkey` type.
+    pub(crate) fn set_key(&mut self, key: *mut X509Pubkey) {
+        self.key = key.cast();
+    }
+}
+
+impl X509 {
+    /// `AUTHORITY_KEYID *akid` — the cached authority key identifier; NULL until decoded.
+    pub(crate) fn akid(&self) -> *mut AuthorityKeyid {
+        self.akid.cast()
+    }
+
+    /// Install the cached `akid`; the only typed store into the erased slot.
+    pub(crate) fn set_akid(&mut self, akid: *mut AuthorityKeyid) {
+        self.akid = akid.cast();
+    }
+
+    /// Take the cached `akid`, leaving NULL; the typed release path.
+    pub(crate) fn take_akid(&mut self) -> *mut AuthorityKeyid {
+        core::mem::replace(&mut self.akid, ptr::null_mut()).cast()
+    }
+
+    /// `X509_POLICY_CACHE *policy_cache` — the cached policy tree; NULL until decoded.
+    pub(crate) fn policy_cache(&self) -> *mut X509PolicyCache {
+        self.policy_cache.cast()
+    }
+
+    /// Install the cached `policy_cache`; the only typed store into the erased slot.
+    pub(crate) fn set_policy_cache(&mut self, cache: *mut X509PolicyCache) {
+        self.policy_cache = cache.cast();
+    }
+
+    /// `STACK_OF(DIST_POINT) *crldp` — cached CRL distribution points; NULL until decoded.
+    pub(crate) fn crldp(&self) -> *mut OpenSslStack {
+        self.crldp.cast()
+    }
+
+    /// Install the cached `crldp`; the only typed store into the erased slot.
+    pub(crate) fn set_crldp(&mut self, crldp: *mut OpenSslStack) {
+        self.crldp = crldp.cast();
+    }
+
+    /// Take the cached `crldp`, leaving NULL; the typed release path.
+    pub(crate) fn take_crldp(&mut self) -> *mut OpenSslStack {
+        core::mem::replace(&mut self.crldp, ptr::null_mut()).cast()
+    }
+
+    /// `STACK_OF(GENERAL_NAME) *altname` — cached subject alt names; NULL until decoded.
+    pub(crate) fn altname(&self) -> *mut OpenSslStack {
+        self.altname.cast()
+    }
+
+    /// Install the cached `altname`; the only typed store into the erased slot.
+    pub(crate) fn set_altname(&mut self, altname: *mut OpenSslStack) {
+        self.altname = altname.cast();
+    }
+
+    /// Take the cached `altname`, leaving NULL; the typed release path.
+    pub(crate) fn take_altname(&mut self) -> *mut OpenSslStack {
+        core::mem::replace(&mut self.altname, ptr::null_mut()).cast()
+    }
+
+    /// `NAME_CONSTRAINTS *nc` — the cached name constraints; NULL until decoded.
+    pub(crate) fn nc(&self) -> *mut NameConstraints {
+        self.nc.cast()
+    }
+
+    /// Install the cached `nc`; the only typed store into the erased slot.
+    pub(crate) fn set_nc(&mut self, nc: *mut NameConstraints) {
+        self.nc = nc.cast();
+    }
+
+    /// Take the cached `nc`, leaving NULL; the typed release path.
+    pub(crate) fn take_nc(&mut self) -> *mut NameConstraints {
+        core::mem::replace(&mut self.nc, ptr::null_mut()).cast()
+    }
+
+    /// `X509_CERT_AUX *aux` — the trust/alias/reject suffix; NULL when absent.
+    pub(crate) fn aux(&self) -> *mut X509CertAux {
+        self.aux.cast()
+    }
+
+    /// Install `aux`; the only typed store into the erased slot.
+    pub(crate) fn set_aux(&mut self, aux: *mut X509CertAux) {
+        self.aux = aux.cast();
+    }
+
+    /// The erased `aux` slot's address, for `d2i_X509_CERT_AUX`'s in-place decode.
+    pub(crate) fn aux_addr(&mut self) -> *mut *mut X509CertAux {
+        &raw mut self.aux as *mut *mut X509CertAux
+    }
 }
 
 #[cfg(test)]

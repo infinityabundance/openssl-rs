@@ -237,7 +237,7 @@ unsafe extern "C" fn s2i_skey_id(
     }
     let pubkey = if !subject_cert.is_null() {
         // SAFETY: `subject_cert` is a live `X509`; its embedded `cert_info.key` is the public key.
-        unsafe { (*subject_cert).cert_info.key.cast::<X509Pubkey>() }
+        unsafe { (*subject_cert).cert_info.key() }
     } else {
         // SAFETY: `subject_req` is a live `X509_REQ` (the authority's `else` arm says so).
         unsafe { (*subject_req.cast::<X509Req>()).req_info.pubkey }

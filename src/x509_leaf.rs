@@ -177,7 +177,7 @@ pub struct X509Cinf {
     pub(crate) validity: X509Val,
     /// `X509_NAME *subject` — mandatory.
     pub(crate) subject: *mut X509Name,
-    /// `X509_PUBKEY *key` — mandatory; erased, see [`X509Cinf::key_ptr`].
+    /// `X509_PUBKEY *key` — mandatory; erased, see [`X509Cinf::key`].
     pub(crate) key: *mut c_void,
     /// `ASN1_BIT_STRING *issuerUID` — `[ 1 ]` optional in v2.
     pub(crate) issuerUID: *mut Asn1String,

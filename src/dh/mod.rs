@@ -276,6 +276,14 @@ impl Dh {
     }
 
     /// The address of the erased `method_mont_p` slot, for `BN_MONT_CTX_set_locked`.
+    ///
+    /// This is a deliberate address escape, not an accessor to be hidden: the C primitive takes
+    /// `BN_MONT_CTX **` and may replace the slot's contents, publishing the new pointer through
+    /// this address. The returned address is valid only for the lifetime of the exclusive borrow
+    /// of `self`; the callee must not retain it past the call. On return the slot is NULL or a
+    /// live `BN_MONT_CTX` owned by this `Dh`, reached through [`Dh::method_mont_p`] and
+    /// [`Dh::set_method_mont_p`]. The slot address stays visible so the callback's write is not
+    /// obscured behind a setter that could only carry the value back out-of-band.
     #[inline]
     pub(crate) fn method_mont_p_addr(&mut self) -> *mut *mut c_void {
         &mut self.method_mont_p

@@ -68,7 +68,6 @@ use crate::runtime::stack::{
 };
 use crate::x509::v3_purp::X509_check_purpose;
 use crate::x509::x_x509::X509;
-use crate::x509::x_x509a::X509CertAux;
 
 /// `ERR_LIB_X509` — `include/openssl/err.h.in:85`.
 const ERR_LIB_X509: c_int = 11;
@@ -824,7 +823,7 @@ unsafe extern "C" fn trust_compat(_trust: *mut X509Trust, x: *mut X509, flags: c
 /// `x` must be a live `X509`; its `aux` member, when non-NULL, must be a live `X509_CERT_AUX`.
 unsafe extern "C" fn obj_trust(id: c_int, x: *mut X509, flags: c_int) -> c_int {
     // SAFETY: `x` is live per the contract; `aux` is its own field.
-    let ax = unsafe { (*x).aux }.cast::<X509CertAux>();
+    let ax = unsafe { (*x).aux() };
 
     if !ax.is_null() {
         // SAFETY: `ax` is live per the contract.

@@ -389,7 +389,7 @@ pub unsafe extern "C" fn ossl_x509_init_sig_info(x: *mut X509) -> c_int {
             &raw mut (*x).siginf,
             &raw const (*x).sig_alg,
             &raw const (*x).signature,
-            X509_PUBKEY_get0((*x).cert_info.key.cast::<X509Pubkey>()),
+            X509_PUBKEY_get0((*x).cert_info.key()),
         )
     }
 }
@@ -523,15 +523,13 @@ pub unsafe extern "C" fn X509_set_pubkey(x: *mut X509, pkey: *mut EvpPkey) -> c_
         return 0;
     }
     // SAFETY: `x` is live, so the `key` slot is its own; `pkey` is NULL or live per the contract.
-    if unsafe {
-        X509_PUBKEY_set(
-            (&raw mut (*x).cert_info.key).cast::<*mut X509Pubkey>(),
-            pkey,
-        )
-    } == 0
-    {
+    let mut key = unsafe { (*x).cert_info.key() };
+    // SAFETY: `key` is this frame's writable slot; `pkey` is NULL or live per the contract.
+    if unsafe { X509_PUBKEY_set(&raw mut key, pkey) } == 0 {
         return 0;
     }
+    // SAFETY: `x` is live and writable; `key` is the pointer `X509_PUBKEY_set` installed.
+    unsafe { (*x).cert_info.set_key(key) };
     // SAFETY: `x` is live and `enc.modified` is its own field.
     unsafe { (*x).cert_info.enc.modified = 1 };
     1
@@ -616,7 +614,7 @@ pub unsafe extern "C" fn X509_get_signature_type(x: *const X509) -> c_int {
 #[allow(non_snake_case)]
 pub unsafe extern "C" fn X509_get_X509_PUBKEY(x: *const X509) -> *mut X509Pubkey {
     // SAFETY: `x` is live per the contract; `cert_info.key` is its own field.
-    unsafe { (*x).cert_info.key.cast::<X509Pubkey>() }
+    unsafe { (*x).cert_info.key() }
 }
 
 /// `void X509_get0_uids(const X509 *x, const ASN1_BIT_STRING **piuid, const ASN1_BIT_STRING

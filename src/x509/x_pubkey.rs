@@ -1111,7 +1111,7 @@ pub unsafe extern "C" fn X509_get0_pubkey_bitstr(x: *const X509) -> *mut Asn1Str
         return ptr::null_mut();
     }
     // SAFETY: `x` is live per the check above; `key` is its mandatory `subjectPublicKeyInfo`.
-    unsafe { (*(*x).cert_info.key.cast::<X509Pubkey>()).public_key }
+    unsafe { (*(*x).cert_info.key()).public_key }
 }
 
 /// `static int x509_pubkey_decode(EVP_PKEY **ppkey, const X509_PUBKEY *key)` —

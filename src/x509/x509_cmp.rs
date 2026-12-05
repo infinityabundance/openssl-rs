@@ -83,7 +83,7 @@ use crate::x509::x509_set::{X509_get_version, X509_up_ref};
 use crate::x509::x509_vfy::X509_self_signed;
 use crate::x509::x_crl::X509Crl;
 use crate::x509::x_name::{i2d_X509_NAME, X509Name};
-use crate::x509::x_pubkey::{X509Pubkey, X509_PUBKEY_get, X509_PUBKEY_get0};
+use crate::x509::x_pubkey::{X509_PUBKEY_get, X509_PUBKEY_get0};
 use crate::x509::x_x509::{X509_free, X509_get_signature_nid, X509};
 
 /// `EXFLAG_NO_FINGERPRINT` — `include/openssl/x509v3.h:450`, the word `X509_CRL_match` and
@@ -663,7 +663,7 @@ pub unsafe extern "C" fn X509_get0_pubkey(x: *const X509) -> *mut EvpPkey {
         return ptr::null_mut();
     }
     // SAFETY: `x` is live and `cert_info.key` is its live `X509_PUBKEY`.
-    unsafe { X509_PUBKEY_get0((*x).cert_info.key.cast::<X509Pubkey>()) }
+    unsafe { X509_PUBKEY_get0((*x).cert_info.key()) }
 }
 
 /// `EVP_PKEY *X509_get_pubkey(X509 *x)` — `crypto/x509/x509_cmp.c:385-390`.
@@ -679,7 +679,7 @@ pub unsafe extern "C" fn X509_get_pubkey(x: *mut X509) -> *mut EvpPkey {
         return ptr::null_mut();
     }
     // SAFETY: `x` is live and `cert_info.key` is its live `X509_PUBKEY`.
-    unsafe { X509_PUBKEY_get((*x).cert_info.key.cast::<X509Pubkey>()) }
+    unsafe { X509_PUBKEY_get((*x).cert_info.key()) }
 }
 
 /// `int X509_check_private_key(const X509 *cert, const EVP_PKEY *pkey)` —

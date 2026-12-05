@@ -144,7 +144,7 @@ use crate::x509::v3_akeya::AuthorityKeyid;
 use crate::x509::v3_asid::X509v3_asid_validate_path;
 use crate::x509::v3_crld::{DistPoint, DistPointName, IssuingDistPoint};
 use crate::x509::v3_genn::{GENERAL_NAMES_free, GENERAL_NAME_cmp, GeneralName};
-use crate::x509::v3_ncons::{NAME_CONSTRAINTS_check, NAME_CONSTRAINTS_check_CN, NameConstraints};
+use crate::x509::v3_ncons::{NAME_CONSTRAINTS_check, NAME_CONSTRAINTS_check_CN};
 use crate::x509::v3_purp::{
     crldp_full_name, ossl_x509_likely_issued, ossl_x509_signing_allowed,
     ossl_x509v3_cache_extensions, X509_PURPOSE_get0, X509_PURPOSE_get_by_id,
@@ -3211,7 +3211,7 @@ unsafe fn check_extensions(ctx: *mut X509StoreCtx) -> c_int {
                     return 0;
                 }
                 if !(*x).altname.is_null()
-                    && OPENSSL_sk_num((*x).altname.cast::<OpenSslStack>()) <= 0
+                    && OPENSSL_sk_num((*x).altname()) <= 0
                     && verify_cb_cert(ctx, x, i, X509_V_ERR_EMPTY_SUBJECT_ALT_NAME) == 0
                 {
                     return 0;
@@ -3234,7 +3234,7 @@ unsafe fn check_extensions(ctx: *mut X509StoreCtx) -> c_int {
                     return 0;
                 }
                 if X509_get_version(x) >= X509_VERSION_3 {
-                    let akid = (*x).akid.cast::<AuthorityKeyid>();
+                    let akid = (*x).akid();
                     if i + 1 < num
                         && (akid.is_null() || (*akid).keyid.is_null())
                         && verify_cb_cert(ctx, x, i, X509_V_ERR_MISSING_AUTHORITY_KEY_IDENTIFIER)
@@ -3372,7 +3372,7 @@ unsafe fn check_name_constraints(ctx: *mut X509StoreCtx) -> c_int {
             let mut j = OPENSSL_sk_num((*ctx).chain) - 1;
             while j > i {
                 let nc = OPENSSL_sk_value((*ctx).chain, j).cast::<X509>();
-                let nc = (*nc).nc.cast::<NameConstraints>();
+                let nc = (*nc).nc();
                 if !nc.is_null() {
                     let mut rv = NAME_CONSTRAINTS_check(x, nc);
                     let mut ret = 1;
@@ -4543,7 +4543,7 @@ unsafe fn crl_crldp_check(
             return 0;
         }
         *preasons = (*crl).idp_reasons as c_uint;
-        let crldp = (*x).crldp.cast::<OpenSslStack>();
+        let crldp = (*x).crldp();
         let n = OPENSSL_sk_num(crldp);
         let mut i = 0;
         while i < n {
