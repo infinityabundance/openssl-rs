@@ -4,7 +4,7 @@ Authority: this file and `TODO-LEDGER.json` are the single tracked backlog. Ever
 closed item names its evidence; every open item names its blocker and next action.
 Status ∈ {DONE, IN_PROGRESS, OPEN, BLOCKED, NOT_RUN, CLOSED}.
 
-Last updated: 2026-12-05. Integration head: `staging` @ `0657c142f`. Summary (counted from the JSON, not by hand): **DONE 60 / OPEN 20 / CLOSED 3 / NOT_RUN 3 / BLOCKED 3** (89 items)
+Last updated: 2026-12-05. Integration head: `staging` @ `aa0e78357`. Summary (counted from the JSON, not by hand): **DONE 60 / OPEN 20 / CLOSED 3 / NOT_RUN 3 / BLOCKED 3** (89 items)
 **2814 passed / 0 failed / 56 ignored**. The per-item counts
 below are the gate at each item's own commit, not the current floor.
 
