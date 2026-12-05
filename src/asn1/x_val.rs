@@ -46,19 +46,7 @@ use crate::asn1::new::ASN1_item_new;
 ///
 /// The authority's two fields in order, both mandatory and both pointers:
 /// `Validity ::= SEQUENCE { notBefore Time, notAfter Time }`.
-#[repr(C)]
-pub struct X509Val {
-    /// `ASN1_TIME *notBefore` — the start time.
-    pub(crate) notBefore: *mut Asn1String,
-    /// `ASN1_TIME *notAfter` — the end time.
-    pub(crate) notAfter: *mut Asn1String,
-}
-
-const _: () = {
-    assert!(core::mem::size_of::<X509Val>() == 16);
-    assert!(core::mem::offset_of!(X509Val, notBefore) == 0);
-    assert!(core::mem::offset_of!(X509Val, notAfter) == 8);
-};
+pub use crate::x509_leaf::X509Val;
 
 /// `X509_VAL_seq_tt` — `crypto/asn1/x_val.c:16-19`'s `ASN1_SEQUENCE(X509_VAL)`:
 /// `ASN1_SIMPLE(X509_VAL, notBefore, ASN1_TIME)` and

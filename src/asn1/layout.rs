@@ -41,65 +41,17 @@ use crate::runtime::bio::Bio;
 // `crate::asn1::layout::*` paths keep resolving for every existing caller, while
 // an artifact that needs only these definitions can name them without depending
 // on this tree.
-pub use crate::asn1_leaf::{Asn1Item, Asn1String, Asn1Template};
+pub use crate::asn1_leaf::{Asn1Item, Asn1String, Asn1Template, Asn1Type, Asn1TypeValue};
+
+// `ASN1_ENCODING` now lives beside the `X509` graph in [`crate::x509_leaf`]; re-exported
+// so the established `crate::asn1::layout::Asn1Encoding` path keeps resolving.
+pub use crate::x509_leaf::Asn1Encoding;
 
 // Leaf constants, likewise re-exported so the established paths keep resolving.
 pub(crate) use crate::asn1_leaf::{
     ASN1_ITYPE_SEQUENCE, ASN1_STRING_FLAG_EMBED, MBSTRING_UTF8, V_ASN1_OCTET_STRING,
     V_ASN1_SEQUENCE,
 };
-
-/// `ASN1_TYPE` — the type/value pair `ANY` is.
-///
-/// ```text
-/// struct asn1_type_st {
-///     int type;
-///     union {
-///         char *ptr;
-///         ASN1_BOOLEAN boolean;   /* an int */
-///         ASN1_STRING *asn1_string;
-///         ... one member per string type ...
-///         ASN1_OBJECT *object;
-///         ASN1_VALUE *asn1_value;
-///     } value;
-/// };
-/// ```
-///
-/// Every union member is a pointer except `boolean`, so the union is eight bytes
-/// and `boolean` occupies the *first four* of them. Both are modelled so a
-/// `boolean` round-trips through the same memory a pointer would.
-#[repr(C)]
-pub struct Asn1Type {
-    /// `V_ASN1_*`; `V_ASN1_NULL` with a null `value` is the valid null.
-    pub(crate) type_: c_int,
-    /// The payload, read through [`Asn1TypeValue`].
-    pub(crate) value: Asn1TypeValue,
-}
-
-/// The `ASN1_TYPE` union. See [`Asn1Type`].
-#[repr(C)]
-pub union Asn1TypeValue {
-    /// Any of the pointer members of the authority's union.
-    pub(crate) ptr: *mut c_void,
-    /// The `ASN1_BOOLEAN` member, an `int` in the union's first four bytes.
-    pub(crate) boolean: c_int,
-}
-
-/// `ASN1_ENCODING` — a received encoding kept beside a decoded structure.
-///
-/// `ASN1_AFLG_ENCODING` makes the template machinery store the bytes it was given
-/// here, so that re-encoding a structure that has not changed can return the
-/// original bytes rather than a re-derivation. That is how the authority preserves
-/// a signature over a non-canonical encoding.
-#[repr(C)]
-pub struct Asn1Encoding {
-    /// The received bytes, or null.
-    pub(crate) enc: *mut c_uchar,
-    /// Their length.
-    pub(crate) len: c_long,
-    /// Non-zero once the structure is modified and `enc` is stale.
-    pub(crate) modified: c_int,
-}
 
 /// `ASN1_STRING_TABLE` — one row of the string-type policy table.
 ///

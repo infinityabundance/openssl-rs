@@ -490,7 +490,7 @@ pub(crate) unsafe fn SCT_CTX_set1_issuer(sctx: *mut SctCtx, issuer: *const X509)
     // SAFETY: `issuer` is live per the contract; the key field is the embedded `X509_PUBKEY *`.
     let pubkey = unsafe { (*issuer).cert_info.key };
     // SAFETY: `sctx` and `pubkey` are live per the contract.
-    unsafe { SCT_CTX_set1_issuer_pubkey(sctx, pubkey) }
+    unsafe { SCT_CTX_set1_issuer_pubkey(sctx, pubkey.cast::<X509Pubkey>()) }
 }
 
 /// `int SCT_CTX_set1_issuer_pubkey(SCT_CTX *sctx, X509_PUBKEY *pubkey)` —

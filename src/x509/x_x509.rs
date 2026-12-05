@@ -50,9 +50,8 @@
 // so that a reader can line them up with `include/crypto/x509.h` without a translation table.
 #![allow(non_snake_case)]
 
-use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_void};
+use core::ffi::{c_char, c_int, c_long, c_uchar, c_void};
 use core::ptr;
-use core::sync::atomic::AtomicI32;
 
 use crate::asn1::a_dup::ASN1_item_dup;
 use crate::asn1::d2i::ASN1_item_d2i;
@@ -63,22 +62,19 @@ use crate::asn1::layout::*;
 use crate::asn1::new::{ASN1_item_new, ASN1_item_new_ex};
 use crate::asn1::string::ASN1_OCTET_STRING_free;
 use crate::asn1::x_algor::{X509Algor, X509_ALGOR_it};
-use crate::asn1::x_val::{X509Val, X509_VAL_it};
+use crate::asn1::x_val::X509_VAL_it;
 use crate::runtime::ex_data::{
-    CRYPTO_free_ex_data, CRYPTO_get_ex_data, CRYPTO_new_ex_data, CRYPTO_set_ex_data, CryptoExData,
+    CRYPTO_free_ex_data, CRYPTO_get_ex_data, CRYPTO_new_ex_data, CRYPTO_set_ex_data,
     CRYPTO_EX_INDEX_X509,
 };
 use crate::runtime::mem_coords::SeamFile;
-use crate::runtime::member_slot::{CStrSlot, EmptyCStrSlot};
 use crate::runtime::obj::{Asn1Object, OBJ_obj2nid};
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::owned_str::OwnedCStr;
-use crate::runtime::thread::CryptoRwlock;
 use crate::x509::v3_purp::ossl_x509v3_cache_free;
-use crate::x509::x509_set::X509SigInfo;
 use crate::x509::x_exten::X509_EXTENSION_it;
-use crate::x509::x_name::{X509Name, X509_NAME_it};
-use crate::x509::x_pubkey::{X509Pubkey, X509_PUBKEY_it};
+use crate::x509::x_name::X509_NAME_it;
+use crate::x509::x_pubkey::X509_PUBKEY_it;
 use crate::x509::x_x509a::{d2i_X509_CERT_AUX, i2d_X509_CERT_AUX, X509CertAux, X509_CERT_AUX_free};
 
 /// The `OPENSSL_FILE` strings for this unit's `OPENSSL_free`/`OPENSSL_strdup` expansions and the
@@ -99,31 +95,7 @@ const LINE_FREE_AUX: c_int = 275;
 ///
 /// `TBSCertificate`'s fields, with `validity` embedded as an [`X509Val`] pair and the trailing
 /// [`Asn1Encoding`] that the item's `ASN1_AFLG_ENCODING` keeps the received bytes in.
-#[repr(C)]
-pub struct X509Cinf {
-    /// `ASN1_INTEGER *version` — `[ 0 ]`, default v1, so nullable.
-    pub(crate) version: *mut Asn1String,
-    /// `ASN1_INTEGER serialNumber` — embedded.
-    pub(crate) serialNumber: Asn1String,
-    /// `X509_ALGOR signature` — embedded, the TBS signature algorithm.
-    pub(crate) signature: X509Algor,
-    /// `X509_NAME *issuer` — mandatory.
-    pub(crate) issuer: *mut X509Name,
-    /// `X509_VAL validity` — embedded.
-    pub(crate) validity: X509Val,
-    /// `X509_NAME *subject` — mandatory.
-    pub(crate) subject: *mut X509Name,
-    /// `X509_PUBKEY *key` — mandatory.
-    pub(crate) key: *mut X509Pubkey,
-    /// `ASN1_BIT_STRING *issuerUID` — `[ 1 ]` optional in v2.
-    pub(crate) issuerUID: *mut Asn1String,
-    /// `ASN1_BIT_STRING *subjectUID` — `[ 2 ]` optional in v2.
-    pub(crate) subjectUID: *mut Asn1String,
-    /// `STACK_OF(X509_EXTENSION) *extensions` — `[ 3 ]` optional in v3.
-    pub(crate) extensions: *mut crate::runtime::stack::OpenSslStack,
-    /// `ASN1_ENCODING enc` — the received encoding, kept by `ASN1_AFLG_ENCODING`.
-    pub(crate) enc: Asn1Encoding,
-}
+pub use crate::x509_leaf::X509Cinf;
 
 const _: () = {
     assert!(core::mem::size_of::<X509Cinf>() == 136);
@@ -148,138 +120,9 @@ const _: () = {
 /// `X509_POLICY_CACHE`, `DIST_POINT`, `GENERAL_NAME`, `NAME_CONSTRAINTS`, `IPAddressFamily`,
 /// `ASIdentifiers`, `X509_CERT_AUX`) are Phase 11's and are modelled as `*mut c_void`; every one
 /// is a pointer, so the layout is exact.
-#[repr(C)]
-pub struct X509 {
-    /// `X509_CINF cert_info` — the signed body, embedded.
-    pub(crate) cert_info: X509Cinf,
-    /// `X509_ALGOR sig_alg` — the outer signature algorithm, embedded.
-    pub(crate) sig_alg: X509Algor,
-    /// `ASN1_BIT_STRING signature` — the outer signature, embedded.
-    pub(crate) signature: Asn1String,
-    /// `X509_SIG_INFO siginf` — the cached signature strength, read by `X509_get_signature_info`.
-    pub(crate) siginf: X509SigInfo,
-    /// `CRYPTO_REF_COUNT references` — the count `X509_up_ref`/`X509_free` move.
-    ///
-    /// The authority's `CRYPTO_REF_COUNT` is an atomic `int`; [`AtomicI32`] is the same size
-    /// and alignment, so this field stays at offset 192 while the exported refcount pair and
-    /// the ASN.1 item layer become race-free.
-    pub(crate) references: AtomicI32,
-    /// `CRYPTO_EX_DATA ex_data` — the application extension block.
-    pub(crate) ex_data: CryptoExData,
-    /// `long ex_pathlen` — cached path length, or -1.
-    pub(crate) ex_pathlen: c_long,
-    /// `long ex_pcpathlen` — cached policy-constraints path length, or -1.
-    pub(crate) ex_pcpathlen: c_long,
-    /// `uint32_t ex_flags` — the `EXFLAG_*` word.
-    pub(crate) ex_flags: c_uint,
-    /// `uint32_t ex_kusage` — cached key usage.
-    pub(crate) ex_kusage: c_uint,
-    /// `uint32_t ex_xkusage` — cached extended key usage.
-    pub(crate) ex_xkusage: c_uint,
-    /// `uint32_t ex_nscert` — cached Netscape certificate type.
-    pub(crate) ex_nscert: c_uint,
-    /// `ASN1_OCTET_STRING *skid` — cached subject key identifier.
-    pub(crate) skid: *mut Asn1String,
-    /// `AUTHORITY_KEYID *akid` — cached authority key identifier (type withheld).
-    pub(crate) akid: *mut c_void,
-    /// `X509_POLICY_CACHE *policy_cache` — cached policy tree (type withheld).
-    pub(crate) policy_cache: *mut c_void,
-    /// `STACK_OF(DIST_POINT) *crldp` — cached CRL distribution points (type withheld).
-    pub(crate) crldp: *mut c_void,
-    /// `STACK_OF(GENERAL_NAME) *altname` — cached subject alt names (type withheld).
-    pub(crate) altname: *mut c_void,
-    /// `NAME_CONSTRAINTS *nc` — cached name constraints (type withheld).
-    pub(crate) nc: *mut c_void,
-    /// `STACK_OF(IPAddressFamily) *rfc3779_addr` — cached RFC 3779 address blocks (type withheld).
-    pub(crate) rfc3779_addr: *mut c_void,
-    /// `struct ASIdentifiers_st *rfc3779_asid` — cached RFC 3779 AS identifiers (type withheld).
-    pub(crate) rfc3779_asid: *mut c_void,
-    /// `unsigned char sha1_hash[SHA_DIGEST_LENGTH]` — the certificate's SHA-1 fingerprint.
-    pub(crate) sha1_hash: [c_uchar; 20],
-    /// `X509_CERT_AUX *aux` — the trust/alias/reject suffix (type withheld).
-    pub(crate) aux: *mut c_void,
-    /// `CRYPTO_RWLOCK *lock` — the lock guarding the extension cache.
-    pub(crate) lock: *mut CryptoRwlock,
-    /// `volatile int ex_cached` — non-zero once the cache is built.
-    pub(crate) ex_cached: c_int,
-    /// `ASN1_OCTET_STRING *distinguishing_id` — the authentication id, or NULL.
-    pub(crate) distinguishing_id: *mut Asn1String,
-    /// `OSSL_LIB_CTX *libctx` — the object's library context.
-    pub(crate) libctx: *mut c_void,
-    /// `char *propq` — the object's property query, owned. Private: every read goes through
-    /// [`X509::propq`] and every write through [`PropqSlot`], so the member-buffer invariant is
-    /// enforced at compile time (see [`MEMBER-BUFFER-MODEL.md`] and [`PropqSlot`]).
-    ///
-    /// [`MEMBER-BUFFER-MODEL.md`]: ../../forensics/memory-safety/campaign/safe-c33/MEMBER-BUFFER-MODEL.md
-    propq: *mut c_char,
-}
+pub use crate::x509_leaf::X509;
 
-const _: () = {
-    // `AtomicI32` must remain the authority's four-byte `int` so that `ref_offset = 192`
-    // addresses the same bytes for the ASN.1 item layer.
-    assert!(core::mem::size_of::<AtomicI32>() == core::mem::size_of::<c_int>());
-    assert!(core::mem::align_of::<AtomicI32>() == core::mem::align_of::<c_int>());
-    assert!(core::mem::size_of::<X509>() == 384);
-    assert!(core::mem::offset_of!(X509, cert_info) == 0);
-    assert!(core::mem::offset_of!(X509, sig_alg) == 136);
-    assert!(core::mem::offset_of!(X509, signature) == 152);
-    assert!(core::mem::offset_of!(X509, siginf) == 176);
-    assert!(core::mem::offset_of!(X509, references) == 192);
-    assert!(core::mem::offset_of!(X509, ex_data) == 200);
-    assert!(core::mem::offset_of!(X509, ex_pathlen) == 216);
-    assert!(core::mem::offset_of!(X509, ex_pcpathlen) == 224);
-    assert!(core::mem::offset_of!(X509, ex_flags) == 232);
-    assert!(core::mem::offset_of!(X509, ex_kusage) == 236);
-    assert!(core::mem::offset_of!(X509, ex_xkusage) == 240);
-    assert!(core::mem::offset_of!(X509, ex_nscert) == 244);
-    assert!(core::mem::offset_of!(X509, skid) == 248);
-    assert!(core::mem::offset_of!(X509, akid) == 256);
-    assert!(core::mem::offset_of!(X509, policy_cache) == 264);
-    assert!(core::mem::offset_of!(X509, crldp) == 272);
-    assert!(core::mem::offset_of!(X509, altname) == 280);
-    assert!(core::mem::offset_of!(X509, nc) == 288);
-    assert!(core::mem::offset_of!(X509, rfc3779_addr) == 296);
-    assert!(core::mem::offset_of!(X509, rfc3779_asid) == 304);
-    assert!(core::mem::offset_of!(X509, sha1_hash) == 312);
-    assert!(core::mem::offset_of!(X509, aux) == 336);
-    assert!(core::mem::offset_of!(X509, lock) == 344);
-    assert!(core::mem::offset_of!(X509, ex_cached) == 352);
-    assert!(core::mem::offset_of!(X509, distinguishing_id) == 360);
-    assert!(core::mem::offset_of!(X509, libctx) == 368);
-    assert!(core::mem::offset_of!(X509, propq) == 376);
-};
-
-impl X509 {
-    /// The object-owned property-query string (NULL when unset) — the authoritative read of the
-    /// `propq` member buffer. Reads cannot free or alias, but funnelling them here keeps the
-    /// field's writers enumerable (see [`PropqSlot`]).
-    pub(crate) fn propq(&self) -> *const c_char {
-        self.propq
-    }
-}
-
-/// The `X509::propq` member handle.
-///
-/// The member-buffer invariant and the clear/store token protocol are stated once in
-/// [`crate::runtime::member_slot`]. `X509::propq` is private, the item layer zeroes the
-/// object at construction, and the member is written only through this handle, so [`Self::of`]
-/// is **safe**.
-pub(crate) struct PropqSlot<'a>(CStrSlot<'a>);
-
-impl<'a> PropqSlot<'a> {
-    /// Derive the handle from a live object.
-    pub(crate) fn of(x: &'a mut X509) -> PropqSlot<'a> {
-        // SAFETY: `x` is live; `propq` is private to this module, constructed NULL by
-        // the item layer and written only by this handle, so the invariant holds and
-        // the `&mut` borrow is exclusive for `'a`.
-        PropqSlot(unsafe { CStrSlot::of(&mut x.propq) })
-    }
-
-    /// Release any incumbent at the authority's own site and answer the store token.
-    pub(crate) fn clear(&mut self, file: SeamFile, line: c_int) -> EmptyCStrSlot<'_> {
-        self.0.clear(file, line)
-    }
-}
+pub(crate) use crate::x509_leaf::PropqSlot;
 
 // ---------------------------------------------------------------------------------------------
 // The `X509_CINF` item — `ASN1_SEQUENCE_enc(X509_CINF, enc, 0)` (`:18-29`)

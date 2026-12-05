@@ -120,6 +120,24 @@ pub struct Asn1Item {
 // value is the caller's to synchronise, exactly as it is in C.
 unsafe impl Sync for Asn1Item {}
 
+/// `ASN1_TYPE` — the type/value pair `ANY` is.
+#[repr(C)]
+pub struct Asn1Type {
+    /// `V_ASN1_*`; `V_ASN1_NULL` with a null `value` is the valid null.
+    pub(crate) type_: c_int,
+    /// The payload, read through [`Asn1TypeValue`].
+    pub(crate) value: Asn1TypeValue,
+}
+
+/// The `ASN1_TYPE` union. See [`Asn1Type`].
+#[repr(C)]
+pub union Asn1TypeValue {
+    /// Any of the pointer members of the authority's union.
+    pub(crate) ptr: *mut c_void,
+    /// The `ASN1_BOOLEAN` member, an `int` in the union's first four bytes.
+    pub(crate) boolean: c_int,
+}
+
 // ---------------------------------------------------------------------------
 // `ASN1_ITYPE_*` and `V_ASN1_*` values the SSL session template needs.
 // ---------------------------------------------------------------------------

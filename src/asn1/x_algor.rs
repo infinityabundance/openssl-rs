@@ -91,19 +91,7 @@ const EVP_MD_FLAG_DIGALGID_ABSENT: c_ulong = 0x0008;
 /// `src/evp/cipher_ctx.rs` and `src/evp/pkey_asn1.rs` re-export it rather than declaring their
 /// own (D348). The item layer reads the offsets below, so a swap would be a decode into the wrong
 /// member and is asserted rather than typed twice.
-#[repr(C)]
-pub struct X509Algor {
-    /// `ASN1_OBJECT *algorithm` — the algorithm OID, read by `get0`/`cmp`/`mgf1_decode`.
-    pub algorithm: *mut Asn1Object,
-    /// `ASN1_TYPE *parameter` — the algorithm parameters, `ASN1_ANY` and optional.
-    pub parameter: *mut Asn1Type,
-}
-
-const _: () = {
-    assert!(core::mem::size_of::<X509Algor>() == 16);
-    assert!(core::mem::offset_of!(X509Algor, algorithm) == 0);
-    assert!(core::mem::offset_of!(X509Algor, parameter) == 8);
-};
+pub use crate::x509_leaf::X509Algor;
 
 /// `X509_ALGOR_seq_tt` — `crypto/asn1/x_algor.c:18-21`'s `ASN1_SEQUENCE(X509_ALGOR)`:
 /// `ASN1_SIMPLE(X509_ALGOR, algorithm, ASN1_OBJECT)` and `ASN1_OPT(X509_ALGOR, parameter,
