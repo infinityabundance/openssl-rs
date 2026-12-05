@@ -1,5 +1,6 @@
 //! `ASN1_STRING`, `ASN1_TEMPLATE` and `ASN1_ITEM` — dependency-free ASN.1
-//! layout types, plus the handful of constants that only those layouts need.
+//! layout types, plus the handful of dependency-free constants that consumers
+//! named here need.
 //!
 //! The types are plain `#[repr(C)]` data: scalar fields and raw pointers, with no
 //! methods and no crate dependency beyond `core::ffi`. They live here, rather
@@ -134,3 +135,15 @@ pub(crate) const V_ASN1_OCTET_STRING: c_int = 4;
 
 /// `SEQUENCE`.
 pub(crate) const V_ASN1_SEQUENCE: c_int = 16;
+
+// ---------------------------------------------------------------------------
+// Encoding and name-print values the SSL artifact needs.
+// ---------------------------------------------------------------------------
+
+/// `MBSTRING_UTF8` — UTF-8 input, i.e. `MBSTRING_FLAG`.
+pub(crate) const MBSTRING_UTF8: c_int = 0x1000;
+
+/// `XN_FLAG_ONELINE` — the one-line `X509_NAME_print_ex` spelling:
+/// `ASN1_STRFLGS_RFC2253 | ASN1_STRFLGS_ESC_QUOTE | XN_FLAG_SEP_CPLUS_SPC |
+/// XN_FLAG_SPC_EQ | XN_FLAG_FN_SN`.
+pub(crate) const XN_FLAG_ONELINE: c_ulong = 0x317 | 0x8 | (2 << 16) | (1 << 23);

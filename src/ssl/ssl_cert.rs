@@ -1263,7 +1263,7 @@ mod app_verify_callback_tests {
     use core::sync::atomic::{AtomicI32, AtomicUsize, Ordering};
 
     use super::*;
-    use crate::asn1::layout::MBSTRING_UTF8;
+    use crate::asn1_leaf::MBSTRING_UTF8;
     use crate::crypto_abi::ASN1_INTEGER_set;
     use crate::evp::legacy_sha::EVP_sha256;
     use crate::evp::pkey::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};

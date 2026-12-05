@@ -6941,7 +6941,7 @@ mod adv_probe {
     /// capacity argument, so this is the input that made the pre-fix flight writers
     /// overflow their stack buffers.
     unsafe fn oversized_certificate() -> *mut crate::x509::x_x509::X509 {
-        use crate::asn1::layout::MBSTRING_UTF8;
+        use crate::asn1_leaf::MBSTRING_UTF8;
         use crate::crypto_abi::ASN1_INTEGER_set;
         use crate::evp::legacy_sha::EVP_sha256;
         use crate::evp::pkey::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
@@ -7128,7 +7128,7 @@ mod tls12_group_tests {
     /// # Safety
     /// Every object is created and released by this function's caller.
     unsafe fn rsa_identity(bits: usize) -> (*mut EvpPkey, *mut X509) {
-        use crate::asn1::layout::MBSTRING_UTF8;
+        use crate::asn1_leaf::MBSTRING_UTF8;
         use crate::crypto_abi::ASN1_INTEGER_set;
         // SAFETY: constructors below answer fresh objects owned by this frame.
         unsafe {
@@ -7179,7 +7179,7 @@ mod tls12_group_tests {
     /// # Safety
     /// Every object is created and released by this function's caller.
     unsafe fn ec_identity(nid: c_int) -> (*mut EvpPkey, *mut X509) {
-        use crate::asn1::layout::MBSTRING_UTF8;
+        use crate::asn1_leaf::MBSTRING_UTF8;
         use crate::crypto_abi::ASN1_INTEGER_set;
         use crate::evp::legacy_sha::{EVP_sha384, EVP_sha512};
         let group = match nid {

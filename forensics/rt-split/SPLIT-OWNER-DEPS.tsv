@@ -736,7 +736,8 @@ crypto	asn1	src/asn1/a_strex.rs	391	let i = unsafe { crate::asn1::a_utf8::UTF8_g
 crypto	asn1	src/asn1/a_strex.rs	409	let utflen = unsafe { crate::asn1::a_utf8::UTF8_putc(utfbuf.as_mut_ptr(), 6, c) };
 crypto	runtime	src/asn1/a_strex.rs	556	let n = unsafe { crate::runtime::str::OPENSSL_strnlen(tagname, usize::MAX) } as c_int;
 crypto	x509	src/asn1/a_strex.rs	753	/// `crate::x509::x_attrib`'s `ossl_print_attribute_value` reads it (`x_attrib.c:181`), so it is
-crypto	x509	src/asn1/a_strex.rs	782	/// XN_FLAG_FN_SN`; `crate::x509::v3_san`'s `GENERAL_NAME_print` reads it for its `DirName` arm.
+crypto	asn1	src/asn1/a_strex.rs	782	// `crate::asn1::a_strex::XN_FLAG_ONELINE` path keeps resolving.
+crypto	asn1_leaf	src/asn1/a_strex.rs	783	pub(crate) use crate::asn1_leaf::XN_FLAG_ONELINE;
 crypto	asn1	src/asn1/a_strnid.rs	46	use crate::asn1::a_mbstr::{ASN1_mbstring_copy, ASN1_mbstring_ncopy};
 crypto	asn1	src/asn1/a_strnid.rs	47	use crate::asn1::layout::*;
 crypto	crypto_abi	src/asn1/a_strnid.rs	48	use crate::crypto_abi::{CRYPTO_free, CRYPTO_zalloc};
@@ -1127,9 +1128,9 @@ crypto	runtime	src/asn1/layout.rs	37	use crate::runtime::bio::Bio;
 crypto	asn1	src/asn1/layout.rs	41	// `crate::asn1::layout::*` paths keep resolving for every existing caller, while
 crypto	asn1_leaf	src/asn1/layout.rs	44	pub use crate::asn1_leaf::{Asn1Item, Asn1String, Asn1Template};
 crypto	asn1_leaf	src/asn1/layout.rs	47	pub(crate) use crate::asn1_leaf::{
-crypto	asn1	src/asn1/layout.rs	132	/// The array a caller passes to [`crate::asn1::bitstr::ASN1_BIT_STRING_name_print`]
-crypto	asn1	src/asn1/layout.rs	455	// the same (crate) visibility so the established `crate::asn1::layout::
-crypto	asn1_flags	src/asn1/layout.rs	459	pub(crate) use crate::asn1_flags::*;
+crypto	asn1	src/asn1/layout.rs	133	/// The array a caller passes to [`crate::asn1::bitstr::ASN1_BIT_STRING_name_print`]
+crypto	asn1	src/asn1/layout.rs	456	// the same (crate) visibility so the established `crate::asn1::layout::
+crypto	asn1_flags	src/asn1/layout.rs	460	pub(crate) use crate::asn1_flags::*;
 crypto	asn1	src/asn1/new.rs	7	//! [`crate::asn1::fre`], which are in `tasn_fre.c` in the authority for the same
 crypto	asn1	src/asn1/new.rs	37	use crate::asn1::fre::item_embed_free;
 crypto	asn1	src/asn1/new.rs	38	use crate::asn1::layout::*;
@@ -1463,9 +1464,9 @@ crypto	bn	src/asn1_dsa.rs	35	use crate::bn::bignum::{BN_bin2bn, BN_bn2binpad, BN
 crypto	packet	src/asn1_dsa.rs	36	use crate::packet::{
 crypto	asn1	src/asn1_flags.rs	4	//! here, rather than in `crate::asn1::layout`, so an artifact that only needs to
 crypto	asn1	src/asn1_flags.rs	10	//! the `ABI-CONSTANTS` court via the re-export in `crate::asn1::layout`.
-crypto	asn1	src/asn1_leaf.rs	6	//! than in `crate::asn1::layout`, so an artifact that only needs to name a
-crypto	asn1	src/asn1_leaf.rs	11	//! The types stay reachable through the re-export in `crate::asn1::layout`, so
-crypto	asn1	src/asn1_leaf.rs	12	//! every established `crate::asn1::layout::{Asn1String,Asn1Template}` path keeps
+crypto	asn1	src/asn1_leaf.rs	7	//! than in `crate::asn1::layout`, so an artifact that only needs to name a
+crypto	asn1	src/asn1_leaf.rs	12	//! The types stay reachable through the re-export in `crate::asn1::layout`, so
+crypto	asn1	src/asn1_leaf.rs	13	//! every established `crate::asn1::layout::{Asn1String,Asn1Template}` path keeps
 crypto	crypto_abi	src/async/arch/async_posix.rs	26	use crate::crypto_abi::{CRYPTO_free, CRYPTO_zalloc};
 crypto	ffi	src/async/arch/async_posix.rs	27	use crate::ffi::guard_ffi;
 crypto	runtime	src/async/arch/async_posix.rs	28	use crate::runtime::init::{OPENSSL_init_crypto, OPENSSL_INIT_ASYNC};
@@ -12074,7 +12075,7 @@ ssl	x509	src/ssl/ssl_cert.rs	964	let pkey = unsafe { crate::x509::x509_cmp::X509
 ssl	evp	src/ssl/ssl_cert.rs	969	unsafe { crate::evp::pkey::EVP_PKEY_get_security_bits(pkey) }
 ssl	x509	src/ssl/ssl_cert.rs	1141	use crate::x509::x509_vfy::{
 ssl	x509	src/ssl/ssl_cert.rs	1147	use crate::x509::x509_vpm::{
-ssl	asn1	src/ssl/ssl_cert.rs	1266	use crate::asn1::layout::MBSTRING_UTF8;
+ssl	asn1_leaf	src/ssl/ssl_cert.rs	1266	use crate::asn1_leaf::MBSTRING_UTF8;
 ssl	crypto_abi	src/ssl/ssl_cert.rs	1267	use crate::crypto_abi::ASN1_INTEGER_set;
 ssl	evp	src/ssl/ssl_cert.rs	1268	use crate::evp::legacy_sha::EVP_sha256;
 ssl	evp	src/ssl/ssl_cert.rs	1269	use crate::evp::pkey::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
@@ -12295,7 +12296,7 @@ ssl	x509	src/ssl/ssl_sess.rs	3271	use crate::x509::x509name::X509_NAME_add_entry
 ssl	x509	src/ssl/ssl_sess.rs	3272	use crate::x509::x_all::X509_sign;
 ssl	x509	src/ssl/ssl_sess.rs	3273	use crate::x509::x_name::{X509_NAME_free, X509_NAME_new};
 ssl	x509	src/ssl/ssl_sess.rs	3274	use crate::x509::x_x509::{X509_free, X509_new, X509};
-ssl	asn1	src/ssl/ssl_sess.rs	4146	use crate::asn1::layout::MBSTRING_UTF8;
+ssl	asn1_leaf	src/ssl/ssl_sess.rs	4146	use crate::asn1_leaf::MBSTRING_UTF8;
 ssl	crypto_abi	src/ssl/ssl_sess.rs	4147	use crate::crypto_abi::ASN1_INTEGER_set;
 ssl	crypto_abi	src/ssl/ssl_txt.rs	22	use crate::crypto_abi::openssl_rs_err_raise_with as raise_with;
 ssl	crypto_abi	src/ssl/ssl_txt.rs	23	use crate::crypto_abi::{BIO_free, BIO_new};
@@ -12422,7 +12423,7 @@ ssl	evp	src/ssl/statem/statem_clnt.rs	5803	use crate::evp::pkey::{openssl_rs_evp
 ssl	runtime	src/ssl/statem/statem_clnt.rs	5804	use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_read};
 ssl	runtime	src/ssl/statem/statem_clnt.rs	5805	use crate::runtime::obj as o;
 ssl	x509	src/ssl/statem/statem_clnt.rs	5809	use crate::x509::x_x509::{X509_free, X509_new, X509};
-ssl	asn1	src/ssl/statem/statem_clnt.rs	5851	use crate::asn1::layout::MBSTRING_UTF8;
+ssl	asn1_leaf	src/ssl/statem/statem_clnt.rs	5851	use crate::asn1_leaf::MBSTRING_UTF8;
 ssl	crypto_abi	src/ssl/statem/statem_clnt.rs	5852	use crate::crypto_abi::ASN1_INTEGER_set;
 ssl	evp	src/ssl/statem/statem_clnt.rs	5853	use crate::evp::legacy_sha::EVP_sha256;
 ssl	x509	src/ssl/statem/statem_clnt.rs	5854	use crate::x509::x509_set::{
@@ -12448,7 +12449,7 @@ ssl	x509	src/ssl/statem/statem_clnt.rs	6284	use crate::x509::x509name::X509_NAME
 ssl	x509	src/ssl/statem/statem_clnt.rs	6285	use crate::x509::x_all::X509_sign;
 ssl	x509	src/ssl/statem/statem_clnt.rs	6286	use crate::x509::x_name::{X509_NAME_free, X509_NAME_new};
 ssl	x509	src/ssl/statem/statem_clnt.rs	6287	use crate::x509::x_x509::{X509_new, X509};
-ssl	asn1	src/ssl/statem/statem_clnt.rs	6309	use crate::asn1::layout::MBSTRING_UTF8;
+ssl	asn1_leaf	src/ssl/statem/statem_clnt.rs	6309	use crate::asn1_leaf::MBSTRING_UTF8;
 ssl	crypto_abi	src/ssl/statem/statem_clnt.rs	6310	use crate::crypto_abi::ASN1_INTEGER_set;
 ssl	bn	src/ssl/statem/statem_clnt.rs	6379	let n = ((crate::bn::bignum::BN_num_bits(b) + 7) / 8) as usize;
 ssl	evp	src/ssl/statem/statem_clnt.rs	6423	(unsafe { OwnedCtx::<crate::evp::digest::EvpMdCtx>::new(EVP_MD_CTX_new()) })
@@ -12564,7 +12565,7 @@ ssl	runtime	src/ssl/statem/statem_srvr.rs	6772	use crate::runtime::bio::bss_mem:
 ssl	runtime	src/ssl/statem/statem_srvr.rs	6773	use crate::runtime::bio::{BIO_ctrl_pending, BIO_read};
 ssl	rand	src/ssl/statem/statem_srvr.rs	6844	unsafe { crate::rand::rand_lib::RAND_bytes(warm.as_mut_ptr(), 8) };
 ssl	x509	src/ssl/statem/statem_srvr.rs	6943	unsafe fn oversized_certificate() -> *mut crate::x509::x_x509::X509 {
-ssl	asn1	src/ssl/statem/statem_srvr.rs	6944	use crate::asn1::layout::MBSTRING_UTF8;
+ssl	asn1_leaf	src/ssl/statem/statem_srvr.rs	6944	use crate::asn1_leaf::MBSTRING_UTF8;
 ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	6945	use crate::crypto_abi::ASN1_INTEGER_set;
 ssl	evp	src/ssl/statem/statem_srvr.rs	6946	use crate::evp::legacy_sha::EVP_sha256;
 ssl	evp	src/ssl/statem/statem_srvr.rs	6947	use crate::evp::pkey::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
@@ -12593,9 +12594,9 @@ ssl	x509	src/ssl/statem/statem_srvr.rs	7115	use crate::x509::x509name::X509_NAME
 ssl	x509	src/ssl/statem/statem_srvr.rs	7116	use crate::x509::x_all::X509_sign;
 ssl	x509	src/ssl/statem/statem_srvr.rs	7117	use crate::x509::x_name::{X509_NAME_free, X509_NAME_new};
 ssl	x509	src/ssl/statem/statem_srvr.rs	7118	use crate::x509::x_x509::{X509_free, X509_new, X509};
-ssl	asn1	src/ssl/statem/statem_srvr.rs	7131	use crate::asn1::layout::MBSTRING_UTF8;
+ssl	asn1_leaf	src/ssl/statem/statem_srvr.rs	7131	use crate::asn1_leaf::MBSTRING_UTF8;
 ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	7132	use crate::crypto_abi::ASN1_INTEGER_set;
-ssl	asn1	src/ssl/statem/statem_srvr.rs	7182	use crate::asn1::layout::MBSTRING_UTF8;
+ssl	asn1_leaf	src/ssl/statem/statem_srvr.rs	7182	use crate::asn1_leaf::MBSTRING_UTF8;
 ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	7183	use crate::crypto_abi::ASN1_INTEGER_set;
 ssl	evp	src/ssl/statem/statem_srvr.rs	7184	use crate::evp::legacy_sha::{EVP_sha384, EVP_sha512};
 ssl	x509	src/ssl/statem/statem_srvr.rs	7685	let server_key = crate::x509::x509_cmp::X509_get0_pubkey((*cpk).x509);
@@ -12646,7 +12647,7 @@ ssl	runtime	src/ssl/t1_lib.rs	1231	use crate::runtime::obj as o;
 ssl	provider	src/ssl/t1_lib.rs	1260	/// capability rows ([`crate::provider::capabilities::tls_group_tls_name`]) that would populate one.
 ssl	provider	src/ssl/t1_lib.rs	1263	match crate::provider::capabilities::tls_group_tls_name(group_id) {
 ssl	crypto_abi	src/ssl/t1_lib.rs	1994	use crate::crypto_abi::ERR_clear_error;
-ssl	asn1	src/ssl/t1_trce.rs	35	use crate::asn1::a_strex::XN_FLAG_ONELINE;
+ssl	asn1_leaf	src/ssl/t1_trce.rs	35	use crate::asn1_leaf::XN_FLAG_ONELINE;
 ssl	crypto_abi	src/ssl/t1_trce.rs	36	use crate::crypto_abi::X509_NAME_print_ex;
 ssl	evp	src/ssl/t1_trce.rs	37	use crate::evp::pkey::{EVP_PKEY_free, EVP_PKEY_print_public};
 ssl	pem	src/ssl/t1_trce.rs	38	use crate::pem::pem_x509::PEM_write_bio_X509;

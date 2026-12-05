@@ -5848,7 +5848,7 @@ mod certificate_request_sigalgs {
     /// # Safety
     /// The caller owns both objects and releases them with `EVP_PKEY_free`/`X509_free`.
     unsafe fn ec_identity(nid: c_int) -> (*mut EvpPkey, *mut X509) {
-        use crate::asn1::layout::MBSTRING_UTF8;
+        use crate::asn1_leaf::MBSTRING_UTF8;
         use crate::crypto_abi::ASN1_INTEGER_set;
         use crate::evp::legacy_sha::EVP_sha256;
         use crate::x509::x509_set::{
@@ -6306,7 +6306,7 @@ mod dhe_tests {
     /// # Safety
     /// Every object is created and released by the caller.
     unsafe fn rsa_identity(bits: usize) -> (*mut EvpPkey, *mut X509) {
-        use crate::asn1::layout::MBSTRING_UTF8;
+        use crate::asn1_leaf::MBSTRING_UTF8;
         use crate::crypto_abi::ASN1_INTEGER_set;
         // SAFETY: constructors below answer fresh objects owned by this frame.
         unsafe {

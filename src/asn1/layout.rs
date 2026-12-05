@@ -45,7 +45,8 @@ pub use crate::asn1_leaf::{Asn1Item, Asn1String, Asn1Template};
 
 // Leaf constants, likewise re-exported so the established paths keep resolving.
 pub(crate) use crate::asn1_leaf::{
-    ASN1_ITYPE_SEQUENCE, ASN1_STRING_FLAG_EMBED, V_ASN1_OCTET_STRING, V_ASN1_SEQUENCE,
+    ASN1_ITYPE_SEQUENCE, ASN1_STRING_FLAG_EMBED, MBSTRING_UTF8, V_ASN1_OCTET_STRING,
+    V_ASN1_SEQUENCE,
 };
 
 /// `ASN1_TYPE` — the type/value pair `ANY` is.
@@ -694,8 +695,6 @@ pub(crate) const PKCS9STRING_TYPE: c_ulong = DIRSTRING_TYPE | B_ASN1_IA5STRING;
 
 /// The bit that distinguishes an encoding argument from a `B_ASN1_*` mask.
 pub(crate) const MBSTRING_FLAG: c_int = 0x1000;
-/// UTF-8 input.
-pub(crate) const MBSTRING_UTF8: c_int = MBSTRING_FLAG;
 /// Latin-1 input, one character per byte.
 pub(crate) const MBSTRING_ASC: c_int = MBSTRING_FLAG | 1;
 /// Big-endian two-byte input.
