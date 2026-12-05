@@ -85,14 +85,29 @@ Tests (`src/bn/barrett.rs`):
 * Full library gate: **2807 passed / 0 failed / 56 ignored**; `cargo fmt --all --
   --check` clean; `cargo clippy --all-targets -- -D warnings` clean.
 
-## Not run
+## Court results
 
-The `RT-DSA` C transcript court needs a freshly linked distribution DSO. Rebuilding
-it with `forensics/tools/build_phase2.sh` writes `artifacts/phase2/install`,
-which a concurrent session currently has modified; overwriting another session's
-in-flight build artefacts would violate the keep-user-work-safe rule. The
-byte-identity evidence above is from the current source instead. Re-run `RT-DSA`
-against a private DSO when one is available.
+The gap recorded above is closed. The distribution DSO was rebuilt at this HEAD
+with `forensics/tools/build_phase2.sh` inside the court container (4 GiB cgroup
+cap; no cgroup OOM: `oom 0 / oom_kill 0`). Candidate
+`artifacts/phase2/install/lib/libcrypto.so.3` =
+`de34fc3fb2656baec490d916cfcd5b436d3813c4b85ae4e03f470f2b4979ddcc`; authority
+`611e511db4273c4b6b522031fd171efce71b80661bb8310c2a21dfd18ec0efd2`.
+
+| court | command | result |
+|---|---|---|
+| DSA transcript (`RT-DSA`) | `phase8_courts.court("RT-DSA", courts/phase8/rt_dsa_probe.c, authority, DSO)` | **342/342** observations, 0 residuals |
+| DSA differential (authority-vs-candidate sign/verify arms) | `rt_dsa_probe.{authority,candidate}` run, transcripts `diff`ed | **342/342** lines identical; 49 sign and 33 verify arms; diff empty |
+| SM2 Annex A pinned nonce | `cargo test --lib sm2::sign::tests::the_annex_a_signature_is_byte_identical_for_the_published_nonce` | **1/1** pass |
+| SM2 differential (no separate `RT-SM2` court exists) | `cargo test --lib mod_sub_reduced_ct_fixed_matches_bn_mod_sub_over_boundary_shapes` (`BN_mod_sub` reference over boundary shapes) | **1/1** pass |
+| RSA transcript (`pfp5_diff`) | `courts/performance-frontier/pfp5/pfp5_diff.c` vs the authority | **161/161** lines identical (MX 150, RSA 8, DH 2) |
+| RSA differential | RSA lines of the same transcript | **8/8** identical |
+
+The test-profile runs used `CARGO_PROFILE_TEST_DEBUG=0`: the default
+`debuginfo=2` test build aborted with `rustc-LLVM ERROR: out of memory` against
+the 4 GiB `RLIMIT_DATA`/cgroup cap (no cgroup OOM event). The source and the
+assertions are unchanged; only debug information was omitted. No mismatch was
+observed in any court.
 
 ## Residuals
 
