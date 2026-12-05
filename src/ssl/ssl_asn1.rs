@@ -40,13 +40,13 @@ use crate::asn1_leaf::{
     Asn1Item, Asn1String, Asn1Template, ASN1_ITYPE_SEQUENCE, ASN1_STRING_FLAG_EMBED,
     V_ASN1_OCTET_STRING, V_ASN1_SEQUENCE,
 };
-use crate::crypto_abi::openssl_rs_err_raise_with as raise_with;
 use crate::crypto_abi::EVP_PKEY_free;
 use crate::crypto_abi::{
     ASN1_OCTET_STRING_it, ASN1_item_d2i, ASN1_item_i2d, INT32_it, UINT32_it, ZINT32_it, ZINT64_it,
     ZUINT32_it, ZUINT64_it,
 };
 use crate::ffi::guard_ffi;
+use crate::runtime::err::raise_with;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::owned_str::OwnedCStr;

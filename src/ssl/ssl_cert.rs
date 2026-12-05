@@ -36,7 +36,6 @@
 use core::ffi::{c_char, c_int, c_ulong, c_void};
 use core::ptr;
 
-use crate::crypto_abi::openssl_rs_err_raise_with as raise_with;
 use crate::crypto_abi::CRYPTO_get_ex_new_index;
 use crate::crypto_abi::{BIO_free, BIO_new};
 use crate::ffi::guard_ffi;
@@ -44,6 +43,7 @@ use crate::runtime::bio::bss_file::BIO_s_file;
 use crate::runtime::bio::iolib::BIO_ctrl;
 use crate::runtime::bio::{Bio, BIO_CLOSE, BIO_C_SET_FILENAME, BIO_FP_READ};
 use crate::runtime::dir::{OPENSSL_DIR_end, OPENSSL_DIR_read, OpenSslDirCtx};
+use crate::runtime::err::raise_with;
 use crate::runtime::ex_data::CRYPTO_EX_INDEX_X509_STORE_CTX;
 use crate::runtime::stack::{
     OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_new_reserve, OPENSSL_sk_num,

@@ -714,25 +714,11 @@ unsafe extern "C" {
     /// # Safety
     /// `msg` must be NULL or a NUL-terminated C string valid for the call.
     pub(crate) unsafe fn openssl_rs_err_set_error(lib: c_int, reason: c_int, msg: *const c_char);
-
-    /// `void openssl_rs_err_raise_with(int lib, int reason, const char *file, int line)`
-    ///
-    /// # Safety
-    /// `file` must be NULL or a NUL-terminated C string valid for the call.
-    pub(crate) unsafe fn openssl_rs_err_raise_with(
-        lib: c_int,
-        reason: c_int,
-        file: *const c_char,
-        line: c_int,
-    );
 }
 
 const _: unsafe extern "C" fn(c_int, c_int, *const c_char) = openssl_rs_err_set_error;
 const _: unsafe extern "C" fn(c_int, c_int, *const c_char) =
     crate::runtime::err::openssl_rs_err_set_error;
-const _: unsafe extern "C" fn(c_int, c_int, *const c_char, c_int) = openssl_rs_err_raise_with;
-const _: unsafe extern "C" fn(c_int, c_int, *const c_char, c_int) =
-    crate::runtime::err::openssl_rs_err_raise_with;
 
 // --- Exported crypto-init ABI -----------------------------------------------
 //

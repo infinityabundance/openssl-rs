@@ -18,8 +18,8 @@
 
 use core::ffi::{c_char, c_int, c_ulong, c_void};
 
-use crate::crypto_abi::openssl_rs_err_raise_with as raise_with;
 use crate::ffi::guard_ffi;
+use crate::runtime::err::raise_with;
 use crate::runtime::stack::{
     OPENSSL_sk_find, OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_push, OpenSslStack,
 };

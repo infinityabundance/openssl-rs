@@ -126,11 +126,11 @@ use core::ffi::{c_char, c_int, c_long, c_uint, c_ulong, c_void};
 use core::ptr;
 use core::sync::atomic::{AtomicI32, Ordering};
 
-use crate::crypto_abi::openssl_rs_err_raise_with as raise_with;
 use crate::crypto_abi::EVP_PKEY_up_ref;
 use crate::crypto_abi::{CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_new_ex_data};
 use crate::ffi::guard_ffi;
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
+use crate::runtime::err::raise_with;
 use crate::runtime::ex_data::{
     CRYPTO_get_ex_data, CRYPTO_set_ex_data, CRYPTO_EX_INDEX_SSL_SESSION,
 };

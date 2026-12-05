@@ -69,7 +69,6 @@
 use core::ffi::{c_char, c_int, c_void, CStr};
 use core::ptr;
 
-use crate::crypto_abi::openssl_rs_err_raise_with as raise_with;
 use crate::crypto_abi::{EVP_MD_fetch, EVP_MD_free};
 use crate::crypto_abi::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_pkey};
 use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_new, EVP_PKEY_set_type};
@@ -77,6 +76,7 @@ use crate::evp_leaf::{
     EVP_PKEY_DSA, EVP_PKEY_EC, EVP_PKEY_ED25519, EVP_PKEY_ED448, EVP_PKEY_RSA, EVP_PKEY_RSA_PSS,
 };
 use crate::runtime::err::err_reasons::SSL_R_SSL3_EXT_INVALID_MAX_FRAGMENT_LENGTH;
+use crate::runtime::err::raise_with;
 
 use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, OBJ_nid2ln};
 use crate::runtime::mem_coords::SeamFile;

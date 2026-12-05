@@ -41,7 +41,6 @@ use core::ptr;
 use core::sync::atomic::{AtomicI32, AtomicPtr, AtomicU64, Ordering};
 
 use crate::bn::bignum::BigNum;
-use crate::crypto_abi::openssl_rs_err_raise_with as raise_with;
 use crate::crypto_abi::ASN1_STRING_free;
 use crate::crypto_abi::BIO_new;
 use crate::crypto_abi::EVP_MD_get_size;
@@ -80,6 +79,7 @@ use crate::runtime::err::err_reasons::{
     SSL_R_ERROR_IN_RECEIVED_CIPHER_LIST, SSL_R_ERROR_SETTING_TLSA_BASE_DOMAIN,
     SSL_R_NO_CIPHERS_SPECIFIED,
 };
+use crate::runtime::err::raise_with;
 use crate::runtime::ex_data::{
     CRYPTO_get_ex_data, CRYPTO_set_ex_data, CryptoExData, CRYPTO_EX_INDEX_SSL,
     CRYPTO_EX_INDEX_SSL_CTX,

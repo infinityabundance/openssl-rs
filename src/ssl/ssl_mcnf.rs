@@ -29,8 +29,8 @@ use crate::ffi::guard_ffi;
 // The `ssl_conf` store is libcrypto's, and the authority's libssl imports these three
 // accessors from it (`DT_NEEDED`). Going through `dso_shared` reproduces that binding when
 // the crate is linked into both DSOs, so `CONF_modules_load_file`'s store is visible here.
-use crate::crypto_abi::openssl_rs_err_raise_with as raise_with;
 use crate::runtime::dso_shared::{conf_ssl_get, conf_ssl_get_cmd, conf_ssl_name_find};
+use crate::runtime::err::raise_with;
 use crate::ssl::ssl_conf::{
     SSL_CONF_CTX_finish, SSL_CONF_CTX_free, SSL_CONF_CTX_new, SSL_CONF_CTX_set_flags,
     SSL_CONF_CTX_set_ssl, SSL_CONF_CTX_set_ssl_ctx, SSL_CONF_cmd,

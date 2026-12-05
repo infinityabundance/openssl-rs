@@ -1164,16 +1164,18 @@ pub(crate) fn with_state<R>(f: impl FnOnce(&mut ErrState) -> R) -> Option<R> {
 /// # Safety
 /// `file` must be NULL or a NUL-terminated C string.
 pub(crate) unsafe fn raise_with(lib: c_int, reason: c_int, file: *const c_char, line: c_int) {
+    // Stateless shim over the authority's three exported calls, exactly as
+    // `ERR_raise` expands: `ERR_new()` claims and clears the slot,
+    // `ERR_set_debug()` installs the coordinates, and `ERR_set_error(.., NULL)`
+    // records the library and reason. Reaching the state only through the
+    // exports (never by touching `STATE` here) means this path compiles into the
+    // SSL DSO without a queue of its own and writes into libcrypto's one state.
+    crate::crypto_abi::ERR_new();
     // SAFETY: `file` is NULL or NUL-terminated per this function's contract; `EMPTY_C` is the
     // authority's empty function name (stored as NULL).
-    let parts = unsafe { debug_parts(file, EMPTY_C) };
-    with_state(|s| {
-        s.get_slot();
-        let t = s.top as usize;
-        s.clear(t, false);
-        s.install_debug(t, line, parts);
-        s.set_error(t, lib, reason);
-    });
+    unsafe { crate::crypto_abi::ERR_set_debug(file, line, EMPTY_C) };
+    // SAFETY: a NULL message is exactly `ERR_set_error(lib, reason, NULL)`, which clears data.
+    unsafe { crate::crypto_abi::openssl_rs_err_set_error(lib, reason, core::ptr::null()) };
 }
 
 /// `ERR_raise(lib, reason)` at a recorded authority site.
@@ -1365,28 +1367,6 @@ pub unsafe extern "C" fn openssl_rs_err_set_error(lib: c_int, reason: c_int, msg
                 unsafe { s.set_data(t, buf.into_raw(), len, ERR_TXT_MALLOCED | ERR_TXT_STRING) };
             }
         });
-    })
-}
-
-/// Raises a complete error with caller-supplied file and line.
-///
-/// This is the exported counterpart of the private `raise_with`. It exists so
-/// the SSL artifact can reach the error site through a C ABI symbol without
-/// compiling `runtime::err` into the SSL DSO.
-///
-/// # Safety
-/// `file` must be NULL or a NUL-terminated C string valid for the duration of
-/// the call.
-#[no_mangle]
-pub unsafe extern "C" fn openssl_rs_err_raise_with(
-    lib: c_int,
-    reason: c_int,
-    file: *const c_char,
-    line: c_int,
-) {
-    guard_ffi((), || {
-        // SAFETY: `file` is NULL or NUL-terminated per this function's contract.
-        unsafe { raise_with(lib, reason, file, line) };
     })
 }
 
@@ -2948,39 +2928,26 @@ mod tests {
         (code, file, func, line)
     }
 
-    /// The exported `openssl_rs_err_raise_with` is what the SSL artifact calls
-    /// across the DSO boundary. Forwarding must be exact: for identical
-    /// `(lib, reason, file, line)` it must record the same packed code, debug
-    /// file, function and line as the private `raise_with`. The existing
-    /// coordinate assertions call `raise_with` directly, so they do not cover
-    /// the wrapper.
+    /// `raise_with` is now a stateless shim over the authority's exported
+    /// `ERR_new`/`ERR_set_debug`/`ERR_set_error(.., NULL)` calls. This pins the
+    /// coordinates it records through that path: the packed code, the debug
+    /// file and line, and the empty function name.
     #[test]
-    fn exported_raise_with_forwards_the_same_coordinates() {
+    fn raise_with_shim_records_the_expected_coordinates() {
         let _g = lock();
 
         drain();
         // SAFETY: a static NUL-terminated string.
         unsafe { raise_with(15, 44, c"ssl/ssl_rsa.c".as_ptr(), 517) };
-        let (private_code, private_file, private_func, private_line) = pop_coordinates();
+        let (code, file, func, line) = pop_coordinates();
 
-        drain();
-        // SAFETY: a static NUL-terminated string.
-        unsafe { openssl_rs_err_raise_with(15, 44, c"ssl/ssl_rsa.c".as_ptr(), 517) };
-        let (exported_code, exported_file, exported_func, exported_line) = pop_coordinates();
-
-        assert_ne!(private_code, 0, "the raise must be recorded");
-        assert_ne!(private_file, EMPTY_C, "the debug file must be non-empty");
+        assert_ne!(code, 0, "the raise must be recorded");
+        assert_ne!(file, EMPTY_C, "the debug file must be non-empty");
         // SAFETY: a recorded debug string is NUL-terminated for its lifetime.
-        let private_file = unsafe { core::ffi::CStr::from_ptr(private_file) };
-        // SAFETY: as above.
-        let exported_file = unsafe { core::ffi::CStr::from_ptr(exported_file) };
-        assert_eq!(private_file, c"ssl/ssl_rsa.c");
-        assert_eq!(exported_file, private_file);
-
-        assert_eq!(exported_code, private_code);
-        assert_eq!(exported_line, private_line);
-        assert_eq!(exported_func, private_func);
-        assert_eq!(private_line, 517);
+        let file = unsafe { core::ffi::CStr::from_ptr(file) };
+        assert_eq!(file, c"ssl/ssl_rsa.c");
+        assert_eq!(func, EMPTY_C, "raise_with records no function name");
+        assert_eq!(line, 517);
     }
 
     /// The stunnel 5.73 path: `SSL_CTX_use_certificate_chain_file` on an empty file fails,

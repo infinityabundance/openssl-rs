@@ -23,8 +23,8 @@
 use core::ffi::{c_char, c_int, c_void};
 
 use crate::context::dispatch::{function_ptr_for, OsslDispatch, OSSL_DISPATCH_END};
-use crate::crypto_abi::openssl_rs_err_raise_with as raise_with;
 use crate::ffi::guard_ffi;
+use crate::runtime::err::raise_with;
 use crate::ssl::ssl_lib::{SSL_is_quic, SSL_is_tls, Ssl};
 
 /// `OPENSSL_FILE` of this translation unit.
