@@ -295,6 +295,8 @@ count those.
 E0432 60, E0425 57) across **582** sites in `src/ssl` and **615** in `src/apps`,
 **371 distinct paths**, with a dependency-ordered batch estimate of 5.
 
+Re-measured at `HEAD 1eb9add17`: `ARCHIVE-SPLIT-BREAKDOWN-2.md` records **1,168 errors** (E0433 987, E0432 181, E0425 0) across **553** sites in `src/ssl` and **615** in `src/apps`; `ssl->evp` and `ssl->asn1` are now 0 and the residual relocated to the shared `crypto_abi`/`evp_leaf`/`ffi`/`err_shim`/`err_reasons` boundary.
+
 Items actually referenced from `src/ssl/**` are classified in
 `RUNTIME-CLASSIFICATION.md` (base `66d69a0dc`): **223 distinct items**, by reference
 **STATELESS 317 / STATEFUL 94 / TYPE-ONLY 138 / UNRESOLVED 7**. The STATEFUL 94 are the
