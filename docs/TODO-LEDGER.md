@@ -148,16 +148,21 @@ removed and eight added at the staging boundary itself
 `resize`); `add_fixed_width`'s length read is unchanged at 1. Under
 limbs-and-length taint: `k*G` 35 to 43, sign 55 to 55, ECDH 35 to 43.
 
-So `CT-EC-PUBLIC-WIDTH-SCALAR` stays **OPEN** and its source argument is
-**withdrawn as evidence**: the change removes no stored-length read, and a
-post-copy `zero_extend` cannot avoid reading the input length. The round trip
-through normalised storage is the defect; the fix is a public-width scalar
-constructed at the API boundary, not repaired after admission.
+So `CT-EC-PUBLIC-WIDTH-SCALAR`'s source argument is **withdrawn as
+ evidence** for `b73caaff2`: that change removes no stored-length read, and a
+ post-copy `zero_extend` cannot avoid reading the input length. The round trip
+ through normalised storage was the defect; the fix was a public-width scalar
+ constructed at the API boundary, not repaired after admission.
 
-`CT-LENGTH-TAINT-INSTRUMENT` also stays OPEN, because its control has not
-passed — and that is the harness doing its job, not a harness fault. It
-closes when a change that actually removes a length read is measured with
-it. Re-running this control expecting a pass would be the mistake.
+That fix landed as `5de6090e` (`PublicWidthScalar`). Measured with length-only
+ taint, `k*G` and ECDH go **28 to 13** contexts, and the 13 that remain are the
+ single admission copy inside the constructor rather than ladder arithmetic.
+ Both items therefore close on that measurement: `CT-EC-PUBLIC-WIDTH-SCALAR` is
+ **DONE** and `CT-LENGTH-TAINT-INSTRUMENT` is **DONE**, because its stated
+ closing condition — "a change that actually removes a length read, measured
+ with it" — was met. The failed control on `b73caaff2` is retained above as the
+ record that the instrument can reject an ineffective repair; it is not a
+ reason to leave the row open.
 
 The length-word taint is necessary but not sufficient. It reaches a length *read
 from* tainted data; it cannot reach a length *produced by control flow*. The

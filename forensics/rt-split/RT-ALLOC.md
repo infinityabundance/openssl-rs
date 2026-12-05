@@ -251,3 +251,40 @@ Resource accounting: host `available` ≈ 29 GiB before the runs; court
   excluded SSL/CLI modules. They are warnings, not errors; no `allow` was added.
 - Hidden obligations introduced: **0**; new unsafe assumptions: **0**; new
 exported symbols: **0**.
+
+## 8. The archive-split mechanism, established mechanically (2026-12-05)
+
+So a later session does not re-derive it: the artifact split is reachable by a
+`#[cfg]`-gated module list, **not** by a Cargo feature and **not** by splitting
+into two crates — but the current artifact pipeline never passes the cfg, so a
+source gate alone changes no produced DSO.
+
+- One package, one `[lib]` target (`Cargo.toml:172-175`). `[features]` holds only
+`ct-call-site-probe`; the artifact cfgs are declared for `unexpected_cfgs`
+only. `build.rs` emits authority cfgs and never emits `ossl_rs_artifact_*`.
+- The compile split is the single module list in `src/lib.rs`: the crypto-tree
+modules are declared **unconditionally** (`src/lib.rs:88-262`); only `apps`
+and `ssl` carry `#[cfg(not(ossl_rs_artifact_crypto))]`. The only module
+already excluded from the SSL build is `runtime::err_state`
+(`src/runtime/mod.rs:55-56`). `--cfg ossl_rs_artifact_ssl` builds green today
+with 9 warnings — because it still compiles the crypto tree.
+- `forensics/tools/build_phase2.sh:60` runs **one** `cargo build --release` with
+no cfg, and both DSOs link that same `libopenssl_rs.a` with `--whole-archive`
+(`:90` libssl, `:104` libcrypto). `-lcrypto` on libssl exists only to force a
+`DT_NEEDED` entry (`:96`). Measured consequence: `libssl.so.3` defines 608
+dynamic symbols, has **0** undefined `CRYPTO_/ERR_/EVP_/OSSL_/RAND_` symbols,
+and its seven owner symbols are local `t` entries. The DSO boundary is
+therefore not real.
+- Cost of the honest fix, measured: gating the crypto tree out of the SSL build
+is all-or-nothing. Crypto-side edges into the runtime owners are `err` 1253,
+`thread` 57, `mem` 27, `init` 25, `dso_shared` 9, `thread_events` 6,
+`threads_common` 2. There is no small exported cluster to move first: the
+residual SSL-side references are crate-internal (`raise_with`, `err_reasons`,
+`peek_*`, `OpenSslInitSettings`, `OPENSSL_INIT_*`, the `dlsym` bridge, the
+test-only `adv_alloc`/`free_probe`) or carry a type dependency
+(`*mut CryptoRwlock`) that keeps the module compiled.
+- Therefore the next batch is not a source gate: it is `SPLIT-SINGLE-OWNER-ARCHIVE`
+— compile per cfg, link libssl against the crypto archive, and move
+`mem`/`init`/`err` state together (§3-§4). Anything smaller would be a
+relocation of names, not a dependency reduction, and this campaign does not
+count those.
