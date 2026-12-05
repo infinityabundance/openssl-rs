@@ -284,3 +284,39 @@ not reaching them and the count means nothing.
 Until that harness change lands, no item in this class may be closed on a
 measured basis; it may be closed only on a source argument, and the record
 must say which.
+
+## Second instrument limitation: implicit flow is invisible, even with the length word tainted
+
+Tainting the stored-length word fixes the case where a length is *read from*
+tainted data. It does not fix the case where a length is *produced by control
+flow* inside the measured computation.
+
+The P-521 nonce is the worked example. After the mask, `normalise` walks the
+top limbs and stops at the first non-zero one, so the resulting length is a
+function of the nonce and of nothing tainted. `mark_secret` on the input
+limbs and on the input length word cannot reach it, because no tainted value
+flowed into that length — the flow is implicit, through the branch that ended
+the loop.
+
+Measured consequence: after the fix in `0c48b5203`, `CTGRIND_TAINT=length` on
+P-521 reports **13 / 32 / 13 contexts before and after**. The channel is
+closed structurally — the mask store now keeps the public width, so there is
+no normalise to walk — and the fix is corroborated by byte identity
+(PFP-11, 10 groups, 0 mismatches). It is **not** corroborated by a context
+count, and no amount of length taint would have produced one.
+
+So, stated once for the whole campaign:
+
+1. A count from this instrument bounds **explicit** flows only.
+2. A null delta is consistent with both "nothing changed" and "the change
+   removed an implicit flow" — the instrument cannot tell them apart.
+3. Where a fix targets an implicit flow, the evidence must be structural (the
+   producing branch no longer exists) plus behavioural equivalence, and the
+   receipt must say which of the two it is relying on.
+4. The Minerva-class leaks are implicit by nature. They will not show up as
+   context counts at all.
+
+This is not an argument against the instrument. It is the reason the P-521
+item was fixed on a trace rather than on a measurement, and the reason that
+trace had to be checked against the suite — my first reading of the pre-mask
+width was wrong and the tests caught it.
