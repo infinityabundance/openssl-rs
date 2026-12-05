@@ -12,9 +12,9 @@
   ],
   "summary": {
     "total": 91,
-    "DONE": 60,
+    "DONE": 61,
     "IN_PROGRESS": 0,
-    "OPEN": 22,
+    "OPEN": 21,
     "BLOCKED": 3,
     "NOT_RUN": 3,
     "CLOSED": 3
@@ -531,7 +531,7 @@
       "item": "ossl_ec_GFp_simple_ladder_post and affine export fed normalised coordinates to BN_mod_mul_montgomery; admitted P-384/P-521 Montgomery groups now run a fixed-width ladder_post",
       "status": "DONE",
       "evidence": "DONE 2026-12-04 at 7f928e656 (src fingerprint 3f3b6643; receipt forensics/ct-ec-ladder-post/RECEIPT.md; evidence/ct-ec-ladder-post). Scope: admitted P-384/P-521 Montgomery groups only (p384::admits or p521::admits plus the mont field_mul); every other method keeps the authority body. ossl_ec_GFp_mont_ladder_post reproduces ecp_smpl.c:1648-1720 with mod_mul_montgomery_fixed_width, mod_add_reduced_ct_fixed, mod_sub_reduced_ct_fixed, mod_lshift1_quick_fixed, fixed decode/encode, ossl_ec_GFp_mont_field_inv_fixed and bn_mod_exp_mont_consttime_fixed_top; intermediates store_consttime_fixed, published x/y take one normalising store so EC_POINT stays canonical. Measured P-384 (num-callers=30, scalar tainted): ladder_post copy class ECDH 46 to 0, ECDSA sign 46 to 0, raw scalar mul 47 to 0; affine-export copy class 0 to 0 in all cases. ECDH differential vs 3.6.4: 64 cases plus the leading-zero case per curve, 0 mismatches, zero top byte reached at P-384 t=12 and P-521 t=1; PFP-11 PASS (ECDSA 48+48 with 96 cross, sign_ex 48+48, kG/kP 16+16, Ed25519 32, X25519 36, ECDH 65+65). Timing sign +2.1%/-0.5%, ECDH 1005/1674 us (2.66x/1.85x authority). Release gate PASS identity 7df391b1 (libcrypto 7c1de559, libssl c2814430, canary 9905dc99 fired). 2781 passed/0 failed/56 ignored; fmt/clippy clean.",
-      "next": "none for this item; the 40 ECDSA sign contexts it surfaced are CT-ECDSA-INV (DONE), the published-s boundary is CT-ECDSA-PUBLISHED-S (OPEN)"
+      "next": "none for this item; the 40 ECDSA sign contexts it surfaced are CT-ECDSA-INV (DONE), the published-s boundary is CT-ECDSA-PUBLISHED-S (DONE)"
     },
     {
       "id": "CT-ECDSA-INV",
@@ -545,9 +545,9 @@
       "id": "CT-ECDSA-PUBLISHED-S",
       "area": "CT",
       "item": "the published signature component s is finalised by a normalising BN_mod_mul_montgomery and tested by BN_is_zero",
-      "status": "OPEN",
-      "evidence": "Opened after CT-ECDSA-INV (5c6fd99d0). The remaining P-384 sign contexts (35) include the final s = s*k^-1 BN_mod_mul_montgomery, which normalises the user-visible value, and BN_is_zero(s) on it. This is the authority's own boundary (ecdsa_ossl.c:375 normalising product; BN_is_zero on the published component), not a crate substitution: s is about to be published and its length is part of the signature encoding.",
-      "next": "record the authorised-boundary argument for the published-s length (or establish it is value-identical to the authority); if changed, re-run P-384/P-521 ctgrind, PFP-11 and timing"
+      "status": "DONE",
+      "evidence": "DONE 2026-12-05 at 53c17d129 (no code change; argument only). Argument: forensics/ct-ecdsa-published-s/ARGUMENT.md. Boundary src/ec/ecdsa_ossl.rs:1358-1364 (BN_mod_mul_montgomery at :1360 writes the published (*ret).s; comment already names it), BN_is_zero at :1371, export i2d_ECDSA_SIG at :241/:395, encoding length at src/ec/asn1.rs:220. The normalising store observes only the result s (bignum.rs:757 via mont.rs:1408), whose operands s (fixed order width, :1353) and ckinv (order width after CT-ECDSA-INV, :813) are public geometry; d is consumed at :1319, k is not an operand. The DER cont_len bit_len(s)/8+1 is a coarsening of the value the recipient holds. DER-length caveat: benign for a clear-text signature, not for an encrypted private key.",
+      "next": "none; boundary argument recorded; no code change, so the ctgrind/PFP-11/timing re-run does not fire"
     },
     {
       "id": "CT-EC-NONLADDER",
