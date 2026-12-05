@@ -1,5 +1,16 @@
 # RSA ctgrind with blinding enabled
 
+> **2026-12-05 — width-slice invariant NOT enforceable here (finding, not a fix).**
+> The proposed caller-side `&d[..width]` repair cannot be applied to the non-CRT
+> unblinding operands. `store`/`store_consttime` leave them normalised
+> (`d.len()` is the secret-derived `top`), so `&d[..width]` is out of bounds and
+> the spare capacity is not proven zero-initialised. Zero-above-`top` is
+> guaranteed only for fixed-width storage (`store_consttime_fixed` /
+> `grow_cleansed` / `zero_extend_storage`). The smallest sound design is to make
+> the producers width-defined. Details:
+> `forensics/ct-rsa-blinding/WIDTH-SLICE-FINDING-2026-12-05.md`. The
+> `fixed_mont_mul` CARRIER and six `memmove` contexts remain.
+
 Measurement of the three recorded RSA constant-time cases with OpenSSL's
 built-in RSA blinding **on**, against the same candidate DSO, fixture and driver
 as the recorded blinding-off result.
