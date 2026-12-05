@@ -305,3 +305,30 @@ positive control and the resulting correction to
 `forensics/ct-residue-ranking/RANKING.md` A.4/A.5 are in
 `forensics/ct-authority-harness/README.md` (ledger
 `CT-AUTHORITY-TAINT-HARNESS`).
+
+## Blinding factor taint — BLOCKED (not reachable from the harness)
+
+Goal: taint the `BN_BLINDING` factor `a`/`ai` (the per-op multiply operands
+`a^2` in `update` and `message * a` in `convert_ex`) and re-measure. No run was
+taken: the factor is not reachable from the external C driver without either an
+in-crate change or internal-layout surgery, and the one non-invasive route is
+provably inert against this DSO. Approximating it (e.g. preloading the RNG shim,
+or tainting a harness-built `BN_BLINDING`) would produce a misleading count, not
+this measurement.
+
+| route | available to an external harness? | why not used |
+|---|---|---|
+| `BN_BLINDING` field access (`a`, `ai`) | no | DSO exports only `new/free/update/convert[_ex]/invert[_ex]/create_param/get_flags/set_flags/current_thread/lock/unlock`; no `get0`/`set0` for the factor (`nm -D`). |
+| install a caller-built `BN_BLINDING` on the `RSA` | no | `RSA_setup_blinding` returns the object the DSO installed but offers no way to substitute one; `BN_BLINDING_new(a,ai,m)` duplicates the factor into a *different* object the private op never uses. |
+| taint the DRBG draw (RNG interposition) | no | `evidence/frc3/RECEIPT.md:370-378`: `LD_PRELOAD` shim was **never entered**; this DSO calls `RAND_priv_bytes_ex` in-crate, not through the PLT, so a preload cannot mark the factor. |
+| reconstruct `Rsa` → `OpenSslSa` → `Blinding` layout | technically possible | a large, per-build layout dependency; outside a minimal change, so not attempted. |
+
+Verdict: `BLOCKED`. No new context counts, no per-context table, and no claim
+about `BN_BLINDING_update`/`convert_ex`. The existing `crt_blind` 4 /
+`crt_blind_repeat` 4 counts stand unchanged; those multiplies remain
+**unclassified against a secret-derived factor** (not clean). The candidate DSO
+examined is `artifacts/phase2/install/lib/libcrypto.so.3`, sha256
+`a6d21fec003ee670a076ff53407994730393dff0b420636ee44733b734f5149f`; it was not
+rebuilt and ctgrind was not run. Unblocking needs a small in-crate test-only
+hook (or setter) that lets an external harness mark the installed blinding's
+`a`/`ai` limbs undefined; that is a `src/` change and out of this batch.
