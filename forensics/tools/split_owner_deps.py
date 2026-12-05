@@ -48,6 +48,7 @@ OUT = ROOT / 'forensics/rt-split/SPLIT-OWNER-DEPS.tsv'
 OWNER_TREES = (
     'crypto_async',
     'asn1_flags',
+    'asn1_leaf',
     'crypto_abi',
     'provider',
     'packet',

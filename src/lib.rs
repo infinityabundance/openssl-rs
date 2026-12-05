@@ -99,6 +99,9 @@ pub mod asn1;
 // Dependency-free `ASN1_TFLG_*` leaf: the template flag bits both artifacts need
 // to name, kept out of the `asn1` tree so the SSL artifact does not pull it in.
 pub mod asn1_flags;
+// Dependency-free `ASN1_TEMPLATE`/`ASN1_STRING` leaf: the layout types an artifact
+// can name without pulling in the `asn1` tree.
+pub mod asn1_leaf;
 // Phase 8's `crypto/asn1_dsa.c`: the DER `DSA-Sig-Value` codec. It has no stratum's plan row and
 // arrived with the DSA landing, because `dsa_sign.c`'s `i2d_DSA_SIG`/`d2i_DSA_SIG` are its whole
 // body (D342).

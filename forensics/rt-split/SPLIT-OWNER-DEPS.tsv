@@ -1124,9 +1124,11 @@ crypto	asn1	src/asn1/items.rs	55	use crate::asn1::layout::*;
 crypto	asn1	src/asn1/items.rs	412	/// `ASN1_ITEM_ref(type)` expands to and what [`crate::asn1::utl::call_item_exp`] calls.
 crypto	runtime	src/asn1/layout.rs	16	//! [`crate::runtime::obj`], where the object database is. `ASN1_PCTX` and
 crypto	runtime	src/asn1/layout.rs	37	use crate::runtime::bio::Bio;
-crypto	asn1	src/asn1/layout.rs	148	/// The array a caller passes to [`crate::asn1::bitstr::ASN1_BIT_STRING_name_print`]
-crypto	asn1	src/asn1/layout.rs	546	// the same (crate) visibility so the established `crate::asn1::layout::
-crypto	asn1_flags	src/asn1/layout.rs	550	pub(crate) use crate::asn1_flags::*;
+crypto	asn1	src/asn1/layout.rs	41	// `crate::asn1::layout::{Asn1String, Asn1Template}` paths keep resolving for
+crypto	asn1_leaf	src/asn1/layout.rs	44	pub use crate::asn1_leaf::{Asn1String, Asn1Template};
+crypto	asn1	src/asn1/layout.rs	127	/// The array a caller passes to [`crate::asn1::bitstr::ASN1_BIT_STRING_name_print`]
+crypto	asn1	src/asn1/layout.rs	496	// the same (crate) visibility so the established `crate::asn1::layout::
+crypto	asn1_flags	src/asn1/layout.rs	500	pub(crate) use crate::asn1_flags::*;
 crypto	asn1	src/asn1/new.rs	7	//! [`crate::asn1::fre`], which are in `tasn_fre.c` in the authority for the same
 crypto	asn1	src/asn1/new.rs	37	use crate::asn1::fre::item_embed_free;
 crypto	asn1	src/asn1/new.rs	38	use crate::asn1::layout::*;
@@ -1460,6 +1462,9 @@ crypto	bn	src/asn1_dsa.rs	35	use crate::bn::bignum::{BN_bin2bn, BN_bn2binpad, BN
 crypto	packet	src/asn1_dsa.rs	36	use crate::packet::{
 crypto	asn1	src/asn1_flags.rs	4	//! here, rather than in `crate::asn1::layout`, so an artifact that only needs to
 crypto	asn1	src/asn1_flags.rs	10	//! the `ABI-CONSTANTS` court via the re-export in `crate::asn1::layout`.
+crypto	asn1	src/asn1_leaf.rs	5	//! than in `crate::asn1::layout`, so an artifact that only needs to name a
+crypto	asn1	src/asn1_leaf.rs	10	//! The types stay reachable through the re-export in `crate::asn1::layout`, so
+crypto	asn1	src/asn1_leaf.rs	11	//! every established `crate::asn1::layout::{Asn1String,Asn1Template}` path keeps
 crypto	crypto_abi	src/async/arch/async_posix.rs	26	use crate::crypto_abi::{CRYPTO_free, CRYPTO_zalloc};
 crypto	ffi	src/async/arch/async_posix.rs	27	use crate::ffi::guard_ffi;
 crypto	runtime	src/async/arch/async_posix.rs	28	use crate::runtime::init::{OPENSSL_init_crypto, OPENSSL_INIT_ASYNC};
@@ -6882,7 +6887,7 @@ crypto	runtime	src/http/http_lib.rs	51	use crate::runtime::err::{raise_site, rai
 crypto	runtime	src/http/http_lib.rs	52	use crate::runtime::getenv::ossl_safe_getenv;
 crypto	runtime	src/http/http_lib.rs	53	use crate::runtime::mem_coords::SeamFile;
 crypto	runtime	src/http/http_lib.rs	54	use crate::runtime::owned_str::OwnedStr;
-crypto	bn	src/lib.rs	258	// `crate::bn::bn_srp`) land here; `SRP_VBASE_init` waits on Phase 13's `TXT_DB_read`. See
+crypto	bn	src/lib.rs	261	// `crate::bn::bn_srp`) land here; `SRP_VBASE_init` waits on Phase 13's `TXT_DB_read`. See
 crypto	crypto_abi	src/mac/cmac.rs	47	use crate::crypto_abi::{cleanse, CRYPTO_free, CRYPTO_malloc};
 crypto	evp	src/mac/cmac.rs	48	use crate::evp::cipher::EvpCipher;
 crypto	evp	src/mac/cmac.rs	49	use crate::evp::cipher_ctx::{
@@ -11957,20 +11962,21 @@ ssl	runtime	src/ssl/s3_lib.rs	48	use crate::runtime::owned_str::OwnedCStr;
 ssl	asn1	src/ssl/ssl_asn1.rs	36	use crate::asn1::d2i::ASN1_item_d2i;
 ssl	asn1	src/ssl/ssl_asn1.rs	37	use crate::asn1::i2d::ASN1_item_i2d;
 ssl	asn1	src/ssl/ssl_asn1.rs	38	use crate::asn1::items::ASN1_OCTET_STRING_it;
-ssl	asn1	src/ssl/ssl_asn1.rs	39	use crate::asn1::layout::{Asn1Item, Asn1String, Asn1Template, *};
-ssl	asn1	src/ssl/ssl_asn1.rs	40	use crate::asn1::x_int64::{INT32_it, UINT32_it, ZINT32_it, ZINT64_it, ZUINT32_it, ZUINT64_it};
-ssl	asn1_flags	src/ssl/ssl_asn1.rs	41	use crate::asn1_flags::{
-ssl	crypto_abi	src/ssl/ssl_asn1.rs	44	use crate::crypto_abi::openssl_rs_err_raise_with as raise_with;
-ssl	evp	src/ssl/ssl_asn1.rs	45	use crate::evp::pkey::EVP_PKEY_free;
-ssl	ffi	src/ssl/ssl_asn1.rs	46	use crate::ffi::guard_ffi;
-ssl	runtime	src/ssl/ssl_asn1.rs	47	use crate::runtime::mem_coords::SeamFile;
-ssl	runtime	src/ssl/ssl_asn1.rs	48	use crate::runtime::owned_buf::OwnedBuf;
-ssl	runtime	src/ssl/ssl_asn1.rs	49	use crate::runtime::owned_str::OwnedCStr;
-ssl	x509	src/ssl/ssl_asn1.rs	56	use crate::x509::x_pubkey::{d2i_PUBKEY_ex, i2d_PUBKEY};
-ssl	x509	src/ssl/ssl_asn1.rs	57	use crate::x509::x_x509::{X509_free, X509};
-ssl	x509	src/ssl/ssl_asn1.rs	220	item: crate::x509::x_x509::X509_it as *mut c_void,
-ssl	evp	src/ssl/ssl_asn1.rs	635	s.peer_rpk.cast::<crate::evp::pkey::EvpPkey>(),
-ssl	asn1	src/ssl/ssl_asn1.rs	986	crate::asn1::fre::ASN1_item_free(as_.cast::<c_void>(), &SSL_SESSION_ASN1_ITEM);
+ssl	asn1	src/ssl/ssl_asn1.rs	39	use crate::asn1::layout::{
+ssl	asn1	src/ssl/ssl_asn1.rs	42	use crate::asn1::x_int64::{INT32_it, UINT32_it, ZINT32_it, ZINT64_it, ZUINT32_it, ZUINT64_it};
+ssl	asn1_flags	src/ssl/ssl_asn1.rs	43	use crate::asn1_flags::{
+ssl	asn1_leaf	src/ssl/ssl_asn1.rs	46	use crate::asn1_leaf::{Asn1String, Asn1Template};
+ssl	crypto_abi	src/ssl/ssl_asn1.rs	47	use crate::crypto_abi::openssl_rs_err_raise_with as raise_with;
+ssl	evp	src/ssl/ssl_asn1.rs	48	use crate::evp::pkey::EVP_PKEY_free;
+ssl	ffi	src/ssl/ssl_asn1.rs	49	use crate::ffi::guard_ffi;
+ssl	runtime	src/ssl/ssl_asn1.rs	50	use crate::runtime::mem_coords::SeamFile;
+ssl	runtime	src/ssl/ssl_asn1.rs	51	use crate::runtime::owned_buf::OwnedBuf;
+ssl	runtime	src/ssl/ssl_asn1.rs	52	use crate::runtime::owned_str::OwnedCStr;
+ssl	x509	src/ssl/ssl_asn1.rs	59	use crate::x509::x_pubkey::{d2i_PUBKEY_ex, i2d_PUBKEY};
+ssl	x509	src/ssl/ssl_asn1.rs	60	use crate::x509::x_x509::{X509_free, X509};
+ssl	x509	src/ssl/ssl_asn1.rs	223	item: crate::x509::x_x509::X509_it as *mut c_void,
+ssl	evp	src/ssl/ssl_asn1.rs	638	s.peer_rpk.cast::<crate::evp::pkey::EvpPkey>(),
+ssl	asn1	src/ssl/ssl_asn1.rs	989	crate::asn1::fre::ASN1_item_free(as_.cast::<c_void>(), &SSL_SESSION_ASN1_ITEM);
 ssl	crypto_abi	src/ssl/ssl_cert.rs	39	use crate::crypto_abi::openssl_rs_err_raise_with as raise_with;
 ssl	crypto_abi	src/ssl/ssl_cert.rs	40	use crate::crypto_abi::CRYPTO_get_ex_new_index;
 ssl	crypto_abi	src/ssl/ssl_cert.rs	41	use crate::crypto_abi::{BIO_free, BIO_new};
