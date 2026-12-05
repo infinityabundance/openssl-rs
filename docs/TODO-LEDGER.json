@@ -743,6 +743,14 @@
       "status": "OPEN",
       "evidence": "Introduced 2026-12-05 when the 131 definition-side const _ coercions in src/crypto_abi.rs were gated to not(ossl_rs_artifact_ssl). The gate is necessary: an ungated coercion names the definition, so compiling the declarations also compiles every definition module into the SSL artifact -- the boundary pulled in what it keeps out. The cost is that the default and crypto configurations still check declaration<->definition binding, while the SSL configuration checks only that the declaration parses. Closing this needs a cross-artifact check: either a generated signature manifest compared between the two builds, or per-symbol type witnesses emitted by both configurations and diffed. Until then no claim of compiler-verified signature agreement exists for the split SSL artifact.",
       "scope": "src/crypto_abi.rs gating; forensics/tools; the two-configuration build."
+    },
+    {
+      "id": "SSL-EXECUTES-HMAC-DIGEST",
+      "area": "RT",
+      "item": "libssl executes HMAC and SHA-256 on handshake secrets itself, so gate evidence measured libcrypto's copy, not the code that ran",
+      "status": "OPEN",
+      "evidence": "Found 2026-12-05 in forensics/rt-split/STATEFUL-PLAN.md. Of 277 ssl -> stateful references, 9 are COMPUTE: mac::hmac::HMAC and the HMAC path (4 refs) used by TLS1.2 P_hash in t1_enc.rs and TLS1.3 HKDF in tls13_enc.rs, both secret-reachable every handshake; digest::sha2::SHA256 (3 refs) on the session ticket at issuance/resumption; srp::srp_vfy::SRP_create_verifier_BN_ex (1 ref, secret when SRP is configured); and one test-only RFC-layout pin. Because the SSL artifact compiles these modules, libssl runs its own copy. The source is identical, so behaviour should match, but the CT gate measured the libcrypto copy and therefore does not describe by identity the code that executed on handshake secrets. Closing needs either routing these through exported EVP/MAC entry points, or an artifact-bound measurement of the SSL copy.",
+      "scope": "src/ssl t1_enc.rs, tls13_enc.rs, ssl_lib.rs; the CT gate's HMAC/digest coverage."
     }
   ]
 }
