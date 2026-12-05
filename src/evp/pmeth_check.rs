@@ -97,7 +97,7 @@ unsafe fn try_provided_check(ctx: *mut EvpPkeyCtx, selection: c_int, checktype: 
     /* The authority takes a **copy** of `ctx->keymgmt` and hands the export its address, so the
      * export may substitute the provider's own method without disturbing the context. */
     // SAFETY: `ctx` is live.
-    let mut keymgmt: *mut EvpKeyMgmt = unsafe { (*ctx).keymgmt };
+    let mut keymgmt: *mut EvpKeyMgmt = unsafe { (*ctx).keymgmt() };
     // SAFETY: `ctx` is live.
     let (pkey, libctx, propquery) = unsafe { ((*ctx).pkey, (*ctx).libctx, (*ctx).propquery) };
     // SAFETY: `pkey` is live, and `keymgmt` is a live local whose address is valid for the call --
@@ -147,7 +147,7 @@ unsafe fn evp_pkey_public_check_combined(ctx: *mut EvpPkeyCtx, checktype: c_int)
      * (`int_ctx_new` refuses one with neither), so the two dereferences below are guarded by that
      * invariant and the checks are for safety rather than behaviour. */
     // SAFETY: `ctx` is live.
-    let pmeth = unsafe { (*ctx).pmeth };
+    let pmeth = unsafe { (*ctx).pmeth() };
     if !pmeth.is_null() {
         // SAFETY: `pmeth` is the live method this context was built with.
         if let Some(f) = unsafe { (*pmeth).public_check } {
@@ -156,7 +156,7 @@ unsafe fn evp_pkey_public_check_combined(ctx: *mut EvpPkeyCtx, checktype: c_int)
         }
     }
     // SAFETY: `pkey` is live.
-    let ameth = unsafe { (*pkey).ameth };
+    let ameth = unsafe { (*pkey).ameth() };
     /* The built-in check callbacks dereference the legacy union; a typed-but-unassigned key has
      * none and the authority would crash there (§17: UB is not reproduced). With no key material
      * there is no check to run, so the `not_supported` refusal below is the answer. */
@@ -224,7 +224,7 @@ unsafe fn evp_pkey_param_check_combined(ctx: *mut EvpPkeyCtx, checktype: c_int) 
     /* The legacy half, as `evp_pkey_public_check_combined`'s: `ctx->pmeth->param_check`, then
      * `pkey->ameth->pkey_param_check`. */
     // SAFETY: `ctx` is live.
-    let pmeth = unsafe { (*ctx).pmeth };
+    let pmeth = unsafe { (*ctx).pmeth() };
     if !pmeth.is_null() {
         // SAFETY: `pmeth` is the live method this context was built with.
         if let Some(f) = unsafe { (*pmeth).param_check } {
@@ -233,7 +233,7 @@ unsafe fn evp_pkey_param_check_combined(ctx: *mut EvpPkeyCtx, checktype: c_int) 
         }
     }
     // SAFETY: `pkey` is live.
-    let ameth = unsafe { (*pkey).ameth };
+    let ameth = unsafe { (*pkey).ameth() };
     /* As `evp_pkey_public_check_combined`: no union member is no check to run. */
     // SAFETY: `pkey` is live; this is the legacy origin union.
     let unassigned = unsafe { (*pkey).pkey }.is_null();
@@ -354,7 +354,7 @@ pub unsafe extern "C" fn EVP_PKEY_pairwise_check(ctx: *mut EvpPkeyCtx) -> c_int 
     /* The legacy half, as `evp_pkey_public_check_combined`'s: `ctx->pmeth->check`, then
      * `pkey->ameth->pkey_check`. */
     // SAFETY: `ctx` is live.
-    let pmeth = unsafe { (*ctx).pmeth };
+    let pmeth = unsafe { (*ctx).pmeth() };
     if !pmeth.is_null() {
         // SAFETY: `pmeth` is the live method this context was built with.
         if let Some(f) = unsafe { (*pmeth).check } {
@@ -363,7 +363,7 @@ pub unsafe extern "C" fn EVP_PKEY_pairwise_check(ctx: *mut EvpPkeyCtx) -> c_int 
         }
     }
     // SAFETY: `pkey` is live.
-    let ameth = unsafe { (*pkey).ameth };
+    let ameth = unsafe { (*pkey).ameth() };
     /* As `evp_pkey_public_check_combined`: no union member is no check to run. */
     // SAFETY: `pkey` is live; this is the legacy origin union.
     let unassigned = unsafe { (*pkey).pkey }.is_null();
@@ -502,7 +502,7 @@ mod tests {
             assert_eq!(EVP_PKEY_assign(pkey, EVP_PKEY_RSA, rsa.cast()), 1);
 
             let mut ctx = legacy_ctx(pkey);
-            ctx.pmeth = ptr::addr_of!(meth);
+            ctx.set_pmeth(ptr::addr_of!(meth));
             PMETH_CHECKS.store(0, core::sync::atomic::Ordering::SeqCst);
             assert_eq!(EVP_PKEY_pairwise_check(ptr::addr_of_mut!(ctx)), 1);
             assert_eq!(

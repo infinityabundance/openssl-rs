@@ -38,10 +38,11 @@ use crate::crypto_abi::d2i_PrivateKey_ex;
 use crate::crypto_abi::openssl_rs_err_raise_with as raise_with;
 use crate::crypto_abi::{BIO_free, BIO_new};
 use crate::crypto_abi::{ERR_clear_error, ERR_peek_error};
-use crate::evp::pkey::{
+use crate::crypto_abi::{
     EVP_PKEY_can_sign, EVP_PKEY_copy_parameters, EVP_PKEY_eq, EVP_PKEY_free,
-    EVP_PKEY_missing_parameters, EVP_PKEY_up_ref, EvpPkey,
+    EVP_PKEY_missing_parameters, EVP_PKEY_up_ref,
 };
+use crate::evp_leaf::EvpPkey;
 use crate::ffi::guard_ffi;
 use crate::pem::pem_pkey::PEM_read_bio_PrivateKey_ex;
 use crate::pem::pem_x509::PEM_read_bio_X509;

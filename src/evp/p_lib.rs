@@ -79,13 +79,13 @@ pub unsafe extern "C" fn EVP_PKEY_set1_engine(pkey: *mut EvpPkey, e: *mut Engine
     }
     // SAFETY: `pkey` is live; the field holds the crate's opaque engine pointer, re-typed here to
     // the concrete engine the release entry point takes.
-    let previous = unsafe { (*pkey).pmeth_engine }.cast::<Engine>();
+    let previous = unsafe { (*pkey).pmeth_engine() }.cast::<Engine>();
     // SAFETY: `previous` is NULL or a live engine the key held a reference to; `ENGINE_finish` is a
     // no-op for NULL.
     unsafe { ENGINE_finish(previous) };
     // SAFETY: `pkey` is live; the incoming engine is re-typed back to the field's declared type so
     // the value stored is the same pointer the caller passed.
-    unsafe { (*pkey).pmeth_engine = e.cast::<PkeyEngine>() };
+    unsafe { (*pkey).set_pmeth_engine(e.cast::<PkeyEngine>()) };
     1
 }
 

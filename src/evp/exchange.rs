@@ -818,7 +818,7 @@ unsafe fn evp_pkey_derive_init(ctx: *mut EvpPkeyCtx, params: *const OsslParam) -
     // SAFETY: `ctx` is live.
     if unsafe { (*ctx).pkey }.is_null() {
         // SAFETY: `ctx` is live.
-        let ctx_keymgmt = unsafe { (*ctx).keymgmt };
+        let ctx_keymgmt = unsafe { (*ctx).keymgmt() };
         // SAFETY: the constructor takes no arguments and returns this call's own object.
         let pkey = unsafe { EVP_PKEY_new() };
         /* The authority's three-way short circuit: a NULL allocation skips both of the later calls
@@ -850,9 +850,9 @@ unsafe fn evp_pkey_derive_init(ctx: *mut EvpPkeyCtx, params: *const OsslParam) -
 
     /* `ossl_assert` under `NDEBUG` is `(x) != 0`, so this is a live refusal (D167). */
     // SAFETY: `ctx` is live and its `pkey` is non-NULL.
-    let pkey_keymgmt = unsafe { (*(*ctx).pkey).keymgmt };
+    let pkey_keymgmt = unsafe { (*(*ctx).pkey).keymgmt() };
     // SAFETY: `ctx` is live.
-    if !(pkey_keymgmt.is_null() || pkey_keymgmt == unsafe { (*ctx).keymgmt }) {
+    if !(pkey_keymgmt.is_null() || pkey_keymgmt == unsafe { (*ctx).keymgmt() }) {
         ERR_clear_last_mark();
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::EXCHANGE_261) };
@@ -861,7 +861,7 @@ unsafe fn evp_pkey_derive_init(ctx: *mut EvpPkeyCtx, params: *const OsslParam) -
     }
 
     // SAFETY: `ctx` is live.
-    let ctx_keymgmt = unsafe { (*ctx).keymgmt };
+    let ctx_keymgmt = unsafe { (*ctx).keymgmt() };
     // SAFETY: `ctx_keymgmt` is live.
     let supported_exch =
         unsafe { evp_keymgmt_util_query_operation_name(ctx_keymgmt, OSSL_OP_KEYEXCH) };
@@ -949,7 +949,7 @@ unsafe fn evp_pkey_derive_init(ctx: *mut EvpPkeyCtx, params: *const OsslParam) -
     /* No more legacy from here down to `legacy:`. */
 
     // SAFETY: `ctx` is live and `exchange` is live.
-    unsafe { (*ctx).op_kex_exchange = exchange };
+    unsafe { (*ctx).set_op_kex_exchange(exchange) };
     /* `newctx` is mandatory: a provider that publishes no `OSSL_FUNC_KEYEXCH_NEWCTX` is refused by
      * the walk, so the `else` is unreachable and gives the authority's INITIALIZATION_ERROR. */
     // SAFETY: `exchange` is live.
@@ -1049,7 +1049,7 @@ pub unsafe extern "C" fn EVP_PKEY_derive_set_peer_ex(
     }
 
     // SAFETY: `ctx` is live and the operation is bound, so the method is live.
-    let exchange = unsafe { (*ctx).op_kex_exchange };
+    let exchange = unsafe { (*ctx).op_kex_exchange() };
     // SAFETY: `exchange` is live.
     if unsafe { (*exchange).set_peer }.is_none() {
         // SAFETY: a compile-time-constant site.
@@ -1076,7 +1076,7 @@ pub unsafe extern "C" fn EVP_PKEY_derive_set_peer_ex(
 
     // SAFETY: `ctx` is live and `exchange` is live.
     let (libctx, propquery, ctx_keymgmt) =
-        unsafe { ((*ctx).libctx, (*ctx).propquery, (*ctx).keymgmt) };
+        unsafe { ((*ctx).libctx, (*ctx).propquery, (*ctx).keymgmt()) };
     // SAFETY: `exchange` is live.
     let exch_prov = unsafe { EVP_KEYEXCH_get0_provider(exchange) };
     // SAFETY: `ctx_keymgmt` is live and its name is NUL-terminated.
@@ -1191,7 +1191,7 @@ pub unsafe extern "C" fn EVP_PKEY_derive(
     }
 
     // SAFETY: `ctx` is live and the operation is bound, so the method is live.
-    let exchange = unsafe { (*ctx).op_kex_exchange };
+    let exchange = unsafe { (*ctx).op_kex_exchange() };
     /* `derive` is one of the walk's two required arms, so its absence is unreachable; it answers as
      * the NULL algorithm context does. */
     // SAFETY: `exchange` is live.
@@ -1259,7 +1259,7 @@ pub unsafe extern "C" fn EVP_PKEY_derive_SKEY(
     }
 
     // SAFETY: `ctx` is live and the operation is bound, so the method is live.
-    let exchange = unsafe { (*ctx).op_kex_exchange };
+    let exchange = unsafe { (*ctx).op_kex_exchange() };
     // SAFETY: `exchange` is live.
     let exch_prov = unsafe { (*exchange).prov };
 

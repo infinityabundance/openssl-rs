@@ -821,8 +821,8 @@ pub unsafe extern "C" fn EVP_PKEY_CTX_set_rsa_keygen_pubexp(
     if ret > 0 && unsafe { evp_pkey_ctx_state(ctx) } == EVP_PKEY_STATE_PROVIDER {
         // SAFETY: both are NULL or live `BIGNUM`s.
         unsafe {
-            BN_free((*ctx).rsa_pubexp);
-            (*ctx).rsa_pubexp = pubexp;
+            BN_free((*ctx).rsa_pubexp());
+            (*ctx).set_rsa_pubexp(pubexp);
         }
     }
 

@@ -1208,7 +1208,7 @@ pub unsafe extern "C" fn EVP_PKEY_asn1_find_str(
 #[no_mangle]
 pub unsafe extern "C" fn EVP_PKEY_get0_asn1(pkey: *const EvpPkey) -> *const EvpPkeyAsn1Method {
     // SAFETY: `pkey` is live per the contract.
-    unsafe { (*pkey).ameth }
+    unsafe { (*pkey).ameth() }
 }
 
 /// `int EVP_PKEY_type(int type)` — `crypto/evp/evp_pkey_type.c:63`.

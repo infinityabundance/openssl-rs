@@ -115,7 +115,7 @@ unsafe fn evp_pkey_ctx_getset_ecdh_param_checks(ctx: *mut EvpPkeyCtx) -> c_int {
     // SAFETY: `ctx` is live.
     if unsafe { (*ctx).is_legacy() } {
         // SAFETY: `ctx` is live.
-        let pmeth = unsafe { (*ctx).pmeth };
+        let pmeth = unsafe { (*ctx).pmeth() };
         if !pmeth.is_null() {
             // SAFETY: `pmeth` is the live method this context was built with.
             if unsafe { (*pmeth).pkey_id } != EVP_PKEY_EC {
@@ -683,7 +683,7 @@ mod tests {
             meth.pkey_id = EVP_PKEY_RSA;
             let mut ctx: EvpPkeyCtx = core::mem::zeroed();
             ctx.operation = EVP_PKEY_OP_DERIVE;
-            ctx.pmeth = core::ptr::addr_of!(meth);
+            ctx.set_pmeth(core::ptr::addr_of!(meth));
 
             assert_eq!(
                 EVP_PKEY_CTX_set_ecdh_cofactor_mode(core::ptr::addr_of_mut!(ctx), 1),

@@ -1203,6 +1203,300 @@ const _: unsafe extern "C" fn(
     usize,
 ) -> c_int = crate::evp::digest::EVP_DigestVerify;
 
+// --- Exported EVP_PKEY ABI -------------------------------------------------
+//
+// The leaf-clean `EVP_PKEY` / `EVP_PKEY_CTX` entry points the SSL tree calls. The
+// handle types are the leaf's; definitions stay in `crate::evp::{pkey,pkey_ctx}`.
+// `EVP_PKEY_set1_DH`, `EVP_PKEY_print_public`, `EVP_PKEY_get_bn_param`,
+// `EVP_PKEY_CTX_set_params`, `evp_pkey_keygen` and the two `EVP_Digest*Init`
+// functions are **not** declared: their signatures still name `Dh`, `Asn1Pctx`,
+// `BigNum`, `OsslParam` or `Engine`, which are not leaf-clean.
+unsafe extern "C" {
+    /// `void EVP_PKEY_free(EVP_PKEY *pkey)`
+    /// # Safety
+    /// `pkey` is NULL or a live key whose reference is released here.
+    pub(crate) unsafe fn EVP_PKEY_free(pkey: *mut crate::evp_leaf::EvpPkey);
+    /// `int EVP_PKEY_up_ref(EVP_PKEY *pkey)`
+    /// # Safety
+    /// `pkey` is NULL or a live key.
+    pub(crate) unsafe fn EVP_PKEY_up_ref(pkey: *mut crate::evp_leaf::EvpPkey) -> c_int;
+    /// `EVP_PKEY *EVP_PKEY_new(void)`
+    pub(crate) unsafe fn EVP_PKEY_new() -> *mut crate::evp_leaf::EvpPkey;
+    /// `int EVP_PKEY_get_id(const EVP_PKEY *pkey)`
+    /// # Safety
+    /// `pkey` is NULL or a live key.
+    pub(crate) unsafe fn EVP_PKEY_get_id(pkey: *const crate::evp_leaf::EvpPkey) -> c_int;
+    /// `int EVP_PKEY_get_base_id(const EVP_PKEY *pkey)`
+    /// # Safety
+    /// `pkey` is NULL or a live key.
+    pub(crate) unsafe fn EVP_PKEY_get_base_id(pkey: *const crate::evp_leaf::EvpPkey) -> c_int;
+    /// `int EVP_PKEY_is_a(const EVP_PKEY *pkey, const char *name)`
+    /// # Safety
+    /// `pkey` is live or NULL; `name` is NUL-terminated.
+    pub(crate) unsafe fn EVP_PKEY_is_a(
+        pkey: *const crate::evp_leaf::EvpPkey,
+        name: *const c_char,
+    ) -> c_int;
+    /// `int EVP_PKEY_get_security_bits(const EVP_PKEY *pkey)`
+    /// # Safety
+    /// `pkey` is NULL or a live key.
+    pub(crate) unsafe fn EVP_PKEY_get_security_bits(pkey: *const crate::evp_leaf::EvpPkey)
+        -> c_int;
+    /// `int EVP_PKEY_get_size(const EVP_PKEY *pkey)`
+    /// # Safety
+    /// `pkey` is NULL or a live key.
+    pub(crate) unsafe fn EVP_PKEY_get_size(pkey: *const crate::evp_leaf::EvpPkey) -> c_int;
+    /// `int EVP_PKEY_get1_encoded_public_key(EVP_PKEY *pkey, unsigned char **ppub)`
+    /// # Safety
+    /// `pkey` is live; `ppub` is writable and the caller frees the result.
+    pub(crate) unsafe fn EVP_PKEY_get1_encoded_public_key(
+        pkey: *mut crate::evp_leaf::EvpPkey,
+        ppub: *mut *mut u8,
+    ) -> usize;
+    /// `int EVP_PKEY_get_group_name(const EVP_PKEY *pkey, char *gname, size_t gname_sz,
+    /// size_t *gname_len)`
+    /// # Safety
+    /// `pkey` is live; `gname` is writable for `gname_sz`; `gname_len` is NULL or writable.
+    pub(crate) unsafe fn EVP_PKEY_get_group_name(
+        pkey: *const crate::evp_leaf::EvpPkey,
+        gname: *mut c_char,
+        gname_sz: usize,
+        gname_len: *mut usize,
+    ) -> c_int;
+    /// `int EVP_PKEY_assign(EVP_PKEY *pkey, int type, void *key)`
+    /// # Safety
+    /// `pkey` is live and takes ownership of `key` on success.
+    pub(crate) unsafe fn EVP_PKEY_assign(
+        pkey: *mut crate::evp_leaf::EvpPkey,
+        type_: c_int,
+        key: *mut c_void,
+    ) -> c_int;
+    /// `int EVP_PKEY_set_type(EVP_PKEY *pkey, int type)`
+    /// # Safety
+    /// `pkey` is live.
+    pub(crate) unsafe fn EVP_PKEY_set_type(
+        pkey: *mut crate::evp_leaf::EvpPkey,
+        type_: c_int,
+    ) -> c_int;
+    /// `EVP_PKEY *EVP_PKEY_new_raw_public_key_ex(OSSL_LIB_CTX *libctx, const char *keytype,
+    /// const char *propq, const unsigned char *pub, size_t len)`
+    /// # Safety
+    /// `keytype` is NUL-terminated; `pub_` is readable for `len` bytes.
+    pub(crate) unsafe fn EVP_PKEY_new_raw_public_key_ex(
+        libctx: *mut c_void,
+        keytype: *const c_char,
+        propq: *const c_char,
+        pub_: *const u8,
+        len: usize,
+    ) -> *mut crate::evp_leaf::EvpPkey;
+    /// `EVP_PKEY *openssl_rs_evp_pkey_q_keygen(OSSL_LIB_CTX *, const char *, const char *,
+    /// int kind, size_t bits, const char *name)`
+    /// # Safety
+    /// `type_` is NUL-terminated; `name` is NULL or NUL-terminated.
+    pub(crate) unsafe fn openssl_rs_evp_pkey_q_keygen(
+        libctx: *mut c_void,
+        propq: *const c_char,
+        type_: *const c_char,
+        kind: c_int,
+        bits: usize,
+        name: *const c_char,
+    ) -> *mut crate::evp_leaf::EvpPkey;
+    /// `int EVP_PKEY_eq(const EVP_PKEY *a, const EVP_PKEY *b)`
+    /// # Safety
+    /// `a` and `b` are live keys or NULL.
+    pub(crate) unsafe fn EVP_PKEY_eq(
+        a: *const crate::evp_leaf::EvpPkey,
+        b: *const crate::evp_leaf::EvpPkey,
+    ) -> c_int;
+    /// `int EVP_PKEY_copy_parameters(EVP_PKEY *to, const EVP_PKEY *from)`
+    /// # Safety
+    /// `to` is live; `from` is live.
+    pub(crate) unsafe fn EVP_PKEY_copy_parameters(
+        to: *mut crate::evp_leaf::EvpPkey,
+        from: *const crate::evp_leaf::EvpPkey,
+    ) -> c_int;
+    /// `int EVP_PKEY_missing_parameters(const EVP_PKEY *pkey)`
+    /// # Safety
+    /// `pkey` is NULL or a live key.
+    pub(crate) unsafe fn EVP_PKEY_missing_parameters(
+        pkey: *const crate::evp_leaf::EvpPkey,
+    ) -> c_int;
+    /// `int EVP_PKEY_can_sign(const EVP_PKEY *pkey)`
+    /// # Safety
+    /// `pkey` is NULL or a live key.
+    pub(crate) unsafe fn EVP_PKEY_can_sign(pkey: *const crate::evp_leaf::EvpPkey) -> c_int;
+    /// `EVP_PKEY_CTX *EVP_PKEY_CTX_new_from_name(OSSL_LIB_CTX *, const char *, const char *)`
+    /// # Safety
+    /// `name` is NUL-terminated; `propquery` is NULL or NUL-terminated.
+    pub(crate) unsafe fn EVP_PKEY_CTX_new_from_name(
+        libctx: *mut c_void,
+        name: *const c_char,
+        propquery: *const c_char,
+    ) -> *mut crate::evp_leaf::EvpPkeyCtx;
+    /// `EVP_PKEY_CTX *EVP_PKEY_CTX_new_from_pkey(OSSL_LIB_CTX *, EVP_PKEY *, const char *)`
+    /// # Safety
+    /// `pkey` is NULL or live; `propquery` is NULL or NUL-terminated.
+    pub(crate) unsafe fn EVP_PKEY_CTX_new_from_pkey(
+        libctx: *mut c_void,
+        pkey: *mut crate::evp_leaf::EvpPkey,
+        propquery: *const c_char,
+    ) -> *mut crate::evp_leaf::EvpPkeyCtx;
+    /// `void EVP_PKEY_CTX_free(EVP_PKEY_CTX *ctx)`
+    /// # Safety
+    /// `ctx` is NULL or a live context whose ownership is released here.
+    pub(crate) unsafe fn EVP_PKEY_CTX_free(ctx: *mut crate::evp_leaf::EvpPkeyCtx);
+    /// `int EVP_PKEY_CTX_set_signature_md(EVP_PKEY_CTX *ctx, const EVP_MD *md)`
+    /// # Safety
+    /// `ctx` is NULL or live; `md` is live.
+    pub(crate) unsafe fn EVP_PKEY_CTX_set_signature_md(
+        ctx: *mut crate::evp_leaf::EvpPkeyCtx,
+        md: *const crate::evp_leaf::EvpMd,
+    ) -> c_int;
+    /// `int EVP_PKEY_CTX_set_group_name(EVP_PKEY_CTX *ctx, const char *name)`
+    /// # Safety
+    /// `ctx` is NULL or live; `name` is NUL-terminated.
+    pub(crate) unsafe fn EVP_PKEY_CTX_set_group_name(
+        ctx: *mut crate::evp_leaf::EvpPkeyCtx,
+        name: *const c_char,
+    ) -> c_int;
+}
+
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkey) = EVP_PKEY_free;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkey) = crate::evp::pkey::EVP_PKEY_free;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkey) -> c_int = EVP_PKEY_up_ref;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkey) -> c_int =
+    crate::evp::pkey::EVP_PKEY_up_ref;
+const _: unsafe extern "C" fn() -> *mut crate::evp_leaf::EvpPkey = EVP_PKEY_new;
+const _: unsafe extern "C" fn() -> *mut crate::evp_leaf::EvpPkey = crate::evp::pkey::EVP_PKEY_new;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> c_int = EVP_PKEY_get_id;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> c_int =
+    crate::evp::pkey::EVP_PKEY_get_id;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> c_int = EVP_PKEY_get_base_id;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> c_int =
+    crate::evp::pkey::EVP_PKEY_get_base_id;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey, *const c_char) -> c_int =
+    EVP_PKEY_is_a;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey, *const c_char) -> c_int =
+    crate::evp::pkey::EVP_PKEY_is_a;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> c_int =
+    EVP_PKEY_get_security_bits;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> c_int =
+    crate::evp::pkey::EVP_PKEY_get_security_bits;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> c_int = EVP_PKEY_get_size;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> c_int =
+    crate::evp::pkey::EVP_PKEY_get_size;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkey, *mut *mut u8) -> usize =
+    EVP_PKEY_get1_encoded_public_key;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkey, *mut *mut u8) -> usize =
+    crate::evp::pkey::EVP_PKEY_get1_encoded_public_key;
+const _: unsafe extern "C" fn(
+    *const crate::evp_leaf::EvpPkey,
+    *mut c_char,
+    usize,
+    *mut usize,
+) -> c_int = EVP_PKEY_get_group_name;
+const _: unsafe extern "C" fn(
+    *const crate::evp_leaf::EvpPkey,
+    *mut c_char,
+    usize,
+    *mut usize,
+) -> c_int = crate::evp::pkey::EVP_PKEY_get_group_name;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkey, c_int, *mut c_void) -> c_int =
+    EVP_PKEY_assign;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkey, c_int, *mut c_void) -> c_int =
+    crate::evp::pkey::EVP_PKEY_assign;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkey, c_int) -> c_int = EVP_PKEY_set_type;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkey, c_int) -> c_int =
+    crate::evp::pkey::EVP_PKEY_set_type;
+const _: unsafe extern "C" fn(
+    *mut c_void,
+    *const c_char,
+    *const c_char,
+    *const u8,
+    usize,
+) -> *mut crate::evp_leaf::EvpPkey = EVP_PKEY_new_raw_public_key_ex;
+const _: unsafe extern "C" fn(
+    *mut c_void,
+    *const c_char,
+    *const c_char,
+    *const u8,
+    usize,
+) -> *mut crate::evp_leaf::EvpPkey = crate::evp::pkey::EVP_PKEY_new_raw_public_key_ex;
+const _: unsafe extern "C" fn(
+    *mut c_void,
+    *const c_char,
+    *const c_char,
+    c_int,
+    usize,
+    *const c_char,
+) -> *mut crate::evp_leaf::EvpPkey = openssl_rs_evp_pkey_q_keygen;
+const _: unsafe extern "C" fn(
+    *mut c_void,
+    *const c_char,
+    *const c_char,
+    c_int,
+    usize,
+    *const c_char,
+) -> *mut crate::evp_leaf::EvpPkey = crate::evp::pkey::openssl_rs_evp_pkey_q_keygen;
+const _: unsafe extern "C" fn(
+    *const crate::evp_leaf::EvpPkey,
+    *const crate::evp_leaf::EvpPkey,
+) -> c_int = EVP_PKEY_eq;
+const _: unsafe extern "C" fn(
+    *const crate::evp_leaf::EvpPkey,
+    *const crate::evp_leaf::EvpPkey,
+) -> c_int = crate::evp::pkey::EVP_PKEY_eq;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpPkey,
+    *const crate::evp_leaf::EvpPkey,
+) -> c_int = EVP_PKEY_copy_parameters;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpPkey,
+    *const crate::evp_leaf::EvpPkey,
+) -> c_int = crate::evp::pkey::EVP_PKEY_copy_parameters;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> c_int =
+    EVP_PKEY_missing_parameters;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> c_int =
+    crate::evp::pkey::EVP_PKEY_missing_parameters;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> c_int = EVP_PKEY_can_sign;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> c_int =
+    crate::evp::pkey::EVP_PKEY_can_sign;
+const _: unsafe extern "C" fn(
+    *mut c_void,
+    *const c_char,
+    *const c_char,
+) -> *mut crate::evp_leaf::EvpPkeyCtx = EVP_PKEY_CTX_new_from_name;
+const _: unsafe extern "C" fn(
+    *mut c_void,
+    *const c_char,
+    *const c_char,
+) -> *mut crate::evp_leaf::EvpPkeyCtx = crate::evp::pkey_ctx::EVP_PKEY_CTX_new_from_name;
+const _: unsafe extern "C" fn(
+    *mut c_void,
+    *mut crate::evp_leaf::EvpPkey,
+    *const c_char,
+) -> *mut crate::evp_leaf::EvpPkeyCtx = EVP_PKEY_CTX_new_from_pkey;
+const _: unsafe extern "C" fn(
+    *mut c_void,
+    *mut crate::evp_leaf::EvpPkey,
+    *const c_char,
+) -> *mut crate::evp_leaf::EvpPkeyCtx = crate::evp::pkey_ctx::EVP_PKEY_CTX_new_from_pkey;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx) = EVP_PKEY_CTX_free;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx) =
+    crate::evp::pkey_ctx::EVP_PKEY_CTX_free;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpPkeyCtx,
+    *const crate::evp_leaf::EvpMd,
+) -> c_int = EVP_PKEY_CTX_set_signature_md;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpPkeyCtx,
+    *const crate::evp_leaf::EvpMd,
+) -> c_int = crate::evp::pkey_ctx::EVP_PKEY_CTX_set_signature_md;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx, *const c_char) -> c_int =
+    EVP_PKEY_CTX_set_group_name;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx, *const c_char) -> c_int =
+    crate::evp::pkey_ctx::EVP_PKEY_CTX_set_group_name;
+
 /// Typed facade over the exported [`OPENSSL_cleanse`] for `u8`-typed callers.
 ///
 /// This replaces the private `crate::crypto_abi::cleanse` at its call sites. The two

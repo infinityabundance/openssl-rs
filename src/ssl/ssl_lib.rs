@@ -48,6 +48,7 @@ use crate::crypto_abi::EVP_MD_get_size;
 use crate::crypto_abi::OBJ_nid2sn;
 use crate::crypto_abi::{CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_new_ex_data};
 use crate::crypto_abi::{ERR_peek_error, ERR_pop_to_mark, ERR_set_mark};
+use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_get_security_bits, EVP_PKEY_up_ref};
 use crate::crypto_async::async_wait::{
     ASYNC_WAIT_CTX_get_all_fds, ASYNC_WAIT_CTX_get_changed_fds, ASYNC_WAIT_CTX_get_status,
     AsyncWaitCtx, OsslAsyncFd,
@@ -58,8 +59,8 @@ use crate::ct::ct_log::{
 };
 use crate::engine::eng_lib::Engine;
 use crate::evp::legacy_evp::EVP_get_digestbyname;
-use crate::evp::pkey::{EVP_PKEY_free, EVP_PKEY_get_security_bits, EVP_PKEY_up_ref, EvpPkey};
 use crate::evp_leaf::EvpMd;
+use crate::evp_leaf::EvpPkey;
 use crate::ffi::guard_ffi;
 use crate::packet::Packet;
 use crate::runtime::bio::bss_sock::BIO_s_socket;
@@ -1125,7 +1126,7 @@ unsafe fn cert_copy_security(to: *mut Cert, from: *const Cert) -> c_int {
     }
     if !fslot.privatekey.is_null() {
         // SAFETY: `fslot.privatekey` is a live key; the copy owns the new reference.
-        if unsafe { crate::evp::pkey::EVP_PKEY_up_ref(fslot.privatekey.cast()) } == 0 {
+        if unsafe { crate::crypto_abi::EVP_PKEY_up_ref(fslot.privatekey.cast()) } == 0 {
             if took_x509 {
                 // SAFETY: this frame took that reference above and the destination never saw
                 // it, so this is its one release (the authority's `err:` rollback).
@@ -3799,8 +3800,8 @@ unsafe impl CtxDestroy for Ssl {
             crate::crypto_abi::EVP_CIPHER_CTX_free((*s).enc_ctx.cast());
             crate::crypto_abi::EVP_CIPHER_CTX_free((*s).dec_ctx.cast());
             crate::crypto_abi::EVP_CIPHER_free((*s).tls13_cipher.cast());
-            crate::evp::pkey::EVP_PKEY_free((*s).pkey.cast());
-            crate::evp::pkey::EVP_PKEY_free((*s).peer_tmp.cast());
+            crate::crypto_abi::EVP_PKEY_free((*s).pkey.cast());
+            crate::crypto_abi::EVP_PKEY_free((*s).peer_tmp.cast());
             // The TLS1.3 hybrid shared secret is secret-bearing and is wiped before the connection
             // block is released; a classical exchange leaves the array zeroed.
             crate::ssl::crypto_abi::OPENSSL_cleanse(
@@ -5276,7 +5277,7 @@ pub(crate) unsafe fn ssl3_ctx_ctrl(
             // SAFETY: `ctx` is live; on failure the caller frees `pkdh` (`s3_lib.c:4435-4438`).
             if unsafe { SSL_CTX_set0_tmp_dh_pkey(ctx, pkdh.cast()) } == 0 {
                 // SAFETY: `pkdh` is this frame's key.
-                unsafe { crate::evp::pkey::EVP_PKEY_free(pkdh) };
+                unsafe { crate::crypto_abi::EVP_PKEY_free(pkdh) };
                 return 0;
             }
             1
@@ -8685,7 +8686,7 @@ pub unsafe extern "C" fn SSL_CTX_check_private_key(ctx: *const SslCtx) -> c_int 
         unsafe {
             X509_check_private_key(
                 (*cpk).x509,
-                (*cpk).privatekey.cast::<crate::evp::pkey::EvpPkey>(),
+                (*cpk).privatekey.cast::<crate::evp_leaf::EvpPkey>(),
             )
         }
     })
@@ -8719,7 +8720,7 @@ pub unsafe extern "C" fn SSL_check_private_key(ssl: *const Ssl) -> c_int {
         unsafe {
             X509_check_private_key(
                 (*cpk).x509,
-                (*cpk).privatekey.cast::<crate::evp::pkey::EvpPkey>(),
+                (*cpk).privatekey.cast::<crate::evp_leaf::EvpPkey>(),
             )
         }
     })
@@ -11716,7 +11717,8 @@ pub unsafe extern "C" fn SSL_set0_tmp_dh_pkey(s: *mut Ssl, dhpkey: *mut c_void) 
 /// # Safety
 /// `dh` must be a live `DH *` or NULL.
 unsafe fn ssl_dh_to_pkey(dh: *mut c_void) -> *mut EvpPkey {
-    use crate::evp::pkey::{EVP_PKEY_new, EVP_PKEY_set1_DH};
+    use crate::crypto_abi::EVP_PKEY_new;
+    use crate::evp::pkey::EVP_PKEY_set1_DH;
     if dh.is_null() {
         return ptr::null_mut();
     }
@@ -13965,7 +13967,7 @@ mod refcount_reentrancy_tests {
 #[cfg(test)]
 mod cert_dup_refusal_tests {
     use super::*;
-    use crate::evp::pkey::EVP_PKEY_new;
+    use crate::crypto_abi::EVP_PKEY_new;
     use crate::ssl::ssl_cert_comp::{OsslCompCert, TLSEXT_COMP_CERT_NONE};
     use crate::x509::x_x509::X509_new;
     use core::sync::atomic::{AtomicI32, Ordering};
@@ -14549,7 +14551,7 @@ mod contract_tests {
     use super::*;
     use core::sync::atomic::{AtomicI32, Ordering};
 
-    use crate::evp::pkey::EVP_PKEY_new;
+    use crate::crypto_abi::EVP_PKEY_new;
     use crate::ssl::methods::TLS_method;
     use crate::x509::x509_lu::{X509_STORE_free, X509_STORE_new, X509_STORE_up_ref};
     use crate::x509::x_x509::X509_new;

@@ -49,6 +49,7 @@
 use core::ffi::{c_char, c_int, c_uint, c_void};
 use core::ptr;
 
+use crate::crypto_abi::EVP_PKEY_new_raw_public_key_ex;
 use crate::crypto_abi::{
     EVP_CIPHER_CTX_ctrl, EVP_CIPHER_CTX_free, EVP_CIPHER_CTX_new, EVP_DecryptFinal_ex,
     EVP_DecryptInit_ex, EVP_DecryptUpdate, EVP_EncryptFinal_ex, EVP_EncryptInit_ex,
@@ -61,11 +62,11 @@ use crate::crypto_abi::{
     EVP_DigestFinal_ex, EVP_DigestInit_ex, EVP_DigestUpdate, EVP_MD_CTX_copy_ex, EVP_MD_CTX_free,
     EVP_MD_CTX_new, EVP_MD_get_size,
 };
+use crate::crypto_abi::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_pkey};
 use crate::evp::exchange::{EVP_PKEY_derive, EVP_PKEY_derive_init, EVP_PKEY_derive_set_peer};
 use crate::evp::legacy_sha::{EVP_sha256, EVP_sha384};
-use crate::evp::pkey::{EVP_PKEY_new_raw_public_key_ex, EvpPkey};
-use crate::evp::pkey_ctx::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_pkey};
 use crate::evp_leaf::EvpMd;
+use crate::evp_leaf::EvpPkey;
 use crate::mac::hmac::HMAC;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
@@ -1337,7 +1338,8 @@ pub(crate) unsafe fn tls13_generate_key_share(
     out: *mut u8,
     out_cap: usize,
 ) -> Option<(*mut c_void, usize)> {
-    use crate::evp::pkey::{evp_pkey_keygen, EVP_PKEY_free, EVP_PKEY_get1_encoded_public_key};
+    use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_get1_encoded_public_key};
+    use crate::evp::pkey::evp_pkey_keygen;
     use crate::ssl::crypto_abi::CRYPTO_free;
 
     let info = crate::ssl::t1_lib::tls13_group_info(group)?;
@@ -2835,7 +2837,7 @@ mod tls13_hybrid_exchange {
     #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
     use super::*;
-    use crate::evp::pkey::EVP_PKEY_free;
+    use crate::crypto_abi::EVP_PKEY_free;
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_lib::{SSL_CTX_free, SSL_CTX_new, SSL_free, SSL_new};
     use crate::ssl::t1_lib::{
@@ -3104,7 +3106,7 @@ mod tls13_ecdhe_exchange {
     #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
     use super::*;
-    use crate::evp::pkey::EVP_PKEY_free;
+    use crate::crypto_abi::EVP_PKEY_free;
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_lib::{SSL_CTX_free, SSL_CTX_new, SSL_free, SSL_new};
     use crate::ssl::t1_lib::{
@@ -3268,7 +3270,7 @@ mod tls13_ecdhe_exchange {
                 assert!(!key.is_null(), "{group:#06x}: provider keygen");
                 let mut raw: *mut u8 = core::ptr::null_mut();
                 // SAFETY: `key` is live; `raw` is this frame's writable slot.
-                let n = crate::evp::pkey::EVP_PKEY_get1_encoded_public_key(key, &mut raw);
+                let n = crate::crypto_abi::EVP_PKEY_get1_encoded_public_key(key, &mut raw);
                 assert_eq!(
                     n, expected,
                     "{group:#06x}: provider encoded public key length"
@@ -3276,7 +3278,7 @@ mod tls13_ecdhe_exchange {
                 assert!(!raw.is_null());
                 // SAFETY: `raw` is the allocator's block from `get1`, owned here.
                 crate::ssl::crypto_abi::CRYPTO_free(raw.cast(), core::ptr::null(), 0);
-                crate::evp::pkey::EVP_PKEY_free(key);
+                crate::crypto_abi::EVP_PKEY_free(key);
             }
         }
     }
@@ -3356,11 +3358,13 @@ mod tls13_hybrid_order {
     use super::*;
     use core::ffi::CStr;
 
-    use crate::evp::pkey::{EVP_PKEY_free, EVP_PKEY_get1_encoded_public_key, EvpPkey};
-    use crate::evp::pkey_ctx::{
+    use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_get1_encoded_public_key};
+
+    use crate::crypto_abi::{
         EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_name, EVP_PKEY_CTX_set_group_name,
     };
     use crate::evp::pmeth_gn::{EVP_PKEY_keygen, EVP_PKEY_keygen_init};
+    use crate::evp_leaf::EvpPkey;
     use crate::ml_kem::key::{
         ossl_ml_kem_decap, ossl_ml_kem_genkey, ossl_ml_kem_key_free, ossl_ml_kem_key_new,
     };

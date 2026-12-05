@@ -21,6 +21,10 @@
 use core::ffi::{c_char, c_int, c_uchar, c_ulong, c_void};
 use core::sync::atomic::AtomicI32;
 
+use crate::runtime::ex_data::CryptoExData;
+use crate::runtime::stack::OpenSslStack;
+use crate::runtime::thread::CryptoRwlock;
+
 /// `EVP_MAX_IV_LENGTH`.
 const EVP_MAX_IV_LENGTH: usize = 16;
 /// `EVP_MAX_BLOCK_LENGTH`.
@@ -406,4 +410,150 @@ pub struct EvpMdCtx {
     pub(crate) algctx: *mut c_void,
     /// `EVP_MD *fetched_digest` — a second reference to a method this context fetched itself.
     pub(crate) fetched_digest: *mut EvpMd,
+}
+
+// ---------------------------------------------------------------------------------------------
+// `EVP_PKEY` and `EVP_PKEY_CTX`. The cross-links to non-leaf crypto structs (`Engine`,
+// `EvpKeyMgmt`, `EvpPkeyAsn1Method`, `BigNum`, `EvpKeyExch`, `EvpSignature`, `EvpAsymCipher`,
+// `EvpKem`, `EvpPkeyMethod`) are erased to `*mut c_void` / `*const c_void`; the typed accessors
+// live in `evp::pkey` and `evp::pkey_ctx`. Every erased field was already a pointer, so size,
+// alignment and offsets are unchanged.
+// ---------------------------------------------------------------------------------------------
+
+/// `struct evp_pkey_st`'s `cache` member — the four computed key properties.
+#[repr(C)]
+pub struct EvpPkeyCache {
+    /// `int bits`.
+    pub(crate) bits: c_int,
+    /// `int security_bits`.
+    pub(crate) security_bits: c_int,
+    /// `int security_category`.
+    pub(crate) security_category: c_int,
+    /// `int size`.
+    pub(crate) size: c_int,
+}
+
+/// `struct evp_pkey_st` — `EVP_PKEY`, legacy block and provider block.
+///
+/// Cross-links are erased; typed accessors in `evp::pkey` carry the contracts. `pkey` and
+/// `legacy_cache_pkey` are the authority's union spelled as its `.ptr` member and stay untyped.
+#[repr(C)]
+pub struct EvpPkey {
+    /// `int type` — legacy NID, `EVP_PKEY_KEYMGMT`, or `EVP_PKEY_NONE`.
+    pub(crate) type_: c_int,
+    /// `int save_type` — the type as it was asked for.
+    pub(crate) save_type: c_int,
+    /// `const EVP_PKEY_ASN1_METHOD *ameth` — erased; see `EvpPkey::ameth`.
+    pub(crate) ameth: *mut c_void,
+    /// `ENGINE *engine` — erased; Phase 13's object, written by nothing here.
+    pub(crate) engine: *mut c_void,
+    /// `ENGINE *pmeth_engine` — erased; Phase 13's.
+    pub(crate) pmeth_engine: *mut c_void,
+    /// `union legacy_pkey_st pkey` — the origin legacy key, `.ptr` spelling.
+    pub(crate) pkey: *mut c_void,
+    /// `union legacy_pkey_st legacy_cache_pkey` — the non-origin legacy key.
+    pub(crate) legacy_cache_pkey: *mut c_void,
+    /// `CRYPTO_REF_COUNT references`.
+    pub(crate) references: AtomicI32,
+    /// `CRYPTO_RWLOCK *lock`.
+    pub(crate) lock: *mut CryptoRwlock,
+    /// `STACK_OF(X509_ATTRIBUTE) *attributes`.
+    pub(crate) attributes: *mut OpenSslStack,
+    /// `int save_parameters`.
+    pub(crate) save_parameters: c_int,
+    /// `unsigned int foreign : 1` — projected as four-byte storage.
+    pub(crate) foreign: c_int,
+    /// `CRYPTO_EX_DATA ex_data`.
+    pub(crate) ex_data: CryptoExData,
+    /// `EVP_KEYMGMT *keymgmt` — erased; see `EvpPkey::keymgmt`.
+    pub(crate) keymgmt: *mut c_void,
+    /// `void *keydata` — owned by `keymgmt`.
+    pub(crate) keydata: *mut c_void,
+    /// `size_t dirty_cnt`.
+    pub(crate) dirty_cnt: usize,
+    /// `STACK_OF(OP_CACHE_ELEM) *operation_cache`.
+    pub(crate) operation_cache: *mut OpenSslStack,
+    /// `size_t dirty_cnt_copy`.
+    pub(crate) dirty_cnt_copy: usize,
+    /// `struct { int bits; ... } cache`.
+    pub(crate) cache: EvpPkeyCache,
+}
+
+/// `struct evp_pkey_ctx_st`'s `cached_parameters` member.
+#[repr(C)]
+pub struct CachedParameters {
+    /// `char *dist_id_name` — owned.
+    pub(crate) dist_id_name: *mut c_char,
+    /// `void *dist_id` — owned.
+    pub(crate) dist_id: *mut c_void,
+    /// `size_t dist_id_len`.
+    pub(crate) dist_id_len: usize,
+    /// `unsigned int dist_id_set : 1` — projected as four-byte storage.
+    pub(crate) dist_id_set: c_int,
+}
+
+/// `EVP_PKEY_gen_cb` — `typedef int EVP_PKEY_gen_cb(EVP_PKEY_CTX *ctx)`.
+pub(crate) type EvpPkeyGenCb = unsafe extern "C" fn(*mut EvpPkeyCtx) -> c_int;
+
+/// `struct evp_pkey_ctx_st` — `EVP_PKEY_CTX`, with the `op` union flattened.
+///
+/// Cross-links are erased; typed accessors in `evp::pkey_ctx` carry the contracts. `pkey` and
+/// `peerkey` stay typed because `EvpPkey` is in this leaf.
+#[repr(C)]
+pub struct EvpPkeyCtx {
+    /// `int operation`.
+    pub(crate) operation: c_int,
+    /// `OSSL_LIB_CTX *libctx`.
+    pub(crate) libctx: *mut c_void,
+    /// `char *propquery` — owned.
+    pub(crate) propquery: *mut c_char,
+    /// `const char *keytype` — borrowed.
+    pub(crate) keytype: *const c_char,
+    /// `EVP_KEYMGMT *keymgmt` — erased; see `EvpPkeyCtx::keymgmt`.
+    pub(crate) keymgmt: *mut c_void,
+    /// `op.keymgmt.genctx`.
+    pub(crate) op_keymgmt_genctx: *mut c_void,
+    /// `op.kex.exchange` — erased; see `EvpPkeyCtx::op_kex_exchange`.
+    pub(crate) op_kex_exchange: *mut c_void,
+    /// `op.kex.algctx`.
+    pub(crate) op_kex_algctx: *mut c_void,
+    /// `op.sig.signature` — erased; see `EvpPkeyCtx::op_sig_signature`.
+    pub(crate) op_sig_signature: *mut c_void,
+    /// `op.sig.algctx`.
+    pub(crate) op_sig_algctx: *mut c_void,
+    /// `op.ciph.cipher` — erased; see `EvpPkeyCtx::op_ciph_cipher`.
+    pub(crate) op_ciph_cipher: *mut c_void,
+    /// `op.ciph.algctx`.
+    pub(crate) op_ciph_algctx: *mut c_void,
+    /// `op.encap.kem` — erased; see `EvpPkeyCtx::op_encap_kem`.
+    pub(crate) op_encap_kem: *mut c_void,
+    /// `op.encap.algctx`.
+    pub(crate) op_encap_algctx: *mut c_void,
+    /// `cached_parameters`.
+    pub(crate) cached_parameters: CachedParameters,
+    /// `void *app_data`.
+    pub(crate) app_data: *mut c_void,
+    /// `EVP_PKEY_gen_cb *pkey_gencb`.
+    pub(crate) pkey_gencb: Option<EvpPkeyGenCb>,
+    /// `int *keygen_info` — caller's array.
+    pub(crate) keygen_info: *mut c_int,
+    /// `int keygen_info_count`.
+    pub(crate) keygen_info_count: c_int,
+    /// `int legacy_keytype`.
+    pub(crate) legacy_keytype: c_int,
+    /// `const EVP_PKEY_METHOD *pmeth` — erased; see `EvpPkeyCtx::pmeth`.
+    pub(crate) pmeth: *const c_void,
+    /// `ENGINE *engine` — erased; Phase 13's.
+    #[allow(dead_code)]
+    pub(crate) engine: *mut c_void,
+    /// `EVP_PKEY *pkey` — holding a reference, or NULL.
+    pub(crate) pkey: *mut EvpPkey,
+    /// `EVP_PKEY *peerkey` — holding a reference, or NULL.
+    pub(crate) peerkey: *mut EvpPkey,
+    /// `void *data`.
+    pub(crate) data: *mut c_void,
+    /// `unsigned int flag_call_digest_custom : 1` — projected as four-byte storage.
+    pub(crate) flag_call_digest_custom: c_int,
+    /// `BIGNUM *rsa_pubexp` — erased; see `EvpPkeyCtx::rsa_pubexp`.
+    pub(crate) rsa_pubexp: *mut c_void,
 }

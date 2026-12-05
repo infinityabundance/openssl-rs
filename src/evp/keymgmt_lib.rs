@@ -376,7 +376,7 @@ pub(crate) unsafe fn evp_keymgmt_util_export(
         return 0;
     }
     // SAFETY: `pk` is live per the contract.
-    let (keymgmt, keydata) = unsafe { ((*pk).keymgmt, (*pk).keydata) };
+    let (keymgmt, keydata) = unsafe { ((*pk).keymgmt(), (*pk).keydata) };
     if keymgmt.is_null() {
         return 0;
     }
@@ -422,7 +422,7 @@ pub(crate) unsafe fn evp_keymgmt_util_export_to_provider(
 ) -> *mut c_void {
     // SAFETY: `pk` is live or NULL per the contract; the authority dereferences it below without a
     // NULL test, and every caller has already checked.
-    let (pk_keymgmt, pk_keydata) = unsafe { ((*pk).keymgmt, (*pk).keydata) };
+    let (pk_keymgmt, pk_keydata) = unsafe { ((*pk).keymgmt(), (*pk).keydata) };
     let mut import_data = TryImportData {
         keymgmt,
         keydata: ptr::null_mut(),
@@ -705,7 +705,7 @@ pub(crate) unsafe fn evp_keymgmt_util_cache_keydata(
 /// `pk` must be live and `keydata` must belong to its method.
 pub(crate) unsafe fn evp_keymgmt_util_cache_keyinfo(pk: *mut EvpPkey) {
     // SAFETY: `pk` is live.
-    let (keydata, keymgmt) = unsafe { ((*pk).keydata, (*pk).keymgmt) };
+    let (keydata, keymgmt) = unsafe { ((*pk).keydata, (*pk).keymgmt()) };
     if !keydata.is_null() {
         let mut bits: c_int = 0;
         let mut security_bits: c_int = 0;
@@ -793,7 +793,7 @@ pub(crate) unsafe fn evp_keymgmt_util_fromdata(
 /// `pk` must be live.
 pub(crate) unsafe fn evp_keymgmt_util_has(pk: *mut EvpPkey, selection: c_int) -> c_int {
     // SAFETY: `pk` is live.
-    let (keymgmt, keydata) = unsafe { ((*pk).keymgmt, (*pk).keydata) };
+    let (keymgmt, keydata) = unsafe { ((*pk).keymgmt(), (*pk).keydata) };
     if keymgmt.is_null() {
         return 0;
     }
@@ -832,9 +832,9 @@ pub(crate) unsafe fn evp_keymgmt_util_match(
     }
 
     // SAFETY: both keys are live.
-    let (mut keymgmt1, mut keydata1) = unsafe { ((*pk1).keymgmt, (*pk1).keydata) };
+    let (mut keymgmt1, mut keydata1) = unsafe { ((*pk1).keymgmt(), (*pk1).keydata) };
     // SAFETY: as above.
-    let (mut keymgmt2, mut keydata2) = unsafe { ((*pk2).keymgmt, (*pk2).keydata) };
+    let (mut keymgmt2, mut keydata2) = unsafe { ((*pk2).keymgmt(), (*pk2).keydata) };
 
     if keymgmt1 != keymgmt2 {
         let mut ok = 0;
@@ -923,7 +923,7 @@ pub(crate) unsafe fn evp_keymgmt_util_copy(
     selection: c_int,
 ) -> c_int {
     // SAFETY: `to` is live per the contract.
-    let mut to_keymgmt = unsafe { (*to).keymgmt };
+    let mut to_keymgmt = unsafe { (*to).keymgmt() };
     // SAFETY: as above.
     let mut to_keydata = unsafe { (*to).keydata };
     let mut alloc_keydata: *mut c_void = ptr::null_mut();
@@ -932,7 +932,7 @@ pub(crate) unsafe fn evp_keymgmt_util_copy(
         return 0;
     }
     // SAFETY: `from` is live.
-    let (from_keymgmt, from_keydata) = unsafe { ((*from).keymgmt, (*from).keydata) };
+    let (from_keymgmt, from_keydata) = unsafe { ((*from).keymgmt(), (*from).keydata) };
     if from_keydata.is_null() {
         return 0;
     }
@@ -984,7 +984,7 @@ pub(crate) unsafe fn evp_keymgmt_util_copy(
     }
 
     // SAFETY: `to` is live.
-    if unsafe { (*to).keymgmt }.is_null() {
+    if unsafe { (*to).keymgmt() }.is_null() {
         // SAFETY: `to` is live and `to_keymgmt` is live.
         if unsafe { EVP_PKEY_set_type_by_keymgmt(to, to_keymgmt) } == 0 {
             // SAFETY: `to_keymgmt` is live and `alloc_keydata` is this call's own object or NULL.
@@ -1201,7 +1201,7 @@ mod tests {
         unsafe {
             assert_eq!((*pkey).type_, crate::runtime::obj::NID_undef);
             assert_eq!((*pkey).save_type, crate::runtime::obj::NID_undef);
-            assert!((*pkey).keymgmt.is_null());
+            assert!((*pkey).keymgmt().is_null());
             assert!((*pkey).keydata.is_null());
             assert!((*pkey).operation_cache.is_null());
             assert_eq!((*pkey).dirty_cnt, 0);

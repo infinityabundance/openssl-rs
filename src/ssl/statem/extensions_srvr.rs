@@ -112,7 +112,7 @@ fn write_psk_selected_identity(w: &mut BytesWriter<'_>) -> bool {
 /// # Safety
 /// `s` must be a live connection and `pkt` a live packet.
 pub(crate) unsafe fn tls_construct_extensions(s: *mut Ssl, pkt: *mut Wpacket) -> c_int {
-    use crate::evp::pkey::EVP_PKEY_free;
+    use crate::crypto_abi::EVP_PKEY_free;
 
     let Some(block) = OwnedBuf::new(EXT_SCRATCH, SeamFile::NULL, 0) else {
         return 0;
@@ -146,7 +146,7 @@ pub(crate) unsafe fn tls_construct_extensions(s: *mut Ssl, pkt: *mut Wpacket) ->
         (*s).clear_tls13_kex_secret();
         // The classical ephemeral, published only after a successful commit. The hybrid arm needs
         // no long-lived `EVP_PKEY`: the provider's encapsulation borrows the peer's public key.
-        let mut skey: *mut crate::evp::pkey::EvpPkey = ptr::null_mut();
+        let mut skey: *mut crate::evp_leaf::EvpPkey = ptr::null_mut();
         if info.hybrid.is_some() {
             let peer = (*s).peer_tmp;
             if peer.is_null() {
@@ -390,7 +390,7 @@ mod tests {
             assert_eq!(tiny, [0u8; 8]);
             WPACKET_cleanup(&mut pkt2);
             WPACKET_cleanup(&mut pkt);
-            crate::evp::pkey::EVP_PKEY_free(key.cast());
+            crate::crypto_abi::EVP_PKEY_free(key.cast());
             (*s).pkey = ptr::null_mut();
             SSL_free(s);
             SSL_CTX_free(ctx);
@@ -420,7 +420,7 @@ mod tests {
             );
             WPACKET_cleanup(&mut pkt);
             let key = (*s).pkey;
-            crate::evp::pkey::EVP_PKEY_free(key.cast());
+            crate::crypto_abi::EVP_PKEY_free(key.cast());
             (*s).pkey = ptr::null_mut();
             SSL_free(s);
             SSL_CTX_free(ctx);

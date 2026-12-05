@@ -20,7 +20,8 @@ use core::ptr;
 
 use crate::crypto_abi::openssl_rs_err_raise_with as raise_with;
 use crate::crypto_abi::{BIO_free, BIO_new};
-use crate::evp::pkey::{EVP_PKEY_assign, EVP_PKEY_new, EvpPkey};
+use crate::crypto_abi::{EVP_PKEY_assign, EVP_PKEY_new};
+use crate::evp_leaf::EvpPkey;
 use crate::ffi::guard_ffi;
 use crate::pem::key_legacy::PEM_read_bio_RSAPrivateKey;
 use crate::rsa::object::{RSA_free, RSA_up_ref};
@@ -84,7 +85,7 @@ unsafe fn use_rsa_private_key(rsa: *mut Rsa) -> Option<*mut EvpPkey> {
     // SAFETY: `rsa` is live per the contract.
     if unsafe { RSA_up_ref(rsa) } == 0 {
         // SAFETY: `pkey` is owned here.
-        unsafe { crate::evp::pkey::EVP_PKEY_free(pkey) };
+        unsafe { crate::crypto_abi::EVP_PKEY_free(pkey) };
         return None;
     }
     // SAFETY: `EVP_PKEY_assign` takes ownership of `rsa`.
@@ -92,7 +93,7 @@ unsafe fn use_rsa_private_key(rsa: *mut Rsa) -> Option<*mut EvpPkey> {
         // SAFETY: `rsa` is owned here on failure.
         unsafe { RSA_free(rsa) };
         // SAFETY: `pkey` is owned here.
-        unsafe { crate::evp::pkey::EVP_PKEY_free(pkey) };
+        unsafe { crate::crypto_abi::EVP_PKEY_free(pkey) };
         return None;
     }
     Some(pkey)
@@ -112,7 +113,7 @@ pub unsafe extern "C" fn SSL_use_RSAPrivateKey(ssl: *mut Ssl, rsa: *mut Rsa) -> 
         // SAFETY: `ssl` is live per the caller's contract.
         let ret = unsafe { SSL_use_PrivateKey(ssl, pkey) };
         // SAFETY: `pkey` is owned here.
-        unsafe { crate::evp::pkey::EVP_PKEY_free(pkey) };
+        unsafe { crate::crypto_abi::EVP_PKEY_free(pkey) };
         ret
     })
 }
@@ -131,7 +132,7 @@ pub unsafe extern "C" fn SSL_CTX_use_RSAPrivateKey(ctx: *mut SslCtx, rsa: *mut R
         // SAFETY: `ctx` is live per the caller's contract.
         let ret = unsafe { SSL_CTX_use_PrivateKey(ctx, pkey) };
         // SAFETY: `pkey` is owned here.
-        unsafe { crate::evp::pkey::EVP_PKEY_free(pkey) };
+        unsafe { crate::crypto_abi::EVP_PKEY_free(pkey) };
         ret
     })
 }

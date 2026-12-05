@@ -3596,7 +3596,7 @@ pub unsafe extern "C" fn EVP_MD_CTX_set_params(
         // SAFETY: `pctx` is live on this arm.
         let op = unsafe { (*pctx).operation };
         // SAFETY: `pctx` is live.
-        let signature = unsafe { (*pctx).op_sig_signature };
+        let signature = unsafe { (*pctx).op_sig_signature() };
         if (op == EVP_PKEY_OP_VERIFYCTX || op == EVP_PKEY_OP_SIGNCTX)
             // SAFETY: `pctx` is live.
             && !unsafe { (*pctx).op_sig_algctx }.is_null()
@@ -3652,7 +3652,7 @@ pub unsafe extern "C" fn EVP_MD_CTX_settable_params(ctx: *mut EvpMdCtx) -> *cons
         // SAFETY: `pctx` is live on this arm.
         let op = unsafe { (*pctx).operation };
         // SAFETY: `pctx` is live.
-        let signature = unsafe { (*pctx).op_sig_signature };
+        let signature = unsafe { (*pctx).op_sig_signature() };
         if (op == EVP_PKEY_OP_VERIFYCTX || op == EVP_PKEY_OP_SIGNCTX)
             // SAFETY: `pctx` is live.
             && !unsafe { (*pctx).op_sig_algctx }.is_null()
@@ -3702,7 +3702,7 @@ pub unsafe extern "C" fn EVP_MD_CTX_get_params(
         // SAFETY: `pctx` is live on this arm.
         let op = unsafe { (*pctx).operation };
         // SAFETY: `pctx` is live.
-        let signature = unsafe { (*pctx).op_sig_signature };
+        let signature = unsafe { (*pctx).op_sig_signature() };
         if (op == EVP_PKEY_OP_VERIFYCTX || op == EVP_PKEY_OP_SIGNCTX)
             // SAFETY: `pctx` is live.
             && !unsafe { (*pctx).op_sig_algctx }.is_null()
@@ -3755,7 +3755,7 @@ pub unsafe extern "C" fn EVP_MD_CTX_gettable_params(ctx: *mut EvpMdCtx) -> *cons
         // SAFETY: `pctx` is live on this arm.
         let op = unsafe { (*pctx).operation };
         // SAFETY: `pctx` is live.
-        let signature = unsafe { (*pctx).op_sig_signature };
+        let signature = unsafe { (*pctx).op_sig_signature() };
         /* The authority's clause order is this pair's own: the method and its callback are tested
          * before the algorithm context, where the other three test the context first. */
         if (op == EVP_PKEY_OP_VERIFYCTX || op == EVP_PKEY_OP_SIGNCTX) && !signature.is_null() {
@@ -4587,7 +4587,7 @@ unsafe fn sigver_legacy(
     }
 
     // SAFETY: `locpctx` is live.
-    let pmeth = unsafe { (*locpctx).pmeth };
+    let pmeth = unsafe { (*locpctx).pmeth() };
     if pmeth.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::M_SIGVER_305) };
@@ -4786,7 +4786,7 @@ unsafe fn do_sigver_init(
         let mut stale = !pkey.is_null() || op != expected;
         if !stale {
             // SAFETY: `locpctx` is live.
-            signature = unsafe { (*locpctx).op_sig_signature };
+            signature = unsafe { (*locpctx).op_sig_signature() };
             // SAFETY: `locpctx` is live.
             stale = signature.is_null() || unsafe { (*locpctx).op_sig_algctx }.is_null();
         }
@@ -4842,9 +4842,9 @@ unsafe fn do_sigver_init(
      * Try to derive the supported signature from |locpctx->keymgmt|.
      */
     // SAFETY: `locpctx` is live and its `pkey` was tested above.
-    let pkey_keymgmt = unsafe { (*(*locpctx).pkey).keymgmt };
+    let pkey_keymgmt = unsafe { (*(*locpctx).pkey).keymgmt() };
     // SAFETY: `locpctx` is live.
-    let ctx_keymgmt = unsafe { (*locpctx).keymgmt };
+    let ctx_keymgmt = unsafe { (*locpctx).keymgmt() };
     /* `ossl_assert` under `NDEBUG` is `(x) != 0`, so this is a live refusal and not a debug-only
      * abort (`docs/DECISIONS.md` D167). */
     if !(pkey_keymgmt.is_null() || pkey_keymgmt == ctx_keymgmt) {
@@ -4888,7 +4888,7 @@ unsafe fn do_sigver_init(
             }
         } else if iter == 2 {
             // SAFETY: `locpctx` is live and its keymgmt is live.
-            tmp_prov = unsafe { EVP_KEYMGMT_get0_provider((*locpctx).keymgmt) };
+            tmp_prov = unsafe { EVP_KEYMGMT_get0_provider((*locpctx).keymgmt()) };
             // SAFETY: `tmp_prov` is live and `supported_sig`/`propquery` are NULL or
             // NUL-terminated.
             signature = unsafe {
@@ -4922,7 +4922,7 @@ unsafe fn do_sigver_init(
         let tmp_keymgmt_tofree = unsafe {
             evp_keymgmt_fetch_from_prov(
                 tmp_prov.cast_mut(),
-                EVP_KEYMGMT_get0_name((*locpctx).keymgmt),
+                EVP_KEYMGMT_get0_name((*locpctx).keymgmt()),
                 (*locpctx).propquery,
             )
         };
@@ -4963,7 +4963,7 @@ unsafe fn do_sigver_init(
     /* No more legacy from here down to `legacy:`. The method and its context are stored, and the
      * operation is armed for the direction the caller asked for. */
     // SAFETY: `locpctx` is live and `signature` is live on this arm.
-    unsafe { (*locpctx).op_sig_signature = signature };
+    unsafe { (*locpctx).set_op_sig_signature(signature) };
     // SAFETY: `locpctx` is live.
     unsafe {
         (*locpctx).operation = if ver != 0 {
@@ -5333,13 +5333,13 @@ pub unsafe extern "C" fn EVP_DigestSignUpdate(
         // SAFETY: `pctx` is live on this arm.
         || unsafe { (*pctx).op_sig_algctx }.is_null()
         // SAFETY: `pctx` is live on this arm.
-        || unsafe { (*pctx).op_sig_signature }.is_null()
+        || unsafe { (*pctx).op_sig_signature() }.is_null()
     {
         if !pctx.is_null() {
             /* `if (pctx->pmeth == NULL) { raise INITIALIZATION_ERROR; return 0; }` followed by the
              * `digest_custom` call and its flag clear. */
             // SAFETY: `pctx` is live on this arm.
-            let pmeth = unsafe { (*pctx).pmeth };
+            let pmeth = unsafe { (*pctx).pmeth() };
             if pmeth.is_null() {
                 // SAFETY: a compile-time-constant site.
                 unsafe { raise_site(&err_sites::M_SIGVER_440) };
@@ -5365,7 +5365,7 @@ pub unsafe extern "C" fn EVP_DigestSignUpdate(
     }
 
     // SAFETY: `pctx` is live and its signature is non-NULL on this arm.
-    let signature = unsafe { (*pctx).op_sig_signature };
+    let signature = unsafe { (*pctx).op_sig_signature() };
     // SAFETY: `signature` is live.
     let Some(update) = (unsafe { (*signature).digest_sign_update }) else {
         // SAFETY: `signature` is live.
@@ -5417,7 +5417,7 @@ pub unsafe extern "C" fn EVP_DigestVerifyUpdate(
         // SAFETY: `pctx` is live on this arm.
         || unsafe { (*pctx).op_sig_algctx }.is_null()
         // SAFETY: `pctx` is live on this arm.
-        || unsafe { (*pctx).op_sig_signature }.is_null()
+        || unsafe { (*pctx).op_sig_signature() }.is_null()
     {
         /* `if (pctx != NULL) { if (pctx->flag_call_digest_custom &&
          * !ctx->pctx->pmeth->digest_custom(ctx->pctx, ctx)) return 0;
@@ -5427,7 +5427,7 @@ pub unsafe extern "C" fn EVP_DigestVerifyUpdate(
             // SAFETY: `pctx` is live on this arm.
             if unsafe { (*pctx).flag_call_digest_custom } != 0 {
                 // SAFETY: `pctx` is live and a set flag implies the method is live.
-                if let Some(f) = unsafe { (*pctx).pmeth.as_ref() }.and_then(|m| m.digest_custom) {
+                if let Some(f) = unsafe { (*pctx).pmeth().as_ref() }.and_then(|m| m.digest_custom) {
                     // SAFETY: the method's own digest-custom callback with the live contexts.
                     if unsafe { f(pctx, ctx) } == 0 {
                         return 0;
@@ -5442,7 +5442,7 @@ pub unsafe extern "C" fn EVP_DigestVerifyUpdate(
     }
 
     // SAFETY: `pctx` is live and its signature is non-NULL on this arm.
-    let signature = unsafe { (*pctx).op_sig_signature };
+    let signature = unsafe { (*pctx).op_sig_signature() };
     // SAFETY: `signature` is live.
     let Some(update) = (unsafe { (*signature).digest_verify_update }) else {
         // SAFETY: `signature` is live.
@@ -5483,7 +5483,7 @@ unsafe fn digest_sign_final_legacy(
         return 0;
     }
     // SAFETY: `pctx` is live.
-    let pmeth = unsafe { (*pctx).pmeth };
+    let pmeth = unsafe { (*pctx).pmeth() };
     if pmeth.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::M_SIGVER_549) };
@@ -5528,7 +5528,7 @@ unsafe fn digest_sign_final_legacy(
             return 0;
         }
         // SAFETY: `d` is live and its method is the same `SIGCTX_CUSTOM` method.
-        let r = match unsafe { (*(*d).pmeth).signctx } {
+        let r = match unsafe { (*(*d).pmeth()).signctx } {
             Some(f) => {
                 // SAFETY: `f` is the method's own signctx and `d`/`ctx` are live.
                 unsafe { f(d, sigret, siglen, ctx) }
@@ -5573,7 +5573,7 @@ unsafe fn digest_sign_final_legacy(
                     // `EVP_MD_CTX_copy_ex`.
                     let tp = unsafe { (*tmp).pctx() };
                     // SAFETY: `tp` is live.
-                    let tp_pmeth = unsafe { (*tp).pmeth };
+                    let tp_pmeth = unsafe { (*tp).pmeth() };
                     if tp_pmeth.is_null() {
                         0
                     } else {
@@ -5651,7 +5651,7 @@ pub unsafe extern "C" fn EVP_DigestSignFinal(
         // SAFETY: `pctx` is live on this arm.
         || unsafe { (*pctx).op_sig_algctx }.is_null()
         // SAFETY: `pctx` is live on this arm.
-        || unsafe { (*pctx).op_sig_signature }.is_null()
+        || unsafe { (*pctx).op_sig_signature() }.is_null()
     {
         /* `if (pctx == NULL || pctx->pmeth == NULL) { raise INITIALIZATION_ERROR; return 0; }`,
          * then the legacy `digest_custom`/`signctx`/`EVP_PKEY_sign` tail. */
@@ -5660,7 +5660,7 @@ pub unsafe extern "C" fn EVP_DigestSignFinal(
     }
 
     // SAFETY: `pctx` is live and its signature is non-NULL on this arm.
-    let signature = unsafe { (*pctx).op_sig_signature };
+    let signature = unsafe { (*pctx).op_sig_signature() };
     // SAFETY: `signature` is live.
     let Some(final_) = (unsafe { (*signature).digest_sign_final }) else {
         // SAFETY: `signature` is live.
@@ -5725,7 +5725,7 @@ unsafe fn digest_verify_final_legacy(
         return 0;
     }
     // SAFETY: `pctx` is live.
-    let pmeth = unsafe { (*pctx).pmeth };
+    let pmeth = unsafe { (*pctx).pmeth() };
     if pmeth.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::M_SIGVER_718) };
@@ -5781,7 +5781,7 @@ unsafe fn digest_verify_final_legacy(
                 // `EVP_MD_CTX_copy_ex`.
                 let tp = unsafe { (*tmp).pctx() };
                 // SAFETY: `tp` is live.
-                let tp_pmeth = unsafe { (*tp).pmeth };
+                let tp_pmeth = unsafe { (*tp).pmeth() };
                 if tp_pmeth.is_null() {
                     0
                 } else {
@@ -5848,10 +5848,10 @@ pub unsafe extern "C" fn EVP_DigestSign(
         // SAFETY: `pctx` is live.
         && !unsafe { (*pctx).op_sig_algctx }.is_null()
         // SAFETY: `pctx` is live.
-        && !unsafe { (*pctx).op_sig_signature }.is_null()
+        && !unsafe { (*pctx).op_sig_signature() }.is_null()
     {
         // SAFETY: `pctx` is live and its signature is non-NULL on this arm.
-        let signature = unsafe { (*pctx).op_sig_signature };
+        let signature = unsafe { (*pctx).op_sig_signature() };
         // SAFETY: `signature` is live.
         if let Some(digest_sign) = unsafe { (*signature).digest_sign } {
             if !sigret.is_null() {
@@ -5881,7 +5881,7 @@ pub unsafe extern "C" fn EVP_DigestSign(
         /* The legacy arm: `if (pctx->pmeth != NULL && pctx->pmeth->digestsign != NULL) return
          * pctx->pmeth->digestsign(...)`. Live on a foreign/engine key's signing path. */
         // SAFETY: `pctx` is live on this arm.
-        if let Some(digestsign) = unsafe { (*pctx).pmeth.as_ref() }.and_then(|m| m.digestsign) {
+        if let Some(digestsign) = unsafe { (*pctx).pmeth().as_ref() }.and_then(|m| m.digestsign) {
             // SAFETY: the method's own one-shot digestsign with the caller's arguments.
             return unsafe { digestsign(ctx, sigret, siglen, tbs, tbslen) };
         }
@@ -5927,7 +5927,7 @@ pub unsafe extern "C" fn EVP_DigestVerifyFinal(
         // SAFETY: `pctx` is live on this arm.
         || unsafe { (*pctx).op_sig_algctx }.is_null()
         // SAFETY: `pctx` is live on this arm.
-        || unsafe { (*pctx).op_sig_signature }.is_null()
+        || unsafe { (*pctx).op_sig_signature() }.is_null()
     {
         /* `if (pctx == NULL || pctx->pmeth == NULL)` and the check above both take the legacy
          * label: `digest_custom`, `verifyctx`, and the digest-then-`EVP_PKEY_verify` tail. */
@@ -5936,7 +5936,7 @@ pub unsafe extern "C" fn EVP_DigestVerifyFinal(
     }
 
     // SAFETY: `pctx` is live and its signature is non-NULL on this arm.
-    let signature = unsafe { (*pctx).op_sig_signature };
+    let signature = unsafe { (*pctx).op_sig_signature() };
     // SAFETY: `signature` is live.
     let Some(final_) = (unsafe { (*signature).digest_verify_final }) else {
         // SAFETY: `signature` is live.
@@ -6009,10 +6009,10 @@ pub unsafe extern "C" fn EVP_DigestVerify(
         // SAFETY: `pctx` is live.
         && !unsafe { (*pctx).op_sig_algctx }.is_null()
         // SAFETY: `pctx` is live.
-        && !unsafe { (*pctx).op_sig_signature }.is_null()
+        && !unsafe { (*pctx).op_sig_signature() }.is_null()
     {
         // SAFETY: `pctx` is live and its signature is non-NULL on this arm.
-        let signature = unsafe { (*pctx).op_sig_signature };
+        let signature = unsafe { (*pctx).op_sig_signature() };
         // SAFETY: `signature` is live.
         if let Some(digest_verify) = unsafe { (*signature).digest_verify } {
             // SAFETY: `ctx` is live.
@@ -6032,7 +6032,8 @@ pub unsafe extern "C" fn EVP_DigestVerify(
         /* The legacy arm: `if (pctx->pmeth != NULL && pctx->pmeth->digestverify != NULL) return
          * pctx->pmeth->digestverify(...)`. Live on a foreign/engine key's verification path. */
         // SAFETY: `pctx` is live on this arm.
-        if let Some(digestverify) = unsafe { (*pctx).pmeth.as_ref() }.and_then(|m| m.digestverify) {
+        if let Some(digestverify) = unsafe { (*pctx).pmeth().as_ref() }.and_then(|m| m.digestverify)
+        {
             // SAFETY: the method's own one-shot digestverify with the caller's arguments.
             return unsafe { digestverify(ctx, sigret, siglen, tbs, tbslen) };
         }

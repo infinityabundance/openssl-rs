@@ -1240,7 +1240,7 @@ unsafe fn signature_init_legacy(
     unsafe { EVP_KEYMGMT_free(tmp_keymgmt) };
 
     // SAFETY: `ctx` is live; `pmeth` is NULL or the method this context was built from.
-    let pmeth = unsafe { (*ctx).pmeth };
+    let pmeth = unsafe { (*ctx).pmeth() };
     let unsupported = if pmeth.is_null() {
         true
     } else {
@@ -1371,7 +1371,7 @@ unsafe fn evp_pkey_signature_init(
         let tmp_keymgmt_tofree = unsafe {
             evp_keymgmt_fetch_from_prov(
                 tmp_prov.cast_mut(),
-                EVP_KEYMGMT_get0_name((*ctx).keymgmt),
+                EVP_KEYMGMT_get0_name((*ctx).keymgmt()),
                 (*ctx).propquery,
             )
         };
@@ -1429,7 +1429,7 @@ unsafe fn evp_pkey_signature_init(
         } else {
             /* Fallback 1: the key's type name and the method's name are the same spelling. */
             // SAFETY: `ctx` is live.
-            let keytype = unsafe { EVP_KEYMGMT_get0_name((*ctx).keymgmt) };
+            let keytype = unsafe { EVP_KEYMGMT_get0_name((*ctx).keymgmt()) };
             // SAFETY: `signature` is live and `keytype` is NUL-terminated.
             let mut ok = unsafe { EVP_SIGNATURE_is_a(signature, keytype) };
 
@@ -1441,7 +1441,7 @@ unsafe fn evp_pkey_signature_init(
             if ok == 0 {
                 // SAFETY: `ctx` is live and its keymgmt is a live method.
                 let signame = unsafe {
-                    evp_keymgmt_util_query_operation_name((*ctx).keymgmt, OSSL_OP_SIGNATURE)
+                    evp_keymgmt_util_query_operation_name((*ctx).keymgmt(), OSSL_OP_SIGNATURE)
                 };
                 // SAFETY: `signature` is live and `signame` is NULL or NUL-terminated.
                 ok = unsafe { EVP_SIGNATURE_is_a(signature, signame) };
@@ -1489,9 +1489,9 @@ unsafe fn evp_pkey_signature_init(
         /* `ossl_assert` under `NDEBUG` is `(x) != 0`, so this is a live refusal and not a
          * debug-only abort (`docs/DECISIONS.md` D167). */
         // SAFETY: `ctx` is live and its `pkey` is non-NULL.
-        let pkey_keymgmt = unsafe { (*(*ctx).pkey).keymgmt };
+        let pkey_keymgmt = unsafe { (*(*ctx).pkey).keymgmt() };
         // SAFETY: `ctx` is live.
-        if !(pkey_keymgmt.is_null() || pkey_keymgmt == unsafe { (*ctx).keymgmt }) {
+        if !(pkey_keymgmt.is_null() || pkey_keymgmt == unsafe { (*ctx).keymgmt() }) {
             ERR_clear_last_mark();
             // SAFETY: a compile-time-constant site.
             unsafe { raise_site(&err_sites::SIGNATURE_691) };
@@ -1500,7 +1500,7 @@ unsafe fn evp_pkey_signature_init(
         }
 
         // SAFETY: `ctx` is live.
-        let ctx_keymgmt = unsafe { (*ctx).keymgmt };
+        let ctx_keymgmt = unsafe { (*ctx).keymgmt() };
         /* The name of the signature the **key** wants, and a NULL answer here is an error rather
          * than a fallback: the two fallbacks above are about the *method*, and this one is about
          * the key. */
@@ -1600,7 +1600,7 @@ unsafe fn evp_pkey_signature_init(
     /* No more legacy from here down to the `legacy:` label. */
 
     // SAFETY: `ctx` is live and `signature` is live.
-    unsafe { (*ctx).op_sig_signature = signature };
+    unsafe { (*ctx).set_op_sig_signature(signature) };
     /* `newctx` is mandatory: `evp_signature_from_algorithm` refuses a provider that publishes no
      * `OSSL_FUNC_SIGNATURE_NEWCTX`, so a fetched method always has one and the `else` below is
      * unreachable. It is written out rather than `unwrap`ped because the crate denies `unwrap_used`
@@ -1906,7 +1906,7 @@ unsafe fn signature_op_prelude(
     }
 
     // SAFETY: `ctx` is live and the operation is armed, so the method it names is live.
-    Ok(unsafe { (*ctx).op_sig_signature })
+    Ok(unsafe { (*ctx).op_sig_signature() })
 }
 
 /// `int EVP_PKEY_sign_message_update(EVP_PKEY_CTX *ctx, const unsigned char *in, size_t inlen)`.
@@ -2090,7 +2090,7 @@ unsafe fn evp_pkey_sign_legacy(
     tbslen: usize,
 ) -> c_int {
     // SAFETY: `ctx` is live per the contract.
-    let pmeth = unsafe { (*ctx).pmeth };
+    let pmeth = unsafe { (*ctx).pmeth() };
     if pmeth.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::SIGNATURE_1029) };
@@ -2146,7 +2146,7 @@ unsafe fn evp_pkey_verify_legacy(
     tbslen: usize,
 ) -> c_int {
     // SAFETY: `ctx` is live per the contract.
-    let pmeth = unsafe { (*ctx).pmeth };
+    let pmeth = unsafe { (*ctx).pmeth() };
     if pmeth.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::SIGNATURE_1182) };
@@ -2179,7 +2179,7 @@ unsafe fn evp_pkey_verify_recover_legacy(
     siglen: usize,
 ) -> c_int {
     // SAFETY: `ctx` is live per the contract.
-    let pmeth = unsafe { (*ctx).pmeth };
+    let pmeth = unsafe { (*ctx).pmeth() };
     if pmeth.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::SIGNATURE_1243) };

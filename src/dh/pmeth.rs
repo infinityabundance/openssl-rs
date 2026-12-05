@@ -681,7 +681,7 @@ unsafe extern "C" fn pkey_dh_keygen(ctx: *mut EvpPkeyCtx, pkey: *mut EvpPkey) ->
     }
     // SAFETY: `ctx` is live and `pmeth` is the method this context was built from.
     // SAFETY: `pkey` and `dh` are live.
-    unsafe { EVP_PKEY_assign(pkey, (*(*ctx).pmeth).pkey_id, dh.cast::<c_void>()) };
+    unsafe { EVP_PKEY_assign(pkey, (*(*ctx).pmeth()).pkey_id, dh.cast::<c_void>()) };
     /* Note: if the copy fails, `pkey` is freed by the caller's own cleanup. */
     // SAFETY: `ctx` is live.
     if !unsafe { (*ctx).pkey }.is_null() {

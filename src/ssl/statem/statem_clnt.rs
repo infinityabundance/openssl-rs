@@ -1494,7 +1494,7 @@ pub(crate) unsafe fn tls_process_server_hello(s: *mut Ssl, msg: &[u8]) -> c_int 
         }
         // SAFETY: `s` is live; the slot's previous owner, if any, is released first.
         unsafe {
-            crate::evp::pkey::EVP_PKEY_free((*s).peer_tmp.cast());
+            crate::crypto_abi::EVP_PKEY_free((*s).peer_tmp.cast());
             (*s).peer_tmp = peer.cast();
         }
     }
@@ -2035,9 +2035,10 @@ pub(crate) unsafe fn tls13_process_peer_certificate(
 /// # Safety
 /// `s` is live; `msg` is the full handshake message.
 pub(crate) unsafe fn tls_process_cert_verify(s: *mut Ssl, msg: &[u8], is_server: bool) -> c_int {
+    use crate::crypto_abi::EVP_PKEY_CTX_set_signature_md;
     use crate::crypto_abi::{EVP_DigestVerify, EVP_MD_CTX_new};
     use crate::evp::digest::EVP_DigestVerifyInit;
-    use crate::evp::pkey_ctx::{EVP_PKEY_CTX_set_signature_md, EvpPkeyCtx};
+    use crate::evp_leaf::EvpPkeyCtx;
     use crate::rsa::ctrl::{
         EVP_PKEY_CTX_set_rsa_mgf1_md, EVP_PKEY_CTX_set_rsa_padding,
         EVP_PKEY_CTX_set_rsa_pss_saltlen,
@@ -2088,7 +2089,7 @@ pub(crate) unsafe fn tls_process_cert_verify(s: *mut Ssl, msg: &[u8], is_server:
     // P-384 key's signature could be labelled with the P-256 scheme (or an ECDSA signature with
     // an RSA label) and still verify, because the TBS does not bind the scheme id.
     // SAFETY: `pkey` is live.
-    let base_id = unsafe { crate::evp::pkey::EVP_PKEY_get_base_id(pkey) };
+    let base_id = unsafe { crate::crypto_abi::EVP_PKEY_get_base_id(pkey) };
     if base_id == crate::evp::pkey_ctx::EVP_PKEY_EC {
         // SAFETY: `pkey` is live; a non-EC key answers `NID_undef`.
         let curve = unsafe { crate::ssl::statem::statem_srvr::ssl_get_ec_curve_nid(pkey) };
@@ -2822,10 +2823,10 @@ unsafe fn tls12_peer_dh_key(
     p: &[u8],
     g: &[u8],
     ys: &[u8],
-) -> *mut crate::evp::pkey::EvpPkey {
+) -> *mut crate::evp_leaf::EvpPkey {
     use crate::bn::bignum::{BN_bin2bn, BN_free};
-    use crate::evp::pkey::EVP_PKEY_free;
-    use crate::evp::pkey_ctx::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_name};
+    use crate::crypto_abi::EVP_PKEY_free;
+    use crate::crypto_abi::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_name};
     use crate::evp::pmeth_gn::{EVP_PKEY_fromdata, EVP_PKEY_fromdata_init};
     use crate::params::build::{
         OSSL_PARAM_BLD_free, OSSL_PARAM_BLD_new, OSSL_PARAM_BLD_push_BN, OSSL_PARAM_BLD_to_param,
@@ -2901,7 +2902,7 @@ unsafe fn tls12_peer_dh_key(
         unsafe { OSSL_PARAM_free(params) };
         return core::ptr::null_mut();
     }
-    let mut key: *mut crate::evp::pkey::EvpPkey = core::ptr::null_mut();
+    let mut key: *mut crate::evp_leaf::EvpPkey = core::ptr::null_mut();
     // SAFETY: `ctx` is live; `key` is this frame's writable slot; `params` is terminated.
     let ok = unsafe {
         EVP_PKEY_fromdata_init(ctx) > 0
@@ -2961,15 +2962,14 @@ unsafe fn tls12_process_server_key_exchange(s: *mut Ssl, msg: &[u8]) -> c_int {
         }
         // SAFETY: `raw` is the fresh key this frame built and owns; the handle's `Drop` is its
         // single `EVP_PKEY_free`.
-        let Some(peer) = (unsafe { OwnedCtx::<crate::evp::pkey::EvpPkey>::new(raw) }) else {
+        let Some(peer) = (unsafe { OwnedCtx::<crate::evp_leaf::EvpPkey>::new(raw) }) else {
             return 0;
         };
         // SAFETY: `s` is live.
         let (libctx, propq) = unsafe { ((*(*s).ctx).libctx, (*(*s).ctx).propq()) };
         // SAFETY: `libctx`/`propq` are the context's; `peer` is the live key.
-        let pctx = unsafe {
-            crate::evp::pkey_ctx::EVP_PKEY_CTX_new_from_pkey(libctx, peer.as_ptr(), propq)
-        };
+        let pctx =
+            unsafe { crate::crypto_abi::EVP_PKEY_CTX_new_from_pkey(libctx, peer.as_ptr(), propq) };
         if pctx.is_null() {
             // The authority folds a missing check context into its
             // `pctx == NULL || param_check != 1 || public_check != 1` test.
@@ -2987,7 +2987,7 @@ unsafe fn tls12_process_server_key_exchange(s: *mut Ssl, msg: &[u8]) -> c_int {
                 && crate::evp::pmeth_check::EVP_PKEY_public_check(pctx) == 1
         };
         // SAFETY: `pctx` is this frame's own context.
-        unsafe { crate::evp::pkey_ctx::EVP_PKEY_CTX_free(pctx) };
+        unsafe { crate::crypto_abi::EVP_PKEY_CTX_free(pctx) };
         if !checks_ok {
             // SAFETY: `s` is live.
             unsafe { ossl_statem_fatal(s, SSL_AD_ILLEGAL_PARAMETER, SSL_R_BAD_DH_VALUE) };
@@ -2997,7 +2997,7 @@ unsafe fn tls12_process_server_key_exchange(s: *mut Ssl, msg: &[u8]) -> c_int {
         // the default callback (installed on the certificate) accepts the reduced profile, an
         // application callback may still refuse it.
         // SAFETY: `s` is live; `peer` is the live key.
-        let secbits = unsafe { crate::evp::pkey::EVP_PKEY_get_security_bits(peer.as_ptr()) };
+        let secbits = unsafe { crate::crypto_abi::EVP_PKEY_get_security_bits(peer.as_ptr()) };
         // SAFETY: `s` is live; `peer` is the live key handed to the callback.
         if unsafe {
             crate::ssl::ssl_cert::ssl_security(
@@ -3022,7 +3022,7 @@ unsafe fn tls12_process_server_key_exchange(s: *mut Ssl, msg: &[u8]) -> c_int {
         // SAFETY: `s` is live; `peer` is this frame's fresh key and the slot's previous owner is
         // released first.
         unsafe {
-            crate::evp::pkey::EVP_PKEY_free((*s).peer_tmp.cast());
+            crate::crypto_abi::EVP_PKEY_free((*s).peer_tmp.cast());
             (*s).peer_tmp = peer.into_raw().cast();
         }
         // SAFETY: `s` is live; `msg` is the full message.
@@ -3070,7 +3070,7 @@ unsafe fn tls12_process_server_key_exchange(s: *mut Ssl, msg: &[u8]) -> c_int {
     // SAFETY: `s` is live; `peer` is this frame's fresh key and the slot's previous owner is
     // released first.
     unsafe {
-        crate::evp::pkey::EVP_PKEY_free((*s).peer_tmp.cast());
+        crate::crypto_abi::EVP_PKEY_free((*s).peer_tmp.cast());
         (*s).peer_tmp = peer.cast();
         (*s).group_id = group;
     }
@@ -3242,7 +3242,7 @@ pub(crate) unsafe fn tls12_process_cert_verify(s: *mut Ssl, msg: &[u8], _is_serv
 /// # Safety
 /// `s` is live.
 unsafe fn tls12_construct_client_key_exchange(s: *mut Ssl) -> c_int {
-    use crate::evp::pkey::{EVP_PKEY_free, EVP_PKEY_get1_encoded_public_key, EVP_PKEY_get_size};
+    use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_get1_encoded_public_key, EVP_PKEY_get_size};
     use crate::runtime::secret::{SecretArray, SecretBuf};
     use crate::ssl::ssl_ciph_table as ct;
     use crate::ssl::statem::statem_srvr::TLS12_MAX_RSA_BYTES;
@@ -3297,7 +3297,7 @@ unsafe fn tls12_construct_client_key_exchange(s: *mut Ssl) -> c_int {
         let (libctx, propq) = unsafe { ((*(*s).ctx).libctx, (*(*s).ctx).propq()) };
         // SAFETY: `server_key` is live; `libctx`/`propq` are the context's.
         let ctx =
-            unsafe { crate::evp::pkey_ctx::EVP_PKEY_CTX_new_from_pkey(libctx, server_key, propq) };
+            unsafe { crate::crypto_abi::EVP_PKEY_CTX_new_from_pkey(libctx, server_key, propq) };
         if ctx.is_null() {
             return 0;
         }
@@ -3315,7 +3315,7 @@ unsafe fn tls12_construct_client_key_exchange(s: *mut Ssl) -> c_int {
         };
         if !ok || enclen == 0 || 2 + enclen > body.len() {
             // SAFETY: `ctx` is this frame's own context.
-            unsafe { crate::evp::pkey_ctx::EVP_PKEY_CTX_free(ctx) };
+            unsafe { crate::crypto_abi::EVP_PKEY_CTX_free(ctx) };
             return 0;
         }
         body[0] = (enclen >> 8) as u8;
@@ -3331,7 +3331,7 @@ unsafe fn tls12_construct_client_key_exchange(s: *mut Ssl) -> c_int {
             )
         } > 0;
         // SAFETY: `ctx` is this frame's own context.
-        unsafe { crate::evp::pkey_ctx::EVP_PKEY_CTX_free(ctx) };
+        unsafe { crate::crypto_abi::EVP_PKEY_CTX_free(ctx) };
         if !ok {
             return 0;
         }
@@ -3342,9 +3342,9 @@ unsafe fn tls12_construct_client_key_exchange(s: *mut Ssl) -> c_int {
         // `tls_construct_cke_dhe` (`statem_clnt.c:3238-3298`): generate a client ephemeral with the
         // server's `p`/`g`, derive the premaster, and send the client's public value in a
         // `dh_Yc<1..2^16-1>` vector, zero-padded to the prime length.
-        use crate::evp::pkey::EvpPkey;
-        use crate::evp::pkey_ctx::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_pkey};
+        use crate::crypto_abi::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_pkey};
         use crate::evp::pmeth_gn::{EVP_PKEY_keygen, EVP_PKEY_keygen_init};
+        use crate::evp_leaf::EvpPkey;
         // SAFETY: `s` is live.
         let server = unsafe { (*s).peer_tmp };
         if server.is_null() {
@@ -4882,7 +4882,8 @@ mod server_hello_parse {
     /// The returned connection is owned by the caller and released with `SSL_free`; the context
     /// is owned by the caller and released with `SSL_CTX_free`.
     unsafe fn tls13_connection() -> (*mut SslCtx, *mut Ssl, [u8; 32]) {
-        use crate::evp::pkey::{evp_pkey_keygen, EVP_PKEY_free, EVP_PKEY_get1_encoded_public_key};
+        use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_get1_encoded_public_key};
+        use crate::evp::pkey::evp_pkey_keygen;
         // SAFETY: every constructor below answers a fresh object owned by this frame.
         unsafe {
             let ctx = SSL_CTX_new(crate::ssl::methods::TLS_method());
@@ -5134,7 +5135,7 @@ mod server_hello_parse {
                 error_reasons().contains(&SSL_R_BAD_KEY_SHARE),
                 "the refusal must be SSL_R_BAD_KEY_SHARE"
             );
-            crate::evp::pkey::EVP_PKEY_free(pkey.cast());
+            crate::crypto_abi::EVP_PKEY_free(pkey.cast());
             SSL_free(s);
             SSL_CTX_free(ctx);
         }
@@ -5800,8 +5801,9 @@ mod certificate_request_sigalgs {
 
     use super::*;
     use crate::crypto_abi::BIO_new;
+    use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
     use crate::crypto_abi::{ERR_clear_error, ERR_get_error};
-    use crate::evp::pkey::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free, EvpPkey};
+    use crate::evp_leaf::EvpPkey;
     use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_read};
     use crate::runtime::obj as o;
     use crate::ssl::methods::TLS_method;
@@ -6251,18 +6253,18 @@ mod dhe_tests {
     use super::*;
     use crate::bn::bignum::{BN_bin2bn, BN_bn2bin, BN_free, BigNum};
     use crate::crypto_abi::BIO_new;
+    use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
     use crate::crypto_abi::{ERR_clear_error, ERR_get_error};
     use crate::crypto_abi::{EVP_DigestSign, EVP_MD_CTX_new};
+    use crate::crypto_abi::{
+        EVP_PKEY_CTX_new_from_name, EVP_PKEY_CTX_new_from_pkey, EVP_PKEY_CTX_set_signature_md,
+    };
     use crate::evp::digest::EVP_DigestSignInit;
     use crate::evp::legacy_sha::EVP_sha256;
-    use crate::evp::pkey::{
-        openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free, EVP_PKEY_get_bn_param, EvpPkey,
-    };
-    use crate::evp::pkey_ctx::{
-        EVP_PKEY_CTX_new_from_name, EVP_PKEY_CTX_new_from_pkey, EVP_PKEY_CTX_set_signature_md,
-        EvpPkeyCtx,
-    };
+    use crate::evp::pkey::EVP_PKEY_get_bn_param;
     use crate::evp::pmeth_gn::{EVP_PKEY_fromdata, EVP_PKEY_fromdata_init};
+    use crate::evp_leaf::EvpPkey;
+    use crate::evp_leaf::EvpPkeyCtx;
     use crate::params::build::{
         OSSL_PARAM_BLD_free, OSSL_PARAM_BLD_new, OSSL_PARAM_BLD_push_BN, OSSL_PARAM_BLD_to_param,
     };
@@ -6703,7 +6705,7 @@ mod dhe_tests {
         };
         // SAFETY: `ctx` and `params` are this frame's objects.
         unsafe {
-            crate::evp::pkey_ctx::EVP_PKEY_CTX_free(ctx);
+            crate::crypto_abi::EVP_PKEY_CTX_free(ctx);
             OSSL_PARAM_free(params);
         }
         assert!(ok && !key.is_null());
@@ -6728,7 +6730,7 @@ mod dhe_tests {
             let mut out = vec![0u8; len];
             assert!(crate::evp::exchange::EVP_PKEY_derive(ctx, out.as_mut_ptr(), &mut len) > 0);
             out.truncate(len);
-            crate::evp::pkey_ctx::EVP_PKEY_CTX_free(ctx);
+            crate::crypto_abi::EVP_PKEY_CTX_free(ctx);
             out
         }
     }

@@ -327,7 +327,7 @@ pub unsafe extern "C" fn ASN1_item_verify_ctx(
         // SAFETY: `pkey` is live per the check above.
         if mdnid == NID_undef && unsafe { evp_pkey_is_legacy(pkey) } != 0 {
             // SAFETY: `pkey` is live.
-            let ameth = unsafe { (*pkey).ameth };
+            let ameth = unsafe { (*pkey).ameth() };
             let item_verify = if ameth.is_null() {
                 None
             } else {

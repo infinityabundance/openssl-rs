@@ -58,7 +58,7 @@ unsafe fn dsa_paramgen_check(ctx: *mut EvpPkeyCtx) -> c_int {
     }
     /* `if (ctx->pmeth != NULL && ctx->pmeth->pkey_id != EVP_PKEY_DSA) return -1;` */
     // SAFETY: `ctx` is live.
-    let pmeth = unsafe { (*ctx).pmeth };
+    let pmeth = unsafe { (*ctx).pmeth() };
     if !pmeth.is_null() {
         // SAFETY: `pmeth` is the live method this context was built with.
         if unsafe { (*pmeth).pkey_id } != EVP_PKEY_DSA {
@@ -362,7 +362,7 @@ mod tests {
             let mut meth: EvpPkeyMethod = core::mem::zeroed();
             let mut ctx: EvpPkeyCtx = core::mem::zeroed();
             ctx.operation = EVP_PKEY_OP_PARAMGEN;
-            ctx.pmeth = core::ptr::addr_of!(meth);
+            ctx.set_pmeth(core::ptr::addr_of!(meth));
 
             meth.pkey_id = EVP_PKEY_DH;
             assert_eq!(

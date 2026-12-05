@@ -139,7 +139,7 @@ unsafe fn rsa_pss_restricted(rctx: *const RsaPkeyCtx) -> bool {
 /// `ctx` must be live and its `pmeth` non-NULL.
 unsafe fn pkey_ctx_is_pss(ctx: *const EvpPkeyCtx) -> bool {
     // SAFETY: `ctx` is live and `pmeth` is the method the context was built from.
-    unsafe { (*(*ctx).pmeth).pkey_id == EVP_PKEY_RSA_PSS }
+    unsafe { (*(*ctx).pmeth()).pkey_id == EVP_PKEY_RSA_PSS }
 }
 
 /// `RSA_PKEY_CTX` — `crypto/rsa/rsa_pmeth.c:33-57`.
@@ -1475,7 +1475,7 @@ unsafe extern "C" fn pkey_rsa_keygen(ctx: *mut EvpPkeyCtx, pkey: *mut EvpPkey) -
     }
     if ret > 0 {
         // SAFETY: `ctx` is live and `pkey` and `rsa` are live.
-        unsafe { EVP_PKEY_assign(pkey, (*(*ctx).pmeth).pkey_id, rsa.cast::<c_void>()) };
+        unsafe { EVP_PKEY_assign(pkey, (*(*ctx).pmeth()).pkey_id, rsa.cast::<c_void>()) };
     } else {
         // SAFETY: `rsa` is this call's own object on this arm.
         unsafe { RSA_free(rsa) };

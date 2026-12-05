@@ -711,9 +711,9 @@ unsafe fn evp_kem_init(
     /* `ossl_assert` under `NDEBUG` is `(x) != 0`, so this is a live refusal (`docs/DECISIONS.md`
      * D167). */
     // SAFETY: `pkey` is live.
-    let pkey_keymgmt = unsafe { (*pkey).keymgmt };
+    let pkey_keymgmt = unsafe { (*pkey).keymgmt() };
     // SAFETY: `ctx` is live.
-    if !(pkey_keymgmt.is_null() || pkey_keymgmt == unsafe { (*ctx).keymgmt }) {
+    if !(pkey_keymgmt.is_null() || pkey_keymgmt == unsafe { (*ctx).keymgmt() }) {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::KEM_62) };
         // SAFETY: `ctx` is live and the second argument is a literal NULL.
@@ -721,7 +721,7 @@ unsafe fn evp_kem_init(
     }
 
     // SAFETY: `ctx` is live.
-    let ctx_keymgmt = unsafe { (*ctx).keymgmt };
+    let ctx_keymgmt = unsafe { (*ctx).keymgmt() };
     // SAFETY: `ctx_keymgmt` is live — the context is provided-side, so it has a method.
     let supported_kem = unsafe { evp_keymgmt_util_query_operation_name(ctx_keymgmt, OSSL_OP_KEM) };
     if supported_kem.is_null() {
@@ -830,7 +830,7 @@ unsafe fn evp_kem_init(
     }
 
     // SAFETY: `ctx` is live and `kem` is live.
-    unsafe { (*ctx).op_encap_kem = kem };
+    unsafe { (*ctx).set_op_encap_kem(kem) };
     /* `newctx` is mandatory: a provider that publishes no `OSSL_FUNC_KEM_NEWCTX` is refused by the
      * walk, so the `else` is unreachable and gives the authority's own INITIALIZATION_ERROR. */
     // SAFETY: `kem` is live.
@@ -1004,7 +1004,7 @@ pub unsafe extern "C" fn EVP_PKEY_encapsulate(
     }
     // SAFETY: `ctx` is live, the operation is bound, and its KEM is live; the callback is present
     // because `evp_kem_init` refused a method without one.
-    let kem = unsafe { (*ctx).op_encap_kem };
+    let kem = unsafe { (*ctx).op_encap_kem() };
     // SAFETY: `kem` is live and its callback is the provider's own.
     match unsafe { (*kem).encapsulate } {
         // SAFETY: the provider's own callback, with the authority's arguments.
@@ -1082,7 +1082,7 @@ pub unsafe extern "C" fn EVP_PKEY_decapsulate(
         return -2;
     }
     // SAFETY: `ctx` is live, the operation is bound, and its KEM is live.
-    let kem = unsafe { (*ctx).op_encap_kem };
+    let kem = unsafe { (*ctx).op_encap_kem() };
     // SAFETY: `kem` is live and its callback is the provider's own.
     match unsafe { (*kem).decapsulate } {
         // SAFETY: the provider's own callback, with the authority's arguments.

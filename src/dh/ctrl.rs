@@ -107,7 +107,7 @@ unsafe fn dh_paramgen_check(ctx: *mut EvpPkeyCtx) -> c_int {
     // SAFETY: `ctx` is live.
     if unsafe { (*ctx).is_legacy() } {
         // SAFETY: `ctx` is live.
-        let pmeth = unsafe { (*ctx).pmeth };
+        let pmeth = unsafe { (*ctx).pmeth() };
         if !pmeth.is_null() {
             // SAFETY: `pmeth` is the live method this context was built with.
             let id = unsafe { (*pmeth).pkey_id };
@@ -139,7 +139,7 @@ unsafe fn dh_param_derive_check(ctx: *mut EvpPkeyCtx) -> c_int {
     // SAFETY: `ctx` is live.
     if unsafe { (*ctx).is_legacy() } {
         // SAFETY: `ctx` is live.
-        let pmeth = unsafe { (*ctx).pmeth };
+        let pmeth = unsafe { (*ctx).pmeth() };
         if !pmeth.is_null() {
             // SAFETY: `pmeth` is the live method this context was built with.
             let id = unsafe { (*pmeth).pkey_id };
@@ -897,7 +897,7 @@ mod tests {
             let mut meth: EvpPkeyMethod = core::mem::zeroed();
             meth.pkey_id = EVP_PKEY_DSA;
             let mut ctx: EvpPkeyCtx = core::mem::zeroed();
-            ctx.pmeth = core::ptr::addr_of!(meth);
+            ctx.set_pmeth(core::ptr::addr_of!(meth));
 
             ctx.operation = EVP_PKEY_OP_PARAMGEN;
             assert_eq!(

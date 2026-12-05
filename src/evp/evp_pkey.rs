@@ -121,7 +121,7 @@ pub unsafe extern "C" fn evp_pkcs82pkey_legacy(
     }
 
     // SAFETY: `pkey` is live and `EVP_PKEY_set_type` above succeeded, so its `ameth` is set.
-    let ameth = unsafe { (*pkey).ameth };
+    let ameth = unsafe { (*pkey).ameth() };
     // SAFETY: `ameth` is the key's own method table.
     let (priv_decode_ex, priv_decode) = unsafe { ((*ameth).priv_decode_ex, (*ameth).priv_decode) };
     let ok = if let Some(dec) = priv_decode_ex {
@@ -243,7 +243,7 @@ pub(crate) unsafe fn ossl_evp_pkey2pkcs8(pkey: *const EvpPkey) -> *mut Pkcs8Priv
             return ptr::null_mut();
         }
         // SAFETY: `pkey` is live.
-        let ameth = unsafe { (*pkey).ameth };
+        let ameth = unsafe { (*pkey).ameth() };
         if !ameth.is_null() {
             // SAFETY: `ameth` is the key's own method table.
             let priv_encode = unsafe { (*ameth).priv_encode };

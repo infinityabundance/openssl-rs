@@ -859,7 +859,7 @@ unsafe fn asym_cipher_init_legacy(
     unsafe { EVP_KEYMGMT_free(tmp_keymgmt) };
 
     // SAFETY: `ctx` is live per the contract.
-    let pmeth = unsafe { (*ctx).pmeth };
+    let pmeth = unsafe { (*ctx).pmeth() };
     if pmeth.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::ASYMCIPHER_204) };
@@ -948,9 +948,9 @@ unsafe fn evp_pkey_asym_cipher_init(
      * to a method at all. `ossl_assert` under `NDEBUG` is `(x) != 0`, so this is a live refusal
      * and not a debug-only abort (`docs/DECISIONS.md` D167). */
     // SAFETY: `ctx` is live and its `pkey` is non-NULL.
-    let pkey_keymgmt = unsafe { (*(*ctx).pkey).keymgmt };
+    let pkey_keymgmt = unsafe { (*(*ctx).pkey).keymgmt() };
     // SAFETY: `ctx` is live.
-    if !(pkey_keymgmt.is_null() || pkey_keymgmt == unsafe { (*ctx).keymgmt }) {
+    if !(pkey_keymgmt.is_null() || pkey_keymgmt == unsafe { (*ctx).keymgmt() }) {
         ERR_clear_last_mark();
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::ASYMCIPHER_67) };
@@ -959,7 +959,7 @@ unsafe fn evp_pkey_asym_cipher_init(
     }
 
     // SAFETY: `ctx` is live.
-    let ctx_keymgmt = unsafe { (*ctx).keymgmt };
+    let ctx_keymgmt = unsafe { (*ctx).keymgmt() };
     // SAFETY: `ctx_keymgmt` is live — the context is provided-side, so it has a method.
     let supported_ciph =
         unsafe { evp_keymgmt_util_query_operation_name(ctx_keymgmt, OSSL_OP_ASYM_CIPHER) };
@@ -1051,7 +1051,7 @@ unsafe fn evp_pkey_asym_cipher_init(
     /* No more legacy from here down to `legacy:`. */
 
     // SAFETY: `ctx` is live and `cipher` is live.
-    unsafe { (*ctx).op_ciph_cipher = cipher };
+    unsafe { (*ctx).set_op_ciph_cipher(cipher) };
     /* `newctx` is mandatory: `evp_asym_cipher_from_algorithm` refuses a provider that publishes no
      * `OSSL_FUNC_ASYM_CIPHER_NEWCTX`, so a fetched method always has one and the `else` below is
      * unreachable. It is written out rather than `unwrap`ped because the crate denies `unwrap_used`,
@@ -1341,7 +1341,7 @@ unsafe fn evp_pkey_asym_cipher_operate(
         /* The authority's `goto legacy`: a foreign/engine key keeps its `EVP_PKEY_METHOD`, so the
          * one-shot `pmeth->encrypt`/`decrypt` is the operation. */
         // SAFETY: `ctx` is live per the contract.
-        let pmeth = unsafe { (*ctx).pmeth };
+        let pmeth = unsafe { (*ctx).pmeth() };
         if pmeth.is_null() {
             // SAFETY: a compile-time-constant site.
             unsafe { raise_site(legacy_site) };
@@ -1385,7 +1385,7 @@ unsafe fn evp_pkey_asym_cipher_operate(
     }
 
     // SAFETY: `ctx` is live and the operation is bound, so the method is live.
-    let cipher = unsafe { (*ctx).op_ciph_cipher };
+    let cipher = unsafe { (*ctx).op_ciph_cipher() };
     ERR_set_mark();
     /* The authority passes the caller's own length, or **0** when there is no output buffer — it
      * does not skip the operation. Which of the two the provider sees is the provider's business,

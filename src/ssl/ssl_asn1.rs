@@ -41,11 +41,11 @@ use crate::asn1_leaf::{
     V_ASN1_OCTET_STRING, V_ASN1_SEQUENCE,
 };
 use crate::crypto_abi::openssl_rs_err_raise_with as raise_with;
+use crate::crypto_abi::EVP_PKEY_free;
 use crate::crypto_abi::{
     ASN1_OCTET_STRING_it, ASN1_item_d2i, ASN1_item_i2d, INT32_it, UINT32_it, ZINT32_it, ZINT64_it,
     ZUINT32_it, ZUINT64_it,
 };
-use crate::evp::pkey::EVP_PKEY_free;
 use crate::ffi::guard_ffi;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
@@ -635,7 +635,7 @@ pub unsafe extern "C" fn i2d_SSL_SESSION(input: *const SslSession, pp: *mut *mut
             // SAFETY: `peer_rpk` is a live EVP_PKEY; `i2d_PUBKEY` answers its DER length.
             peer_rpk.length = unsafe {
                 i2d_PUBKEY(
-                    s.peer_rpk.cast::<crate::evp::pkey::EvpPkey>(),
+                    s.peer_rpk.cast::<crate::evp_leaf::EvpPkey>(),
                     &mut peer_rpk.data,
                 )
             };

@@ -513,7 +513,7 @@ unsafe fn pem_read_bio_key_legacy(
                     let typed = unsafe { EVP_PKEY_set_type_str(ret, nm, slen2) };
                     let param_decode = if typed != 0 {
                         // SAFETY: `ret` is live.
-                        let ameth = unsafe { (*ret).ameth };
+                        let ameth = unsafe { (*ret).ameth() };
                         if ameth.is_null() {
                             None
                         } else {
@@ -997,7 +997,7 @@ unsafe fn pem_write_private_key_legacy(
 ) -> c_int {
     if !x.is_null() {
         // SAFETY: `x` is live per the contract.
-        let ameth = unsafe { (*x).ameth };
+        let ameth = unsafe { (*x).ameth() };
         let priv_encode = if ameth.is_null() {
             None
         } else {
@@ -1227,7 +1227,7 @@ pub unsafe extern "C" fn PEM_write_bio_Parameters(out: *mut Bio, x: *const EvpPk
 
     // The authority's `legacy:` label.
     // SAFETY: `x` is live per the contract.
-    let ameth = unsafe { (*x).ameth };
+    let ameth = unsafe { (*x).ameth() };
     let param_encode = if ameth.is_null() {
         None
     } else {
@@ -1355,7 +1355,7 @@ pub unsafe extern "C" fn PEM_write_bio_PrivateKey_traditional(
     }
 
     // SAFETY: `x` is live per the contract.
-    let ameth = unsafe { (*x).ameth };
+    let ameth = unsafe { (*x).ameth() };
     let old_priv_encode = if ameth.is_null() {
         None
     } else {

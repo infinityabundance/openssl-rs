@@ -362,7 +362,7 @@ pub(crate) unsafe fn tls_construct_extensions(s: *mut Ssl, pkt: *mut Wpacket) ->
                 return 0;
             }
 
-            use crate::evp::pkey::EVP_PKEY_free;
+            use crate::crypto_abi::EVP_PKEY_free;
 
             // The key share is built for the first configured group this reduction can complete.
             // The default list still begins with X25519, so the default policy is unchanged; a

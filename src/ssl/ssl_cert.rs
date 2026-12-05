@@ -863,7 +863,7 @@ pub(crate) static SSL_CERT_INFO: [SslCertLookup; 9] = [
 /// # Safety
 /// `pk` must be a live key; `pidx` NULL or writable; `ctx` a live context.
 pub(crate) unsafe fn ssl_cert_lookup_by_pkey(
-    pk: *const crate::evp::pkey::EvpPkey,
+    pk: *const crate::evp_leaf::EvpPkey,
     pidx: *mut usize,
     _ctx: *mut SslCtx,
 ) -> *const SslCertLookup {
@@ -882,10 +882,10 @@ pub(crate) unsafe fn ssl_cert_lookup_by_pkey(
             // (and its base id) is compared as a fallback, which is observationally the same
             // table row for every classic type. This is the crate's Phase 8 divergence, recorded
             // here rather than hidden.
-            let id = crate::evp::pkey::EVP_PKEY_get_id(pk) as u32;
-            let base = crate::evp::pkey::EVP_PKEY_get_base_id(pk) as u32;
-            if crate::evp::pkey::EVP_PKEY_is_a(pk, sn) != 0
-                || crate::evp::pkey::EVP_PKEY_is_a(pk, ln) != 0
+            let id = crate::crypto_abi::EVP_PKEY_get_id(pk) as u32;
+            let base = crate::crypto_abi::EVP_PKEY_get_base_id(pk) as u32;
+            if crate::crypto_abi::EVP_PKEY_is_a(pk, sn) != 0
+                || crate::crypto_abi::EVP_PKEY_is_a(pk, ln) != 0
                 || id == tmp_lu.pkey_nid as u32
                 || base == tmp_lu.pkey_nid as u32
             {
@@ -966,7 +966,7 @@ unsafe fn ssl_security_cert_key(s: *mut Ssl, ctx: *mut SslCtx, x: *mut X509, op:
         -1
     } else {
         // SAFETY: `pkey` is live.
-        unsafe { crate::evp::pkey::EVP_PKEY_get_security_bits(pkey) }
+        unsafe { crate::crypto_abi::EVP_PKEY_get_security_bits(pkey) }
     };
     if !s.is_null() {
         // SAFETY: `s` is live.
@@ -1265,8 +1265,8 @@ mod app_verify_callback_tests {
     use super::*;
     use crate::asn1_leaf::MBSTRING_UTF8;
     use crate::crypto_abi::ASN1_INTEGER_set;
+    use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
     use crate::evp::legacy_sha::EVP_sha256;
-    use crate::evp::pkey::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_lib::{
         SSL_CTX_free, SSL_CTX_new, SSL_CTX_set_cert_verify_callback, SSL_free,

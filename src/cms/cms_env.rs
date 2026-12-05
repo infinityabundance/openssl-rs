@@ -317,7 +317,7 @@ pub(crate) unsafe extern "C" fn ossl_cms_env_asn1_ctrl(
 
     // Something else? We'll give engines etc a chance to handle this.
     // SAFETY: `pkey` is live.
-    if unsafe { (*pkey).ameth.is_null() } {
+    if unsafe { (*pkey).ameth().is_null() } {
         return 1;
     }
     1

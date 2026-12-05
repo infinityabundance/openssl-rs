@@ -992,7 +992,7 @@ pub unsafe extern "C" fn X509_PUBKEY_set(x: *mut *mut X509Pubkey, pkey: *mut Evp
     }
 
     // SAFETY: `pkey` is live per the contract.
-    let ameth = unsafe { (*pkey).ameth };
+    let ameth = unsafe { (*pkey).ameth() };
     if !ameth.is_null() {
         // SAFETY: no preconditions; the constructor builds through the item.
         pk = X509_PUBKEY_new();
@@ -1156,7 +1156,7 @@ unsafe fn x509_pubkey_decode(ppkey: *mut *mut EvpPkey, key: *const X509Pubkey) -
     }
 
     // SAFETY: `pkey` is live and `EVP_PKEY_set_type` above succeeded, so its `ameth` is set.
-    let ameth = unsafe { (*pkey).ameth };
+    let ameth = unsafe { (*pkey).ameth() };
     // SAFETY: `ameth` is the key's own method table.
     let pub_decode = unsafe { (*ameth).pub_decode };
     match pub_decode {
@@ -1407,9 +1407,9 @@ pub unsafe extern "C" fn i2d_PUBKEY(a: *const EvpPkey, pp: *mut *mut c_uchar) ->
         return 0;
     }
     // SAFETY: `a` is live per the contract.
-    let ameth = unsafe { (*a).ameth };
+    let ameth = unsafe { (*a).ameth() };
     // SAFETY: `a` is live per the contract.
-    let has_keymgmt = !unsafe { (*a).keymgmt }.is_null();
+    let has_keymgmt = !unsafe { (*a).keymgmt() }.is_null();
     if !ameth.is_null() {
         // SAFETY: no preconditions; the constructor builds through the item.
         let xpk = X509_PUBKEY_new();

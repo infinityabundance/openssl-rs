@@ -127,8 +127,8 @@ use core::ptr;
 use core::sync::atomic::{AtomicI32, Ordering};
 
 use crate::crypto_abi::openssl_rs_err_raise_with as raise_with;
+use crate::crypto_abi::EVP_PKEY_up_ref;
 use crate::crypto_abi::{CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_new_ex_data};
-use crate::evp::pkey::EVP_PKEY_up_ref;
 use crate::ffi::guard_ffi;
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::ex_data::{
@@ -392,7 +392,7 @@ unsafe fn ssl_session_dup_intern(src: *const SslSession, ticket: c_int) -> *mut 
             }
         }
         if !s.peer_rpk.is_null() {
-            if EVP_PKEY_up_ref(s.peer_rpk.cast::<crate::evp::pkey::EvpPkey>()) == 0 {
+            if EVP_PKEY_up_ref(s.peer_rpk.cast::<crate::evp_leaf::EvpPkey>()) == 0 {
                 return ptr::null_mut();
             }
             (*dest).peer_rpk = s.peer_rpk;
@@ -563,7 +563,7 @@ unsafe impl CtxDestroy for SslSession {
                 SSL_MAX_SSL_SESSION_ID_LENGTH,
             );
             X509_free((*ptr).peer);
-            crate::evp::pkey::EVP_PKEY_free((*ptr).peer_rpk.cast());
+            crate::crypto_abi::EVP_PKEY_free((*ptr).peer_rpk.cast());
             OSSL_STACK_OF_X509_free((*ptr).peer_chain);
             // The session's object-owned C-string and blob member buffers: each is released exactly
             // once here through its validated handle, at the authority's own `file`/`line`. A NULL
@@ -3252,8 +3252,9 @@ mod cache_lifecycle_tests {
     use super::*;
     use crate::crypto_abi::BIO_new;
     use crate::crypto_abi::CRYPTO_get_ex_new_index;
+    use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
     use crate::evp::legacy_sha::EVP_sha256;
-    use crate::evp::pkey::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free, EvpPkey};
+    use crate::evp_leaf::EvpPkey;
     use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_read, BIO_write, Bio};
     use crate::runtime::ex_data::CryptoExData;
     use crate::ssl::methods::TLS_method;
