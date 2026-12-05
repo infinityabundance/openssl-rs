@@ -44,23 +44,14 @@ pub(crate) fn normalise(v: &mut Vec<Limb>) {
     }
 }
 
-/// Drop trailing zero limbs without a branch on a limb's value.
+/// The branchless highest-nonzero-limb length of `v`.
 ///
-/// The result is byte-identical to [`normalise`] for every input: the retained
-/// length is the index of the highest nonzero limb plus one (zero for an
-/// all-zero value) and every retained limb is unchanged. The difference is that
-/// the length is formed by arithmetic over `v.len()` — the caller's **public**
-/// width — instead of a `while v.last() == &0 { pop }` loop whose trip count is
-/// a function of the value. This is the trim the EC write-back uses so that a
-/// secret-derived coordinate's highest-limb position never reaches a conditional
-/// jump (PFP-20).
-///
-/// `v.len()` must be public geometry (the fixed width the caller wrote), not a
-/// secret-derived length; a fixed-width slot satisfies this. The loop count is
-/// `v.len()`; its body reads a limb only to form a `setne`-style `nonzero` value
-/// and never branches on it. Release builds compile `Vec::set_len`'s
-/// `debug_assert!` out, so the length store has no value-dependent control flow.
-pub(crate) fn normalise_branchless(v: &mut Vec<Limb>) {
+/// The result is the index of the highest nonzero limb plus one (zero for an
+/// all-zero value), formed by arithmetic over `v.len()` — the caller's **public**
+/// width — so no limb value reaches a conditional jump. It is the length half of
+/// [`normalise_branchless`], split out so a secret-owning buffer can trim without
+/// taking the `Vec` out of its owner.
+pub(crate) fn highest_nonzero_len(v: &[Limb]) -> usize {
     let mut keep = 0usize;
     for (i, &limb) in v.iter().enumerate() {
         // `0` for a zero limb, `1` otherwise, without a comparison: the top bit
@@ -69,6 +60,25 @@ pub(crate) fn normalise_branchless(v: &mut Vec<Limb>) {
         let nonzero = ((limb | limb.wrapping_neg()) >> 63) as usize;
         keep = nonzero * (i + 1) + (1 - nonzero) * keep;
     }
+    keep
+}
+
+/// Drop trailing zero limbs without a branch on a limb's value.
+///
+/// The result is byte-identical to [`normalise`] for every input: the retained
+/// length is [`highest_nonzero_len`] and every retained limb is unchanged. The
+/// difference is that the length is formed by arithmetic over `v.len()` — the
+/// caller's **public** width — instead of a `while v.last() == &0 { pop }` loop
+/// whose trip count is a function of the value. This is the trim the EC
+/// write-back uses so that a secret-derived coordinate's highest-limb position
+/// never reaches a conditional jump (PFP-20).
+///
+/// `v.len()` must be public geometry (the fixed width the caller wrote), not a
+/// secret-derived length; a fixed-width slot satisfies this. Release builds
+/// compile `Vec::set_len`'s `debug_assert!` out, so the length store has no
+/// value-dependent control flow.
+pub(crate) fn normalise_branchless(v: &mut Vec<Limb>) {
+    let keep = highest_nonzero_len(v);
     // SAFETY: `keep` is at most `v.len()` (the highest nonzero index plus one,
     // or zero). Every element below `v.len()` was initialised before this call,
     // so the retained prefix is initialised, and `Limb` is `u64`, which is

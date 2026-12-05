@@ -870,6 +870,39 @@ pub(crate) fn store_consttime_fixed(
     }
 }
 
+/// [`store_consttime_fixed`] for a magnitude that is still held by the
+/// secret-bearing owner.
+///
+/// The source [`SecretBuf`] wipes its allocation in `Drop` on **every** path,
+/// including the refusal and allocation-failure arms below. This copies its
+/// visible prefix into a destination-owned vector, which
+/// [`store_consttime_fixed`] then either moves into `dst` or cleanses on its own
+/// failure paths. No secret-derived byte is abandoned uncleansed, and the copy
+/// is the same size class the producer previously made when it transferred its
+/// result out of its own `SecretBuf`.
+///
+/// [`SecretBuf`]: crate::runtime::secret::SecretBuf
+pub(crate) fn store_consttime_fixed_secret(
+    r: Option<&mut BigNum>,
+    d: crate::runtime::secret::SecretBuf<Limb>,
+    neg: bool,
+    width: usize,
+) -> bool {
+    if d.len() > width {
+        // `d` drops and cleanses.
+        return false;
+    }
+    let Some(mut out) = crate::runtime::alloc::try_zeroed(width, 0u64) else {
+        // `d` drops and cleanses.
+        return false;
+    };
+    // `d.len() <= width == out.len()`.
+    out[..d.len()].copy_from_slice(&d);
+    // `store_consttime_fixed` cleanses `out` on every failure path and adopts it
+    // on success; `d` is cleansed by its own `Drop` when this frame returns.
+    store_consttime_fixed(r, out, neg, width)
+}
+
 /// Copy `s` into a NUL-terminated block the caller owns.
 ///
 /// This is the caller-ownership ABI edge: the block is one `CRYPTO_malloc(n, FILE, LINE)`

@@ -92,9 +92,10 @@ use crate::bn::arith::{
 use crate::bn::barrett::BarrettCtx;
 use crate::bn::bignum::{
     as_mut, as_ref, bn_get_top, bn_wexpand, copy_magnitude_fixed_width, magnitude,
-    ossl_bn_is_word_fixed_top, store_consttime, store_consttime_fixed, zero_extend_storage,
-    BN_bin2bn, BN_clear_free, BN_consttime_swap, BN_free, BN_is_bit_set, BN_is_negative, BN_is_odd,
-    BN_is_zero, BN_new, BN_num_bits, BN_set_flags, BN_set_word, BigNum, BN_FLG_CONSTTIME,
+    ossl_bn_is_word_fixed_top, store_consttime, store_consttime_fixed,
+    store_consttime_fixed_secret, zero_extend_storage, BN_bin2bn, BN_clear_free, BN_consttime_swap,
+    BN_free, BN_is_bit_set, BN_is_negative, BN_is_odd, BN_is_zero, BN_new, BN_num_bits,
+    BN_set_flags, BN_set_word, BigNum, BN_FLG_CONSTTIME,
 };
 use crate::bn::ctx::{BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new_ex, BN_CTX_start, BnCtx};
 use crate::bn::mont::{
@@ -1010,7 +1011,7 @@ unsafe fn dsa_sign_setup(
             // `r` is read again at the order's public width by the signing equation's
             // Montgomery product, so it is stored fixed-width: the trim would make its
             // recorded length a value property (the T8 class).
-            Some(value) => store_consttime_fixed(as_mut(r), value, false, q_words),
+            Some(value) => store_consttime_fixed_secret(as_mut(r), value, false, q_words),
             None => BN_div(ptr::null_mut(), r, r, (*dsa).params.q, ctx) != 0,
         };
         if !reduced_ok {

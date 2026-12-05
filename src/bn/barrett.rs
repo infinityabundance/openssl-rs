@@ -46,13 +46,23 @@
 //! The modulus, `mu`, the precomputation numerator and every window count are
 //! `PUBLIC_DATA` and stay in ordinary `Vec<Limb>`. Everything derived from the
 //! dividend is `SECRET_DATA`: the window `q1`, the products `q2 = q1*mu` and
-//! `q3*m`, the pre-reduction remainder, the conditional-subtraction scratch and
-//! the wide-dividend Horner window/accumulator. Those live in the crate's
-//! [`SecretBuf`] owner, so `Drop` volatile-wipes the whole allocation on the
-//! normal return, an early `?` and an unwind alike; none is an ordinary vector
-//! that a short lifetime would leave intact. Only the reduced residue leaves as
-//! an ordinary `Vec`, because it is the result handed to the caller's
-//! constant-time store (which cleanses the magnitude it replaces).
+//! `q3*m`, the pre-reduction remainder, the conditional-subtraction scratch, the
+//! wide-dividend Horner window/accumulator **and the final reduced residue**.
+//! Those live in the crate's [`SecretBuf`] owner, so `Drop` volatile-wipes the
+//! whole allocation on the normal return, an early `?` and an unwind alike; no
+//! secret-derived byte is ever held by an ordinary vector that a short lifetime
+//! could release intact. The residue is returned in its `SecretBuf` and only the
+//! destination store copies out of it (or adopts the destination-owned copy), so
+//! every path between production and consumption is owned by the cleansing
+//! abstraction.
+//!
+//! ## The admitted width
+//!
+//! The caller declares the dividend's limb width (public storage geometry), and
+//! an interface refuses a value with any non-zero limb beyond it rather than
+//! truncating the window read. Because the declared width is public and an
+//! admitted value has only zero limbs beyond it, the refusal branch cannot be
+//! selected by a secret value.
 //!
 //! The usual representation residual T8 remains: a returned magnitude's
 //! normalised length is value-dependent, and `normalise_branchless` only removes
@@ -110,34 +120,18 @@ impl BarrettCtx {
     /// non-zero limb at or beyond `2k` is refused (`None`) rather than silently
     /// truncated, while leading-zero limbs beyond `2k` store a value that fits
     /// and are accepted.
-    pub(crate) fn reduce(&self, x: &[Limb]) -> Option<Vec<Limb>> {
-        let mut r = self.reduce_fixed(x)?;
-        limbs::normalise_branchless(&mut r);
-        Some(r)
+    pub(crate) fn reduce(&self, x: &[Limb]) -> Option<SecretBuf<Limb>> {
+        let fixed = self.reduce_fixed_secret(x)?;
+        trim_secret(&fixed)
     }
 
     /// [`Self::reduce`] leaving the result at exactly `k` limbs.
     ///
     /// After the two conditional subtractions the residue is `< m < B^k`, so
     /// limb `k` is zero and the fixed-width truncation is exact. Every width in
-    /// this routine is then public, which is what lets `reduce_wide` and the
-    /// test-only `mul_mod_signed` keep their loop bounds off a secret-derived
-    /// magnitude length.
-    fn reduce_fixed(&self, x: &[Limb]) -> Option<Vec<Limb>> {
-        let residue = self.reduce_fixed_secret(x)?;
-        // Transfer the result; the `SecretBuf` source is wiped when it drops, so
-        // only the returned allocation survives.
-        let mut out = try_zeroed(self.k, 0u64)?;
-        out.copy_from_slice(&residue);
-        Some(out)
-    }
-
-    /// [`Self::reduce_fixed`] with every secret-derived intermediate in a
-    /// [`SecretBuf`] instead of an ordinary vector.
-    ///
-    /// The returned buffer is a secret temporary until the caller transfers it;
-    /// `Drop` wipes the whole allocation on every exit path. A value with a
-    /// non-zero limb beyond `2k` is refused rather than truncated.
+    /// this routine is then public, which is what lets `reduce_wide_fixed` and
+    /// the test-only `mul_mod_signed` keep their loop bounds off a secret-derived
+    /// magnitude length. The residue stays in the returned [`SecretBuf`].
     fn reduce_fixed_secret(&self, x: &[Limb]) -> Option<SecretBuf<Limb>> {
         let k = self.k;
         if !within_bound(x, k.checked_mul(2)?) {
@@ -186,9 +180,11 @@ impl BarrettCtx {
     /// `r` is a signature component that is stored and read again at the order's
     /// public width (DSA's `r` feeds a fixed-width Montgomery product), so the
     /// normalising trim would make its recorded length a value property. The
-    /// final window therefore returns [`Self::reduce_fixed`]'s fixed-width
-    /// residue; the value is unchanged, and only leading zero limbs differ.
-    pub(crate) fn reduce_wide_fixed(&self, x: &[Limb], width: usize) -> Option<Vec<Limb>> {
+    /// final window therefore returns the fixed-width residue from
+    /// [`Self::reduce_fixed_secret`]; the value is unchanged, and only leading
+    /// zero limbs differ. The residue stays in a [`SecretBuf`] for the caller's
+    /// destination store to copy from.
+    pub(crate) fn reduce_wide_fixed(&self, x: &[Limb], width: usize) -> Option<SecretBuf<Limb>> {
         self.reduce_wide_impl(x, width, true)
     }
 
@@ -201,26 +197,39 @@ impl BarrettCtx {
     /// consumes `k` limbs per pass, so a pass feeds `r*B^k + window < B^(2k)`
     /// to [`Self::reduce`]; `r` is always `m`'s reduced residue.
     #[cfg(test)]
-    pub(crate) fn reduce_wide(&self, x: &[Limb], width: usize) -> Option<Vec<Limb>> {
+    pub(crate) fn reduce_wide(&self, x: &[Limb], width: usize) -> Option<SecretBuf<Limb>> {
         self.reduce_wide_impl(x, width, false)
     }
 
-    fn reduce_wide_impl(&self, x: &[Limb], width: usize, fixed: bool) -> Option<Vec<Limb>> {
+    fn reduce_wide_impl(&self, x: &[Limb], width: usize, fixed: bool) -> Option<SecretBuf<Limb>> {
         let k = self.k;
         if k == 0 {
             return None;
         }
-        if width == 0 {
-            return Some(Vec::new());
-        }
-        // A value wider than the declared width would be truncated by the window
-        // read below; refuse it instead. Leading-zero limbs beyond `width` store a
-        // value that still fits and are accepted.
+        // The declared `width` is the caller's public storage width, and an
+        // admitted value has only zero limbs beyond it. Refuse a value with any
+        // non-zero limb at or beyond `width` instead of truncating it with the
+        // window read below. Checking before the zero-width fast path closes the
+        // one path that could turn a non-zero dividend at width 0 into an empty
+        // result. Because `width` is public and the admitted value has no
+        // non-zero limb beyond it, this branch cannot be selected by a secret
+        // value.
         if !within_bound(x, width) {
             return None;
         }
+        if width == 0 {
+            // The admitted value is zero. The fixed form still records `k` limbs.
+            return if fixed {
+                SecretBuf::try_zeroed(k)
+            } else {
+                SecretBuf::try_zeroed(0)
+            };
+        }
         let chunk = k.min(width);
-        let passes = width.div_ceil(chunk);
+        // `chunk >= 1`; `width >= 1`, so the ceiling division is defined.
+        let passes = width
+            .checked_add(chunk.checked_sub(1)?)?
+            .checked_div(chunk)?;
         // `r` stays at exactly `k` limbs (public) so every length in the walk is
         // public; only the window read of the caller's variable-length operand
         // inherits the representation's T8 length residual. It is a secret
@@ -232,17 +241,19 @@ impl BarrettCtx {
             crate::bn::secret::drop_probe::arm(r.as_ptr());
         }
         for pass in (0..passes).rev() {
-            let base = pass * chunk;
+            let base = pass.checked_mul(chunk)?;
             let mut t = SecretBuf::<Limb>::try_zeroed(k.checked_add(chunk)?)?;
             for (j, slot) in t.iter_mut().take(chunk).enumerate() {
-                *slot = x.get(base + j).copied().unwrap_or(0);
+                let index = base.checked_add(j)?;
+                *slot = x.get(index).copied().unwrap_or(0);
             }
             t[chunk..].copy_from_slice(&r);
             if pass == 0 {
                 // The final window's result is returned to the caller, so the
-                // trimming (or fixed-width) store happens here.
+                // trimming (or fixed-width) store happens here. The window `t`
+                // is a `SecretBuf` and is wiped when it drops.
                 return if fixed {
-                    self.reduce_fixed(&t)
+                    self.reduce_fixed_secret(&t)
                 } else {
                     self.reduce(&t)
                 };
@@ -270,7 +281,7 @@ impl BarrettCtx {
         a: &[Limb],
         b: &[Limb],
         b_negative: bool,
-    ) -> Option<Vec<Limb>> {
+    ) -> Option<SecretBuf<Limb>> {
         let k = self.k;
         // Pad both operands to the public width so the multiply's loop bounds,
         // and the reduction it feeds, carry no secret-derived length. Every buffer
@@ -305,11 +316,9 @@ impl BarrettCtx {
         for (i, slot) in out.iter_mut().enumerate() {
             *slot = (w[i] & mask) | (u[i] & !mask);
         }
-        // Transfer the result; the `SecretBuf` source is wiped on drop.
-        let mut result = try_zeroed(k, 0u64)?;
-        result.copy_from_slice(&out);
-        limbs::normalise_branchless(&mut result);
-        Some(result)
+        // The result stays in its `SecretBuf`; the normalising trim moves it to
+        // a shorter secret buffer, so no ordinary vector ever holds it.
+        trim_secret(&out)
     }
 }
 
@@ -326,6 +335,18 @@ fn within_bound(x: &[Limb], width: usize) -> bool {
         acc |= limb;
     }
     acc == 0
+}
+
+/// Return `v` trimmed to its highest non-zero limb, still in a [`SecretBuf`].
+///
+/// The trimmed length is value-dependent (the recorded T8 residual) and is used
+/// only as the new allocation's size. The source `v` is wiped by its own `Drop`
+/// after the copy, so the residue is never held by an ordinary vector.
+fn trim_secret(v: &SecretBuf<Limb>) -> Option<SecretBuf<Limb>> {
+    let keep = limbs::highest_nonzero_len(v);
+    let mut out = SecretBuf::<Limb>::try_zeroed(keep)?;
+    out.copy_from_slice(&v[..keep]);
+    Some(out)
 }
 
 /// Schoolbook multiplication over the operands' **declared** limb counts.
@@ -490,7 +511,8 @@ mod tests {
             };
             let want = norm(want);
             assert_eq!(
-                got, want,
+                &got[..],
+                &want[..],
                 "{label}: reduce mismatch for x = {x:x?}, m = {m:x?}"
             );
         }
@@ -517,7 +539,8 @@ mod tests {
             };
             let want = norm(want);
             assert_eq!(
-                got, want,
+                &got[..],
+                &want[..],
                 "{label}: reduce_wide mismatch for x = {x:x?}, m = {m:x?}"
             );
         }
@@ -543,7 +566,8 @@ mod tests {
                 product
             };
             assert_eq!(
-                got, want,
+                &got[..],
+                &want[..],
                 "{label}: mul_mod_signed mismatch a={a:x?} b={b:x?} neg={negative}"
             );
         }
@@ -621,11 +645,60 @@ mod tests {
         let Some(got) = bar.reduce(&padded) else {
             unreachable!("a fitting value is accepted")
         };
-        assert_eq!(got, vec![3]);
+        assert_eq!(&got[..], &[3u64][..]);
         let Some(got) = bar.reduce_wide_fixed(&padded, bound) else {
             unreachable!("a fitting value is accepted")
         };
-        assert_eq!(got, vec![3]);
+        assert_eq!(&got[..], &[3u64][..]);
+    }
+
+    /// The declared width is enforced: a value with a non-zero limb beyond it is
+    /// refused, including at a declared width of zero (which previously returned
+    /// an empty result for a non-zero dividend), while a value exactly at the
+    /// admitted width succeeds.
+    #[test]
+    fn width_contract_is_enforced_at_the_entry() {
+        let modulus =
+            limbs_from_hex("ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551");
+        let Some(bar) = BarrettCtx::new(&modulus) else {
+            unreachable!("a public modulus prepares")
+        };
+        let m = &modulus[..bar.k];
+
+        // Exactly `k` limbs, a value that fits the modulus' public width.
+        let width = bar.k;
+        let x = vec![1u64; width];
+        let Some(got) = bar.reduce_wide_fixed(&x, width) else {
+            unreachable!("a value at the admitted width is accepted")
+        };
+        let Some(want) = limbs::rem_fallible(&x, m) else {
+            unreachable!("the reference division succeeds")
+        };
+        assert_eq!(&got[..], &want[..]);
+
+        // One limb beyond the admitted width with a non-zero value: refused.
+        let mut over = x.clone();
+        over.push(1);
+        assert!(
+            bar.reduce_wide_fixed(&over, width).is_none(),
+            "an oversized dividend must be refused, not truncated"
+        );
+        assert!(
+            bar.reduce_wide(&over, width).is_none(),
+            "an oversized dividend must be refused, not truncated"
+        );
+
+        // A zero declared width admits only the zero value.
+        assert!(
+            bar.reduce_wide_fixed(&[1u64], 0).is_none(),
+            "a non-zero dividend cannot fit a zero declared width"
+        );
+        assert!(bar.reduce_wide(&[1u64], 0).is_none());
+        let Some(zero) = bar.reduce_wide_fixed(&[], 0) else {
+            unreachable!("the zero dividend is at a zero width")
+        };
+        assert_eq!(zero.len(), bar.k);
+        assert!(zero.iter().all(|&limb| limb == 0));
     }
 
     /// The product temporary `q1*mu` is a `SecretBuf`: the probe reads it while
@@ -659,7 +732,7 @@ mod tests {
         let Some(want) = limbs::rem_fallible(&x, &modulus[..bar.k]) else {
             unreachable!("the reference division succeeds")
         };
-        assert_eq!(reduced, norm(want));
+        assert_eq!(&reduced[..], &norm(want)[..]);
     }
 
     /// The wide-dividend Horner accumulator is a `SecretBuf` too; it is armed
@@ -700,6 +773,42 @@ mod tests {
         let Some(want) = limbs::rem_fallible(&x, &modulus[..bar.k]) else {
             unreachable!("the reference division succeeds")
         };
-        assert_eq!(reduced, norm(want));
+        assert_eq!(&reduced[..], &norm(want)[..]);
+    }
+
+    /// The final residue is returned in a `SecretBuf`. The probe is armed on that
+    /// allocation itself, so `Drop` reads the live secret bytes before the wipe
+    /// and zero after it, while the storage is still valid.
+    #[test]
+    fn residue_is_cleansed_on_release() {
+        use crate::bn::secret::drop_probe;
+
+        let modulus =
+            limbs_from_hex("ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551");
+        let Some(bar) = BarrettCtx::new(&modulus) else {
+            unreachable!("a public modulus prepares")
+        };
+        let width = 2 * bar.k + 4;
+        // A non-zero residue: 7 reduced modulo the order is 7.
+        let mut x = vec![0u64; width];
+        x[0] = 7;
+        let Some(residue) = bar.reduce_wide_fixed(&x, width) else {
+            unreachable!("a small allocation succeeds")
+        };
+        assert!(
+            residue.iter().any(|&limb| limb != 0),
+            "the residue holds secret bytes"
+        );
+
+        drop_probe::arm(residue.as_ptr());
+        drop(residue);
+        let Some(observed) = drop_probe::take() else {
+            unreachable!("the residue's Drop was observed")
+        };
+        assert!(observed.nonzero_before > 0, "the residue held secret bytes");
+        assert_eq!(
+            observed.nonzero_bytes, 0,
+            "the residue was released uncleansed"
+        );
     }
 }
