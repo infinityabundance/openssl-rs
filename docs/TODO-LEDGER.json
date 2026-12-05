@@ -1,7 +1,7 @@
 {
   "schema": "openssl-rs.todo-ledger.v1",
   "updated": "2026-12-04",
-  "integration_head": "staging@416ccd04c",
+  "integration_head": "staging@0657c142f",
   "statuses": [
     "DONE",
     "IN_PROGRESS",
@@ -11,8 +11,8 @@
     "CLOSED"
   ],
   "summary": {
-    "total": 79,
-    "DONE": 50,
+    "total": 81,
+    "DONE": 52,
     "OPEN": 19,
     "CLOSED": 3,
     "NOT_RUN": 4,
@@ -650,16 +650,32 @@
       "item": "RSA blinding unblinding multiplied the secret-derived product through a value-dependent normalise",
       "status": "DONE",
       "evidence": "Fixed 2026-12-04 at staging@416ccd04c plus this change (receipt forensics/ct-rsa-blinding/README.md 'Fixed state'). BN_BLINDING_invert_ex's Montgomery arm called BN_mod_mul_montgomery, whose store -> limbs::normalise pops trailing zero limbs in a while v.last()==0 loop. New bn_mod_mul_montgomery_fixed_top (src/bn/mont.rs) reuses the existing fixed_mont_mul fixed-top multiply (SecretBuf scratch) and stores through store_consttime_fixed, so no limb value reaches a control-flow decision. Pre-fix DSO 0d5bdb7e vs post-fix DSO e52f6893, same harness ct_rsa.c and fixture: crt_blind 5->4, crt_dec_blind 2->1, crt_exp_blind 5->4; blind-off crt/crt_dec/crt_exp unchanged 4/1/4; all outputs e6333307e55a0325. Removed top frame is BN_mod_mul_montgomery; post-fix equals the blind-off baseline. Negative control: the preserved pre-fix DSO re-run still reports 5/2/5. pfp5_diff 161/161 lines and RSA 8/8 identical to OpenSSL 3.6.4. fmt/clippy clean, 2804 passed / 0 failed / 56 ignored. Recorded divergence: the result keeps the modulus' public limb count (fixed-top) rather than trimming like the authority's bn_correct_top_consttime; a literal branchless trim was measured first and gave crt_blind 10 contexts because the computed secret length reached BN_bn2binpad, so the leak was relocated rather than eliminated. ct_release_gate.py was not modified; no witness rebind. Repeated-operation follow-up 2026-12-04 (measured NEGATIVE, not a fix): new ct_rsa.c mode crt_blind_repeat runs 8 private operations on one RSA object (same BN_BLINDING), so BN_BLINDING_update runs 7 times (callgrind: update 7, convert 8, invert 8). At DSO 92d6d2543d2d753cbfa0c17bd8bf1877ad2cd1fd110ebc48803451a5a71b315a (HEAD 1136a2e8c plus harness/test), crt_blind and crt_blind_repeat both report 4 contexts with identical top frames and offsets; no context appears on BN_BLINDING_update or BN_BLINDING_convert_ex. The update/convert multiply operands are the DRBG-drawn blinding factor a/ai and the defined message, not the tainted key material, so the fixture's taint set does not reach them. No source change was made. Single-op word e6333307e55a0325 preserved; 2805 passed / 0 failed / 56 ignored; pfp5_diff 161/161, RSA 8/8. Regression test repeated_operations_on_one_blinded_key_match_a_fresh_blinding_each_time pins shared-context byte identity against fresh blinding per operation.",
-      "next": "none for this site; the repeated-op run shows no update/convert context under this taint set (a negative result, not a discharge), so those multiplies remain unclassified against a secret-derived operand and the noncrt residue remains; statistical timing (dudect) is NOT_RUN, and gate re-binding is a separate human-reviewed step"
+      "next": "none for this site; the repeated-op run shows no update/convert context under this taint set (a negative result, not a discharge), so those multiplies remain unclassified against a secret-derived operand. The noncrt residue is now classified in CT-RSA-NONCRT-BLIND-RESIDUE (forensics/ct-residue-ranking/RANKING.md): all current blind-only contexts match-authority-variable-time. statistical timing (dudect) is NOT_RUN, and gate re-binding is a separate human-reviewed step"
     },
     {
       "id": "CT-GATE-BLINDING-MATRIX",
       "area": "CT",
       "item": "The release gate matrix does not enable blinding, so the fixed unblinding site is outside gate coverage",
       "status": "DONE",
-      "evidence": "Closed 2026-12-04 (evidence evidence/release-0.0.59/gate-blinding/; control forensics/tools/ct_blinding_gate_control.py). forensics/tools/ct_release_gate.py now has mandatory rsa-crt-blind / rsa-crt-dec-blind entries wired to the existing ct_rsa.c modes crt_blind / crt_dec_blind (blinding on, same taint set), under a distinct rsa_blind profile; REQUIRED_ENTRIES cannot shrink past them. Pre-append at libcrypto a83bc089… / libssl 5aa91bf6…: the two entries appeared UNCLASSIFIED with exactly 4 and 1 contexts, the 40 baseline witness-bound contexts unchanged (0 added / 0 removed), and no BN_mod_mul_montgomery / limbs::normalise top frame. Five witnesses (3 BN_bn2binpad + 2 rsa_ossl_mod_exp; 3+1 for crt_blind, 1 for crt_dec_blind) were appended, insertions only. Post-append gate PASS exit 0: 0 entry carrier / 0 recombination / 0 unclassified; controls unchanged (cmpcmp silent, cmpnaive FIRED, length PASS, recomb SILENT, canary FIRED). Control: a separate invocation against the preserved pre-fix DSO 0d5bdb7e… reports crt_blind 5 / crt_dec_blind 2, each with exactly one extra BN_mod_mul_montgomery top frame; with every other context witnessed, the gate classifier leaves that context UNCLASSIFIED (the exit-3 class), so the new entries fire. It is a separate control, not a second-DSO requirement of a normal PASS.",
+      "evidence": "Closed 2026-12-04 (evidence evidence/release-0.0.59/gate-blinding/; control forensics/tools/ct_blinding_gate_control.py). forensics/tools/ct_release_gate.py now has mandatory rsa-crt-blind / rsa-crt-dec-blind entries wired to the existing ct_rsa.c modes crt_blind / crt_dec_blind (blinding on, same taint set), under a distinct rsa_blind profile; REQUIRED_ENTRIES cannot shrink past them. Pre-append at libcrypto a83bc089\u2026 / libssl 5aa91bf6\u2026: the two entries appeared UNCLASSIFIED with exactly 4 and 1 contexts, the 40 baseline witness-bound contexts unchanged (0 added / 0 removed), and no BN_mod_mul_montgomery / limbs::normalise top frame. Five witnesses (3 BN_bn2binpad + 2 rsa_ossl_mod_exp; 3+1 for crt_blind, 1 for crt_dec_blind) were appended, insertions only. Post-append gate PASS exit 0: 0 entry carrier / 0 recombination / 0 unclassified; controls unchanged (cmpcmp silent, cmpnaive FIRED, length PASS, recomb SILENT, canary FIRED). Control: a separate invocation against the preserved pre-fix DSO 0d5bdb7e\u2026 reports crt_blind 5 / crt_dec_blind 2, each with exactly one extra BN_mod_mul_montgomery top frame; with every other context witnessed, the gate classifier leaves that context UNCLASSIFIED (the exit-3 class), so the new entries fire. It is a separate control, not a second-DSO requirement of a normal PASS.",
       "scope": "Release gate matrix (forensics/tools/ct_release_gate.py) plus courts/phase18/timing/ct_rsa.c modes crt_blind / crt_dec_blind.",
-      "next": "none; the control depends on the preserved pre-fix DSO 0d5bdb7e… (or its committed raw logs) and is not invoked by a normal gate run"
+      "next": "none; the control depends on the preserved pre-fix DSO 0d5bdb7e\u2026 (or its committed raw logs) and is not invoked by a normal gate run"
+    },
+    {
+      "id": "CT-RSA-NONCRT-BLIND-RESIDUE",
+      "area": "CT",
+      "item": "Non-CRT RSA blinding residue classified against the authority",
+      "status": "DONE",
+      "evidence": "2026-12-04 at staging@0657c142f (ranking forensics/ct-residue-ranking/RANKING.md; raw logs forensics/ct-rsa-blinding/raw/noncrt.cur.log, noncrt_blind.cur.log). Same driver ct_rsa.c and fixture rsa2048.der against candidate DSO a83bc089\u2026: noncrt 9 contexts (all BN_bn2binpad), noncrt_blind 11 (8 blind-path + 3 shared BN_bn2binpad); the blind-only 8 are bn_mod_mul_montgomery_fixed_top (1), fixed_mont_mul (1) and memmove (6), all observing the secret-derived operand top/length. The recorded 9->23 / 14 extra is pre-fix DSO 0d5bdb7e\u2026 only; fix 1136a2e8c removed 12 of the 14 net extras (current net +2). Verdict for all 8 blind-only contexts: matches-authority-variable-time, on pinned OpenSSL 3.6.4 source: BN_mod_exp_mont branches on secret exponent bits (crypto/bn/bn_exp.c:414,434); BN_BLINDING_invert_ex masks on n->dmax/r->top/ntop (crypto/bn/bn_blind.c:178-190); bn_mul_mont_fixed_top branches on a->top/b->top (crypto/bn/bn_mont.c:44,56). The authority binary differential is NOT_RUN and unusable: ct_rsa.c's bn_mirror (pad[8]) read top=0 on the authority (crate top=32), so mark_secret was a no-op and the 0-context run proves nothing. The pre-fix BN_mod_mul_montgomery normalise context was the only secret-dependent-without-authority counterpart and is already removed at 1136a2e8c.",
+      "next": "none for the classification; dudect/statistical timing is NOT_RUN, the authority binary comparison needs a layout-independent taint harness, and rebinding ct_release_gate.py to a83bc089\u2026 is a separate human-reviewed step"
+    },
+    {
+      "id": "CT-AUTHORITY-TAINT-HARNESS",
+      "area": "CT",
+      "item": "The authority-side ctgrind harness marks nothing secret, so every authority taint result from it is void",
+      "status": "OPEN",
+      "evidence": "Found 2026-12-05 while ranking the non-CRT blinding residue. courts/phase18/timing/ct_rsa.c taints a BIGNUM through struct bn_mirror { char pad[8]; BN_ULONG *d; int top; }, which is the crate's layout. On the authority binary top_of(dd) reads 0, so the taint range covers no limbs and mark_secret is a no-op; an authority run reports 0 contexts regardless of what the authority does. The 0-context authority result is therefore NOT evidence and must not be cited as one. Repairs, in order: derive the BIGNUM header offsets at run time (or from the authority's own headers) instead of hard-coding pad[8]; then add a positive control that the taint actually reaches a known conditional (the crate-side run already fires, so the control must fire on the authority too); then re-run only the claims that relied on it. Until then every authority-behaviour statement in the CT receipts must rest on the pinned 3.6.4 source, as forensics/ct-residue-ranking/RANKING.md does.",
+      "scope": "courts/phase18/timing/ct_rsa.c taint setup; any receipt citing an authority ctgrind context count."
     }
   ]
 }
