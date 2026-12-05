@@ -711,3 +711,32 @@ The limits stated in the third column are part of each item's scope. An item
 listed above evidences its articles only in the respect it states; where an
 article names a condition an item does not refuse, the article is enforced by the
 tool it names and not by this gate.
+
+### Reviewing a rebind: read the delta, not the table
+
+A rebind requires a human-reviewed `ct_witness_record.py` run, and automating
+that would let a build accept itself. But a reviewer asked to re-read a
+261-entry table by the third release is rubber-stamping, not reviewing.
+
+So the recorder takes `--baseline <previous.json>` and prints only the change:
+
+```
+witness delta: 3 now, 2 in the baseline
+  unchanged: 1
+  added:     1
+  removed:   0
+  chains:    1 (caller chain changed -- review these)
+  moved:     2 (address ranges shifted -- expected on a new build)
+  ADDED   ec/residue ladder 0x30..0x30
+  CHAIN   rsa/inherent BN_sub
+            was: recomb
+            now: recomb2
+```
+
+Review attention goes to `ADDED`, `REMOVED` and `CHAIN` lines. Address-only
+moves are counted, because every context moves on a new build and listing
+them would bury the signal.
+
+A **category change is treated as an addition and a removal**, so a context
+cannot keep its symbol and quietly change classification. Controls:
+`forensics/tools/tests/test_ct_witness_delta.py` (6 cases).

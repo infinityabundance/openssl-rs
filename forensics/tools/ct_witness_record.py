@@ -222,11 +222,60 @@ def python_literal(witnesses: list[gate.Witness]) -> str:
     return "\n".join(lines)
 
 
+def _delta(ours: list[dict], base: list[dict]) -> str:
+    """Summarise what changed, so a reviewer reads the delta and not the table."""
+
+    def key(w: dict) -> tuple:
+        return (w["profile"], w["pattern"], w["category"])
+
+    b = {key(w): w for w in base}
+    o = {key(w): w for w in ours}
+    added = [o[k] for k in o if k not in b]
+    removed = [b[k] for k in b if k not in o]
+    moved = 0
+    chains: list[tuple[dict, dict]] = []
+    for k in o:
+        if k in b:
+            if o[k]["instruction_range"] != b[k]["instruction_range"]:
+                moved += 1
+            if o[k]["caller_frames"] != b[k]["caller_frames"]:
+                chains.append((b[k], o[k]))
+
+    out = [
+        f"witness delta: {len(ours)} now, {len(base)} in the baseline",
+        f"  unchanged: {len(o.keys() & b.keys()) - len(chains)}",
+        f"  added:     {len(added)}",
+        f"  removed:   {len(removed)}",
+        f"  chains:    {len(chains)} (caller chain changed -- review these)",
+        f"  moved:     {moved} (address ranges shifted -- expected on a new build)",
+    ]
+    for w in added:
+        out.append(
+            f"  ADDED   {w['profile']}/{w['category']} {w['pattern']}"
+            f" {w['instruction_range'][0]}..{w['instruction_range'][1]}"
+        )
+    for w in removed:
+        out.append(f"  REMOVED {w['profile']}/{w['category']} {w['pattern']}")
+    for old, new in chains:
+        out.append(
+            f"  CHAIN   {new['profile']}/{new['category']} {new['pattern']}"
+        )
+        out.append(
+            "            was: " + " <- ".join(c["pattern"] for c in old["caller_frames"])
+        )
+        out.append(
+            "            now: " + " <- ".join(c["pattern"] for c in new["caller_frames"])
+        )
+    return "\n".join(out) + "\n"
+
+
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--run", action="append", required=True,
                    help="retained run directory (repeatable)")
     p.add_argument("--out", default=None, help="write JSON here")
+    p.add_argument("--baseline", default=None,
+                   help="previous table (JSON from --out); print only the delta")
     p.add_argument("--python", action="store_true",
                    help="also print the Python table literal")
     args = p.parse_args()
@@ -259,10 +308,15 @@ def main() -> int:
         for w in witnesses
     ]
     text = json.dumps(payload, indent=2) + "\n"
-    if args.out:
+    if args.baseline:
+        base = json.loads(Path(args.baseline).read_text())
+        sys.stdout.write(_delta(payload, base))
+    elif args.out:
         Path(args.out).write_text(text)
     else:
         sys.stdout.write(text)
+    if args.out and args.baseline:
+        Path(args.out).write_text(text)
     if args.python:
         sys.stderr.write(python_literal(witnesses) + "\n")
     return 0
