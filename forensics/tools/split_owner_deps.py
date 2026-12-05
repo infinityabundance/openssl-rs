@@ -1,22 +1,31 @@
 #!/usr/bin/env python3
-"""Derive the single-owner runtime dependency edges in `SPLIT-OWNER-DEPS.tsv`.
+"""Derive the single-owner crypto dependency edges in `SPLIT-OWNER-DEPS.tsv`.
 
 Read-only with respect to `src/`. For every line of every Rust source file that
-names one of the eight runtime modules the split must own, emit one row:
+names one of the non-root crypto subtrees the split must own, emit one row:
 
     tree    module    file    line    source
 
 `tree` classifies the referring file: `ssl` (`src/ssl/`), `apps`
 (`src/apps/`), `runtime` (the rest of `src/runtime/`), or `crypto` (every other
-module). `source` is the stripped source line; comments and literals are *not*
-masked, because a doc comment naming `runtime::mem` is still a dependency edge
-a reader must be able to move.
+module). `module` is the top-level crypto subtree named (`runtime`, `asn1`,
+`evp`, `x509`, ...). `source` is the stripped source line; comments and
+literals are *not* masked, because a doc comment naming `evp::pkey` is still a
+dependency edge a reader must be able to move.
 
-The shape is deliberately occurrence-granular: a line that names the same module
-twice produces two identical rows, exactly as the committed table records it (a
-multi-line `use` tree is still one edge, at its opening line). Text is matched
-with a boundary after the module name so `runtime::mem_coords` is not counted
-as `runtime::mem`.
+The shape is deliberately occurrence-granular: a line that names the same
+subtree twice produces two identical rows, exactly as the committed table
+records it (a multi-line `use` tree is still one edge, at its opening line).
+
+A reference is counted only in the crate-qualified form `crate::<owner>::`,
+the same form the archive-split `E0433` measurement counts. This excludes a
+nested path such as `crate::x509::store` from being attributed to the `store`
+owner, and it does not miscount a local alias (`ct::SSL_kRSA`) or an app
+dispatch (`ec::main`). Prose references such as a doc comment's bare
+`x509::dane` are not compile dependencies and are not counted. Test-only
+support (`test_support`, behind `#[cfg(test)]`) is not an owner; every other
+non-root crypto module the SSL artifact references is. `ssl` and `apps` are
+referring trees, never owners.
 
 Usage:
     python3 forensics/tools/split_owner_deps.py            # rewrite the TSV
@@ -33,18 +42,46 @@ ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / 'src'
 OUT = ROOT / 'forensics/rt-split/SPLIT-OWNER-DEPS.tsv'
 
-# Longest first: `thread_events` / `threads_common` before `thread`.
-MODULES = (
-    'thread_events',
-    'threads_common',
-    'dso_shared',
-    'err_state',
-    'thread',
-    'mem',
-    'err',
-    'init',
+# Longest first where one name is a prefix of another (`asn1_flags` before
+# `asn1`). The `crate::` prefix is required, so a nested path such as
+# `crate::x509::store` is not counted as the `store` owner.
+OWNER_TREES = (
+    'crypto_async',
+    'asn1_flags',
+    'crypto_abi',
+    'provider',
+    'packet',
+    'params',
+    'digest',
+    'pkcs12',
+    'pkcs7',
+    'engine',
+    'ml_kem',
+    'ml_dsa',
+    'modes',
+    'x509',
+    'asn1',
+    'runtime',
+    'evp',
+    'pem',
+    'rsa',
+    'dsa',
+    'sm2',
+    'rand',
+    'mac',
+    'cms',
+    'ocsp',
+    'store',
+    'srp',
+    'ffi',
+    'bn',
+    'context',
+    'dh',
+    'ec',
+    'ct',
+    'ts',
 )
-MODULE_RE = re.compile(r'runtime::(' + '|'.join(MODULES) + r')\b')
+OWNER_RE = re.compile(r'\bcrate::(' + '|'.join(OWNER_TREES) + r')::')
 
 HEADER = 'tree\tmodule\tfile\tline\tsource\n'
 
@@ -70,7 +107,7 @@ def rows():
         except OSError:
             continue
         for lineno, line in enumerate(text.splitlines(), 1):
-            for match in MODULE_RE.finditer(line):
+            for match in OWNER_RE.finditer(line):
                 out.append(
                     (tree, match.group(1), f'src/{rel.as_posix()}', str(lineno), line.strip())
                 )
