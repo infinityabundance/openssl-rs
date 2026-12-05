@@ -42,7 +42,9 @@ use core::sync::atomic::{AtomicI32, AtomicPtr, AtomicU64, Ordering};
 
 use crate::asn1::string::ASN1_STRING_free;
 use crate::bn::bignum::BigNum;
+use crate::crypto_abi::BIO_new;
 use crate::crypto_abi::OBJ_nid2sn;
+use crate::crypto_abi::{CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_new_ex_data};
 use crate::crypto_abi::{ERR_peek_error, ERR_pop_to_mark, ERR_set_mark};
 use crate::crypto_async::async_wait::{
     ASYNC_WAIT_CTX_get_all_fds, ASYNC_WAIT_CTX_get_changed_fds, ASYNC_WAIT_CTX_get_status,
@@ -62,8 +64,8 @@ use crate::runtime::bio::bss_sock::BIO_s_socket;
 use crate::runtime::bio::iolib::{BIO_get_rpoll_descriptor, BIO_get_wpoll_descriptor};
 use crate::runtime::bio::sys::memcmp;
 use crate::runtime::bio::{
-    BIO_ctrl, BIO_find_type, BIO_free_all, BIO_int_ctrl, BIO_method_type, BIO_new, BIO_next,
-    BIO_pop, BIO_push, BIO_up_ref, Bio, BioPollDescriptor, BIO_C_GET_FD, BIO_C_SET_FD, BIO_NOCLOSE,
+    BIO_ctrl, BIO_find_type, BIO_free_all, BIO_int_ctrl, BIO_method_type, BIO_next, BIO_pop,
+    BIO_push, BIO_up_ref, Bio, BioPollDescriptor, BIO_C_GET_FD, BIO_C_SET_FD, BIO_NOCLOSE,
     BIO_TYPE_DESCRIPTOR,
 };
 use crate::runtime::err::err_reasons::{
@@ -77,8 +79,8 @@ use crate::runtime::err::err_reasons::{
 };
 use crate::runtime::err::raise_with;
 use crate::runtime::ex_data::{
-    CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_get_ex_data, CRYPTO_new_ex_data,
-    CRYPTO_set_ex_data, CryptoExData, CRYPTO_EX_INDEX_SSL, CRYPTO_EX_INDEX_SSL_CTX,
+    CRYPTO_get_ex_data, CRYPTO_set_ex_data, CryptoExData, CRYPTO_EX_INDEX_SSL,
+    CRYPTO_EX_INDEX_SSL_CTX,
 };
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{NID_sha256, NID_sha512, NID_undef};
@@ -13833,7 +13835,7 @@ mod refcount_reentrancy_tests {
     #![allow(clippy::panic)]
 
     use super::*;
-    use crate::runtime::ex_data::CRYPTO_get_ex_new_index;
+    use crate::crypto_abi::CRYPTO_get_ex_new_index;
     use crate::ssl::methods::TLS_method;
     use core::sync::atomic::AtomicUsize;
 
@@ -14393,8 +14395,9 @@ mod downstream_compat_tests {
     #![allow(clippy::panic)]
 
     use super::*;
+    use crate::crypto_abi::BIO_free;
     use crate::crypto_abi::ERR_clear_error;
-    use crate::runtime::bio::{BIO_free, BIO_new_bio_pair, Bio};
+    use crate::runtime::bio::{BIO_new_bio_pair, Bio};
     use crate::ssl::methods::TLS_method;
     use core::ffi::CStr;
 
@@ -14792,7 +14795,7 @@ mod contract_tests {
         let _g = crate::test_support::lock_global_state();
         EX_FREE_SEEN.store(-1, Ordering::SeqCst);
         EX_NEW_SEEN.store(-1, Ordering::SeqCst);
-        let idx = crate::runtime::ex_data::CRYPTO_get_ex_new_index(
+        let idx = crate::crypto_abi::CRYPTO_get_ex_new_index(
             crate::runtime::ex_data::CRYPTO_EX_INDEX_SSL,
             0,
             ptr::null_mut(),

@@ -20,14 +20,15 @@
 //! reason constants have no exported equivalent and deliberately stay on the
 //! private module.
 //!
-//! The test-only allocator-injection harness (`ssl::adv_alloc`), the
-//! `free_probe` instrument, and the allocator-installation entry points used
-//! only by tests stay on the memory module: none is part of the shipped
-//! artifact's ABI, and the derivation keeps counting them.
+//! The test-only `free_probe` instrument and the private allocator helpers that
+//! are not part of the shipped artifact's ABI stay on the memory module, and the
+//! derivation keeps counting them. `CRYPTO_set_mem_functions` itself is declared
+//! here because it is an exported entry point, even though only the test harness
+//! installs it.
 //!
 //! SPDX-License-Identifier: Apache-2.0
 
-use core::ffi::{c_char, c_int, c_ulong, c_void};
+use core::ffi::{c_char, c_int, c_long, c_ulong, c_void};
 
 extern "C" {
     /// `void *CRYPTO_malloc(size_t num, const char *file, int line)`
@@ -297,6 +298,272 @@ unsafe extern "C" {
 
 const _: extern "C" fn(c_int) -> *const c_char = OBJ_nid2sn;
 const _: extern "C" fn(c_int) -> *const c_char = crate::runtime::obj::OBJ_nid2sn;
+
+// --- Exported object-name ABI (continued) -----------------------------------
+//
+// `OBJ_nid2ln` and `OBJ_txt2nid` are the long-name and text-to-NID lookups the
+// SSL tree uses. Their definitions live in the private object module; the
+// coercion items below tie each declaration to them.
+unsafe extern "C" {
+    /// `const char *OBJ_nid2ln(int n)` — NULL when there is no such NID.
+    pub(crate) safe fn OBJ_nid2ln(n: c_int) -> *const c_char;
+
+    /// `int OBJ_txt2nid(const char *s)` — `NID_undef` when unrecognised.
+    ///
+    /// # Safety
+    /// `s` must be NULL or a NUL-terminated C string valid for the call.
+    pub(crate) unsafe fn OBJ_txt2nid(s: *const c_char) -> c_int;
+}
+
+const _: extern "C" fn(c_int) -> *const c_char = OBJ_nid2ln;
+const _: extern "C" fn(c_int) -> *const c_char = crate::runtime::obj::OBJ_nid2ln;
+const _: unsafe extern "C" fn(*const c_char) -> c_int = OBJ_txt2nid;
+const _: unsafe extern "C" fn(*const c_char) -> c_int = crate::runtime::obj::OBJ_txt2nid;
+
+// --- Exported BIO ABI -------------------------------------------------------
+//
+// The SSL tree creates and releases BIOs through the exported constructors and
+// destructors. The opaque `Bio`/`BioMethod` types are the definitions' own, so
+// the declaration and the coercion carry them unchanged.
+unsafe extern "C" {
+    /// `BIO *BIO_new(const BIO_METHOD *method)` — NULL on failure.
+    ///
+    /// # Safety
+    /// `method` must be NULL or a valid method pointer valid for the call.
+    pub(crate) unsafe fn BIO_new(
+        method: *const crate::runtime::bio::BioMethod,
+    ) -> *mut crate::runtime::bio::Bio;
+
+    /// `int BIO_free(BIO *a)`
+    ///
+    /// # Safety
+    /// `bio` must be NULL or a live BIO owned by the caller and not yet freed.
+    pub(crate) unsafe fn BIO_free(bio: *mut crate::runtime::bio::Bio) -> c_int;
+}
+
+const _: unsafe extern "C" fn(
+    *const crate::runtime::bio::BioMethod,
+) -> *mut crate::runtime::bio::Bio = BIO_new;
+const _: unsafe extern "C" fn(
+    *const crate::runtime::bio::BioMethod,
+) -> *mut crate::runtime::bio::Bio = crate::runtime::bio::BIO_new;
+const _: unsafe extern "C" fn(*mut crate::runtime::bio::Bio) -> c_int = BIO_free;
+const _: unsafe extern "C" fn(*mut crate::runtime::bio::Bio) -> c_int =
+    crate::runtime::bio::BIO_free;
+
+// --- Exported ex-data ABI ---------------------------------------------------
+//
+// Ex-data registration, allocation and duplication cross the SSL tree's object
+// lifetime boundaries. `CryptoExData` and the three callback shapes are the
+// definitions' own; the coercion items below require an exact match.
+type ExNewFn = unsafe extern "C" fn(
+    *mut c_void,
+    *mut c_void,
+    *mut crate::runtime::ex_data::CryptoExData,
+    c_int,
+    c_long,
+    *mut c_void,
+);
+type ExDupFn = unsafe extern "C" fn(
+    *mut crate::runtime::ex_data::CryptoExData,
+    *const crate::runtime::ex_data::CryptoExData,
+    *mut *mut c_void,
+    c_int,
+    c_long,
+    *mut c_void,
+) -> c_int;
+
+unsafe extern "C" {
+    /// `int CRYPTO_get_ex_new_index(int class_index, long argl, void *argp,
+    ///     CRYPTO_EX_new *new_func, CRYPTO_EX_dup *dup_func, CRYPTO_EX_free *free_func)`
+    pub(crate) safe fn CRYPTO_get_ex_new_index(
+        class_index: c_int,
+        argl: c_long,
+        argp: *mut c_void,
+        new_func: Option<ExNewFn>,
+        dup_func: Option<ExDupFn>,
+        free_func: Option<ExNewFn>,
+    ) -> c_int;
+
+    /// `int CRYPTO_new_ex_data(int class_index, void *obj, CRYPTO_EX_DATA *ad)`
+    ///
+    /// # Safety
+    /// `ad` must be NULL or a live, initialised ex-data block owned by the caller.
+    pub(crate) unsafe fn CRYPTO_new_ex_data(
+        class_index: c_int,
+        obj: *mut c_void,
+        ad: *mut crate::runtime::ex_data::CryptoExData,
+    ) -> c_int;
+
+    /// `void CRYPTO_free_ex_data(int class_index, void *obj, CRYPTO_EX_DATA *ad)`
+    ///
+    /// # Safety
+    /// `ad` must be NULL or a live ex-data block owned by the caller and not yet freed.
+    pub(crate) unsafe fn CRYPTO_free_ex_data(
+        class_index: c_int,
+        obj: *mut c_void,
+        ad: *mut crate::runtime::ex_data::CryptoExData,
+    );
+
+    /// `int CRYPTO_dup_ex_data(int class_index, CRYPTO_EX_DATA *to, const CRYPTO_EX_DATA *from)`
+    ///
+    /// # Safety
+    /// `to` must be NULL or a writable ex-data block; `from` must be NULL or a live
+    /// readable ex-data block.
+    pub(crate) unsafe fn CRYPTO_dup_ex_data(
+        class_index: c_int,
+        to: *mut crate::runtime::ex_data::CryptoExData,
+        from: *const crate::runtime::ex_data::CryptoExData,
+    ) -> c_int;
+}
+
+const _: extern "C" fn(
+    c_int,
+    c_long,
+    *mut c_void,
+    Option<ExNewFn>,
+    Option<ExDupFn>,
+    Option<ExNewFn>,
+) -> c_int = CRYPTO_get_ex_new_index;
+const _: extern "C" fn(
+    c_int,
+    c_long,
+    *mut c_void,
+    Option<ExNewFn>,
+    Option<ExDupFn>,
+    Option<ExNewFn>,
+) -> c_int = crate::runtime::ex_data::CRYPTO_get_ex_new_index;
+const _: unsafe extern "C" fn(
+    c_int,
+    *mut c_void,
+    *mut crate::runtime::ex_data::CryptoExData,
+) -> c_int = CRYPTO_new_ex_data;
+const _: unsafe extern "C" fn(
+    c_int,
+    *mut c_void,
+    *mut crate::runtime::ex_data::CryptoExData,
+) -> c_int = crate::runtime::ex_data::CRYPTO_new_ex_data;
+const _: unsafe extern "C" fn(c_int, *mut c_void, *mut crate::runtime::ex_data::CryptoExData) =
+    CRYPTO_free_ex_data;
+const _: unsafe extern "C" fn(c_int, *mut c_void, *mut crate::runtime::ex_data::CryptoExData) =
+    crate::runtime::ex_data::CRYPTO_free_ex_data;
+const _: unsafe extern "C" fn(
+    c_int,
+    *mut crate::runtime::ex_data::CryptoExData,
+    *const crate::runtime::ex_data::CryptoExData,
+) -> c_int = CRYPTO_dup_ex_data;
+const _: unsafe extern "C" fn(
+    c_int,
+    *mut crate::runtime::ex_data::CryptoExData,
+    *const crate::runtime::ex_data::CryptoExData,
+) -> c_int = crate::runtime::ex_data::CRYPTO_dup_ex_data;
+
+// --- Exported CONF ABI ------------------------------------------------------
+//
+// `CONF_parse_list` parses a caller-supplied option string; the SSL tree passes
+// its own element callback and argument through it.
+type ConfListCb = unsafe extern "C" fn(*const c_char, c_int, *mut c_void) -> c_int;
+
+unsafe extern "C" {
+    /// `int CONF_parse_list(const char *list, int sep, int nospc,
+    ///     int (*list_cb)(const char *, int, void *), void *arg)`
+    ///
+    /// # Safety
+    /// `list` must be NULL or a NUL-terminated C string; `list_cb` is invoked with
+    /// pointers valid for the callback's contract.
+    pub(crate) unsafe fn CONF_parse_list(
+        list: *const c_char,
+        sep: c_int,
+        nospc: c_int,
+        list_cb: Option<ConfListCb>,
+        arg: *mut c_void,
+    ) -> c_int;
+}
+
+const _: unsafe extern "C" fn(
+    *const c_char,
+    c_int,
+    c_int,
+    Option<ConfListCb>,
+    *mut c_void,
+) -> c_int = CONF_parse_list;
+const _: unsafe extern "C" fn(
+    *const c_char,
+    c_int,
+    c_int,
+    Option<ConfListCb>,
+    *mut c_void,
+) -> c_int = crate::runtime::conf::modparse::CONF_parse_list;
+
+// --- Exported allocator-installation ABI ------------------------------------
+//
+// `CRYPTO_set_mem_functions` is the exported hook installer the test harness
+// uses; the three callback shapes are the definitions' own.
+type MemMallocFn = unsafe extern "C" fn(usize, *const c_char, c_int) -> *mut c_void;
+type MemReallocFn = unsafe extern "C" fn(*mut c_void, usize, *const c_char, c_int) -> *mut c_void;
+type MemFreeFn = unsafe extern "C" fn(*mut c_void, *const c_char, c_int);
+
+unsafe extern "C" {
+    /// `int CRYPTO_set_mem_functions(void *(*m)(size_t, const char *, int),
+    ///     void *(*r)(void *, size_t, const char *, int),
+    ///     void (*f)(void *, const char *, int))`
+    ///
+    /// # Safety
+    /// Each non-NULL callback must obey the allocator contract the memory module
+    /// documents; the hook is process-global.
+    pub(crate) unsafe fn CRYPTO_set_mem_functions(
+        malloc_fn: Option<MemMallocFn>,
+        realloc_fn: Option<MemReallocFn>,
+        free_fn: Option<MemFreeFn>,
+    ) -> c_int;
+}
+
+const _: unsafe extern "C" fn(
+    Option<MemMallocFn>,
+    Option<MemReallocFn>,
+    Option<MemFreeFn>,
+) -> c_int = CRYPTO_set_mem_functions;
+const _: unsafe extern "C" fn(
+    Option<MemMallocFn>,
+    Option<MemReallocFn>,
+    Option<MemFreeFn>,
+) -> c_int = crate::runtime::mem::CRYPTO_set_mem_functions;
+
+// --- Exported error setter --------------------------------------------------
+//
+// `openssl_rs_err_set_error` is the crate's exported error-raising entry point;
+// the SSL tree raises through it.
+unsafe extern "C" {
+    /// `void openssl_rs_err_set_error(int lib, int reason, const char *msg)`
+    ///
+    /// # Safety
+    /// `msg` must be NULL or a NUL-terminated C string valid for the call.
+    pub(crate) unsafe fn openssl_rs_err_set_error(lib: c_int, reason: c_int, msg: *const c_char);
+}
+
+const _: unsafe extern "C" fn(c_int, c_int, *const c_char) = openssl_rs_err_set_error;
+const _: unsafe extern "C" fn(c_int, c_int, *const c_char) =
+    crate::runtime::err::openssl_rs_err_set_error;
+
+// --- Exported crypto-init ABI -----------------------------------------------
+//
+// `OPENSSL_init_crypto` is the exported initialisation entry point. The opaque
+// settings type comes from the definitions' module.
+unsafe extern "C" {
+    /// `int OPENSSL_init_crypto(uint64_t opts, const OPENSSL_INIT_SETTINGS *settings)`
+    ///
+    /// # Safety
+    /// `settings` must be NULL or a live settings pointer valid for the call.
+    pub(crate) unsafe fn OPENSSL_init_crypto(
+        opts: u64,
+        settings: *const crate::runtime::init::OpenSslInitSettings,
+    ) -> c_int;
+}
+
+const _: unsafe extern "C" fn(u64, *const crate::runtime::init::OpenSslInitSettings) -> c_int =
+    OPENSSL_init_crypto;
+const _: unsafe extern "C" fn(u64, *const crate::runtime::init::OpenSslInitSettings) -> c_int =
+    crate::runtime::init::OPENSSL_init_crypto;
 
 /// Typed facade over the exported [`OPENSSL_cleanse`] for `u8`-typed callers.
 ///

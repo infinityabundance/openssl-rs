@@ -36,13 +36,15 @@
 use core::ffi::{c_char, c_int, c_ulong, c_void};
 use core::ptr;
 
+use crate::crypto_abi::CRYPTO_get_ex_new_index;
+use crate::crypto_abi::{BIO_free, BIO_new};
 use crate::ffi::guard_ffi;
 use crate::runtime::bio::bss_file::BIO_s_file;
 use crate::runtime::bio::iolib::BIO_ctrl;
-use crate::runtime::bio::{BIO_free, BIO_new, Bio, BIO_CLOSE, BIO_C_SET_FILENAME, BIO_FP_READ};
+use crate::runtime::bio::{Bio, BIO_CLOSE, BIO_C_SET_FILENAME, BIO_FP_READ};
 use crate::runtime::dir::{OPENSSL_DIR_end, OPENSSL_DIR_read, OpenSslDirCtx};
 use crate::runtime::err::raise_with;
-use crate::runtime::ex_data::{CRYPTO_get_ex_new_index, CRYPTO_EX_INDEX_X509_STORE_CTX};
+use crate::runtime::ex_data::CRYPTO_EX_INDEX_X509_STORE_CTX;
 use crate::runtime::stack::{
     OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_new_reserve, OPENSSL_sk_num,
     OPENSSL_sk_pop_free, OPENSSL_sk_push, OPENSSL_sk_value, OpenSslStack,
@@ -872,7 +874,7 @@ pub(crate) unsafe fn ssl_cert_lookup_by_pkey(
     unsafe {
         for (i, tmp_lu) in SSL_CERT_INFO.iter().enumerate() {
             let sn = crate::crypto_abi::OBJ_nid2sn(tmp_lu.pkey_nid);
-            let ln = crate::runtime::obj::OBJ_nid2ln(tmp_lu.pkey_nid);
+            let ln = crate::crypto_abi::OBJ_nid2ln(tmp_lu.pkey_nid);
             // The authority compares through `EVP_PKEY_is_a` alone. This crate's
             // `evp_pkey_name2type` (Phase 8) answers `NID_undef` for the two provider names
             // (`"rsaEncryption"`, `"rsassaPss"`) on a *legacy* key, so a legacy RSA key produced by

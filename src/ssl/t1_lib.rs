@@ -79,14 +79,14 @@ use crate::runtime::err::err_reasons::SSL_R_SSL3_EXT_INVALID_MAX_FRAGMENT_LENGTH
 use crate::runtime::err::raise_with;
 
 use crate::asn1::owned::OwnedBlock;
+use crate::crypto_abi::OBJ_nid2ln;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
     NID_dsaWithSHA1, NID_dsa_with_SHA256, NID_ecdsa_with_SHA1, NID_ecdsa_with_SHA224,
     NID_ecdsa_with_SHA256, NID_ecdsa_with_SHA384, NID_ecdsa_with_SHA512, NID_sha1,
     NID_sha1WithRSAEncryption, NID_sha224, NID_sha224WithRSAEncryption, NID_sha256,
     NID_sha256WithRSAEncryption, NID_sha384, NID_sha384WithRSAEncryption, NID_sha512,
-    NID_sha512WithRSAEncryption, NID_undef, OBJ_nid2ln, NID_ML_DSA_44, NID_ML_DSA_65,
-    NID_ML_DSA_87,
+    NID_sha512WithRSAEncryption, NID_undef, NID_ML_DSA_44, NID_ML_DSA_65, NID_ML_DSA_87,
 };
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::ssl::ssl_cert::ssl_security;

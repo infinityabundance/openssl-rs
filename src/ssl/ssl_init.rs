@@ -48,7 +48,7 @@ fn ossl_init_ssl_base() {
 ///
 /// # Safety
 /// `settings` must be NULL or a live `OPENSSL_INIT_SETTINGS` that also satisfies
-/// [`crate::runtime::init::OPENSSL_init_crypto`]'s settings contract, because this
+/// [`crate::crypto_abi::OPENSSL_init_crypto`]'s settings contract, because this
 /// function forwards the pointer there unchanged: its `filename` and `appname` fields must
 /// each be NULL or NUL-terminated C strings that stay live until this function returns,
 /// and the object itself must not be moved, freed, or concurrently written for the

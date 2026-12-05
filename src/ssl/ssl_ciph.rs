@@ -889,7 +889,7 @@ unsafe fn set_ciphersuites(currciphers: *mut *mut OpenSslStack, str_: *const c_c
     if nonzero {
         // SAFETY: `str_` is NUL-terminated; `newciphers` is live; the callback is this module's.
         let rc = unsafe {
-            crate::runtime::conf::modparse::CONF_parse_list(
+            crate::crypto_abi::CONF_parse_list(
                 str_,
                 b':' as c_int,
                 1,

@@ -126,13 +126,13 @@ use core::ffi::{c_char, c_int, c_long, c_uint, c_ulong, c_void};
 use core::ptr;
 use core::sync::atomic::{AtomicI32, Ordering};
 
+use crate::crypto_abi::{CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_new_ex_data};
 use crate::evp::pkey::EVP_PKEY_up_ref;
 use crate::ffi::guard_ffi;
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::err::raise_with;
 use crate::runtime::ex_data::{
-    CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_get_ex_data, CRYPTO_new_ex_data,
-    CRYPTO_set_ex_data, CRYPTO_EX_INDEX_SSL_SESSION,
+    CRYPTO_get_ex_data, CRYPTO_set_ex_data, CRYPTO_EX_INDEX_SSL_SESSION,
 };
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_str::OwnedCStr;
@@ -2743,7 +2743,8 @@ mod refcount_reentrancy_tests {
     #![allow(clippy::panic)]
 
     use super::*;
-    use crate::runtime::ex_data::{CRYPTO_get_ex_new_index, CryptoExData};
+    use crate::crypto_abi::CRYPTO_get_ex_new_index;
+    use crate::runtime::ex_data::CryptoExData;
     use core::sync::atomic::AtomicUsize;
 
     static REENTER_TARGET: AtomicUsize = AtomicUsize::new(0);
@@ -2904,7 +2905,7 @@ mod alias_ownership_tests {
         let session = new_cached_session(ctx);
 
         // SAFETY: the class/index registration has no object preconditions.
-        let idx = crate::runtime::ex_data::CRYPTO_get_ex_new_index(
+        let idx = crate::crypto_abi::CRYPTO_get_ex_new_index(
             crate::runtime::ex_data::CRYPTO_EX_INDEX_SSL_CTX,
             0,
             ptr::null_mut(),
@@ -3249,10 +3250,12 @@ mod cache_lifecycle_tests {
     #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
     use super::*;
+    use crate::crypto_abi::BIO_new;
+    use crate::crypto_abi::CRYPTO_get_ex_new_index;
     use crate::evp::legacy_sha::EVP_sha256;
     use crate::evp::pkey::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free, EvpPkey};
-    use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_new, BIO_read, BIO_write, Bio};
-    use crate::runtime::ex_data::{CRYPTO_get_ex_new_index, CryptoExData};
+    use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_read, BIO_write, Bio};
+    use crate::runtime::ex_data::CryptoExData;
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_ciph_table::SSL_OP_NO_TICKET;
     use crate::ssl::ssl_lib::{

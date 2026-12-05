@@ -79,8 +79,8 @@ use core::ffi::{c_char, c_int, c_long, c_uint, c_void};
 use core::ptr;
 use core::sync::atomic::{AtomicU8, Ordering};
 
+use crate::crypto_abi::CONF_parse_list;
 use crate::ffi::guard_ffi;
-use crate::runtime::conf::modparse::CONF_parse_list;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::stack::{OPENSSL_sk_free, OpenSslStack};

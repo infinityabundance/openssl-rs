@@ -3237,7 +3237,7 @@ pub(crate) unsafe fn ssl_get_ec_curve_nid(pkey: *const crate::evp::pkey::EvpPkey
     crate::crypto_abi::ERR_pop_to_mark();
     if named {
         // SAFETY: a positive answer means `gname` holds NUL-terminated text.
-        return unsafe { crate::runtime::obj::OBJ_txt2nid(gname.as_ptr()) };
+        return unsafe { crate::crypto_abi::OBJ_txt2nid(gname.as_ptr()) };
     }
     // SAFETY: `pkey` is live.
     if unsafe { crate::evp::pkey::EVP_PKEY_get_base_id(pkey) } != crate::evp::pkey_ctx::EVP_PKEY_EC
@@ -6768,8 +6768,9 @@ mod tls12_flight_body_tests {
     /// it as one four-byte handshake message.
     #[test]
     fn server_hello_done_writes_an_empty_body() {
+        use crate::crypto_abi::BIO_new;
         use crate::runtime::bio::bss_mem::BIO_s_mem;
-        use crate::runtime::bio::{BIO_ctrl_pending, BIO_new, BIO_read};
+        use crate::runtime::bio::{BIO_ctrl_pending, BIO_read};
         use crate::ssl::methods::TLS_method;
         use crate::ssl::ssl_lib::{SSL_CTX_free, SSL_CTX_new, SSL_free, SSL_new};
 
@@ -7042,7 +7043,7 @@ mod adv_probe {
                 "the connection must carry a certificate slot"
             );
             (*cpk).x509 = x;
-            let bio = crate::runtime::bio::BIO_new(crate::runtime::bio::bss_mem::BIO_s_mem());
+            let bio = crate::crypto_abi::BIO_new(crate::runtime::bio::bss_mem::BIO_s_mem());
             assert!(!bio.is_null(), "a memory BIO must be allocatable");
             (*s).wbio = bio; // ownership transferred; `SSL_free` releases it
             assert_eq!(
@@ -7078,6 +7079,7 @@ mod tls12_group_tests {
     use super::*;
     use core::ffi::{c_int, c_long, c_uint, c_void, CStr};
 
+    use crate::crypto_abi::{BIO_free, BIO_new};
     use crate::crypto_abi::{ERR_clear_error, ERR_get_error, ERR_peek_error};
     use crate::evp::asymcipher::{EVP_PKEY_encrypt, EVP_PKEY_encrypt_init};
     use crate::evp::legacy_sha::EVP_sha256;
@@ -7090,8 +7092,7 @@ mod tls12_group_tests {
     use crate::rsa::ctrl::EVP_PKEY_CTX_set_rsa_padding;
     use crate::runtime::bio::Bio;
     use crate::runtime::bio::{
-        bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_free, BIO_new, BIO_new_bio_pair, BIO_read,
-        BIO_write,
+        bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_new_bio_pair, BIO_read, BIO_write,
     };
     use crate::runtime::obj as o;
     use crate::ssl::methods::TLS_method;
@@ -9854,9 +9855,10 @@ mod client_hello_parse_tests {
     use super::*;
     use core::ffi::c_long;
 
+    use crate::crypto_abi::BIO_new;
     use crate::crypto_abi::ERR_clear_error;
     use crate::crypto_abi::ERR_get_error;
-    use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_new, BIO_read};
+    use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_read};
     use crate::runtime::stack::{OPENSSL_sk_num, OPENSSL_sk_value};
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_ciph_table::SslCipher;

@@ -5798,9 +5798,10 @@ mod certificate_request_sigalgs {
     #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
     use super::*;
+    use crate::crypto_abi::BIO_new;
     use crate::crypto_abi::{ERR_clear_error, ERR_get_error};
     use crate::evp::pkey::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free, EvpPkey};
-    use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_new, BIO_read};
+    use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_read};
     use crate::runtime::obj as o;
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_lib::{SSL_CTX_free, SSL_CTX_new, SSL_free, SSL_new};
@@ -6248,6 +6249,7 @@ mod dhe_tests {
 
     use super::*;
     use crate::bn::bignum::{BN_bin2bn, BN_bn2bin, BN_free, BigNum};
+    use crate::crypto_abi::BIO_new;
     use crate::crypto_abi::{ERR_clear_error, ERR_get_error};
     use crate::evp::digest::{EVP_DigestSign, EVP_DigestSignInit, EVP_MD_CTX_new};
     use crate::evp::legacy_sha::EVP_sha256;
@@ -6267,7 +6269,7 @@ mod dhe_tests {
         EVP_PKEY_CTX_set_rsa_mgf1_md, EVP_PKEY_CTX_set_rsa_padding,
         EVP_PKEY_CTX_set_rsa_pss_saltlen,
     };
-    use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_new, BIO_read, BIO_write};
+    use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_read, BIO_write};
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_ciph::ssl3_get_cipher_by_id;
     use crate::ssl::ssl_lib::{
