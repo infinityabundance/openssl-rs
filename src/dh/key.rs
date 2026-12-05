@@ -1883,7 +1883,16 @@ mod tests {
 
             let mut after = vec![0u8; len];
             ladder_probe::reset();
-            assert!(DH_compute_key(after.as_mut_ptr(), peer_pub, dh) > 0);
+            // The padding matters: `DH_compute_key` strips leading zero bytes (its
+            // documented RFC 5246 behaviour), while `expected` below is the fixed
+            // modulus-width encoding. The random `peer_pub` has a zero top byte about
+            // one time in 256, so choosing the padded export keeps this an exact-value
+            // assertion for every peer rather than one that depends on that byte.
+            assert_eq!(
+                DH_compute_key_padded(after.as_mut_ptr(), peer_pub, dh),
+                len as c_int,
+                "the padded export fills the modulus width"
+            );
             assert_eq!(
                 ladder_probe::ladder_bits(),
                 vec![2048],
