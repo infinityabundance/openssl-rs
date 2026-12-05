@@ -11,8 +11,8 @@
     "CLOSED"
   ],
   "summary": {
-    "total": 83,
-    "DONE": 54,
+    "total": 84,
+    "DONE": 55,
     "OPEN": 19,
     "CLOSED": 3,
     "NOT_RUN": 4,
@@ -685,6 +685,14 @@
       "evidence": "Closed 2026-12-05. courts/phase18/timing/ct_rsa.c now detects the BIGNUM header at run time: a two-limb probe locates the limb pointer (authority d_off=0/top_off=8/dmax_off=12; crate d_off=8/top_off=16), verifies the pointer is mapped and dereferences to the probe limbs, caches the result and prints ctrsa.bn_layout=...; there is no compile-time switch. Hard failure: ct_fail() aborts when detection finds no layout, when top<=0 for a non-zero BN_num_bits, when the limb pointer is NULL for a non-zero value, or when taint was requested but zero limbs were marked. Exercised: a test-only copy with an unmatchable probe prints ctrsa.FATAL: layout detection failed ... and exits 134. Positive control: new cmpnaive/cmpcmp modes; on the pinned authority binary 611e511d... cmpnaive fires (4096 errors / 1 context) and cmpcmp is silent (0/0). Authority re-runs (raw/auth.noncrt.repaired.log, auth.noncrt_blind.repaired.log): noncrt 0->2 contexts (bn_correct_top called by BN_mod_exp_mont_consttime; bn2binpad), noncrt_blind 0->3 (bn_correct_top + bn2binpad x2). The crate stays 9/11 with the repaired driver (raw/noncrt.repaired.log, noncrt_blind.repaired.log). RANKING.md A.4/A.5 corrected: rsa_ossl_private_encrypt sets BN_FLG_CONSTTIME, so BN_mod_exp_mont_consttime runs, not the variable-time exponent window; no authority context appears at bn_exp.c:414/434, BN_BLINDING_invert_ex or bn_mul_mont_fixed_top. The authority is variable-time on the result top at bn_correct_top/bn2binpad, so the crate's 8 blind-only frames are narrowed to authority-variable-on-the-same-secret-derived-top with no same-function counterpart observed. Receipt forensics/ct-authority-harness/README.md. forensics/tools/ct_release_gate.py and all gate witnesses were not modified.",
       "scope": "courts/phase18/timing/ct_rsa.c taint setup; any receipt citing an authority ctgrind context count.",
       "next": "none; dudect/statistical timing is NOT_RUN, and the authority binary cannot observe top-metadata branches under this limb-contents taint model."
+    },
+    {
+      "id": "CT-SYMMETRIC-TABLE-AUDIT",
+      "area": "CT",
+      "item": "Secret-dependent table indices, branches and loop bounds in the symmetric primitives (source audit, not a measurement)",
+      "status": "DONE",
+      "evidence": "2026-12-04 source audit at staging@ad62e369b; evidence forensics/ct-symmetric-audit/AUDIT.md. Every audited primitive is classified with file:line evidence: AES product path is the fixslice bitslice / AES-NI with a computed S-box and no T-tables (src/aes/portable.rs:99-146,1303-1310; src/aes.rs:246-256,388-398); GHASH is a fixed 128-iteration masked multiply / pclmul, no last4/rem_4bit (src/modes/gcm.rs:153-160,174-188); Poly1305 is u64 limbs with masked reduce/select (src/mac/poly1305.rs:194-251,280-285); ChaCha20 and scrypt Salsa20 are fixed ARX (src/chacha.rs:101-121; src/provider/kdf.rs:7576-7622); SHA-1/2/3 index only public round constants by public counters (src/digest/sha1.rs:67-96; src/digest/sha2.rs:247-248,413-416; src/digest/sha3.rs:99,109,138-180); HMAC/HKDF have no table; RSA PKCS#1 v1.5/OAEP/PSS and DSA/EC padding index no secret table (src/rsa/mod.rs:1843-1981). No secret-indexed access on the default path; no fix required, so no separate OPEN item is opened. The table AES in src/aes/reference.rs is cfg(test) only (src/aes.rs:39-45) and the table AES in forensics/authorities/src/openssl-3.6.4/crypto/aes/aes_core.c:706 is the pinned C authority corpus, not the product path. memcheck/ctgrind reports branches, not address patterns, so this class is invisible to it; dudect is NOT_RUN. Out of scope and recorded: DES/RC2/Blowfish/CAST/SEED in src/cipher_tables.rs are table-based legacy ciphers and are not claimed constant-time.",
+      "next": "none for the audited primitives; a separate batch may classify the legacy DES/RC2/Blowfish/CAST/SEED tables in src/cipher_tables.rs, and a dudect-style timing measurement remains NOT_RUN."
     }
   ]
 }
