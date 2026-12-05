@@ -2,9 +2,9 @@
 
 ## Identity
 
-- Source: `staging@af3279490` plus the working-tree change in this batch
-  (`src/bn/arith.rs`, `src/bn/implicit_flow.rs`, `src/dsa/ossl.rs`,
-  `src/ec/smpl.rs`, `src/ec/mont.rs` and the registry).
+- Source: `staging@d4657af2d` plus the working-tree change in this batch
+  (`src/bn/barrett.rs`, `src/bn/arith.rs`, `src/ec/smpl.rs`, `src/dsa/ossl.rs`
+  and the registry).
 - Registry: `forensics/ct-implicit-flow/SITES.whitelist`.
 - No commit, push, tag or publish was made by this batch.
 
@@ -58,49 +58,67 @@ The test reuses the crate's existing fixtures, not a new harness:
 | SM2 sign | the `test/sm2_internal_test.c` Annex A private key |
 | DH agreement | `DH_new_by_nid(NID_ffdhe2048)` |
 
-## Result after this batch: 16 sources → 14 sites, 2 fixed
+## Result after this batch: 14 sites → 11 sites, 3 more fixed (5 total)
 
-Before this batch the representative operations reached **16** distinct
-normalising stores (13 internal sources + 3 boundaries). This batch traced each
-internal site's downstream read with a test-only backtrace and applied the
-campaign's existing fixed-width pattern where the stored length escapes on a
-key/nonce-derived value. Two sites are no longer reached (**16 → 14**):
+Before this batch the representative operations reached **14** distinct
+normalising stores (13 internal sources + 3 boundaries, after the earlier batch
+fixed two). This batch added a fixed-width **plain-field product** and a
+fixed-width **inverse**, reused at the P-256 simple-ladder and plain-field
+inverse call sites, so three more sources are no longer reached (**14 → 11**):
 
 | site | verdict before | disposition |
 |---|---|---|
-| `src/bn/arith.rs:805` `mod_add_reduced_ct` | CHANNEL | **FIXED** — generic `ladder_step`/`ladder_post` now use `mod_add_reduced_ct_fixed` (`store_consttime_fixed`) |
-| `src/bn/mont.rs:1925` `BN_mod_exp_mont_consttime` normalising arm | CHANNEL | **FIXED** — the mont field inverse now publishes through `bn_mod_exp_mont_consttime_fixed_top` |
+| `src/bn/arith.rs:469` `BN_mul` | CHANNEL | **FIXED** — `ossl_ec_GFp_simple_ladder_pre`/`_ladder_post` take `mod_mul_fixed_width` (`BarrettCtx::mul_mod_fixed`) |
+| `src/bn/arith.rs:649` `BN_nnmod` | CHANNEL | **FIXED** — the same product reduces at the fixed `2k`-limb Barrett width; `BN_nnmod` is no longer on the P-256 field path |
+| `src/bn/arith.rs:1296` `mod_inverse_impl` const-time store | CHANNEL | **FIXED** — the plain field inverse and DSA's blinding-factor inverse take `mod_inverse_fixed_width` (public-exponent window) |
+| `src/bn/arith.rs:805` `mod_add_reduced_ct` | CHANNEL | **FIXED** (earlier) — generic `ladder_step`/`ladder_post` use `mod_add_reduced_ct_fixed` |
+| `src/bn/mont.rs:1925` `BN_mod_exp_mont_consttime` normalising arm | CHANNEL | **FIXED** (earlier) — the mont field inverse publishes through `bn_mod_exp_mont_consttime_fixed_top` |
 
-The 14 remaining sites are classified per site in `SITES.whitelist`:
+The fixed product pads both operands to the modulus' public limb width `k`,
+multiplies over exactly `k × k` limbs, and reduces the `2k`-limb dividend with
+the existing fixed-width Barrett reduction; every loop bound is public geometry.
+The inverse raises the base to the public exponent `m - 2` by a fixed-window
+(`w = 4`) square-and-multiply over that product, so the schedule, table index and
+iteration count depend only on the public modulus. Both results are stored at
+exactly `k` limbs, so the next field operation reads public geometry.
 
-- **BOUNDARY (3, unchanged):** `src/dsa/ossl.rs:369`, `src/sm2/sign.rs:441`
-  (published signature `s`) and `src/ec/smpl.rs:2922` (`declassify_coordinate`).
-- **INERT (7):** `src/bn/arith.rs:141,177,203,294,1386`;
+The 11 remaining sites are classified per site in `SITES.whitelist`:
+
+- **BOUNDARY (3, unchanged):** `src/dsa/ossl.rs:370`, `src/sm2/sign.rs:441`
+  (published signature `s`) and `src/ec/smpl.rs:2979` (`declassify_coordinate`).
+- **INERT (7):** `src/bn/arith.rs:142,178,204,295,1474`;
   `src/bn/bignum.rs:1781`; `src/bn/mont.rs:1155`. They are reached only from
   `ossl_ec_GFp_simple_ladder_pre`, which acts on the **public base point** (the
   peer public key for ECDH, the generator for SM2 sign) and fresh
   `BN_priv_rand_range` blinding — never on the private scalar or nonce. The DSA
   nonce `BN_add` path was replaced by `add_fixed_width` in `dsa_sign_setup`, so
-  `:141` no longer carries a nonce length.
-- **CHANNEL, UNRESOLVED (4):** `src/bn/arith.rs:469` (`BN_mul`), `:649`
-  (`BN_nnmod`), `:1296` (`mod_inverse_impl` constant-time store) and
-  `src/bn/mont.rs:1347` (`BN_mod_mul_montgomery`). They run on the **secret
-  result point** in the *non-admitted* P-256 simple and SM2 Montgomery
-  `ladder_step`/`ladder_post`, and the next field operation reads the normalised
-  length. The existing fixed dataflow is admitted only for P-384/P-521, and no
-  fixed-width plain-field product/inverse exists, so removing these four is
-  outside this batch's "reuse an existing variant" bound. They stay OPEN.
+  `:142` no longer carries a nonce length.
+- **CHANNEL, UNRESOLVED (1):** `src/bn/mont.rs:1347`
+  (`BN_mod_mul_montgomery`). It runs on SM2's secret coordinates in the
+  Montgomery `ladder_step`/`ladder_post`, and the next mont field operation
+  reads the normalised length. `mod_mul_montgomery_fixed_width` exists but needs
+  the group's mont context, which the generic step does not have; removing it
+  needs SM2 admission to the fixed-width Montgomery workspace step. It stays
+  OPEN.
 
-Consumers established by the backtrace:
+The three P-256 plain-field sources are no longer reached: the fixed product
+replaces `BN_mul`/`BN_nnmod` in `ladder_pre`/`ladder_post`, and the fixed inverse
+replaces the const-time store in both the plain `field_inv` and DSA's
+blinding-factor inverse. Their former consumers were:
+
+Consumers established by the backtrace (now fed fixed-width values):
 
 - `469`/`649`: `ossl_ec_GFp_simple_ladder_post` writes `(*r).x`/`(*r).y`
-  (CONSTTIME) through `field_mul` = `BN_mod_mul`; the following `field_mul` and
-  the ECDH fixed-width export stage (`ossl_ecdh_simple_compute_key` →
-  `stage_coordinate_fixed`) read the length.
-- `1296`: `ossl_ec_GFp_simple_field_inv` during `ladder_post`; the unblind
-  `field_mul` reads the inverse's length.
+  (CONSTTIME) through `field_mul`; the product and squaring now go through
+  `mod_mul_fixed_width`, and the ECDH fixed-width export stage
+  (`ossl_ecdh_simple_compute_key` → `stage_coordinate_fixed`) reads a public
+  width.
+- `1296`: `ossl_ec_GFp_simple_field_inv` during `ladder_post`; the blinding
+  product, the public-exponent inverse and the unblind product all keep the
+  modulus' public width.
 - `1347`: `ossl_ec_GFp_mont_field_sqr`/`_mul` in SM2's `ladder_step`/
-  `ladder_post`; the next mont field operation reads the length.
+  `ladder_post`; the next mont field operation still reads the length. This is
+  the one site left OPEN.
 
 None of the sites trimmed on this input (the values were full width), so this
 is a source-*context* set, not a trim count.
@@ -110,9 +128,9 @@ is a source-*context* set, not a trim count.
 The test prints, to stderr:
 
 ```
-implicit-flow tripwire: 14 distinct normalising-store site(s) on secret-marked
-values, 14 whitelisted (normalise-on-secret is a ctgrind-visible lower bound)
-  src/bn/arith.rs:141 [no-trim, shared] ecdh,sm2-sign
+implicit-flow tripwire: 11 distinct normalising-store site(s) on secret-marked
+values, 11 whitelisted (normalise-on-secret is a ctgrind-visible lower bound)
+  src/bn/arith.rs:142 [no-trim, shared] ecdh,sm2-sign
   ...
 ```
 
@@ -134,8 +152,8 @@ and an unwhitelisted site is named in the failure message.
   path; the site set is the same.
 - Zero sites for RSA and DH is a property of **this** fixture and path, not a
   claim that no other RSA/DH caller can normalise a secret.
-- The four UNRESOLVED channels are named, not counted as fixed. The ledger stays
-  OPEN until they are fixed and re-measured.
+- The one UNRESOLVED channel is named, not counted as fixed. The ledger stays
+  OPEN until it is fixed and re-measured.
 
 ## Reproduction
 
@@ -150,6 +168,7 @@ env OPENSSL_RS_COURT_MEM=4g OPENSSL_RS_COURT_MEMSWAP=4g \
 ```
 
 Production impact: the probe and all recording are `#[cfg(test)]`; the stores
-carry `#[cfg_attr(test, track_caller)]`. The production change is the three
-fixed-width substitutions above and the DSA `add_fixed_width`; no public API and
-no exported symbol changed.
+carry `#[cfg_attr(test, track_caller)]`. The production change is the fixed-width
+plain-field product and inverse, their P-256 ladder and plain-field-inverse call
+sites, the DSA blinding-factor inverse, and the earlier `add_fixed_width` and
+`fixed_top` substitutions; no public API and no exported symbol changed.

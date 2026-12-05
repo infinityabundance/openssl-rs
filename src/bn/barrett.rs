@@ -278,6 +278,120 @@ impl BarrettCtx {
         None
     }
 
+    /// The modulus' public limb width `k`.
+    pub(crate) fn width(&self) -> usize {
+        self.k
+    }
+
+    /// `a * b mod m` at the modulus' public limb width, in a fixed pattern.
+    ///
+    /// Both operands are zero-padded to `k` limbs before the schoolbook product,
+    /// so the multiply's loop bounds and the `2k`-limb reduction that follows are
+    /// functions of public geometry alone. `a` and `b` must each represent a value
+    /// below `B^k` (a reduced residue); a wider value is refused rather than
+    /// truncated. The result is exactly `k` limbs and stays in a [`SecretBuf`].
+    pub(crate) fn mul_mod_fixed(&self, a: &[Limb], b: &[Limb]) -> Option<SecretBuf<Limb>> {
+        let k = self.k;
+        if !within_bound(a, k) || !within_bound(b, k) {
+            return None;
+        }
+        let mut pa = SecretBuf::<Limb>::try_zeroed(k)?;
+        for (i, slot) in pa.iter_mut().enumerate() {
+            *slot = a.get(i).copied().unwrap_or(0);
+        }
+        let mut pb = SecretBuf::<Limb>::try_zeroed(k)?;
+        for (i, slot) in pb.iter_mut().enumerate() {
+            *slot = b.get(i).copied().unwrap_or(0);
+        }
+        let product = fixed_mul(&pa, &pb)?;
+        self.reduce_fixed_secret(&product)
+    }
+
+    /// `a^(m-2) mod m` for a public odd modulus `m > 2`, in a fixed window.
+    ///
+    /// Fermat's little theorem makes this the inverse only when `m` is prime; the
+    /// caller supplies a prime field or order modulus. The exponent `m - 2`, its
+    /// bit length and every window digit are derived from the public modulus, so
+    /// the schedule's control flow depends on no secret. The base, the power table
+    /// and the accumulator are secret and stay in [`SecretBuf`]s. Returns exactly
+    /// `k` limbs, or `None` for an even/zero modulus (outside the Fermat domain) or
+    /// an operand wider than `k`.
+    pub(crate) fn inv_mod_fixed(&self, a: &[Limb]) -> Option<SecretBuf<Limb>> {
+        const WINDOW: usize = 4;
+        let k = self.k;
+        if k == 0 || !within_bound(a, k) {
+            return None;
+        }
+        let exponent = self.exponent_minus_two()?;
+        let top = *exponent.last()?;
+        let bits = exponent
+            .len()
+            .checked_sub(1)?
+            .checked_mul(u64::BITS as usize)?
+            .checked_add((u64::BITS - top.leading_zeros()) as usize)?;
+        let windows = bits.checked_add(WINDOW - 1)?.checked_div(WINDOW)?;
+        let table_len = 1usize.checked_shl(WINDOW as u32)?;
+
+        // table[i] = a^i mod m, for the public index i. Every entry is k limbs.
+        let mut table: Vec<SecretBuf<Limb>> = Vec::new();
+        table.try_reserve_exact(table_len).ok()?;
+        let mut one = SecretBuf::<Limb>::try_zeroed(k)?;
+        one[0] = 1;
+        table.push(one);
+        let mut base = SecretBuf::<Limb>::try_zeroed(k)?;
+        for (i, slot) in base.iter_mut().enumerate() {
+            *slot = a.get(i).copied().unwrap_or(0);
+        }
+        for _ in 1..table_len {
+            let prev = table.last()?;
+            let next = self.mul_mod_fixed(prev, &base)?;
+            table.push(next);
+        }
+
+        let mut acc = SecretBuf::<Limb>::try_zeroed(k)?;
+        acc[0] = 1;
+        for window in (0..windows).rev() {
+            // A fixed number of squarings per window, then the selection by the
+            // public window digit; neither count depends on the secret base.
+            for _ in 0..WINDOW {
+                acc = self.mul_mod_fixed(&acc, &acc)?;
+            }
+            let offset = window.checked_mul(WINDOW)?;
+            let mut digit = 0usize;
+            for j in 0..WINDOW {
+                let index = offset.checked_add(j)?;
+                digit |= (bit_at(&exponent, index) as usize) << j;
+            }
+            acc = self.mul_mod_fixed(&acc, &table[digit])?;
+        }
+        Some(acc)
+    }
+
+    /// `m - 2` as public data, or `None` unless `m` is odd and greater than two.
+    fn exponent_minus_two(&self) -> Option<Vec<Limb>> {
+        if self.m.first().copied().unwrap_or(0) & 1 == 0 {
+            return None;
+        }
+        let mut e = self.m.clone();
+        let mut borrow = 2u64;
+        for limb in e.iter_mut() {
+            let (d, b) = limb.overflowing_sub(borrow);
+            *limb = d;
+            borrow = u64::from(b);
+            if borrow == 0 {
+                break;
+            }
+        }
+        if borrow != 0 {
+            return None;
+        }
+        limbs::normalise(&mut e);
+        if e.is_empty() {
+            return None;
+        }
+        Some(e)
+    }
+
     /// `a * b mod m`, or `a * (-b) mod m` when `b_negative`, for `a, b < m`.
     ///
     /// Retained as the test-only oracle for the signed-residue shape: the SM2
@@ -334,6 +448,16 @@ impl BarrettCtx {
         // a shorter secret buffer, so no ordinary vector ever holds it.
         trim_secret(&out)
     }
+}
+
+/// Bit `index` of a little-endian limb array, zero beyond its length.
+///
+/// `index` is public here (a position in the public exponent), so the bounds test
+/// is not a branch on secret data.
+fn bit_at(limbs: &[Limb], index: usize) -> Limb {
+    let limb = index / u64::BITS as usize;
+    let bit = index % u64::BITS as usize;
+    limbs.get(limb).map_or(0, |v| (v >> bit) & 1)
 }
 
 /// Whether the value stored in `x` fits in `width` limbs.
@@ -583,6 +707,69 @@ mod tests {
                 &got[..],
                 &want[..],
                 "{label}: mul_mod_signed mismatch a={a:x?} b={b:x?} neg={negative}"
+            );
+        }
+    }
+
+    /// The fixed-width product and Fermat inverse agree with the reference
+    /// reduction and the variable-time inverse on the P-256 field modulus.
+    ///
+    /// This also pins the shape the P-256 ladder relies on: both results are
+    /// exactly `k` limbs, so the following fixed-width operation reads public
+    /// geometry.
+    #[test]
+    fn fixed_product_and_inverse_match_the_reference() {
+        let modulus =
+            limbs_from_hex("ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551");
+        let Some(bar) = BarrettCtx::new(&modulus) else {
+            unreachable!("a public modulus prepares")
+        };
+        let k = bar.k;
+        let m = &modulus[..k];
+        let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
+
+        for _ in 0..64 {
+            let mut a: Vec<Limb> = (0..k).map(|_| rng.next()).collect();
+            let mut b: Vec<Limb> = (0..k).map(|_| rng.next()).collect();
+            limbs::normalise(&mut a);
+            limbs::normalise(&mut b);
+            let a = limbs::rem(&a, m);
+            let b = limbs::rem(&b, m);
+            let Some(got) = bar.mul_mod_fixed(&a, &b) else {
+                unreachable!("a small allocation succeeds")
+            };
+            assert_eq!(got.len(), k, "the product keeps the public width");
+            let want = norm(limbs::rem(&mul(&a, &b), m));
+            assert_eq!(
+                norm(got.to_vec()),
+                want,
+                "mul_mod_fixed mismatch a={a:x?} b={b:x?}"
+            );
+        }
+
+        for _ in 0..16 {
+            let mut a: Vec<Limb> = (0..k).map(|_| rng.next()).collect();
+            limbs::normalise(&mut a);
+            let a = limbs::rem(&a, m);
+            if a.is_empty() {
+                continue;
+            }
+            let Some(inv) = bar.inv_mod_fixed(&a) else {
+                unreachable!("a small allocation succeeds")
+            };
+            assert_eq!(inv.len(), k, "the inverse keeps the public width");
+            assert_eq!(
+                norm(limbs::rem(&mul(&a, &inv), m)),
+                vec![1],
+                "a * a^-1 == 1 for a={a:x?}"
+            );
+            let Some(want) = limbs::mod_inverse(&a, m) else {
+                unreachable!("a coprime residue has an inverse")
+            };
+            assert_eq!(
+                norm(inv.to_vec()),
+                norm(want),
+                "inv_mod_fixed mismatch a={a:x?}"
             );
         }
     }

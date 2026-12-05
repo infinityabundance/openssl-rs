@@ -87,7 +87,8 @@ use core::ptr;
 use core::sync::atomic::{AtomicPtr, Ordering};
 
 use crate::bn::arith::{
-    add_fixed_width, mod_add_reduced_ct_fixed, BN_div, BN_mod_inverse, BN_mod_mul, BN_sub,
+    add_fixed_width, bn_mod_inverse_fixed_width, mod_add_reduced_ct_fixed, BN_div, BN_mod_inverse,
+    BN_mod_mul, BN_sub,
 };
 use crate::bn::barrett::BarrettCtx;
 use crate::bn::bignum::{
@@ -625,12 +626,15 @@ pub(crate) unsafe fn ossl_dsa_do_sign_int(
             }
 
             /* s:= s * blind^-1 mod q */
-            if BN_mod_inverse(blind, blind, (*dsa).params.q, ctx).is_null() {
+            // `blind` carries `BN_FLG_CONSTTIME` and `q` is a public prime, so the
+            // fixed-width inverse computes the same `blind^(q-2)` without the
+            // normalising store that would make the next read's length a value
+            // property.
+            if !bn_mod_inverse_fixed_width(blind, blind, (*dsa).params.q) {
                 break 'redo;
             }
-            // `BN_mod_inverse` overwrites `blind` in place with a normalising store, so
-            // its recorded length is secret-derived again. Re-stage it at the order's
-            // public width before the final product reads it (T8).
+            // The inverse is already stored at `q`'s public width; re-stage it at the
+            // order's public width before the final product reads it (T8).
             // SAFETY: `blind` is a live, uniquely-owned slot; this body already runs
             // inside the `unsafe` block that holds the signing operands.
             if !stage_fixed_width(blind, order_words) {

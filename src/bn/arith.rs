@@ -87,10 +87,11 @@
 
 use core::ffi::{c_int, c_ulong};
 
+use crate::bn::barrett::BarrettCtx;
 use crate::bn::bignum::{
     as_mut, as_ref, magnitude, new_owned, new_owned_consttime, parts, parts_borrowed,
-    parts_fallible, store, store_consttime, store_consttime_fixed, BN_copy, BN_get_flags, BigNum,
-    BN_FLG_CONSTTIME,
+    parts_fallible, store, store_consttime, store_consttime_fixed, store_consttime_fixed_secret,
+    BN_copy, BN_get_flags, BigNum, BN_FLG_CONSTTIME,
 };
 use crate::bn::ctx::BnCtx;
 use crate::bn::limbs::{self, Limb};
@@ -853,6 +854,93 @@ pub(crate) unsafe fn mod_add_reduced_ct_fixed(
     // SAFETY: `r` is null-or-live per this function's `# Safety` section, and every
     // shared borrow above has ended.
     store_consttime_fixed(unsafe { as_mut(r) }, sum, false, width)
+}
+
+/// `r = a * b mod m` at the prepared modulus' public limb width, in a fixed
+/// pattern.
+///
+/// Composes [`BarrettCtx::mul_mod_fixed`] — operand padding, a schoolbook product
+/// over exactly `k` limbs, and the fixed-width Barrett reduction — and stores the
+/// result through [`store_consttime_fixed_secret`] at `k`. Every loop bound is the
+/// public modulus width, so no length or branch follows a secret value.
+///
+/// # Safety
+///
+/// `r` must be null or a live, uniquely-owned `BIGNUM`; `a` and `b` must each be
+/// null or live. `a` and `b` must each represent a value below `B^k` for `bar`'s
+/// modulus (a reduced residue).
+pub(crate) unsafe fn mod_mul_fixed_width(
+    bar: &BarrettCtx,
+    r: *mut BigNum,
+    a: *const BigNum,
+    b: *const BigNum,
+) -> bool {
+    // SAFETY: `a` and `b` are null-or-live per this function's `# Safety`
+    // section; both borrows end before `r` is borrowed for the store.
+    let (x, y) = unsafe { (as_ref(a), as_ref(b)) };
+    let (Some(x), Some(y)) = (x, y) else {
+        return false;
+    };
+    let Some(out) = bar.mul_mod_fixed(&x.d, &y.d) else {
+        return false;
+    };
+    // SAFETY: `r` is null-or-live per this function's `# Safety` section, and the
+    // shared reads above have ended.
+    store_consttime_fixed_secret(unsafe { as_mut(r) }, out, false, bar.width())
+}
+
+/// `r = a^-1 mod m` for a prime modulus, by the fixed-window exponentiation of
+/// [`BarrettCtx::inv_mod_fixed`], stored at the modulus' public width.
+///
+/// # Safety
+///
+/// As [`mod_mul_fixed_width`]. `bar`'s modulus must be prime, and `a` must be a
+/// non-zero residue below `B^k` for it.
+pub(crate) unsafe fn mod_inverse_fixed_width(
+    bar: &BarrettCtx,
+    r: *mut BigNum,
+    a: *const BigNum,
+) -> bool {
+    // SAFETY: `a` is null-or-live per this function's `# Safety` section, and the
+    // borrow ends before `r` is borrowed for the store.
+    let x = unsafe { as_ref(a) };
+    let Some(x) = x else {
+        return false;
+    };
+    let Some(out) = bar.inv_mod_fixed(&x.d) else {
+        return false;
+    };
+    // SAFETY: `r` is null-or-live per this function's `# Safety` section, and the
+    // shared read above has ended.
+    store_consttime_fixed_secret(unsafe { as_mut(r) }, out, false, bar.width())
+}
+
+/// [`mod_inverse_fixed_width`] preparing the modulus context from `n`.
+///
+/// Used where the modulus is available only as a `BIGNUM` (DSA's blinding-factor
+/// inverse). The modulus' width and parity are public geometry, so preparing the
+/// [`BarrettCtx`] from it is not a secret-dependent branch.
+///
+/// # Safety
+///
+/// `r` must be null or a live, uniquely-owned `BIGNUM`; `a` and `n` must each be
+/// null or live. `n` must be an odd prime, and `a` a non-zero residue below it.
+pub(crate) unsafe fn bn_mod_inverse_fixed_width(
+    r: *mut BigNum,
+    a: *const BigNum,
+    n: *const BigNum,
+) -> bool {
+    // SAFETY: `n` is null-or-live per this function's `# Safety` section; the
+    // borrow ends once the context has copied the modulus.
+    let m = unsafe { as_ref(n) };
+    let Some(m) = m else {
+        return false;
+    };
+    let Some(bar) = BarrettCtx::new(&m.d) else {
+        return false;
+    };
+    // SAFETY: this function's contract covers `a`, `r` and the prepared modulus.
+    unsafe { mod_inverse_fixed_width(&bar, r, a) }
 }
 
 /// `r = (a - b) mod m` for operands reduced in `[0, m)`, at the modulus'

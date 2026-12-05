@@ -30,11 +30,13 @@ use core::ffi::c_int;
 use core::ptr;
 
 use crate::bn::arith::{
-    mod_add_reduced_ct_fixed, mod_lshift1_quick_fixed, mod_lshift_quick_fixed,
-    mod_sub_reduced_ct_fixed, BN_add, BN_add_word, BN_cmp, BN_lshift, BN_mod_add, BN_mod_add_quick,
-    BN_mod_inverse_consttime, BN_mod_lshift1_quick, BN_mod_lshift_quick, BN_mod_mul, BN_mod_sqr,
-    BN_mod_sub_quick, BN_mul_word, BN_nnmod, BN_rshift1, BN_ucmp, BN_usub,
+    mod_add_reduced_ct_fixed, mod_inverse_fixed_width, mod_lshift1_quick_fixed,
+    mod_lshift_quick_fixed, mod_mul_fixed_width, mod_sub_reduced_ct_fixed, BN_add, BN_add_word,
+    BN_cmp, BN_lshift, BN_mod_add, BN_mod_add_quick, BN_mod_inverse_consttime,
+    BN_mod_lshift1_quick, BN_mod_lshift_quick, BN_mod_mul, BN_mod_sqr, BN_mod_sub_quick,
+    BN_mul_word, BN_nnmod, BN_rshift1, BN_ucmp, BN_usub,
 };
+use crate::bn::barrett::BarrettCtx;
 use crate::bn::bignum::{
     as_mut, as_ref, magnitude, store_consttime_fixed, BN_clear_free, BN_copy, BN_free, BN_is_odd,
     BN_is_one, BN_is_zero, BN_new, BN_num_bits, BN_set_negative, BN_set_word, BN_value_one,
@@ -62,7 +64,7 @@ use crate::ec::lib::{
     EC_POINT_invert, EC_POINT_is_at_infinity, EC_POINT_set_Jprojective_coordinates_GFp,
     EC_POINT_set_affine_coordinates, EC_POINT_set_to_infinity,
 };
-use crate::ec::p256::Canonical4;
+use crate::ec::p256::{Canonical4, FIELD_MODULUS};
 use crate::ec::{
     EcComputeKeyFn, EcFieldMulFn, EcFieldSqrFn, EcGroup, EcGroupCheckDiscriminantFn, EcGroupCopyFn,
     EcGroupFinishFn, EcGroupGetCurveFn, EcGroupInitFn, EcGroupQueryFn, EcGroupSetCurveFn,
@@ -2149,28 +2151,60 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_field_inv(
                 }
             }
 
-            let field_mul = match (*(*group).meth).field_mul {
+            let meth = (*group).meth;
+            // The P-256 prime field has a fixed-width product and inverse; every
+            // other method keeps the authority's normalising field operations. The
+            // modulus identity is public geometry, so this selection is not a branch
+            // on a secret value.
+            let fixed = if ec_method_field_is_plain(&*meth)
+                && (*(*group).field).d.as_slice() == FIELD_MODULUS.as_slice()
+            {
+                BarrettCtx::new(&(*(*group).field).d)
+            } else {
+                None
+            };
+            let field_mul = match (*meth).field_mul {
                 Some(f) => f,
                 None => break 'err,
             };
 
             /* r := a * e */
-            if field_mul(group, r, a, e, ctx) == 0 {
+            let blinded = match fixed.as_ref() {
+                // SAFETY: `r`, `a` and `e` are live per the enclosing contract, and
+                // `bar` is the prepared public modulus.
+                Some(bar) => mod_mul_fixed_width(bar, r, a, e),
+                // SAFETY: the method's own field multiplication, live per the chain above.
+                None => field_mul(group, r, a, e, ctx) != 0,
+            };
+            if !blinded {
                 break 'err;
             }
             /* r := 1/(a * e) */
             // `r` is `a * e`, with `a` the (secret on signing) field element and
             // `e` the authority's random blinding factor; `group->field` is the
-            // public prime modulus and is odd, so this is inside the
-            // fixed-iteration binary EEA's domain. The authority's structure —
-            // blind, invert, unblind — is preserved; only the inversion's
-            // execution is made independent of the field element's value.
-            if BN_mod_inverse_consttime(r, r, (*group).field).is_null() {
+            // public prime modulus and is odd. The authority's structure — blind,
+            // invert, unblind — is preserved. The fixed-width path computes the same
+            // `(a*e)^(p-2) = (a*e)^-1` by a public-exponent window, so neither the
+            // schedule nor the stored width follows the field element's value.
+            let inverted = match fixed.as_ref() {
+                // SAFETY: `r` is live; the prepared modulus is prime (an EC field).
+                Some(bar) => mod_inverse_fixed_width(bar, r, r),
+                // SAFETY: the pointers are live per the enclosing contract; `r` and
+                // `(*group).field` are inside the constant-time EEA's domain.
+                None => !BN_mod_inverse_consttime(r, r, (*group).field).is_null(),
+            };
+            if !inverted {
                 raise_site(&err_sites::ECP_SMPL_1405);
                 break 'err;
             }
             /* r := e/(a * e) = 1/a */
-            if field_mul(group, r, r, e, ctx) == 0 {
+            let unblinded = match fixed.as_ref() {
+                // SAFETY: as for the blinded product above.
+                Some(bar) => mod_mul_fixed_width(bar, r, r, e),
+                // SAFETY: the method's own field multiplication, live per the chain above.
+                None => field_mul(group, r, r, e, ctx) != 0,
+            };
+            if !unblinded {
                 break 'err;
             }
 
@@ -2290,19 +2324,47 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_ladder_pre(
         let t5 = (*s).y;
 
         let meth = (*group).meth;
-        let field_sqr = (*meth).field_sqr;
-        let field_mul = (*meth).field_mul;
+        // The P-256 prime field takes the fixed-width product, so the coordinates
+        // this step writes keep the modulus' public limb width. The selection is on
+        // the public modulus identity, not on any value.
+        let fixed = if ec_method_field_is_plain(&*meth)
+            && (*(*group).field).d.as_slice() == FIELD_MODULUS.as_slice()
+        {
+            BarrettCtx::new(&(*(*group).field).d)
+        } else {
+            None
+        };
+        let field_mul = |g: *const EcGroup,
+                         dst: *mut BigNum,
+                         a: *const BigNum,
+                         b: *const BigNum,
+                         c: *mut BnCtx|
+         -> c_int {
+            match fixed.as_ref() {
+                // SAFETY: every pointer is live per the enclosing contract, and the
+                // prepared modulus is the group's own public field.
+                Some(bar) => c_int::from(mod_mul_fixed_width(bar, dst, a, b)),
+                // SAFETY: the method's own field multiplication, live per the enclosing contract.
+                None => match (*meth).field_mul {
+                    Some(f) => f(g, dst, a, b, c),
+                    None => 0,
+                },
+            }
+        };
+        let field_sqr =
+            |g: *const EcGroup, dst: *mut BigNum, a: *const BigNum, c: *mut BnCtx| -> c_int {
+                match fixed.as_ref() {
+                    // SAFETY: as in `field_mul` above.
+                    Some(bar) => c_int::from(mod_mul_fixed_width(bar, dst, a, a)),
+                    // SAFETY: the method's own field squaring, live per the enclosing contract.
+                    None => match (*meth).field_sqr {
+                        Some(f) => f(g, dst, a, c),
+                        None => 0,
+                    },
+                }
+            };
 
         let ok = {
-            let field_sqr = match field_sqr {
-                Some(f) => f,
-                None => return 0,
-            };
-            let field_mul = match field_mul {
-                Some(f) => f,
-                None => return 0,
-            };
-
             (*p).z_is_one != 0 /* r := 2p */
                 && field_sqr(group, t3, (*p).x, ctx) != 0
                 && BN_mod_sub_quick(t4, t3, (*group).a, (*group).field) != 0
@@ -2349,11 +2411,6 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_ladder_pre(
                 return 0;
             }
         }
-
-        let field_mul = match (*meth).field_mul {
-            Some(f) => f,
-            None => return 0,
-        };
 
         /* blind r and s independently */
         if field_mul(group, (*r).z, (*r).z, (*r).y, ctx) == 0
@@ -3290,18 +3347,52 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_ladder_post(
         let t6 = BN_CTX_get(ctx);
 
         let meth = (*group).meth;
-        let field_mul = (*meth).field_mul;
-        let field_sqr = (*meth).field_sqr;
+        // The P-256 prime field takes the fixed-width product so the coordinates
+        // this final step writes keep the modulus' public limb width. The field
+        // inversion it calls is fixed internally for the same group (see
+        // `ossl_ec_GFp_simple_field_inv`). Selection is on public geometry.
+        let fixed = if ec_method_field_is_plain(&*meth)
+            && (*(*group).field).d.as_slice() == FIELD_MODULUS.as_slice()
+        {
+            BarrettCtx::new(&(*(*group).field).d)
+        } else {
+            None
+        };
 
         'err: {
-            let (field_mul, field_sqr) = match (field_mul, field_sqr) {
-                (Some(m), Some(s)) => (m, s),
-                _ => break 'err,
-            };
             let field_inv = match (*meth).field_inv {
                 Some(f) => f,
                 None => break 'err,
             };
+            let field_mul = |g: *const EcGroup,
+                             dst: *mut BigNum,
+                             a: *const BigNum,
+                             b: *const BigNum,
+                             c: *mut BnCtx|
+             -> c_int {
+                match fixed.as_ref() {
+                    // SAFETY: every pointer is live per the enclosing contract, and
+                    // the prepared modulus is the group's own public field.
+                    Some(bar) => c_int::from(mod_mul_fixed_width(bar, dst, a, b)),
+                    // SAFETY: the method's own field multiplication, live per the contract.
+                    None => match (*meth).field_mul {
+                        Some(f) => f(g, dst, a, b, c),
+                        None => 0,
+                    },
+                }
+            };
+            let field_sqr =
+                |g: *const EcGroup, dst: *mut BigNum, a: *const BigNum, c: *mut BnCtx| -> c_int {
+                    match fixed.as_ref() {
+                        // SAFETY: as in `field_mul` above.
+                        Some(bar) => c_int::from(mod_mul_fixed_width(bar, dst, a, a)),
+                        // SAFETY: the method's own field squaring, live per the contract.
+                        None => match (*meth).field_sqr {
+                            Some(f) => f(g, dst, a, c),
+                            None => 0,
+                        },
+                    }
+                };
 
             if t6.is_null()
                 || !mod_lshift1_quick_fixed(t4, (*p).y, (*group).field)
