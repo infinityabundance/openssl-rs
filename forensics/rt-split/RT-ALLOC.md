@@ -288,3 +288,28 @@ test-only `adv_alloc`/`free_probe`) or carry a type dependency
 `mem`/`init`/`err` state together (§3-§4). Anything smaller would be a
 relocation of names, not a dependency reduction, and this campaign does not
 count those.
+
+## 9. The measured split, and a decision that must not be made by accident
+
+`ARCHIVE-SPLIT-BREAKDOWN.md` measures the gate: **1,197 errors** (E0433 1080,
+E0432 60, E0425 57) across **582** sites in `src/ssl` and **615** in `src/apps`,
+**371 distinct paths**, with a dependency-ordered batch estimate of 5.
+
+One tempting reading of that file is wrong. Sharing the runtime layer as a
+common object linked by both DSOs would remove 438 references cheaply — and it
+would **duplicate** `MALLOC_FN`, `STOPPED` and the error queue, giving each DSO
+its own allocator state. That is the opposite of single-owner and would make the
+allocator seam silently inconsistent across the pair.
+
+The decision this section records: the **stateful** parts of `runtime`
+(`mem`, `init`, `err`, thread-local state) must be compiled into libcrypto and
+reached from libssl only through `crypto_abi` externs, resolving at load time to
+the single copy in libcrypto. **Stateless** helpers (pure functions, constant
+tables, types with no global state) may be compiled into both. The split table
+in the breakdown does not yet distinguish the two, so batch 1 is to classify the
+438 `runtime` references into stateful and stateless before repointing any of
+them.
+
+A const is not a symbol: the 52 `ASN1_TFLG_*` sites cannot be satisfied by an
+extern declaration and need a shared constant definition, which is exactly the
+stateless category above.
