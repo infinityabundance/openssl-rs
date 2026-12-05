@@ -2690,6 +2690,9 @@ mod tests {
                 0,
                 "mod_mul_montgomery alias"
             );
+            // SAFETY: `x` was allocated by `copy_of` in this iteration and is not
+            // used again.
+            unsafe { BN_free(x) };
         }
 
         // BN_mod_exp_mont: r == a, r == p, and r == m.
@@ -2754,6 +2757,22 @@ mod tests {
         );
         // SAFETY: both are live.
         assert_eq!(unsafe { BN_ucmp(word_out, power) }, 0, "mont_word alias");
+
+        // The test owns every object it allocated. Release them all so Miri's
+        // leak checker sees a clean process exit; otherwise each `BN_new` and the
+        // Montgomery context are reported as test-scope leaks.
+        // SAFETY: every pointer below was allocated by `BN_new`/`word`/`copy_of`
+        // or `BN_MONT_CTX_new` in this test, is still live, and is not read after
+        // release.
+        unsafe {
+            for obj in [
+                mont_a, alias, back, alias_back, product, power, alias_a, alias_p, alias_m, ct,
+                word_out, a, b, m, p,
+            ] {
+                BN_free(obj);
+            }
+            BN_MONT_CTX_free(mont);
+        }
     }
 
     /// `BN_mod_exp_mont` dispatches on `BN_FLG_CONSTTIME`: the flagged call must
