@@ -1,0 +1,22 @@
+==10306== Memcheck, a memory error detector
+==10306== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==10306== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==10306== Command: /work/court/tmp/ct-release-gate-o9y_tbiz/bin/ct_rsa crt_dec /work/courts/phase18/timing/fixtures/rsa2048.der
+==10306== Parent PID: 10252
+==10306== 
+==10306== Conditional jump or move depends on uninitialised value(s)
+==10306==    at 0x4C26274: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/artifacts/phase2/libcrypto.so.3)
+==10306==    by 0x4C28A05: openssl_rs::rsa::ossl::rsa_ossl_private_decrypt (in /work/artifacts/phase2/libcrypto.so.3)
+==10306==    by 0x10AC52: run_crt (ct_rsa.c:378)
+==10306==    by 0x10BC5F: main (ct_rsa.c:637)
+==10306== 
+==10306== 
+==10306== HEAP SUMMARY:
+==10306==     in use at exit: 4,861 bytes in 71 blocks
+==10306==   total heap usage: 227 allocs, 156 frees, 42,297 bytes allocated
+==10306== 
+==10306== For a detailed leak analysis, rerun with: --leak-check=full
+==10306== 
+==10306== Use --track-origins=yes to see where uninitialised values come from
+==10306== For lists of detected and suppressed errors, rerun with: -s
+==10306== ERROR SUMMARY: 1 errors from 1 contexts (suppressed: 0 from 0)
