@@ -253,3 +253,77 @@ Scratch `court/rt-split-scratch-3/`, its target dir, the gate/parse helpers and
 the stderr log under `court/` were removed. No tracked file was modified; `git
 status` shows only the pre-existing tracked modifications and this untracked
 document.
+
+---
+
+## Runtime-type repair (2026-12-05): declaration types moved to leaves
+
+The 21 `crypto_abi` errors that the corrected run attributed to
+`crate::runtime::*` in declaration positions are resolved. The repaired
+candidate is the working tree at `f4c82d7be` plus this batch (uncommitted):
+`src/crypto_abi.rs`, `src/lib.rs`, new `src/init_leaf.rs`, and
+`src/runtime/conf/init_settings.rs`.
+
+What changed:
+
+- `crate::runtime::bio::Bio`, `crate::runtime::bio::BioMethod` and
+  `crate::runtime::ex_data::CryptoExData` were *already* `pub use` re-exports of
+  `crate::evp_leaf` types. The declarations and their unconditional `const _`
+  mirrors now name `crate::evp_leaf::{Bio,BioMethod,CryptoExData}` directly, so
+  the SSL artifact no longer needs the `runtime` tree to name them. No statics
+  moved.
+- `OpenSslInitSettings` was a plain `#[repr(C)]` struct (three pointer/scalar
+  fields, no statics/thread-locals) in `runtime::conf::init_settings`. It moved
+  to a new stateless leaf, `src/init_leaf.rs`, re-exported from
+  `runtime::conf::init_settings`, so the `runtime::conf::init_settings` and
+  `runtime::init` paths still resolve. Moving the definition changes no field
+  order, size (24) or offset.
+- The gated (`#[cfg(not(ossl_rs_artifact_ssl))]`) definition coercions are
+  unchanged in substance; their signatures now spell the same leaf type.
+- `d2i_PrivateKey_ex` used `crate::evp::pkey::EvpPkey` in its declaration and
+  crate-internal mirror; it now names `crate::evp_leaf::EvpPkey` (the same type).
+
+Gate unchanged: the 71 crypto-only modules gated; `crypto_abi`, `evp_leaf`,
+`asn1_leaf`, `asn1_flags`, `err_shim`, `err_reasons` kept, and the new
+`init_leaf` kept. Scratch `court/rt-split-scratch-4/`.
+
+| quantity | corrected run | runtime-type repair |
+|---|---|---|
+| total errors | 963 | **938** |
+| `E0433` | 909 | **884** |
+| `E0432` | 54 | **54** |
+| `src/ssl` sites | 318 | **318** |
+| `src/apps` sites | 615 | **615** |
+| shared-module-internal | 30 (2 files) | **5 (2 files)** |
+
+`src/ssl` and `src/apps` are unchanged because the batch touches only the
+shared boundary. The 25 removed sites are the 21 `crate::runtime` type
+references in `crypto_abi` plus 4 `crate::evp::pkey::EvpPkey` references in the
+`d2i_PrivateKey_ex` declaration/mirror.
+
+The five remaining shared-internal errors are **not** runtime types:
+
+- `src/crypto_abi.rs` 3: `crate::x509` 2 (the `X509_NAME_print_ex` declaration
+  and its mirror, whose `X509Name` has no leaf — it transitively names
+  `BufMem`/`Asn1Object`, which are not leaf types) and `crate::evp` 1 (the
+  ungated `pub(crate) use crate::evp::pkey::evp_pkey_keygen`, a function
+  re-export, not a type).
+- `src/evp_leaf.rs` 2: `crate::bn` 1 and `crate::runtime` 1 (pre-existing, not
+  reached by this batch).
+
+**`crypto_abi`'s runtime-type errors are gone (21/21).** Its three remaining
+errors are outside the runtime-type conversion: two are the X.509 name type
+(no leaf exists) and one is a function re-export. `evp_leaf`'s two are likewise
+outside this batch.
+
+### Memory / OOM record (§6.1, §24)
+
+- Host `free -g` before: total 45, **available 22 GiB**; top RSS `zed-editor`
+  4.82 G, `node-MainThread` 3.30 G.
+- `cap = min(4g, 22 − 8) = 4g`; floor met; one heavy command at a time.
+- The check is a resolution failure; no OOM.
+
+### Cleanup
+
+Scratch `court/rt-split-scratch-4/`, its `target/`, `court/gate_split.py`,
+`court/parse_split.py` and `court/split4-check.err` removed after the run.

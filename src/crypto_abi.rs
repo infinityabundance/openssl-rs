@@ -413,12 +413,12 @@ unsafe extern "C" {
     /// the decoder's hooks.
     pub(crate) unsafe fn d2i_PrivateKey_ex(
         keytype: c_int,
-        a: *mut *mut crate::evp::pkey::EvpPkey,
+        a: *mut *mut crate::evp_leaf::EvpPkey,
         pp: *mut *const c_uchar,
         length: c_long,
         libctx: *mut c_void,
         propq: *const c_char,
-    ) -> *mut crate::evp::pkey::EvpPkey;
+    ) -> *mut crate::evp_leaf::EvpPkey;
 
     /// `int X509_NAME_print_ex(BIO *out, const X509_NAME *nm, int indent,
     /// unsigned long flags)`
@@ -426,7 +426,7 @@ unsafe extern "C" {
     /// # Safety
     /// `out` is a live BIO; `nm` is null or a live name.
     pub(crate) unsafe fn X509_NAME_print_ex(
-        out: *mut crate::runtime::bio::Bio,
+        out: *mut crate::evp_leaf::Bio,
         nm: *const crate::x509::x_name::X509Name,
         indent: c_int,
         flags: c_ulong,
@@ -487,31 +487,31 @@ const _: unsafe extern "C" fn(*mut crate::asn1_leaf::Asn1String, c_long) -> c_in
 
 const _: unsafe extern "C" fn(
     c_int,
-    *mut *mut crate::evp::pkey::EvpPkey,
+    *mut *mut crate::evp_leaf::EvpPkey,
     *mut *const c_uchar,
     c_long,
     *mut c_void,
     *const c_char,
-) -> *mut crate::evp::pkey::EvpPkey = d2i_PrivateKey_ex;
+) -> *mut crate::evp_leaf::EvpPkey = d2i_PrivateKey_ex;
 #[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     c_int,
-    *mut *mut crate::evp::pkey::EvpPkey,
+    *mut *mut crate::evp_leaf::EvpPkey,
     *mut *const c_uchar,
     c_long,
     *mut c_void,
     *const c_char,
-) -> *mut crate::evp::pkey::EvpPkey = crate::asn1::d2i_pr::d2i_PrivateKey_ex;
+) -> *mut crate::evp_leaf::EvpPkey = crate::asn1::d2i_pr::d2i_PrivateKey_ex;
 
 const _: unsafe extern "C" fn(
-    *mut crate::runtime::bio::Bio,
+    *mut crate::evp_leaf::Bio,
     *const crate::x509::x_name::X509Name,
     c_int,
     c_ulong,
 ) -> c_int = X509_NAME_print_ex;
 #[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
-    *mut crate::runtime::bio::Bio,
+    *mut crate::evp_leaf::Bio,
     *const crate::x509::x_name::X509Name,
     c_int,
     c_ulong,
@@ -574,27 +574,24 @@ unsafe extern "C" {
     /// # Safety
     /// `method` must be NULL or a valid method pointer valid for the call.
     pub(crate) unsafe fn BIO_new(
-        method: *const crate::runtime::bio::BioMethod,
-    ) -> *mut crate::runtime::bio::Bio;
+        method: *const crate::evp_leaf::BioMethod,
+    ) -> *mut crate::evp_leaf::Bio;
 
     /// `int BIO_free(BIO *a)`
     ///
     /// # Safety
     /// `bio` must be NULL or a live BIO owned by the caller and not yet freed.
-    pub(crate) unsafe fn BIO_free(bio: *mut crate::runtime::bio::Bio) -> c_int;
+    pub(crate) unsafe fn BIO_free(bio: *mut crate::evp_leaf::Bio) -> c_int;
 }
 
-const _: unsafe extern "C" fn(
-    *const crate::runtime::bio::BioMethod,
-) -> *mut crate::runtime::bio::Bio = BIO_new;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::BioMethod) -> *mut crate::evp_leaf::Bio =
+    BIO_new;
 #[cfg(not(ossl_rs_artifact_ssl))]
-const _: unsafe extern "C" fn(
-    *const crate::runtime::bio::BioMethod,
-) -> *mut crate::runtime::bio::Bio = crate::runtime::bio::BIO_new;
-const _: unsafe extern "C" fn(*mut crate::runtime::bio::Bio) -> c_int = BIO_free;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::BioMethod) -> *mut crate::evp_leaf::Bio =
+    crate::runtime::bio::BIO_new;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio) -> c_int = BIO_free;
 #[cfg(not(ossl_rs_artifact_ssl))]
-const _: unsafe extern "C" fn(*mut crate::runtime::bio::Bio) -> c_int =
-    crate::runtime::bio::BIO_free;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio) -> c_int = crate::runtime::bio::BIO_free;
 
 // --- Exported ex-data ABI ---------------------------------------------------
 //
@@ -604,14 +601,14 @@ const _: unsafe extern "C" fn(*mut crate::runtime::bio::Bio) -> c_int =
 type ExNewFn = unsafe extern "C" fn(
     *mut c_void,
     *mut c_void,
-    *mut crate::runtime::ex_data::CryptoExData,
+    *mut crate::evp_leaf::CryptoExData,
     c_int,
     c_long,
     *mut c_void,
 );
 type ExDupFn = unsafe extern "C" fn(
-    *mut crate::runtime::ex_data::CryptoExData,
-    *const crate::runtime::ex_data::CryptoExData,
+    *mut crate::evp_leaf::CryptoExData,
+    *const crate::evp_leaf::CryptoExData,
     *mut *mut c_void,
     c_int,
     c_long,
@@ -637,7 +634,7 @@ unsafe extern "C" {
     pub(crate) unsafe fn CRYPTO_new_ex_data(
         class_index: c_int,
         obj: *mut c_void,
-        ad: *mut crate::runtime::ex_data::CryptoExData,
+        ad: *mut crate::evp_leaf::CryptoExData,
     ) -> c_int;
 
     /// `void CRYPTO_free_ex_data(int class_index, void *obj, CRYPTO_EX_DATA *ad)`
@@ -647,7 +644,7 @@ unsafe extern "C" {
     pub(crate) unsafe fn CRYPTO_free_ex_data(
         class_index: c_int,
         obj: *mut c_void,
-        ad: *mut crate::runtime::ex_data::CryptoExData,
+        ad: *mut crate::evp_leaf::CryptoExData,
     );
 
     /// `int CRYPTO_dup_ex_data(int class_index, CRYPTO_EX_DATA *to, const CRYPTO_EX_DATA *from)`
@@ -657,8 +654,8 @@ unsafe extern "C" {
     /// readable ex-data block.
     pub(crate) unsafe fn CRYPTO_dup_ex_data(
         class_index: c_int,
-        to: *mut crate::runtime::ex_data::CryptoExData,
-        from: *const crate::runtime::ex_data::CryptoExData,
+        to: *mut crate::evp_leaf::CryptoExData,
+        from: *const crate::evp_leaf::CryptoExData,
     ) -> c_int;
 }
 
@@ -679,32 +676,26 @@ const _: extern "C" fn(
     Option<ExDupFn>,
     Option<ExNewFn>,
 ) -> c_int = crate::runtime::ex_data::CRYPTO_get_ex_new_index;
-const _: unsafe extern "C" fn(
-    c_int,
-    *mut c_void,
-    *mut crate::runtime::ex_data::CryptoExData,
-) -> c_int = CRYPTO_new_ex_data;
+const _: unsafe extern "C" fn(c_int, *mut c_void, *mut crate::evp_leaf::CryptoExData) -> c_int =
+    CRYPTO_new_ex_data;
 #[cfg(not(ossl_rs_artifact_ssl))]
-const _: unsafe extern "C" fn(
-    c_int,
-    *mut c_void,
-    *mut crate::runtime::ex_data::CryptoExData,
-) -> c_int = crate::runtime::ex_data::CRYPTO_new_ex_data;
-const _: unsafe extern "C" fn(c_int, *mut c_void, *mut crate::runtime::ex_data::CryptoExData) =
+const _: unsafe extern "C" fn(c_int, *mut c_void, *mut crate::evp_leaf::CryptoExData) -> c_int =
+    crate::runtime::ex_data::CRYPTO_new_ex_data;
+const _: unsafe extern "C" fn(c_int, *mut c_void, *mut crate::evp_leaf::CryptoExData) =
     CRYPTO_free_ex_data;
 #[cfg(not(ossl_rs_artifact_ssl))]
-const _: unsafe extern "C" fn(c_int, *mut c_void, *mut crate::runtime::ex_data::CryptoExData) =
+const _: unsafe extern "C" fn(c_int, *mut c_void, *mut crate::evp_leaf::CryptoExData) =
     crate::runtime::ex_data::CRYPTO_free_ex_data;
 const _: unsafe extern "C" fn(
     c_int,
-    *mut crate::runtime::ex_data::CryptoExData,
-    *const crate::runtime::ex_data::CryptoExData,
+    *mut crate::evp_leaf::CryptoExData,
+    *const crate::evp_leaf::CryptoExData,
 ) -> c_int = CRYPTO_dup_ex_data;
 #[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     c_int,
-    *mut crate::runtime::ex_data::CryptoExData,
-    *const crate::runtime::ex_data::CryptoExData,
+    *mut crate::evp_leaf::CryptoExData,
+    *const crate::evp_leaf::CryptoExData,
 ) -> c_int = crate::runtime::ex_data::CRYPTO_dup_ex_data;
 
 // --- Exported CONF ABI ------------------------------------------------------
@@ -808,14 +799,14 @@ unsafe extern "C" {
     /// `settings` must be NULL or a live settings pointer valid for the call.
     pub(crate) unsafe fn OPENSSL_init_crypto(
         opts: u64,
-        settings: *const crate::runtime::init::OpenSslInitSettings,
+        settings: *const crate::init_leaf::OpenSslInitSettings,
     ) -> c_int;
 }
 
-const _: unsafe extern "C" fn(u64, *const crate::runtime::init::OpenSslInitSettings) -> c_int =
+const _: unsafe extern "C" fn(u64, *const crate::init_leaf::OpenSslInitSettings) -> c_int =
     OPENSSL_init_crypto;
 #[cfg(not(ossl_rs_artifact_ssl))]
-const _: unsafe extern "C" fn(u64, *const crate::runtime::init::OpenSslInitSettings) -> c_int =
+const _: unsafe extern "C" fn(u64, *const crate::init_leaf::OpenSslInitSettings) -> c_int =
     crate::runtime::init::OPENSSL_init_crypto;
 
 // --- Exported cipher ABI ----------------------------------------------------

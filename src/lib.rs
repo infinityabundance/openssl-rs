@@ -183,6 +183,9 @@ pub mod engine;
 // Leaf definitions of the EVP handle structs shared across owner modules (see `evp_leaf`).
 pub mod evp;
 pub mod evp_leaf;
+// Dependency-free `OPENSSL_INIT_SETTINGS` layout leaf: the type an artifact names
+// without pulling in the `runtime::conf` tree.
+pub mod init_leaf;
 // Phase 8.5's `crypto/ffc/` primitives: the FFC domain-parameter object, its generators and
 // validators, and the private-key generator and validators DH and DSA are built on. Every name
 // in the subtree is internal, so no ledger row moves when it lands.
