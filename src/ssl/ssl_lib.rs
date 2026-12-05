@@ -41,15 +41,21 @@ use core::ptr;
 use core::sync::atomic::{AtomicI32, AtomicPtr, AtomicU64, Ordering};
 
 use crate::bn::bignum::BigNum;
+use crate::crypto_abi::a2i_IPADDRESS;
 use crate::crypto_abi::ASN1_STRING_free;
 use crate::crypto_abi::BIO_new;
 use crate::crypto_abi::EVP_MD_get_size;
 use crate::crypto_abi::EVP_get_digestbyname;
 use crate::crypto_abi::OBJ_nid2sn;
+use crate::crypto_abi::OSSL_STACK_OF_X509_free;
+use crate::crypto_abi::X509_up_ref;
+use crate::crypto_abi::{d2i_PUBKEY, i2d_PUBKEY};
+use crate::crypto_abi::{d2i_X509, X509_free};
 use crate::crypto_abi::{CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_new_ex_data};
 use crate::crypto_abi::{ERR_peek_error, ERR_pop_to_mark, ERR_set_mark};
 use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_get_security_bits, EVP_PKEY_up_ref};
 use crate::crypto_abi::{X509_NAME_dup, X509_NAME_free};
+use crate::crypto_abi::{X509_chain_up_ref, X509_check_private_key, X509_get0_pubkey};
 use crate::crypto_async::async_wait::{
     ASYNC_WAIT_CTX_get_all_fds, ASYNC_WAIT_CTX_get_changed_fds, ASYNC_WAIT_CTX_get_status,
     AsyncWaitCtx, OsslAsyncFd,
@@ -128,9 +134,6 @@ use crate::x509::dane::{
     DANETLS_SELECTOR_LAST, DANETLS_SELECTOR_SPKI, DANETLS_TA_MASK, DANETLS_USAGE_DANE_EE,
     DANETLS_USAGE_DANE_TA, DANETLS_USAGE_LAST,
 };
-use crate::x509::t_x509::OSSL_STACK_OF_X509_free;
-use crate::x509::v3_utl::a2i_IPADDRESS;
-use crate::x509::x509_cmp::{X509_chain_up_ref, X509_check_private_key, X509_get0_pubkey};
 use crate::x509::x509_d2::{
     X509_STORE_load_file_ex, X509_STORE_load_path, X509_STORE_load_store_ex,
     X509_STORE_set_default_paths_ex,
@@ -139,7 +142,6 @@ use crate::x509::x509_lu::{
     X509Store, X509_LOOKUP_ctrl, X509_LOOKUP_ctrl_ex, X509_STORE_add_lookup, X509_STORE_free,
     X509_STORE_new, X509_STORE_up_ref,
 };
-use crate::x509::x509_set::X509_up_ref;
 use crate::x509::x509_vpm::{
     X509VerifyParam, X509_VERIFY_PARAM_add1_host, X509_VERIFY_PARAM_free,
     X509_VERIFY_PARAM_get0_peername, X509_VERIFY_PARAM_get1_ip_asc, X509_VERIFY_PARAM_get_depth,
@@ -148,9 +150,8 @@ use crate::x509::x509_vpm::{
     X509_VERIFY_PARAM_set_depth, X509_VERIFY_PARAM_set_hostflags, X509_VERIFY_PARAM_set_purpose,
     X509_VERIFY_PARAM_set_trust,
 };
-use crate::x509::x_pubkey::{d2i_PUBKEY, i2d_PUBKEY};
-use crate::x509::x_x509::{d2i_X509, X509_free, X509};
 use crate::x509_leaf::X509Name;
+use crate::x509_leaf::X509;
 
 /// `OPENSSL_FILE` of this translation unit, used on allocation and `ERR_raise` sites.
 const FILE: *const c_char = c"ssl/ssl_lib.c".as_ptr();
@@ -3813,8 +3814,8 @@ unsafe impl CtxDestroy for Ssl {
             // The presented chain and its verified copy own their own references: the authority
             // pushes one cert per `CertificateEntry` (`statem_clnt.c:2072`) and frees
             // `verified_chain` with `OSSL_STACK_OF_X509_free` (`ssl_lib.c:1521`).
-            crate::x509::t_x509::OSSL_STACK_OF_X509_free((*s).peer_chain);
-            crate::x509::t_x509::OSSL_STACK_OF_X509_free((*s).verified_chain.cast());
+            crate::crypto_abi::OSSL_STACK_OF_X509_free((*s).peer_chain);
+            crate::crypto_abi::OSSL_STACK_OF_X509_free((*s).verified_chain.cast());
             X509_VERIFY_PARAM_free((*s).param);
             // `ossl_ssl_connection_free` calls `dane_final(&s->dane)` (`ssl_lib.c:1462`): the
             // per-connection TLSA records, candidate chain and matched certificate are owned.
@@ -5365,7 +5366,7 @@ pub(crate) unsafe fn ssl3_ctx_ctrl(
                 }
             } else {
                 // SAFETY: `parg` is a live chain; `X509_chain_up_ref` copies it.
-                let dchain = unsafe { crate::x509::x509_cmp::X509_chain_up_ref(parg.cast()) };
+                let dchain = unsafe { crate::crypto_abi::X509_chain_up_ref(parg.cast()) };
                 if dchain.is_null() {
                     return 0;
                 }
@@ -13969,8 +13970,8 @@ mod refcount_reentrancy_tests {
 mod cert_dup_refusal_tests {
     use super::*;
     use crate::crypto_abi::EVP_PKEY_new;
+    use crate::crypto_abi::X509_new;
     use crate::ssl::ssl_cert_comp::{OsslCompCert, TLSEXT_COMP_CERT_NONE};
-    use crate::x509::x_x509::X509_new;
     use core::sync::atomic::{AtomicI32, Ordering};
 
     #[test]
@@ -14553,9 +14554,9 @@ mod contract_tests {
     use core::sync::atomic::{AtomicI32, Ordering};
 
     use crate::crypto_abi::EVP_PKEY_new;
+    use crate::crypto_abi::X509_new;
     use crate::ssl::methods::TLS_method;
     use crate::x509::x509_lu::{X509_STORE_free, X509_STORE_new, X509_STORE_up_ref};
-    use crate::x509::x_x509::X509_new;
 
     fn new_ctx() -> *mut SslCtx {
         // SAFETY: the method table is process-lifetime; the answer is an owned context.

@@ -37,7 +37,11 @@ use core::ffi::{c_char, c_int, c_ulong, c_void};
 use core::ptr;
 
 use crate::crypto_abi::CRYPTO_get_ex_new_index;
+use crate::crypto_abi::OSSL_STACK_OF_X509_free;
 use crate::crypto_abi::X509_NAME_cmp;
+use crate::crypto_abi::X509_free;
+use crate::crypto_abi::X509_get_subject_name;
+use crate::crypto_abi::X509_up_ref;
 use crate::crypto_abi::{BIO_free, BIO_new};
 use crate::crypto_abi::{X509_NAME_dup, X509_NAME_free};
 use crate::err_shim::raise_with;
@@ -52,11 +56,8 @@ use crate::runtime::stack::{
     OPENSSL_sk_pop_free, OPENSSL_sk_push, OPENSSL_sk_value, OpenSslStack,
 };
 use crate::ssl::ssl_lib::{SSL_is_quic, Ssl, SslCtx};
-use crate::x509::t_x509::OSSL_STACK_OF_X509_free;
-use crate::x509::x509_cmp::X509_get_subject_name;
-use crate::x509::x509_set::X509_up_ref;
-use crate::x509::x_x509::{X509_free, X509};
 use crate::x509_leaf::X509Name;
+use crate::x509_leaf::X509;
 
 /// `OPENSSL_FILE` of this translation unit.
 const FILE: *const c_char = c"ssl/ssl_cert.c".as_ptr();
@@ -963,7 +964,7 @@ const SSL_R_CA_KEY_TOO_SMALL: c_int = 397;
 /// `s`/`ctx` as the authority; `x` a live certificate.
 unsafe fn ssl_security_cert_key(s: *mut Ssl, ctx: *mut SslCtx, x: *mut X509, op: c_int) -> c_int {
     // SAFETY: `x` is live per the contract.
-    let pkey = unsafe { crate::x509::x509_cmp::X509_get0_pubkey(x) };
+    let pkey = unsafe { crate::crypto_abi::X509_get0_pubkey(x) };
     let secbits = if pkey.is_null() {
         -1
     } else {
@@ -1269,22 +1270,21 @@ mod app_verify_callback_tests {
     use crate::crypto_abi::ASN1_INTEGER_set;
     use crate::crypto_abi::EVP_sha256;
     use crate::crypto_abi::X509_NAME_add_entry_by_txt;
+    use crate::crypto_abi::X509_gmtime_adj;
+    use crate::crypto_abi::X509_new;
+    use crate::crypto_abi::X509_sign;
     use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
     use crate::crypto_abi::{X509_NAME_free, X509_NAME_new};
+    use crate::crypto_abi::{
+        X509_set_issuer_name, X509_set_pubkey, X509_set_subject_name, X509_set_version,
+    };
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_lib::{
         SSL_CTX_free, SSL_CTX_new, SSL_CTX_set_cert_verify_callback, SSL_free,
         SSL_get_verify_result, SSL_new,
     };
     use crate::x509::x509_lu::X509_STORE_add_cert;
-    use crate::x509::x509_set::{
-        X509_set_issuer_name, X509_set_pubkey, X509_set_subject_name, X509_set_version,
-    };
-    use crate::x509::x509_vfy::{
-        X509_STORE_CTX_get_error, X509_STORE_CTX_set_error, X509_gmtime_adj,
-    };
-    use crate::x509::x_all::X509_sign;
-    use crate::x509::x_x509::X509_new;
+    use crate::x509::x509_vfy::{X509_STORE_CTX_get_error, X509_STORE_CTX_set_error};
 
     /// `X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY` — `include/openssl/x509_vfy.h.in:235`.
     const X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY: c_int = 20;

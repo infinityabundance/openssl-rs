@@ -3115,7 +3115,7 @@ pub(crate) unsafe fn invoke_cert_cb(s: *mut Ssl) -> c_int {
 /// # Safety
 /// `s` is live.
 pub(crate) unsafe fn tls13_construct_certificate(s: *mut Ssl, context: &[u8]) -> c_int {
-    use crate::x509::x_x509::i2d_X509;
+    use crate::crypto_abi::i2d_X509;
     if context.len() > 255 {
         return 0;
     }
@@ -4099,8 +4099,9 @@ unsafe fn tls12_construct_server_hello(s: *mut Ssl) -> c_int {
 /// # Safety
 /// `s` is live.
 pub(crate) unsafe fn tls12_construct_certificate(s: *mut Ssl) -> c_int {
+    use crate::crypto_abi::i2d_X509;
     use crate::ssl::tls13_enc::write_handshake_message;
-    use crate::x509::x_x509::{i2d_X509, X509};
+    use crate::x509_leaf::X509;
     // SAFETY: `s` is live.
     let cpk = unsafe { crate::ssl::ssl_lib::cert_active_key((*s).cert) };
     let leaf = if cpk.is_null() {
@@ -6942,19 +6943,19 @@ mod adv_probe {
     /// `i2d_X509` writes the whole encoding into a non-NULL out-pointer without a
     /// capacity argument, so this is the input that made the pre-fix flight writers
     /// overflow their stack buffers.
-    unsafe fn oversized_certificate() -> *mut crate::x509::x_x509::X509 {
+    unsafe fn oversized_certificate() -> *mut crate::x509_leaf::X509 {
         use crate::asn1_leaf::MBSTRING_UTF8;
         use crate::crypto_abi::ASN1_INTEGER_set;
         use crate::crypto_abi::EVP_sha256;
         use crate::crypto_abi::X509_NAME_add_entry_by_txt;
+        use crate::crypto_abi::X509_gmtime_adj;
+        use crate::crypto_abi::X509_sign;
+        use crate::crypto_abi::{i2d_X509, X509_new};
         use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
         use crate::crypto_abi::{X509_NAME_free, X509_NAME_new};
-        use crate::x509::x509_set::{
+        use crate::crypto_abi::{
             X509_set_issuer_name, X509_set_pubkey, X509_set_subject_name, X509_set_version,
         };
-        use crate::x509::x509_vfy::X509_gmtime_adj;
-        use crate::x509::x_all::X509_sign;
-        use crate::x509::x_x509::{i2d_X509, X509_new};
         // SAFETY: every pointer below is this frame's own fresh object.
         unsafe {
             // A complete self-signed certificate is needed: the ASN.1 encoder refuses a
@@ -7054,7 +7055,7 @@ mod adv_probe {
                 "the oversized certificate must be framed, not refused or overflowed"
             );
             (*cpk).x509 = ptr::null_mut();
-            crate::x509::x_x509::X509_free(x);
+            crate::crypto_abi::X509_free(x);
             crate::ssl::ssl_lib::SSL_free(s);
             crate::ssl::ssl_lib::SSL_CTX_free(ctx);
         }
@@ -7083,12 +7084,18 @@ mod tls12_group_tests {
 
     use crate::crypto_abi::EVP_sha256;
     use crate::crypto_abi::X509_NAME_add_entry_by_txt;
+    use crate::crypto_abi::X509_gmtime_adj;
+    use crate::crypto_abi::X509_sign;
     use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free, EVP_PKEY_get_size};
     use crate::crypto_abi::{BIO_free, BIO_new};
     use crate::crypto_abi::{ERR_clear_error, ERR_get_error, ERR_peek_error};
     use crate::crypto_abi::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_pkey};
     use crate::crypto_abi::{EVP_PKEY_encrypt, EVP_PKEY_encrypt_init};
     use crate::crypto_abi::{X509_NAME_free, X509_NAME_new};
+    use crate::crypto_abi::{X509_free, X509_new};
+    use crate::crypto_abi::{
+        X509_set_issuer_name, X509_set_pubkey, X509_set_subject_name, X509_set_version,
+    };
     use crate::evp_leaf::EvpPkey;
     use crate::evp_leaf::{RSA_NO_PADDING, RSA_PKCS1_PADDING};
     use crate::rsa::ctrl::EVP_PKEY_CTX_set_rsa_padding;
@@ -7110,12 +7117,7 @@ mod tls12_group_tests {
     use crate::ssl::ssl_rsa::{SSL_CTX_use_PrivateKey, SSL_CTX_use_certificate};
     use crate::ssl::ssl_sess::{SSL_SESSION_get_compress_id, SSL_get_session};
     use crate::ssl::t1_enc::tls12_setup_cipher;
-    use crate::x509::x509_set::{
-        X509_set_issuer_name, X509_set_pubkey, X509_set_subject_name, X509_set_version,
-    };
-    use crate::x509::x509_vfy::X509_gmtime_adj;
-    use crate::x509::x_all::X509_sign;
-    use crate::x509::x_x509::{X509_free, X509_new, X509};
+    use crate::x509_leaf::X509;
 
     const SSL_CTRL_SET_GROUPS: c_int = 91;
     const SSL_CTRL_SET_MIN_PROTO_VERSION: c_int = 123;
@@ -7682,7 +7684,7 @@ mod tls12_group_tests {
             let p = make_pair(c"AES128-GCM-SHA256", TLS1_2_VERSION, None, None);
             let cpk = crate::ssl::ssl_lib::cert_active_key((*p.s).cert);
             assert!(!cpk.is_null() && !(*cpk).x509.is_null());
-            let server_key = crate::x509::x509_cmp::X509_get0_pubkey((*cpk).x509);
+            let server_key = crate::crypto_abi::X509_get0_pubkey((*cpk).x509);
             assert!(!server_key.is_null());
             let mut ciphertext = if raw {
                 block.to_vec()

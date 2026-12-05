@@ -1882,7 +1882,8 @@ pub(crate) unsafe fn tls13_process_peer_certificate(
     msg: &[u8],
     is_server: bool,
 ) -> c_int {
-    use crate::x509::x_x509::{d2i_X509, X509};
+    use crate::crypto_abi::d2i_X509;
+    use crate::x509_leaf::X509;
     let mut frame = SliceCursor::new(msg);
     if frame.take_u8() != Some(SSL3_MT_CERTIFICATE as u8) {
         return 0;
@@ -1933,11 +1934,11 @@ pub(crate) unsafe fn tls13_process_peer_certificate(
         // `SSL_get_peer_certificate` answers NULL for a client that sent no certificate.
         unsafe {
             if !(*s).peer_cert.is_null() {
-                crate::x509::x_x509::X509_free((*s).peer_cert.cast());
+                crate::crypto_abi::X509_free((*s).peer_cert.cast());
                 (*s).peer_cert = core::ptr::null_mut();
             }
             if !(*s).peer_chain.is_null() {
-                crate::x509::t_x509::OSSL_STACK_OF_X509_free((*s).peer_chain);
+                crate::crypto_abi::OSSL_STACK_OF_X509_free((*s).peer_chain);
                 (*s).peer_chain = core::ptr::null_mut();
             }
         }
@@ -1958,7 +1959,7 @@ pub(crate) unsafe fn tls13_process_peer_certificate(
     while list.remaining() >= 3 {
         let Some((der, _extensions)) = read_tls13_certificate_entry(&mut list) else {
             // SAFETY: `chain` is a live stack of the certs pushed so far.
-            unsafe { crate::x509::t_x509::OSSL_STACK_OF_X509_free(chain) };
+            unsafe { crate::crypto_abi::OSSL_STACK_OF_X509_free(chain) };
             return 0;
         };
         let mut inp = der.as_ptr();
@@ -1967,15 +1968,15 @@ pub(crate) unsafe fn tls13_process_peer_certificate(
         let got = unsafe { d2i_X509(&mut x, &mut inp, der.len() as core::ffi::c_long) };
         if got.is_null() || x.is_null() {
             // SAFETY: `chain` is a live stack of the certs pushed so far.
-            unsafe { crate::x509::t_x509::OSSL_STACK_OF_X509_free(chain) };
+            unsafe { crate::crypto_abi::OSSL_STACK_OF_X509_free(chain) };
             return 0;
         }
         // SAFETY: `chain` is live; `x` is a live certificate whose reference moves into it.
         if unsafe { OPENSSL_sk_push(chain, x.cast()) } == 0 {
             // SAFETY: `x` has not been pushed, so this frame still owns it.
-            unsafe { crate::x509::x_x509::X509_free(x) };
+            unsafe { crate::crypto_abi::X509_free(x) };
             // SAFETY: `chain` is a live stack of the certs pushed so far.
-            unsafe { crate::x509::t_x509::OSSL_STACK_OF_X509_free(chain) };
+            unsafe { crate::crypto_abi::OSSL_STACK_OF_X509_free(chain) };
             return 0;
         }
     }
@@ -1983,15 +1984,15 @@ pub(crate) unsafe fn tls13_process_peer_certificate(
     // SAFETY: `s` is live; the previous leaf/chain/verified chain are owned here.
     unsafe {
         if !(*s).peer_cert.is_null() {
-            crate::x509::x_x509::X509_free((*s).peer_cert.cast());
+            crate::crypto_abi::X509_free((*s).peer_cert.cast());
             (*s).peer_cert = core::ptr::null_mut();
         }
         if !(*s).peer_chain.is_null() {
-            crate::x509::t_x509::OSSL_STACK_OF_X509_free((*s).peer_chain);
+            crate::crypto_abi::OSSL_STACK_OF_X509_free((*s).peer_chain);
             (*s).peer_chain = core::ptr::null_mut();
         }
         if !(*s).verified_chain.is_null() {
-            crate::x509::t_x509::OSSL_STACK_OF_X509_free((*s).verified_chain.cast());
+            crate::crypto_abi::OSSL_STACK_OF_X509_free((*s).verified_chain.cast());
             // `ssl_verify_cert_chain` frees and replaces `verified_chain` unconditionally; leaving
             // the freed pointer here would double-free on a second certificate exchange (the
             // post-handshake-authentication round trip).
@@ -2000,7 +2001,7 @@ pub(crate) unsafe fn tls13_process_peer_certificate(
         // `session->peer` is an up-ref of the leaf, `peer_chain[0]` (`statem_clnt.c:2137,2165-2172`),
         // which this crate reads through `peer_cert` in `tls_process_cert_verify`.
         let leaf = OPENSSL_sk_value(chain, 0).cast::<X509>();
-        crate::x509::x509_set::X509_up_ref(leaf);
+        crate::crypto_abi::X509_up_ref(leaf);
         (*s).peer_cert = leaf.cast();
         (*s).peer_chain = chain;
     }
@@ -2036,13 +2037,13 @@ pub(crate) unsafe fn tls13_process_peer_certificate(
 /// `s` is live; `msg` is the full handshake message.
 pub(crate) unsafe fn tls_process_cert_verify(s: *mut Ssl, msg: &[u8], is_server: bool) -> c_int {
     use crate::crypto_abi::EVP_PKEY_CTX_set_signature_md;
+    use crate::crypto_abi::X509_get0_pubkey;
     use crate::crypto_abi::{EVP_DigestVerify, EVP_DigestVerifyInit, EVP_MD_CTX_new};
     use crate::evp_leaf::EvpPkeyCtx;
     use crate::rsa::ctrl::{
         EVP_PKEY_CTX_set_rsa_mgf1_md, EVP_PKEY_CTX_set_rsa_padding,
         EVP_PKEY_CTX_set_rsa_pss_saltlen,
     };
-    use crate::x509::x509_cmp::X509_get0_pubkey;
     // `RSA_PKCS1_PSS_PADDING` / `RSA_PSS_SALTLEN_DIGEST` — `include/openssl/rsa.h`.
     const RSA_PKCS1_PSS_PADDING: c_int = 6;
     const RSA_PSS_SALTLEN_DIGEST: c_int = -1;
@@ -2582,7 +2583,8 @@ pub(crate) unsafe fn tls12_process_peer_certificate(
     msg: &[u8],
     is_server: bool,
 ) -> c_int {
-    use crate::x509::x_x509::{d2i_X509, X509};
+    use crate::crypto_abi::d2i_X509;
+    use crate::x509_leaf::X509;
     if msg.len() < 4 || msg[0] != SSL3_MT_CERTIFICATE as u8 {
         return 0;
     }
@@ -2604,11 +2606,11 @@ pub(crate) unsafe fn tls12_process_peer_certificate(
         // SAFETY: `s` is live.
         unsafe {
             if !(*s).peer_cert.is_null() {
-                crate::x509::x_x509::X509_free((*s).peer_cert.cast());
+                crate::crypto_abi::X509_free((*s).peer_cert.cast());
                 (*s).peer_cert = core::ptr::null_mut();
             }
             if !(*s).peer_chain.is_null() {
-                crate::x509::t_x509::OSSL_STACK_OF_X509_free((*s).peer_chain);
+                crate::crypto_abi::OSSL_STACK_OF_X509_free((*s).peer_chain);
                 (*s).peer_chain = core::ptr::null_mut();
             }
         }
@@ -2627,7 +2629,7 @@ pub(crate) unsafe fn tls12_process_peer_certificate(
         p += 3;
         if derlen == 0 || p + derlen > list_end {
             // SAFETY: `chain` is a live stack of the certs pushed so far.
-            unsafe { crate::x509::t_x509::OSSL_STACK_OF_X509_free(chain) };
+            unsafe { crate::crypto_abi::OSSL_STACK_OF_X509_free(chain) };
             return 0;
         }
         let mut inp = body[p..p + derlen].as_ptr();
@@ -2636,15 +2638,15 @@ pub(crate) unsafe fn tls12_process_peer_certificate(
         let got = unsafe { d2i_X509(&mut x, &mut inp, derlen as core::ffi::c_long) };
         if got.is_null() || x.is_null() {
             // SAFETY: `chain` is a live stack of the certs pushed so far.
-            unsafe { crate::x509::t_x509::OSSL_STACK_OF_X509_free(chain) };
+            unsafe { crate::crypto_abi::OSSL_STACK_OF_X509_free(chain) };
             return 0;
         }
         // SAFETY: `chain` is live; `x` is a live certificate whose reference moves into it.
         if unsafe { OPENSSL_sk_push(chain, x.cast()) } == 0 {
             // SAFETY: `x` has not been pushed, so this frame still owns it.
-            unsafe { crate::x509::x_x509::X509_free(x) };
+            unsafe { crate::crypto_abi::X509_free(x) };
             // SAFETY: `chain` is a live stack of the certs pushed so far.
-            unsafe { crate::x509::t_x509::OSSL_STACK_OF_X509_free(chain) };
+            unsafe { crate::crypto_abi::OSSL_STACK_OF_X509_free(chain) };
             return 0;
         }
         p += derlen;
@@ -2652,19 +2654,19 @@ pub(crate) unsafe fn tls12_process_peer_certificate(
     // SAFETY: `s` is live; the previous leaf/chain/verified chain are owned here.
     unsafe {
         if !(*s).peer_cert.is_null() {
-            crate::x509::x_x509::X509_free((*s).peer_cert.cast());
+            crate::crypto_abi::X509_free((*s).peer_cert.cast());
             (*s).peer_cert = core::ptr::null_mut();
         }
         if !(*s).peer_chain.is_null() {
-            crate::x509::t_x509::OSSL_STACK_OF_X509_free((*s).peer_chain);
+            crate::crypto_abi::OSSL_STACK_OF_X509_free((*s).peer_chain);
             (*s).peer_chain = core::ptr::null_mut();
         }
         if !(*s).verified_chain.is_null() {
-            crate::x509::t_x509::OSSL_STACK_OF_X509_free((*s).verified_chain.cast());
+            crate::crypto_abi::OSSL_STACK_OF_X509_free((*s).verified_chain.cast());
             (*s).verified_chain = core::ptr::null_mut();
         }
         let leaf = OPENSSL_sk_value(chain, 0).cast::<X509>();
-        crate::x509::x509_set::X509_up_ref(leaf);
+        crate::crypto_abi::X509_up_ref(leaf);
         (*s).peer_cert = leaf.cast();
         (*s).peer_chain = chain;
     }
@@ -2781,7 +2783,7 @@ fn read_server_dhe_params(body: &[u8]) -> Option<ServerDheParams<'_>> {
 /// # Safety
 /// `s` is live; `params`/`sig` are readable.
 unsafe fn tls12_verify_ske_signature(s: *mut Ssl, params: &[u8], sigalg: u16, sig: &[u8]) -> bool {
-    use crate::x509::x509_cmp::X509_get0_pubkey;
+    use crate::crypto_abi::X509_get0_pubkey;
     // SAFETY: `s` is live.
     let peer_cert = unsafe { (*s).peer_cert };
     if peer_cert.is_null() {
@@ -3183,7 +3185,7 @@ fn read_cert_verify_layout(body: &[u8]) -> Option<CertVerifyLayout<'_>> {
 /// # Safety
 /// `s` is live; `msg` is the full CertificateVerify message.
 pub(crate) unsafe fn tls12_process_cert_verify(s: *mut Ssl, msg: &[u8], _is_server: bool) -> c_int {
-    use crate::x509::x509_cmp::X509_get0_pubkey;
+    use crate::crypto_abi::X509_get0_pubkey;
     let mut frame = SliceCursor::new(msg);
     if frame.take_u8() != Some(SSL3_MT_CERTIFICATE_VERIFY as u8) {
         return 0;
@@ -3272,7 +3274,7 @@ unsafe fn tls12_construct_client_key_exchange(s: *mut Ssl) -> c_int {
             return 0;
         }
         // SAFETY: `peer_cert` is a live certificate.
-        let server_key = unsafe { crate::x509::x509_cmp::X509_get0_pubkey(peer_cert.cast()) };
+        let server_key = unsafe { crate::crypto_abi::X509_get0_pubkey(peer_cert.cast()) };
         if server_key.is_null() {
             return 0;
         }
@@ -5802,13 +5804,14 @@ mod certificate_request_sigalgs {
     use crate::crypto_abi::BIO_new;
     use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
     use crate::crypto_abi::{ERR_clear_error, ERR_get_error};
+    use crate::crypto_abi::{X509_free, X509_new};
     use crate::evp_leaf::EvpPkey;
     use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_read};
     use crate::runtime::obj as o;
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_lib::{SSL_CTX_free, SSL_CTX_new, SSL_free, SSL_new};
     use crate::ssl::ssl_rsa::{SSL_use_PrivateKey, SSL_use_certificate};
-    use crate::x509::x_x509::{X509_free, X509_new, X509};
+    use crate::x509_leaf::X509;
     use core::ffi::c_int;
 
     const TLS_AES_128_GCM_SHA256: u16 = 0x1301;
@@ -5854,12 +5857,12 @@ mod certificate_request_sigalgs {
         use crate::crypto_abi::ASN1_INTEGER_set;
         use crate::crypto_abi::EVP_sha256;
         use crate::crypto_abi::X509_NAME_add_entry_by_txt;
+        use crate::crypto_abi::X509_gmtime_adj;
+        use crate::crypto_abi::X509_sign;
         use crate::crypto_abi::{X509_NAME_free, X509_NAME_new};
-        use crate::x509::x509_set::{
+        use crate::crypto_abi::{
             X509_set_issuer_name, X509_set_pubkey, X509_set_subject_name, X509_set_version,
         };
-        use crate::x509::x509_vfy::X509_gmtime_adj;
-        use crate::x509::x_all::X509_sign;
         let group = match nid {
             o::NID_secp384r1 => c"P-384",
             o::NID_secp521r1 => c"P-521",
@@ -6256,6 +6259,9 @@ mod dhe_tests {
     use crate::crypto_abi::EVP_PKEY_get_bn_param;
     use crate::crypto_abi::EVP_sha256;
     use crate::crypto_abi::X509_NAME_add_entry_by_txt;
+    use crate::crypto_abi::X509_gmtime_adj;
+    use crate::crypto_abi::X509_new;
+    use crate::crypto_abi::X509_sign;
     use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
     use crate::crypto_abi::{ERR_clear_error, ERR_get_error};
     use crate::crypto_abi::{EVP_DigestSign, EVP_MD_CTX_new};
@@ -6264,6 +6270,9 @@ mod dhe_tests {
     };
     use crate::crypto_abi::{EVP_PKEY_fromdata, EVP_PKEY_fromdata_init};
     use crate::crypto_abi::{X509_NAME_free, X509_NAME_new};
+    use crate::crypto_abi::{
+        X509_set_issuer_name, X509_set_pubkey, X509_set_subject_name, X509_set_version,
+    };
     use crate::evp_leaf::EvpPkey;
     use crate::evp_leaf::EvpPkeyCtx;
     use crate::params::build::{
@@ -6282,12 +6291,7 @@ mod dhe_tests {
         SSL_get_error, SSL_get_wbio, SSL_new, SSL_set_bio, SSL_set_connect_state, Ssl, SslCtx,
     };
     use crate::ssl::ssl_sess::SSL_SESSION_new;
-    use crate::x509::x509_set::{
-        X509_set_issuer_name, X509_set_pubkey, X509_set_subject_name, X509_set_version,
-    };
-    use crate::x509::x509_vfy::X509_gmtime_adj;
-    use crate::x509::x_all::X509_sign;
-    use crate::x509::x_x509::{X509_new, X509};
+    use crate::x509_leaf::X509;
 
     const TLS1_2_VERSION: c_int = 0x0303;
     const SSL_CTRL_SET_MIN_PROTO_VERSION: c_int = 123;

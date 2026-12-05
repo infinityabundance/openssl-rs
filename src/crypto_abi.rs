@@ -494,6 +494,231 @@ unsafe extern "C" {
     pub(crate) safe fn ZUINT32_it() -> *const crate::asn1_leaf::Asn1Item;
     pub(crate) safe fn ZINT64_it() -> *const crate::asn1_leaf::Asn1Item;
     pub(crate) safe fn ZUINT64_it() -> *const crate::asn1_leaf::Asn1Item;
+
+    // X.509 entry points whose signatures name only leaf handle types, `core::ffi`
+    // scalars and raw pointers. A consumer of the split artifact reaches them
+    // here instead of through a `crate::x509::*` implementation module.
+
+    /// `void OSSL_STACK_OF_X509_free(STACK_OF(X509) *certs)`
+    ///
+    /// # Safety
+    /// `certs` is NULL or a stack whose elements it may release.
+    pub(crate) unsafe fn OSSL_STACK_OF_X509_free(certs: *mut crate::evp_leaf::OpenSslStack);
+
+    /// `int X509_print_ex(BIO *bp, X509 *x, unsigned long nmflag, unsigned long cflag)`
+    ///
+    /// # Safety
+    /// `bp` and `x` are live; `x` is readable for the whole call.
+    pub(crate) unsafe fn X509_print_ex(
+        bp: *mut crate::evp_leaf::Bio,
+        x: *mut crate::x509_leaf::X509,
+        nmflags: c_ulong,
+        cflag: c_ulong,
+    ) -> c_int;
+
+    /// `ASN1_STRING *a2i_IPADDRESS(const char *ipasc)`
+    ///
+    /// # Safety
+    /// `ipasc` is NUL-terminated and readable.
+    pub(crate) unsafe fn a2i_IPADDRESS(ipasc: *const c_char) -> *mut crate::asn1_leaf::Asn1String;
+
+    /// `X509_NAME *X509_get_subject_name(const X509 *a)`
+    ///
+    /// # Safety
+    /// `a` is a live certificate.
+    pub(crate) unsafe fn X509_get_subject_name(
+        a: *const crate::x509_leaf::X509,
+    ) -> *mut crate::x509_leaf::X509Name;
+
+    /// `EVP_PKEY *X509_get0_pubkey(const X509 *x)`
+    ///
+    /// # Safety
+    /// `x` is a live certificate.
+    pub(crate) unsafe fn X509_get0_pubkey(
+        x: *const crate::x509_leaf::X509,
+    ) -> *mut crate::evp_leaf::EvpPkey;
+
+    /// `EVP_PKEY *X509_get_pubkey(X509 *x)`
+    ///
+    /// # Safety
+    /// `x` is a live certificate; the result is a new reference the caller frees.
+    pub(crate) unsafe fn X509_get_pubkey(
+        x: *mut crate::x509_leaf::X509,
+    ) -> *mut crate::evp_leaf::EvpPkey;
+
+    /// `int X509_check_private_key(const X509 *cert, const EVP_PKEY *pkey)`
+    ///
+    /// # Safety
+    /// `cert` and `pkey` are live.
+    pub(crate) unsafe fn X509_check_private_key(
+        cert: *const crate::x509_leaf::X509,
+        pkey: *const crate::evp_leaf::EvpPkey,
+    ) -> c_int;
+
+    /// `STACK_OF(X509) *X509_chain_up_ref(STACK_OF(X509) *chain)`
+    ///
+    /// # Safety
+    /// `chain` is a live stack whose elements may be up-referenced.
+    pub(crate) unsafe fn X509_chain_up_ref(
+        chain: *mut crate::evp_leaf::OpenSslStack,
+    ) -> *mut crate::evp_leaf::OpenSslStack;
+
+    /// `int X509_up_ref(X509 *x)`
+    ///
+    /// # Safety
+    /// `x` is a live certificate not already being released.
+    pub(crate) unsafe fn X509_up_ref(x: *mut crate::x509_leaf::X509) -> c_int;
+
+    /// `const char *X509_verify_cert_error_string(long n)`
+    pub(crate) safe fn X509_verify_cert_error_string(n: c_long) -> *const c_char;
+
+    /// `ASN1_TIME *X509_gmtime_adj(ASN1_TIME *s, long adj)`
+    ///
+    /// # Safety
+    /// `s` is NULL or a live ASN.1 time.
+    pub(crate) unsafe fn X509_gmtime_adj(
+        s: *mut crate::asn1_leaf::Asn1String,
+        adj: c_long,
+    ) -> *mut crate::asn1_leaf::Asn1String;
+
+    /// `int X509_sign(X509 *x, EVP_PKEY *pkey, const EVP_MD *md)`
+    ///
+    /// # Safety
+    /// `x` and `pkey` are live; `md` is NULL or a live digest.
+    pub(crate) unsafe fn X509_sign(
+        x: *mut crate::x509_leaf::X509,
+        pkey: *mut crate::evp_leaf::EvpPkey,
+        md: *const crate::evp_leaf::EvpMd,
+    ) -> c_int;
+
+    /// `X509 *d2i_X509_bio(BIO *bp, X509 **x)`
+    ///
+    /// # Safety
+    /// `bp` is live; `x` is NULL or a writable slot.
+    pub(crate) unsafe fn d2i_X509_bio(
+        bp: *mut crate::evp_leaf::Bio,
+        x509: *mut *mut crate::x509_leaf::X509,
+    ) -> *mut crate::x509_leaf::X509;
+
+    /// `EVP_PKEY *d2i_PrivateKey_ex_bio(BIO *bp, EVP_PKEY **a, OSSL_LIB_CTX *libctx,
+    /// const char *propq)`
+    ///
+    /// # Safety
+    /// `bp` is live; `a` is NULL or a writable slot; `libctx`/`propq` follow the
+    /// authority's contract.
+    pub(crate) unsafe fn d2i_PrivateKey_ex_bio(
+        bp: *mut crate::evp_leaf::Bio,
+        a: *mut *mut crate::evp_leaf::EvpPkey,
+        libctx: *mut c_void,
+        propq: *const c_char,
+    ) -> *mut crate::evp_leaf::EvpPkey;
+
+    /// `EVP_PKEY *d2i_PUBKEY_ex(EVP_PKEY **a, const unsigned char **pp, long length,
+    /// OSSL_LIB_CTX *libctx, const char *propq)`
+    ///
+    /// # Safety
+    /// `a`/`pp` describe writable/readable slots; `libctx`/`propq` follow the
+    /// authority's contract.
+    pub(crate) unsafe fn d2i_PUBKEY_ex(
+        a: *mut *mut crate::evp_leaf::EvpPkey,
+        pp: *mut *const c_uchar,
+        length: c_long,
+        libctx: *mut c_void,
+        propq: *const c_char,
+    ) -> *mut crate::evp_leaf::EvpPkey;
+
+    /// `EVP_PKEY *d2i_PUBKEY(EVP_PKEY **a, const unsigned char **pp, long length)`
+    ///
+    /// # Safety
+    /// `a`/`pp` describe writable/readable slots.
+    pub(crate) unsafe fn d2i_PUBKEY(
+        a: *mut *mut crate::evp_leaf::EvpPkey,
+        pp: *mut *const c_uchar,
+        length: c_long,
+    ) -> *mut crate::evp_leaf::EvpPkey;
+
+    /// `int i2d_PUBKEY(const EVP_PKEY *a, unsigned char **pp)`
+    ///
+    /// # Safety
+    /// `a` is live; `pp` is NULL or a writable slot.
+    pub(crate) unsafe fn i2d_PUBKEY(
+        a: *const crate::evp_leaf::EvpPkey,
+        pp: *mut *mut c_uchar,
+    ) -> c_int;
+
+    /// `X509 *X509_new(void)`
+    pub(crate) safe fn X509_new() -> *mut crate::x509_leaf::X509;
+
+    /// `X509 *X509_new_ex(OSSL_LIB_CTX *libctx, const char *propq)`
+    ///
+    /// # Safety
+    /// `libctx`/`propq` follow the authority's contract.
+    pub(crate) unsafe fn X509_new_ex(
+        libctx: *mut c_void,
+        propq: *const c_char,
+    ) -> *mut crate::x509_leaf::X509;
+
+    /// `void X509_free(X509 *a)`
+    ///
+    /// # Safety
+    /// `a` is NULL or an owned certificate not released elsewhere.
+    pub(crate) unsafe fn X509_free(a: *mut crate::x509_leaf::X509);
+
+    /// `X509 *d2i_X509(X509 **a, const unsigned char **in, long len)`
+    ///
+    /// # Safety
+    /// `a`/`in` describe writable/readable slots.
+    pub(crate) unsafe fn d2i_X509(
+        a: *mut *mut crate::x509_leaf::X509,
+        in_: *mut *const c_uchar,
+        len: c_long,
+    ) -> *mut crate::x509_leaf::X509;
+
+    /// `int i2d_X509(const X509 *a, unsigned char **out)`
+    ///
+    /// # Safety
+    /// `a` is live; `out` is NULL or a writable slot.
+    pub(crate) unsafe fn i2d_X509(
+        a: *const crate::x509_leaf::X509,
+        out: *mut *mut c_uchar,
+    ) -> c_int;
+
+    /// `const ASN1_ITEM *X509_it(void)`
+    pub(crate) safe fn X509_it() -> *const crate::asn1_leaf::Asn1Item;
+
+    /// `int X509_set_version(X509 *x, long version)`
+    ///
+    /// # Safety
+    /// `x` is a live certificate.
+    pub(crate) unsafe fn X509_set_version(x: *mut crate::x509_leaf::X509, version: c_long)
+        -> c_int;
+
+    /// `int X509_set_issuer_name(X509 *x, const X509_NAME *name)`
+    ///
+    /// # Safety
+    /// `x` is live; `name` is NULL or live.
+    pub(crate) unsafe fn X509_set_issuer_name(
+        x: *mut crate::x509_leaf::X509,
+        name: *const crate::x509_leaf::X509Name,
+    ) -> c_int;
+
+    /// `int X509_set_subject_name(X509 *x, const X509_NAME *name)`
+    ///
+    /// # Safety
+    /// `x` is live; `name` is NULL or live.
+    pub(crate) unsafe fn X509_set_subject_name(
+        x: *mut crate::x509_leaf::X509,
+        name: *const crate::x509_leaf::X509Name,
+    ) -> c_int;
+
+    /// `int X509_set_pubkey(X509 *x, EVP_PKEY *pkey)`
+    ///
+    /// # Safety
+    /// `x` is live; `pkey` is NULL or live.
+    pub(crate) unsafe fn X509_set_pubkey(
+        x: *mut crate::x509_leaf::X509,
+        pkey: *mut crate::evp_leaf::EvpPkey,
+    ) -> c_int;
 }
 
 const _: unsafe extern "C" fn(
@@ -628,6 +853,222 @@ const _: unsafe extern "C" fn(
     c_int,
     c_int,
 ) -> c_int = crate::x509::x509name::X509_NAME_add_entry_by_txt;
+
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::OpenSslStack) = OSSL_STACK_OF_X509_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::OpenSslStack) =
+    crate::x509::t_x509::OSSL_STACK_OF_X509_free;
+
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::Bio,
+    *mut crate::x509_leaf::X509,
+    c_ulong,
+    c_ulong,
+) -> c_int = X509_print_ex;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::Bio,
+    *mut crate::x509_leaf::X509,
+    c_ulong,
+    c_ulong,
+) -> c_int = crate::x509::t_x509::X509_print_ex;
+
+const _: unsafe extern "C" fn(*const c_char) -> *mut crate::asn1_leaf::Asn1String = a2i_IPADDRESS;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const c_char) -> *mut crate::asn1_leaf::Asn1String =
+    crate::x509::v3_utl::a2i_IPADDRESS;
+
+const _: unsafe extern "C" fn(*const crate::x509_leaf::X509) -> *mut crate::x509_leaf::X509Name =
+    X509_get_subject_name;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const crate::x509_leaf::X509) -> *mut crate::x509_leaf::X509Name =
+    crate::x509::x509_cmp::X509_get_subject_name;
+
+const _: unsafe extern "C" fn(*const crate::x509_leaf::X509) -> *mut crate::evp_leaf::EvpPkey =
+    X509_get0_pubkey;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const crate::x509_leaf::X509) -> *mut crate::evp_leaf::EvpPkey =
+    crate::x509::x509_cmp::X509_get0_pubkey;
+
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509) -> *mut crate::evp_leaf::EvpPkey =
+    X509_get_pubkey;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509) -> *mut crate::evp_leaf::EvpPkey =
+    crate::x509::x509_cmp::X509_get_pubkey;
+
+const _: unsafe extern "C" fn(
+    *const crate::x509_leaf::X509,
+    *const crate::evp_leaf::EvpPkey,
+) -> c_int = X509_check_private_key;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *const crate::x509_leaf::X509,
+    *const crate::evp_leaf::EvpPkey,
+) -> c_int = crate::x509::x509_cmp::X509_check_private_key;
+
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::OpenSslStack,
+) -> *mut crate::evp_leaf::OpenSslStack = X509_chain_up_ref;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::OpenSslStack,
+) -> *mut crate::evp_leaf::OpenSslStack = crate::x509::x509_cmp::X509_chain_up_ref;
+
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509) -> c_int = X509_up_ref;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509) -> c_int =
+    crate::x509::x509_set::X509_up_ref;
+
+const _: extern "C" fn(c_long) -> *const c_char = X509_verify_cert_error_string;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: extern "C" fn(c_long) -> *const c_char =
+    crate::x509::x509_txt::X509_verify_cert_error_string;
+
+const _: unsafe extern "C" fn(
+    *mut crate::asn1_leaf::Asn1String,
+    c_long,
+) -> *mut crate::asn1_leaf::Asn1String = X509_gmtime_adj;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::asn1_leaf::Asn1String,
+    c_long,
+) -> *mut crate::asn1_leaf::Asn1String = crate::x509::x509_vfy::X509_gmtime_adj;
+
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509,
+    *mut crate::evp_leaf::EvpPkey,
+    *const crate::evp_leaf::EvpMd,
+) -> c_int = X509_sign;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509,
+    *mut crate::evp_leaf::EvpPkey,
+    *const crate::evp_leaf::EvpMd,
+) -> c_int = crate::x509::x_all::X509_sign;
+
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::Bio,
+    *mut *mut crate::x509_leaf::X509,
+) -> *mut crate::x509_leaf::X509 = d2i_X509_bio;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::Bio,
+    *mut *mut crate::x509_leaf::X509,
+) -> *mut crate::x509_leaf::X509 = crate::x509::x_all::d2i_X509_bio;
+
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::Bio,
+    *mut *mut crate::evp_leaf::EvpPkey,
+    *mut c_void,
+    *const c_char,
+) -> *mut crate::evp_leaf::EvpPkey = d2i_PrivateKey_ex_bio;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::Bio,
+    *mut *mut crate::evp_leaf::EvpPkey,
+    *mut c_void,
+    *const c_char,
+) -> *mut crate::evp_leaf::EvpPkey = crate::x509::x_all::d2i_PrivateKey_ex_bio;
+
+const _: unsafe extern "C" fn(
+    *mut *mut crate::evp_leaf::EvpPkey,
+    *mut *const c_uchar,
+    c_long,
+    *mut c_void,
+    *const c_char,
+) -> *mut crate::evp_leaf::EvpPkey = d2i_PUBKEY_ex;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut *mut crate::evp_leaf::EvpPkey,
+    *mut *const c_uchar,
+    c_long,
+    *mut c_void,
+    *const c_char,
+) -> *mut crate::evp_leaf::EvpPkey = crate::x509::x_pubkey::d2i_PUBKEY_ex;
+
+const _: unsafe extern "C" fn(
+    *mut *mut crate::evp_leaf::EvpPkey,
+    *mut *const c_uchar,
+    c_long,
+) -> *mut crate::evp_leaf::EvpPkey = d2i_PUBKEY;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut *mut crate::evp_leaf::EvpPkey,
+    *mut *const c_uchar,
+    c_long,
+) -> *mut crate::evp_leaf::EvpPkey = crate::x509::x_pubkey::d2i_PUBKEY;
+
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey, *mut *mut c_uchar) -> c_int =
+    i2d_PUBKEY;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey, *mut *mut c_uchar) -> c_int =
+    crate::x509::x_pubkey::i2d_PUBKEY;
+
+const _: extern "C" fn() -> *mut crate::x509_leaf::X509 = X509_new;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: extern "C" fn() -> *mut crate::x509_leaf::X509 = crate::x509::x_x509::X509_new;
+
+const _: unsafe extern "C" fn(*mut c_void, *const c_char) -> *mut crate::x509_leaf::X509 =
+    X509_new_ex;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut c_void, *const c_char) -> *mut crate::x509_leaf::X509 =
+    crate::x509::x_x509::X509_new_ex;
+
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509) = X509_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509) = crate::x509::x_x509::X509_free;
+
+const _: unsafe extern "C" fn(
+    *mut *mut crate::x509_leaf::X509,
+    *mut *const c_uchar,
+    c_long,
+) -> *mut crate::x509_leaf::X509 = d2i_X509;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut *mut crate::x509_leaf::X509,
+    *mut *const c_uchar,
+    c_long,
+) -> *mut crate::x509_leaf::X509 = crate::x509::x_x509::d2i_X509;
+
+const _: unsafe extern "C" fn(*const crate::x509_leaf::X509, *mut *mut c_uchar) -> c_int = i2d_X509;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const crate::x509_leaf::X509, *mut *mut c_uchar) -> c_int =
+    crate::x509::x_x509::i2d_X509;
+
+const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = X509_it;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = crate::x509::x_x509::X509_it;
+
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509, c_long) -> c_int = X509_set_version;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509, c_long) -> c_int =
+    crate::x509::x509_set::X509_set_version;
+
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509,
+    *const crate::x509_leaf::X509Name,
+) -> c_int = X509_set_issuer_name;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509,
+    *const crate::x509_leaf::X509Name,
+) -> c_int = crate::x509::x509_set::X509_set_issuer_name;
+
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509,
+    *const crate::x509_leaf::X509Name,
+) -> c_int = X509_set_subject_name;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::x509_leaf::X509,
+    *const crate::x509_leaf::X509Name,
+) -> c_int = crate::x509::x509_set::X509_set_subject_name;
+
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509, *mut crate::evp_leaf::EvpPkey) -> c_int =
+    X509_set_pubkey;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::X509, *mut crate::evp_leaf::EvpPkey) -> c_int =
+    crate::x509::x509_set::X509_set_pubkey;
 
 const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = ASN1_OCTET_STRING_it;
 #[cfg(not(ossl_rs_artifact_ssl))]

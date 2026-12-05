@@ -41,6 +41,8 @@ use crate::asn1_leaf::{
     V_ASN1_OCTET_STRING, V_ASN1_SEQUENCE,
 };
 use crate::crypto_abi::EVP_PKEY_free;
+use crate::crypto_abi::X509_free;
+use crate::crypto_abi::{d2i_PUBKEY_ex, i2d_PUBKEY};
 use crate::crypto_abi::{
     ASN1_OCTET_STRING_it, ASN1_item_d2i, ASN1_item_i2d, INT32_it, UINT32_it, ZINT32_it, ZINT64_it,
     ZUINT32_it, ZUINT64_it,
@@ -56,8 +58,7 @@ use crate::ssl::ssl_lib::{
     TLS13_MAX_RESUMPTION_PSK_LENGTH,
 };
 use crate::ssl::ssl_sess::{ssl_session_calculate_timeout, SSL_SESSION_free, SSL_SESSION_new};
-use crate::x509::x_pubkey::{d2i_PUBKEY_ex, i2d_PUBKEY};
-use crate::x509::x_x509::{X509_free, X509};
+use crate::x509_leaf::X509;
 
 /// `OPENSSL_FILE` of this translation unit.
 const FILE: *const c_char = c"ssl/ssl_asn1.c".as_ptr();
@@ -220,7 +221,7 @@ static SSL_SESSION_ASN1_TT: [Asn1Template; 26] = [
         tag: 3,
         offset: 64,
         field_name: c"peer".as_ptr(),
-        item: crate::x509::x_x509::X509_it as *mut c_void,
+        item: crate::crypto_abi::X509_it as *mut c_void,
     },
     Asn1Template {
         flags: ASN1_TFLG_EXPLICIT | ASN1_TFLG_OPTIONAL,

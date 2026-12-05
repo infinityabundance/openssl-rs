@@ -127,6 +127,9 @@ use core::ptr;
 use core::sync::atomic::{AtomicI32, Ordering};
 
 use crate::crypto_abi::EVP_PKEY_up_ref;
+use crate::crypto_abi::OSSL_STACK_OF_X509_free;
+use crate::crypto_abi::X509_free;
+use crate::crypto_abi::X509_up_ref;
 use crate::crypto_abi::{CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_new_ex_data};
 use crate::err_shim::raise_with;
 use crate::ffi::guard_ffi;
@@ -155,9 +158,7 @@ use crate::ssl::ssl_lib::{
 };
 use crate::ssl::ssl_lib::{SSL_is_quic, SSL_set_ssl_method};
 use crate::ssl::statem::statem::{SSL_in_before, SSL_in_init};
-use crate::x509::t_x509::OSSL_STACK_OF_X509_free;
-use crate::x509::x509_set::X509_up_ref;
-use crate::x509::x_x509::{X509_free, X509};
+use crate::x509_leaf::X509;
 
 /// `OPENSSL_FILE` of this translation unit.
 const FILE: *const c_char = c"ssl/ssl_sess.c".as_ptr();
@@ -386,7 +387,7 @@ unsafe fn ssl_session_dup_intern(src: *const SslSession, ticket: c_int) -> *mut 
             (*dest).peer = s.peer;
         }
         if !s.peer_chain.is_null() {
-            (*dest).peer_chain = crate::x509::x509_cmp::X509_chain_up_ref(s.peer_chain);
+            (*dest).peer_chain = crate::crypto_abi::X509_chain_up_ref(s.peer_chain);
             if (*dest).peer_chain.is_null() {
                 return ptr::null_mut();
             }
@@ -3254,8 +3255,14 @@ mod cache_lifecycle_tests {
     use crate::crypto_abi::CRYPTO_get_ex_new_index;
     use crate::crypto_abi::EVP_sha256;
     use crate::crypto_abi::X509_NAME_add_entry_by_txt;
+    use crate::crypto_abi::X509_gmtime_adj;
+    use crate::crypto_abi::X509_sign;
     use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
     use crate::crypto_abi::{X509_NAME_free, X509_NAME_new};
+    use crate::crypto_abi::{X509_free, X509_new};
+    use crate::crypto_abi::{
+        X509_set_issuer_name, X509_set_pubkey, X509_set_subject_name, X509_set_version,
+    };
     use crate::evp_leaf::EvpPkey;
     use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_read, BIO_write, Bio};
     use crate::runtime::ex_data::CryptoExData;
@@ -3267,12 +3274,7 @@ mod cache_lifecycle_tests {
         SSL_set_accept_state, SSL_set_bio, SSL_set_connect_state,
     };
     use crate::ssl::ssl_rsa::{SSL_CTX_use_PrivateKey, SSL_CTX_use_certificate};
-    use crate::x509::x509_set::{
-        X509_set_issuer_name, X509_set_pubkey, X509_set_subject_name, X509_set_version,
-    };
-    use crate::x509::x509_vfy::X509_gmtime_adj;
-    use crate::x509::x_all::X509_sign;
-    use crate::x509::x_x509::{X509_free, X509_new, X509};
+    use crate::x509_leaf::X509;
     use core::sync::atomic::AtomicUsize;
 
     const TLS1_2_VERSION_CODE: c_int = 0x0303;
