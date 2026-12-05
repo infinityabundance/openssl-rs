@@ -634,6 +634,259 @@ pub struct CryptoExData {
     pub sk: *mut OpenSslStack,
 }
 
+// ---------------------------------------------------------------------------------------------
+// Fetched provider method objects for key exchange and signatures. They live here so
+// `crypto_abi` and the SSL tree can name them without reaching into `evp::exchange` /
+// `evp::signature`. Only `prov` names a non-leaf type (`OsslProvider`), so it is erased to
+// `*mut c_void`; the typed accessors are `EvpKeyExch::provider` / `EvpSignature::provider` in
+// those modules. Every other field is a function pointer over `void *`, scalars and `OsslParam`,
+// all of which are leaf here.
+// ---------------------------------------------------------------------------------------------
+
+/// `OSSL_FUNC_keyexch_newctx_fn`.
+pub(crate) type KeyexchNewctxFn = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
+/// `OSSL_FUNC_keyexch_init_fn`.
+pub(crate) type KeyexchInitFn =
+    unsafe extern "C" fn(*mut c_void, *mut c_void, *const OsslParam) -> c_int;
+/// `OSSL_FUNC_keyexch_set_peer_fn`.
+pub(crate) type KeyexchSetPeerFn = unsafe extern "C" fn(*mut c_void, *mut c_void) -> c_int;
+/// `OSSL_FUNC_keyexch_derive_fn` — four arguments; the last is the caller's buffer length.
+pub(crate) type KeyexchDeriveFn =
+    unsafe extern "C" fn(*mut c_void, *mut u8, *mut usize, usize) -> c_int;
+/// `OSSL_FUNC_keyexch_freectx_fn`.
+pub(crate) type KeyexchFreectxFn = unsafe extern "C" fn(*mut c_void);
+/// `OSSL_FUNC_keyexch_dupctx_fn`.
+pub(crate) type KeyexchDupctxFn = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
+/// `OSSL_FUNC_keyexch_set_ctx_params_fn`.
+pub(crate) type KeyexchSetCtxParamsFn =
+    unsafe extern "C" fn(*mut c_void, *const OsslParam) -> c_int;
+/// `OSSL_FUNC_keyexch_settable_ctx_params_fn`.
+pub(crate) type KeyexchSettableCtxParamsFn =
+    unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const OsslParam;
+/// `OSSL_FUNC_keyexch_get_ctx_params_fn`.
+pub(crate) type KeyexchGetCtxParamsFn = unsafe extern "C" fn(*mut c_void, *mut OsslParam) -> c_int;
+/// `OSSL_FUNC_keyexch_gettable_ctx_params_fn`.
+pub(crate) type KeyexchGettableCtxParamsFn =
+    unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const OsslParam;
+/// `OSSL_FUNC_keyexch_derive_skey_fn` — returns `void *`; the fourth parameter is the
+/// `skeymgmt_import` pointer, spelled inline here so the leaf names no non-leaf alias.
+pub(crate) type KeyexchDeriveSkeyFn = unsafe extern "C" fn(
+    *mut c_void,
+    *const c_char,
+    *mut c_void,
+    Option<unsafe extern "C" fn(*mut c_void, c_int, *const OsslParam) -> *mut c_void>,
+    usize,
+    *const OsslParam,
+) -> *mut c_void;
+
+/// `struct evp_keyexch_st` — `crypto/evp/evp_local.h`.
+#[repr(C)]
+pub struct EvpKeyExch {
+    /// `int name_id`.
+    pub(crate) name_id: c_int,
+    /// `char *type_name` — the first alias, owned.
+    pub(crate) type_name: *mut c_char,
+    /// `const char *description` — the provider's own string, **not** owned.
+    pub(crate) description: *const c_char,
+    /// `OSSL_PROVIDER *prov` — erased to `void *`; see `EvpKeyExch::provider`.
+    pub(crate) prov: *mut c_void,
+    /// `CRYPTO_REF_COUNT refcnt`.
+    pub(crate) refcnt: AtomicI32,
+    /// `OSSL_FUNC_keyexch_newctx_fn *newctx`.
+    pub(crate) newctx: Option<KeyexchNewctxFn>,
+    /// `OSSL_FUNC_keyexch_init_fn *init`.
+    pub(crate) init: Option<KeyexchInitFn>,
+    /// `OSSL_FUNC_keyexch_set_peer_fn *set_peer`.
+    pub(crate) set_peer: Option<KeyexchSetPeerFn>,
+    /// `OSSL_FUNC_keyexch_derive_fn *derive`.
+    pub(crate) derive: Option<KeyexchDeriveFn>,
+    /// `OSSL_FUNC_keyexch_freectx_fn *freectx`.
+    pub(crate) freectx: Option<KeyexchFreectxFn>,
+    /// `OSSL_FUNC_keyexch_dupctx_fn *dupctx`.
+    pub(crate) dupctx: Option<KeyexchDupctxFn>,
+    /// `OSSL_FUNC_keyexch_set_ctx_params_fn *set_ctx_params`.
+    pub(crate) set_ctx_params: Option<KeyexchSetCtxParamsFn>,
+    /// `OSSL_FUNC_keyexch_settable_ctx_params_fn *settable_ctx_params`.
+    pub(crate) settable_ctx_params: Option<KeyexchSettableCtxParamsFn>,
+    /// `OSSL_FUNC_keyexch_get_ctx_params_fn *get_ctx_params`.
+    pub(crate) get_ctx_params: Option<KeyexchGetCtxParamsFn>,
+    /// `OSSL_FUNC_keyexch_gettable_ctx_params_fn *gettable_ctx_params`.
+    pub(crate) gettable_ctx_params: Option<KeyexchGettableCtxParamsFn>,
+    /// `OSSL_FUNC_keyexch_derive_skey_fn *derive_skey`.
+    pub(crate) derive_skey: Option<KeyexchDeriveSkeyFn>,
+}
+
+/// `OSSL_FUNC_signature_newctx_fn`.
+pub(crate) type SignatureNewctxFn = unsafe extern "C" fn(*mut c_void, *const c_char) -> *mut c_void;
+/// `OSSL_FUNC_signature_sign_init_fn`.
+pub(crate) type SignatureSignInitFn =
+    unsafe extern "C" fn(*mut c_void, *mut c_void, *const OsslParam) -> c_int;
+/// `OSSL_FUNC_signature_sign_fn`.
+pub(crate) type SignatureSignFn =
+    unsafe extern "C" fn(*mut c_void, *mut u8, *mut usize, usize, *const u8, usize) -> c_int;
+/// `OSSL_FUNC_signature_sign_message_init_fn`.
+pub(crate) type SignatureSignMessageInitFn =
+    unsafe extern "C" fn(*mut c_void, *mut c_void, *const OsslParam) -> c_int;
+/// `OSSL_FUNC_signature_sign_message_update_fn`.
+pub(crate) type SignatureSignMessageUpdateFn =
+    unsafe extern "C" fn(*mut c_void, *const u8, usize) -> c_int;
+/// `OSSL_FUNC_signature_sign_message_final_fn`.
+pub(crate) type SignatureSignMessageFinalFn =
+    unsafe extern "C" fn(*mut c_void, *mut u8, *mut usize, usize) -> c_int;
+/// `OSSL_FUNC_signature_verify_init_fn`.
+pub(crate) type SignatureVerifyInitFn =
+    unsafe extern "C" fn(*mut c_void, *mut c_void, *const OsslParam) -> c_int;
+/// `OSSL_FUNC_signature_verify_fn`.
+pub(crate) type SignatureVerifyFn =
+    unsafe extern "C" fn(*mut c_void, *const u8, usize, *const u8, usize) -> c_int;
+/// `OSSL_FUNC_signature_verify_message_init_fn`.
+pub(crate) type SignatureVerifyMessageInitFn =
+    unsafe extern "C" fn(*mut c_void, *mut c_void, *const OsslParam) -> c_int;
+/// `OSSL_FUNC_signature_verify_message_update_fn`.
+pub(crate) type SignatureVerifyMessageUpdateFn =
+    unsafe extern "C" fn(*mut c_void, *const u8, usize) -> c_int;
+/// `OSSL_FUNC_signature_verify_message_final_fn`.
+pub(crate) type SignatureVerifyMessageFinalFn = unsafe extern "C" fn(*mut c_void) -> c_int;
+/// `OSSL_FUNC_signature_verify_recover_init_fn`.
+pub(crate) type SignatureVerifyRecoverInitFn =
+    unsafe extern "C" fn(*mut c_void, *mut c_void, *const OsslParam) -> c_int;
+/// `OSSL_FUNC_signature_verify_recover_fn`.
+pub(crate) type SignatureVerifyRecoverFn =
+    unsafe extern "C" fn(*mut c_void, *mut u8, *mut usize, usize, *const u8, usize) -> c_int;
+/// `OSSL_FUNC_signature_digest_sign_init_fn`.
+pub(crate) type SignatureDigestSignInitFn =
+    unsafe extern "C" fn(*mut c_void, *const c_char, *mut c_void, *const OsslParam) -> c_int;
+/// `OSSL_FUNC_signature_digest_sign_update_fn`.
+pub(crate) type SignatureDigestSignUpdateFn =
+    unsafe extern "C" fn(*mut c_void, *const u8, usize) -> c_int;
+/// `OSSL_FUNC_signature_digest_sign_final_fn`.
+pub(crate) type SignatureDigestSignFinalFn =
+    unsafe extern "C" fn(*mut c_void, *mut u8, *mut usize, usize) -> c_int;
+/// `OSSL_FUNC_signature_digest_sign_fn`.
+pub(crate) type SignatureDigestSignFn =
+    unsafe extern "C" fn(*mut c_void, *mut u8, *mut usize, usize, *const u8, usize) -> c_int;
+/// `OSSL_FUNC_signature_digest_verify_init_fn`.
+pub(crate) type SignatureDigestVerifyInitFn =
+    unsafe extern "C" fn(*mut c_void, *const c_char, *mut c_void, *const OsslParam) -> c_int;
+/// `OSSL_FUNC_signature_digest_verify_update_fn`.
+pub(crate) type SignatureDigestVerifyUpdateFn =
+    unsafe extern "C" fn(*mut c_void, *const u8, usize) -> c_int;
+/// `OSSL_FUNC_signature_digest_verify_final_fn`.
+pub(crate) type SignatureDigestVerifyFinalFn =
+    unsafe extern "C" fn(*mut c_void, *const u8, usize) -> c_int;
+/// `OSSL_FUNC_signature_digest_verify_fn`.
+pub(crate) type SignatureDigestVerifyFn =
+    unsafe extern "C" fn(*mut c_void, *const u8, usize, *const u8, usize) -> c_int;
+/// `OSSL_FUNC_signature_freectx_fn`.
+pub(crate) type SignatureFreectxFn = unsafe extern "C" fn(*mut c_void);
+/// `OSSL_FUNC_signature_dupctx_fn`.
+pub(crate) type SignatureDupctxFn = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
+/// `OSSL_FUNC_signature_get_ctx_params_fn`.
+pub(crate) type SignatureGetCtxParamsFn =
+    unsafe extern "C" fn(*mut c_void, *mut OsslParam) -> c_int;
+/// `OSSL_FUNC_signature_gettable_ctx_params_fn`.
+pub(crate) type SignatureGettableCtxParamsFn =
+    unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const OsslParam;
+/// `OSSL_FUNC_signature_set_ctx_params_fn`.
+pub(crate) type SignatureSetCtxParamsFn =
+    unsafe extern "C" fn(*mut c_void, *const OsslParam) -> c_int;
+/// `OSSL_FUNC_signature_settable_ctx_params_fn`.
+pub(crate) type SignatureSettableCtxParamsFn =
+    unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const OsslParam;
+/// `OSSL_FUNC_signature_get_ctx_md_params_fn`.
+pub(crate) type SignatureGetCtxMdParamsFn =
+    unsafe extern "C" fn(*mut c_void, *mut OsslParam) -> c_int;
+/// `OSSL_FUNC_signature_gettable_ctx_md_params_fn`.
+pub(crate) type SignatureGettableCtxMdParamsFn =
+    unsafe extern "C" fn(*mut c_void) -> *const OsslParam;
+/// `OSSL_FUNC_signature_set_ctx_md_params_fn`.
+pub(crate) type SignatureSetCtxMdParamsFn =
+    unsafe extern "C" fn(*mut c_void, *const OsslParam) -> c_int;
+/// `OSSL_FUNC_signature_settable_ctx_md_params_fn`.
+pub(crate) type SignatureSettableCtxMdParamsFn =
+    unsafe extern "C" fn(*mut c_void) -> *const OsslParam;
+/// `OSSL_FUNC_signature_query_key_types_fn`.
+pub(crate) type SignatureQueryKeyTypesFn = unsafe extern "C" fn() -> *mut *const c_char;
+
+/// `struct evp_signature_st` — `crypto/evp/evp_local.h`, in the header's field order.
+#[repr(C)]
+pub struct EvpSignature {
+    /// `int name_id`.
+    pub(crate) name_id: c_int,
+    /// `char *type_name` — the first alias, owned.
+    pub(crate) type_name: *mut c_char,
+    /// `const char *description` — the provider's own string, **not** owned.
+    pub(crate) description: *const c_char,
+    /// `OSSL_PROVIDER *prov` — erased to `void *`; see `EvpSignature::provider`.
+    pub(crate) prov: *mut c_void,
+    /// `CRYPTO_REF_COUNT refcnt`.
+    pub(crate) refcnt: AtomicI32,
+    /// `OSSL_FUNC_signature_newctx_fn *newctx`.
+    pub(crate) newctx: Option<SignatureNewctxFn>,
+    /// `OSSL_FUNC_signature_sign_init_fn *sign_init`.
+    pub(crate) sign_init: Option<SignatureSignInitFn>,
+    /// `OSSL_FUNC_signature_sign_fn *sign`.
+    pub(crate) sign: Option<SignatureSignFn>,
+    /// `OSSL_FUNC_signature_sign_message_init_fn *sign_message_init`.
+    pub(crate) sign_message_init: Option<SignatureSignMessageInitFn>,
+    /// `OSSL_FUNC_signature_sign_message_update_fn *sign_message_update`.
+    pub(crate) sign_message_update: Option<SignatureSignMessageUpdateFn>,
+    /// `OSSL_FUNC_signature_sign_message_final_fn *sign_message_final`.
+    pub(crate) sign_message_final: Option<SignatureSignMessageFinalFn>,
+    /// `OSSL_FUNC_signature_verify_init_fn *verify_init`.
+    pub(crate) verify_init: Option<SignatureVerifyInitFn>,
+    /// `OSSL_FUNC_signature_verify_fn *verify`.
+    pub(crate) verify: Option<SignatureVerifyFn>,
+    /// `OSSL_FUNC_signature_verify_message_init_fn *verify_message_init`.
+    pub(crate) verify_message_init: Option<SignatureVerifyMessageInitFn>,
+    /// `OSSL_FUNC_signature_verify_message_update_fn *verify_message_update`.
+    pub(crate) verify_message_update: Option<SignatureVerifyMessageUpdateFn>,
+    /// `OSSL_FUNC_signature_verify_message_final_fn *verify_message_final`.
+    pub(crate) verify_message_final: Option<SignatureVerifyMessageFinalFn>,
+    /// `OSSL_FUNC_signature_verify_recover_init_fn *verify_recover_init`.
+    pub(crate) verify_recover_init: Option<SignatureVerifyRecoverInitFn>,
+    /// `OSSL_FUNC_signature_verify_recover_fn *verify_recover`.
+    pub(crate) verify_recover: Option<SignatureVerifyRecoverFn>,
+    /// `OSSL_FUNC_signature_digest_sign_init_fn *digest_sign_init`.
+    pub(crate) digest_sign_init: Option<SignatureDigestSignInitFn>,
+    /// `OSSL_FUNC_signature_digest_sign_update_fn *digest_sign_update`.
+    pub(crate) digest_sign_update: Option<SignatureDigestSignUpdateFn>,
+    /// `OSSL_FUNC_signature_digest_sign_final_fn *digest_sign_final`.
+    pub(crate) digest_sign_final: Option<SignatureDigestSignFinalFn>,
+    /// `OSSL_FUNC_signature_digest_sign_fn *digest_sign`.
+    pub(crate) digest_sign: Option<SignatureDigestSignFn>,
+    /// `OSSL_FUNC_signature_digest_verify_init_fn *digest_verify_init`.
+    pub(crate) digest_verify_init: Option<SignatureDigestVerifyInitFn>,
+    /// `OSSL_FUNC_signature_digest_verify_update_fn *digest_verify_update`.
+    pub(crate) digest_verify_update: Option<SignatureDigestVerifyUpdateFn>,
+    /// `OSSL_FUNC_signature_digest_verify_final_fn *digest_verify_final`.
+    pub(crate) digest_verify_final: Option<SignatureDigestVerifyFinalFn>,
+    /// `OSSL_FUNC_signature_digest_verify_fn *digest_verify`.
+    pub(crate) digest_verify: Option<SignatureDigestVerifyFn>,
+    /// `OSSL_FUNC_signature_freectx_fn *freectx`.
+    pub(crate) freectx: Option<SignatureFreectxFn>,
+    /// `OSSL_FUNC_signature_dupctx_fn *dupctx`.
+    pub(crate) dupctx: Option<SignatureDupctxFn>,
+    /// `OSSL_FUNC_signature_get_ctx_params_fn *get_ctx_params`.
+    pub(crate) get_ctx_params: Option<SignatureGetCtxParamsFn>,
+    /// `OSSL_FUNC_signature_gettable_ctx_params_fn *gettable_ctx_params`.
+    pub(crate) gettable_ctx_params: Option<SignatureGettableCtxParamsFn>,
+    /// `OSSL_FUNC_signature_set_ctx_params_fn *set_ctx_params`.
+    pub(crate) set_ctx_params: Option<SignatureSetCtxParamsFn>,
+    /// `OSSL_FUNC_signature_settable_ctx_params_fn *settable_ctx_params`.
+    pub(crate) settable_ctx_params: Option<SignatureSettableCtxParamsFn>,
+    /// `OSSL_FUNC_signature_get_ctx_md_params_fn *get_ctx_md_params`.
+    pub(crate) get_ctx_md_params: Option<SignatureGetCtxMdParamsFn>,
+    /// `OSSL_FUNC_signature_gettable_ctx_md_params_fn *gettable_ctx_md_params`.
+    pub(crate) gettable_ctx_md_params: Option<SignatureGettableCtxMdParamsFn>,
+    /// `OSSL_FUNC_signature_set_ctx_md_params_fn *set_ctx_md_params`.
+    pub(crate) set_ctx_md_params: Option<SignatureSetCtxMdParamsFn>,
+    /// `OSSL_FUNC_signature_settable_ctx_md_params_fn *settable_ctx_md_params`.
+    pub(crate) settable_ctx_md_params: Option<SignatureSettableCtxMdParamsFn>,
+    /// `OSSL_FUNC_signature_query_key_types_fn *query_key_types`.
+    pub(crate) query_key_types: Option<SignatureQueryKeyTypesFn>,
+}
+
 /// The authority's `struct ossl_param_st` — `include/openssl/core.h`.
 ///
 /// Every field is trivially copyable and the authority treats a descriptor as a value, which

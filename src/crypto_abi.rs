@@ -1659,6 +1659,88 @@ const _: unsafe extern "C" fn(*const c_char) -> *const crate::evp_leaf::EvpMd =
 const _: extern "C" fn() -> *const crate::evp_leaf::EvpCipher = EVP_aes_128_gcm;
 const _: extern "C" fn() -> *const crate::evp_leaf::EvpCipher = crate::evp::e_aes::EVP_aes_128_gcm;
 
+// --- Exported fetched-method ABI --------------------------------------------
+//
+// `EVP_KEYEXCH_fetch`/`free`, `EVP_SIGNATURE_fetch`/`free` and
+// `EVP_PKEY_get0_EC_KEY` are the last `evp` names the SSL tree reached. The two
+// method types live in `evp_leaf`, so these signatures name only leaf handles
+// (and `crate::ec::EcKey`, the low-level key the accessor returns).
+unsafe extern "C" {
+    /// `EVP_KEYEXCH *EVP_KEYEXCH_fetch(OSSL_LIB_CTX *ctx, const char *algorithm, const char *properties)`
+    ///
+    /// # Safety
+    /// `ctx` NULL or live; `algorithm` and `properties` NULL or NUL-terminated.
+    pub(crate) unsafe fn EVP_KEYEXCH_fetch(
+        ctx: *mut c_void,
+        algorithm: *const c_char,
+        properties: *const c_char,
+    ) -> *mut crate::evp_leaf::EvpKeyExch;
+
+    /// `void EVP_KEYEXCH_free(EVP_KEYEXCH *exchange)`
+    ///
+    /// # Safety
+    /// `exchange` NULL or a live handle whose reference is released here.
+    pub(crate) unsafe fn EVP_KEYEXCH_free(exchange: *mut crate::evp_leaf::EvpKeyExch);
+
+    /// `EVP_SIGNATURE *EVP_SIGNATURE_fetch(OSSL_LIB_CTX *ctx, const char *algorithm, const char *properties)`
+    ///
+    /// # Safety
+    /// `ctx` NULL or live; `algorithm` and `properties` NULL or NUL-terminated.
+    pub(crate) unsafe fn EVP_SIGNATURE_fetch(
+        ctx: *mut c_void,
+        algorithm: *const c_char,
+        properties: *const c_char,
+    ) -> *mut crate::evp_leaf::EvpSignature;
+
+    /// `void EVP_SIGNATURE_free(EVP_SIGNATURE *signature)`
+    ///
+    /// # Safety
+    /// `signature` NULL or a live handle whose reference is released here.
+    pub(crate) unsafe fn EVP_SIGNATURE_free(signature: *mut crate::evp_leaf::EvpSignature);
+
+    /// `EC_KEY *EVP_PKEY_get0_EC_KEY(EVP_PKEY *pkey)`
+    ///
+    /// # Safety
+    /// `pkey` must be NULL or a live `EVP_PKEY`; the result is the key it owns or NULL.
+    /// The return is erased to `void *`: naming `*const EcKey` here would make the extern
+    /// block transitively reach the non-`repr(C)` `MontCtx` via `EcGroup`, which
+    /// `improper_ctypes` rejects.
+    pub(crate) unsafe fn EVP_PKEY_get0_EC_KEY(
+        pkey: *const crate::evp_leaf::EvpPkey,
+    ) -> *const c_void;
+}
+
+const _: unsafe extern "C" fn(
+    *mut c_void,
+    *const c_char,
+    *const c_char,
+) -> *mut crate::evp_leaf::EvpKeyExch = EVP_KEYEXCH_fetch;
+const _: unsafe extern "C" fn(
+    *mut c_void,
+    *const c_char,
+    *const c_char,
+) -> *mut crate::evp_leaf::EvpKeyExch = crate::evp::exchange::EVP_KEYEXCH_fetch;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpKeyExch) = EVP_KEYEXCH_free;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpKeyExch) =
+    crate::evp::exchange::EVP_KEYEXCH_free;
+const _: unsafe extern "C" fn(
+    *mut c_void,
+    *const c_char,
+    *const c_char,
+) -> *mut crate::evp_leaf::EvpSignature = EVP_SIGNATURE_fetch;
+const _: unsafe extern "C" fn(
+    *mut c_void,
+    *const c_char,
+    *const c_char,
+) -> *mut crate::evp_leaf::EvpSignature = crate::evp::signature::EVP_SIGNATURE_fetch;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpSignature) = EVP_SIGNATURE_free;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpSignature) =
+    crate::evp::signature::EVP_SIGNATURE_free;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> *const c_void =
+    EVP_PKEY_get0_EC_KEY;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> *const crate::ec::EcKey =
+    crate::evp::p_legacy_assign::EVP_PKEY_get0_EC_KEY;
+
 // --- Exported EVP key-operation ABI -----------------------------------------
 //
 // Key agreement, asymmetric ciphers, KEM and key generation. Every signature

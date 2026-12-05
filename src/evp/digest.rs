@@ -4976,7 +4976,7 @@ unsafe fn do_sigver_init(
     // NUL-terminated.
     let algctx = unsafe {
         match (*signature).newctx {
-            Some(newctx) => newctx(ossl_provider_ctx((*signature).prov), props),
+            Some(newctx) => newctx(ossl_provider_ctx((*signature).provider()), props),
             None => ptr::null_mut(),
         }
     };

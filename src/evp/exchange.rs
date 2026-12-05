@@ -58,8 +58,8 @@ use crate::evp::pkey_ctx::{
 use crate::evp::pmeth_check::EVP_PKEY_public_check;
 use crate::evp::skeymgmt::{
     evp_skey_alloc, evp_skeymgmt_fetch_from_prov, EVP_SKEYMGMT_fetch, EVP_SKEYMGMT_free,
-    EVP_SKEY_free, EVP_SKEY_import_SKEYMGMT, EvpSkey, EvpSkeyMgmt, SkeymgmtImportFn,
-    OSSL_SKEYMGMT_SELECT_SECRET_KEY, OSSL_SKEY_PARAM_RAW_BYTES,
+    EVP_SKEY_free, EVP_SKEY_import_SKEYMGMT, EvpSkey, EvpSkeyMgmt, OSSL_SKEYMGMT_SELECT_SECRET_KEY,
+    OSSL_SKEY_PARAM_RAW_BYTES,
 };
 use crate::params::{OSSL_PARAM_construct_end, OSSL_PARAM_construct_octet_string, OsslParam};
 use crate::property::store::{MethodFreeFn, MethodUpRefFn};
@@ -113,7 +113,7 @@ unsafe impl CtxDestroy for EvpKeyExch {
         // releases are the authority's own order.
         unsafe {
             CRYPTO_free((*ptr).type_name.cast::<c_void>(), FILE, LINE_FREE_TYPE_NAME);
-            ossl_provider_free((*ptr).prov);
+            ossl_provider_free((*ptr).provider());
         }
     }
 }
@@ -223,96 +223,28 @@ pub(crate) const OSSL_FUNC_KEYEXCH_GETTABLE_CTX_PARAMS: c_int = 10;
 /// `OSSL_FUNC_KEYEXCH_DERIVE_SKEY`.
 pub(crate) const OSSL_FUNC_KEYEXCH_DERIVE_SKEY: c_int = 11;
 
-/// `OSSL_FUNC_keyexch_newctx_fn`.
-pub(crate) type KeyexchNewctxFn = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
-/// `OSSL_FUNC_keyexch_init_fn`.
-pub(crate) type KeyexchInitFn =
-    unsafe extern "C" fn(*mut c_void, *mut c_void, *const OsslParam) -> c_int;
-/// `OSSL_FUNC_keyexch_set_peer_fn`.
-pub(crate) type KeyexchSetPeerFn = unsafe extern "C" fn(*mut c_void, *mut c_void) -> c_int;
-/// `OSSL_FUNC_keyexch_derive_fn` — **four** arguments, the last being the caller's buffer length,
-/// and not three. The header is
-/// `OSSL_CORE_MAKE_FUNC(int, keyexch_derive, (void *ctx, unsigned char *secret, size_t *secretlen,
-/// size_t outlen))`, and `EVP_PKEY_derive` forwards `key != NULL ? *pkeylen : 0` into it — so a
-/// three-argument transcription would leave the provider reading whatever sat in that register.
-/// No exported signature can see this: it is a field of `EvpKeyExch`, which is why the prototype
-/// court did not catch it and why `docs/DECISIONS.md` D170 records the whole class.
-pub(crate) type KeyexchDeriveFn =
-    unsafe extern "C" fn(*mut c_void, *mut u8, *mut usize, usize) -> c_int;
-/// `OSSL_FUNC_keyexch_freectx_fn`.
-pub(crate) type KeyexchFreectxFn = unsafe extern "C" fn(*mut c_void);
-/// `OSSL_FUNC_keyexch_dupctx_fn`.
-pub(crate) type KeyexchDupctxFn = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
-/// `OSSL_FUNC_keyexch_set_ctx_params_fn`.
-pub(crate) type KeyexchSetCtxParamsFn =
-    unsafe extern "C" fn(*mut c_void, *const OsslParam) -> c_int;
-/// `OSSL_FUNC_keyexch_settable_ctx_params_fn`.
-pub(crate) type KeyexchSettableCtxParamsFn =
-    unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const OsslParam;
-/// `OSSL_FUNC_keyexch_get_ctx_params_fn`.
-pub(crate) type KeyexchGetCtxParamsFn = unsafe extern "C" fn(*mut c_void, *mut OsslParam) -> c_int;
-/// `OSSL_FUNC_keyexch_gettable_ctx_params_fn`.
-pub(crate) type KeyexchGettableCtxParamsFn =
-    unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const OsslParam;
-/// `OSSL_FUNC_keyexch_derive_skey_fn` — the eleventh arm, and the one that shares a flag with
-/// `derive` rather than taking a counter of its own.
-///
-/// It returns **`void *`**, not `int`: the header is `OSSL_CORE_MAKE_FUNC(void *,
-/// keyexch_derive_skey, (void *ctx, const char *key_type, void *provctx,
-/// OSSL_FUNC_skeymgmt_import_fn *import, size_t keylen, const OSSL_PARAM params[]))`. The return
-/// value is the key data the destination method builds, which `EVP_PKEY_derive_SKEY` stores in the
-/// new `EVP_SKEY` — so an `int` return type would truncate a pointer. The `KdfDeriveSkeyFn` beside
-/// this class had it right; this one did not (`docs/DECISIONS.md` D170).
-///
-/// The fourth parameter is `OSSL_FUNC_skeymgmt_import_fn *import`, and it is typed here as the
-/// function pointer it is rather than as `*mut c_void`. D170 corrected this type's arity and its
-/// return type and left that parameter opaque; the dispatch plane reported the remainder as a
-/// mismatch on its first run (`docs/DECISIONS.md` D180).
-pub(crate) type KeyexchDeriveSkeyFn = unsafe extern "C" fn(
-    *mut c_void,
-    *const c_char,
-    *mut c_void,
-    Option<SkeymgmtImportFn>,
-    usize,
-    *const OsslParam,
-) -> *mut c_void;
+pub(crate) use crate::evp_leaf::{
+    EvpKeyExch, KeyexchDeriveFn, KeyexchDeriveSkeyFn, KeyexchDupctxFn, KeyexchFreectxFn,
+    KeyexchGetCtxParamsFn, KeyexchGettableCtxParamsFn, KeyexchInitFn, KeyexchNewctxFn,
+    KeyexchSetCtxParamsFn, KeyexchSetPeerFn, KeyexchSettableCtxParamsFn,
+};
 
-/// `struct evp_keyexch_st` — `crypto/evp/evp_local.h`.
-#[repr(C)]
-pub struct EvpKeyExch {
-    /// `int name_id`.
-    pub(crate) name_id: c_int,
-    /// `char *type_name` — the first alias, owned.
-    pub(crate) type_name: *mut c_char,
-    /// `const char *description` — the provider's own string, **not** owned.
-    pub(crate) description: *const c_char,
-    /// `OSSL_PROVIDER *prov` — holding a reference.
-    pub(crate) prov: *mut OsslProvider,
-    /// `CRYPTO_REF_COUNT refcnt`.
-    pub(crate) refcnt: AtomicI32,
-    /// `OSSL_FUNC_keyexch_newctx_fn *newctx` — mandatory by count.
-    pub(crate) newctx: Option<KeyexchNewctxFn>,
-    /// `OSSL_FUNC_keyexch_init_fn *init` — mandatory by count.
-    pub(crate) init: Option<KeyexchInitFn>,
-    /// `OSSL_FUNC_keyexch_set_peer_fn *set_peer` — optional **and** uncounted.
-    pub(crate) set_peer: Option<KeyexchSetPeerFn>,
-    /// `OSSL_FUNC_keyexch_derive_fn *derive` — one of the two arms of `derive_found`.
-    pub(crate) derive: Option<KeyexchDeriveFn>,
-    /// `OSSL_FUNC_keyexch_freectx_fn *freectx` — mandatory by count.
-    pub(crate) freectx: Option<KeyexchFreectxFn>,
-    /// `OSSL_FUNC_keyexch_dupctx_fn *dupctx` — optional and uncounted.
-    pub(crate) dupctx: Option<KeyexchDupctxFn>,
-    /// `OSSL_FUNC_keyexch_set_ctx_params_fn *set_ctx_params`.
-    pub(crate) set_ctx_params: Option<KeyexchSetCtxParamsFn>,
-    /// `OSSL_FUNC_keyexch_settable_ctx_params_fn *settable_ctx_params`.
-    pub(crate) settable_ctx_params: Option<KeyexchSettableCtxParamsFn>,
-    /// `OSSL_FUNC_keyexch_get_ctx_params_fn *get_ctx_params`.
-    pub(crate) get_ctx_params: Option<KeyexchGetCtxParamsFn>,
-    /// `OSSL_FUNC_keyexch_gettable_ctx_params_fn *gettable_ctx_params`.
-    pub(crate) gettable_ctx_params: Option<KeyexchGettableCtxParamsFn>,
-    /// `OSSL_FUNC_keyexch_derive_skey_fn *derive_skey` — the other arm of `derive_found`.
-    pub(crate) derive_skey: Option<KeyexchDeriveSkeyFn>,
+impl EvpKeyExch {
+    /// # Contract
+    /// `prov` is NULL or a live `OsslProvider` whose reference `evp_keyexch_new` took; it is
+    /// written only there and released by `evp_keyexch_free`.
+    pub(crate) fn provider(&self) -> *mut OsslProvider {
+        self.prov.cast::<OsslProvider>()
+    }
+
+    /// # Contract
+    /// The same as [`Self::provider`].
+    pub(crate) fn set_provider(&mut self, provider: *mut OsslProvider) {
+        self.prov = provider.cast::<c_void>();
+    }
 }
+
+// `EvpKeyExch` (and its callback aliases) moved to `crate::evp_leaf`; re-exported above.
 
 /// `static void evp_keyexch_free(void *data)` — the shape `evp_generic_fetch` wants.
 ///
@@ -366,7 +298,7 @@ unsafe fn evp_keyexch_new(prov: *mut OsslProvider) -> *mut EvpKeyExch {
             CRYPTO_free(exchange.cast::<c_void>(), FILE, LINE_FREE_KEYEXCH_UP_REF);
             return ptr::null_mut();
         }
-        (*exchange).prov = prov;
+        (*exchange).set_provider(prov);
     }
     exchange
 }
@@ -534,7 +466,7 @@ pub unsafe extern "C" fn EVP_KEYEXCH_get0_provider(
     exchange: *const EvpKeyExch,
 ) -> *mut OsslProvider {
     // SAFETY: `exchange` is live per the contract.
-    unsafe { (*exchange).prov }
+    unsafe { (*exchange).provider() }
 }
 
 /// `EVP_KEYEXCH *EVP_KEYEXCH_fetch(OSSL_LIB_CTX *ctx, const char *algorithm,
@@ -630,7 +562,7 @@ pub unsafe extern "C" fn EVP_KEYEXCH_is_a(
     name: *const c_char,
 ) -> c_int {
     // SAFETY: `keyexch` is live per the contract.
-    let (prov, name_id) = unsafe { ((*keyexch).prov, (*keyexch).name_id) };
+    let (prov, name_id) = unsafe { ((*keyexch).provider(), (*keyexch).name_id) };
     // SAFETY: `prov` is live and `name` is NUL-terminated.
     unsafe { evp_is_a(prov, name_id, ptr::null(), name) }
 }
@@ -682,7 +614,7 @@ pub unsafe extern "C" fn EVP_KEYEXCH_names_do_all(
     data: *mut c_void,
 ) -> c_int {
     // SAFETY: `keyexch` is live per the contract.
-    let (prov, name_id) = unsafe { ((*keyexch).prov, (*keyexch).name_id) };
+    let (prov, name_id) = unsafe { ((*keyexch).provider(), (*keyexch).name_id) };
     if !prov.is_null() {
         // SAFETY: `prov` is live and the visitor's contract is the namemap's.
         return unsafe { evp_names_do_all(prov, name_id, fn_, data) };
@@ -707,7 +639,7 @@ pub unsafe extern "C" fn EVP_KEYEXCH_gettable_ctx_params(
         return ptr::null();
     }
     // SAFETY: `keyexch` is live per the contract.
-    let (f, prov) = unsafe { ((*keyexch).gettable_ctx_params, (*keyexch).prov) };
+    let (f, prov) = unsafe { ((*keyexch).gettable_ctx_params, (*keyexch).provider()) };
     let Some(gettable) = f else {
         return ptr::null();
     };
@@ -730,7 +662,7 @@ pub unsafe extern "C" fn EVP_KEYEXCH_settable_ctx_params(
         return ptr::null();
     }
     // SAFETY: `keyexch` is live per the contract.
-    let (f, prov) = unsafe { ((*keyexch).settable_ctx_params, (*keyexch).prov) };
+    let (f, prov) = unsafe { ((*keyexch).settable_ctx_params, (*keyexch).provider()) };
     let Some(settable) = f else {
         return ptr::null();
     };
@@ -960,7 +892,7 @@ unsafe fn evp_pkey_derive_init(ctx: *mut EvpPkeyCtx, params: *const OsslParam) -
         return unsafe { evp_pkey_derive_init_err(ctx, tmp_keymgmt) };
     };
     // SAFETY: `newctx` is the provider's own callback and `(*exchange).prov` is live.
-    let algctx = unsafe { newctx(ossl_provider_ctx((*exchange).prov)) };
+    let algctx = unsafe { newctx(ossl_provider_ctx((*exchange).provider())) };
     // SAFETY: `ctx` is live.
     unsafe { (*ctx).op_kex_algctx = algctx };
     if algctx.is_null() {
@@ -1261,7 +1193,7 @@ pub unsafe extern "C" fn EVP_PKEY_derive_SKEY(
     // SAFETY: `ctx` is live and the operation is bound, so the method is live.
     let exchange = unsafe { (*ctx).op_kex_exchange() };
     // SAFETY: `exchange` is live.
-    let exch_prov = unsafe { (*exchange).prov };
+    let exch_prov = unsafe { (*exchange).provider() };
 
     let skeymgmt: *mut EvpSkeyMgmt = if !mgmt.is_null() {
         mgmt

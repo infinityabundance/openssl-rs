@@ -3244,7 +3244,7 @@ pub(crate) unsafe fn ssl_get_ec_curve_nid(pkey: *const crate::evp_leaf::EvpPkey)
         return crate::runtime::obj::NID_undef;
     }
     // SAFETY: `pkey` is a live EC key; the accessor answers its low-level key or NULL.
-    let ec = unsafe { crate::evp::p_legacy_assign::EVP_PKEY_get0_EC_KEY(pkey) };
+    let ec = unsafe { crate::crypto_abi::EVP_PKEY_get0_EC_KEY(pkey) }.cast::<crate::ec::EcKey>();
     if ec.is_null() {
         return crate::runtime::obj::NID_undef;
     }
