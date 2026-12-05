@@ -2925,6 +2925,64 @@ mod tests {
         );
     }
 
+    /// Reads the coordinates of the oldest queued error and removes it.
+    fn pop_coordinates() -> (c_ulong, *const c_char, *const c_char, c_int) {
+        let mut file: *const c_char = ptr::null();
+        let mut line = 0;
+        let mut func: *const c_char = ptr::null();
+        let mut data: *const c_char = ptr::null();
+        let mut flags = 0;
+        // SAFETY: every output pointer is this frame's own variable.
+        let code = unsafe {
+            get_error_values(
+                Action::Pop,
+                Outputs {
+                    file: &mut file,
+                    line: &mut line,
+                    func: &mut func,
+                    data: &mut data,
+                    flags: &mut flags,
+                },
+            )
+        };
+        (code, file, func, line)
+    }
+
+    /// The exported `openssl_rs_err_raise_with` is what the SSL artifact calls
+    /// across the DSO boundary. Forwarding must be exact: for identical
+    /// `(lib, reason, file, line)` it must record the same packed code, debug
+    /// file, function and line as the private `raise_with`. The existing
+    /// coordinate assertions call `raise_with` directly, so they do not cover
+    /// the wrapper.
+    #[test]
+    fn exported_raise_with_forwards_the_same_coordinates() {
+        let _g = lock();
+
+        drain();
+        // SAFETY: a static NUL-terminated string.
+        unsafe { raise_with(15, 44, c"ssl/ssl_rsa.c".as_ptr(), 517) };
+        let (private_code, private_file, private_func, private_line) = pop_coordinates();
+
+        drain();
+        // SAFETY: a static NUL-terminated string.
+        unsafe { openssl_rs_err_raise_with(15, 44, c"ssl/ssl_rsa.c".as_ptr(), 517) };
+        let (exported_code, exported_file, exported_func, exported_line) = pop_coordinates();
+
+        assert_ne!(private_code, 0, "the raise must be recorded");
+        assert_ne!(private_file, EMPTY_C, "the debug file must be non-empty");
+        // SAFETY: a recorded debug string is NUL-terminated for its lifetime.
+        let private_file = unsafe { core::ffi::CStr::from_ptr(private_file) };
+        // SAFETY: as above.
+        let exported_file = unsafe { core::ffi::CStr::from_ptr(exported_file) };
+        assert_eq!(private_file, c"ssl/ssl_rsa.c");
+        assert_eq!(exported_file, private_file);
+
+        assert_eq!(exported_code, private_code);
+        assert_eq!(exported_line, private_line);
+        assert_eq!(exported_func, private_func);
+        assert_eq!(private_line, 517);
+    }
+
     /// The stunnel 5.73 path: `SSL_CTX_use_certificate_chain_file` on an empty file fails,
     /// the PEM/libssl raises queue `err_file`/`err_func` strings, and the application calls
     /// `ERR_clear_error`.

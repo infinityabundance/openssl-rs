@@ -265,6 +265,7 @@
         "openssl_rs_dopr_vprintf",
         "openssl_rs_err_add_data",
         "openssl_rs_err_finish_data",
+        "openssl_rs_err_raise_with",
         "openssl_rs_err_realloc",
         "openssl_rs_err_set_error",
         "openssl_rs_err_take_data",
@@ -516,7 +517,7 @@
         "x25519_fe64_tobytes",
         "x509v3_add_len_value_uchar"
       ],
-      "compiler_emitted_count": 19319,
+      "compiler_emitted_count": 19444,
       "definition": "global symbols defined by the crate's static archive that are not authority exports; the version script's `local: *;` hides them from the DSO, so they are not part of the ABI",
       "note": "`c_style` is compared exactly: these are the names a consumer's own symbols could collide with. `compiler_emitted_count` is a property of the toolchain (its codegen), not of the source, so it is recorded as a count and evidence_determinism.py normalises and reports it. It is excluded from body_hash for the same reason. The symbol tables are read by elf_symbols.py rather than by `nm`, so the set does not depend on the host's binutils.",
       "status": "build-product observation, not contract evidence"
@@ -7049,7 +7050,7 @@
     {
       "name": "crate-archive",
       "path": "target/release/libopenssl_rs.a",
-      "sha256": "a02834ccd382150fb75f1008db28ca2656e2e511dce7abfced1fe795ced9483d"
+      "sha256": "6537390f1ae20247b3cedf98188d7c3e0c7f3fba9cb213f56f292a5af39dea29"
     },
     {
       "name": "authority-exports",
