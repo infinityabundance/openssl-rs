@@ -319,3 +319,26 @@ them.
 A const is not a symbol: the 52 `ASN1_TFLG_*` sites cannot be satisfied by an
 extern declaration and need a shared constant definition, which is exactly the
 stateless category above.
+
+### 9.1 A third dimension the reference count hid
+
+`RUNTIME-CLASSIFICATION.md` sorts the 223 items into stateless/stateful/type-only.
+That is necessary but not sufficient, and the first routing attempt showed why.
+Of the first three candidates, only `OBJ_nid2sn` could be declared: it is
+`#[no_mangle] extern "C"` and binds to its definition with the same `const _`
+coercion the memory and ERR blocks use. `raise_with` is `pub(crate) unsafe fn`
+with the Rust ABI and no exported symbol; `zero_state_sweep` is a
+`macro_rules!` macro. Neither can be a foreign declaration.
+
+So every stateful item needs one more label:
+
+| label | meaning | what the split can do |
+|---|---|---|
+| `EXPORTED-C` | `#[no_mangle] extern "C"` today | declare in `crypto_abi`, repoint |
+| `CRATE-PRIVATE-FN` | Rust ABI, no symbol | promote to an exported internal C symbol (state then lives only in libcrypto), or compile into both (duplicates the state) |
+| `MACRO-OR-TYPE` | macro, type, const | shared stateless definition, or a type promoted into the boundary |
+
+Until that label exists per item, "94 stateful references" is not 94 pieces of
+work of the same kind, and the batch estimate in
+`ARCHIVE-SPLIT-BREAKDOWN.md` should be read as a lower bound. The next batch is
+the labelling, not more repointing.
