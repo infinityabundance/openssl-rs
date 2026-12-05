@@ -1,0 +1,22 @@
+==8744== Memcheck, a memory error detector
+==8744== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==8744== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==8744== Command: /work/court/tmp/ct-release-gate-0059/work/bin/ct_rsa crt_dec /work/courts/phase18/timing/fixtures/rsa2048.der
+==8744== Parent PID: 8683
+==8744== 
+==8744== Conditional jump or move depends on uninitialised value(s)
+==8744==    at 0x4BA328F: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/artifacts/phase2/libcrypto.so.3)
+==8744==    by 0x4BA59F1: openssl_rs::rsa::ossl::rsa_ossl_private_decrypt (in /work/artifacts/phase2/libcrypto.so.3)
+==8744==    by 0x109FA8: run_crt (ct_rsa.c:196)
+==8744==    by 0x10A512: main (ct_rsa.c:397)
+==8744== 
+==8744== 
+==8744== HEAP SUMMARY:
+==8744==     in use at exit: 4,861 bytes in 71 blocks
+==8744==   total heap usage: 226 allocs, 155 frees, 42,673 bytes allocated
+==8744== 
+==8744== For a detailed leak analysis, rerun with: --leak-check=full
+==8744== 
+==8744== Use --track-origins=yes to see where uninitialised values come from
+==8744== For lists of detected and suppressed errors, rerun with: -s
+==8744== ERROR SUMMARY: 1 errors from 1 contexts (suppressed: 0 from 0)

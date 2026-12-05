@@ -1,0 +1,51 @@
+==8743== Memcheck, a memory error detector
+==8743== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==8743== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==8743== Command: /work/court/tmp/ct-release-gate-0059/work/bin/ct_bn modexp_len
+==8743== Parent PID: 8683
+==8743== 
+==8743== Conditional jump or move depends on uninitialised value(s)
+==8743==    at 0x4C53BF1: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/artifacts/phase2/libcrypto.so.3)
+==8743==    by 0x4C4D26D: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/artifacts/phase2/libcrypto.so.3)
+==8743==    by 0x4C32F56: BN_mod_exp_mont_consttime (in /work/artifacts/phase2/libcrypto.so.3)
+==8743==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==8743==    by 0x109837: main (ct_bn.c:216)
+==8743== 
+==8743== Conditional jump or move depends on uninitialised value(s)
+==8743==    at 0x4C53D12: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/artifacts/phase2/libcrypto.so.3)
+==8743==    by 0x4C4D26D: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/artifacts/phase2/libcrypto.so.3)
+==8743==    by 0x4C32F56: BN_mod_exp_mont_consttime (in /work/artifacts/phase2/libcrypto.so.3)
+==8743==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==8743==    by 0x109837: main (ct_bn.c:216)
+==8743== 
+==8743== Conditional jump or move depends on uninitialised value(s)
+==8743==    at 0x4C53D23: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/artifacts/phase2/libcrypto.so.3)
+==8743==    by 0x4C4D26D: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/artifacts/phase2/libcrypto.so.3)
+==8743==    by 0x4C32F56: BN_mod_exp_mont_consttime (in /work/artifacts/phase2/libcrypto.so.3)
+==8743==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==8743==    by 0x109837: main (ct_bn.c:216)
+==8743== 
+==8743== Conditional jump or move depends on uninitialised value(s)
+==8743==    at 0x4C53D57: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/artifacts/phase2/libcrypto.so.3)
+==8743==    by 0x4C4D26D: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/artifacts/phase2/libcrypto.so.3)
+==8743==    by 0x4C32F56: BN_mod_exp_mont_consttime (in /work/artifacts/phase2/libcrypto.so.3)
+==8743==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==8743==    by 0x109837: main (ct_bn.c:216)
+==8743== 
+==8743== Conditional jump or move depends on uninitialised value(s)
+==8743==    at 0x4C53D68: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/artifacts/phase2/libcrypto.so.3)
+==8743==    by 0x4C4D26D: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/artifacts/phase2/libcrypto.so.3)
+==8743==    by 0x4C32F56: BN_mod_exp_mont_consttime (in /work/artifacts/phase2/libcrypto.so.3)
+==8743==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==8743==    by 0x109837: main (ct_bn.c:216)
+==8743== 
+==8743== 
+==8743== HEAP SUMMARY:
+==8743==     in use at exit: 0 bytes in 0 blocks
+==8743==   total heap usage: 33 allocs, 33 frees, 1,784 bytes allocated
+==8743== 
+==8743== For a detailed leak analysis, rerun with: --leak-check=full
+==8743== 
+==8743== Use --track-origins=yes to see where uninitialised values come from
+==8743== For lists of detected and suppressed errors, rerun with: -s
+==8743== ERROR SUMMARY: 5 errors from 5 contexts (suppressed: 0 from 0)
