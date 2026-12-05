@@ -89,7 +89,7 @@ unsafe fn use_rsa_private_key(rsa: *mut Rsa) -> Option<*mut EvpPkey> {
         return None;
     }
     // SAFETY: `EVP_PKEY_assign` takes ownership of `rsa`.
-    if unsafe { EVP_PKEY_assign(pkey, crate::evp::pkey_ctx::EVP_PKEY_RSA, rsa.cast()) } <= 0 {
+    if unsafe { EVP_PKEY_assign(pkey, crate::evp_leaf::EVP_PKEY_RSA, rsa.cast()) } <= 0 {
         // SAFETY: `rsa` is owned here on failure.
         unsafe { RSA_free(rsa) };
         // SAFETY: `pkey` is owned here.

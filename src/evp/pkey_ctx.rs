@@ -154,8 +154,7 @@ use crate::runtime::err::{err_sites, raise_site};
 use crate::runtime::err::{ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
-    NID_X9_62_id_ecPublicKey, NID_dhKeyAgreement, NID_dhpublicnumber, NID_dsa, NID_rsaEncryption,
-    NID_rsassaPss, NID_sm2, NID_undef, NID_ED25519, NID_ED448, NID_X25519, NID_X448,
+    NID_dhKeyAgreement, NID_dhpublicnumber, NID_sm2, NID_undef, NID_X25519, NID_X448,
 };
 use crate::runtime::obj::{OBJ_nid2sn, OBJ_sn2nid};
 use crate::runtime::obj::{OBJ_obj2txt, OBJ_txt2obj};
@@ -4833,28 +4832,23 @@ pub(crate) unsafe extern "C" fn default_fixup_args(
 /// offset, which is what keeps the five algorithm headers' ctrl spaces disjoint.
 pub(crate) const EVP_PKEY_ALG_CTRL: c_int = 0x1000;
 
-/// `EVP_PKEY_RSA` = `NID_rsaEncryption` — `include/openssl/evp.h:63`.
-pub(crate) const EVP_PKEY_RSA: c_int = NID_rsaEncryption;
-/// `EVP_PKEY_RSA_PSS` = `NID_rsassaPss` — `include/openssl/evp.h:65`.
-pub(crate) const EVP_PKEY_RSA_PSS: c_int = NID_rsassaPss;
-/// `EVP_PKEY_DSA` = `NID_dsa` — `include/openssl/evp.h:66`.
-pub(crate) const EVP_PKEY_DSA: c_int = NID_dsa;
+// The six `EVP_PKEY_*` identities the SSL tree names live in the
+// dependency-free `evp_leaf` module; re-exported here because the rest of `evp`
+// still reads them by this path.
+pub(crate) use crate::evp_leaf::{
+    EVP_PKEY_DSA, EVP_PKEY_EC, EVP_PKEY_ED25519, EVP_PKEY_ED448, EVP_PKEY_RSA, EVP_PKEY_RSA_PSS,
+};
+
 /// `EVP_PKEY_DH` = `NID_dhKeyAgreement` — `include/openssl/evp.h:71`.
 pub(crate) const EVP_PKEY_DH: c_int = NID_dhKeyAgreement;
 /// `EVP_PKEY_DHX` = `NID_dhpublicnumber` — `include/openssl/evp.h:72`.
 pub(crate) const EVP_PKEY_DHX: c_int = NID_dhpublicnumber;
-/// `EVP_PKEY_EC` = `NID_X9_62_id_ecPublicKey` — `include/openssl/evp.h:73`.
-pub(crate) const EVP_PKEY_EC: c_int = NID_X9_62_id_ecPublicKey;
 /// `EVP_PKEY_SM2` = `NID_sm2` — `include/openssl/evp.h:74`.
 pub(crate) const EVP_PKEY_SM2: c_int = NID_sm2;
 /// `EVP_PKEY_X25519` = `NID_X25519` — `include/openssl/evp.h:82`.
 pub(crate) const EVP_PKEY_X25519: c_int = NID_X25519;
-/// `EVP_PKEY_ED25519` = `NID_ED25519` — `include/openssl/evp.h:83`.
-pub(crate) const EVP_PKEY_ED25519: c_int = NID_ED25519;
 /// `EVP_PKEY_X448` = `NID_X448` — `include/openssl/evp.h:84`.
 pub(crate) const EVP_PKEY_X448: c_int = NID_X448;
-/// `EVP_PKEY_ED448` = `NID_ED448` — `include/openssl/evp.h:85`.
-pub(crate) const EVP_PKEY_ED448: c_int = NID_ED448;
 
 /// `EVP_PKEY_CTRL_MD` — `include/openssl/evp.h:1807`.
 pub(crate) const EVP_PKEY_CTRL_MD: c_int = 1;
@@ -5014,19 +5008,16 @@ pub(crate) const EVP_KDF_HKDF_MODE_EXTRACT_ONLY: c_int = 1;
 /// `EVP_KDF_HKDF_MODE_EXPAND_ONLY` — `include/openssl/kdf.h:68`.
 pub(crate) const EVP_KDF_HKDF_MODE_EXPAND_ONLY: c_int = 2;
 
-/// `RSA_PKCS1_PADDING` — `include/openssl/rsa.h:194`.
-pub(crate) const RSA_PKCS1_PADDING: c_int = 1;
-/// `RSA_NO_PADDING` — `include/openssl/rsa.h:195`.
-pub(crate) const RSA_NO_PADDING: c_int = 3;
+// The three RSA padding modes the SSL tree names live in `evp_leaf`; the rest
+// stay here with the legacy ctrl tables that read them.
+pub(crate) use crate::evp_leaf::{RSA_NO_PADDING, RSA_PKCS1_PADDING, RSA_PKCS1_WITH_TLS_PADDING};
+
 /// `RSA_PKCS1_OAEP_PADDING` — `include/openssl/rsa.h:196`.
 pub(crate) const RSA_PKCS1_OAEP_PADDING: c_int = 4;
 /// `RSA_X931_PADDING` — `include/openssl/rsa.h:197`.
 pub(crate) const RSA_X931_PADDING: c_int = 5;
 /// `RSA_PKCS1_PSS_PADDING` — `include/openssl/rsa.h:200`.
 pub(crate) const RSA_PKCS1_PSS_PADDING: c_int = 6;
-/// `RSA_PKCS1_WITH_TLS_PADDING` — `include/openssl/rsa.h:201`. The one padding mode with **no**
-/// ctrl_str spelling, which is why `fix_rsa_padding_mode`'s map ends in a NULL string.
-pub(crate) const RSA_PKCS1_WITH_TLS_PADDING: c_int = 7;
 /// `RSA_PSS_SALTLEN_DIGEST` — `include/openssl/rsa.h:138`.
 pub(crate) const RSA_PSS_SALTLEN_DIGEST: c_int = -1;
 /// `RSA_PSS_SALTLEN_MAX` — `include/openssl/rsa.h:142`.

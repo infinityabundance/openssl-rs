@@ -181,9 +181,9 @@ const _: () = {
 
 /// `pem_password_cb` — `include/openssl/pem.h:57`'s function *type*.
 ///
-/// A type and not a pointer, exactly as `d2i_of_void` is, so a parameter spelled
-/// `pem_password_cb *` is a bare function pointer and a NULL one is `Option::None`.
-pub type PemPasswordCb = unsafe extern "C" fn(*mut c_char, c_int, c_int, *mut c_void) -> c_int;
+/// Moved to the dependency-free `evp_leaf` module so naming it does not recreate
+/// the `ssl -> evp` edge; re-exported here for the existing call sites.
+pub use crate::evp_leaf::PemPasswordCb;
 
 /// `PEM_MALLOC(num, flags)` — `crypto/pem/pem_lib.c:234`.
 ///

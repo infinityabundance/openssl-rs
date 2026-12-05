@@ -3252,8 +3252,8 @@ mod cache_lifecycle_tests {
     use super::*;
     use crate::crypto_abi::BIO_new;
     use crate::crypto_abi::CRYPTO_get_ex_new_index;
+    use crate::crypto_abi::EVP_sha256;
     use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
-    use crate::evp::legacy_sha::EVP_sha256;
     use crate::evp_leaf::EvpPkey;
     use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_read, BIO_write, Bio};
     use crate::runtime::ex_data::CryptoExData;

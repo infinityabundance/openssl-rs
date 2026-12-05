@@ -63,8 +63,8 @@ use crate::crypto_abi::{
     EVP_MD_CTX_new, EVP_MD_get_size,
 };
 use crate::crypto_abi::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_pkey};
-use crate::evp::exchange::{EVP_PKEY_derive, EVP_PKEY_derive_init, EVP_PKEY_derive_set_peer};
-use crate::evp::legacy_sha::{EVP_sha256, EVP_sha384};
+use crate::crypto_abi::{EVP_PKEY_derive, EVP_PKEY_derive_init, EVP_PKEY_derive_set_peer};
+use crate::crypto_abi::{EVP_sha256, EVP_sha384};
 use crate::evp_leaf::EvpMd;
 use crate::evp_leaf::EvpPkey;
 use crate::mac::hmac::HMAC;
@@ -1446,7 +1446,7 @@ pub(crate) unsafe fn tls13_server_encapsulate(
     out_secret: *mut u8,
     out_secret_cap: usize,
 ) -> Option<(usize, usize)> {
-    use crate::evp::kem::{EVP_PKEY_encapsulate, EVP_PKEY_encapsulate_init};
+    use crate::crypto_abi::{EVP_PKEY_encapsulate, EVP_PKEY_encapsulate_init};
 
     let info = crate::ssl::t1_lib::tls13_group_info(group)?;
     if info.hybrid.is_none()
@@ -1499,7 +1499,7 @@ pub(crate) unsafe fn tls13_client_decapsulate(
     out_secret: *mut u8,
     out_secret_cap: usize,
 ) -> Option<usize> {
-    use crate::evp::kem::{EVP_PKEY_decapsulate, EVP_PKEY_decapsulate_init};
+    use crate::crypto_abi::{EVP_PKEY_decapsulate, EVP_PKEY_decapsulate_init};
 
     let info = crate::ssl::t1_lib::tls13_group_info(group)?;
     if info.hybrid.is_none()
@@ -2417,7 +2417,7 @@ mod tests {
         unsafe {
             let s = crate::ssl::adv_alloc::zeroed_ssl();
             assert!(!s.is_null());
-            (*s).tls13_cipher = crate::evp::e_aes::EVP_aes_128_gcm().cast_mut().cast();
+            (*s).tls13_cipher = crate::crypto_abi::EVP_aes_128_gcm().cast_mut().cast();
             (*s).cipher_key_len = key.len();
             (*s).cipher_iv_len = iv.len();
             (*s).cipher_tag_len = 16;
@@ -3363,7 +3363,7 @@ mod tls13_hybrid_order {
     use crate::crypto_abi::{
         EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_name, EVP_PKEY_CTX_set_group_name,
     };
-    use crate::evp::pmeth_gn::{EVP_PKEY_keygen, EVP_PKEY_keygen_init};
+    use crate::crypto_abi::{EVP_PKEY_keygen, EVP_PKEY_keygen_init};
     use crate::evp_leaf::EvpPkey;
     use crate::ml_kem::key::{
         ossl_ml_kem_decap, ossl_ml_kem_genkey, ossl_ml_kem_key_free, ossl_ml_kem_key_new,

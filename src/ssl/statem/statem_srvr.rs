@@ -3197,7 +3197,7 @@ pub(crate) unsafe fn tls13_construct_certificate(s: *mut Ssl, context: &[u8]) ->
 pub(crate) fn ec_sigalg_for_curve(
     curve_nid: c_int,
 ) -> Option<(u16, *const crate::evp_leaf::EvpMd)> {
-    use crate::evp::legacy_sha::{EVP_sha256, EVP_sha384, EVP_sha512};
+    use crate::crypto_abi::{EVP_sha256, EVP_sha384, EVP_sha512};
     use crate::runtime::obj as o;
     match curve_nid {
         // `ecdsa_secp256r1_sha256`, `ecdsa_secp384r1_sha384`, `ecdsa_secp521r1_sha512`.
@@ -3240,8 +3240,7 @@ pub(crate) unsafe fn ssl_get_ec_curve_nid(pkey: *const crate::evp_leaf::EvpPkey)
         return unsafe { crate::crypto_abi::OBJ_txt2nid(gname.as_ptr()) };
     }
     // SAFETY: `pkey` is live.
-    if unsafe { crate::crypto_abi::EVP_PKEY_get_base_id(pkey) } != crate::evp::pkey_ctx::EVP_PKEY_EC
-    {
+    if unsafe { crate::crypto_abi::EVP_PKEY_get_base_id(pkey) } != crate::evp_leaf::EVP_PKEY_EC {
         return crate::runtime::obj::NID_undef;
     }
     // SAFETY: `pkey` is a live EC key; the accessor answers its low-level key or NULL.
@@ -3270,7 +3269,7 @@ fn choose_sigalg(
     curve_nid: c_int,
     offered: &[u16],
 ) -> Option<(u16, *const crate::evp_leaf::EvpMd)> {
-    if base_id == crate::evp::pkey_ctx::EVP_PKEY_EC {
+    if base_id == crate::evp_leaf::EVP_PKEY_EC {
         let (scheme, md) = ec_sigalg_for_curve(curve_nid)?;
         offered.contains(&scheme).then_some((scheme, md))
     } else {
@@ -3278,7 +3277,7 @@ fn choose_sigalg(
         // `t1_lib.c:2700-2739`): `rsa_pss_rsae_sha256`.
         offered
             .contains(&0x0804)
-            .then(|| (0x0804, crate::evp::legacy_sha::EVP_sha256()))
+            .then(|| (0x0804, crate::crypto_abi::EVP_sha256()))
     }
 }
 
@@ -3339,7 +3338,7 @@ pub(crate) unsafe fn tls13_construct_cert_verify(s: *mut Ssl, is_server: bool) -
         };
         return 0;
     };
-    let is_ec = base_id == crate::evp::pkey_ctx::EVP_PKEY_EC;
+    let is_ec = base_id == crate::evp_leaf::EVP_PKEY_EC;
     let ctx_str: &[u8] = if is_server {
         b"TLS 1.3, server CertificateVerify"
     } else {
@@ -3840,10 +3839,10 @@ pub(crate) unsafe fn tls12_sign(s: *mut Ssl, data: &[u8], sig: &mut [u8]) -> Opt
     let curve_nid = unsafe { ssl_get_ec_curve_nid(pkey) };
     // The scheme follows the key (`find_sig_alg`, `t1_lib.c:4551-4592`); an EC key on a curve with
     // no table row cannot sign in either protocol version.
-    let (scheme, md) = if base_id == crate::evp::pkey_ctx::EVP_PKEY_EC {
+    let (scheme, md) = if base_id == crate::evp_leaf::EVP_PKEY_EC {
         ec_sigalg_for_curve(curve_nid)?
     } else {
-        (0x0401, crate::evp::legacy_sha::EVP_sha256())
+        (0x0401, crate::crypto_abi::EVP_sha256())
     };
     // The authority's TLS1.2 arm selects from `shared_sigalgs`; the peer's list is saved for every
     // version, and a TLS1.2 peer that sent none keeps the historical default.
@@ -3914,7 +3913,7 @@ pub(crate) unsafe fn tls12_verify(
 ) -> bool {
     use crate::crypto_abi::EVP_PKEY_CTX_set_signature_md;
     use crate::crypto_abi::{EVP_DigestVerify, EVP_DigestVerifyInit, EVP_MD_CTX_new};
-    use crate::evp::legacy_sha::{EVP_sha256, EVP_sha384, EVP_sha512};
+    use crate::crypto_abi::{EVP_sha256, EVP_sha384, EVP_sha512};
     use crate::evp_leaf::EvpPkeyCtx;
     use crate::rsa::ctrl::{
         EVP_PKEY_CTX_set_rsa_mgf1_md, EVP_PKEY_CTX_set_rsa_padding,
@@ -4270,11 +4269,11 @@ pub(crate) unsafe fn tls12_peer_key_from_point(
 ) -> *mut crate::evp_leaf::EvpPkey {
     use crate::crypto_abi::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_name};
     use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_new_raw_public_key_ex};
-    use crate::evp::pkey::{
+    use crate::crypto_abi::{EVP_PKEY_fromdata, EVP_PKEY_fromdata_init};
+    use crate::evp_leaf::{
         OSSL_KEYMGMT_SELECT_DOMAIN_PARAMETERS, OSSL_KEYMGMT_SELECT_OTHER_PARAMETERS,
         OSSL_KEYMGMT_SELECT_PUBLIC_KEY,
     };
-    use crate::evp::pmeth_gn::{EVP_PKEY_fromdata, EVP_PKEY_fromdata_init};
     use crate::params::{
         OSSL_PARAM_construct_end, OSSL_PARAM_construct_octet_string,
         OSSL_PARAM_construct_utf8_string,
@@ -5158,10 +5157,10 @@ unsafe fn tls12_process_client_key_exchange(s: *mut Ssl, msg: &[u8]) -> c_int {
         };
         // SAFETY: `ctx` is live and `params` is terminated.
         let ok = unsafe {
-            crate::evp::asymcipher::EVP_PKEY_decrypt_init(ctx) > 0
+            crate::crypto_abi::EVP_PKEY_decrypt_init(ctx) > 0
                 && crate::rsa::ctrl::EVP_PKEY_CTX_set_rsa_padding(
                     ctx,
-                    crate::evp::pkey_ctx::RSA_PKCS1_WITH_TLS_PADDING,
+                    crate::evp_leaf::RSA_PKCS1_WITH_TLS_PADDING,
                 ) > 0
                 && crate::crypto_abi::EVP_PKEY_CTX_set_params(ctx, params.as_ptr()) > 0
         };
@@ -5169,7 +5168,7 @@ unsafe fn tls12_process_client_key_exchange(s: *mut Ssl, msg: &[u8]) -> c_int {
         // SAFETY: `ctx` is live; `pms` is writable for `outlen` bytes; `body[2..]` is readable.
         let ok = ok
             && unsafe {
-                crate::evp::asymcipher::EVP_PKEY_decrypt(
+                crate::crypto_abi::EVP_PKEY_decrypt(
                     ctx,
                     pms.as_mut_ptr(),
                     &mut outlen,
@@ -6946,8 +6945,8 @@ mod adv_probe {
     unsafe fn oversized_certificate() -> *mut crate::x509::x_x509::X509 {
         use crate::asn1_leaf::MBSTRING_UTF8;
         use crate::crypto_abi::ASN1_INTEGER_set;
+        use crate::crypto_abi::EVP_sha256;
         use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
-        use crate::evp::legacy_sha::EVP_sha256;
         use crate::x509::x509_set::{
             X509_set_issuer_name, X509_set_pubkey, X509_set_subject_name, X509_set_version,
         };
@@ -7082,14 +7081,14 @@ mod tls12_group_tests {
     use super::*;
     use core::ffi::{c_int, c_long, c_uint, c_void, CStr};
 
+    use crate::crypto_abi::EVP_sha256;
     use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free, EVP_PKEY_get_size};
     use crate::crypto_abi::{BIO_free, BIO_new};
     use crate::crypto_abi::{ERR_clear_error, ERR_get_error, ERR_peek_error};
     use crate::crypto_abi::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_pkey};
-    use crate::evp::asymcipher::{EVP_PKEY_encrypt, EVP_PKEY_encrypt_init};
-    use crate::evp::legacy_sha::EVP_sha256;
-    use crate::evp::pkey_ctx::{RSA_NO_PADDING, RSA_PKCS1_PADDING};
+    use crate::crypto_abi::{EVP_PKEY_encrypt, EVP_PKEY_encrypt_init};
     use crate::evp_leaf::EvpPkey;
+    use crate::evp_leaf::{RSA_NO_PADDING, RSA_PKCS1_PADDING};
     use crate::rsa::ctrl::EVP_PKEY_CTX_set_rsa_padding;
     use crate::runtime::bio::Bio;
     use crate::runtime::bio::{
@@ -7182,7 +7181,7 @@ mod tls12_group_tests {
     unsafe fn ec_identity(nid: c_int) -> (*mut EvpPkey, *mut X509) {
         use crate::asn1_leaf::MBSTRING_UTF8;
         use crate::crypto_abi::ASN1_INTEGER_set;
-        use crate::evp::legacy_sha::{EVP_sha384, EVP_sha512};
+        use crate::crypto_abi::{EVP_sha384, EVP_sha512};
         let group = match nid {
             o::NID_secp384r1 => c"P-384",
             o::NID_secp521r1 => c"P-521",
@@ -8363,7 +8362,7 @@ mod tls12_group_tests {
     /// scheme; a peer that sent no `signature_algorithms` offered none.
     #[test]
     fn ecdsa_scheme_follows_the_key_curve_and_the_peer_offer() {
-        use crate::evp::pkey_ctx::{EVP_PKEY_EC, EVP_PKEY_RSA};
+        use crate::evp_leaf::{EVP_PKEY_EC, EVP_PKEY_RSA};
         for (nid, expected) in [
             (o::NID_X9_62_prime256v1, 0x0403u16),
             (o::NID_secp384r1, 0x0503),
@@ -8743,7 +8742,7 @@ mod tls12_group_tests {
     #[test]
     fn legacy_ec_key_reports_its_curve_and_scheme() {
         use crate::ec::key::EC_KEY_new_by_curve_name;
-        use crate::evp::pkey_ctx::EVP_PKEY_EC;
+        use crate::evp_leaf::EVP_PKEY_EC;
         let _g = crate::test_support::lock_global_state();
         // SAFETY: every object is created and released by this frame.
         unsafe {

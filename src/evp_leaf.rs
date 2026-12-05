@@ -30,6 +30,46 @@ const EVP_MAX_IV_LENGTH: usize = 16;
 const EVP_MAX_BLOCK_LENGTH: usize = 32;
 
 // ---------------------------------------------------------------------------------------------
+// Algorithm identities the SSL tree names. The values are the authority's NID
+// numbers, spelled here so the leaf does not pull in the object table.
+// ---------------------------------------------------------------------------------------------
+
+/// `EVP_PKEY_RSA` = `NID_rsaEncryption` — `include/openssl/evp.h:63`.
+pub(crate) const EVP_PKEY_RSA: c_int = 6;
+/// `EVP_PKEY_RSA_PSS` = `NID_rsassaPss` — `include/openssl/evp.h:65`.
+pub(crate) const EVP_PKEY_RSA_PSS: c_int = 912;
+/// `EVP_PKEY_DSA` = `NID_dsa` — `include/openssl/evp.h:66`.
+pub(crate) const EVP_PKEY_DSA: c_int = 116;
+/// `EVP_PKEY_EC` = `NID_X9_62_id_ecPublicKey` — `include/openssl/evp.h:73`.
+pub(crate) const EVP_PKEY_EC: c_int = 408;
+/// `EVP_PKEY_ED25519` = `NID_ED25519` — `include/openssl/evp.h:83`.
+pub(crate) const EVP_PKEY_ED25519: c_int = 1087;
+/// `EVP_PKEY_ED448` = `NID_ED448` — `include/openssl/evp.h:85`.
+pub(crate) const EVP_PKEY_ED448: c_int = 1088;
+
+/// `RSA_PKCS1_PADDING` — `include/openssl/rsa.h:194`.
+pub(crate) const RSA_PKCS1_PADDING: c_int = 1;
+/// `RSA_NO_PADDING` — `include/openssl/rsa.h:195`.
+pub(crate) const RSA_NO_PADDING: c_int = 3;
+/// `RSA_PKCS1_WITH_TLS_PADDING` — `include/openssl/rsa.h:201`.
+pub(crate) const RSA_PKCS1_WITH_TLS_PADDING: c_int = 7;
+
+/// `OSSL_KEYMGMT_SELECT_PRIVATE_KEY`.
+pub(crate) const OSSL_KEYMGMT_SELECT_PRIVATE_KEY: c_int = 0x01;
+/// `OSSL_KEYMGMT_SELECT_PUBLIC_KEY`.
+pub(crate) const OSSL_KEYMGMT_SELECT_PUBLIC_KEY: c_int = 0x02;
+/// `OSSL_KEYMGMT_SELECT_DOMAIN_PARAMETERS` — the authority's `SELECT_PARAMETERS`.
+pub(crate) const OSSL_KEYMGMT_SELECT_DOMAIN_PARAMETERS: c_int = 0x04;
+/// `OSSL_KEYMGMT_SELECT_OTHER_PARAMETERS`.
+pub(crate) const OSSL_KEYMGMT_SELECT_OTHER_PARAMETERS: c_int = 0x80;
+
+/// `pem_password_cb` — `include/openssl/pem.h:57`'s function *type*.
+///
+/// A type and not a pointer, exactly as `d2i_of_void` is, so a parameter spelled
+/// `pem_password_cb *` is a bare function pointer and a NULL one is `Option::None`.
+pub type PemPasswordCb = unsafe extern "C" fn(*mut c_char, c_int, c_int, *mut c_void) -> c_int;
+
+// ---------------------------------------------------------------------------------------------
 // Provider-side function types that name no type outside this leaf. The ones whose
 // signature names `OsslParam` stay next to the dispatch code in `evp::cipher`; their
 // fields are the erased `*mut c_void` slots below.

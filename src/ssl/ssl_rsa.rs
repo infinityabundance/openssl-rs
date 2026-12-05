@@ -1691,7 +1691,7 @@ mod password_callback_tests {
     #![allow(clippy::panic)]
 
     use super::*;
-    use crate::evp::pem_bridge::PemPasswordCb;
+    use crate::evp_leaf::PemPasswordCb;
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_lib::{
         SSL_CTX_free, SSL_CTX_new, SSL_CTX_set_default_passwd_cb,

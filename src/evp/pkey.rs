@@ -2083,18 +2083,12 @@ unsafe fn evp_pkey_export_legacy(
 // has them -- because a key with no public key must be compared with its private half included, or
 // two private keys with the same parameters would compare equal.
 
-/// `OSSL_KEYMGMT_SELECT_DOMAIN_PARAMETERS` — the authority's `SELECT_PARAMETERS`.
-///
-/// The name is the authority's and it is narrower than it reads: the macro is **one** bit, and
-/// `OSSL_KEYMGMT_SELECT_OTHER_PARAMETERS` is deliberately not in it. The four `*_ameth.c` units'
-/// `export_to` callbacks spell all four bits out, so the four are `pub(crate)` here.
-pub(crate) const OSSL_KEYMGMT_SELECT_DOMAIN_PARAMETERS: c_int = 0x04;
-/// `OSSL_KEYMGMT_SELECT_PRIVATE_KEY`.
-pub(crate) const OSSL_KEYMGMT_SELECT_PRIVATE_KEY: c_int = 0x01;
-/// `OSSL_KEYMGMT_SELECT_PUBLIC_KEY`.
-pub(crate) const OSSL_KEYMGMT_SELECT_PUBLIC_KEY: c_int = 0x02;
-/// `OSSL_KEYMGMT_SELECT_OTHER_PARAMETERS`.
-pub(crate) const OSSL_KEYMGMT_SELECT_OTHER_PARAMETERS: c_int = 0x80;
+// The four `OSSL_KEYMGMT_SELECT_*` bits the SSL tree and the `*_ameth.c`
+// `export_to` callbacks name live in the dependency-free `evp_leaf` module.
+pub(crate) use crate::evp_leaf::{
+    OSSL_KEYMGMT_SELECT_DOMAIN_PARAMETERS, OSSL_KEYMGMT_SELECT_OTHER_PARAMETERS,
+    OSSL_KEYMGMT_SELECT_PRIVATE_KEY, OSSL_KEYMGMT_SELECT_PUBLIC_KEY,
+};
 /// `OSSL_PKEY_PARAM_PRIV_KEY` — `include/openssl/core_names.h`, the generated one.
 pub(crate) const OSSL_PKEY_PARAM_PRIV_KEY: *const c_char = c"priv".as_ptr();
 /// `OSSL_PKEY_PARAM_PUB_KEY` — the same header and the same note.

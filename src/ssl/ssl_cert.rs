@@ -820,19 +820,19 @@ const SSL_AGOST12: c_ulong = 0x0008_0000;
 /// `ssl_cert_info[]` — `ssl_cert_table.h`, in `SSL_PKEY_*` order.
 pub(crate) static SSL_CERT_INFO: [SslCertLookup; 9] = [
     SslCertLookup {
-        pkey_nid: crate::evp::pkey_ctx::EVP_PKEY_RSA,
+        pkey_nid: crate::evp_leaf::EVP_PKEY_RSA,
         amask: SSL_ARSA,
     },
     SslCertLookup {
-        pkey_nid: crate::evp::pkey_ctx::EVP_PKEY_RSA_PSS,
+        pkey_nid: crate::evp_leaf::EVP_PKEY_RSA_PSS,
         amask: SSL_ARSA,
     },
     SslCertLookup {
-        pkey_nid: crate::evp::pkey_ctx::EVP_PKEY_DSA,
+        pkey_nid: crate::evp_leaf::EVP_PKEY_DSA,
         amask: SSL_ADSS,
     },
     SslCertLookup {
-        pkey_nid: crate::evp::pkey_ctx::EVP_PKEY_EC,
+        pkey_nid: crate::evp_leaf::EVP_PKEY_EC,
         amask: SSL_AECDSA,
     },
     SslCertLookup {
@@ -848,11 +848,11 @@ pub(crate) static SSL_CERT_INFO: [SslCertLookup; 9] = [
         amask: SSL_AGOST12,
     },
     SslCertLookup {
-        pkey_nid: crate::evp::pkey_ctx::EVP_PKEY_ED25519,
+        pkey_nid: crate::evp_leaf::EVP_PKEY_ED25519,
         amask: SSL_AECDSA,
     },
     SslCertLookup {
-        pkey_nid: crate::evp::pkey_ctx::EVP_PKEY_ED448,
+        pkey_nid: crate::evp_leaf::EVP_PKEY_ED448,
         amask: SSL_AECDSA,
     },
 ];
@@ -1265,8 +1265,8 @@ mod app_verify_callback_tests {
     use super::*;
     use crate::asn1_leaf::MBSTRING_UTF8;
     use crate::crypto_abi::ASN1_INTEGER_set;
+    use crate::crypto_abi::EVP_sha256;
     use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
-    use crate::evp::legacy_sha::EVP_sha256;
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_lib::{
         SSL_CTX_free, SSL_CTX_new, SSL_CTX_set_cert_verify_callback, SSL_free,

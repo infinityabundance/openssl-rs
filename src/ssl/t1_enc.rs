@@ -39,7 +39,7 @@ use crate::crypto_abi::{
     EVP_EncryptUpdate,
 };
 use crate::crypto_abi::{EVP_CIPHER_fetch, EVP_CIPHER_free, EVP_CIPHER_get_key_length};
-use crate::evp::legacy_sha::{EVP_sha256, EVP_sha384};
+use crate::crypto_abi::{EVP_sha256, EVP_sha384};
 use crate::mac::hmac::HMAC;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
@@ -889,7 +889,7 @@ mod tests {
         unsafe {
             let s = crate::ssl::adv_alloc::zeroed_ssl();
             assert!(!s.is_null());
-            (*s).tls13_cipher = crate::evp::e_aes::EVP_aes_128_gcm().cast_mut().cast();
+            (*s).tls13_cipher = crate::crypto_abi::EVP_aes_128_gcm().cast_mut().cast();
             (*s).cipher_key_len = key.len();
             (*s).cipher_tag_len = 16;
             (*s).cipher_iv_len = TLS12_FIXED_IV_LEN;

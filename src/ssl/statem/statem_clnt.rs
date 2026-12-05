@@ -2064,11 +2064,11 @@ pub(crate) unsafe fn tls_process_cert_verify(s: *mut Ssl, msg: &[u8], is_server:
     // `tls1_lookup_sigalg` (`t1_lib.c:2367-2432`): the scheme names its key type and digest. An
     // ECDSA scheme carries the curve it may be used with and takes no RSA padding.
     let (is_pss, md) = match sigalg {
-        0x0804 => (true, crate::evp::legacy_sha::EVP_sha256()),
-        0x0401 => (false, crate::evp::legacy_sha::EVP_sha256()),
-        0x0403 => (false, crate::evp::legacy_sha::EVP_sha256()),
-        0x0503 => (false, crate::evp::legacy_sha::EVP_sha384()),
-        0x0603 => (false, crate::evp::legacy_sha::EVP_sha512()),
+        0x0804 => (true, crate::crypto_abi::EVP_sha256()),
+        0x0401 => (false, crate::crypto_abi::EVP_sha256()),
+        0x0403 => (false, crate::crypto_abi::EVP_sha256()),
+        0x0503 => (false, crate::crypto_abi::EVP_sha384()),
+        0x0603 => (false, crate::crypto_abi::EVP_sha512()),
         _ => return 0,
     };
 
@@ -2089,7 +2089,7 @@ pub(crate) unsafe fn tls_process_cert_verify(s: *mut Ssl, msg: &[u8], is_server:
     // an RSA label) and still verify, because the TBS does not bind the scheme id.
     // SAFETY: `pkey` is live.
     let base_id = unsafe { crate::crypto_abi::EVP_PKEY_get_base_id(pkey) };
-    if base_id == crate::evp::pkey_ctx::EVP_PKEY_EC {
+    if base_id == crate::evp_leaf::EVP_PKEY_EC {
         // SAFETY: `pkey` is live; a non-EC key answers `NID_undef`.
         let curve = unsafe { crate::ssl::statem::statem_srvr::ssl_get_ec_curve_nid(pkey) };
         let expected = crate::ssl::statem::statem_srvr::ec_sigalg_for_curve(curve);
@@ -2826,7 +2826,7 @@ unsafe fn tls12_peer_dh_key(
     use crate::bn::bignum::{BN_bin2bn, BN_free};
     use crate::crypto_abi::EVP_PKEY_free;
     use crate::crypto_abi::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_name};
-    use crate::evp::pmeth_gn::{EVP_PKEY_fromdata, EVP_PKEY_fromdata_init};
+    use crate::crypto_abi::{EVP_PKEY_fromdata, EVP_PKEY_fromdata_init};
     use crate::params::build::{
         OSSL_PARAM_BLD_free, OSSL_PARAM_BLD_new, OSSL_PARAM_BLD_push_BN, OSSL_PARAM_BLD_to_param,
     };
@@ -2982,8 +2982,8 @@ unsafe fn tls12_process_server_key_exchange(s: *mut Ssl, msg: &[u8]) -> c_int {
         // `SSL_AD_ILLEGAL_PARAMETER`.
         // SAFETY: `pctx` is live.
         let checks_ok = unsafe {
-            crate::evp::pmeth_check::EVP_PKEY_param_check_quick(pctx) == 1
-                && crate::evp::pmeth_check::EVP_PKEY_public_check(pctx) == 1
+            crate::crypto_abi::EVP_PKEY_param_check_quick(pctx) == 1
+                && crate::crypto_abi::EVP_PKEY_public_check(pctx) == 1
         };
         // SAFETY: `pctx` is this frame's own context.
         unsafe { crate::crypto_abi::EVP_PKEY_CTX_free(pctx) };
@@ -3303,8 +3303,8 @@ unsafe fn tls12_construct_client_key_exchange(s: *mut Ssl) -> c_int {
         let mut enclen = 0usize;
         // SAFETY: `ctx` is live; a NULL output is the authority's size query; `pms` is readable.
         let ok = unsafe {
-            crate::evp::asymcipher::EVP_PKEY_encrypt_init(ctx) > 0
-                && crate::evp::asymcipher::EVP_PKEY_encrypt(
+            crate::crypto_abi::EVP_PKEY_encrypt_init(ctx) > 0
+                && crate::crypto_abi::EVP_PKEY_encrypt(
                     ctx,
                     core::ptr::null_mut(),
                     &mut enclen,
@@ -3321,7 +3321,7 @@ unsafe fn tls12_construct_client_key_exchange(s: *mut Ssl) -> c_int {
         body[1] = enclen as u8;
         // SAFETY: `ctx` is live; `body[2..]` is writable for `enclen`; `pms` is readable.
         let ok = unsafe {
-            crate::evp::asymcipher::EVP_PKEY_encrypt(
+            crate::crypto_abi::EVP_PKEY_encrypt(
                 ctx,
                 body.as_mut_ptr().add(2),
                 &mut enclen,
@@ -3342,7 +3342,7 @@ unsafe fn tls12_construct_client_key_exchange(s: *mut Ssl) -> c_int {
         // server's `p`/`g`, derive the premaster, and send the client's public value in a
         // `dh_Yc<1..2^16-1>` vector, zero-padded to the prime length.
         use crate::crypto_abi::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_pkey};
-        use crate::evp::pmeth_gn::{EVP_PKEY_keygen, EVP_PKEY_keygen_init};
+        use crate::crypto_abi::{EVP_PKEY_keygen, EVP_PKEY_keygen_init};
         use crate::evp_leaf::EvpPkey;
         // SAFETY: `s` is live.
         let server = unsafe { (*s).peer_tmp };
@@ -5852,7 +5852,7 @@ mod certificate_request_sigalgs {
     unsafe fn ec_identity(nid: c_int) -> (*mut EvpPkey, *mut X509) {
         use crate::asn1_leaf::MBSTRING_UTF8;
         use crate::crypto_abi::ASN1_INTEGER_set;
-        use crate::evp::legacy_sha::EVP_sha256;
+        use crate::crypto_abi::EVP_sha256;
         use crate::x509::x509_set::{
             X509_set_issuer_name, X509_set_pubkey, X509_set_subject_name, X509_set_version,
         };
@@ -6254,14 +6254,14 @@ mod dhe_tests {
     use crate::crypto_abi::BIO_new;
     use crate::crypto_abi::EVP_DigestSignInit;
     use crate::crypto_abi::EVP_PKEY_get_bn_param;
+    use crate::crypto_abi::EVP_sha256;
     use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
     use crate::crypto_abi::{ERR_clear_error, ERR_get_error};
     use crate::crypto_abi::{EVP_DigestSign, EVP_MD_CTX_new};
     use crate::crypto_abi::{
         EVP_PKEY_CTX_new_from_name, EVP_PKEY_CTX_new_from_pkey, EVP_PKEY_CTX_set_signature_md,
     };
-    use crate::evp::legacy_sha::EVP_sha256;
-    use crate::evp::pmeth_gn::{EVP_PKEY_fromdata, EVP_PKEY_fromdata_init};
+    use crate::crypto_abi::{EVP_PKEY_fromdata, EVP_PKEY_fromdata_init};
     use crate::evp_leaf::EvpPkey;
     use crate::evp_leaf::EvpPkeyCtx;
     use crate::params::build::{
@@ -6720,14 +6720,12 @@ mod dhe_tests {
         unsafe {
             let ctx = EVP_PKEY_CTX_new_from_pkey(core::ptr::null_mut(), priv_, core::ptr::null());
             assert!(!ctx.is_null());
-            assert!(crate::evp::exchange::EVP_PKEY_derive_init(ctx) > 0);
-            assert!(crate::evp::exchange::EVP_PKEY_derive_set_peer(ctx, peer) > 0);
+            assert!(crate::crypto_abi::EVP_PKEY_derive_init(ctx) > 0);
+            assert!(crate::crypto_abi::EVP_PKEY_derive_set_peer(ctx, peer) > 0);
             let mut len = 0usize;
-            assert!(
-                crate::evp::exchange::EVP_PKEY_derive(ctx, core::ptr::null_mut(), &mut len) > 0
-            );
+            assert!(crate::crypto_abi::EVP_PKEY_derive(ctx, core::ptr::null_mut(), &mut len) > 0);
             let mut out = vec![0u8; len];
-            assert!(crate::evp::exchange::EVP_PKEY_derive(ctx, out.as_mut_ptr(), &mut len) > 0);
+            assert!(crate::crypto_abi::EVP_PKEY_derive(ctx, out.as_mut_ptr(), &mut len) > 0);
             out.truncate(len);
             crate::crypto_abi::EVP_PKEY_CTX_free(ctx);
             out

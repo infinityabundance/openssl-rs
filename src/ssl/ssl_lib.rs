@@ -45,6 +45,7 @@ use crate::crypto_abi::openssl_rs_err_raise_with as raise_with;
 use crate::crypto_abi::ASN1_STRING_free;
 use crate::crypto_abi::BIO_new;
 use crate::crypto_abi::EVP_MD_get_size;
+use crate::crypto_abi::EVP_get_digestbyname;
 use crate::crypto_abi::OBJ_nid2sn;
 use crate::crypto_abi::{CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_new_ex_data};
 use crate::crypto_abi::{ERR_peek_error, ERR_pop_to_mark, ERR_set_mark};
@@ -58,7 +59,6 @@ use crate::ct::ct_log::{
     CtlogStore,
 };
 use crate::engine::eng_lib::Engine;
-use crate::evp::legacy_evp::EVP_get_digestbyname;
 use crate::evp_leaf::EvpMd;
 use crate::evp_leaf::EvpPkey;
 use crate::ffi::guard_ffi;
@@ -2540,7 +2540,7 @@ impl Ssl {
 /// `pem_password_cb` — `evp.h`. Re-exported from `src/evp/pem_bridge.rs`, the one definition:
 /// a second `type PemPasswordCb` here would duplicate the alias and defeat the prototype
 /// court's unique-alias resolution (`forensics/tools/prototype_court.py`).
-pub use crate::evp::pem_bridge::PemPasswordCb;
+pub use crate::evp_leaf::PemPasswordCb;
 /// `int (*)(int, X509_STORE_CTX *)` — the verify callback.
 pub type VerifyCb = unsafe extern "C" fn(c_int, *mut c_void) -> c_int;
 /// `int (*)(X509_STORE_CTX *, void *)` — the application verify callback.
