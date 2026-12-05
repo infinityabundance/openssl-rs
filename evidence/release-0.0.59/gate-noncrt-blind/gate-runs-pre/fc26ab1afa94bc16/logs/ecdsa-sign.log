@@ -1,0 +1,61 @@
+==9688== Memcheck, a memory error detector
+==9688== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==9688== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==9688== Command: /work/court/tmp/ct-release-gate-z3tqv_qu/bin/ecdsa_ct ecdsa
+==9688== Parent PID: 9636
+==9688== 
+==9688== Conditional jump or move depends on uninitialised value(s)
+==9688==    at 0x49B7796: openssl_rs::bn::bignum::from_bytes (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9688==    by 0x4D9E21B: BN_bin2bn (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9688==    by 0x4CC532E: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9688==    by 0x4CE22A3: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9688==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==9688==    by 0x1095D8: main (ecdsa_ct.c:176)
+==9688== 
+==9688== Conditional jump or move depends on uninitialised value(s)
+==9688==    at 0x4BC278B: openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32 (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9688==    by 0x4D401A8: openssl_rs::ec::p256::fixed_base::draw_typed_nonce (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9688==    by 0x4CC5E53: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9688==    by 0x4CC544A: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9688==    by 0x4CE22A3: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9688==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==9688==    by 0x1095D8: main (ecdsa_ct.c:176)
+==9688== 
+==9688== Conditional jump or move depends on uninitialised value(s)
+==9688==    at 0x4CC5EA4: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9688==    by 0x4CC544A: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9688==    by 0x4CE22A3: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9688==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==9688==    by 0x1095D8: main (ecdsa_ct.c:176)
+==9688== 
+==9688== Conditional jump or move depends on uninitialised value(s)
+==9688==    at 0x4D403BA: openssl_rs::ec::p256::fixed_base::typed_base_mul_x (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9688==    by 0x4CC5EBA: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9688==    by 0x4CC544A: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9688==    by 0x4CE22A3: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9688==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==9688==    by 0x1095D8: main (ecdsa_ct.c:176)
+==9688== 
+==9688== Conditional jump or move depends on uninitialised value(s)
+==9688==    at 0x4CC5F0B: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9688==    by 0x4CC544A: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9688==    by 0x4CE22A3: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9688==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==9688==    by 0x1095D8: main (ecdsa_ct.c:176)
+==9688== 
+==9688== Conditional jump or move depends on uninitialised value(s)
+==9688==    at 0x4CC5839: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9688==    by 0x4CE22A3: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9688==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==9688==    by 0x1095D8: main (ecdsa_ct.c:176)
+==9688== 
+==9688== 
+==9688== HEAP SUMMARY:
+==9688==     in use at exit: 258,986 bytes in 3,002 blocks
+==9688==   total heap usage: 30,474 allocs, 27,472 frees, 1,406,106 bytes allocated
+==9688== 
+==9688== For a detailed leak analysis, rerun with: --leak-check=full
+==9688== 
+==9688== Use --track-origins=yes to see where uninitialised values come from
+==9688== For lists of detected and suppressed errors, rerun with: -s
+==9688== ERROR SUMMARY: 9 errors from 6 contexts (suppressed: 0 from 0)

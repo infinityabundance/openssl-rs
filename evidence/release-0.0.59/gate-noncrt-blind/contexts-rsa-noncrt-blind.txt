@@ -1,0 +1,116 @@
+rsa-noncrt-blind contexts at DSO 9434e81f (taint d, blinding on), from evidence/release-0.0.59/gate-noncrt-blind/gate-runs-pre/fc26ab1afa94bc16/logs/rsa-noncrt-blind.log
+
+context 1: top=openssl_rs::bn::mont::bn_mod_mul_montgomery_fixed_top
+  class: NOT export class; unblinding Montgomery wrapper
+  source: src/bn/mont.rs:1224. Called from BN_BLINDING_invert_ex (src/bn/blinding.rs:539). Observes the secret-derived unblinding product's top/limb representation. In the rsa_blind registry it is unattributed (no BN_bn2binpad/rsa_ossl_mod_exp match), and ct_witness_record refuses it as 'unattributed context'.
+  stack:
+    openssl_rs::bn::mont::bn_mod_mul_montgomery_fixed_top
+    BN_BLINDING_invert_ex
+    openssl_rs::rsa::ossl::rsa_ossl_private_encrypt
+    run_noncrt (ct_rsa.c:535)
+    main (ct_rsa.c:655)
+
+context 2: top=openssl_rs::bn::mont::fixed_mont_mul
+  class: CARRIER (fatal); NOT export class
+  source: src/bn/mont.rs:1073. Inner fixed Montgomery multiply called by the wrapper. Its first statement branches on a.len()/b.len() (line 1075); the operands are the secret-derived product, so the top/length reaches a conditional transfer. CARRIER_RE matches 'mont_mul' in this symbol. Carrier contexts are counted fatal and are never offered to a Witness.
+  stack:
+    openssl_rs::bn::mont::fixed_mont_mul
+    openssl_rs::bn::mont::bn_mod_mul_montgomery_fixed_top
+    BN_BLINDING_invert_ex
+    openssl_rs::rsa::ossl::rsa_ossl_private_encrypt
+    run_noncrt (ct_rsa.c:535)
+    main (ct_rsa.c:655)
+
+context 3: top=memmove
+  class: unwitnessable; NOT export class
+  source: Valgrind's memcheck memmove interceptor, called from fixed_mont_mul's pad_to copies (src/bn/mont.rs:1081-1082). Top frame is in vgpreload_memcheck, outside both the candidate DSO and the driver, so normalise_context returns None ('frame-outside-known-images') and the witness recorder refuses it. Six such copies/copies sites.
+  stack:
+    memmove
+    openssl_rs::bn::mont::fixed_mont_mul
+    openssl_rs::bn::mont::bn_mod_mul_montgomery_fixed_top
+    BN_BLINDING_invert_ex
+    openssl_rs::rsa::ossl::rsa_ossl_private_encrypt
+    run_noncrt (ct_rsa.c:535)
+
+context 4: top=memmove
+  class: unwitnessable; NOT export class
+  source: Valgrind's memcheck memmove interceptor, called from fixed_mont_mul's pad_to copies (src/bn/mont.rs:1081-1082). Top frame is in vgpreload_memcheck, outside both the candidate DSO and the driver, so normalise_context returns None ('frame-outside-known-images') and the witness recorder refuses it. Six such copies/copies sites.
+  stack:
+    memmove
+    openssl_rs::bn::mont::fixed_mont_mul
+    openssl_rs::bn::mont::bn_mod_mul_montgomery_fixed_top
+    BN_BLINDING_invert_ex
+    openssl_rs::rsa::ossl::rsa_ossl_private_encrypt
+    run_noncrt (ct_rsa.c:535)
+
+context 5: top=memmove
+  class: unwitnessable; NOT export class
+  source: Valgrind's memcheck memmove interceptor, called from fixed_mont_mul's pad_to copies (src/bn/mont.rs:1081-1082). Top frame is in vgpreload_memcheck, outside both the candidate DSO and the driver, so normalise_context returns None ('frame-outside-known-images') and the witness recorder refuses it. Six such copies/copies sites.
+  stack:
+    memmove
+    openssl_rs::bn::mont::fixed_mont_mul
+    openssl_rs::bn::mont::bn_mod_mul_montgomery_fixed_top
+    BN_BLINDING_invert_ex
+    openssl_rs::rsa::ossl::rsa_ossl_private_encrypt
+    run_noncrt (ct_rsa.c:535)
+
+context 6: top=memmove
+  class: unwitnessable; NOT export class
+  source: Valgrind's memcheck memmove interceptor, called from fixed_mont_mul's pad_to copies (src/bn/mont.rs:1081-1082). Top frame is in vgpreload_memcheck, outside both the candidate DSO and the driver, so normalise_context returns None ('frame-outside-known-images') and the witness recorder refuses it. Six such copies/copies sites.
+  stack:
+    memmove
+    openssl_rs::bn::mont::fixed_mont_mul
+    openssl_rs::bn::mont::bn_mod_mul_montgomery_fixed_top
+    BN_BLINDING_invert_ex
+    openssl_rs::rsa::ossl::rsa_ossl_private_encrypt
+    run_noncrt (ct_rsa.c:535)
+
+context 7: top=memmove
+  class: unwitnessable; NOT export class
+  source: Valgrind's memcheck memmove interceptor, called from fixed_mont_mul's pad_to copies (src/bn/mont.rs:1081-1082). Top frame is in vgpreload_memcheck, outside both the candidate DSO and the driver, so normalise_context returns None ('frame-outside-known-images') and the witness recorder refuses it. Six such copies/copies sites.
+  stack:
+    memmove
+    openssl_rs::bn::mont::fixed_mont_mul
+    openssl_rs::bn::mont::bn_mod_mul_montgomery_fixed_top
+    BN_BLINDING_invert_ex
+    openssl_rs::rsa::ossl::rsa_ossl_private_encrypt
+    run_noncrt (ct_rsa.c:535)
+
+context 8: top=memmove
+  class: unwitnessable; NOT export class
+  source: Valgrind's memcheck memmove interceptor, called from fixed_mont_mul's pad_to copies (src/bn/mont.rs:1081-1082). Top frame is in vgpreload_memcheck, outside both the candidate DSO and the driver, so normalise_context returns None ('frame-outside-known-images') and the witness recorder refuses it. Six such copies/copies sites.
+  stack:
+    memmove
+    openssl_rs::bn::mont::fixed_mont_mul
+    openssl_rs::bn::mont::bn_mod_mul_montgomery_fixed_top
+    BN_BLINDING_invert_ex
+    openssl_rs::rsa::ossl::rsa_ossl_private_encrypt
+    run_noncrt (ct_rsa.c:535)
+
+context 9: top=BN_bn2binpad
+  class: EXPORT class (fixed-width length)
+  source: src/rsa/ossl.rs:1007/1227. Fixed-width public-signature export; the authorised-boundary class already used by rsa-noncrt. Three contexts, same top and caller chain as the rsa_noncrt export.
+  stack:
+    BN_bn2binpad
+    openssl_rs::rsa::ossl::rsa_ossl_private_encrypt
+    run_noncrt (ct_rsa.c:535)
+    main (ct_rsa.c:655)
+
+context 10: top=BN_bn2binpad
+  class: EXPORT class (fixed-width length)
+  source: src/rsa/ossl.rs:1007/1227. Fixed-width public-signature export; the authorised-boundary class already used by rsa-noncrt. Three contexts, same top and caller chain as the rsa_noncrt export.
+  stack:
+    BN_bn2binpad
+    openssl_rs::rsa::ossl::rsa_ossl_private_encrypt
+    run_noncrt (ct_rsa.c:535)
+    main (ct_rsa.c:655)
+
+context 11: top=BN_bn2binpad
+  class: EXPORT class (fixed-width length)
+  source: src/rsa/ossl.rs:1007/1227. Fixed-width public-signature export; the authorised-boundary class already used by rsa-noncrt. Three contexts, same top and caller chain as the rsa_noncrt export.
+  stack:
+    BN_bn2binpad
+    openssl_rs::rsa::ossl::rsa_ossl_private_encrypt
+    run_noncrt (ct_rsa.c:535)
+    main (ct_rsa.c:655)
+

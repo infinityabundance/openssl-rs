@@ -11,9 +11,9 @@
     "CLOSED"
   ],
   "summary": {
-    "total": 86,
+    "total": 87,
     "DONE": 57,
-    "OPEN": 20,
+    "OPEN": 21,
     "CLOSED": 3,
     "NOT_RUN": 3,
     "BLOCKED": 3
@@ -675,7 +675,16 @@
       "status": "DONE",
       "evidence": "Closed 2026-12-04 (evidence evidence/release-0.0.59/gate-blinding/; control forensics/tools/ct_blinding_gate_control.py). forensics/tools/ct_release_gate.py now has mandatory rsa-crt-blind / rsa-crt-dec-blind entries wired to the existing ct_rsa.c modes crt_blind / crt_dec_blind (blinding on, same taint set), under a distinct rsa_blind profile; REQUIRED_ENTRIES cannot shrink past them. Pre-append at libcrypto a83bc089\u2026 / libssl 5aa91bf6\u2026: the two entries appeared UNCLASSIFIED with exactly 4 and 1 contexts, the 40 baseline witness-bound contexts unchanged (0 added / 0 removed), and no BN_mod_mul_montgomery / limbs::normalise top frame. Five witnesses (3 BN_bn2binpad + 2 rsa_ossl_mod_exp; 3+1 for crt_blind, 1 for crt_dec_blind) were appended, insertions only. Post-append gate PASS exit 0: 0 entry carrier / 0 recombination / 0 unclassified; controls unchanged (cmpcmp silent, cmpnaive FIRED, length PASS, recomb SILENT, canary FIRED). Control: a separate invocation against the preserved pre-fix DSO 0d5bdb7e\u2026 reports crt_blind 5 / crt_dec_blind 2, each with exactly one extra BN_mod_mul_montgomery top frame; with every other context witnessed, the gate classifier leaves that context UNCLASSIFIED (the exit-3 class), so the new entries fire. It is a separate control, not a second-DSO requirement of a normal PASS.",
       "scope": "Release gate matrix (forensics/tools/ct_release_gate.py) plus courts/phase18/timing/ct_rsa.c modes crt_blind / crt_dec_blind.",
-      "next": "none; the control depends on the preserved pre-fix DSO 0d5bdb7e\u2026 (or its committed raw logs) and is not invoked by a normal gate run"
+      "next": "none; the control depends on the preserved pre-fix DSO 0d5bdb7e... (or its committed raw logs) and is not invoked by a normal gate run"
+    },
+    {
+      "id": "CT-GATE-NONCRT-BLIND-MATRIX",
+      "area": "CT",
+      "item": "The release gate does not cover the non-CRT blinded RSA path, whose contexts are not the export class and cannot be witnessed",
+      "status": "OPEN",
+      "evidence": "2026-12-05 at staging@91e849722 (HEAD). Added mandatory rsa-noncrt-blind to forensics/tools/ct_release_gate.py, wired to the existing ct_rsa.c noncrt_blind mode (taint d, blinding on) under the rsa_blind profile; REQUIRED_ENTRIES is now 13. Rebuilt the distribution DSO at this HEAD with build_phase2.sh: libcrypto 9434e81f1579d96475c3fc9ddfd6d50a4380aafc8e52f76ae45c08c620c9c190, libssl df103ab3f1b5513b332972a9161ac59fd8d40c835479ebad2662e278be95c8a8, canary 290f39c273fb55c3b012d8e455a00e666e48435f8f640068be01323356ee13ef; phase-2 ABI courts 11/11. Pre-append gate exit 3 (UNCLASSIFIED). The 17 existing entries/controls all have identical context sets to the a83bc089 PASS baseline (0 added / 0 removed / 0 changed); the candidate rows are UNCLASSIFIED only because witnesses are DSO-digest bound and none binds to 9434e81f. The premise that noncrt_blind has 11 all-BN_bn2binpad contexts is false at this candidate: 11 contexts = 3 BN_bn2binpad (export class), 1 bn_mod_mul_montgomery_fixed_top (unblinding wrapper, unattributed), 1 fixed_mont_mul (CARRIER: src/bn/mont.rs:1075 branches on the secret-derived operand length; CARRIER_RE matches mont_mul), and 6 memmove (top in valgrind vgpreload, outside both measured images, so unwitnessable). No witness was appended: a carrier is fatal and never offered to a Witness, the six memmove tops cannot be normalised into a measured image, and the fixed_top symbol is not in the rsa_blind registry. Relaxing CARRIER_RE to pass would weaken the detector. The 13-entry matrix therefore cannot PASS at 9434e81f until the fixed_mont_mul branch and the memmove-visible path are addressed. Evidence evidence/release-0.0.59/gate-noncrt-blind/ (pre-append-report.json, delta-before-append.txt, contexts-rsa-noncrt-blind.txt, control-output.txt, dso-digest.txt).",
+      "scope": "Release gate matrix (forensics/tools/ct_release_gate.py) and the non-CRT blinded RSA entry path (ct_rsa.c noncrt_blind; src/bn/mont.rs fixed_mont_mul / bn_mod_mul_montgomery_fixed_top; src/bn/blinding.rs BN_BLINDING_invert_ex).",
+      "next": "Decide whether fixed_mont_mul's operand-length branch is removed from the non-CRT unblinding path (pad before the precondition check) or explicitly adjudicated with evidence, and whether the six memmove-top contexts are eliminated at source or handled by a gate capability that symbolises valgrind interceptor frames (not by a witness). Re-binding the 9434e81f witnesses for the other entries is a separate human-reviewed step. dudect remains NOT_RUN."
     },
     {
       "id": "CT-RSA-NONCRT-BLIND-RESIDUE",

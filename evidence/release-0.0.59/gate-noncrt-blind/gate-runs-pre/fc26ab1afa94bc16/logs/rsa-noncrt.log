@@ -1,0 +1,70 @@
+==9686== Memcheck, a memory error detector
+==9686== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==9686== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==9686== Command: /work/court/tmp/ct-release-gate-z3tqv_qu/bin/ct_rsa noncrt /work/courts/phase18/timing/fixtures/rsa2048.der
+==9686== Parent PID: 9636
+==9686== 
+==9686== Conditional jump or move depends on uninitialised value(s)
+==9686==    at 0x4D9E723: BN_bn2binpad (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9686==    by 0x4B79D47: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9686==    by 0x10B1BA: run_noncrt (ct_rsa.c:535)
+==9686==    by 0x10BD50: main (ct_rsa.c:651)
+==9686== 
+==9686== Use of uninitialised value of size 8
+==9686==    at 0x4D9E730: BN_bn2binpad (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9686==    by 0x4B79D47: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9686==    by 0x10B1BA: run_noncrt (ct_rsa.c:535)
+==9686==    by 0x10BD50: main (ct_rsa.c:651)
+==9686== 
+==9686== Conditional jump or move depends on uninitialised value(s)
+==9686==    at 0x4D9E739: BN_bn2binpad (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9686==    by 0x4B79D47: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9686==    by 0x10B1BA: run_noncrt (ct_rsa.c:535)
+==9686==    by 0x10BD50: main (ct_rsa.c:651)
+==9686== 
+==9686== Conditional jump or move depends on uninitialised value(s)
+==9686==    at 0x4D9E73F: BN_bn2binpad (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9686==    by 0x4B79D47: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9686==    by 0x10B1BA: run_noncrt (ct_rsa.c:535)
+==9686==    by 0x10BD50: main (ct_rsa.c:651)
+==9686== 
+==9686== Use of uninitialised value of size 8
+==9686==    at 0x4D9E74B: BN_bn2binpad (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9686==    by 0x4B79D47: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9686==    by 0x10B1BA: run_noncrt (ct_rsa.c:535)
+==9686==    by 0x10BD50: main (ct_rsa.c:651)
+==9686== 
+==9686== Conditional jump or move depends on uninitialised value(s)
+==9686==    at 0x4D9E766: BN_bn2binpad (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9686==    by 0x4B79D47: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9686==    by 0x10B1BA: run_noncrt (ct_rsa.c:535)
+==9686==    by 0x10BD50: main (ct_rsa.c:651)
+==9686== 
+==9686== Conditional jump or move depends on uninitialised value(s)
+==9686==    at 0x4D9E784: BN_bn2binpad (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9686==    by 0x4B79D47: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9686==    by 0x10B1BA: run_noncrt (ct_rsa.c:535)
+==9686==    by 0x10BD50: main (ct_rsa.c:651)
+==9686== 
+==9686== Conditional jump or move depends on uninitialised value(s)
+==9686==    at 0x4D9E7FC: BN_bn2binpad (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9686==    by 0x4B79D47: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9686==    by 0x10B1BA: run_noncrt (ct_rsa.c:535)
+==9686==    by 0x10BD50: main (ct_rsa.c:651)
+==9686== 
+==9686== Conditional jump or move depends on uninitialised value(s)
+==9686==    at 0x4D9E83A: BN_bn2binpad (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9686==    by 0x4B79D47: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==9686==    by 0x10B1BA: run_noncrt (ct_rsa.c:535)
+==9686==    by 0x10BD50: main (ct_rsa.c:651)
+==9686== 
+==9686== 
+==9686== HEAP SUMMARY:
+==9686==     in use at exit: 4,861 bytes in 71 blocks
+==9686==   total heap usage: 170 allocs, 99 frees, 31,890 bytes allocated
+==9686== 
+==9686== For a detailed leak analysis, rerun with: --leak-check=full
+==9686== 
+==9686== Use --track-origins=yes to see where uninitialised values come from
+==9686== For lists of detected and suppressed errors, rerun with: -s
+==9686== ERROR SUMMARY: 263 errors from 9 contexts (suppressed: 0 from 0)

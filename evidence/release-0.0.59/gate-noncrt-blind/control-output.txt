@@ -1,0 +1,19 @@
+Control rows, baseline PASS (a83bc089) vs pre-append (9434e81f)
+
+Baseline is the previous PASS; the new candidate-digest controls are UNCLASSIFIED only
+because their witnesses are bound to a83bc089. Context counts and top frames are unchanged.
+
+control-bn-cmpcmp      baseline ctx=0 car=0 rec=0 v=PASS
+                       new      ctx=0 car=0 rec=0 v=PASS
+control-bn-cmpnaive    baseline ctx=1 car=0 rec=0 v=FIRED
+                       new      ctx=1 car=0 rec=0 v=UNCLASSIFIED
+control-length-taint   baseline ctx=5 car=0 rec=0 v=PASS
+                       new      ctx=5 car=0 rec=0 v=UNCLASSIFIED
+control-recomb         baseline ctx=1 car=0 rec=0 v=SILENT
+                       new      ctx=1 car=0 rec=0 v=UNCLASSIFIED
+control-canary-B       baseline ctx=5 car=2 rec=0 v=FIRED
+                       new      ctx=5 car=2 rec=0 v=FIRED
+
+Reading: cmpcmp 0 contexts (silent); cmpnaive 1 context (FIRES); length-taint 5 contexts
+(FIRES); recomb 0 recombination contexts (SILENT); canary 2 carrier contexts (FIRES).
+All five control context sets are byte-for-byte the same top multiset as the PASS baseline.
