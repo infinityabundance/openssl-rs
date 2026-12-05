@@ -58,6 +58,7 @@ use crate::ct::ct_log::{
     CtlogStore,
 };
 use crate::engine::eng_lib::Engine;
+use crate::err_shim::raise_with;
 use crate::evp_leaf::EvpMd;
 use crate::evp_leaf::EvpPkey;
 use crate::ffi::guard_ffi;
@@ -79,7 +80,6 @@ use crate::runtime::err::err_reasons::{
     SSL_R_ERROR_IN_RECEIVED_CIPHER_LIST, SSL_R_ERROR_SETTING_TLSA_BASE_DOMAIN,
     SSL_R_NO_CIPHERS_SPECIFIED,
 };
-use crate::runtime::err::raise_with;
 use crate::runtime::ex_data::{
     CRYPTO_get_ex_data, CRYPTO_set_ex_data, CryptoExData, CRYPTO_EX_INDEX_SSL,
     CRYPTO_EX_INDEX_SSL_CTX,

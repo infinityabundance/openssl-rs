@@ -555,45 +555,9 @@ pub(crate) fn peek_first_reason() -> c_ulong {
     }
 }
 
-/// `ERR_GET_REASON(ERR_peek_last_error())` — the reason code of the queue's last entry.
-///
-/// Exists because one caller has to *branch* on a reason rather than report it:
-/// `asn1_d2i_read_bio` asks whether a header `ASN1_get_object` rejected was merely
-/// `ASN1_R_TOO_LONG` — recoverable, because the buffer has not received the whole length
-/// yet — or a genuinely malformed header.
-///
-/// # Safety
-///
-/// There is no precondition: the function takes no arguments and touches only the
-/// calling thread's own queue.
-pub(crate) fn peek_last_reason() -> c_ulong {
-    let e = ERR_peek_last_error();
-    if e == 0 {
-        0
-    } else {
-        get_reason(e)
-    }
-}
-
-/// `ERR_GET_LIB(ERR_peek_last_error())` — the library code of the queue's last entry.
-///
-/// The companion of [`peek_last_reason`], for the same kind of caller: `crypto/rsa/
-/// rsa_gen.c`'s multi-prime generator has to distinguish "this prime has no inverse
-/// modulo `e`, so draw another" from any other failure, and the authority spells that
-/// test `ERR_GET_LIB(error) == ERR_LIB_BN && ERR_GET_REASON(error) == BN_R_NO_INVERSE`.
-///
-/// # Safety
-///
-/// There is no precondition: the function takes no arguments and touches only the
-/// calling thread's own queue.
-pub(crate) fn peek_last_lib() -> c_ulong {
-    let e = ERR_peek_last_error();
-    if e == 0 {
-        0
-    } else {
-        get_lib(e)
-    }
-}
+// The stateless `raise_with` and `peek_last_*` live in `crate::err_shim` so the
+// SSL artifact can reach them without compiling this module's queue.
+pub(crate) use crate::err_shim::{peek_last_lib, peek_last_reason, raise_with};
 
 /// The `__FILE__`/`__LINE__` the error-state **allocations** record.
 ///
@@ -1148,34 +1112,6 @@ pub(crate) fn with_state<R>(f: impl FnOnce(&mut ErrState) -> R) -> Option<R> {
     // returns (or this DSO's, on the fallback path), so the only reachable `&mut` is on this
     // thread. `f` must not retain the reference; every caller uses it for the call.
     Some(f(unsafe { &mut *state }))
-}
-
-/// Raise a complete error from inside the library, the way the authority's
-/// `ERR_raise` macro does.
-///
-/// This is the crate-internal path (the public `ERR_set_error` is C-variadic and
-/// cannot be called from Rust). `file`/`line` are the values the *raising
-/// function received*, because the authority attributes such errors to its
-/// caller: `CRYPTO_malloc_array` on overflow reports the caller's file and line,
-/// which the RT-MEM probe measures directly through `ERR_peek_error_all`. The
-/// function name is the empty string, which `err_set_debug` stores as NULL and
-/// the read side renders as `""`; no data is attached, so the flags read as 0.
-///
-/// # Safety
-/// `file` must be NULL or a NUL-terminated C string.
-pub(crate) unsafe fn raise_with(lib: c_int, reason: c_int, file: *const c_char, line: c_int) {
-    // Stateless shim over the authority's three exported calls, exactly as
-    // `ERR_raise` expands: `ERR_new()` claims and clears the slot,
-    // `ERR_set_debug()` installs the coordinates, and `ERR_set_error(.., NULL)`
-    // records the library and reason. Reaching the state only through the
-    // exports (never by touching `STATE` here) means this path compiles into the
-    // SSL DSO without a queue of its own and writes into libcrypto's one state.
-    crate::crypto_abi::ERR_new();
-    // SAFETY: `file` is NULL or NUL-terminated per this function's contract; `EMPTY_C` is the
-    // authority's empty function name (stored as NULL).
-    unsafe { crate::crypto_abi::ERR_set_debug(file, line, EMPTY_C) };
-    // SAFETY: a NULL message is exactly `ERR_set_error(lib, reason, NULL)`, which clears data.
-    unsafe { crate::crypto_abi::openssl_rs_err_set_error(lib, reason, core::ptr::null()) };
 }
 
 /// `ERR_raise(lib, reason)` at a recorded authority site.

@@ -45,8 +45,8 @@ use crate::crypto_abi::{
     ASN1_OCTET_STRING_it, ASN1_item_d2i, ASN1_item_i2d, INT32_it, UINT32_it, ZINT32_it, ZINT64_it,
     ZUINT32_it, ZUINT64_it,
 };
+use crate::err_shim::raise_with;
 use crate::ffi::guard_ffi;
-use crate::runtime::err::raise_with;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::owned_str::OwnedCStr;

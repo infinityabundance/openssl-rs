@@ -43,9 +43,9 @@ use core::ffi::{c_char, c_int};
 use core::ptr;
 use core::sync::atomic::AtomicI32;
 
+use crate::err_shim::raise_with;
 use crate::ffi::guard_ffi;
 use crate::runtime::bio::{BIO_f_brotli, BIO_f_zlib, BIO_f_zstd};
-use crate::runtime::err::raise_with;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::refcount::{down_ref, up_ref, DownRef};

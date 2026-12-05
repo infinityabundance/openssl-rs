@@ -26,11 +26,11 @@
 
 use core::ffi::{c_char, c_int};
 
+use crate::err_shim::raise_with;
 use crate::runtime::bio::{
     BioPollDescriptor, BIO_POLL_DESCRIPTOR_TYPE_SOCK_FD, BIO_POLL_DESCRIPTOR_TYPE_SSL,
 };
 use crate::runtime::err::err_reasons::SSL_R_POLL_REQUEST_NOT_SUPPORTED;
-use crate::runtime::err::raise_with;
 use crate::ssl::ssl_lib::{Ssl, Timeval};
 
 /// `ERR_LIB_SSL` — `include/openssl/err.h.in:91`.

@@ -28,10 +28,10 @@
 
 use core::ffi::{c_char, c_int, c_uint};
 
+use crate::err_shim::raise_with;
 use crate::ffi::guard_ffi;
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::bio::{BIO_read, BIO_test_flags, BIO_FLAGS_SHOULD_RETRY};
-use crate::runtime::err::raise_with;
 use crate::ssl::ssl_lib::{ssl_set_accept_state, SSL_clear, SSL_get_rbio, SSL_get_wbio, Ssl};
 
 /// `OPENSSL_FILE` of this translation unit.

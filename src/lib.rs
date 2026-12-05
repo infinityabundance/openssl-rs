@@ -136,6 +136,8 @@ pub mod compat;
 // `forensics/rt-split/RT-ALLOC.md` and `SPLIT-OWNER-INCREMENT-1.md`.
 pub mod context;
 pub(crate) mod crypto_abi;
+// Stateless `ERR_*` shim for the SSL artifact: no statics, no per-thread queue.
+pub(crate) mod err_shim;
 // Phase 13.7 — `crypto/async/`: the ASYNC job-and-wait framework. The directory is named for
 // the authority's `crypto/async/`, and its files follow that layout; the module is reachable as
 // `crypto_async` because `async` is a Rust keyword. See `src/async/mod.rs`.

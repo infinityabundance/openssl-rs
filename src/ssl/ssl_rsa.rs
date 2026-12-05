@@ -41,6 +41,7 @@ use crate::crypto_abi::{
     EVP_PKEY_can_sign, EVP_PKEY_copy_parameters, EVP_PKEY_eq, EVP_PKEY_free,
     EVP_PKEY_missing_parameters, EVP_PKEY_up_ref,
 };
+use crate::err_shim::raise_with;
 use crate::evp_leaf::EvpPkey;
 use crate::ffi::guard_ffi;
 use crate::pem::pem_pkey::PEM_read_bio_PrivateKey_ex;
@@ -49,7 +50,6 @@ use crate::pem::pem_xaux::PEM_read_bio_X509_AUX;
 use crate::runtime::bio::bss_file::BIO_s_file;
 use crate::runtime::bio::iolib::BIO_ctrl;
 use crate::runtime::bio::{Bio, BIO_CLOSE, BIO_C_SET_FILENAME, BIO_FP_READ};
-use crate::runtime::err::raise_with;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::stack::{OPENSSL_sk_num, OPENSSL_sk_value, OpenSslStack};
@@ -856,8 +856,8 @@ unsafe fn use_certificate_chain_file(
         }
         // The loop usually ends at EOF with the PEM reader's `PEM_R_NO_START_LINE`; any other
         // error is real.
-        let lib = crate::runtime::err::peek_last_lib();
-        let reason = crate::runtime::err::peek_last_reason();
+        let lib = crate::err_shim::peek_last_lib();
+        let reason = crate::err_shim::peek_last_reason();
         if lib == ERR_LIB_PEM
             && reason == crate::runtime::err::err_reasons::PEM_R_NO_START_LINE as core::ffi::c_ulong
         {

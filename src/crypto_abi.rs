@@ -181,6 +181,9 @@ unsafe extern "C" {
     /// `unsigned long ERR_peek_error(void)`
     pub(crate) safe fn ERR_peek_error() -> c_ulong;
 
+    /// `unsigned long ERR_peek_last_error(void)`
+    pub(crate) safe fn ERR_peek_last_error() -> c_ulong;
+
     /// `void ERR_new(void)`
     pub(crate) safe fn ERR_new();
 
@@ -274,6 +277,8 @@ const _: extern "C" fn() -> c_ulong = ERR_get_error;
 const _: extern "C" fn() -> c_ulong = crate::runtime::err::ERR_get_error;
 const _: extern "C" fn() -> c_ulong = ERR_peek_error;
 const _: extern "C" fn() -> c_ulong = crate::runtime::err::ERR_peek_error;
+const _: extern "C" fn() -> c_ulong = ERR_peek_last_error;
+const _: extern "C" fn() -> c_ulong = crate::runtime::err::ERR_peek_last_error;
 const _: extern "C" fn() = ERR_new;
 const _: extern "C" fn() = crate::runtime::err::ERR_new;
 const _: unsafe extern "C" fn(*const c_char, c_int, *const c_char) = ERR_set_debug;
