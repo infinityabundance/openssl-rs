@@ -146,35 +146,14 @@ pub(crate) const OSSL_FUNC_KDF_SET_SKEY: c_int = 12;
 /// (`pbkdf1.c:358`).
 pub(crate) const OSSL_FUNC_KDF_DERIVE_SKEY: c_int = 13;
 
-/// `OSSL_FUNC_kdf_newctx_fn` — `void *(*)(void *provctx)`.
-pub(crate) type KdfNewCtxFn = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
-/// `OSSL_FUNC_kdf_dupctx_fn` — `void *(*)(void *src)`.
-pub(crate) type KdfDupCtxFn = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
-/// `OSSL_FUNC_kdf_freectx_fn` — `void (*)(void *kctx)`.
-pub(crate) type KdfFreeCtxFn = unsafe extern "C" fn(*mut c_void);
-/// `OSSL_FUNC_kdf_reset_fn` — `void (*)(void *kctx)`.
-pub(crate) type KdfResetFn = unsafe extern "C" fn(*mut c_void);
-/// `OSSL_FUNC_kdf_derive_fn` — `int (*)(void *kctx, unsigned char *key, size_t keylen,
-/// const OSSL_PARAM params[])`.
-pub(crate) type KdfDeriveFn =
-    unsafe extern "C" fn(*mut c_void, *mut c_uchar, usize, *const OsslParam) -> c_int;
-/// `OSSL_FUNC_kdf_gettable_params_fn` — `const OSSL_PARAM *(*)(void *provctx)`.
-pub(crate) type KdfGettableParamsFn = unsafe extern "C" fn(*mut c_void) -> *const OsslParam;
-/// `OSSL_FUNC_kdf_gettable_ctx_params_fn` — `const OSSL_PARAM *(*)(void *kctx, void *provctx)`.
-pub(crate) type KdfGettableCtxParamsFn =
-    unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const OsslParam;
-/// `OSSL_FUNC_kdf_settable_ctx_params_fn` — the same signature.
-pub(crate) type KdfSettableCtxParamsFn =
-    unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const OsslParam;
-/// `OSSL_FUNC_kdf_get_params_fn` — `int (*)(OSSL_PARAM params[])`.
-pub(crate) type KdfGetParamsFn = unsafe extern "C" fn(*mut OsslParam) -> c_int;
-/// `OSSL_FUNC_kdf_get_ctx_params_fn` — `int (*)(void *kctx, OSSL_PARAM params[])`.
-pub(crate) type KdfGetCtxParamsFn = unsafe extern "C" fn(*mut c_void, *mut OsslParam) -> c_int;
-/// `OSSL_FUNC_kdf_set_ctx_params_fn` — `int (*)(void *kctx, const OSSL_PARAM params[])`.
-pub(crate) type KdfSetCtxParamsFn = unsafe extern "C" fn(*mut c_void, *const OsslParam) -> c_int;
-/// `OSSL_FUNC_kdf_set_skey_fn` — `int (*)(void *kctx, void *key, const char *paramname)`.
-pub(crate) type KdfSetSkeyFn =
-    unsafe extern "C" fn(*mut c_void, *mut c_void, *const c_char) -> c_int;
+/// The leaf-clean callback types (every one names only `OsslParam`, which is a leaf definition)
+/// live beside the struct in `evp_leaf`; `KdfDeriveSkeyFn` names `SkeymgmtImportFn` from
+/// `evp::keymgmt`, so it stays here with its own erased slot/accessor below.
+pub(crate) use crate::evp_leaf::{
+    KdfDeriveFn, KdfDupCtxFn, KdfFreeCtxFn, KdfGetCtxParamsFn, KdfGetParamsFn,
+    KdfGettableCtxParamsFn, KdfGettableParamsFn, KdfNewCtxFn, KdfResetFn, KdfSetCtxParamsFn,
+    KdfSetSkeyFn, KdfSettableCtxParamsFn,
+};
 /// `OSSL_FUNC_kdf_derive_skey_fn` — `void *(*)(void *ctx, const char *key_type, void *provctx,
 /// OSSL_FUNC_skeymgmt_import_fn *import, size_t keylen, const OSSL_PARAM params[])`.
 ///
@@ -193,72 +172,67 @@ pub(crate) type KdfDeriveSkeyFn = unsafe extern "C" fn(
     *const OsslParam,
 ) -> *mut c_void;
 
-/// `struct evp_kdf_st` — `EVP_KDF`, from `include/crypto/evp.h`.
-///
-/// Nine callbacks and four bookkeeping fields, in the authority's order — and two more callbacks
-/// than `EvpMac` because this class has `reset` and the symmetric-key pair. Every callback is an
-/// `Option` because the authority tests each one before calling it, and because
-/// `evp_kdf_from_algorithm` fills each field only if it is still NULL, which is how the *first*
-/// entry for an id wins.
-///
-/// `pub` for the reason every internal type in an exported signature is: twenty exported functions
-/// take or return one, Rust requires the type of an exported item's parameter to be at least as
-/// visible, and the authority keeps `evp_kdf_st` in `include/crypto/evp.h`, which is not installed.
-/// Every field is `pub(crate)`, so nothing outside this crate can name or reach one.
-#[repr(C)]
-pub struct EvpKdf {
-    /// `OSSL_PROVIDER *prov` — the provider that published it, holding a reference.
-    pub(crate) prov: *mut OsslProvider,
-    /// `int name_id` — the namemap identity the method was fetched under.
-    pub(crate) name_id: c_int,
-    /// `char *type_name` — the first alias, owned.
-    pub(crate) type_name: *mut c_char,
-    /// `const char *description` — the provider's own string, **not** owned.
-    pub(crate) description: *const c_char,
-    /// `CRYPTO_REF_COUNT refcnt`.
-    pub(crate) refcnt: AtomicI32,
-    /// `OSSL_FUNC_kdf_newctx_fn *newctx`.
-    pub(crate) newctx: Option<KdfNewCtxFn>,
-    /// `OSSL_FUNC_kdf_dupctx_fn *dupctx`.
-    pub(crate) dupctx: Option<KdfDupCtxFn>,
-    /// `OSSL_FUNC_kdf_freectx_fn *freectx`.
-    pub(crate) freectx: Option<KdfFreeCtxFn>,
-    /// `OSSL_FUNC_kdf_reset_fn *reset`.
-    pub(crate) reset: Option<KdfResetFn>,
-    /// `OSSL_FUNC_kdf_derive_fn *derive`.
-    pub(crate) derive: Option<KdfDeriveFn>,
-    /// `OSSL_FUNC_kdf_gettable_params_fn *gettable_params`.
-    pub(crate) gettable_params: Option<KdfGettableParamsFn>,
-    /// `OSSL_FUNC_kdf_gettable_ctx_params_fn *gettable_ctx_params`.
-    pub(crate) gettable_ctx_params: Option<KdfGettableCtxParamsFn>,
-    /// `OSSL_FUNC_kdf_settable_ctx_params_fn *settable_ctx_params`.
-    pub(crate) settable_ctx_params: Option<KdfSettableCtxParamsFn>,
-    /// `OSSL_FUNC_kdf_get_params_fn *get_params`.
-    pub(crate) get_params: Option<KdfGetParamsFn>,
-    /// `OSSL_FUNC_kdf_get_ctx_params_fn *get_ctx_params`.
-    pub(crate) get_ctx_params: Option<KdfGetCtxParamsFn>,
-    /// `OSSL_FUNC_kdf_set_ctx_params_fn *set_ctx_params`.
-    pub(crate) set_ctx_params: Option<KdfSetCtxParamsFn>,
-    /// `OSSL_FUNC_kdf_set_skey_fn *set_skey` — filled by the walk, called by 7.3f.
-    pub(crate) set_skey: Option<KdfSetSkeyFn>,
-    /// `OSSL_FUNC_kdf_derive_skey_fn *derive_skey` — filled by the walk, called by 7.3f.
-    pub(crate) derive_skey: Option<KdfDeriveSkeyFn>,
-}
+/// `struct evp_kdf_st` — see [`crate::evp_leaf::EvpKdf`]. `prov` and `derive_skey` are stored
+/// there as `void *`; the typed accessors below live in this module.
+pub use crate::evp_leaf::EvpKdf;
 
-/// `struct evp_kdf_ctx_st` — `EVP_KDF_CTX`, from `crypto/evp/evp_local.h`.
-///
-/// Two fields, the same two as `EVP_MAC_CTX` and in the same order. `meth` is assigned **last** in
-/// `EVP_KDF_CTX_new` — that is, only once the algorithm context exists and the reference has been
-/// taken — which is why a caller can never see a context whose method is set and whose `algctx` is
-/// not.
-///
-/// `pub` for the same reason `EvpKdf` is.
-#[repr(C)]
-pub struct EvpKdfCtx {
-    /// `EVP_KDF *meth` — the method, holding a reference of this context's own.
-    pub(crate) meth: *mut EvpKdf,
-    /// `void *algctx` — the provider's context, from `newctx`.
-    pub(crate) algctx: *mut c_void,
+/// `struct evp_kdf_ctx_st` — see [`crate::evp_leaf::EvpKdfCtx`].
+pub use crate::evp_leaf::EvpKdfCtx;
+
+/// Typed accessors for the fields `EvpKdf` stores as `void *`.
+impl EvpKdf {
+    /// A method with every pointer and callback NULL, for internal construction and tests.
+    #[cfg(test)]
+    pub(crate) const fn empty() -> Self {
+        Self {
+            prov: ptr::null_mut(),
+            name_id: 0,
+            type_name: ptr::null_mut(),
+            description: ptr::null(),
+            refcnt: AtomicI32::new(0),
+            newctx: None,
+            dupctx: None,
+            freectx: None,
+            reset: None,
+            derive: None,
+            gettable_params: None,
+            gettable_ctx_params: None,
+            settable_ctx_params: None,
+            get_params: None,
+            get_ctx_params: None,
+            set_ctx_params: None,
+            set_skey: None,
+            derive_skey: ptr::null_mut(),
+        }
+    }
+
+    /// # Contract
+    /// `prov` is NULL or a live `OsslProvider` whose reference `evp_kdf_from_algorithm` took;
+    /// it is written only there and released by `evp_kdf_free_int`.
+    pub(crate) fn provider(&self) -> *mut OsslProvider {
+        self.prov.cast::<OsslProvider>()
+    }
+
+    /// # Contract
+    /// The same as [`Self::provider`].
+    pub(crate) fn set_provider(&mut self, provider: *mut OsslProvider) {
+        self.prov = provider.cast::<c_void>();
+    }
+
+    /// # Contract
+    /// `derive_skey` is NULL or the provider's own `OSSL_FUNC_KDF_DERIVE_SKEY` entry, written only
+    /// by `evp_kdf_from_algorithm` through `entry_function::<KdfDeriveSkeyFn>`.
+    pub(crate) fn derive_skey(&self) -> Option<KdfDeriveSkeyFn> {
+        // SAFETY: the slot is written only from `entry_function::<KdfDeriveSkeyFn>` or left NULL;
+        // a function pointer and `*mut c_void` are pointer-sized, and NULL is `None`.
+        unsafe { core::mem::transmute::<*mut c_void, Option<KdfDeriveSkeyFn>>(self.derive_skey) }
+    }
+
+    /// # Contract
+    /// The same as [`Self::derive_skey`].
+    pub(crate) fn set_derive_skey(&mut self, f: Option<KdfDeriveSkeyFn>) {
+        self.derive_skey = f.map_or(ptr::null_mut(), |f| f as *mut c_void);
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -403,8 +377,8 @@ unsafe extern "C" fn evp_kdf_from_algorithm(
                 OSSL_FUNC_KDF_SET_SKEY if (*kdf).set_skey.is_none() => {
                     (*kdf).set_skey = entry_function::<KdfSetSkeyFn>(fns);
                 }
-                OSSL_FUNC_KDF_DERIVE_SKEY if (*kdf).derive_skey.is_none() => {
-                    (*kdf).derive_skey = entry_function::<KdfDeriveSkeyFn>(fns);
+                OSSL_FUNC_KDF_DERIVE_SKEY if (*kdf).derive_skey().is_none() => {
+                    (*kdf).set_derive_skey(entry_function::<KdfDeriveSkeyFn>(fns));
                 }
                 _ => {}
             }
@@ -431,7 +405,7 @@ unsafe extern "C" fn evp_kdf_from_algorithm(
         }
     }
     // SAFETY: `kdf` is live.
-    unsafe { (*kdf).prov = prov };
+    unsafe { (*kdf).set_provider(prov) };
 
     kdf.cast::<c_void>()
 }
@@ -499,7 +473,7 @@ pub unsafe extern "C" fn EVP_KDF_free(kdf: *mut EvpKdf) {
     // SAFETY: the count reached zero, so this is the last reference and the block is this call's.
     unsafe {
         CRYPTO_free((*kdf).type_name.cast::<c_void>(), FILE, LINE_FREE_TYPE_NAME);
-        ossl_provider_free((*kdf).prov);
+        ossl_provider_free((*kdf).provider());
         CRYPTO_free(kdf.cast::<c_void>(), FILE, LINE_FREE_KDF);
     }
 }
@@ -549,7 +523,7 @@ pub unsafe extern "C" fn EVP_KDF_is_a(kdf: *const EvpKdf, name: *const c_char) -
         return 0;
     }
     // SAFETY: `kdf` is live per the contract.
-    let (prov, name_id) = unsafe { ((*kdf).prov, (*kdf).name_id) };
+    let (prov, name_id) = unsafe { ((*kdf).provider(), (*kdf).name_id) };
     // SAFETY: `prov` is the provider the method was fetched from and the visitor contract is the
     // namemap's.
     unsafe { evp_is_a(prov, name_id, ptr::null(), name) }
@@ -562,7 +536,7 @@ pub unsafe extern "C" fn EVP_KDF_is_a(kdf: *const EvpKdf, name: *const c_char) -
 #[no_mangle]
 pub unsafe extern "C" fn EVP_KDF_get0_provider(kdf: *const EvpKdf) -> *const OsslProvider {
     // SAFETY: `kdf` is live per the contract.
-    unsafe { (*kdf).prov }
+    unsafe { (*kdf).provider() }
 }
 
 /// `const OSSL_PARAM *EVP_KDF_gettable_params(const EVP_KDF *kdf)`.
@@ -576,7 +550,7 @@ pub unsafe extern "C" fn EVP_KDF_gettable_params(kdf: *const EvpKdf) -> *const O
         return ptr::null();
     };
     // SAFETY: `kdf` is live, so a method with a `gettable_params` has a provider.
-    let provctx = unsafe { ossl_provider_ctx((*kdf).prov) };
+    let provctx = unsafe { ossl_provider_ctx((*kdf).provider()) };
     // SAFETY: `f` is the provider's own callback and `provctx` is its context.
     unsafe { f(provctx) }
 }
@@ -592,7 +566,7 @@ pub unsafe extern "C" fn EVP_KDF_gettable_ctx_params(kdf: *const EvpKdf) -> *con
         return ptr::null();
     };
     // SAFETY: `kdf` is live, so a method with a `gettable_ctx_params` has a provider.
-    let alg = unsafe { ossl_provider_ctx((*kdf).prov) };
+    let alg = unsafe { ossl_provider_ctx((*kdf).provider()) };
     // SAFETY: `f` is the provider's own callback; NULL is the method-level context.
     unsafe { f(ptr::null_mut(), alg) }
 }
@@ -608,7 +582,7 @@ pub unsafe extern "C" fn EVP_KDF_settable_ctx_params(kdf: *const EvpKdf) -> *con
         return ptr::null();
     };
     // SAFETY: `kdf` is live, so a method with a `settable_ctx_params` has a provider.
-    let alg = unsafe { ossl_provider_ctx((*kdf).prov) };
+    let alg = unsafe { ossl_provider_ctx((*kdf).provider()) };
     // SAFETY: `f` is the provider's own callback; NULL is the method-level context.
     unsafe { f(ptr::null_mut(), alg) }
 }
@@ -626,7 +600,7 @@ pub unsafe extern "C" fn EVP_KDF_CTX_gettable_params(ctx: *mut EvpKdfCtx) -> *co
         return ptr::null();
     };
     // SAFETY: `meth` is live, so a method with a `gettable_ctx_params` has a provider.
-    let alg = unsafe { ossl_provider_ctx((*meth).prov) };
+    let alg = unsafe { ossl_provider_ctx((*meth).provider()) };
     // SAFETY: `f` is the provider's own callback and `algctx` is its context.
     unsafe { f((*ctx).algctx, alg) }
 }
@@ -644,7 +618,7 @@ pub unsafe extern "C" fn EVP_KDF_CTX_settable_params(ctx: *mut EvpKdfCtx) -> *co
         return ptr::null();
     };
     // SAFETY: `meth` is live, so a method with a `settable_ctx_params` has a provider.
-    let alg = unsafe { ossl_provider_ctx((*meth).prov) };
+    let alg = unsafe { ossl_provider_ctx((*meth).provider()) };
     // SAFETY: `f` is the provider's own callback and `algctx` is its context.
     unsafe { f((*ctx).algctx, alg) }
 }
@@ -719,7 +693,7 @@ pub unsafe extern "C" fn EVP_KDF_names_do_all(
     data: *mut c_void,
 ) -> c_int {
     // SAFETY: `kdf` is live per the contract.
-    let (prov, name_id) = unsafe { ((*kdf).prov, (*kdf).name_id) };
+    let (prov, name_id) = unsafe { ((*kdf).provider(), (*kdf).name_id) };
     if !prov.is_null() {
         // SAFETY: `prov` is live and the visitor contract is the namemap's.
         return unsafe { evp_names_do_all(prov, name_id, fn_, data) };
@@ -813,7 +787,7 @@ pub unsafe extern "C" fn EVP_KDF_CTX_new(kdf: *mut EvpKdf) -> *mut EvpKdfCtx {
         // SAFETY: `newctx` is the provider's own constructor and `provctx` is its context.
         Some(f) => {
             // SAFETY: `kdf` is live, so a method with a `newctx` has a provider.
-            let provctx = unsafe { ossl_provider_ctx((*kdf).prov) };
+            let provctx = unsafe { ossl_provider_ctx((*kdf).provider()) };
             // SAFETY: `f` is the provider's own constructor and `provctx` is its context.
             unsafe { f(provctx) }
         }
@@ -1163,7 +1137,7 @@ pub unsafe extern "C" fn EVP_KDF_CTX_set_SKEY(
     // SAFETY: `ctx` is live per the contract.
     let meth = unsafe { (*ctx).meth };
     // SAFETY: `meth` is live.
-    let (set_skey, meth_prov) = unsafe { ((*meth).set_skey, (*meth).prov) };
+    let (set_skey, meth_prov) = unsafe { ((*meth).set_skey, (*meth).provider()) };
     // SAFETY: `key` is live per the contract.
     let skey_mgmt = unsafe { (*key).skeymgmt };
     // SAFETY: `skey_mgmt` is the method this key holds a reference to.
@@ -1270,7 +1244,7 @@ pub unsafe extern "C" fn EVP_KDF_derive_SKEY(
     // SAFETY: `ctx` is live per the contract.
     let meth = unsafe { (*ctx).meth };
     // SAFETY: `meth` is live.
-    let meth_prov = unsafe { (*meth).prov };
+    let meth_prov = unsafe { (*meth).provider() };
 
     let skeymgmt: *mut EvpSkeyMgmt = if !mgmt.is_null() {
         mgmt
@@ -1294,7 +1268,7 @@ pub unsafe extern "C" fn EVP_KDF_derive_SKEY(
 
     // SAFETY: `skeymgmt` is live.
     let (skeymgmt_prov, skeymgmt_import, derive_skey) =
-        unsafe { ((*skeymgmt).prov, (*skeymgmt).import, (*meth).derive_skey) };
+        unsafe { ((*skeymgmt).prov, (*skeymgmt).import, (*meth).derive_skey()) };
 
     // The raw fallback: a different provider, or a method that cannot derive a key object.
     if skeymgmt_prov != meth_prov || derive_skey.is_none() {
@@ -1444,24 +1418,10 @@ mod tests {
     /// without a provider.
     fn a_hand_built_kdf() -> EvpKdf {
         EvpKdf {
-            prov: ptr::null_mut(),
             name_id: 11,
-            type_name: ptr::null_mut(),
             description: c"a hand-built KDF".as_ptr(),
             refcnt: AtomicI32::new(1),
-            newctx: None,
-            dupctx: None,
-            freectx: None,
-            reset: None,
-            derive: None,
-            gettable_params: None,
-            gettable_ctx_params: None,
-            settable_ctx_params: None,
-            get_params: None,
-            get_ctx_params: None,
-            set_ctx_params: None,
-            set_skey: None,
-            derive_skey: None,
+            ..EvpKdf::empty()
         }
     }
 

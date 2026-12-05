@@ -1275,3 +1275,179 @@ pub struct Bio {
     /// Per-object extension data.
     pub ex_data: CryptoExData,
 }
+
+// ---------------------------------------------------------------------------------------------
+// KDF (`EVP_KDF`, `EVP_KDF_CTX`) and MAC (`EVP_MAC`, `EVP_MAC_CTX`). `OsslParam` is a leaf
+// definition (below), so every callback type stays typed; only the provider cross-link and the one
+// callback that names `evp::keymgmt`'s `SkeymgmtImportFn` are erased to `void *`.
+// ---------------------------------------------------------------------------------------------
+
+/// `OSSL_FUNC_kdf_newctx_fn`.
+pub(crate) type KdfNewCtxFn = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
+/// `OSSL_FUNC_kdf_dupctx_fn`.
+pub(crate) type KdfDupCtxFn = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
+/// `OSSL_FUNC_kdf_freectx_fn`.
+pub(crate) type KdfFreeCtxFn = unsafe extern "C" fn(*mut c_void);
+/// `OSSL_FUNC_kdf_reset_fn`.
+pub(crate) type KdfResetFn = unsafe extern "C" fn(*mut c_void);
+/// `OSSL_FUNC_kdf_derive_fn`.
+pub(crate) type KdfDeriveFn =
+    unsafe extern "C" fn(*mut c_void, *mut c_uchar, usize, *const OsslParam) -> c_int;
+/// `OSSL_FUNC_kdf_gettable_params_fn`.
+pub(crate) type KdfGettableParamsFn = unsafe extern "C" fn(*mut c_void) -> *const OsslParam;
+/// `OSSL_FUNC_kdf_gettable_ctx_params_fn`.
+pub(crate) type KdfGettableCtxParamsFn =
+    unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const OsslParam;
+/// `OSSL_FUNC_kdf_settable_ctx_params_fn`.
+pub(crate) type KdfSettableCtxParamsFn =
+    unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const OsslParam;
+/// `OSSL_FUNC_kdf_get_params_fn`.
+pub(crate) type KdfGetParamsFn = unsafe extern "C" fn(*mut OsslParam) -> c_int;
+/// `OSSL_FUNC_kdf_get_ctx_params_fn`.
+pub(crate) type KdfGetCtxParamsFn = unsafe extern "C" fn(*mut c_void, *mut OsslParam) -> c_int;
+/// `OSSL_FUNC_kdf_set_ctx_params_fn`.
+pub(crate) type KdfSetCtxParamsFn = unsafe extern "C" fn(*mut c_void, *const OsslParam) -> c_int;
+/// `OSSL_FUNC_kdf_set_skey_fn`.
+pub(crate) type KdfSetSkeyFn =
+    unsafe extern "C" fn(*mut c_void, *mut c_void, *const c_char) -> c_int;
+
+/// `struct evp_kdf_st` — `EVP_KDF`, from `include/crypto/evp.h`.
+///
+/// The authority's field order. `prov` is erased to `void *`; the typed accessor lives in
+/// `evp::kdf`. `derive_skey` is the one callback aliasing `evp::keymgmt`'s `SkeymgmtImportFn`, so
+/// its slot is erased too; every other callback names only leaf types. `Option<fn>` and
+/// `*mut c_void` are both pointer-width with the null niche, so the layout is unchanged.
+#[repr(C)]
+pub struct EvpKdf {
+    /// `OSSL_PROVIDER *prov` — erased; see `evp::kdf`'s `EvpKdf::provider`.
+    pub(crate) prov: *mut c_void,
+    /// `int name_id`.
+    pub(crate) name_id: c_int,
+    /// `char *type_name` — the first alias, owned.
+    pub(crate) type_name: *mut c_char,
+    /// `const char *description` — the provider's own string, not owned.
+    pub(crate) description: *const c_char,
+    /// `CRYPTO_REF_COUNT refcnt`.
+    pub(crate) refcnt: AtomicI32,
+    /// `OSSL_FUNC_kdf_newctx_fn *newctx`.
+    pub(crate) newctx: Option<KdfNewCtxFn>,
+    /// `OSSL_FUNC_kdf_dupctx_fn *dupctx`.
+    pub(crate) dupctx: Option<KdfDupCtxFn>,
+    /// `OSSL_FUNC_kdf_freectx_fn *freectx`.
+    pub(crate) freectx: Option<KdfFreeCtxFn>,
+    /// `OSSL_FUNC_kdf_reset_fn *reset`.
+    pub(crate) reset: Option<KdfResetFn>,
+    /// `OSSL_FUNC_kdf_derive_fn *derive`.
+    pub(crate) derive: Option<KdfDeriveFn>,
+    /// `OSSL_FUNC_kdf_gettable_params_fn *gettable_params`.
+    pub(crate) gettable_params: Option<KdfGettableParamsFn>,
+    /// `OSSL_FUNC_kdf_gettable_ctx_params_fn *gettable_ctx_params`.
+    pub(crate) gettable_ctx_params: Option<KdfGettableCtxParamsFn>,
+    /// `OSSL_FUNC_kdf_settable_ctx_params_fn *settable_ctx_params`.
+    pub(crate) settable_ctx_params: Option<KdfSettableCtxParamsFn>,
+    /// `OSSL_FUNC_kdf_get_params_fn *get_params`.
+    pub(crate) get_params: Option<KdfGetParamsFn>,
+    /// `OSSL_FUNC_kdf_get_ctx_params_fn *get_ctx_params`.
+    pub(crate) get_ctx_params: Option<KdfGetCtxParamsFn>,
+    /// `OSSL_FUNC_kdf_set_ctx_params_fn *set_ctx_params`.
+    pub(crate) set_ctx_params: Option<KdfSetCtxParamsFn>,
+    /// `OSSL_FUNC_kdf_set_skey_fn *set_skey`.
+    pub(crate) set_skey: Option<KdfSetSkeyFn>,
+    /// `OSSL_FUNC_kdf_derive_skey_fn *derive_skey` — erased; see `evp::kdf`'s accessor.
+    pub(crate) derive_skey: *mut c_void,
+}
+
+/// `struct evp_kdf_ctx_st` — `EVP_KDF_CTX`, from `crypto/evp/evp_local.h`.
+#[repr(C)]
+pub struct EvpKdfCtx {
+    /// `EVP_KDF *meth` — the method, holding a reference of this context's own.
+    pub(crate) meth: *mut EvpKdf,
+    /// `void *algctx` — the provider's context, from `newctx`.
+    pub(crate) algctx: *mut c_void,
+}
+
+/// `OSSL_FUNC_mac_newctx_fn`.
+pub(crate) type MacNewCtxFn = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
+/// `OSSL_FUNC_mac_dupctx_fn`.
+pub(crate) type MacDupCtxFn = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
+/// `OSSL_FUNC_mac_freectx_fn`.
+pub(crate) type MacFreeCtxFn = unsafe extern "C" fn(*mut c_void);
+/// `OSSL_FUNC_mac_init_fn`.
+pub(crate) type MacInitFn =
+    unsafe extern "C" fn(*mut c_void, *const c_uchar, usize, *const OsslParam) -> c_int;
+/// `OSSL_FUNC_mac_update_fn`.
+pub(crate) type MacUpdateFn = unsafe extern "C" fn(*mut c_void, *const c_uchar, usize) -> c_int;
+/// `OSSL_FUNC_mac_final_fn`.
+pub(crate) type MacFinalFn =
+    unsafe extern "C" fn(*mut c_void, *mut c_uchar, *mut usize, usize) -> c_int;
+/// `OSSL_FUNC_mac_gettable_params_fn`.
+pub(crate) type MacGettableParamsFn = unsafe extern "C" fn(*mut c_void) -> *const OsslParam;
+/// `OSSL_FUNC_mac_gettable_ctx_params_fn`.
+pub(crate) type MacGettableCtxParamsFn =
+    unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const OsslParam;
+/// `OSSL_FUNC_mac_settable_ctx_params_fn`.
+pub(crate) type MacSettableCtxParamsFn =
+    unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const OsslParam;
+/// `OSSL_FUNC_mac_get_params_fn`.
+pub(crate) type MacGetParamsFn = unsafe extern "C" fn(*mut OsslParam) -> c_int;
+/// `OSSL_FUNC_mac_get_ctx_params_fn`.
+pub(crate) type MacGetCtxParamsFn = unsafe extern "C" fn(*mut c_void, *mut OsslParam) -> c_int;
+/// `OSSL_FUNC_mac_set_ctx_params_fn`.
+pub(crate) type MacSetCtxParamsFn = unsafe extern "C" fn(*mut c_void, *const OsslParam) -> c_int;
+/// `OSSL_FUNC_mac_init_skey_fn`.
+pub(crate) type MacInitSkeyFn =
+    unsafe extern "C" fn(*mut c_void, *mut c_void, *const OsslParam) -> c_int;
+
+/// `struct evp_mac_st` — `EVP_MAC`, from `include/crypto/evp.h`.
+///
+/// The authority's field order. Only `prov` is erased to `void *`; every callback names leaf
+/// types (`OsslParam` is a leaf definition), so each stays typed. `Option<fn>` and `*mut c_void`
+/// are both pointer-width with the null niche, so the layout is unchanged.
+#[repr(C)]
+pub struct EvpMac {
+    /// `OSSL_PROVIDER *prov` — erased; see `evp::mac`'s `EvpMac::provider`.
+    pub(crate) prov: *mut c_void,
+    /// `int name_id`.
+    pub(crate) name_id: c_int,
+    /// `char *type_name` — the first alias, owned.
+    pub(crate) type_name: *mut c_char,
+    /// `const char *description` — the provider's own string, not owned.
+    pub(crate) description: *const c_char,
+    /// `CRYPTO_REF_COUNT refcnt`.
+    pub(crate) refcnt: AtomicI32,
+    /// `OSSL_FUNC_mac_newctx_fn *newctx`.
+    pub(crate) newctx: Option<MacNewCtxFn>,
+    /// `OSSL_FUNC_mac_dupctx_fn *dupctx`.
+    pub(crate) dupctx: Option<MacDupCtxFn>,
+    /// `OSSL_FUNC_mac_freectx_fn *freectx`.
+    pub(crate) freectx: Option<MacFreeCtxFn>,
+    /// `OSSL_FUNC_mac_init_fn *init`.
+    pub(crate) init: Option<MacInitFn>,
+    /// `OSSL_FUNC_mac_update_fn *update`.
+    pub(crate) update: Option<MacUpdateFn>,
+    /// `OSSL_FUNC_mac_final_fn *final`.
+    pub(crate) final_: Option<MacFinalFn>,
+    /// `OSSL_FUNC_mac_gettable_params_fn *gettable_params`.
+    pub(crate) gettable_params: Option<MacGettableParamsFn>,
+    /// `OSSL_FUNC_mac_gettable_ctx_params_fn *gettable_ctx_params`.
+    pub(crate) gettable_ctx_params: Option<MacGettableCtxParamsFn>,
+    /// `OSSL_FUNC_mac_settable_ctx_params_fn *settable_ctx_params`.
+    pub(crate) settable_ctx_params: Option<MacSettableCtxParamsFn>,
+    /// `OSSL_FUNC_mac_get_params_fn *get_params`.
+    pub(crate) get_params: Option<MacGetParamsFn>,
+    /// `OSSL_FUNC_mac_get_ctx_params_fn *get_ctx_params`.
+    pub(crate) get_ctx_params: Option<MacGetCtxParamsFn>,
+    /// `OSSL_FUNC_mac_set_ctx_params_fn *set_ctx_params`.
+    pub(crate) set_ctx_params: Option<MacSetCtxParamsFn>,
+    /// `OSSL_FUNC_mac_init_skey_fn *init_skey`.
+    pub(crate) init_skey: Option<MacInitSkeyFn>,
+}
+
+/// `struct evp_mac_ctx_st` — `EVP_MAC_CTX`, from `crypto/evp/evp_local.h`.
+#[repr(C)]
+pub struct EvpMacCtx {
+    /// `EVP_MAC *meth` — the method, holding a reference of this context's own.
+    pub(crate) meth: *mut EvpMac,
+    /// `void *algctx` — the provider's context, from `newctx`.
+    pub(crate) algctx: *mut c_void,
+}

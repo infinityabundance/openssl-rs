@@ -3969,3 +3969,260 @@ const _: unsafe extern "C" fn(
     *const crate::evp_leaf::EvpMd,
     *mut c_void,
 ) -> c_int = crate::evp::digest::EVP_Digest;
+
+// --- Exported KDF/MAC ABI ---------------------------------------------------
+//
+// The TLS 1.2 PRF and Finished/binder path can name these entry points through
+// the declared ABI instead of the implementing `evp::kdf` / `evp::mac` modules.
+// The handle types and `OsslParam` are leaf definitions, so the declarations do
+// not recreate the `ssl -> evp` edge. No call site is repointed yet; declaring
+// these only makes that routing possible. The `OSSL_PARAM_construct_*` helpers
+// are leaf-clean (their signatures name only `core` types and `OsslParam`).
+unsafe extern "C" {
+    /// `EVP_KDF *EVP_KDF_fetch(OSSL_LIB_CTX *ctx, const char *algorithm, const char *properties)`
+    ///
+    /// # Safety
+    /// `ctx` must be NULL or a live library context; `algorithm` and `properties` must each be
+    /// NULL or a NUL-terminated C string.
+    pub(crate) unsafe fn EVP_KDF_fetch(
+        ctx: *mut c_void,
+        algorithm: *const c_char,
+        properties: *const c_char,
+    ) -> *mut crate::evp_leaf::EvpKdf;
+
+    /// `int EVP_KDF_derive(EVP_KDF_CTX *ctx, unsigned char *key, size_t keylen, const OSSL_PARAM params[])`
+    ///
+    /// # Safety
+    /// `ctx` must be live; `key` must be writable for `keylen` bytes; `params` must satisfy the
+    /// function's own NULL-or-valid array contract.
+    pub(crate) unsafe fn EVP_KDF_derive(
+        ctx: *mut crate::evp_leaf::EvpKdfCtx,
+        key: *mut c_uchar,
+        keylen: usize,
+        params: *const crate::evp_leaf::OsslParam,
+    ) -> c_int;
+
+    /// `void EVP_KDF_free(EVP_KDF *kdf)`
+    ///
+    /// # Safety
+    /// `kdf` must be NULL or a live handle whose ownership is released here.
+    pub(crate) unsafe fn EVP_KDF_free(kdf: *mut crate::evp_leaf::EvpKdf);
+
+    /// `EVP_KDF_CTX *EVP_KDF_CTX_new(EVP_KDF *kdf)`
+    ///
+    /// # Safety
+    /// `kdf` must be a live handle.
+    pub(crate) unsafe fn EVP_KDF_CTX_new(
+        kdf: *mut crate::evp_leaf::EvpKdf,
+    ) -> *mut crate::evp_leaf::EvpKdfCtx;
+
+    /// `void EVP_KDF_CTX_free(EVP_KDF_CTX *ctx)`
+    ///
+    /// # Safety
+    /// `ctx` must be NULL or a live context whose ownership is released here.
+    pub(crate) unsafe fn EVP_KDF_CTX_free(ctx: *mut crate::evp_leaf::EvpKdfCtx);
+
+    /// `EVP_MAC *EVP_MAC_fetch(OSSL_LIB_CTX *ctx, const char *algorithm, const char *properties)`
+    ///
+    /// # Safety
+    /// `ctx` must be NULL or a live library context; `algorithm` and `properties` must each be
+    /// NULL or a NUL-terminated C string.
+    pub(crate) unsafe fn EVP_MAC_fetch(
+        ctx: *mut c_void,
+        algorithm: *const c_char,
+        properties: *const c_char,
+    ) -> *mut crate::evp_leaf::EvpMac;
+
+    /// `int EVP_MAC_init(EVP_MAC_CTX *ctx, const unsigned char *key, size_t keylen, const OSSL_PARAM params[])`
+    ///
+    /// # Safety
+    /// `ctx` must be live; `key` must be readable for `keylen` bytes or NULL; `params` must
+    /// satisfy the function's own NULL-or-valid array contract.
+    pub(crate) unsafe fn EVP_MAC_init(
+        ctx: *mut crate::evp_leaf::EvpMacCtx,
+        key: *const c_uchar,
+        keylen: usize,
+        params: *const crate::evp_leaf::OsslParam,
+    ) -> c_int;
+
+    /// `int EVP_MAC_update(EVP_MAC_CTX *ctx, const unsigned char *in, size_t inl)`
+    ///
+    /// # Safety
+    /// `ctx` must be live; `in` must be readable for `inl` bytes.
+    pub(crate) unsafe fn EVP_MAC_update(
+        ctx: *mut crate::evp_leaf::EvpMacCtx,
+        in_: *const c_uchar,
+        inl: usize,
+    ) -> c_int;
+
+    /// `int EVP_MAC_final(EVP_MAC_CTX *ctx, unsigned char *out, size_t *outl, size_t outsize)`
+    ///
+    /// # Safety
+    /// `ctx` must be live; `out` must be writable for `outsize` bytes; `outl` must be writable.
+    pub(crate) unsafe fn EVP_MAC_final(
+        ctx: *mut crate::evp_leaf::EvpMacCtx,
+        out: *mut c_uchar,
+        outl: *mut usize,
+        outsize: usize,
+    ) -> c_int;
+
+    /// `void EVP_MAC_free(EVP_MAC *mac)`
+    ///
+    /// # Safety
+    /// `mac` must be NULL or a live handle whose ownership is released here.
+    pub(crate) unsafe fn EVP_MAC_free(mac: *mut crate::evp_leaf::EvpMac);
+
+    /// `EVP_MAC_CTX *EVP_MAC_CTX_new(EVP_MAC *mac)`
+    ///
+    /// # Safety
+    /// `mac` must be a live handle.
+    pub(crate) unsafe fn EVP_MAC_CTX_new(
+        mac: *mut crate::evp_leaf::EvpMac,
+    ) -> *mut crate::evp_leaf::EvpMacCtx;
+
+    /// `void EVP_MAC_CTX_free(EVP_MAC_CTX *ctx)`
+    ///
+    /// # Safety
+    /// `ctx` must be NULL or a live context whose ownership is released here.
+    pub(crate) unsafe fn EVP_MAC_CTX_free(ctx: *mut crate::evp_leaf::EvpMacCtx);
+
+    /// `OSSL_PARAM OSSL_PARAM_construct_end(void)`
+    pub(crate) unsafe fn OSSL_PARAM_construct_end() -> crate::evp_leaf::OsslParam;
+
+    /// `OSSL_PARAM OSSL_PARAM_construct_utf8_string(const char *key, char *buf, size_t bsize)`
+    ///
+    /// # Safety
+    /// `key` must be NULL or NUL-terminated; `buf` NULL or valid for `bsize` bytes.
+    pub(crate) unsafe fn OSSL_PARAM_construct_utf8_string(
+        key: *const c_char,
+        buf: *mut c_char,
+        bsize: usize,
+    ) -> crate::evp_leaf::OsslParam;
+
+    /// `OSSL_PARAM OSSL_PARAM_construct_octet_string(const char *key, void *buf, size_t bsize)`
+    ///
+    /// # Safety
+    /// `key` must be NULL or NUL-terminated; `buf` NULL or valid for `bsize` bytes.
+    pub(crate) unsafe fn OSSL_PARAM_construct_octet_string(
+        key: *const c_char,
+        buf: *mut c_void,
+        bsize: usize,
+    ) -> crate::evp_leaf::OsslParam;
+
+    /// `OSSL_PARAM OSSL_PARAM_construct_size_t(const char *key, size_t *buf)`
+    ///
+    /// # Safety
+    /// `key` must be NULL or NUL-terminated; `buf` NULL or writable for a `size_t`.
+    pub(crate) unsafe fn OSSL_PARAM_construct_size_t(
+        key: *const c_char,
+        buf: *mut usize,
+    ) -> crate::evp_leaf::OsslParam;
+}
+
+const _: unsafe extern "C" fn(
+    *mut c_void,
+    *const c_char,
+    *const c_char,
+) -> *mut crate::evp_leaf::EvpKdf = EVP_KDF_fetch;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut c_void,
+    *const c_char,
+    *const c_char,
+) -> *mut crate::evp_leaf::EvpKdf = crate::evp::kdf::EVP_KDF_fetch;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpKdfCtx,
+    *mut c_uchar,
+    usize,
+    *const crate::evp_leaf::OsslParam,
+) -> c_int = EVP_KDF_derive;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpKdfCtx,
+    *mut c_uchar,
+    usize,
+    *const crate::evp_leaf::OsslParam,
+) -> c_int = crate::evp::kdf::EVP_KDF_derive;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpKdf) = EVP_KDF_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpKdf) = crate::evp::kdf::EVP_KDF_free;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpKdf) -> *mut crate::evp_leaf::EvpKdfCtx =
+    EVP_KDF_CTX_new;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpKdf) -> *mut crate::evp_leaf::EvpKdfCtx =
+    crate::evp::kdf::EVP_KDF_CTX_new;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpKdfCtx) = EVP_KDF_CTX_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpKdfCtx) = crate::evp::kdf::EVP_KDF_CTX_free;
+const _: unsafe extern "C" fn(
+    *mut c_void,
+    *const c_char,
+    *const c_char,
+) -> *mut crate::evp_leaf::EvpMac = EVP_MAC_fetch;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut c_void,
+    *const c_char,
+    *const c_char,
+) -> *mut crate::evp_leaf::EvpMac = crate::evp::mac::EVP_MAC_fetch;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpMacCtx,
+    *const c_uchar,
+    usize,
+    *const crate::evp_leaf::OsslParam,
+) -> c_int = EVP_MAC_init;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpMacCtx,
+    *const c_uchar,
+    usize,
+    *const crate::evp_leaf::OsslParam,
+) -> c_int = crate::evp::mac::EVP_MAC_init;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMacCtx, *const c_uchar, usize) -> c_int =
+    EVP_MAC_update;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMacCtx, *const c_uchar, usize) -> c_int =
+    crate::evp::mac::EVP_MAC_update;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpMacCtx,
+    *mut c_uchar,
+    *mut usize,
+    usize,
+) -> c_int = EVP_MAC_final;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpMacCtx,
+    *mut c_uchar,
+    *mut usize,
+    usize,
+) -> c_int = crate::evp::mac::EVP_MAC_final;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMac) = EVP_MAC_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMac) = crate::evp::mac::EVP_MAC_free;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMac) -> *mut crate::evp_leaf::EvpMacCtx =
+    EVP_MAC_CTX_new;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMac) -> *mut crate::evp_leaf::EvpMacCtx =
+    crate::evp::mac::EVP_MAC_CTX_new;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMacCtx) = EVP_MAC_CTX_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMacCtx) = crate::evp::mac::EVP_MAC_CTX_free;
+const _: unsafe extern "C" fn() -> crate::evp_leaf::OsslParam = OSSL_PARAM_construct_end;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn() -> crate::evp_leaf::OsslParam =
+    crate::params::OSSL_PARAM_construct_end;
+const _: unsafe extern "C" fn(*const c_char, *mut c_char, usize) -> crate::evp_leaf::OsslParam =
+    OSSL_PARAM_construct_utf8_string;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const c_char, *mut c_char, usize) -> crate::evp_leaf::OsslParam =
+    crate::params::OSSL_PARAM_construct_utf8_string;
+const _: unsafe extern "C" fn(*const c_char, *mut c_void, usize) -> crate::evp_leaf::OsslParam =
+    OSSL_PARAM_construct_octet_string;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const c_char, *mut c_void, usize) -> crate::evp_leaf::OsslParam =
+    crate::params::OSSL_PARAM_construct_octet_string;
+const _: unsafe extern "C" fn(*const c_char, *mut usize) -> crate::evp_leaf::OsslParam =
+    OSSL_PARAM_construct_size_t;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const c_char, *mut usize) -> crate::evp_leaf::OsslParam =
+    crate::params::OSSL_PARAM_construct_size_t;

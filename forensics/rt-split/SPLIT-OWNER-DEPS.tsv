@@ -3509,6 +3509,22 @@ crypto	evp	src/crypto_abi.rs	3900	) -> c_int = crate::evp::kem::EVP_PKEY_encapsu
 crypto	evp	src/crypto_abi.rs	3909	) -> c_int = crate::evp::kem::EVP_PKEY_decapsulate_init;
 crypto	evp	src/crypto_abi.rs	3924	) -> c_int = crate::evp::kem::EVP_PKEY_decapsulate;
 crypto	evp	src/crypto_abi.rs	3971	) -> c_int = crate::evp::digest::EVP_Digest;
+crypto	evp	src/crypto_abi.rs	4132	) -> *mut crate::evp_leaf::EvpKdf = crate::evp::kdf::EVP_KDF_fetch;
+crypto	evp	src/crypto_abi.rs	4145	) -> c_int = crate::evp::kdf::EVP_KDF_derive;
+crypto	evp	src/crypto_abi.rs	4148	const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpKdf) = crate::evp::kdf::EVP_KDF_free;
+crypto	evp	src/crypto_abi.rs	4153	crate::evp::kdf::EVP_KDF_CTX_new;
+crypto	evp	src/crypto_abi.rs	4156	const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpKdfCtx) = crate::evp::kdf::EVP_KDF_CTX_free;
+crypto	evp	src/crypto_abi.rs	4167	) -> *mut crate::evp_leaf::EvpMac = crate::evp::mac::EVP_MAC_fetch;
+crypto	evp	src/crypto_abi.rs	4180	) -> c_int = crate::evp::mac::EVP_MAC_init;
+crypto	evp	src/crypto_abi.rs	4185	crate::evp::mac::EVP_MAC_update;
+crypto	evp	src/crypto_abi.rs	4198	) -> c_int = crate::evp::mac::EVP_MAC_final;
+crypto	evp	src/crypto_abi.rs	4201	const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMac) = crate::evp::mac::EVP_MAC_free;
+crypto	evp	src/crypto_abi.rs	4206	crate::evp::mac::EVP_MAC_CTX_new;
+crypto	evp	src/crypto_abi.rs	4209	const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMacCtx) = crate::evp::mac::EVP_MAC_CTX_free;
+crypto	params	src/crypto_abi.rs	4213	crate::params::OSSL_PARAM_construct_end;
+crypto	params	src/crypto_abi.rs	4218	crate::params::OSSL_PARAM_construct_utf8_string;
+crypto	params	src/crypto_abi.rs	4223	crate::params::OSSL_PARAM_construct_octet_string;
+crypto	params	src/crypto_abi.rs	4228	crate::params::OSSL_PARAM_construct_size_t;
 crypto	runtime	src/ct/ct_b64.rs	21	use crate::runtime::owned_buf::OwnedBuf;
 crypto	ct	src/ct/ct_b64.rs	25	use crate::ct::ct_log::{CTLOG_new_ex, Ctlog};
 crypto	ct	src/ct/ct_b64.rs	26	use crate::ct::ct_oct::o2i_SCT_signature;
@@ -6196,15 +6212,15 @@ crypto	provider	src/evp/kdf.rs	64	use crate::provider::{
 crypto	runtime	src/evp/kdf.rs	67	use crate::runtime::err::{err_sites, raise_site};
 crypto	runtime	src/evp/kdf.rs	68	use crate::runtime::mem_coords::SeamFile;
 crypto	runtime	src/evp/kdf.rs	69	use crate::runtime::owned_buf::OwnedBuf;
-crypto	evp	src/evp/kdf.rs	183	/// that was wrong in both directions -- `KeymgmtImportFn` exists in `crate::evp::keymgmt`, and a
-crypto	provider	src/evp/kdf.rs	328	algodef: *const crate::provider::activate::OsslAlgorithm,
-crypto	runtime	src/evp/kdf.rs	476	unsafe { crate::runtime::refcount::up_ref(&(*kdf).refcnt) }
-crypto	runtime	src/evp/kdf.rs	492	match unsafe { crate::runtime::refcount::down_ref(&(*kdf).refcnt) } {
-crypto	runtime	src/evp/kdf.rs	493	crate::runtime::refcount::DownRef::Last => {}
-crypto	runtime	src/evp/kdf.rs	496	crate::runtime::refcount::DownRef::Remaining
-crypto	runtime	src/evp/kdf.rs	497	| crate::runtime::refcount::DownRef::Retired => return,
-crypto	params	src/evp/kdf.rs	1439	use crate::params::{OSSL_PARAM_locate, OSSL_PARAM_set_size_t};
-crypto	runtime	src/evp/kdf.rs	1440	use crate::runtime::err::ERR_peek_last_error_all;
+crypto	evp	src/evp/kdf.rs	162	/// that was wrong in both directions -- `KeymgmtImportFn` exists in `crate::evp::keymgmt`, and a
+crypto	provider	src/evp/kdf.rs	302	algodef: *const crate::provider::activate::OsslAlgorithm,
+crypto	runtime	src/evp/kdf.rs	450	unsafe { crate::runtime::refcount::up_ref(&(*kdf).refcnt) }
+crypto	runtime	src/evp/kdf.rs	466	match unsafe { crate::runtime::refcount::down_ref(&(*kdf).refcnt) } {
+crypto	runtime	src/evp/kdf.rs	467	crate::runtime::refcount::DownRef::Last => {}
+crypto	runtime	src/evp/kdf.rs	470	crate::runtime::refcount::DownRef::Remaining
+crypto	runtime	src/evp/kdf.rs	471	| crate::runtime::refcount::DownRef::Retired => return,
+crypto	params	src/evp/kdf.rs	1413	use crate::params::{OSSL_PARAM_locate, OSSL_PARAM_set_size_t};
+crypto	runtime	src/evp/kdf.rs	1414	use crate::runtime::err::ERR_peek_last_error_all;
 crypto	context	src/evp/kem.rs	46	use crate::context::dispatch::{entry_function, OsslDispatch, OSSL_DISPATCH_END};
 crypto	crypto_abi	src/evp/kem.rs	47	use crate::crypto_abi::CRYPTO_free;
 crypto	evp	src/evp/kem.rs	48	use crate::evp::algorithm::ossl_algorithm_get1_first_name;
@@ -6391,13 +6407,13 @@ crypto	provider	src/evp/mac.rs	98	use crate::provider::{ossl_provider_ctx, ossl_
 crypto	runtime	src/evp/mac.rs	99	use crate::runtime::err::{err_sites, raise_site};
 crypto	runtime	src/evp/mac.rs	100	use crate::runtime::mem_coords::SeamFile;
 crypto	runtime	src/evp/mac.rs	101	use crate::runtime::owned_buf::OwnedBuf;
-crypto	provider	src/evp/mac.rs	358	algodef: *const crate::provider::activate::OsslAlgorithm,
-crypto	runtime	src/evp/mac.rs	510	unsafe { crate::runtime::refcount::up_ref(&(*mac).refcnt) }
-crypto	runtime	src/evp/mac.rs	529	match unsafe { crate::runtime::refcount::down_ref(&(*mac).refcnt) } {
-crypto	runtime	src/evp/mac.rs	530	crate::runtime::refcount::DownRef::Last => {}
-crypto	runtime	src/evp/mac.rs	533	crate::runtime::refcount::DownRef::Remaining
-crypto	runtime	src/evp/mac.rs	534	| crate::runtime::refcount::DownRef::Retired => return,
-crypto	runtime	src/evp/mac.rs	1796	use crate::runtime::err::ERR_peek_last_error_all;
+crypto	provider	src/evp/mac.rs	310	algodef: *const crate::provider::activate::OsslAlgorithm,
+crypto	runtime	src/evp/mac.rs	462	unsafe { crate::runtime::refcount::up_ref(&(*mac).refcnt) }
+crypto	runtime	src/evp/mac.rs	481	match unsafe { crate::runtime::refcount::down_ref(&(*mac).refcnt) } {
+crypto	runtime	src/evp/mac.rs	482	crate::runtime::refcount::DownRef::Last => {}
+crypto	runtime	src/evp/mac.rs	485	crate::runtime::refcount::DownRef::Remaining
+crypto	runtime	src/evp/mac.rs	486	| crate::runtime::refcount::DownRef::Retired => return,
+crypto	runtime	src/evp/mac.rs	1734	use crate::runtime::err::ERR_peek_last_error_all;
 crypto	evp	src/evp/method_store.rs	84	use crate::evp::algorithm::{
 crypto	provider	src/evp/method_store.rs	88	use crate::provider::activate::{
 crypto	provider	src/evp/method_store.rs	91	use crate::provider::OsslProvider;
