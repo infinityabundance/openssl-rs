@@ -1,0 +1,12 @@
+==685== Callgrind, a call-graph generating cache profiler
+==685== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==685== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==685== Command: /work/forensics/ct-rsa-blinding/raw/ct_rsa crt_blind_repeat /work/courts/phase18/timing/fixtures/rsa2048.der
+==685== Parent PID: 679
+==685== 
+==685== For interactive control, run 'callgrind_control -h'.
+==685== 
+==685== Events    : Ir
+==685== Collected : 166292416
+==685== 
+==685== I   refs:      166,292,416

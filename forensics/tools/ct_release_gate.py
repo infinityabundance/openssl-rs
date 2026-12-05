@@ -20,7 +20,9 @@ It reuses the project's existing ctgrind drivers unchanged:
   * ``courts/phase18/timing/ct_bn.c``        -- ``modexp`` (and the existing
     ``modexp_len`` / ``cmpcmp`` / ``cmpnaive`` controls);
   * ``courts/phase18/timing/ct_rsa.c``       -- the required ``crt``,
-    ``crt_exp``, ``crt_primes``, ``crt_dec`` and ``noncrt`` modes;
+    ``crt_exp``, ``crt_primes``, ``crt_dec``, ``crt_blind``, ``crt_dec_blind``
+    and ``noncrt`` modes; the two ``*_blind`` modes keep the built-in RSA
+    blinding on, so the unblinding multiply is inside the measured path;
   * ``evidence/performance-frontier/campaigns/PFP-31/pfp31_mlkem.c`` --
     ML-KEM decapsulation at **all three parameter sets** (512/768/1024);
   * ``courts/phase18/timing/ecdsa_ct.c``     -- ECDSA signing (``ecdsa``).
@@ -34,7 +36,8 @@ Required matrix (mandatory, not optional)
 -----------------------------------------
 ``REQUIRED_ENTRIES`` below names every measurement that must be present.  A run
 that omits one fails with ``RG_CT_MATRIX_INCOMPLETE``; the matrix cannot shrink
-silently.  The three ML-KEM parameter sets and RSA ``crt_dec`` are part of it.
+silently.  The three ML-KEM parameter sets, RSA ``crt_dec`` and the two
+blinding-on RSA measurements (``crt_blind`` / ``crt_dec_blind``) are part of it.
 
 Context classification (the default is refusal)
 -----------------------------------------------
@@ -151,6 +154,8 @@ REQUIRED_ENTRIES = (
     "rsa-crt-exp",
     "rsa-crt-primes",
     "rsa-crt-dec",
+    "rsa-crt-blind",
+    "rsa-crt-dec-blind",
     "rsa-noncrt",
     "ecdsa-sign",
     "mlkem-decap-512",
@@ -233,6 +238,12 @@ CATEGORIES = (
 SYMBOL_REGISTRY: dict[str, list[tuple[str, str, str]]] = {
     "bn": [],
     "rsa": [
+        (r"\bBN_bn2binpad\b", AUTHORISED_BOUNDARY,
+         "public-signature export: fixed-width result encoding"),
+        (r"rsa_ossl::rsa_ossl_mod_exp\b|rsa_ossl_mod_exp\b", INHERENT_FAULT,
+         "fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision"),
+    ],
+    "rsa_blind": [
         (r"\bBN_bn2binpad\b", AUTHORISED_BOUNDARY,
          "public-signature export: fixed-width result encoding"),
         (r"rsa_ossl::rsa_ossl_mod_exp\b|rsa_ossl_mod_exp\b", INHERENT_FAULT,
@@ -2492,6 +2503,26 @@ WITNESSES: tuple[Witness, ...] = (
             'authorised-boundary', 'public-signature export: fixed-width result encoding',
             0x4f2e4a, 0x4f2e4a, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x3542c7, 0x3542c7, '.text'), ('\\brun_noncrt\\b', 'exe', 0x17ca, 0x17ca, 'exe'), ('\\bmain\\b', 'exe', 0x2603, 0x2603, 'exe'),),
             segment='.text'),
+    Witness('a83bc08931748a6351f64daa209b3412419d365f695af6ac4eadc2040d5d4f0d', 'rsa_blind', 'rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b',
+            'inherent-fault-decision', 'fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision',
+            0x35128f, 0x35128f, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x35424f, 0x35424f, '.text'), ('\\brun_crt\\b', 'exe', 0x2192, 0x2192, 'exe'), ('\\bmain\\b', 'exe', 0x25a2, 0x25a2, 'exe'),),
+            segment='.text'),
+    Witness('a83bc08931748a6351f64daa209b3412419d365f695af6ac4eadc2040d5d4f0d', 'rsa_blind', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4f2d49, 0x4f2d49, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x3542c7, 0x3542c7, '.text'), ('\\brun_crt\\b', 'exe', 0x2192, 0x2192, 'exe'), ('\\bmain\\b', 'exe', 0x25a2, 0x25a2, 'exe'),),
+            segment='.text'),
+    Witness('a83bc08931748a6351f64daa209b3412419d365f695af6ac4eadc2040d5d4f0d', 'rsa_blind', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4f2d76, 0x4f2d76, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x3542c7, 0x3542c7, '.text'), ('\\brun_crt\\b', 'exe', 0x2192, 0x2192, 'exe'), ('\\bmain\\b', 'exe', 0x25a2, 0x25a2, 'exe'),),
+            segment='.text'),
+    Witness('a83bc08931748a6351f64daa209b3412419d365f695af6ac4eadc2040d5d4f0d', 'rsa_blind', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4f2d94, 0x4f2d94, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x3542c7, 0x3542c7, '.text'), ('\\brun_crt\\b', 'exe', 0x2192, 0x2192, 'exe'), ('\\bmain\\b', 'exe', 0x25a2, 0x25a2, 'exe'),),
+            segment='.text'),
+    Witness('a83bc08931748a6351f64daa209b3412419d365f695af6ac4eadc2040d5d4f0d', 'rsa_blind', 'rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b',
+            'inherent-fault-decision', 'fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision',
+            0x35128f, 0x35128f, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_decrypt\\b', 'dso', 0x3539f1, 0x3539f1, '.text'), ('\\brun_crt\\b', 'exe', 0x1fa8, 0x1fa8, 'exe'), ('\\bmain\\b', 'exe', 0x25ea, 0x25ea, 'exe'),),
+            segment='.text'),
 )
 
 
@@ -3124,6 +3155,20 @@ def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
               "RSA_private_decrypt CRT, p,q,d,dmp1,dmq1", profile="rsa"),
           ["crt_dec", str(rsa_key)], libdir,
           r"^ctrsa\.crt_dec\.returned=1$")
+    # The blinding-on measurements.  Same operands and fixture as ``crt`` /
+    # ``crt_dec``, but the built-in blinding is left on, so the unblinding
+    # multiply is measured.  They are a distinct profile because the fixed
+    # unblinding site (BN_BLINDING_invert_ex) exists only on this path.
+    entry(Row("entry", "rsa-crt-blind", "ct_rsa", "crt_blind",
+              "RSA_private_encrypt CRT with blinding, p,q,d,dmp1,dmq1",
+              profile="rsa_blind"),
+          ["crt_blind", str(rsa_key)], libdir,
+          r"^ctrsa\.crt_blind\.returned=1$")
+    entry(Row("entry", "rsa-crt-dec-blind", "ct_rsa", "crt_dec_blind",
+              "RSA_private_decrypt CRT with blinding, p,q,d,dmp1,dmq1",
+              profile="rsa_blind"),
+          ["crt_dec_blind", str(rsa_key)], libdir,
+          r"^ctrsa\.crt_dec_blind\.returned=1$")
     entry(Row("entry", "rsa-noncrt", "ct_rsa", "noncrt",
               "RSA non-CRT, d", profile="rsa_noncrt"),
           ["noncrt", str(rsa_key)], libdir,

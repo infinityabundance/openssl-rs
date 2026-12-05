@@ -656,9 +656,10 @@
       "id": "CT-GATE-BLINDING-MATRIX",
       "area": "CT",
       "item": "The release gate matrix does not enable blinding, so the fixed unblinding site is outside gate coverage",
-      "status": "OPEN",
-      "evidence": "Found while releasing 0.0.59. The gate matrix runs RSA crt / crt_dec / crt_exp with blinding disabled, which is why the witness delta for 0.0.59 was 0 added / 0 removed even though 1136a2e8c removed a context: the removed context only exists with blinding on. A future regression in BN_BLINDING_invert_ex would therefore pass the gate. Add rsa-crt-blind and rsa-crt-dec-blind to the mandatory matrix with witnesses, and a control that re-introduces the variable-time normalise on the blinding path to prove the new entries fire. Until then the blinding-path protection rests on forensics/ct-rsa-blinding fixtures, which are not a release gate.",
-      "scope": "Release gate matrix (forensics/tools/ct_release_gate.py) plus courts/phase18/timing/ct_rsa.c modes crt_blind / crt_dec_blind."
+      "status": "DONE",
+      "evidence": "Closed 2026-12-04 (evidence evidence/release-0.0.59/gate-blinding/; control forensics/tools/ct_blinding_gate_control.py). forensics/tools/ct_release_gate.py now has mandatory rsa-crt-blind / rsa-crt-dec-blind entries wired to the existing ct_rsa.c modes crt_blind / crt_dec_blind (blinding on, same taint set), under a distinct rsa_blind profile; REQUIRED_ENTRIES cannot shrink past them. Pre-append at libcrypto a83bc089… / libssl 5aa91bf6…: the two entries appeared UNCLASSIFIED with exactly 4 and 1 contexts, the 40 baseline witness-bound contexts unchanged (0 added / 0 removed), and no BN_mod_mul_montgomery / limbs::normalise top frame. Five witnesses (3 BN_bn2binpad + 2 rsa_ossl_mod_exp; 3+1 for crt_blind, 1 for crt_dec_blind) were appended, insertions only. Post-append gate PASS exit 0: 0 entry carrier / 0 recombination / 0 unclassified; controls unchanged (cmpcmp silent, cmpnaive FIRED, length PASS, recomb SILENT, canary FIRED). Control: a separate invocation against the preserved pre-fix DSO 0d5bdb7e… reports crt_blind 5 / crt_dec_blind 2, each with exactly one extra BN_mod_mul_montgomery top frame; with every other context witnessed, the gate classifier leaves that context UNCLASSIFIED (the exit-3 class), so the new entries fire. It is a separate control, not a second-DSO requirement of a normal PASS.",
+      "scope": "Release gate matrix (forensics/tools/ct_release_gate.py) plus courts/phase18/timing/ct_rsa.c modes crt_blind / crt_dec_blind.",
+      "next": "none; the control depends on the preserved pre-fix DSO 0d5bdb7e… (or its committed raw logs) and is not invoked by a normal gate run"
     }
   ]
 }
