@@ -52,6 +52,7 @@ use core::mem::size_of;
 use core::ptr;
 use core::sync::atomic::{AtomicI32, AtomicPtr, Ordering};
 
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
 use crate::ffi::guard_ffi;
 use crate::runtime::err::err_sites::{ENG_LIB_206, ENG_LIB_216, ENG_LIB_33};
 use crate::runtime::err::raise_site;
@@ -59,7 +60,6 @@ use crate::runtime::ex_data::{
     CRYPTO_free_ex_data, CRYPTO_get_ex_data, CRYPTO_new_ex_data, CRYPTO_set_ex_data, CryptoExData,
     CRYPTO_EX_INDEX_ENGINE,
 };
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
 use crate::runtime::stack::{
     OPENSSL_sk_insert, OPENSSL_sk_new_null, OPENSSL_sk_push, OpenSslStack,
 };

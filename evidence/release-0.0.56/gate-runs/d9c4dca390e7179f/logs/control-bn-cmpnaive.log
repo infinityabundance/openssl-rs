@@ -1,0 +1,20 @@
+==8199== Memcheck, a memory error detector
+==8199== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==8199== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==8199== Command: /work/court/tmp/ct-release-gate-0056/bin/ct_bn cmpnaive
+==8199== Parent PID: 8138
+==8199== 
+==8199== Conditional jump or move depends on uninitialised value(s)
+==8199==    at 0x109B04: do_cmpnaive (ct_bn.c:179)
+==8199==    by 0x109B04: main (ct_bn.c:220)
+==8199== 
+==8199== 
+==8199== HEAP SUMMARY:
+==8199==     in use at exit: 0 bytes in 0 blocks
+==8199==   total heap usage: 2 allocs, 2 frees, 8,192 bytes allocated
+==8199== 
+==8199== For a detailed leak analysis, rerun with: --leak-check=full
+==8199== 
+==8199== Use --track-origins=yes to see where uninitialised values come from
+==8199== For lists of detected and suppressed errors, rerun with: -s
+==8199== ERROR SUMMARY: 4096 errors from 1 contexts (suppressed: 0 from 0)

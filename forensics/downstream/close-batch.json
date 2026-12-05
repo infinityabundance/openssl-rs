@@ -65,23 +65,23 @@
     ],
     "after": {
       "class_counts": {
-        "authority-baseline-limited": 90,
-        "candidate-configure-failure": 28,
-        "candidate-functional-failure": 2,
+        "authority-baseline-limited": 31,
+        "candidate-configure-failure": 43,
+        "candidate-functional-failure": 3,
         "candidate-link-failure": 3,
         "candidate-load-failure": 4,
-        "candidate-runtime-failure": 2,
+        "candidate-runtime-failure": 3,
         "no-admitted-recipe": 697,
-        "no-fixture": 9,
-        "none": 164,
+        "no-fixture": 12,
+        "none": 203,
         "out-of-scope": 0,
         "recipe-build-dependency-missing": 0,
         "recipe-build-system-unsupported": 1
       },
-      "drop_in_pass": 164,
+      "drop_in_pass": 203,
       "families": 1000,
-      "linked": 181,
-      "measurable_families": 181,
+      "linked": 225,
+      "measurable_families": 226,
       "recipe_backed_families": 307,
       "recipe_less_families": 697
     },
@@ -1454,19 +1454,19 @@
     },
     "movement": {
       "drop_in_pass": {
-        "after": 164,
+        "after": 203,
         "before": 28,
-        "delta": 136
+        "delta": 175
       },
       "linked": {
-        "after": 181,
+        "after": 225,
         "before": 28,
-        "delta": 153
+        "delta": 197
       },
       "measurable_families": {
-        "after": 181,
+        "after": 226,
         "before": 28,
-        "delta": 153
+        "delta": 198
       },
       "no_admitted_recipe": {
         "after": 697,
@@ -1479,9 +1479,9 @@
         "delta": 277
       },
       "resolved_none": {
-        "after": 164,
+        "after": 203,
         "before": 28,
-        "delta": 136
+        "delta": 175
       }
     },
     "non_claims": [
@@ -1509,7 +1509,7 @@
       "priority_rule": "the 24.18 linkage misses, the 24.18 fetch-failures, and the next recipe-less counted families in the frozen 24.16 recipe-queue order -- source breadth descending, then distro breadth descending, then popularity descending, then canonical name ascending, then family_id ascending -- that ship a stable upstream C release tarball. It is a **heuristic** ranking over frozen breadth signals, never a measurement of buildability"
     }
   },
-  "body_hash": "fa8bac9411f8e2ae1b2fe35c643cdfca9eabe692f6600cb265c73e23efc2ca0a",
+  "body_hash": "ac7f0a254f7a0b58e19766a443cfa298050a0653c85e7a4f2c36c54d26c0f168",
   "generator": "forensics/tools/downstream_close_batch.py",
   "inputs": [
     {
@@ -1525,17 +1525,17 @@
     {
       "name": "shared-blockers",
       "path": "forensics/downstream/shared-blockers.json",
-      "sha256": "6e4ce979a4536c0b878569c95939a703f0698238e2c07342e0916bfe3f1ff0ba"
+      "sha256": "b5d753d4d474ff971a0eb315aa8bca2b8d46b0738b817c92308f880693ad2343"
     },
     {
       "name": "build-link-atlas",
       "path": "forensics/downstream/build-link-atlas.json",
-      "sha256": "d2f93a4244ac02712cceac8c65efe67af7e28924e01d18fb2d26ce4b14cdb81c"
+      "sha256": "400aaf6a41919f7d4d0014940ec903fe9d30d4e3965b00efd820614ff1ffbbca"
     },
     {
       "name": "p1000-run",
       "path": "forensics/downstream/p1000-run.json",
-      "sha256": "ee24745db2ff029c0338d4cff275c3a6d050338aa3a3766a9187b4ac9d23e8d4"
+      "sha256": "7fdd7bc293d31c1c564386102967d675b71a0ac79021081114b5dd76f8d4d2ba"
     },
     {
       "name": "family-freeze",
@@ -1560,7 +1560,7 @@
     {
       "name": "downstream-build-link",
       "path": "forensics/tools/downstream_build_link.py",
-      "sha256": "0165c40201d9721d909140ec0d1c01231fccd41ecf8602bb85f9ec018f8e0776"
+      "sha256": "9eac0d78c8ffab291ef8ad4739f83f9e8f885192be8b18335984c7bcee8b2018"
     },
     {
       "name": "downstream-schemas",

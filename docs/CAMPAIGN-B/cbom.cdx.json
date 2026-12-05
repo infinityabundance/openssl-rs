@@ -1,0 +1,2003 @@
+{
+  "bomFormat": "CycloneDX",
+  "components": [
+    {
+      "bom-ref": "mechanism:MLKEM_512",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "ML-KEM-512",
+          "primitive": "kem"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "MLKEM_512",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "ML-KEM"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "ML-KEM-512"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "CA-FIPS203"
+        },
+        {
+          "name": "openssl-rs:property_status:IND_CCA_CONFIDENTIALITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IND_CCA_CONFIDENTIALITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:SIDE_CHANNEL_RESISTANCE",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:SIDE_CHANNEL_RESISTANCE",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:MLKEM_INDCCA_REDUCTION",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:IMPL_CONSTANT_TIME",
+          "value": "UNKNOWN"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:MLKEM_768",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "ML-KEM-768",
+          "primitive": "kem"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "MLKEM_768",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "ML-KEM"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "ML-KEM-768"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "CA-FIPS203"
+        },
+        {
+          "name": "openssl-rs:property_status:IND_CCA_CONFIDENTIALITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IND_CCA_CONFIDENTIALITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:SIDE_CHANNEL_RESISTANCE",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:SIDE_CHANNEL_RESISTANCE",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:MLKEM_INDCCA_REDUCTION",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:IMPL_CONSTANT_TIME",
+          "value": "UNKNOWN"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:MLKEM_1024",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "ML-KEM-1024",
+          "primitive": "kem"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "MLKEM_1024",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "ML-KEM"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "ML-KEM-1024"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "CA-FIPS203"
+        },
+        {
+          "name": "openssl-rs:property_status:IND_CCA_CONFIDENTIALITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IND_CCA_CONFIDENTIALITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:SIDE_CHANNEL_RESISTANCE",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:SIDE_CHANNEL_RESISTANCE",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:MLKEM_INDCCA_REDUCTION",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:IMPL_CONSTANT_TIME",
+          "value": "UNKNOWN"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:MLDSA_44",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "ML-DSA-44",
+          "primitive": "signature"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "MLDSA_44",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "ML-DSA"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "ML-DSA-44"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "CA-FIPS204"
+        },
+        {
+          "name": "openssl-rs:property_status:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:SIDE_CHANNEL_RESISTANCE",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:SIDE_CHANNEL_RESISTANCE",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:MLDSA_EUFCMA_REDUCTION",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:IMPL_CONSTANT_TIME",
+          "value": "UNKNOWN"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:MLDSA_65",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "ML-DSA-65",
+          "primitive": "signature"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "MLDSA_65",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "ML-DSA"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "ML-DSA-65"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "CA-FIPS204"
+        },
+        {
+          "name": "openssl-rs:property_status:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:SIDE_CHANNEL_RESISTANCE",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:SIDE_CHANNEL_RESISTANCE",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:MLDSA_EUFCMA_REDUCTION",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:IMPL_CONSTANT_TIME",
+          "value": "UNKNOWN"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:MLDSA_87",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "ML-DSA-87",
+          "primitive": "signature"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "MLDSA_87",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "ML-DSA"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "ML-DSA-87"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "CA-FIPS204"
+        },
+        {
+          "name": "openssl-rs:property_status:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:SIDE_CHANNEL_RESISTANCE",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:SIDE_CHANNEL_RESISTANCE",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:MLDSA_EUFCMA_REDUCTION",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:IMPL_CONSTANT_TIME",
+          "value": "UNKNOWN"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:SLHDSA_SHA2_128S",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "SLH-DSA-SHA2-128s",
+          "primitive": "signature"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "SLHDSA_SHA2_128S",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "SLH-DSA"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "SLH-DSA-SHA2-128s"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "CA-FIPS205"
+        },
+        {
+          "name": "openssl-rs:property_status:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:SLHDSA_EUFCMA_REDUCTION",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:SLHDSA_SHA2_128F",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "SLH-DSA-SHA2-128f",
+          "primitive": "signature"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "SLHDSA_SHA2_128F",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "SLH-DSA"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "SLH-DSA-SHA2-128f"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "CA-FIPS205"
+        },
+        {
+          "name": "openssl-rs:property_status:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:SLHDSA_EUFCMA_REDUCTION",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:SLHDSA_SHA2_192S",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "SLH-DSA-SHA2-192s",
+          "primitive": "signature"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "SLHDSA_SHA2_192S",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "SLH-DSA"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "SLH-DSA-SHA2-192s"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "CA-FIPS205"
+        },
+        {
+          "name": "openssl-rs:property_status:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:SLHDSA_EUFCMA_REDUCTION",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:SLHDSA_SHA2_192F",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "SLH-DSA-SHA2-192f",
+          "primitive": "signature"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "SLHDSA_SHA2_192F",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "SLH-DSA"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "SLH-DSA-SHA2-192f"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "CA-FIPS205"
+        },
+        {
+          "name": "openssl-rs:property_status:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:SLHDSA_EUFCMA_REDUCTION",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:SLHDSA_SHA2_256S",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "SLH-DSA-SHA2-256s",
+          "primitive": "signature"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "SLHDSA_SHA2_256S",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "SLH-DSA"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "SLH-DSA-SHA2-256s"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "CA-FIPS205"
+        },
+        {
+          "name": "openssl-rs:property_status:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:SLHDSA_EUFCMA_REDUCTION",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:SLHDSA_SHA2_256F",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "SLH-DSA-SHA2-256f",
+          "primitive": "signature"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "SLHDSA_SHA2_256F",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "SLH-DSA"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "SLH-DSA-SHA2-256f"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "CA-FIPS205"
+        },
+        {
+          "name": "openssl-rs:property_status:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:SLHDSA_EUFCMA_REDUCTION",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:SLHDSA_SHAKE_128S",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "SLH-DSA-SHAKE-128s",
+          "primitive": "signature"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "SLHDSA_SHAKE_128S",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "SLH-DSA"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "SLH-DSA-SHAKE-128s"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "CA-FIPS205"
+        },
+        {
+          "name": "openssl-rs:property_status:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:SLHDSA_EUFCMA_REDUCTION",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:SLHDSA_SHAKE_128F",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "SLH-DSA-SHAKE-128f",
+          "primitive": "signature"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "SLHDSA_SHAKE_128F",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "SLH-DSA"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "SLH-DSA-SHAKE-128f"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "CA-FIPS205"
+        },
+        {
+          "name": "openssl-rs:property_status:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:SLHDSA_EUFCMA_REDUCTION",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:SLHDSA_SHAKE_192S",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "SLH-DSA-SHAKE-192s",
+          "primitive": "signature"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "SLHDSA_SHAKE_192S",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "SLH-DSA"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "SLH-DSA-SHAKE-192s"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "CA-FIPS205"
+        },
+        {
+          "name": "openssl-rs:property_status:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:SLHDSA_EUFCMA_REDUCTION",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:SLHDSA_SHAKE_192F",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "SLH-DSA-SHAKE-192f",
+          "primitive": "signature"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "SLHDSA_SHAKE_192F",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "SLH-DSA"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "SLH-DSA-SHAKE-192f"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "CA-FIPS205"
+        },
+        {
+          "name": "openssl-rs:property_status:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:SLHDSA_EUFCMA_REDUCTION",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:SLHDSA_SHAKE_256S",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "SLH-DSA-SHAKE-256s",
+          "primitive": "signature"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "SLHDSA_SHAKE_256S",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "SLH-DSA"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "SLH-DSA-SHAKE-256s"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "CA-FIPS205"
+        },
+        {
+          "name": "openssl-rs:property_status:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:SLHDSA_EUFCMA_REDUCTION",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:SLHDSA_SHAKE_256F",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "SLH-DSA-SHAKE-256f",
+          "primitive": "signature"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "SLHDSA_SHAKE_256F",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "SLH-DSA"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "SLH-DSA-SHAKE-256f"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "CA-FIPS205"
+        },
+        {
+          "name": "openssl-rs:property_status:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:EUF_CMA_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:SLHDSA_EUFCMA_REDUCTION",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:AES_128_GCM",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "AES-128-GCM",
+          "primitive": "ae"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "AES_128_GCM",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "AES-GCM"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "AES-128-GCM"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "STD-SP800-38D"
+        },
+        {
+          "name": "openssl-rs:property_status:CONFIDENTIALITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:CONFIDENTIALITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:AUTHENTICATED_ENCRYPTION",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:AUTHENTICATED_ENCRYPTION",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:AES_PRP",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:AES_GCM_INTEGRITY",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:AES_256_GCM",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "AES-256-GCM",
+          "primitive": "ae"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "AES_256_GCM",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "AES-GCM"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "AES-256-GCM"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "STD-SP800-38D"
+        },
+        {
+          "name": "openssl-rs:property_status:CONFIDENTIALITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:CONFIDENTIALITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:AUTHENTICATED_ENCRYPTION",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:AUTHENTICATED_ENCRYPTION",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:AES_PRP",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:AES_GCM_INTEGRITY",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:X25519",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "X25519",
+          "primitive": "key-agree"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "X25519",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "ECDH"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "X25519"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "STD-RFC7748"
+        },
+        {
+          "name": "openssl-rs:property_status:KEY_AGREEMENT",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:KEY_AGREEMENT",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:EC_DH_CDH",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:P256_ECDH",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "NIST P-256",
+          "primitive": "key-agree"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "P256_ECDH",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "ECDH"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "NIST P-256"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "STD-FIPS186-5"
+        },
+        {
+          "name": "openssl-rs:property_status:KEY_AGREEMENT",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:KEY_AGREEMENT",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:EC_DH_CDH",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:P256_ECDSA",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "NIST P-256",
+          "primitive": "signature"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "P256_ECDSA",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "ECDSA"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "NIST P-256"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "STD-FIPS186-5"
+        },
+        {
+          "name": "openssl-rs:property_status:SIGNATURE_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:SIGNATURE_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:EC_DLOG",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:HASH_COLLISION",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:RSA_2048",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "RSA-2048",
+          "primitive": "signature"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "RSA_2048",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "RSA"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "RSA-2048"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "STD-RFC8017"
+        },
+        {
+          "name": "openssl-rs:property_status:SIGNATURE_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:SIGNATURE_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:CONFIDENTIALITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:CONFIDENTIALITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:RSA_INVERSION",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:HASH_COLLISION",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:RSA_3072",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "RSA-3072",
+          "primitive": "signature"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "RSA_3072",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "RSA"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "RSA-3072"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "STD-RFC8017"
+        },
+        {
+          "name": "openssl-rs:property_status:SIGNATURE_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:SIGNATURE_UNFORGEABILITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:CONFIDENTIALITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:CONFIDENTIALITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:RSA_INVERSION",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:HASH_COLLISION",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:X25519MLKEM768",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "X25519MLKEM768",
+          "primitive": "kem"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "X25519MLKEM768",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "HYBRID-KEM"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "X25519MLKEM768"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "CA-RFC9954"
+        },
+        {
+          "name": "openssl-rs:property_status:HYBRID_KEX_SECURITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:HYBRID_KEX_SECURITY",
+          "value": "CA-RFC10024"
+        },
+        {
+          "name": "openssl-rs:surviving_component_model:HYBRID_KEX_SECURITY",
+          "value": "The TLS 1.3 hybrid shared secret concatenates the classical (X25519) and ML-KEM-768 secrets before the key schedule, so the construction survives if at least one component survives (OR model). The model is stated, not verified; impact propagation conservatively flags the hybrid when either component weakens."
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:EC_DH_CDH",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:MLKEM_INDCCA_REDUCTION",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:X448MLKEM1024",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "X448MLKEM1024",
+          "primitive": "kem"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "X448MLKEM1024",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "HYBRID-KEM"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "X448MLKEM1024"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "CA-RFC10024"
+        },
+        {
+          "name": "openssl-rs:property_status:HYBRID_KEX_SECURITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:HYBRID_KEX_SECURITY",
+          "value": "CA-RFC10024"
+        },
+        {
+          "name": "openssl-rs:surviving_component_model:HYBRID_KEX_SECURITY",
+          "value": "Concatenation combiner over X448 and ML-KEM-1024; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens."
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:EC_DH_CDH",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:MLKEM_INDCCA_REDUCTION",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:SecP256r1MLKEM768",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "SecP256r1MLKEM768",
+          "primitive": "kem"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "SecP256r1MLKEM768",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "HYBRID-KEM"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "SecP256r1MLKEM768"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "CA-RFC10024"
+        },
+        {
+          "name": "openssl-rs:property_status:HYBRID_KEX_SECURITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:HYBRID_KEX_SECURITY",
+          "value": "CA-RFC10024"
+        },
+        {
+          "name": "openssl-rs:surviving_component_model:HYBRID_KEX_SECURITY",
+          "value": "Concatenation combiner over NIST P-256 and ML-KEM-768; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens."
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:EC_DH_CDH",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:MLKEM_INDCCA_REDUCTION",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:SecP384r1MLKEM1024",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "SecP384r1MLKEM1024",
+          "primitive": "kem"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "SecP384r1MLKEM1024",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "HYBRID-KEM"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "SecP384r1MLKEM1024"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "CA-RFC10024"
+        },
+        {
+          "name": "openssl-rs:property_status:HYBRID_KEX_SECURITY",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:HYBRID_KEX_SECURITY",
+          "value": "CA-RFC10024"
+        },
+        {
+          "name": "openssl-rs:surviving_component_model:HYBRID_KEX_SECURITY",
+          "value": "Concatenation combiner over NIST P-384 and ML-KEM-1024; survives if at least one component survives (OR model). Stated, not verified; impact propagation flags the hybrid when either component weakens."
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:EC_DH_CDH",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:MLKEM_INDCCA_REDUCTION",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    }
+  ],
+  "dependencies": [
+    {
+      "dependsOn": [],
+      "ref": "mechanism:MLKEM_512"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:MLKEM_768"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:MLKEM_1024"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:MLDSA_44"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:MLDSA_65"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:MLDSA_87"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:SLHDSA_SHA2_128S"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:SLHDSA_SHA2_128F"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:SLHDSA_SHA2_192S"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:SLHDSA_SHA2_192F"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:SLHDSA_SHA2_256S"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:SLHDSA_SHA2_256F"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:SLHDSA_SHAKE_128S"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:SLHDSA_SHAKE_128F"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:SLHDSA_SHAKE_192S"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:SLHDSA_SHAKE_192F"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:SLHDSA_SHAKE_256S"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:SLHDSA_SHAKE_256F"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:AES_128_GCM"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:AES_256_GCM"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:X25519"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:P256_ECDH"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:P256_ECDSA"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:RSA_2048"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:RSA_3072"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:X25519MLKEM768"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:X448MLKEM1024"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:SecP256r1MLKEM768"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:SecP384r1MLKEM1024"
+    }
+  ],
+  "metadata": {},
+  "properties": [
+    {
+      "name": "openssl-rs:graph",
+      "value": "docs/CAMPAIGN-B/assumptions.json"
+    },
+    {
+      "name": "openssl-rs:graph_sha256",
+      "value": "40fa502fd6096102088ee2b885361c21e86cab7b9896a87dc8580d260c453764"
+    },
+    {
+      "name": "openssl-rs:validator",
+      "value": "PASS"
+    },
+    {
+      "name": "openssl-rs:generated-by",
+      "value": "forensics/tools/cbom_export.py"
+    },
+    {
+      "name": "openssl-rs:mechanism_count",
+      "value": "29"
+    },
+    {
+      "name": "openssl-rs:asset_type",
+      "value": "algorithm"
+    },
+    {
+      "name": "openssl-rs:nonclaim",
+      "value": "Structural export only: this is not a claim of CycloneDX 1.6 conformance, not a security assessment, and it contains no invented security number."
+    },
+    {
+      "name": "openssl-rs:omitted-fields",
+      "value": "nistQuantumSecurityLevel, classicalSecurityLevel omitted: the assumption graph records no numeric security level and none may be invented (AGENTS.md section 8). certificationLevel, curve, mode, padding, cryptoFunctions, executionEnvironment, implementationPlatform omitted: not derivable from the graph and their CycloneDX 1.6 field semantics were not verified offline. metadata.tools omitted for the same reason; metadata carries only a deterministic timestamp when SOURCE_DATE_EPOCH is set."
+    },
+    {
+      "name": "openssl-rs:dependency-semantics",
+      "value": "The graph models dependency as assumption->assumption edges (edges[]), not mechanism->mechanism. Mechanisms are leaves that consume an assumption set, so every component's dependsOn is empty by construction. Emitting empty entries is intentional and documented in docs/CAMPAIGN-B/CBOM.md."
+    }
+  ],
+  "serialNumber": "urn:uuid:40fa502f-d609-5102-888e-e2b885361c21",
+  "specVersion": "1.6",
+  "version": 1
+}

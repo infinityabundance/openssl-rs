@@ -1,0 +1,264 @@
+[
+  {
+    "id": "hybrid-group-metadata",
+    "area": "HYBRID_TLS",
+    "description": "Add the three hybrid TLS group ids (0x11EB/0x11EC/0x11ED) to the TLS group constants, DEFAULT_GROUPS, tls1_group_id2kex, tls1_group_name2id and the supported_groups encode/parse paths. Reuse the provider capability metadata; do not add X448MLKEM1024 (no TLS group id). Keep the group id values and names UNVERIFIED against IANA until the RFC text is read.",
+    "files": [
+      "src/ssl/t1_lib.rs:917",
+      "src/ssl/t1_lib.rs:935",
+      "src/ssl/t1_lib.rs:1365",
+      "src/ssl/statem/extensions_clnt.rs:215",
+      "src/provider/capabilities.rs:227"
+    ],
+    "acceptance_test": "Unit test: for each of the three hybrids, group name -> id -> (algorithm, group) round-trips; an unknown id still returns None; X448MLKEM1024 is absent from every TLS group list; DEFAULT_GROUPS remains a fixed-size const without a silently truncated row.",
+    "blocked_by": "build-window"
+  },
+  {
+    "id": "client-key-share-encode",
+    "area": "HYBRID_TLS",
+    "description": "In the ClientHello extension writer, select the negotiated group, generate the hybrid key with evp_pkey_keygen using the hybrid algorithm name, export the composite public key, and write it as the key_share key_exchange with the hybrid group id. Remove the hard-coded X25519 algorithm and the hard-coded group id.",
+    "files": [
+      "src/ssl/statem/extensions_clnt.rs:370",
+      "src/ssl/statem/extensions_clnt.rs:375",
+      "src/ssl/statem/extensions_clnt.rs:381",
+      "src/ssl/statem/extensions_clnt.rs:232"
+    ],
+    "acceptance_test": "Encode a ClientHello offering a hybrid group; the key_share key_exchange length equals the provider composite public-key length (classical pubkey_bytes + ML-KEM pubkey); a parse of the emitted bytes recovers the same group id; no X25519-only path is taken.",
+    "blocked_by": "build-window"
+  },
+  {
+    "id": "server-client-share-parse",
+    "area": "HYBRID_TLS",
+    "description": "Accept a hybrid client key_share on the server, require the share length to equal the composite public-key length from HYBRID_VTABLE, and hydrate the peer key with EVP_PKEY_fromdata using the hybrid algorithm name and OSSL_PKEY_PARAM_PUB_KEY. Add a TLS 1.3 group-selection rule that is not gated by the ECDHE-only tls1_group_id2kex.",
+    "files": [
+      "src/ssl/statem/statem_srvr.rs:1801",
+      "src/ssl/statem/statem_srvr.rs:2624",
+      "src/ssl/tls13_enc.rs:1324",
+      "src/evp/pmeth_gn.rs:622",
+      "src/evp/pkey.rs:2122"
+    ],
+    "acceptance_test": "A valid hybrid share hydrates a non-NULL EVP_PKEY; a share one byte short or long is rejected before any provider call; a classical 32-byte share is not accepted for a hybrid group and a hybrid share is not accepted for X25519.",
+    "blocked_by": "build-window"
+  },
+  {
+    "id": "server-encapsulate-share",
+    "area": "HYBRID_TLS",
+    "description": "For a hybrid group the server must encapsulate rather than keygen. Call EVP_PKEY_encapsulate with the client's hydrated public key, write the produced ciphertext as the ServerHello key_share key_exchange, and retain the produced shared secret for the key schedule. Remove the group != X25519 refusal for hybrid groups only.",
+    "files": [
+      "src/ssl/statem/extensions_srvr.rs:136",
+      "src/ssl/statem/extensions_srvr.rs:141",
+      "src/ssl/statem/extensions_srvr.rs:152",
+      "src/evp/kem.rs:979",
+      "src/provider/mlx_kem.rs:333"
+    ],
+    "acceptance_test": "ServerHello key_share length equals the provider ciphertext length (classical pubkey_bytes + ML-KEM ciphertext); the retained secret length equals the concatenated secret length; a failed encapsulate aborts the handshake with no ciphertext written.",
+    "blocked_by": "build-window"
+  },
+  {
+    "id": "client-server-share-decode",
+    "area": "HYBRID_TLS",
+    "description": "Accept a hybrid group in the ServerHello key_share reader and retain the received ciphertext bytes for decapsulation instead of wrapping a 32-byte X25519 public key. Reject any length other than the provider ciphertext length.",
+    "files": [
+      "src/ssl/statem/statem_clnt.rs:1269",
+      "src/ssl/statem/statem_clnt.rs:1411",
+      "src/ssl/statem/statem_clnt.rs:1294"
+    ],
+    "acceptance_test": "A server hybrid key_share is accepted and its ciphertext retained byte-for-byte; a truncated or over-long ciphertext is rejected with an alert; an X25519 share still uses the existing raw-public-key path.",
+    "blocked_by": "build-window"
+  },
+  {
+    "id": "client-decapsulate-secret",
+    "area": "HYBRID_TLS",
+    "description": "Branch the client shared-secret step on group class: for a hybrid group call EVP_PKEY_decapsulate with the client's private hybrid key and the retained ciphertext, producing the concatenated secret; do not call EVP_PKEY_derive for a hybrid group. Feed the result to tls13_generate_handshake_secret unchanged.",
+    "files": [
+      "src/ssl/statem/statem_clnt.rs:1125",
+      "src/ssl/statem/statem_clnt.rs:1121",
+      "src/evp/kem.rs:1058",
+      "src/provider/mlx_kem.rs:491"
+    ],
+    "acceptance_test": "Client decapsulation of a server ciphertext yields exactly the server's encapsulate secret for all three hybrids; a classical group still uses EVP_PKEY_derive; a KEM ciphertext is never passed to EVP_PKEY_derive.",
+    "blocked_by": "build-window"
+  },
+  {
+    "id": "server-key-schedule-secret",
+    "area": "HYBRID_TLS",
+    "description": "For a hybrid group, consume the encapsulation secret produced at ServerHello construction in the post-ServerHello key-schedule step instead of re-deriving with tls13_derive_shared. Keep the classical path unchanged.",
+    "files": [
+      "src/ssl/statem/statem_srvr.rs:3413",
+      "src/ssl/statem/statem_srvr.rs:3426",
+      "src/ssl/statem/statem_srvr.rs:3409"
+    ],
+    "acceptance_test": "Server and client derive the same handshake secret for each hybrid; the server does not call tls13_derive_shared for a hybrid group; a missing retained secret aborts rather than deriving from an empty buffer.",
+    "blocked_by": "build-window"
+  },
+  {
+    "id": "secret-buffer-sizing",
+    "area": "HYBRID_TLS",
+    "description": "Replace the literal SecretArray::<64> handshake-secret input with a size derived from the provider metadata (or a named maximum). SecP384r1MLKEM1024 needs 48 + 32 = 80 bytes; the current literal truncates it. Use checked arithmetic and fail on overflow.",
+    "files": [
+      "src/ssl/statem/statem_clnt.rs:1121",
+      "src/ssl/statem/statem_srvr.rs:3409",
+      "src/provider/mlx_kmgmt.rs:173",
+      "src/ml_kem/mod.rs:61"
+    ],
+    "acceptance_test": "A SecP384r1MLKEM1024 handshake produces an 80-byte pms and both peers agree; the buffer size is at least ML_KEM_SHARED_SECRET_BYTES plus the largest shsec_bytes; a compile-time or runtime check rejects a configuration that would truncate.",
+    "blocked_by": "build-window"
+  },
+  {
+    "id": "connection-secret-state",
+    "area": "HYBRID_TLS",
+    "description": "Add owned connection state for the server encapsulation secret and the client ServerHello ciphertext, spanning the two messages. Prefer a dedicated SecretBuf plus an owned ciphertext buffer over overloading peer_tmp. Ssl is opaque, so record the AGENTS.md section 6 opacity check with the layout change; cleanse the secret and ciphertext on drop and on every failure path.",
+    "files": [
+      "src/ssl/ssl_lib.rs:2183",
+      "src/ssl/ssl_lib.rs:2185",
+      "src/ssl/statem/statem_srvr.rs:2624",
+      "src/ssl/statem/statem_clnt.rs:1411"
+    ],
+    "acceptance_test": "The opacity check is recorded and passes (no exported symbol sizes Ssl, no exported signature takes it by value); a failure between ServerHello and the key-schedule step leaves no un-cleansed secret; the connection frees the new buffers exactly once.",
+    "blocked_by": "build-window"
+  },
+  {
+    "id": "group-selection-tls13",
+    "area": "HYBRID_TLS",
+    "description": "Add an explicit TLS 1.3 group-selection rule over the intersection of client and server group lists, including the hybrid groups. No common group must produce SSL_R_NO_SUITABLE_KEY_SHARE and no fallback to a classical group.",
+    "files": [
+      "src/ssl/statem/statem_srvr.rs:3715",
+      "src/ssl/statem/statem_srvr.rs:2624",
+      "src/ssl/t1_lib.rs:935"
+    ],
+    "acceptance_test": "With only a hybrid group on both sides, the server selects it; with disjoint lists the server fails with no_suitable_key_share and never selects X25519; selection order follows the configured preference, not a hard-coded group.",
+    "blocked_by": "build-window"
+  },
+  {
+    "id": "hrr-decision",
+    "area": "HYBRID_TLS",
+    "description": "Decide and document whether HelloRetryRequest is refused for hybrid groups or implemented. The current KEM/HRR arm is not built; a hybrid path must never use HRR to steer a client from a hybrid group to a classical group.",
+    "files": [
+      "src/ssl/statem/extensions_srvr.rs:18",
+      "src/ssl/statem/statem_srvr.rs:3715"
+    ],
+    "acceptance_test": "The chosen behaviour is observable: either a clean alert on an HRR-requiring hybrid offer, or a completed HRR that preserves the requested hybrid group; a test asserts no classical downgrade through HRR.",
+    "blocked_by": "build-window"
+  },
+  {
+    "id": "hybrid-failure-paths",
+    "area": "HYBRID_TLS",
+    "description": "Implement fail-closed handling for invalid, truncated, wrong-length and component-mismatched shares; an absent capability; and a downgrade attempt. No path may fall back to a classical group; partial secrets are cleansed. Keep the provider cleansing arms intact.",
+    "files": [
+      "src/ssl/statem/statem_clnt.rs:1411",
+      "src/ssl/statem/statem_srvr.rs:1801",
+      "src/provider/mlx_kem.rs:478",
+      "src/provider/mlx_kem.rs:415"
+    ],
+    "acceptance_test": "A matrix of malformed shares each produces an alert and leaves no key installed; a forced classical selection under a hybrid-required policy aborts; a provider failure cleanses the partial secret; no negative case reaches a successful handshake.",
+    "blocked_by": "build-window"
+  },
+  {
+    "id": "negotiated-group-witness",
+    "area": "HYBRID_TLS",
+    "description": "Make the negotiated group and the provider operation observable so a successful handshake can be distinguished from a classical one. Use the connection group_id and trace/name tables; ensure a witness exists before any interoperability claim.",
+    "files": [
+      "src/ssl/ssl_lib.rs:2028",
+      "src/ssl/t1_trce.rs:917",
+      "src/ssl/statem/statem_clnt.rs:1396"
+    ],
+    "acceptance_test": "The witness reports the hybrid group for a hybrid handshake and the classical group for a classical handshake; a negative control on a classical-only build does not report a hybrid group; HTTP 200 alone does not satisfy the witness.",
+    "blocked_by": "build-window"
+  },
+  {
+    "id": "policy-availability-vs-admission",
+    "area": "POLICY",
+    "description": "Implement the availability view as a read-only derivation from provider rows/capability metadata, strictly separate from the admission decision. A present row must not imply admission, and denial must not be implemented by deleting a row, because historical verification and archived decryption need availability.",
+    "files": [
+      "docs/POLICY-ENGINE.md:1",
+      "docs/CAMPAIGN-C/POLICY-DESIGN.md:34",
+      "src/provider/capabilities.rs:227",
+      "src/provider/keymgmt.rs:2071"
+    ],
+    "acceptance_test": "A test shows an available-but-denied algorithm returning DENY with the admission axis named; a test shows a denied-for-new-use algorithm still available for historical verification; removing a row is never treated as a policy decision.",
+    "blocked_by": "build-window"
+  },
+  {
+    "id": "policy-record-fields",
+    "area": "POLICY",
+    "description": "Define the admission record with permitted/denied algorithms and parameter sets, required_families, minimum_assurance expressed as named obligations (never a numeric level), experimental and legacy gates, required_hybrid_component, downgrade_prohibition, default deny and an explicit profile selector.",
+    "files": [
+      "docs/POLICY-ENGINE.md:43",
+      "docs/CAMPAIGN-C/POLICY-DESIGN.md:49",
+      "docs/CAMPAIGN-B/assumptions.json:1"
+    ],
+    "acceptance_test": "The record validates with all fields required; a record with a numeric assurance level is rejected; a record with default other than deny is refused; experimental and legacy gates default to deny.",
+    "blocked_by": "build-window"
+  },
+  {
+    "id": "policy-decision-conjunction",
+    "area": "POLICY",
+    "description": "Reuse the conjunction semantics: ADMIT only if every required obligation is MET; UNKNOWN is never MET; NOT_APPLICABLE on a required obligation refuses; no score or threshold decides. The decision names the failing obligation and the failing axis.",
+    "files": [
+      "forensics/tools/policy_engine.py:826",
+      "forensics/tools/policy_engine.py:1124",
+      "docs/POLICY-ENGINE.md:52"
+    ],
+    "acceptance_test": "One UNMET required obligation yields DENY naming it; an UNKNOWN required obligation yields DENY, not MET; a required NOT_APPLICABLE yields refusal; adding passing obligations does not change a DENY.",
+    "blocked_by": "build-window"
+  },
+  {
+    "id": "policy-downgrade-prohibition",
+    "area": "POLICY",
+    "description": "Implement required_hybrid_component and downgrade_prohibition as admission rules: when a hybrid component is required, a classical-only selection or session is an error, not a successful negotiation; no silent fallback to a weaker mechanism.",
+    "files": [
+      "docs/CAMPAIGN-C/POLICY-DESIGN.md:136",
+      "docs/CAMPAIGN-C/HYBRID-TLS-DESIGN.md:296",
+      "src/ssl/statem/statem_srvr.rs:3715"
+    ],
+    "acceptance_test": "Under a hybrid-required profile, a classical selection aborts with an alert; the decision record names the downgrade rule; disabling the requirement is an explicit new policy version, not a runtime fallback.",
+    "blocked_by": "build-window"
+  },
+  {
+    "id": "policy-migration-operation-classes",
+    "area": "POLICY",
+    "description": "Key admission on operation class, not only algorithm: new key generation, continued use of existing keys, historical signature verification, archived decryption, new sessions, new certificates, trust-anchor migration and revocation must each have a distinct decision.",
+    "files": [
+      "docs/CAMPAIGN-C/POLICY-DESIGN.md:110",
+      "docs/KEY-LIFECYCLE.md:1",
+      "docs/POLICY-ENGINE.md:52"
+    ],
+    "acceptance_test": "For each of the eight operation classes, a case table shows the decision under default and restrictive profiles; a denied-for-issuance algorithm still verifies historical signatures and decrypts archived data; a denied algorithm cannot start a new session or issue a new certificate.",
+    "blocked_by": "build-window"
+  },
+  {
+    "id": "policy-versioning-audit",
+    "area": "POLICY",
+    "description": "Version every policy and record the version and effective time in each decision so earlier decisions keep their meaning. A change is a new version; rollback is explicit and recorded, not an in-place mutation.",
+    "files": [
+      "docs/POLICY-ENGINE.md:1",
+      "docs/CAMPAIGN-C/POLICY-DESIGN.md:142",
+      "forensics/tools/policy_engine.py:1246"
+    ],
+    "acceptance_test": "A decision names the policy version it used; editing a policy creates a new version and the old decision is unchanged; a rollback requires a recorded revocation entry; no decision is recomputed against a different version silently.",
+    "blocked_by": "build-window"
+  },
+  {
+    "id": "policy-offline-core",
+    "area": "POLICY",
+    "description": "Keep the core decision a pure function of the policy record, the availability view and the request. No network fetch, no online revocation lookup and no remote admission in the core; a missing or stale record is DENY under default-deny.",
+    "files": [
+      "docs/CAMPAIGN-C/POLICY-DESIGN.md:153",
+      "docs/POLICY-ENGINE.md:73"
+    ],
+    "acceptance_test": "The decision function runs with networking disabled; no unresolved network dependency is imported; a missing or stale record yields DENY rather than assume-unchanged; policy refresh is demonstrably outside the core.",
+    "blocked_by": "build-window"
+  },
+  {
+    "id": "policy-default-compat",
+    "area": "POLICY",
+    "description": "Preserve OpenSSL-compatible behaviour when no explicit profile is selected: no new denial, no required family, no hybrid requirement, and experimental/legacy gates do not change existing behaviour. Restrictions activate only through a named opt-in profile.",
+    "files": [
+      "docs/CAMPAIGN-C/POLICY-DESIGN.md:175",
+      "docs/POLICY-ENGINE.md:73",
+      "docs/CAMPAIGN-C/POLICY-DESIGN.md:34"
+    ],
+    "acceptance_test": "With no profile, the decision set equals the OpenSSL-compatible baseline for a fixed request corpus; selecting a restrictive profile changes only the intended operations; the default profile never activates an experimental or legacy restriction.",
+    "blocked_by": "build-window"
+  }
+]

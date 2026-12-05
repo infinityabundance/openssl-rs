@@ -16,6 +16,20 @@
 //! exactly the authority's own binding. A static link has no such symbol and falls back to the
 //! local implementation, where there is only one copy anyway.
 //!
+//! **The bridge is admitted, not assumed.** `dlsym(RTLD_DEFAULT, …)` answers with whatever the
+//! global scope binds to the name, which under `LD_PRELOAD`, an allocator shim, or an embedding
+//! application is not necessarily the intended artifact. Each answer is therefore accepted only
+//! when the already-loaded sibling `libcrypto.so.3` — found once by `dlopen(RTLD_NOLOAD)`, which
+//! never loads anything — exports the same address under that name; an interposed or local
+//! definition is treated exactly like an absent one, and the verdict is cached with the symbol.
+//! The first time a foreign default context is read, the sibling's own
+//! `OSSL_LIB_CTX_get_data(ctx, 21)` must additionally answer this DSO's `COMP_METHODS` offset,
+//! which witnesses that both artifacts were built from one layout. Either failure **poisons**
+//! the bridge permanently: every helper then answers "no shared owner" and the caller runs its
+//! local body, which is memory-safe in every link shape. The only layout fact read through a
+//! foreign object is `lock` at offset 0, asserted at compile time in `crate::context`; the full
+//! `#[repr(C)]` layouts are deliberately **not** claimed identical (they are not).
+//!
 //! The state itself, its layout and every operation on it are unchanged: this is a
 //! resolution-path repair, not a behavioural one. No symbol is added to either ABI — the
 //! accessors reused here (`ERR_get_state`, `conf_ssl_name_find`, `conf_ssl_get`,
@@ -28,6 +42,32 @@
 //! points, which are the table an application's `CRYPTO_set_mem_functions` hook modifies.
 //! Without that, a hook-installed allocator allocated an `err_file` string in one DSO and
 //! `ERR_clear_error` released it through the other, an invalid free.
+//!
+//! That routing is **not** special to the error ring. `runtime::mem`'s fundamental
+//! allocate/realloc/release funnels (`malloc_request`, `realloc_request`, `dealloc`) call
+//! [`shared_crypto_malloc`]/[`shared_crypto_realloc`]/[`shared_crypto_free`], which answer the
+//! process-global definition only when it is *not* this DSO's own entry point. So every object,
+//! string and aligned allocation in either DSO uses the one table `CRYPTO_set_mem_functions`
+//! installs, and a block allocated in one copy is released by the same functions in the other
+//! — the authority's single-table behaviour, without un-whole-archiving the crate. The identity
+//! check is what keeps libcrypto's own funnel local instead of calling itself.
+//!
+//! The same principle covers the init/`stopped` state. `OPENSSL_init_crypto` below is called by
+//! libssl's `OPENSSL_init_ssl` (`ssl/ssl_init.rs`) and `ERR_load_SSL_strings`
+//! (`ssl/ssl_err_legacy.rs`), so after libcrypto's `OPENSSL_cleanup` both observe the shared
+//! `stopped` flag and refuse, rather than consulting (and resurrecting through) this DSO's
+//! private copy.
+//!
+//! It covers the default library context too, and with it the two state families the allocator
+//! and `stopped` repairs left behind. The authority has one `static OSSL_LIB_CTX
+//! default_context_int`, and every provider store, method store and DRBG hangs off its slots, so
+//! `lib_ctx_get_data(NULL, ...)` in libssl must reach that object rather than a private static of
+//! its own. [`shared_default_lib_ctx`] and [`shared_lib_ctx_get_data`] resolve libcrypto's
+//! exported `OSSL_LIB_CTX_get0_global_default` and `OSSL_LIB_CTX_get_data`. That one seam is the
+//! owner of **both** remaining families — slot 5 (`OSSL_LIB_CTX_DRBG_INDEX`, the `RAND_GLOBAL`
+//! that owns the primary DRBG and its seed) and slot 1 (`OSSL_LIB_CTX_PROVIDER_STORE_INDEX`, the
+//! provider registry) — so `RAND_*`, `OSSL_PROVIDER_*` and `EVP_*_fetch` all route through it
+//! instead of carrying a check each.
 //!
 //! SPDX-License-Identifier: Apache-2.0
 
@@ -43,10 +83,188 @@ extern "C" {
     /// `void *dlsym(void *handle, const char *symbol)`, with `RTLD_DEFAULT` (a null handle)
     /// selecting the search of the global scope.
     fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
+    /// `void *dlopen(const char *filename, int flags)`. Used **only** with `RTLD_NOLOAD` below,
+    /// to obtain the already-loaded sibling's handle; it never loads a new object.
+    fn dlopen(filename: *const c_char, flags: c_int) -> *mut c_void;
 }
 
 /// `RTLD_DEFAULT` — the null handle that makes `dlsym` walk the global symbol scope.
 const RTLD_DEFAULT: *mut c_void = ptr::null_mut();
+/// `RTLD_LAZY` — the binding mode `dlopen` requires even when `RTLD_NOLOAD` forbids loading.
+const RTLD_LAZY: c_int = 1;
+/// `RTLD_NOLOAD` (glibc, `_GNU_SOURCE`) — answer the existing handle for the object or null;
+/// never load it. This is what keeps the provenance check free of side effects.
+const RTLD_NOLOAD: c_int = 0x4;
+
+/// The SONAME this DSO declares in its `DT_NEEDED` for the crypto half of the bridge.
+const LIBCRYPTO_SONAME: &core::ffi::CStr = c"libcrypto.so.3";
+
+// ---------------------------------------------------------------------------
+// Provenance: is the resolved name really the sibling artifact's definition?
+// ---------------------------------------------------------------------------
+//
+// `dlsym(RTLD_DEFAULT, name)` answers whatever the global scope binds first, which under
+// `LD_PRELOAD`, a shim, or an embedding application may not be the intended `libcrypto.so.3`.
+// The sibling's *own* handle answers its own definition, so equality identifies the artifact
+// without trusting the caller-controlled global scope. Both answers are obtained once per
+// symbol and the verdict is cached with the symbol; nothing here runs on the allocation path.
+
+/// The sibling handle has not been looked up yet.
+const SIBLING_UNRESOLVED: u8 = 0;
+/// A thread is inside `dlopen` for the sibling; a concurrent lookup must not recurse.
+const SIBLING_RESOLVING: u8 = 1;
+/// The sibling is loaded; [`LIBCRYPTO_HANDLE`] holds its `dlopen` handle.
+const SIBLING_PRESENT: u8 = 2;
+/// No sibling with that SONAME is loaded (a static link, or a single-DSO build).
+const SIBLING_ABSENT: u8 = 3;
+
+static LIBCRYPTO_HANDLE: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
+static LIBCRYPTO_HANDLE_STATE: AtomicU8 = AtomicU8::new(SIBLING_UNRESOLVED);
+
+/// The `dlopen` handle of the already-loaded sibling `libcrypto.so.3`, or null.
+///
+/// Resolved once and never closed: the handle is a reference the cached function pointers
+/// depend on, and closing it would re-open the unload hazard this bridge otherwise has to
+/// assume away.
+fn libcrypto_handle() -> *mut c_void {
+    loop {
+        match LIBCRYPTO_HANDLE_STATE.load(Ordering::Acquire) {
+            SIBLING_PRESENT => return LIBCRYPTO_HANDLE.load(Ordering::Acquire),
+            SIBLING_ABSENT => return ptr::null_mut(),
+            SIBLING_UNRESOLVED => {
+                if LIBCRYPTO_HANDLE_STATE
+                    .compare_exchange(
+                        SIBLING_UNRESOLVED,
+                        SIBLING_RESOLVING,
+                        Ordering::AcqRel,
+                        Ordering::Acquire,
+                    )
+                    .is_ok()
+                {
+                    // SAFETY: `LIBCRYPTO_SONAME` is a NUL-terminated static string and the
+                    // flags only ask for an existing handle, never a load.
+                    let h = unsafe { dlopen(LIBCRYPTO_SONAME.as_ptr(), RTLD_LAZY | RTLD_NOLOAD) };
+                    if h.is_null() {
+                        LIBCRYPTO_HANDLE_STATE.store(SIBLING_ABSENT, Ordering::Release);
+                    } else {
+                        LIBCRYPTO_HANDLE.store(h, Ordering::Release);
+                        LIBCRYPTO_HANDLE_STATE.store(SIBLING_PRESENT, Ordering::Release);
+                    }
+                    return h;
+                }
+            }
+            _ => return ptr::null_mut(),
+        }
+    }
+}
+
+/// True when `p` — the answer `dlsym(RTLD_DEFAULT, name)` gave — is exactly the definition the
+/// sibling `libcrypto.so.3` exports under `name`.
+///
+/// A null sibling, a null answer, an interposed symbol, or this process's own copy all answer
+/// `false`, which makes the caller run its local body (the memory-safe "no shared owner" path).
+fn is_sibling_definition(name: &core::ffi::CStr, p: *mut c_void) -> bool {
+    let handle = libcrypto_handle();
+    if handle.is_null() {
+        return false;
+    }
+    // SAFETY: `handle` is a live `dlopen` handle and `name` is NUL-terminated.
+    let q = unsafe { dlsym(handle, name.as_ptr()) };
+    q == p
+}
+
+// ---------------------------------------------------------------------------
+// Layout skew: does the sibling's slot registry agree with this DSO's layout?
+// ---------------------------------------------------------------------------
+//
+// The only field read through a foreign object is `lock` at offset 0 (asserted at compile time
+// in `crate::context`). That is enough for `ctx_lock`, but it does not witness the *rest* of the
+// layout, so a sibling built from a different crate revision would pass the offset-0 test and
+// still be wrong. `OSSL_LIB_CTX_get_data(ctx, 21)` answers the *address* of the `COMP_METHODS`
+// field in both implementations, so comparing it with `ctx + COMP_METHODS_OFFSET` is a direct,
+// cheap witness. It is evaluated once, at the first shared-default lookup.
+
+/// The layout witness has not been evaluated.
+const LAYOUT_UNCHECKED: u8 = 0;
+/// A thread is evaluating it; another caller must not block on the foreign call.
+const LAYOUT_CHECKING: u8 = 1;
+/// The sibling's layout agrees with this DSO's.
+const LAYOUT_TRUSTED: u8 = 2;
+/// The sibling is not the expected artifact, or its layout disagrees. The bridge is refused.
+const LAYOUT_POISONED: u8 = 3;
+
+static BRIDGE_LAYOUT: AtomicU8 = AtomicU8::new(LAYOUT_UNCHECKED);
+
+/// `OSSL_LIB_CTX_COMP_METHODS` — index 21, whose arm answers the field's address.
+const COMP_METHODS_INDEX: c_int = 21;
+
+/// True once a mismatch has permanently refused the bridge.
+fn bridge_poisoned() -> bool {
+    BRIDGE_LAYOUT.load(Ordering::Acquire) == LAYOUT_POISONED
+}
+
+/// Verify, once, that the foreign default context has its `COMP_METHODS` slot where this DSO's
+/// layout says it does.
+///
+/// `ctx` is the live global default returned by the sibling's
+/// `OSSL_LIB_CTX_get0_global_default`; `f` below is the *sibling's* own `OSSL_LIB_CTX_get_data`,
+/// obtained from its handle (not the global scope) so an interposed accessor cannot answer for
+/// it. A missing accessor, a mismatched answer, or losing the race to evaluate it all fail
+/// closed: the caller gets `false` and runs its local body. A mismatch is stored permanently as
+/// `LAYOUT_POISONED`, which [`foreign_symbol`] then honours for every symbol.
+fn verify_foreign_layout(ctx: *mut c_void) -> bool {
+    match BRIDGE_LAYOUT.load(Ordering::Acquire) {
+        LAYOUT_TRUSTED => return true,
+        LAYOUT_POISONED => return false,
+        _ => {}
+    }
+    if BRIDGE_LAYOUT
+        .compare_exchange(
+            LAYOUT_UNCHECKED,
+            LAYOUT_CHECKING,
+            Ordering::AcqRel,
+            Ordering::Acquire,
+        )
+        .is_err()
+    {
+        // Another thread is inside the check, or it already finished. Treat an in-flight check
+        // as "no shared owner" for this call rather than blocking on a foreign call.
+        return BRIDGE_LAYOUT.load(Ordering::Acquire) == LAYOUT_TRUSTED;
+    }
+    let handle = libcrypto_handle();
+    // SAFETY: when non-null, `handle` is a live `dlopen` handle and the name is NUL-terminated.
+    let get_data = if handle.is_null() {
+        ptr::null_mut()
+    } else {
+        // SAFETY: `handle` is a live `dlopen` handle and the name is NUL-terminated.
+        unsafe { dlsym(handle, c"OSSL_LIB_CTX_get_data".as_ptr()) }
+    };
+    let trusted = !get_data.is_null() && {
+        // SAFETY: `get_data` is the sibling libcrypto's `OSSL_LIB_CTX_get_data`, whose prototype
+        // produced this `*mut c_void` through `dlsym`; `ctx` is the live foreign global default
+        // that the sibling's `OSSL_LIB_CTX_get0_global_default` returned; index 21 is
+        // `COMP_METHODS`, whose arm answers the field's address in both implementations.
+        let f: LibCtxGetDataFn = unsafe { core::mem::transmute(get_data) };
+        // SAFETY: `f` is the sibling's `OSSL_LIB_CTX_get_data`, `ctx` is the live global default
+        // it belongs to, and 21 is a valid slot index in both implementations.
+        let slot = unsafe { f(ctx, COMP_METHODS_INDEX) };
+        // In both implementations the answer is `ctx + offsetof(comp_methods)`. `wrapping_add`
+        // preserves provenance and cannot panic; the comparison is of addresses only.
+        slot == ctx
+            .cast::<u8>()
+            .wrapping_add(crate::context::COMP_METHODS_OFFSET)
+            .cast::<c_void>()
+    };
+    BRIDGE_LAYOUT.store(
+        if trusted {
+            LAYOUT_TRUSTED
+        } else {
+            LAYOUT_POISONED
+        },
+        Ordering::Release,
+    );
+    trusted
+}
 
 /// The resolution state of one cached symbol.
 const UNRESOLVED: u8 = 0;
@@ -80,8 +298,13 @@ impl LazySymbol {
         }
     }
 
-    /// The address of `name` in the global scope, or null when it is absent (or is being
-    /// resolved by a re-entrant caller).
+    /// The address of `name` in the global scope, or null when it is absent, is being resolved
+    /// by a re-entrant caller, or is **not the sibling artifact's own definition**.
+    ///
+    /// The last case is the provenance gate: an interposed symbol, or this DSO's own copy, is
+    /// treated exactly like an absent symbol so the caller runs its local body. The verdict is
+    /// computed once, with the resolution, and cached in `state`/`value`; the hot path is the
+    /// same two atomic loads as before.
     fn resolve(&self, name: &core::ffi::CStr) -> *mut c_void {
         loop {
             match self.state.load(Ordering::Acquire) {
@@ -100,12 +323,14 @@ impl LazySymbol {
                     {
                         // SAFETY: `name` is a NUL-terminated static string.
                         let p = unsafe { dlsym(RTLD_DEFAULT, name.as_ptr()) };
-                        if p.is_null() {
+                        // Provenance: only the sibling artifact's own definition is admitted.
+                        // Anything else (interposed, local, absent) fails closed to ABSENT.
+                        if p.is_null() || !is_sibling_definition(name, p) {
                             self.state.store(ABSENT, Ordering::Release);
-                        } else {
-                            self.value.store(p, Ordering::Release);
-                            self.state.store(PRESENT, Ordering::Release);
+                            return ptr::null_mut();
                         }
+                        self.value.store(p, Ordering::Release);
+                        self.state.store(PRESENT, Ordering::Release);
                         return p;
                     }
                 }
@@ -125,6 +350,14 @@ type GetFn = unsafe extern "C" fn(usize, *mut *const c_char, *mut usize) -> *con
 type GetCmdFn = unsafe extern "C" fn(*const SslConfCmd, usize, *mut *mut c_char, *mut *mut c_char);
 /// `int (*)(uint64_t, const OPENSSL_INIT_SETTINGS *)` — `OPENSSL_init_crypto`.
 type InitCryptoFn = extern "C" fn(u64, *const OpenSslInitSettings) -> c_int;
+/// `OSSL_LIB_CTX *(*)(void)` — the authority's `OSSL_LIB_CTX_get0_global_default`.
+type LibCtxGet0GlobalDefaultFn = extern "C" fn() -> *mut c_void;
+/// `void *(*)(OSSL_LIB_CTX *, int)` — the authority's `OSSL_LIB_CTX_get_data`.
+type LibCtxGetDataFn = unsafe extern "C" fn(*mut c_void, c_int) -> *mut c_void;
+/// `int (*)(OSSL_LIB_CTX *)` — `OSSL_LIB_CTX_get_conf_diagnostics`.
+type LibCtxGetConfDiagnosticsFn = unsafe extern "C" fn(*mut c_void) -> c_int;
+/// `void (*)(OSSL_LIB_CTX *, int)` — `OSSL_LIB_CTX_set_conf_diagnostics`.
+type LibCtxSetConfDiagnosticsFn = unsafe extern "C" fn(*mut c_void, c_int);
 
 /// `void *(*)(size_t, const char *, int)` — the authority's `CRYPTO_malloc`.
 type MallocFn = unsafe extern "C" fn(usize, *const c_char, c_int) -> *mut c_void;
@@ -138,15 +371,28 @@ static CONF_SSL_NAME_FIND: LazySymbol = LazySymbol::new();
 static CONF_SSL_GET: LazySymbol = LazySymbol::new();
 static CONF_SSL_GET_CMD: LazySymbol = LazySymbol::new();
 static OPENSSL_INIT_CRYPTO: LazySymbol = LazySymbol::new();
-static CRYPTO_MALLOC_SYM: LazySymbol = LazySymbol::new();
-static CRYPTO_REALLOC_SYM: LazySymbol = LazySymbol::new();
-static CRYPTO_FREE_SYM: LazySymbol = LazySymbol::new();
+static OSSL_LIB_CTX_GET0_GLOBAL_DEFAULT: LazySymbol = LazySymbol::new();
+static OSSL_LIB_CTX_GET_DATA: LazySymbol = LazySymbol::new();
+static OSSL_LIB_CTX_GET_CONF_DIAG: LazySymbol = LazySymbol::new();
+static OSSL_LIB_CTX_SET_CONF_DIAG: LazySymbol = LazySymbol::new();
 
 /// The process's shared `ERR_STATE` for this thread.
 ///
 /// Resolves libcrypto's exported `ERR_get_state` so both DSOs reach **one** per-thread queue;
 /// when there is no such symbol (a static link) it calls the local accessor instead.
+///
+/// The ring is shared only when the allocator triple resolved to the sibling table. A slot
+/// buffer in the ring can be allocated by one DSO and released by the other (`ERR_clear_error`
+/// in the other copy), so sharing the ring across DSOs is sound only if a *single* allocator
+/// table governs both. When [`allocator`] resolved to the local table — no trusted sibling, or
+/// an interposed/differing `CRYPTO_*` triple — keeping the ring local is what prevents one DSO
+/// from releasing a block the other allocated with a different table. This is a deliberate,
+/// recorded deviation from the authority's unconditional sharing (§17), taken only when sharing
+/// would itself be unsound.
 pub(crate) fn err_state_ptr() -> *mut ErrState {
+    if !allocator().is_shared() {
+        return crate::runtime::err::ERR_get_state();
+    }
     let p = ERR_GET_STATE.resolve(c"ERR_get_state");
     if p.is_null() {
         crate::runtime::err::ERR_get_state()
@@ -159,20 +405,206 @@ pub(crate) fn err_state_ptr() -> *mut ErrState {
     }
 }
 
-/// `int OPENSSL_init_crypto(uint64_t opts, const OPENSSL_INIT_SETTINGS *settings)`, routed through
-/// libcrypto's exported owner so an SSL string-table load reaches the copy `ERR_reason_error_string`
-/// reads through libcrypto. `SSL_CTX_new_ex` (`ssl_lib.c:4005`) is the caller.
-pub(crate) fn openssl_init_crypto(opts: u64) -> c_int {
+// ---------------------------------------------------------------------------
+// The `OPENSSL_init_crypto` boundary
+// ---------------------------------------------------------------------------
+//
+// Both libssl init entry points — `OPENSSL_init_ssl` (`ssl/ssl_init.rs`) and
+// `ERR_load_SSL_strings` (`ssl/ssl_err_legacy.rs`) — reach the *authority's*
+// `OPENSSL_init_crypto` only through the two entries below, so after libcrypto's
+// `OPENSSL_cleanup` they observe the same `stopped` flag and refuse instead of
+// consulting (and resurrecting through) this DSO's private copy. The raw
+// `dlsym`/fallback is the private `init_crypto_impl`; the two documented entries
+// are the whole dependency the SSL side has on the runtime.
+
+/// `int OPENSSL_init_crypto(uint64_t opts, const OPENSSL_INIT_SETTINGS *settings)`,
+/// routed through libcrypto's exported owner.
+///
+/// This is the one init/`stopped` state both DSOs observe. libssl's `OPENSSL_init_ssl`
+/// (`ssl/ssl_init.rs`) calls it, so after libcrypto's `OPENSSL_cleanup` it sees the same
+/// `stopped` flag the authority's import sees and refuses, instead of consulting this DSO's
+/// private copy. It also reaches the crypto string table that `ERR_reason_error_string` reads
+/// through libcrypto. `SSL_CTX_new_ex` (`ssl_lib.c:4005`) and
+/// `CRYPTO_set_mem_functions`'s async arm were the first callers.
+///
+/// A caller that passes a null settings object should use
+/// [`openssl_init_crypto_default`], which states that total case in a safe signature.
+///
+/// # Safety
+/// The obligation is entirely about `settings`; `opts` is a plain value.
+///
+/// * `settings == NULL`: **no precondition.** The initialiser reads no caller memory and its
+///   `RUN_ONCE`/`stopped` state handles ordering and concurrency, so the call is total and safe
+///   from any thread at any time.
+/// * `settings != NULL`: `settings` must be a live, properly aligned
+///   `OPENSSL_INIT_SETTINGS` satisfying
+///   [`crate::runtime::init::OPENSSL_init_crypto`]'s settings contract — its `filename` and
+///   `appname` fields each NULL or NUL-terminated C strings that stay live until this call
+///   returns, and the object itself not moved, freed, or concurrently written for the duration —
+///   **and** the call must happen before any other thread uses the library, as the authority
+///   requires of a non-NULL-settings initialisation. The pointer is forwarded unchanged;
+///   ownership is not taken and the object is not released here.
+pub(crate) unsafe fn openssl_init_crypto(opts: u64, settings: *const OpenSslInitSettings) -> c_int {
+    // SAFETY: `settings` is forwarded per this function's contract.
+    unsafe { init_crypto_impl(opts, settings) }
+}
+
+/// `openssl_init_crypto(opts, NULL)` as a **safe** operation.
+///
+/// A null settings object is the authority's "default settings" and is the
+/// precondition-free case of [`openssl_init_crypto`]: no caller memory is read, and the
+/// initialiser's own `RUN_ONCE`/`stopped` state handles ordering and concurrency. This is the
+/// boundary `ERR_load_SSL_strings` (`ssl/ssl_err_legacy.rs`) uses, so that its null-settings
+/// call is expressed by a safe signature instead of an `unsafe` block justified only by a null
+/// literal.
+pub(crate) fn openssl_init_crypto_default(opts: u64) -> c_int {
+    // SAFETY: `settings` is null, which is the total (precondition-free) case of
+    // `openssl_init_crypto`; no caller memory is read and no ordering obligation is imposed.
+    unsafe { init_crypto_impl(opts, ptr::null()) }
+}
+
+/// Resolve libcrypto's exported `OPENSSL_init_crypto` and call it, or call this DSO's local
+/// owner when no sibling exports it. The one raw mechanism both entries above share.
+///
+/// # Safety
+/// `settings` must be null or satisfy the settings contract of [`openssl_init_crypto`]; the
+/// pointer is forwarded unchanged.
+unsafe fn init_crypto_impl(opts: u64, settings: *const OpenSslInitSettings) -> c_int {
     let p = OPENSSL_INIT_CRYPTO.resolve(c"OPENSSL_init_crypto");
     if p.is_null() {
-        // SAFETY: NULL settings, so the initialiser reads no caller memory.
-        unsafe { crate::runtime::init::OPENSSL_init_crypto(opts, ptr::null()) }
+        // SAFETY: forwarded per this function's contract.
+        unsafe { crate::runtime::init::OPENSSL_init_crypto(opts, settings) }
     } else {
-        // SAFETY: the symbol is the authority's `OPENSSL_init_crypto`; the settings pointer is a
-        // NULL this function accepts.
+        // SAFETY: the symbol is the authority's `OPENSSL_init_crypto`; `opts` is a plain value
+        // and `settings` is forwarded per this function's contract.
         let f: InitCryptoFn = unsafe { core::mem::transmute(p) };
-        f(opts, ptr::null())
+        f(opts, settings)
     }
+}
+
+// ---------------------------------------------------------------------------
+// The process-global default library context and its slot registry
+// ---------------------------------------------------------------------------
+//
+// The DRBG state family and the provider-registry family are not two independent owners: both
+// hang off slots of the default `OSSL_LIB_CTX`. Slot 5 (`OSSL_LIB_CTX_DRBG_INDEX`) is the
+// `RAND_GLOBAL` that owns the primary DRBG and its seed; slot 1 is the provider store that every
+// `OSSL_PROVIDER_load` writes and every `EVP_*_fetch` reads through. Forwarding the default
+// context identity and its slot accessor therefore governs `RAND_bytes`/`RAND_priv_bytes`/
+// `RAND_status`/`RAND_add`/`RAND_seed`/`RAND_poll`/`RAND_get0_primary`/`_public`/`_private` and the
+// provider entry points from one seam, rather than a copy of the same check in each.
+
+/// The process-global default `OSSL_LIB_CTX`, or NULL when this DSO owns it.
+///
+/// `local` is `crate::context::OSSL_LIB_CTX_get0_global_default`'s address. When `dlsym` answers
+/// that same address — libcrypto's own copy, or a static link that exported it — this DSO owns the
+/// default and the caller must run its local body. In the other DSO the answer is libcrypto's
+/// global default object, which is the one context both DSOs must observe.
+///
+/// A foreign context is returned only after [`verify_foreign_layout`] has confirmed that the
+/// sibling's slot registry places `COMP_METHODS` at this DSO's offset. A mismatch, or an
+/// unverifiable sibling, poisons the bridge and this answers NULL, so the caller falls back to
+/// this DSO's own default rather than reading a foreign object through a layout it cannot prove.
+pub(crate) fn shared_default_lib_ctx(local: *mut c_void) -> *mut c_void {
+    let p = foreign_symbol(
+        &OSSL_LIB_CTX_GET0_GLOBAL_DEFAULT,
+        c"OSSL_LIB_CTX_get0_global_default",
+        local,
+    );
+    if p.is_null() {
+        return ptr::null_mut();
+    }
+    // SAFETY: the symbol is the authority's `OSSL_LIB_CTX_get0_global_default`, whose prototype
+    // produced this `*mut c_void` through `dlsym`; reinterpreting it as its own function pointer
+    // is the only reading of that answer. The function takes no arguments.
+    let f: LibCtxGet0GlobalDefaultFn = unsafe { core::mem::transmute(p) };
+    let ctx = f();
+    if ctx.is_null() {
+        return ptr::null_mut();
+    }
+    if !verify_foreign_layout(ctx) {
+        return ptr::null_mut();
+    }
+    ctx
+}
+
+/// libcrypto's `OSSL_LIB_CTX_get_data`, routed for the shared default context.
+///
+/// `local` is `crate::context::OSSL_LIB_CTX_get_data`'s address. The caller only reaches this
+/// after [`shared_default_lib_ctx`] answered `ctx`, so the same library exported the slot
+/// accessor; an absent symbol is therefore treated as the absent slot rather than as a reason to
+/// dereference a foreign object.
+///
+/// # Safety
+/// `ctx` must be the live process-global default [`shared_default_lib_ctx`] returned, and `index`
+/// is forwarded unchanged to the resolved function, under that function's own contract.
+pub(crate) unsafe fn shared_lib_ctx_get_data(
+    ctx: *mut c_void,
+    index: c_int,
+    local: *mut c_void,
+) -> *mut c_void {
+    let p = foreign_symbol(&OSSL_LIB_CTX_GET_DATA, c"OSSL_LIB_CTX_get_data", local);
+    if p.is_null() {
+        return ptr::null_mut();
+    }
+    // SAFETY: the symbol is the authority's `OSSL_LIB_CTX_get_data`; as `shared_default_lib_ctx`.
+    let f: LibCtxGetDataFn = unsafe { core::mem::transmute(p) };
+    // SAFETY: `ctx` is the live shared default and `index` is forwarded per this function's
+    // contract.
+    unsafe { f(ctx, index) }
+}
+
+/// libcrypto's `OSSL_LIB_CTX_get_conf_diagnostics` for the shared default context.
+///
+/// `local` is `crate::context::OSSL_LIB_CTX_get_conf_diagnostics`'s address. An absent symbol is
+/// treated as the authority's zero, which is also the absent-field answer.
+///
+/// # Safety
+/// `ctx` must be the live process-global default [`shared_default_lib_ctx`] returned.
+pub(crate) unsafe fn shared_lib_ctx_get_conf_diagnostics(
+    ctx: *mut c_void,
+    local: *mut c_void,
+) -> c_int {
+    let p = foreign_symbol(
+        &OSSL_LIB_CTX_GET_CONF_DIAG,
+        c"OSSL_LIB_CTX_get_conf_diagnostics",
+        local,
+    );
+    if p.is_null() {
+        return 0;
+    }
+    // SAFETY: the symbol is the authority's `OSSL_LIB_CTX_get_conf_diagnostics`; the
+    // reinterpretation is the only reading of that answer.
+    let f: LibCtxGetConfDiagnosticsFn = unsafe { core::mem::transmute(p) };
+    // SAFETY: `ctx` is the live shared default per this function's contract.
+    unsafe { f(ctx) }
+}
+
+/// libcrypto's `OSSL_LIB_CTX_set_conf_diagnostics` for the shared default context.
+///
+/// As [`shared_lib_ctx_get_conf_diagnostics`]; an absent symbol does nothing, because the context
+/// is foreign and writing it through this DSO's layout is not permitted.
+///
+/// # Safety
+/// `ctx` must be the live process-global default [`shared_default_lib_ctx`] returned.
+pub(crate) unsafe fn shared_lib_ctx_set_conf_diagnostics(
+    ctx: *mut c_void,
+    value: c_int,
+    local: *mut c_void,
+) {
+    let p = foreign_symbol(
+        &OSSL_LIB_CTX_SET_CONF_DIAG,
+        c"OSSL_LIB_CTX_set_conf_diagnostics",
+        local,
+    );
+    if p.is_null() {
+        return;
+    }
+    // SAFETY: the symbol is the authority's `OSSL_LIB_CTX_set_conf_diagnostics`; as above.
+    let f: LibCtxSetConfDiagnosticsFn = unsafe { core::mem::transmute(p) };
+    // SAFETY: `ctx` is the live shared default per this function's contract and `value` is a plain
+    // scalar.
+    unsafe { f(ctx, value) }
 }
 
 /// `int conf_ssl_name_find(const char *name, size_t *idx)`, shared across DSOs.
@@ -238,22 +670,276 @@ pub(crate) unsafe fn conf_ssl_get_cmd(
     }
 }
 
+/// The process-global definition of `name`, or NULL when it is absent **or is this DSO's own
+/// definition**.
+///
+/// `local` is the address of this crate's own entry point for that symbol. When `dlsym` answers
+/// that same address — libcrypto's own copy, or a static link that exported it — the caller must
+/// run its local body, because calling the "shared" symbol would be a call to itself. In the
+/// other DSO the answer is the foreign (libcrypto) definition, which is exactly what the
+/// authority's import binds to.
+///
+/// The answer is admitted only when it is the sibling artifact's own definition (established once
+/// per symbol by [`LazySymbol::resolve`]) and the bridge has not been poisoned by a layout
+/// mismatch ([`verify_foreign_layout`]). Otherwise this returns null, which every caller reads as
+/// "no shared owner" and serves locally.
+///
+/// This gate applies to the bridges that **read a foreign object through this DSO's layout**
+/// (the library context and its slots, `conf_ssl_*`). The allocator triple below deliberately
+/// does **not** consult it: `CRYPTO_malloc`/`CRYPTO_realloc`/`CRYPTO_free` read no foreign
+/// object, so layout skew must not change allocator routing.
+fn foreign_symbol(sym: &LazySymbol, name: &core::ffi::CStr, local: *mut c_void) -> *mut c_void {
+    if bridge_poisoned() {
+        return ptr::null_mut();
+    }
+    let p = sym.resolve(name);
+    if p.is_null() || p == local {
+        ptr::null_mut()
+    } else {
+        p
+    }
+}
+
+// [allocator-seam-begin]
 // ---------------------------------------------------------------------------
 // The process-global allocator seam
 // ---------------------------------------------------------------------------
-
 //
 // The error ring outlives a single DSO's code path: a slot buffer can be written by libssl
 // and released by libcrypto's `ERR_clear_error` (or the reverse). Allocating through *this*
 // DSO's private `CRYPTO_malloc` and releasing through the other copy is only sound while both
 // copies are the default libc pair; an application that installs `CRYPTO_set_mem_functions`
 // gives libcrypto a different allocator, and the cross-copy release becomes an invalid free.
-// These three wrappers make both halves name libcrypto's exported entry points, which is
-// exactly the table `CRYPTO_set_mem_functions` writes. In libcrypto the lookup finds the local
-// definition, so the wrapper is a pass-through there; a static link has no such symbol and
-// falls back to the local implementation, where there is one copy and no boundary.
+// These wrappers make both halves name libcrypto's exported entry points, which is exactly the
+// table `CRYPTO_set_mem_functions` writes. In libcrypto the resolution finds this DSO's own
+// definition, so the wrapper is a pass-through there; a static link has no sibling and falls
+// back to the local implementation, where there is one copy and no boundary.
+//
+// The decision is taken **once, as a unit, and never revisited** ([`AllocatorRouting`]). It is
+// not keyed on the layout witness: the allocator functions have a fixed C signature and read no
+// foreign object, so a *layout* witness failure has no business changing which table allocates
+// and frees. Were it otherwise, a block allocated while the bridge was trusted could be released
+// by a local table after a late layout rejection, recreating the very allocator mismatch these
+// wrappers exist to remove. The triple is also **all-or-nothing**: a partially resolvable triple
+// (one member interposed or absent) resolves to *none*, because a block allocated by one table
+// and freed by another is an invalid free.
 
-/// `CRYPTO_malloc`, routed through the process-global copy when the symbol exists.
+/// One allocator routing decision for the whole `malloc`/`realloc`/`free` triple.
+///
+/// In [`Allocator::LOCAL`] `malloc` is null and the local `mem::CRYPTO_*` bodies run. In the
+/// shared decision all three point at the sibling artifact's own definitions.
+#[derive(Clone, Copy)]
+struct Allocator {
+    malloc: *mut c_void,
+    realloc: *mut c_void,
+    free: *mut c_void,
+}
+
+impl Allocator {
+    const LOCAL: Allocator = Allocator {
+        malloc: ptr::null_mut(),
+        realloc: ptr::null_mut(),
+        free: ptr::null_mut(),
+    };
+
+    fn is_shared(&self) -> bool {
+        !self.malloc.is_null()
+    }
+
+    /// Decide the triple as a unit: **all or nothing**. One missing member means the table is
+    /// not knowable for the whole operation set, so it resolves to none rather than to some.
+    fn from_parts(malloc: *mut c_void, realloc: *mut c_void, free: *mut c_void) -> Allocator {
+        if malloc.is_null() || realloc.is_null() || free.is_null() {
+            Allocator::LOCAL
+        } else {
+            Allocator {
+                malloc,
+                realloc,
+                free,
+            }
+        }
+    }
+}
+
+/// Allocator routing states. Monotone: `UNRESOLVED -> RESOLVING -> {SHARED, LOCAL}`, and the
+/// final state never changes for the process lifetime.
+const ALLOC_UNRESOLVED: u8 = 0;
+const ALLOC_RESOLVING: u8 = 1;
+const ALLOC_SHARED: u8 = 2;
+const ALLOC_LOCAL: u8 = 3;
+
+/// A one-time, all-or-nothing, monotone decision for an allocator triple.
+struct AllocatorRouting {
+    state: AtomicU8,
+    malloc: AtomicPtr<c_void>,
+    realloc: AtomicPtr<c_void>,
+    free: AtomicPtr<c_void>,
+}
+
+impl AllocatorRouting {
+    const fn new() -> Self {
+        AllocatorRouting {
+            state: AtomicU8::new(ALLOC_UNRESOLVED),
+            malloc: AtomicPtr::new(ptr::null_mut()),
+            realloc: AtomicPtr::new(ptr::null_mut()),
+            free: AtomicPtr::new(ptr::null_mut()),
+        }
+    }
+
+    fn read_final(&self) -> Allocator {
+        match self.state.load(Ordering::Acquire) {
+            ALLOC_SHARED => Allocator {
+                malloc: self.malloc.load(Ordering::Acquire),
+                realloc: self.realloc.load(Ordering::Acquire),
+                free: self.free.load(Ordering::Acquire),
+            },
+            _ => Allocator::LOCAL,
+        }
+    }
+
+    /// Publish the one decision. Only the thread that won `UNRESOLVED -> RESOLVING` reaches
+    /// here, so it is the sole writer of the final state.
+    fn publish(&self, decided: Allocator) -> Allocator {
+        if decided.is_shared() {
+            self.malloc.store(decided.malloc, Ordering::Release);
+            self.realloc.store(decided.realloc, Ordering::Release);
+            self.free.store(decided.free, Ordering::Release);
+        }
+        let target = if decided.is_shared() {
+            ALLOC_SHARED
+        } else {
+            ALLOC_LOCAL
+        };
+        if self
+            .state
+            .compare_exchange(ALLOC_RESOLVING, target, Ordering::AcqRel, Ordering::Acquire)
+            .is_ok()
+        {
+            decided
+        } else {
+            // A reentrant allocation on this thread already forced LOCAL; honour the published
+            // decision rather than overwrite it.
+            self.read_final()
+        }
+    }
+
+    /// The routing decision, resolving it on first use.
+    ///
+    /// `resolve` runs **at most once per instance**, guarded by the `UNRESOLVED -> RESOLVING`
+    /// CAS. A concurrent caller that arrives mid-resolution waits for the outcome instead of
+    /// falling back to a different table for one call: a block allocated locally and freed
+    /// through the shared table (or the reverse) is an invalid free. The resolving thread never
+    /// waits on any other, so the wait terminates. A *reentrant* allocation on the resolving
+    /// thread cannot wait on itself; it forces the monotone LOCAL decision so the nested block
+    /// and every later one agree.
+    fn get(&self, resolve: impl FnOnce() -> Allocator) -> Allocator {
+        loop {
+            match self.state.load(Ordering::Acquire) {
+                ALLOC_SHARED | ALLOC_LOCAL => return self.read_final(),
+                ALLOC_UNRESOLVED => {
+                    if self
+                        .state
+                        .compare_exchange(
+                            ALLOC_UNRESOLVED,
+                            ALLOC_RESOLVING,
+                            Ordering::AcqRel,
+                            Ordering::Acquire,
+                        )
+                        .is_ok()
+                    {
+                        // If `resolve` unwinds, force the monotone LOCAL decision so no caller
+                        // waits forever on a resolution that will never finish. After a
+                        // successful publish the state is already final, so this is a no-op.
+                        let guard = ResolveGuard { state: &self.state };
+                        let decided = {
+                            let _ = ALLOC_RESOLVING_TLS.try_with(|c| c.set(true));
+                            let d = resolve();
+                            let _ = ALLOC_RESOLVING_TLS.try_with(|c| c.set(false));
+                            d
+                        };
+                        let decision = self.publish(decided);
+                        drop(guard);
+                        return decision;
+                    }
+                    // Lost the race: fall through and re-read the state.
+                }
+                _ => {
+                    if ALLOC_RESOLVING_TLS.try_with(|c| c.get()).unwrap_or(false) {
+                        // Reentrant on the resolving thread: cannot wait on self.
+                        self.state.store(ALLOC_LOCAL, Ordering::Release);
+                        return Allocator::LOCAL;
+                    }
+                    core::hint::spin_loop();
+                }
+            }
+        }
+    }
+}
+
+/// Forces the monotone LOCAL decision if allocator resolution unwinds.
+struct ResolveGuard<'a> {
+    state: &'a AtomicU8,
+}
+
+impl Drop for ResolveGuard<'_> {
+    fn drop(&mut self) {
+        let _ = self.state.compare_exchange(
+            ALLOC_RESOLVING,
+            ALLOC_LOCAL,
+            Ordering::AcqRel,
+            Ordering::Acquire,
+        );
+    }
+}
+
+std::thread_local! {
+    /// True while *this* thread is inside allocator resolution.
+    static ALLOC_RESOLVING_TLS: core::cell::Cell<bool> = const { core::cell::Cell::new(false) };
+}
+
+/// The process-wide allocator routing decision.
+static ALLOC_ROUTING: AllocatorRouting = AllocatorRouting::new();
+
+/// The sibling artifact's own definition of `name`, or null when it is absent, is this DSO's own
+/// definition, or is not the sibling's definition.
+fn sibling_allocator(name: &core::ffi::CStr, local: *mut c_void) -> *mut c_void {
+    // SAFETY: `name` is a NUL-terminated static string.
+    let p = unsafe { dlsym(RTLD_DEFAULT, name.as_ptr()) };
+    if p.is_null() || p == local {
+        return ptr::null_mut();
+    }
+    if is_sibling_definition(name, p) {
+        p
+    } else {
+        ptr::null_mut()
+    }
+}
+
+/// Resolve the allocator triple from the sibling artifact, all-or-nothing.
+fn resolve_allocator() -> Allocator {
+    Allocator::from_parts(
+        sibling_allocator(
+            c"CRYPTO_malloc",
+            crate::runtime::mem::CRYPTO_malloc as *const () as *mut c_void,
+        ),
+        sibling_allocator(
+            c"CRYPTO_realloc",
+            crate::runtime::mem::CRYPTO_realloc as *const () as *mut c_void,
+        ),
+        sibling_allocator(
+            c"CRYPTO_free",
+            crate::runtime::mem::CRYPTO_free as *const () as *mut c_void,
+        ),
+    )
+}
+
+/// The one allocator routing decision for this process.
+fn allocator() -> Allocator {
+    ALLOC_ROUTING.get(resolve_allocator)
+}
+
+/// `CRYPTO_malloc`, routed through the sibling's table when the shared allocator triple was
+/// chosen and this DSO's own `CRYPTO_malloc` otherwise.
 ///
 /// # Safety
 /// `file` is NULL or a NUL-terminated C string valid for the call.
@@ -266,20 +952,22 @@ pub(crate) unsafe fn crypto_malloc(num: usize, file: *const c_char, line: c_int)
             return ptr::null_mut();
         }
     }
-    let p = CRYPTO_MALLOC_SYM.resolve(c"CRYPTO_malloc");
-    if p.is_null() {
-        // SAFETY: forwarded per the caller's contract.
-        unsafe { crate::runtime::mem::CRYPTO_malloc(num, file, line) }
-    } else {
-        // SAFETY: the symbol is the authority's `CRYPTO_malloc`, whose prototype produced this
-        // `*mut c_void` through `dlsym`; the reinterpretation is the only reading of that answer.
-        let f: MallocFn = unsafe { core::mem::transmute(p) };
+    let a = allocator();
+    if a.is_shared() {
+        // SAFETY: `a.malloc` is the sibling's own `CRYPTO_malloc`, recovered from the `dlsym`
+        // answer of the same prototype; `num`/`file`/`line` are forwarded per the caller's
+        // contract.
+        let f: MallocFn = unsafe { core::mem::transmute(a.malloc) };
         // SAFETY: forwarded per the caller's contract.
         unsafe { f(num, file, line) }
+    } else {
+        // SAFETY: forwarded per the caller's contract.
+        unsafe { crate::runtime::mem::CRYPTO_malloc(num, file, line) }
     }
 }
 
-/// `CRYPTO_realloc`, routed through the process-global copy when the symbol exists.
+/// `CRYPTO_realloc`, routed through the sibling's table when the shared allocator triple was
+/// chosen and this DSO's own `CRYPTO_realloc` otherwise.
 ///
 /// # Safety
 /// `addr` is NULL or a live block from the same seam, and `file` is NULL or NUL-terminated.
@@ -291,19 +979,22 @@ pub(crate) unsafe fn crypto_realloc(
 ) -> *mut c_void {
     #[cfg(test)]
     seam_probe::note_in_borrow();
-    let p = CRYPTO_REALLOC_SYM.resolve(c"CRYPTO_realloc");
-    if p.is_null() {
-        // SAFETY: forwarded per the caller's contract.
-        unsafe { crate::runtime::mem::CRYPTO_realloc(addr, num, file, line) }
-    } else {
-        // SAFETY: the symbol is the authority's `CRYPTO_realloc`; as `crypto_malloc`.
-        let f: ReallocFn = unsafe { core::mem::transmute(p) };
+    let a = allocator();
+    if a.is_shared() {
+        // SAFETY: `a.realloc` is the sibling's own `CRYPTO_realloc`, recovered from the `dlsym`
+        // answer of the same prototype; `addr`/`num`/`file`/`line` are forwarded per the
+        // caller's contract.
+        let f: ReallocFn = unsafe { core::mem::transmute(a.realloc) };
         // SAFETY: forwarded per the caller's contract.
         unsafe { f(addr, num, file, line) }
+    } else {
+        // SAFETY: forwarded per the caller's contract.
+        unsafe { crate::runtime::mem::CRYPTO_realloc(addr, num, file, line) }
     }
 }
 
-/// `CRYPTO_free`, routed through the process-global copy when the symbol exists.
+/// `CRYPTO_free`, routed through the sibling's table when the shared allocator triple was chosen
+/// and this DSO's own `CRYPTO_free` otherwise.
 ///
 /// # Safety
 /// `ptr` is NULL or a live block from the same seam; `file` is NULL or NUL-terminated.
@@ -311,17 +1002,58 @@ pub(crate) unsafe fn crypto_free(ptr: *mut c_void, file: *const c_char, line: c_
     note_free(ptr);
     #[cfg(test)]
     seam_probe::note_in_borrow();
-    let p = CRYPTO_FREE_SYM.resolve(c"CRYPTO_free");
-    if p.is_null() {
-        // SAFETY: forwarded per the caller's contract.
-        unsafe { crate::runtime::mem::CRYPTO_free(ptr, file, line) }
-    } else {
-        // SAFETY: the symbol is the authority's `CRYPTO_free`; as `crypto_malloc`.
-        let f: FreeFn = unsafe { core::mem::transmute(p) };
+    let a = allocator();
+    if a.is_shared() {
+        // SAFETY: `a.free` is the sibling's own `CRYPTO_free`, recovered from the `dlsym` answer
+        // of the same prototype; `ptr`/`file`/`line` are forwarded per the caller's contract.
+        let f: FreeFn = unsafe { core::mem::transmute(a.free) };
         // SAFETY: forwarded per the caller's contract.
         unsafe { f(ptr, file, line) }
+    } else {
+        // SAFETY: forwarded per the caller's contract.
+        unsafe { crate::runtime::mem::CRYPTO_free(ptr, file, line) }
     }
 }
+
+/// The shared `CRYPTO_malloc` decision, or NULL when this DSO's copy is the local one.
+///
+/// `local` is `crate::runtime::mem::CRYPTO_malloc`'s address. `runtime::mem` routes its
+/// fundamental allocation funnel through this so one `CRYPTO_set_mem_functions` table governs
+/// both DSOs; see `malloc_request` in that module. The answer is the *same* triple decision as
+/// [`crypto_malloc`], so an allocation and its release can never name different tables.
+pub(crate) fn shared_crypto_malloc(local: *mut c_void) -> *mut c_void {
+    let a = allocator();
+    if a.is_shared() && a.malloc != local {
+        a.malloc
+    } else {
+        ptr::null_mut()
+    }
+}
+
+/// The shared `CRYPTO_realloc` decision, or NULL when this DSO's copy is the local one.
+///
+/// As [`shared_crypto_malloc`]; `local` is `crate::runtime::mem::CRYPTO_realloc`'s address.
+pub(crate) fn shared_crypto_realloc(local: *mut c_void) -> *mut c_void {
+    let a = allocator();
+    if a.is_shared() && a.realloc != local {
+        a.realloc
+    } else {
+        ptr::null_mut()
+    }
+}
+
+/// The shared `CRYPTO_free` decision, or NULL when this DSO's copy is the local one.
+///
+/// As [`shared_crypto_malloc`]; `local` is `crate::runtime::mem::CRYPTO_free`'s address.
+pub(crate) fn shared_crypto_free(local: *mut c_void) -> *mut c_void {
+    let a = allocator();
+    if a.is_shared() && a.free != local {
+        a.free
+    } else {
+        ptr::null_mut()
+    }
+}
+// [allocator-seam-end]
 
 // Test-only observation of the seam the error ring uses, for the regression test that the
 // slot buffers are allocated **and** released through these wrappers (the property that made
@@ -464,5 +1196,155 @@ mod seam_probe {
                     .unwrap_or((0, 0))
             })
             .unwrap_or((0, 0))
+    }
+}
+
+#[cfg(test)]
+mod provenance_tests {
+    use super::*;
+    use core::sync::atomic::AtomicUsize;
+
+    /// The library-test binary links this crate statically: no `libcrypto.so.3` is mapped, so the
+    /// provenance gate must fail closed and every routing helper must answer "no shared owner"
+    /// (NULL), which callers read as "run my local body". This pins the safe failure direction:
+    /// a missing or unexpected artifact can never make the bridge return an unverified pointer.
+    #[test]
+    fn the_bridge_is_inert_without_a_sibling_libcrypto() {
+        assert!(
+            libcrypto_handle().is_null(),
+            "the test binary must not have libcrypto.so.3 mapped"
+        );
+        let local = crate::runtime::mem::CRYPTO_malloc as *const () as *mut c_void;
+        assert!(shared_crypto_malloc(local).is_null());
+        assert!(
+            !allocator().is_shared(),
+            "a static test binary must route allocations locally"
+        );
+        assert!(
+            !bridge_poisoned(),
+            "an absent sibling is local-body, not a poison"
+        );
+    }
+
+    /// A triple is usable only as a whole. If any one of `malloc`/`realloc`/`free` fails to
+    /// resolve to the sibling (an interposer, a differing revision, an absent symbol), the
+    /// decision must be *none*, never the resolvable subset — a block allocated by one table and
+    /// released by another is an invalid free.
+    #[test]
+    fn a_partially_resolvable_triple_resolves_to_none() {
+        let m = 0x10_usize as *mut c_void;
+        let r = 0x20_usize as *mut c_void;
+        let f = 0x30_usize as *mut c_void;
+        assert!(
+            Allocator::from_parts(m, r, f).is_shared(),
+            "a complete triple is shared"
+        );
+        assert!(
+            !Allocator::from_parts(m, r, ptr::null_mut()).is_shared(),
+            "missing free resolves to none"
+        );
+        assert!(
+            !Allocator::from_parts(m, ptr::null_mut(), f).is_shared(),
+            "missing realloc resolves to none"
+        );
+        assert!(
+            !Allocator::from_parts(ptr::null_mut(), r, f).is_shared(),
+            "missing malloc resolves to none"
+        );
+        assert!(
+            !Allocator::from_parts(ptr::null_mut(), ptr::null_mut(), ptr::null_mut()).is_shared()
+        );
+    }
+
+    /// The decision is taken at most once and never changes afterwards, even if a later
+    /// resolution attempt would answer differently.
+    #[test]
+    fn the_decision_is_taken_once_and_is_monotone() {
+        let routing = AllocatorRouting::new();
+        let resolutions = AtomicUsize::new(0);
+        let decide = |to: Allocator| {
+            let resolutions = &resolutions;
+            move || {
+                resolutions.fetch_add(1, Ordering::SeqCst);
+                to
+            }
+        };
+        let shared = Allocator {
+            malloc: 0x10_usize as *mut c_void,
+            realloc: 0x20_usize as *mut c_void,
+            free: 0x30_usize as *mut c_void,
+        };
+        let first = routing.get(decide(shared));
+        assert!(first.is_shared());
+        // These latter attempts must never run: the decision is already final.
+        assert!(routing.get(decide(Allocator::LOCAL)).is_shared());
+        assert!(routing.get(decide(Allocator::LOCAL)).is_shared());
+        assert_eq!(
+            resolutions.load(Ordering::SeqCst),
+            1,
+            "resolution must run at most once"
+        );
+    }
+
+    /// Under concurrent first use, exactly one thread resolves the triple and every thread sees
+    /// the same decision — there is no window in which one caller allocates locally while
+    /// another allocates through the shared table.
+    #[test]
+    fn concurrent_first_use_resolves_once() {
+        let routing = AllocatorRouting::new();
+        let resolutions = AtomicUsize::new(0);
+        std::thread::scope(|s| {
+            let mut handles = Vec::new();
+            for _ in 0..8 {
+                handles.push(s.spawn(|| {
+                    let got = routing.get(|| {
+                        resolutions.fetch_add(1, Ordering::SeqCst);
+                        Allocator {
+                            malloc: 0x10_usize as *mut c_void,
+                            realloc: 0x20_usize as *mut c_void,
+                            free: 0x30_usize as *mut c_void,
+                        }
+                    });
+                    assert!(got.is_shared());
+                }));
+            }
+            for handle in handles {
+                assert!(handle.join().is_ok(), "a resolver thread must not panic");
+            }
+        });
+        assert_eq!(
+            resolutions.load(Ordering::SeqCst),
+            1,
+            "contended first use must resolve exactly once"
+        );
+    }
+
+    /// Structural guard: the allocator seam must not read the layout witness. If it ever did, a
+    /// late layout rejection could move a live block onto a table that never allocated it — the
+    /// defect this seam exists to prevent. This inspects the production source at compile time,
+    /// so it fails if any of the gate names reappear between the seam markers.
+    #[test]
+    fn allocator_seam_does_not_read_layout_state() {
+        const SRC: &str = include_str!("dso_shared.rs");
+        let begin = SRC.find("[allocator-seam-begin]");
+        assert!(begin.is_some(), "seam begin marker");
+        let begin = begin.unwrap_or(0);
+        let end = SRC.find("[allocator-seam-end]");
+        assert!(end.is_some(), "seam end marker");
+        let end = end.unwrap_or(0);
+        assert!(begin < end, "the seam markers are ordered");
+        let seam = &SRC[begin..end];
+        assert!(
+            !seam.contains("BRIDGE_LAYOUT"),
+            "the allocator seam must not read the layout witness"
+        );
+        assert!(
+            !seam.contains("bridge_poisoned"),
+            "the allocator seam must not consult poisoning"
+        );
+        assert!(
+            !seam.contains("verify_foreign_layout"),
+            "the allocator seam must not re-check layout"
+        );
     }
 }

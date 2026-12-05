@@ -22,6 +22,7 @@ use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::OPENSSL_cleanse;
 use crate::evp::exchange::{EVP_PKEY_derive, EVP_PKEY_derive_init, EVP_PKEY_derive_set_peer};
 use crate::evp::kem::{
     EVP_PKEY_decapsulate, EVP_PKEY_decapsulate_init, EVP_PKEY_encapsulate,
@@ -45,7 +46,6 @@ use crate::provider::mlx_kmgmt::{mlx_kem_have_prvkey, mlx_kem_have_pubkey, MlxKe
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx, RawCtx};
 use crate::runtime::err::err_sites;
 use crate::runtime::err::{raise_site, raise_site_data};
-use crate::runtime::mem::OPENSSL_cleanse;
 
 /// `OSSL_PKEY_PARAM_ENCODED_PUBLIC_KEY` — `core_names.h:398`.
 const OSSL_PKEY_PARAM_ENCODED_PUBLIC_KEY: *const c_char = c"encoded-pub-key".as_ptr();

@@ -1,0 +1,38 @@
+CT-DSA-REDUCTION evidence identity
+=================================
+
+source_commit          3de1701aad15653aa574982d55fa3629153e02a5
+src_fingerprint        65ecf45dc25169320eb84ec3029f1a843e1a572acb8ac078a828c0206842ea0f
+dsa_ossl_rs_sha256     6b59ae7a5ae36120e32ff06e7759347d9553ae0c41fede2227e9b45942722904
+libcrypto_sha256       b7960760e2ba67fd0598edddecf05a71987e43c25a3a3f6c5ca9654c0744b4f8
+libssl_sha256          c151559f2f598254121b5b987041e50343d572e17fd656f956f26b1ebcf6735a
+canary_sha256          1d919706cc42cddd2dcd8688271caaf57bc78607d594f3435f06fc29f8a63e86
+before_test_binary    3e4ec650df7bf1d07117a0ac70c238ca1bc7c1a669dabece1a6815a6943c764b
+after_test_binary     f95ec3bdd167b32d8a6f2b81e180b5c165dafc1ad866abb941d2500fe7cb26bd
+gate_identity         871102e9458eedf8
+dsa_fixture           courts/phase17/fixtures/dsa-key.pem
+dsa_fixture_sha256    933dcf406eba7bf911b8eada5021c9b63e41b7072bb1c016597dbf53b022b085
+valgrind              valgrind-3.19.0
+rustc                 rustc 1.98.1 (48a229cea 2026-09-01)
+
+Build identity note
+-------------------
+The DSO, the gate report and the two ctgrind test binaries were built from the
+working tree before the change was committed; that tree's `src` fingerprint is
+65ecf45d..., identical to commit 3de1701aa's, so the artefacts and the commit are
+byte-identical in every build-relevant input. The gate's own `IDENTITY.txt`
+(`gate-IDENTITY.txt`) records the pre-commit HEAD 07044f117 and the same
+fingerprint. The `before` test binary carries the production source of
+07044f117 plus the test-only pinned-draw vector; production code is unchanged
+by that test.
+
+Raw material in this directory
+------------------------------
+ctgrind before/after      `before-sign.{log,classes,stdout}`, `after-sign.*`,
+                          the `CTGRIND_CONTROL=1` negative controls, and the
+                          per-top-frame class tables.
+release gate              `gate-report.json`, `gate-summary.txt`,
+                          `gate-IDENTITY.txt`, `gate-logs/`.
+RT-DSA differential       `rt-dsa-authority.txt`, `rt-dsa-candidate.txt`,
+                          `rt-dsa-diff.txt` (empty: transcripts identical).
+timing                    `timing.txt` (5 paired replications, 2000 signs each).

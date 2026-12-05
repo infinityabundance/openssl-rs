@@ -1,0 +1,31 @@
+CT-SM2-REDUCTION identity
+=========================
+
+source commit (HEAD)                902b2c8f5b9cc952a4c5d7945c43fbe78e5065ad
+working-tree change                 uncommitted, confined to src/sm2/sign.rs
+src fingerprint (working tree)      952c65daf85d85b5d2b66294ca2b1bf665d3f0734909283e0b8d5a6a883e61c3
+src/sm2/sign.rs (after)             765d5b1c0c51790cc91f23ac6b0adc8fed568daf08e86606554cac55369494d8
+src/sm2/sign.rs (before, HEAD)      55a5e010653be7664f3c0e043482ef72715f4da9b8de58bcd34560f8b0e3dc71
+
+before libcrypto.so.3               b7960760e2ba67fd0598edddecf05a71987e43c25a3a3f6c5ca9654c0744b4f8
+before libssl.so.3                  8e4904fa36409d47ef816faac01c759b49fad49eaa1b1563a4666f4f245f95e0
+after  libcrypto.so.3               7110daa3c35d04ad0c1593142dfa2f52234b9292f4e44f89592c6e663692067b
+after  libssl.so.3                  94522d43d13f0c1d63013669acad14274681cff6187e75c53a605365984d8cb3
+
+before ctgrind test binary          740ac14516ccf53b8f5606248fa9152361ef62002a259522a2565adecaf9068d
+after  ctgrind test binary          8fee5eea5451d3fb2d467be8da4b489fea67468bbfff3ac8f33d1b17ad91d575
+
+canary libcrypto.so.3               9905dc99f9bb77720a09440463474fa2367ba98e46b94024f292451b202e8b86
+rsa fixture (rsa2048.der)           e21dc60477d01d7524cbeb840f15f6d03abf043adebff811d0ad2a9d8fa4e4f1
+
+release gate identity               67a104d32fa982ca
+release gate verdict                PASS (exit 0)
+retain dir                          court/tmp/ct-sm2-reduction/gate-retain/67a104d32fa982ca
+rustc                               rustc 1.98.1 (48a229cea 2026-09-01)
+valgrind                            3.19.0
+ctgrind subject                     sm2::sign::tests::ctgrind_sm2_sign_taints_private_key_and_nonce
+ctgrind taint                       dA only (nonce defined; CTGRIND_NONCE not set)
+courts                              openssl-rs-court (conversion gate, 4 GiB cap)
+                                    openssl-rs-ctgate (tools image, valgrind, 4 GiB cap)
+court host availability at build     21 GiB available; one heavy command at a time
+court cgroup memory.events          oom 0, oom_kill 0

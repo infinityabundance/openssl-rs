@@ -72,6 +72,7 @@ use crate::asn1::layout::*;
 use crate::asn1::new::ASN1_item_new;
 use crate::asn1::prim::ASN1_INTEGER_to_BN;
 use crate::bn::bignum::{BN_free, BN_is_zero};
+use crate::crypto_abi::CRYPTO_strndup;
 use crate::http::http_lib::OSSL_parse_url;
 use crate::punycode::ossl_a2ulabel;
 use crate::runtime::bio::iolib::BIO_puts;
@@ -81,7 +82,6 @@ use crate::runtime::bio::Bio;
 use crate::runtime::conf::types::ConfValue;
 use crate::runtime::err::err_reasons::X509V3_R_INVALID_SYNTAX;
 use crate::runtime::err::{raise_site, raise_site_data};
-use crate::runtime::mem::CRYPTO_strndup;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
     NID_commonName, NID_delegated_name_constraints, NID_holder_name_constraints,

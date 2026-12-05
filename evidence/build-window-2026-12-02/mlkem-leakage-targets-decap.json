@@ -1,0 +1,16 @@
+[
+ {
+  "family": "ML-KEM decapsulation carrier (implicit-rejection comparison + select)",
+  "module": "key",
+  "symbol": "decap",
+  "llvm_suffix": {
+   "caller": "ossl_ml_kem_decap",
+   "producer": "clang LLVM (rustc version 1.98.1 (48a229cea 2026-09-01))",
+   "check": "src/ml_kem/key.rs::decap is the only body of the identifier. The release DSO has no unsuffixed symbol for it; the only defined .text symbol of that identifier is the .llvm.<digits> local copy, and ossl_ml_kem_decap calls that entry directly at three sites. The copy contains the inlined CRYPTO_memcmp accumulation, the constant_time_eq_int_8 mask and the constant_time_select_8 store loop of src/ml_kem/key.rs:633-639."
+  },
+  "comparison_contract": {
+   "kind": "comparison-result-branch-free",
+   "check": "src/ml_kem/key.rs:633-639 computes mask = constant_time_eq_int_8(0, CRYPTO_memcmp(ctext, tmp_ctext, ctext_bytes)) and writes secret[i] = constant_time_select_8(mask, kr[i], failure_key[i]); neither the accumulation's control flow nor the select may branch on the comparison result."
+  }
+ }
+]

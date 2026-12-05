@@ -1,0 +1,480 @@
+
+/work/court/frc4/bw-mlkem/candidate/libcrypto.so.3:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+000000000027ec50 <_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap>:
+_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap():
+/build/src/src/ml_kem/key.rs:577
+  27ec50:	55                   	push   %rbp
+  27ec51:	41 57                	push   %r15
+  27ec53:	41 56                	push   %r14
+  27ec55:	41 55                	push   %r13
+  27ec57:	41 54                	push   %r12
+  27ec59:	53                   	push   %rbx
+  27ec5a:	48 81 ec c8 00 00 00 	sub    $0xc8,%rsp
+  27ec61:	4d 89 cc             	mov    %r9,%r12
+  27ec64:	4d 89 c5             	mov    %r8,%r13
+  27ec67:	48 89 8c 24 b8 00 00 	mov    %rcx,0xb8(%rsp)
+  27ec6e:	00 
+  27ec6f:	48 89 94 24 c0 00 00 	mov    %rdx,0xc0(%rsp)
+  27ec76:	00 
+  27ec77:	49 89 f7             	mov    %rsi,%r15
+  27ec7a:	48 89 bc 24 a8 00 00 	mov    %rdi,0xa8(%rsp)
+  27ec81:	00 
+/build/src/src/ml_kem/key.rs:587
+  27ec82:	66 0f ef c0          	pxor   %xmm0,%xmm0
+  27ec86:	66 0f 7f 84 24 90 00 	movdqa %xmm0,0x90(%rsp)
+  27ec8d:	00 00 
+  27ec8f:	66 0f 7f 84 24 80 00 	movdqa %xmm0,0x80(%rsp)
+  27ec96:	00 00 
+  27ec98:	66 0f 7f 44 24 70    	movdqa %xmm0,0x70(%rsp)
+  27ec9e:	66 0f 7f 44 24 60    	movdqa %xmm0,0x60(%rsp)
+/build/src/src/ml_kem/key.rs:588
+  27eca4:	66 0f 7f 44 24 50    	movdqa %xmm0,0x50(%rsp)
+  27ecaa:	66 0f 7f 44 24 40    	movdqa %xmm0,0x40(%rsp)
+/build/src/src/ml_kem/key.rs:589
+  27ecb0:	66 0f 7f 44 24 30    	movdqa %xmm0,0x30(%rsp)
+  27ecb6:	66 0f 7f 44 24 20    	movdqa %xmm0,0x20(%rsp)
+  27ecbc:	66 0f 7f 44 24 10    	movdqa %xmm0,0x10(%rsp)
+  27ecc2:	66 0f 7f 04 24       	movdqa %xmm0,(%rsp)
+/build/src/src/ml_kem/key.rs:591
+  27ecc7:	49 8b 41 38          	mov    0x38(%r9),%rax
+  27eccb:	48 89 84 24 b0 00 00 	mov    %rax,0xb0(%rsp)
+  27ecd2:	00 
+/build/src/src/ml_kem/key.rs:592
+  27ecd3:	4d 8b 31             	mov    (%r9),%r14
+_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem5arith3kdf():
+/build/src/src/ml_kem/arith.rs:263
+  27ecd6:	49 8b 71 18          	mov    0x18(%r9),%rsi
+_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap():
+/build/src/src/ml_kem/key.rs:596
+  27ecda:	49 8b 69 58          	mov    0x58(%r9),%rbp
+/build/src/src/ml_kem/key.rs:598
+  27ecde:	49 8b 5e 28          	mov    0x28(%r14),%rbx
+/build/src/src/evp/digest.rs:2471
+  27ece2:	4c 89 c7             	mov    %r8,%rdi
+EVP_DigestInit_ex():
+/build/src/src/evp/digest.rs:2471
+  27ece5:	31 d2                	xor    %edx,%edx
+  27ece7:	31 c9                	xor    %ecx,%ecx
+  27ece9:	e8 02 0e 0a 00       	call   31faf0 <_RNvNtNtCslddWxb5Ci21_10openssl_rs3evp6digest20evp_md_init_internal.llvm.16951622709218811962>
+_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem5arith3kdf():
+/build/src/src/ml_kem/arith.rs:263
+  27ecee:	85 c0                	test   %eax,%eax
+  27ecf0:	0f 84 00 01 00 00    	je     27edf6 <_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap+0x1a6>
+/build/src/src/ml_kem/arith.rs:266
+  27ecf6:	ba 20 00 00 00       	mov    $0x20,%edx
+  27ecfb:	4c 89 ef             	mov    %r13,%rdi
+  27ecfe:	48 89 ee             	mov    %rbp,%rsi
+  27ed01:	ff 15 29 c3 66 00    	call   *0x66c329(%rip)        # 8eb030 <EVP_DigestUpdate@@OPENSSL_3.0.0+0x5e03b0>
+  27ed07:	85 c0                	test   %eax,%eax
+  27ed09:	0f 84 e7 00 00 00    	je     27edf6 <_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap+0x1a6>
+/build/src/src/ml_kem/arith.rs:269
+  27ed0f:	4c 89 ef             	mov    %r13,%rdi
+  27ed12:	4c 89 fe             	mov    %r15,%rsi
+  27ed15:	48 89 da             	mov    %rbx,%rdx
+  27ed18:	ff 15 12 c3 66 00    	call   *0x66c312(%rip)        # 8eb030 <EVP_DigestUpdate@@OPENSSL_3.0.0+0x5e03b0>
+  27ed1e:	85 c0                	test   %eax,%eax
+  27ed20:	0f 84 d0 00 00 00    	je     27edf6 <_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap+0x1a6>
+  27ed26:	48 8d 74 24 40       	lea    0x40(%rsp),%rsi
+/build/src/src/ml_kem/arith.rs:272
+  27ed2b:	ba 20 00 00 00       	mov    $0x20,%edx
+  27ed30:	4c 89 ef             	mov    %r13,%rdi
+  27ed33:	ff 15 77 d7 66 00    	call   *0x66d777(%rip)        # 8ec4b0 <EVP_DigestFinalXOF@@OPENSSL_3.0.0+0x5e26c0>
+_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap():
+/build/src/src/ml_kem/key.rs:594
+  27ed39:	85 c0                	test   %eax,%eax
+  27ed3b:	0f 84 b5 00 00 00    	je     27edf6 <_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap+0x1a6>
+  27ed41:	48 8d 5c 24 60       	lea    0x60(%rsp),%rbx
+/build/src/src/ml_kem/key.rs:612
+  27ed46:	48 89 df             	mov    %rbx,%rdi
+  27ed49:	4c 89 fd             	mov    %r15,%rbp
+  27ed4c:	4c 89 fe             	mov    %r15,%rsi
+  27ed4f:	4c 8b bc 24 b8 00 00 	mov    0xb8(%rsp),%r15
+  27ed56:	00 
+  27ed57:	4c 89 fa             	mov    %r15,%rdx
+  27ed5a:	4c 89 e1             	mov    %r12,%rcx
+  27ed5d:	e8 7e d3 32 00       	call   5ac0e0 <_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem5arith11decrypt_cpa>
+  27ed62:	48 8b 84 24 b0 00 00 	mov    0xb0(%rsp),%rax
+  27ed69:	00 
+_RINvNtCsgxBkk5gSRhY_4core3ptr19copy_nonoverlappinghECslddWxb5Ci21_10openssl_rs():
+/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:549
+  27ed6a:	f3 0f 6f 00          	movdqu (%rax),%xmm0
+  27ed6e:	f3 0f 6f 48 10       	movdqu 0x10(%rax),%xmm1
+  27ed73:	66 0f 7f 8c 24 90 00 	movdqa %xmm1,0x90(%rsp)
+  27ed7a:	00 00 
+  27ed7c:	66 0f 7f 84 24 80 00 	movdqa %xmm0,0x80(%rsp)
+  27ed83:	00 00 
+  27ed85:	48 89 e7             	mov    %rsp,%rdi
+_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap():
+/build/src/src/ml_kem/key.rs:618
+  27ed88:	ba 40 00 00 00       	mov    $0x40,%edx
+  27ed8d:	48 89 de             	mov    %rbx,%rsi
+  27ed90:	4c 89 e9             	mov    %r13,%rcx
+  27ed93:	4d 89 e0             	mov    %r12,%r8
+  27ed96:	e8 55 26 33 00       	call   5b13f0 <_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem5arith6hash_g>
+  27ed9b:	85 c0                	test   %eax,%eax
+  27ed9d:	48 8b 9c 24 c0 00 00 	mov    0xc0(%rsp),%rbx
+  27eda4:	00 
+  27eda5:	0f 84 27 01 00 00    	je     27eed2 <_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap+0x282>
+  27edab:	48 8d 54 24 20       	lea    0x20(%rsp),%rdx
+  27edb0:	48 8d 74 24 60       	lea    0x60(%rsp),%rsi
+/build/src/src/ml_kem/key.rs:625
+  27edb5:	48 89 df             	mov    %rbx,%rdi
+  27edb8:	4c 89 f9             	mov    %r15,%rcx
+  27edbb:	4d 89 e8             	mov    %r13,%r8
+  27edbe:	4d 89 e1             	mov    %r12,%r9
+  27edc1:	e8 4a de 32 00       	call   5acc10 <_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem5arith11encrypt_cpa>
+  27edc6:	85 c0                	test   %eax,%eax
+  27edc8:	0f 84 04 01 00 00    	je     27eed2 <_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap+0x282>
+/build/src/src/ml_kem/key.rs:635
+  27edce:	49 8b 46 28          	mov    0x28(%r14),%rax
+_RNCNvNtNtCslddWxb5Ci21_10openssl_rs7runtime3mem13CRYPTO_memcmp0B7_():
+/build/src/src/runtime/mem.rs:1144
+  27edd2:	48 85 c0             	test   %rax,%rax
+  27edd5:	0f 84 19 01 00 00    	je     27eef4 <_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap+0x2a4>
+_RNvXs3_NtNtCsgxBkk5gSRhY_4core4iter5rangeINtNtNtB9_3ops5range5RangejENtB5_17RangeIteratorImpl9spec_nextCslddWxb5Ci21_10openssl_rs():
+/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/iter/range.rs:900
+  27eddb:	48 83 f8 04          	cmp    $0x4,%rax
+  27eddf:	0f 83 1e 01 00 00    	jae    27ef03 <_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap+0x2b3>
+_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap():
+  27ede5:	31 d2                	xor    %edx,%edx
+  27ede7:	31 c9                	xor    %ecx,%ecx
+  27ede9:	4c 8b 8c 24 a8 00 00 	mov    0xa8(%rsp),%r9
+  27edf0:	00 
+  27edf1:	e9 08 02 00 00       	jmp    27effe <_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap+0x3ae>
+/build/src/src/ml_kem/key.rs:606
+  27edf6:	49 8b 0e             	mov    (%r14),%rcx
+/build/src/src/ml_kem/key.rs:603
+  27edf9:	48 8d 3d 90 a7 5a 00 	lea    0x5aa790(%rip),%rdi        # 829590 <_RNvNtNtCslddWxb5Ci21_10openssl_rs4x5098v3_bcons22BASIC_CONSTRAINTS_ITEM.llvm.12912508639959388475+0x308>
+  27ee00:	48 8d 35 af c4 40 00 	lea    0x40c4af(%rip),%rsi        # 68b2b6 <_RNvNtNtCslddWxb5Ci21_10openssl_rs3ssl7methods27DTLSV1_2_SERVER_METHOD_DATA+0x29e>
+  27ee07:	4c 8d 05 28 c5 40 00 	lea    0x40c528(%rip),%r8        # 68b336 <_RNvNtNtCslddWxb5Ci21_10openssl_rs3ssl7methods27DTLSV1_2_SERVER_METHOD_DATA+0x31e>
+  27ee0e:	ba 20 00 00 00       	mov    $0x20,%edx
+  27ee13:	41 b9 0e 00 00 00    	mov    $0xe,%r9d
+  27ee19:	e8 52 d7 ff ff       	call   27c570 <_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key14raise_with_alg>
+  27ee1e:	31 c0                	xor    %eax,%eax
+_RINvNtCsgxBkk5gSRhY_4core3ptr14write_volatilehECslddWxb5Ci21_10openssl_rs():
+/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:2234
+  27ee20:	c6 44 24 40 00       	movb   $0x0,0x40(%rsp)
+  27ee25:	c6 44 24 41 00       	movb   $0x0,0x41(%rsp)
+  27ee2a:	c6 44 24 42 00       	movb   $0x0,0x42(%rsp)
+  27ee2f:	c6 44 24 43 00       	movb   $0x0,0x43(%rsp)
+  27ee34:	c6 44 24 44 00       	movb   $0x0,0x44(%rsp)
+  27ee39:	c6 44 24 45 00       	movb   $0x0,0x45(%rsp)
+  27ee3e:	c6 44 24 46 00       	movb   $0x0,0x46(%rsp)
+  27ee43:	c6 44 24 47 00       	movb   $0x0,0x47(%rsp)
+  27ee48:	c6 44 24 48 00       	movb   $0x0,0x48(%rsp)
+  27ee4d:	c6 44 24 49 00       	movb   $0x0,0x49(%rsp)
+  27ee52:	c6 44 24 4a 00       	movb   $0x0,0x4a(%rsp)
+  27ee57:	c6 44 24 4b 00       	movb   $0x0,0x4b(%rsp)
+  27ee5c:	c6 44 24 4c 00       	movb   $0x0,0x4c(%rsp)
+  27ee61:	c6 44 24 4d 00       	movb   $0x0,0x4d(%rsp)
+  27ee66:	c6 44 24 4e 00       	movb   $0x0,0x4e(%rsp)
+  27ee6b:	c6 44 24 4f 00       	movb   $0x0,0x4f(%rsp)
+  27ee70:	c6 44 24 50 00       	movb   $0x0,0x50(%rsp)
+  27ee75:	c6 44 24 51 00       	movb   $0x0,0x51(%rsp)
+  27ee7a:	c6 44 24 52 00       	movb   $0x0,0x52(%rsp)
+  27ee7f:	c6 44 24 53 00       	movb   $0x0,0x53(%rsp)
+  27ee84:	c6 44 24 54 00       	movb   $0x0,0x54(%rsp)
+  27ee89:	c6 44 24 55 00       	movb   $0x0,0x55(%rsp)
+  27ee8e:	c6 44 24 56 00       	movb   $0x0,0x56(%rsp)
+  27ee93:	c6 44 24 57 00       	movb   $0x0,0x57(%rsp)
+  27ee98:	c6 44 24 58 00       	movb   $0x0,0x58(%rsp)
+  27ee9d:	c6 44 24 59 00       	movb   $0x0,0x59(%rsp)
+  27eea2:	c6 44 24 5a 00       	movb   $0x0,0x5a(%rsp)
+  27eea7:	c6 44 24 5b 00       	movb   $0x0,0x5b(%rsp)
+  27eeac:	c6 44 24 5c 00       	movb   $0x0,0x5c(%rsp)
+  27eeb1:	c6 44 24 5d 00       	movb   $0x0,0x5d(%rsp)
+  27eeb6:	c6 44 24 5e 00       	movb   $0x0,0x5e(%rsp)
+  27eebb:	c6 44 24 5f 00       	movb   $0x0,0x5f(%rsp)
+_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap():
+/build/src/src/ml_kem/key.rs:645
+  27eec0:	48 81 c4 c8 00 00 00 	add    $0xc8,%rsp
+  27eec7:	5b                   	pop    %rbx
+  27eec8:	41 5c                	pop    %r12
+  27eeca:	41 5d                	pop    %r13
+  27eecc:	41 5e                	pop    %r14
+  27eece:	41 5f                	pop    %r15
+  27eed0:	5d                   	pop    %rbp
+  27eed1:	c3                   	ret
+_RINvNtCsgxBkk5gSRhY_4core3ptr19copy_nonoverlappinghECslddWxb5Ci21_10openssl_rs():
+/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:549
+  27eed2:	66 0f 6f 44 24 40    	movdqa 0x40(%rsp),%xmm0
+  27eed8:	66 0f 6f 4c 24 50    	movdqa 0x50(%rsp),%xmm1
+  27eede:	48 8b 84 24 a8 00 00 	mov    0xa8(%rsp),%rax
+  27eee5:	00 
+  27eee6:	f3 0f 7f 48 10       	movdqu %xmm1,0x10(%rax)
+  27eeeb:	f3 0f 7f 00          	movdqu %xmm0,(%rax)
+_RINvNtCsgxBkk5gSRhY_4core3ptr14write_volatilehECslddWxb5Ci21_10openssl_rs():
+/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:2234
+  27eeef:	e9 95 01 00 00       	jmp    27f089 <_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap+0x439>
+_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap():
+  27eef4:	31 c0                	xor    %eax,%eax
+  27eef6:	4c 8b 8c 24 a8 00 00 	mov    0xa8(%rsp),%r9
+  27eefd:	00 
+_RNCNvNtNtCslddWxb5Ci21_10openssl_rs7runtime3mem13CRYPTO_memcmp0B7_():
+/build/src/src/runtime/mem.rs:1144
+  27eefe:	e9 16 01 00 00       	jmp    27f019 <_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap+0x3c9>
+_RNvXs3_NtNtCsgxBkk5gSRhY_4core4iter5rangeINtNtNtB9_3ops5range5RangejENtB5_17RangeIteratorImpl9spec_nextCslddWxb5Ci21_10openssl_rs():
+/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/iter/range.rs:900
+  27ef03:	48 83 f8 20          	cmp    $0x20,%rax
+  27ef07:	73 11                	jae    27ef1a <_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap+0x2ca>
+  27ef09:	31 c9                	xor    %ecx,%ecx
+  27ef0b:	31 d2                	xor    %edx,%edx
+  27ef0d:	4c 8b 8c 24 a8 00 00 	mov    0xa8(%rsp),%r9
+  27ef14:	00 
+  27ef15:	e9 8b 00 00 00       	jmp    27efa5 <_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap+0x355>
+_RNCNvNtNtCslddWxb5Ci21_10openssl_rs7runtime3mem13CRYPTO_memcmp0B7_():
+  27ef1a:	48 89 c1             	mov    %rax,%rcx
+  27ef1d:	48 83 e1 e0          	and    $0xffffffffffffffe0,%rcx
+  27ef21:	66 0f ef c0          	pxor   %xmm0,%xmm0
+  27ef25:	31 d2                	xor    %edx,%edx
+  27ef27:	66 0f ef c9          	pxor   %xmm1,%xmm1
+_RINvNtCsgxBkk5gSRhY_4core3ptr4readhECslddWxb5Ci21_10openssl_rs():
+  27ef2b:	0f 1f 44 00 00       	nopl   0x0(%rax,%rax,1)
+/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:1731
+  27ef30:	f3 0f 6f 54 15 00    	movdqu 0x0(%rbp,%rdx,1),%xmm2
+  27ef36:	f3 0f 6f 5c 15 10    	movdqu 0x10(%rbp,%rdx,1),%xmm3
+  27ef3c:	f3 0f 6f 24 13       	movdqu (%rbx,%rdx,1),%xmm4
+_RNCNvNtNtCslddWxb5Ci21_10openssl_rs7runtime3mem13CRYPTO_memcmp0B7_():
+/build/src/src/runtime/mem.rs:1156
+  27ef41:	66 0f ef e2          	pxor   %xmm2,%xmm4
+  27ef45:	66 0f eb cc          	por    %xmm4,%xmm1
+_RINvNtCsgxBkk5gSRhY_4core3ptr4readhECslddWxb5Ci21_10openssl_rs():
+/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:1731
+  27ef49:	f3 0f 6f 54 13 10    	movdqu 0x10(%rbx,%rdx,1),%xmm2
+_RNCNvNtNtCslddWxb5Ci21_10openssl_rs7runtime3mem13CRYPTO_memcmp0B7_():
+/build/src/src/runtime/mem.rs:1156
+  27ef4f:	66 0f ef d3          	pxor   %xmm3,%xmm2
+  27ef53:	66 0f eb c2          	por    %xmm2,%xmm0
+_RNvMs9_NtCsgxBkk5gSRhY_4core3numj13unchecked_add():
+/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/num/uint_macros.rs:973
+  27ef57:	48 83 c2 20          	add    $0x20,%rdx
+_RNvXs3_NtNtCsgxBkk5gSRhY_4core4iter5rangeINtNtNtB9_3ops5range5RangejENtB5_17RangeIteratorImpl9spec_nextCslddWxb5Ci21_10openssl_rs():
+/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/iter/range.rs:900
+  27ef5b:	48 39 d1             	cmp    %rdx,%rcx
+  27ef5e:	75 d0                	jne    27ef30 <_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap+0x2e0>
+  27ef60:	66 0f eb c1          	por    %xmm1,%xmm0
+  27ef64:	66 0f 70 c8 ee       	pshufd $0xee,%xmm0,%xmm1
+  27ef69:	66 0f eb c8          	por    %xmm0,%xmm1
+  27ef6d:	66 0f 70 c1 55       	pshufd $0x55,%xmm1,%xmm0
+  27ef72:	66 0f eb c1          	por    %xmm1,%xmm0
+  27ef76:	66 0f 6f c8          	movdqa %xmm0,%xmm1
+  27ef7a:	66 0f 72 d1 10       	psrld  $0x10,%xmm1
+  27ef7f:	66 0f eb c8          	por    %xmm0,%xmm1
+  27ef83:	66 0f 6f c1          	movdqa %xmm1,%xmm0
+  27ef87:	66 0f 71 d0 08       	psrlw  $0x8,%xmm0
+  27ef8c:	66 0f eb c1          	por    %xmm1,%xmm0
+  27ef90:	66 0f 7e c2          	movd   %xmm0,%edx
+  27ef94:	48 39 c8             	cmp    %rcx,%rax
+  27ef97:	4c 8b 8c 24 a8 00 00 	mov    0xa8(%rsp),%r9
+  27ef9e:	00 
+  27ef9f:	74 71                	je     27f012 <_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap+0x3c2>
+_RNCNvNtNtCslddWxb5Ci21_10openssl_rs7runtime3mem13CRYPTO_memcmp0B7_():
+  27efa1:	a8 1c                	test   $0x1c,%al
+  27efa3:	74 59                	je     27effe <_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap+0x3ae>
+  27efa5:	48 89 ce             	mov    %rcx,%rsi
+  27efa8:	48 89 c1             	mov    %rax,%rcx
+  27efab:	48 83 e1 fc          	and    $0xfffffffffffffffc,%rcx
+  27efaf:	0f b6 d2             	movzbl %dl,%edx
+  27efb2:	66 0f 6e c2          	movd   %edx,%xmm0
+_RINvNtCsgxBkk5gSRhY_4core3ptr4readhECslddWxb5Ci21_10openssl_rs():
+  27efb6:	66 2e 0f 1f 84 00 00 	cs nopw 0x0(%rax,%rax,1)
+  27efbd:	00 00 00 
+/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:1731
+  27efc0:	8b 14 33             	mov    (%rbx,%rsi,1),%edx
+_RNCNvNtNtCslddWxb5Ci21_10openssl_rs7runtime3mem13CRYPTO_memcmp0B7_():
+/build/src/src/runtime/mem.rs:1156
+  27efc3:	33 54 35 00          	xor    0x0(%rbp,%rsi,1),%edx
+  27efc7:	66 0f 6e ca          	movd   %edx,%xmm1
+  27efcb:	66 0f eb c1          	por    %xmm1,%xmm0
+_RNvMs9_NtCsgxBkk5gSRhY_4core3numj13unchecked_add():
+/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/num/uint_macros.rs:973
+  27efcf:	48 83 c6 04          	add    $0x4,%rsi
+_RNvXs3_NtNtCsgxBkk5gSRhY_4core4iter5rangeINtNtNtB9_3ops5range5RangejENtB5_17RangeIteratorImpl9spec_nextCslddWxb5Ci21_10openssl_rs():
+/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/iter/range.rs:900
+  27efd3:	48 39 f1             	cmp    %rsi,%rcx
+  27efd6:	75 e8                	jne    27efc0 <_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap+0x370>
+  27efd8:	66 0f 6f c8          	movdqa %xmm0,%xmm1
+  27efdc:	66 0f 72 d1 10       	psrld  $0x10,%xmm1
+  27efe1:	66 0f eb c8          	por    %xmm0,%xmm1
+  27efe5:	66 0f 6f c1          	movdqa %xmm1,%xmm0
+  27efe9:	66 0f 71 d0 08       	psrlw  $0x8,%xmm0
+  27efee:	66 0f eb c1          	por    %xmm1,%xmm0
+  27eff2:	66 0f 7e c2          	movd   %xmm0,%edx
+  27eff6:	eb 15                	jmp    27f00d <_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap+0x3bd>
+EVP_DigestInit_ex():
+/build/src/src/evp/digest.rs:2465
+  27eff8:	ff 15 9a b6 66 00    	call   *0x66b69a(%rip)        # 8ea698 <_DYNAMIC+0x25b8>
+_RINvNtCsgxBkk5gSRhY_4core3ptr4readhECslddWxb5Ci21_10openssl_rs():
+/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:1731
+  27effe:	0f b6 34 0b          	movzbl (%rbx,%rcx,1),%esi
+_RNCNvNtNtCslddWxb5Ci21_10openssl_rs7runtime3mem13CRYPTO_memcmp0B7_():
+/build/src/src/runtime/mem.rs:1156
+  27f002:	40 32 74 0d 00       	xor    0x0(%rbp,%rcx,1),%sil
+_RNvMs9_NtCsgxBkk5gSRhY_4core3numj13unchecked_add():
+/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/num/uint_macros.rs:973
+  27f007:	48 ff c1             	inc    %rcx
+_RNCNvNtNtCslddWxb5Ci21_10openssl_rs7runtime3mem13CRYPTO_memcmp0B7_():
+/build/src/src/runtime/mem.rs:1156
+  27f00a:	40 08 f2             	or     %sil,%dl
+_RNvXs3_NtNtCsgxBkk5gSRhY_4core4iter5rangeINtNtNtB9_3ops5range5RangejENtB5_17RangeIteratorImpl9spec_nextCslddWxb5Ci21_10openssl_rs():
+/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/iter/range.rs:900
+  27f00d:	48 39 c8             	cmp    %rcx,%rax
+  27f010:	75 ec                	jne    27effe <_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap+0x3ae>
+_RNCNvNtNtCslddWxb5Ci21_10openssl_rs7runtime3mem13CRYPTO_memcmp0B7_():
+/build/src/src/runtime/mem.rs:1158
+  27f012:	31 c0                	xor    %eax,%eax
+  27f014:	84 d2                	test   %dl,%dl
+  27f016:	0f 95 c0             	setne  %al
+_RINvNtCsgxBkk5gSRhY_4core4hint9black_boxmECslddWxb5Ci21_10openssl_rs():
+/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/hint.rs:491
+  27f019:	89 84 24 a0 00 00 00 	mov    %eax,0xa0(%rsp)
+  27f020:	48 8d 84 24 a0 00 00 	lea    0xa0(%rsp),%rax
+  27f027:	00 
+  27f028:	31 c9                	xor    %ecx,%ecx
+_RNvNtNtCslddWxb5Ci21_10openssl_rs7runtime13constant_time22constant_time_eq_int_8():
+/build/src/src/runtime/constant_time.rs:251
+  27f02a:	83 bc 24 a0 00 00 00 	cmpl   $0x0,0xa0(%rsp)
+  27f031:	00 
+  27f032:	ba ff 00 00 00       	mov    $0xff,%edx
+  27f037:	48 0f 45 d1          	cmovne %rcx,%rdx
+  27f03b:	48 89 d6             	mov    %rdx,%rsi
+  27f03e:	48 f7 d6             	not    %rsi
+_RNvNtNtCslddWxb5Ci21_10openssl_rs7runtime13constant_time22constant_time_select_8():
+  27f041:	66 66 66 66 66 66 2e 	data16 data16 data16 data16 data16 cs nopw 0x0(%rax,%rax,1)
+  27f048:	0f 1f 84 00 00 00 00 
+  27f04f:	00 
+/build/src/src/runtime/constant_time.rs:137
+  27f050:	0f b6 3c 0c          	movzbl (%rsp,%rcx,1),%edi
+  27f054:	44 0f b6 44 0c 40    	movzbl 0x40(%rsp,%rcx,1),%r8d
+_RINvNtCsgxBkk5gSRhY_4core4hint9black_boxjECslddWxb5Ci21_10openssl_rs():
+/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/hint.rs:491
+  27f05a:	48 89 94 24 a0 00 00 	mov    %rdx,0xa0(%rsp)
+  27f061:	00 
+_RNvNtNtCslddWxb5Ci21_10openssl_rs7runtime13constant_time20constant_time_select():
+/build/src/src/runtime/constant_time.rs:129
+  27f062:	23 bc 24 a0 00 00 00 	and    0xa0(%rsp),%edi
+_RINvNtCsgxBkk5gSRhY_4core4hint9black_boxjECslddWxb5Ci21_10openssl_rs():
+/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/hint.rs:491
+  27f069:	48 89 b4 24 a0 00 00 	mov    %rsi,0xa0(%rsp)
+  27f070:	00 
+_RNvNtNtCslddWxb5Ci21_10openssl_rs7runtime13constant_time20constant_time_select():
+/build/src/src/runtime/constant_time.rs:129
+  27f071:	44 23 84 24 a0 00 00 	and    0xa0(%rsp),%r8d
+  27f078:	00 
+  27f079:	41 09 f8             	or     %edi,%r8d
+_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap():
+/build/src/src/ml_kem/key.rs:638
+  27f07c:	45 88 04 09          	mov    %r8b,(%r9,%rcx,1)
+_RNvMs9_NtCsgxBkk5gSRhY_4core3numj13unchecked_add():
+/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/num/uint_macros.rs:973
+  27f080:	48 ff c1             	inc    %rcx
+_RNvXsU_NtNtCsgxBkk5gSRhY_4core3cmp5implsjNtB7_10PartialOrd2lt():
+/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/cmp.rs:1916
+  27f083:	48 83 f9 20          	cmp    $0x20,%rcx
+_RNvXs3_NtNtCsgxBkk5gSRhY_4core4iter5rangeINtNtNtB9_3ops5range5RangejENtB5_17RangeIteratorImpl9spec_nextCslddWxb5Ci21_10openssl_rs():
+/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/iter/range.rs:900
+  27f087:	75 c7                	jne    27f050 <_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap+0x400>
+_RINvNtCsgxBkk5gSRhY_4core3ptr14write_volatilehECslddWxb5Ci21_10openssl_rs():
+/rustc/48a229ceaefd4985c50990b14116b6d856af0985/library/core/src/ptr/mod.rs:2234
+  27f089:	c6 44 24 60 00       	movb   $0x0,0x60(%rsp)
+  27f08e:	c6 44 24 61 00       	movb   $0x0,0x61(%rsp)
+  27f093:	c6 44 24 62 00       	movb   $0x0,0x62(%rsp)
+  27f098:	c6 44 24 63 00       	movb   $0x0,0x63(%rsp)
+  27f09d:	c6 44 24 64 00       	movb   $0x0,0x64(%rsp)
+  27f0a2:	c6 44 24 65 00       	movb   $0x0,0x65(%rsp)
+  27f0a7:	c6 44 24 66 00       	movb   $0x0,0x66(%rsp)
+  27f0ac:	c6 44 24 67 00       	movb   $0x0,0x67(%rsp)
+  27f0b1:	c6 44 24 68 00       	movb   $0x0,0x68(%rsp)
+  27f0b6:	c6 44 24 69 00       	movb   $0x0,0x69(%rsp)
+  27f0bb:	c6 44 24 6a 00       	movb   $0x0,0x6a(%rsp)
+  27f0c0:	c6 44 24 6b 00       	movb   $0x0,0x6b(%rsp)
+  27f0c5:	c6 44 24 6c 00       	movb   $0x0,0x6c(%rsp)
+  27f0ca:	c6 44 24 6d 00       	movb   $0x0,0x6d(%rsp)
+  27f0cf:	c6 44 24 6e 00       	movb   $0x0,0x6e(%rsp)
+  27f0d4:	c6 44 24 6f 00       	movb   $0x0,0x6f(%rsp)
+  27f0d9:	c6 44 24 70 00       	movb   $0x0,0x70(%rsp)
+  27f0de:	c6 44 24 71 00       	movb   $0x0,0x71(%rsp)
+  27f0e3:	c6 44 24 72 00       	movb   $0x0,0x72(%rsp)
+  27f0e8:	c6 44 24 73 00       	movb   $0x0,0x73(%rsp)
+  27f0ed:	c6 44 24 74 00       	movb   $0x0,0x74(%rsp)
+  27f0f2:	c6 44 24 75 00       	movb   $0x0,0x75(%rsp)
+  27f0f7:	c6 44 24 76 00       	movb   $0x0,0x76(%rsp)
+  27f0fc:	c6 44 24 77 00       	movb   $0x0,0x77(%rsp)
+  27f101:	c6 44 24 78 00       	movb   $0x0,0x78(%rsp)
+  27f106:	c6 44 24 79 00       	movb   $0x0,0x79(%rsp)
+  27f10b:	c6 44 24 7a 00       	movb   $0x0,0x7a(%rsp)
+  27f110:	c6 44 24 7b 00       	movb   $0x0,0x7b(%rsp)
+  27f115:	c6 44 24 7c 00       	movb   $0x0,0x7c(%rsp)
+  27f11a:	c6 44 24 7d 00       	movb   $0x0,0x7d(%rsp)
+  27f11f:	c6 44 24 7e 00       	movb   $0x0,0x7e(%rsp)
+  27f124:	c6 44 24 7f 00       	movb   $0x0,0x7f(%rsp)
+  27f129:	c6 04 24 00          	movb   $0x0,(%rsp)
+  27f12d:	c6 44 24 01 00       	movb   $0x0,0x1(%rsp)
+  27f132:	c6 44 24 02 00       	movb   $0x0,0x2(%rsp)
+  27f137:	c6 44 24 03 00       	movb   $0x0,0x3(%rsp)
+  27f13c:	c6 44 24 04 00       	movb   $0x0,0x4(%rsp)
+  27f141:	c6 44 24 05 00       	movb   $0x0,0x5(%rsp)
+  27f146:	c6 44 24 06 00       	movb   $0x0,0x6(%rsp)
+  27f14b:	c6 44 24 07 00       	movb   $0x0,0x7(%rsp)
+  27f150:	c6 44 24 08 00       	movb   $0x0,0x8(%rsp)
+  27f155:	c6 44 24 09 00       	movb   $0x0,0x9(%rsp)
+  27f15a:	c6 44 24 0a 00       	movb   $0x0,0xa(%rsp)
+  27f15f:	c6 44 24 0b 00       	movb   $0x0,0xb(%rsp)
+  27f164:	c6 44 24 0c 00       	movb   $0x0,0xc(%rsp)
+  27f169:	c6 44 24 0d 00       	movb   $0x0,0xd(%rsp)
+  27f16e:	c6 44 24 0e 00       	movb   $0x0,0xe(%rsp)
+  27f173:	c6 44 24 0f 00       	movb   $0x0,0xf(%rsp)
+  27f178:	c6 44 24 10 00       	movb   $0x0,0x10(%rsp)
+  27f17d:	c6 44 24 11 00       	movb   $0x0,0x11(%rsp)
+  27f182:	c6 44 24 12 00       	movb   $0x0,0x12(%rsp)
+  27f187:	c6 44 24 13 00       	movb   $0x0,0x13(%rsp)
+  27f18c:	c6 44 24 14 00       	movb   $0x0,0x14(%rsp)
+  27f191:	c6 44 24 15 00       	movb   $0x0,0x15(%rsp)
+  27f196:	c6 44 24 16 00       	movb   $0x0,0x16(%rsp)
+  27f19b:	c6 44 24 17 00       	movb   $0x0,0x17(%rsp)
+  27f1a0:	c6 44 24 18 00       	movb   $0x0,0x18(%rsp)
+  27f1a5:	c6 44 24 19 00       	movb   $0x0,0x19(%rsp)
+  27f1aa:	c6 44 24 1a 00       	movb   $0x0,0x1a(%rsp)
+  27f1af:	c6 44 24 1b 00       	movb   $0x0,0x1b(%rsp)
+  27f1b4:	c6 44 24 1c 00       	movb   $0x0,0x1c(%rsp)
+  27f1b9:	c6 44 24 1d 00       	movb   $0x0,0x1d(%rsp)
+  27f1be:	c6 44 24 1e 00       	movb   $0x0,0x1e(%rsp)
+  27f1c3:	c6 44 24 1f 00       	movb   $0x0,0x1f(%rsp)
+  27f1c8:	c6 44 24 20 00       	movb   $0x0,0x20(%rsp)
+  27f1cd:	c6 44 24 21 00       	movb   $0x0,0x21(%rsp)
+  27f1d2:	c6 44 24 22 00       	movb   $0x0,0x22(%rsp)
+  27f1d7:	c6 44 24 23 00       	movb   $0x0,0x23(%rsp)
+  27f1dc:	c6 44 24 24 00       	movb   $0x0,0x24(%rsp)
+  27f1e1:	c6 44 24 25 00       	movb   $0x0,0x25(%rsp)
+  27f1e6:	c6 44 24 26 00       	movb   $0x0,0x26(%rsp)
+  27f1eb:	c6 44 24 27 00       	movb   $0x0,0x27(%rsp)
+  27f1f0:	c6 44 24 28 00       	movb   $0x0,0x28(%rsp)
+  27f1f5:	c6 44 24 29 00       	movb   $0x0,0x29(%rsp)
+  27f1fa:	c6 44 24 2a 00       	movb   $0x0,0x2a(%rsp)
+  27f1ff:	c6 44 24 2b 00       	movb   $0x0,0x2b(%rsp)
+  27f204:	c6 44 24 2c 00       	movb   $0x0,0x2c(%rsp)
+  27f209:	c6 44 24 2d 00       	movb   $0x0,0x2d(%rsp)
+  27f20e:	c6 44 24 2e 00       	movb   $0x0,0x2e(%rsp)
+  27f213:	c6 44 24 2f 00       	movb   $0x0,0x2f(%rsp)
+  27f218:	c6 44 24 30 00       	movb   $0x0,0x30(%rsp)
+  27f21d:	c6 44 24 31 00       	movb   $0x0,0x31(%rsp)
+  27f222:	c6 44 24 32 00       	movb   $0x0,0x32(%rsp)
+  27f227:	c6 44 24 33 00       	movb   $0x0,0x33(%rsp)
+  27f22c:	c6 44 24 34 00       	movb   $0x0,0x34(%rsp)
+  27f231:	c6 44 24 35 00       	movb   $0x0,0x35(%rsp)
+  27f236:	c6 44 24 36 00       	movb   $0x0,0x36(%rsp)
+  27f23b:	c6 44 24 37 00       	movb   $0x0,0x37(%rsp)
+  27f240:	c6 44 24 38 00       	movb   $0x0,0x38(%rsp)
+  27f245:	c6 44 24 39 00       	movb   $0x0,0x39(%rsp)
+  27f24a:	c6 44 24 3a 00       	movb   $0x0,0x3a(%rsp)
+  27f24f:	c6 44 24 3b 00       	movb   $0x0,0x3b(%rsp)
+  27f254:	c6 44 24 3c 00       	movb   $0x0,0x3c(%rsp)
+  27f259:	c6 44 24 3d 00       	movb   $0x0,0x3d(%rsp)
+  27f25e:	c6 44 24 3e 00       	movb   $0x0,0x3e(%rsp)
+  27f263:	c6 44 24 3f 00       	movb   $0x0,0x3f(%rsp)
+  27f268:	b8 01 00 00 00       	mov    $0x1,%eax
+  27f26d:	e9 ae fb ff ff       	jmp    27ee20 <_RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap+0x1d0>

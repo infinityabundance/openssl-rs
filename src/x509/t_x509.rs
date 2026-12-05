@@ -71,6 +71,7 @@ use crate::asn1::prim::ASN1_INTEGER_get_int64;
 use crate::asn1::text::i2a_ASN1_OBJECT;
 use crate::asn1::time::ossl_asn1_time_print_ex;
 use crate::asn1::x_algor::X509Algor;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc};
 use crate::evp::digest::{EVP_Digest, EVP_MD_fetch, EVP_MD_free, EvpMd};
 use crate::evp::pkey::EVP_PKEY_print_public;
 use crate::evp::pkey_asn1::EVP_PKEY_asn1_find;
@@ -84,7 +85,6 @@ use crate::runtime::err::err_sites::ErrSite;
 use crate::runtime::err::{
     raise_site, ERR_add_error_mem_bio, ERR_pop_to_mark, ERR_print_errors, ERR_set_mark,
 };
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{Asn1Object, NID_undef, OBJ_find_sigid_algs, OBJ_obj2nid, OBJ_obj2txt};
 use crate::runtime::owned_str::OwnedStr;

@@ -1,0 +1,41 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.00s
+     Running unittests src/lib.rs (target/debug/deps/openssl_rs-1d7d0450c203e5d1)
+
+running 34 tests
+test ec::ecdsa_ossl::tests::a_forced_out_of_range_nonce_redraws_within_the_kdf ... ok
+test ec::ecdsa_ossl::tests::a_forced_zero_nonce_redraws_the_typed_draw ... ok
+test ec::ecdsa_ossl::tests::a_forced_zero_r_redraws_the_nonce ... ok
+test ec::ecdsa_ossl::tests::a_forced_redraw_does_not_reuse_the_previous_typed_inverse ... ok
+test ec::ecdsa_ossl::tests::a_one_limb_perturbation_changes_the_reference ... ok
+test ec::ecdsa_ossl::tests::a_method_provided_mul_refuses_the_typed_nonce_path ... ok
+test ec::ecdsa_ossl::tests::ctgrind_declassification_cannot_mask_a_reused_secret_length_word ... ok
+test ec::ecdsa_ossl::tests::a_private_scalar_wider_than_the_order_is_refused_at_the_authority_site ... ok
+test ec::ecdsa_ossl::tests::a_four_limb_private_scalar_at_or_above_the_order_takes_the_typed_arm ... ok
+test ec::ecdsa_ossl::tests::ecdsa_signing_allocation_census ... ok
+test ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_ex_taints_nonce_inverse ... ok
+test ec::ecdsa_ossl::tests::every_allocation_failure_in_ecdsa_operations_returns_an_error ... ok
+test ec::ecdsa_ossl::tests::every_allocation_failure_in_the_typed_setup_is_reported ... ok
+test ec::ecdsa_ossl::tests::a_negative_private_scalar_takes_the_typed_arm_and_signs_its_magnitude ... ok
+test ec::ecdsa_ossl::tests::the_deterministic_entry_does_not_redraw_on_zero_s ... ok
+test ec::ecdsa_ossl::tests::the_fixed_width_storage_is_invisible_to_the_word_predicates ... ok
+test ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key ... ok
+test ec::ecdsa_ossl::tests::the_deterministic_entry_consumes_the_typed_nonce_and_matches_the_generic_path ... ok
+test ec::ecdsa_ossl::tests::the_scalar_arithmetic_reduces_mod_order_not_the_field_prime ... ok
+test ec::ecdsa_ossl::tests::the_sign_entry_routes_the_standard_group_through_the_typed_arm ... ok
+test ec::ecdsa_ossl::tests::the_deterministic_entry_reports_an_encoder_allocation_failure ... ok
+test ec::ecdsa_ossl::tests::the_sign_path_reads_the_key_owned_scalar_not_the_callers_bignum ... ok
+test ec::ecdsa_ossl::tests::the_low_level_sign_entry_reports_an_encoder_allocation_failure ... ok
+test ec::ecdsa_ossl::tests::the_typed_nonce_draws_stop_at_the_authority_bounds ... ok
+test ec::ecdsa_ossl::tests::the_typed_nonce_kdf_matches_the_bignum_kdf ... ok
+test ec::ecdsa_ossl::tests::the_typed_nonce_range_check_matches_bn_ucmp ... ok
+test ec::ecdsa_ossl::tests::the_typed_nonce_range_draw_matches_the_bignum_draw ... ok
+test ec::ecdsa_ossl::tests::the_signature_satisfies_its_defining_equation ... ok
+test ec::ecdsa_ossl::tests::the_typed_r_reduction_matches_bn_nnmod ... ok
+test ec::ecdsa_ossl::tests::the_typed_scalar_path_matches_the_generic_montgomery_sequence ... ok
+test ec::ecdsa_ossl::tests::the_typed_scalar_path_matches_the_generic_sequence_at_or_above_the_order ... ok
+test ec::ecdsa_ossl::tests::the_typed_k_times_g_x_matches_the_generic_path ... ok
+test ec::ecdsa_ossl::tests::the_typed_nonce_signature_matches_the_pre_change_path ... ok
+test ec::ecdsa_ossl::tests::the_typed_inverse_hand_off_matches_the_bignum_path ... ok
+
+test result: ok. 34 passed; 0 failed; 0 ignored; 0 measured; 2704 filtered out; finished in 0.34s
+

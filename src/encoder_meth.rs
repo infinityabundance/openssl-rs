@@ -55,6 +55,7 @@ use crate::context::namemap::{
     ossl_namemap_num2name, ossl_namemap_stored,
 };
 use crate::context::{lib_ctx_get_data, lib_ctx_get_descriptor, OSSL_LIB_CTX_ENCODER_STORE_INDEX};
+use crate::crypto_abi::CRYPTO_free;
 use crate::encoder_lib::{
     ossl_encoder_instance_free, OSSL_ENCODER_CTX_get_num_encoders,
     OSSL_ENCODER_INSTANCE_get_encoder, OSSL_ENCODER_INSTANCE_get_encoder_ctx,
@@ -76,7 +77,6 @@ use crate::provider::activate::OsslAlgorithm;
 use crate::provider::{ossl_provider_libctx, ossl_provider_up_ref, OsslProvider};
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::CRYPTO_free;
 use crate::runtime::stack::{OPENSSL_sk_pop_free, OPENSSL_sk_value, OpenSslStack};
 
 /// `#define NAME_SEPARATOR ':'` — `crypto/encode_decode/encoder_meth.c:25`.

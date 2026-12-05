@@ -50,6 +50,7 @@ use core::sync::atomic::{AtomicI32, Ordering};
 
 use crate::asn1::prim::ASN1_OBJECT_free;
 use crate::context::dispatch::{entry_function, OsslDispatch};
+use crate::crypto_abi::CRYPTO_free;
 use crate::evp::algorithm::ossl_algorithm_get1_first_name;
 use crate::evp::fetch::{
     evp_generic_do_all, evp_generic_fetch, evp_is_a, evp_names_do_all, GenericDoAllFn,
@@ -65,7 +66,6 @@ use crate::provider::{ossl_provider_ctx, ossl_provider_free, ossl_provider_up_re
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx, RawCtx};
 use crate::runtime::err::{err_sites, raise_site};
 use crate::runtime::init::{OPENSSL_init_crypto, OPENSSL_INIT_ADD_ALL_CIPHERS};
-use crate::runtime::mem::CRYPTO_free;
 use crate::runtime::obj::{
     NID_undef, OBJ_NAME_do_all, OBJ_NAME_do_all_sorted, OBJ_NAME_get, OBJ_get0_data, OBJ_nid2ln,
     OBJ_nid2obj, OBJ_nid2sn, ObjName,

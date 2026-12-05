@@ -1,0 +1,25 @@
+source_commit a9cbd6141baffc26a9d12306bb228a875be06616
+source_tree_fingerprint 83d08614c35abc2181065c821ec82cb0106af1763699f887ec6be7adb1beb30b
+source_files 901
+src_diff_sha256 37fa8cbaf98db64a9e7f94b1fb19b6ac7355d490c72723782e8279eb86ab6b4a
+tracked_dirty_lines 5
+arith_rs_sha256 071356abdb2d582b06b757f21ab1bb83050eb01b89f448a59c0c6e18cdfcbc0f
+dh_key_rs_sha256 567f119c8ee0ba3f5290f0385e7030f1f7dab9b32fd314fac8e8ca030e74de11
+rsa_ossl_rs_sha256 54169a8a919facdfbcaf5e530b053d750122c9b3388d4f6e230338c7bb1ab095
+rsa_fixture_sha256 e21dc60477d01d7524cbeb840f15f6d03abf043adebff811d0ad2a9d8fa4e4f1
+constant_time_sha256 277ed2bd06eb4c9f605ad2445c42738b7d26e7d05302aed3bebc64801bfecc73
+cargo_lock_sha256 5a9e8b9d2cfd1fd815306789df15cc55fa0d7b7abb95d97734c80306462a708e
+rustc rustc 1.98.1 (48a229cea 2026-09-01)
+cargo cargo 1.98.1 (797e8a9bc 2026-08-05)
+cc cc (Debian 12.2.0-14+deb12u1) 12.2.0
+target_triple x86_64-unknown-linux-gnu
+profile release (overflow-checks=true, panic=unwind; Cargo.toml [profile.release])
+flags cargo build --release --lib --offline; CARGO_BUILD_JOBS=4
+archive_sha256 9d20bb0c3921435bdbbdcb01556ddb476c8a3c494f29d8f98c6767db7b4a1be0
+dso_sha256 75d1740cbc34a52fa1c5d13576f2d02cd2be7504732eb5f6beb1db0be081ecd8
+dso_size 17299856
+build_id 2180b37ecc3b3dd54c7a90034c283e28ece96216
+court_image openssl-rs-court:1
+court_mem_max 8589934592
+court_mem_peak_after_build 5717975040
+rlmit_data_kib 8388608

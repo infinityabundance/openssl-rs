@@ -1256,7 +1256,8 @@ mod tests {
     #[test]
     fn cms_pwri_set0_password_wipes_and_replaces_the_previous_password() {
         use crate::cms::cms_asn1::CmsPasswordRecipientInfo;
-        use crate::runtime::mem::{free_probe, CRYPTO_malloc};
+        use crate::crypto_abi::CRYPTO_malloc;
+        use crate::runtime::mem::free_probe;
 
         let old_len = 11usize;
         let old_text = b"sekret-pass";

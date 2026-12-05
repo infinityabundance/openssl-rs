@@ -1,0 +1,47 @@
+integrate/pq-repairs build gate — platform verification
+recorded 2026-12-02
+
+source identity
+  HEAD            cfbbe200031186fc597f520b44ad968c7165fe54
+  branch          integrate/pq-repairs
+  worktree        no tracked modifications (untracked artifacts/ and
+                  forensics/reference/ pre-existing, not touched by this gate)
+
+host memory before (free -g)
+  Mem:  total 45  used 11  free 33  shared 0  buff/cache 1  available 34
+  Swap: total 45  used 11  free 34
+
+cap derivation (§24.4)
+  available                     34 GiB
+  min(4, available - 8) = min(4, 26) = 4 GiB
+  floor 2 GiB                   met
+  operative cap                 4 GiB cgroup / 4 GiB RLIMIT_DATA (court default 4194304 KiB)
+
+court identity
+  container     openssl-rs-court (Up 47 hours), image openssl-rs-court:1
+  HostConfig.Memory       4294967296 (4 GiB)
+  HostConfig.MemorySwap   4294967296 (4 GiB)
+  cgroup memory.max       4294967296
+  per-exec RLIMIT_DATA    4194304 KiB (4 GiB)
+  other venues running    openssl-rs-rel2ec, openssl-rs-keyclass-*, openssl-rs-frc4cand2046
+                          (idle: 464-488 KiB each, 3-4 GiB caps; no concurrent heavy work)
+
+cgroup counters
+  before gate
+    memory.current        524210176 B  (0.49 GiB, after clippy)
+    memory.peak           4294967296   (4.00 GiB — already saturated by earlier sessions)
+    memory.events oom     0
+    memory.events oom_kill 0
+    memory.events max     98877
+  after gate
+    memory.current        1124487168 B (1.05 GiB)
+    memory.peak           4294967296   (4.00 GiB)
+    memory.events oom     0
+    memory.events oom_kill 0
+    memory.events max     103252
+
+notes on peak
+  memory.peak is a container-wide high-water mark that was already at the 4 GiB
+  ceiling before this gate ran, so it is an upper bound on this run, not a
+  per-run measurement. The absence of a cgroup OOM is established independently
+  by oom=0 / oom_kill=0. No RLIMIT_DATA failure occurred in any step.

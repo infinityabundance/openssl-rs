@@ -36,6 +36,7 @@ use core::ptr;
 use core::sync::atomic::AtomicI32;
 
 use crate::context::dispatch::{entry_function, OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_zalloc};
 use crate::evp::algorithm::ossl_algorithm_get1_first_name;
 use crate::evp::fetch::{
     evp_generic_do_all, evp_generic_fetch, evp_generic_fetch_from_prov, evp_is_a, evp_names_do_all,
@@ -68,7 +69,6 @@ use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::err::{
     err_sites, raise_site, ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark,
 };
-use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
 
 /// `OSSL_OP_KEYEXCH` — `include/openssl/core_dispatch.h`.

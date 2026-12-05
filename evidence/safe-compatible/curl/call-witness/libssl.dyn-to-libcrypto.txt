@@ -1,0 +1,5 @@
+CRYPTO_free
+CRYPTO_malloc
+ERR_get_state
+OPENSSL_init_crypto
+conf_ssl_name_find

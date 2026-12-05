@@ -1,0 +1,50 @@
+round 1 old
+modexp bits=2048 iterations=50 us_per_call=2546.0 allocs_per_call=n/a
+modexp bits=3072 iterations=20 us_per_call=8530.4 allocs_per_call=n/a
+modexp bits=8192 iterations=4 us_per_call=176561.3 allocs_per_call=n/a
+rsa2048_crt iterations=50 us_per_call=540.4 allocs_per_call=n/a
+round 1 new
+modexp bits=2048 iterations=50 us_per_call=2610.2 allocs_per_call=n/a
+modexp bits=3072 iterations=20 us_per_call=8749.9 allocs_per_call=n/a
+modexp bits=8192 iterations=4 us_per_call=180109.0 allocs_per_call=n/a
+rsa2048_crt iterations=50 us_per_call=564.9 allocs_per_call=n/a
+round 2 old
+modexp bits=2048 iterations=50 us_per_call=2535.2 allocs_per_call=n/a
+modexp bits=3072 iterations=20 us_per_call=8511.3 allocs_per_call=n/a
+modexp bits=8192 iterations=4 us_per_call=176489.5 allocs_per_call=n/a
+rsa2048_crt iterations=50 us_per_call=541.3 allocs_per_call=n/a
+round 2 new
+modexp bits=2048 iterations=50 us_per_call=2596.4 allocs_per_call=n/a
+modexp bits=3072 iterations=20 us_per_call=8746.8 allocs_per_call=n/a
+modexp bits=8192 iterations=4 us_per_call=180057.7 allocs_per_call=n/a
+rsa2048_crt iterations=50 us_per_call=563.5 allocs_per_call=n/a
+round 3 old
+modexp bits=2048 iterations=50 us_per_call=2534.6 allocs_per_call=n/a
+modexp bits=3072 iterations=20 us_per_call=8543.9 allocs_per_call=n/a
+modexp bits=8192 iterations=4 us_per_call=176351.4 allocs_per_call=n/a
+rsa2048_crt iterations=50 us_per_call=540.5 allocs_per_call=n/a
+round 3 new
+modexp bits=2048 iterations=50 us_per_call=2578.7 allocs_per_call=n/a
+modexp bits=3072 iterations=20 us_per_call=8743.2 allocs_per_call=n/a
+modexp bits=8192 iterations=4 us_per_call=180462.1 allocs_per_call=n/a
+rsa2048_crt iterations=50 us_per_call=563.3 allocs_per_call=n/a
+round 4 old
+modexp bits=2048 iterations=50 us_per_call=2557.6 allocs_per_call=n/a
+modexp bits=3072 iterations=20 us_per_call=8546.0 allocs_per_call=n/a
+modexp bits=8192 iterations=4 us_per_call=176649.5 allocs_per_call=n/a
+rsa2048_crt iterations=50 us_per_call=540.3 allocs_per_call=n/a
+round 4 new
+modexp bits=2048 iterations=50 us_per_call=2636.1 allocs_per_call=n/a
+modexp bits=3072 iterations=20 us_per_call=8778.7 allocs_per_call=n/a
+modexp bits=8192 iterations=4 us_per_call=180452.9 allocs_per_call=n/a
+rsa2048_crt iterations=50 us_per_call=566.0 allocs_per_call=n/a
+round 5 old
+modexp bits=2048 iterations=50 us_per_call=2575.3 allocs_per_call=n/a
+modexp bits=3072 iterations=20 us_per_call=8524.7 allocs_per_call=n/a
+modexp bits=8192 iterations=4 us_per_call=176482.0 allocs_per_call=n/a
+rsa2048_crt iterations=50 us_per_call=539.2 allocs_per_call=n/a
+round 5 new
+modexp bits=2048 iterations=50 us_per_call=2616.5 allocs_per_call=n/a
+modexp bits=3072 iterations=20 us_per_call=8779.4 allocs_per_call=n/a
+modexp bits=8192 iterations=4 us_per_call=180085.0 allocs_per_call=n/a
+rsa2048_crt iterations=50 us_per_call=565.9 allocs_per_call=n/a

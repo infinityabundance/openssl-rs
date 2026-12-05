@@ -46,6 +46,7 @@ use crate::asn1::layout::Asn1String;
 use crate::asn1::prim::ASN1_OBJECT_free;
 use crate::asn1::string::{ASN1_INTEGER_free, ASN1_OCTET_STRING_free, ASN1_OCTET_STRING_new};
 use crate::asn1::text::{i2a_ASN1_INTEGER, i2a_ASN1_OBJECT};
+use crate::crypto_abi::CRYPTO_realloc;
 use crate::runtime::bio::iolib::BIO_puts;
 use crate::runtime::bio::print::BIO_printf;
 use crate::runtime::bio::sys::{memcpy, strcmp, strlen};
@@ -61,7 +62,6 @@ use crate::runtime::err::err_reasons::{
     X509V3_R_POLICY_WHEN_PROXY_LANGUAGE_REQUIRES_NO_POLICY,
 };
 use crate::runtime::err::{openssl_rs_err_add_data, raise_site};
-use crate::runtime::mem::CRYPTO_realloc;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
     Asn1Object, NID_Independent, NID_id_ppl_inheritAll, NID_proxyCertInfo, OBJ_obj2nid, OBJ_txt2obj,

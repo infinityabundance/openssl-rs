@@ -54,13 +54,13 @@
 use core::ffi::c_int;
 use core::sync::atomic::Ordering;
 
+use crate::crypto_abi::{ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark};
 use crate::packet::{
     WPACKET_close, WPACKET_get_length, WPACKET_put_bytes_u16, WPACKET_put_bytes_u8,
     WPACKET_start_sub_packet_len__, Wpacket,
 };
 use crate::rand::rand_lib::RAND_bytes;
 use crate::runtime::err::err_reasons::SSL_R_CERTIFICATE_VERIFY_FAILED;
-use crate::runtime::err::{ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark};
 use crate::runtime::foreign::OwnedCtx;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
@@ -1114,24 +1114,56 @@ const MSG_FLOW_ERROR_13: c_int = 1;
 /// derive the shared secret — the `ssl_derive` + `tls13_change_cipher_state` tail of
 /// `tls_process_server_hello` (`statem_clnt.c:1800-1828`).
 ///
+/// `server_share` is the raw `key_share` body the ServerHello carried. A classical group derives
+/// the secret from the wrapped peer key; a hybrid group decapsulates it with this side's KEM
+/// private key. The scratch bound is derived from the group table, and a secret whose length
+/// disagrees with that group fails closed rather than being truncated.
+///
 /// # Safety
-/// `s` is live.
-unsafe fn client_derive_and_install(s: *mut Ssl) -> c_int {
+/// `s` is live; `server_share` is readable for its length.
+unsafe fn client_derive_and_install(s: *mut Ssl, server_share: &[u8]) -> c_int {
+    use crate::ssl::t1_lib::{tls13_group_info, TLS13_MAX_SHARED_SECRET};
     use crate::ssl::tls13_enc as k;
-    let mut pms = crate::runtime::secret::SecretArray::<64>::new();
+    // SAFETY: `s` is live; `group_id` was just set from the ServerHello.
+    let group = unsafe { (*s).group_id };
+    let Some(info) = tls13_group_info(group) else {
+        return 0;
+    };
+    let mut pms = crate::runtime::secret::SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
     let mut pmslen = 0usize;
-    // SAFETY: `s` is live; the keys are the connection's ephemerals.
-    if unsafe {
-        k::tls13_derive_shared(
-            s,
-            (*s).pkey,
-            (*s).peer_tmp,
-            pms.as_mut_ptr(),
-            64,
-            &mut pmslen,
-        )
-    } == 0
-    {
+    if info.hybrid.is_some() {
+        // SAFETY: `s` is live; `pkey` is this side's hybrid private key and `server_share` is the
+        // server's ciphertext (its length was checked against the group table by the caller).
+        let Some(written) = (unsafe {
+            k::tls13_client_decapsulate(
+                s,
+                group,
+                (*s).pkey,
+                server_share,
+                pms.as_mut_ptr(),
+                TLS13_MAX_SHARED_SECRET,
+            )
+        }) else {
+            return 0;
+        };
+        pmslen = written;
+    } else {
+        // SAFETY: `s` is live; the keys are the connection's ephemerals.
+        if unsafe {
+            k::tls13_derive_shared(
+                s,
+                (*s).pkey,
+                (*s).peer_tmp,
+                pms.as_mut_ptr(),
+                TLS13_MAX_SHARED_SECRET,
+                &mut pmslen,
+            )
+        } == 0
+        {
+            return 0;
+        }
+    }
+    if pmslen != info.shared_len {
         return 0;
     }
     // SAFETY: `s` is live; `pms[..pmslen]` is the shared secret.
@@ -1391,6 +1423,12 @@ pub(crate) unsafe fn tls_process_server_hello(s: *mut Ssl, msg: &[u8]) -> c_int 
         },
         None => return 0,
     };
+    // Without HelloRetryRequest a client builds exactly one key share, so the ServerHello must
+    // select that group. `group_id` still holds the offered share's group here; it is overwritten
+    // with the negotiated group below. See `client_derive_and_install`, which derives with the one
+    // ephemeral this client owns.
+    // SAFETY: `s` is live.
+    let offered_share_group = unsafe { (*s).group_id };
     // SAFETY: `s` is live.
     unsafe {
         (*s).group_id = group;
@@ -1408,17 +1446,60 @@ pub(crate) unsafe fn tls_process_server_hello(s: *mut Ssl, msg: &[u8]) -> c_int 
     if unsafe { k::transcript_update(s, msg.as_ptr(), msg.len()) } == 0 {
         return 0;
     }
-    if group == crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x25519 && share.len() == 32 {
-        // SAFETY: `s` is live; `share` is 32 readable bytes.
-        let peer = unsafe { k::tls13_pkey_from_share(s, share.as_ptr(), share.len()) };
+    // The server selected one group: it must be one this client offered and one this reduction
+    // can complete, and the share length must match that group's wire geometry. A wrong length is
+    // a decode error here, before any KEM call.
+    let Some(info) = crate::ssl::t1_lib::tls13_group_info(group) else {
+        // SAFETY: `s` is live.
+        unsafe { ossl_statem_fatal(s, SSL_AD_ILLEGAL_PARAMETER, SSL_R_BAD_KEY_SHARE) };
+        return 0;
+    };
+    // SAFETY: `s` is live; the list borrows the connection for this handshake step.
+    if !unsafe { crate::ssl::t1_lib::tls1_get_supported_groups(s) }.contains(&group) {
+        // SAFETY: `s` is live.
+        unsafe { ossl_statem_fatal(s, SSL_AD_ILLEGAL_PARAMETER, SSL_R_BAD_KEY_SHARE) };
+        return 0;
+    }
+    // Being in `supported_groups` is not sufficient: the server may only select a group for which
+    // the client sent a `KeyShareEntry`, and without HRR that is exactly one group. A ServerHello
+    // naming any other group is a protocol violation (RFC 8446 §4.2.8), not a prompt to import a
+    // point this connection has no private key for.
+    if group != offered_share_group {
+        // SAFETY: `s` is live.
+        unsafe { ossl_statem_fatal(s, SSL_AD_ILLEGAL_PARAMETER, SSL_R_BAD_KEY_SHARE) };
+        return 0;
+    }
+    if share.len() != info.server_share_len {
+        // SAFETY: `s` is live.
+        unsafe { ossl_statem_fatal(s, SSL_AD_DECODE_ERROR, SSL_R_BAD_KEY_SHARE) };
+        return 0;
+    }
+    // A NIST-curve share must be an uncompressed point; a compressed/hybrid/infinity form is a
+    // wire violation even when its length happens to fit.
+    if !crate::ssl::tls13_enc::tls13_ec_share_is_uncompressed(group, share) {
+        // SAFETY: `s` is live.
+        unsafe { ossl_statem_fatal(s, SSL_AD_ILLEGAL_PARAMETER, SSL_R_BAD_KEY_SHARE) };
+        return 0;
+    }
+    if info.hybrid.is_none() {
+        // A classical ECDHE share: X25519/X448 decode as a raw public key and the NIST curves as
+        // an encoded point. `tls12_peer_key_from_point` imports both through the provider, which
+        // refuses an off-curve point, point at infinity or wrong-length encoding, so a malformed
+        // share fails closed before any derivation.
+        // SAFETY: `s` is live; `share` is `info.server_share_len` readable bytes.
+        let peer =
+            unsafe { crate::ssl::statem::statem_srvr::tls12_peer_key_from_point(s, group, share) };
         if peer.is_null() {
             return 0;
         }
-        // SAFETY: `s` is live.
-        unsafe { (*s).peer_tmp = peer };
+        // SAFETY: `s` is live; the slot's previous owner, if any, is released first.
+        unsafe {
+            crate::evp::pkey::EVP_PKEY_free((*s).peer_tmp.cast());
+            (*s).peer_tmp = peer.cast();
+        }
     }
-    // SAFETY: `s` is live.
-    unsafe { client_derive_and_install(s) }
+    // SAFETY: `s` is live; `share` is readable for its length.
+    unsafe { client_derive_and_install(s, share) }
 }
 
 /// Read one three-byte big-endian length (`u24`) through the bounds-checked cursor.
@@ -1498,7 +1579,7 @@ pub(crate) unsafe fn tls_process_encrypted_extensions(s: *mut Ssl, msg: &[u8]) -
             };
             // SAFETY: `s` is live; `proto` borrows the message and holds `proto.len()` bytes.
             unsafe {
-                use crate::runtime::mem::CRYPTO_memdup;
+                use crate::ssl::crypto_abi::CRYPTO_memdup;
                 let mut slot = (*s).s3_alpn_selected_slot();
                 slot.clear(core::ptr::null(), 0);
                 let dup = CRYPTO_memdup(proto.as_ptr().cast(), proto.len(), core::ptr::null(), 0)
@@ -1650,7 +1731,7 @@ pub(crate) unsafe fn tls_process_certificate_request(s: *mut Ssl, msg: &[u8]) ->
         unsafe {
             let mut slot = (*s).pha_context_slot();
             slot.clear(core::ptr::null(), 0);
-            let dup = crate::runtime::mem::CRYPTO_memdup(
+            let dup = crate::ssl::crypto_abi::CRYPTO_memdup(
                 ctx.as_ptr().cast(),
                 ctx_len,
                 core::ptr::null(),
@@ -2193,6 +2274,7 @@ unsafe fn tls13_client_create_session(s: *mut Ssl) -> c_int {
     // SAFETY: `s` is live.
     unsafe {
         if !(*s).session.is_null() {
+            crate::ssl::t1_lib::record_session_kex_group(s);
             return 1;
         }
         // The fresh session is owned here: its single release is the handle's `Drop` running
@@ -2224,6 +2306,8 @@ unsafe fn tls13_client_create_session(s: *mut Ssl) -> c_int {
         // Success hands the session to the field; the borrow ends and the field's release is the
         // session's only one.
         (*s).session = ss_owner.into_raw();
+        // The handshake is complete and the group is final; record it for the session.
+        crate::ssl::t1_lib::record_session_kex_group(s);
     }
     1
 }
@@ -3839,6 +3923,9 @@ const SSL3_RT_CHANGE_CIPHER_SPEC: u8 = 20;
 unsafe fn tls12_client_finish(s: *mut Ssl) {
     // SAFETY: `s` is live per the contract.
     unsafe {
+        // Record the group the handshake used before the session is cached, so a later
+        // resumption reports the initial-handshake group (`SSL_get_negotiated_group`).
+        crate::ssl::t1_lib::record_session_kex_group(s);
         crate::ssl::ssl_sess::ssl_update_cache(s, crate::ssl::ssl_sess::SSL_SESS_CACHE_CLIENT);
         let sc = (*s).session_ctx;
         if !sc.is_null() {
@@ -3927,7 +4014,7 @@ unsafe fn tls12_client_read_ccs(s: *mut Ssl) -> c_int {
 /// # Safety
 /// `s` is live; `msg` is the full NewSessionTicket message.
 unsafe fn tls12_process_new_session_ticket(s: *mut Ssl, msg: &[u8]) -> c_int {
-    use crate::runtime::mem::CRYPTO_malloc;
+    use crate::ssl::crypto_abi::CRYPTO_malloc;
     if msg.len() < 4 || msg[0] != SSL3_MT_NEWSESSION_TICKET as u8 {
         return 0;
     }
@@ -4003,7 +4090,7 @@ unsafe fn tls12_process_new_session_ticket(s: *mut Ssl, msg: &[u8]) -> c_int {
 /// # Safety
 /// `s` is live and the TLS1.3 handshake has completed; `msg` is the full NewSessionTicket message.
 pub(crate) unsafe fn tls13_process_new_session_ticket(s: *mut Ssl, msg: &[u8]) -> c_int {
-    use crate::runtime::mem::CRYPTO_malloc;
+    use crate::ssl::crypto_abi::CRYPTO_malloc;
     if msg.len() < 4 || msg[0] != SSL3_MT_NEWSESSION_TICKET as u8 {
         return 0;
     }
@@ -4174,8 +4261,33 @@ pub(crate) unsafe fn tls13_client_drive(s: *mut Ssl) -> c_int {
                 }
                 TLS_ST_CW_CLNT_HELLO | TLS_ST_CR_SRVR_HELLO => {
                     let Some((buf, n)) = client_read(s) else {
+                        // The read transition rejects a message whose type is not the awaited
+                        // ServerHello as soon as its four-byte header is available
+                        // (`ssl/statem/statem_clnt.c:238-241`: `goto err` → `SSLfatal(s,
+                        // SSL3_AD_UNEXPECTED_MESSAGE, SSL_R_UNEXPECTED_MESSAGE)`), before the body
+                        // is assembled. The whole-message reader above cannot deliver an
+                        // incomplete message, so the early header view is consulted here: a peer
+                        // that opens with a Certificate (or any other type) must fail the
+                        // handshake, not block for more input.
+                        // SAFETY: `s` is live (the enclosing block's safety contract).
+                        let partial_type =
+                            crate::ssl::record::rec_layer_s3::tls13_buffered_handshake_type(&*s);
+                        if partial_type >= 0 && partial_type != SSL3_MT_SERVER_HELLO {
+                            ossl_statem_fatal(
+                                s,
+                                SSL_AD_UNEXPECTED_MESSAGE,
+                                SSL_R_UNEXPECTED_MESSAGE,
+                            );
+                            return -1;
+                        }
                         return client_wait(s);
                     };
+                    // A complete message of any other type is likewise an unexpected message;
+                    // `tls_process_server_hello` would otherwise report a decode failure.
+                    if buf.first() != Some(&(SSL3_MT_SERVER_HELLO as u8)) {
+                        ossl_statem_fatal(s, SSL_AD_UNEXPECTED_MESSAGE, SSL_R_UNEXPECTED_MESSAGE);
+                        return -1;
+                    }
                     // The ServerHello header has now been read, so the read transition advances the
                     // hand state before the body is processed (the authority's `read_state_machine`).
                     (*s).hand_state = TLS_ST_CR_SRVR_HELLO;
@@ -4359,8 +4471,8 @@ mod adv_probe {
     #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
     use super::*;
-    use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
     use crate::ssl::adv_alloc::{self, Ev};
+    use crate::ssl::crypto_abi::{CRYPTO_free, CRYPTO_malloc};
     use crate::ssl::ssl_sess::{SSL_SESSION_free, SSL_SESSION_new};
 
     /// The TLS1.2 body `lifetime(4) || ticket_len(2) || ticket`.
@@ -4605,7 +4717,7 @@ mod server_hello_bounds {
     #![allow(clippy::panic)]
 
     use super::*;
-    use crate::runtime::mem::CRYPTO_free;
+    use crate::ssl::crypto_abi::CRYPTO_free;
 
     /// `type || body_len || version(2) || random(32) || sid_len(1) || sid || cipher(2) || 0`.
     fn server_hello(sid: &[u8]) -> Vec<u8> {
@@ -4676,14 +4788,31 @@ mod server_hello_parse {
     #![allow(clippy::panic, clippy::expect_used)]
 
     use super::*;
-    use crate::runtime::mem::CRYPTO_free;
+    use crate::crypto_abi::{ERR_clear_error, ERR_get_error};
+    use crate::ssl::crypto_abi::CRYPTO_free;
     use crate::ssl::ssl_lib::{SSL_CTX_free, SSL_CTX_new, SSL_free, SSL_new, SslCtx};
+    use core::ffi::c_void;
 
     /// The echoed TLS1.3 `legacy_session_id` used by the valid cases.
     const SID: &[u8] = &[0xA1, 0xB2, 0xC3, 0xD4];
     const TLS_AES_128_GCM_SHA256: u16 = 0x1301;
     const ECDHE_RSA_AES_128_GCM_SHA256: u16 = 0xC02F;
     const X25519: u16 = 0x001D;
+    /// `SSL_CTRL_SET_GROUPS_LIST` — `ssl.h.in:1306`.
+    const SSL_CTRL_SET_GROUPS_LIST: c_int = 92;
+
+    /// The queued error reasons, low 23 bits.
+    fn error_reasons() -> Vec<c_int> {
+        let mut out = Vec::new();
+        loop {
+            let e = ERR_get_error();
+            if e == 0 {
+                break;
+            }
+            out.push((e & 0x7f_ffff) as c_int);
+        }
+        out
+    }
 
     fn extension(etype: u16, body: &[u8]) -> Vec<u8> {
         let mut out = Vec::new();
@@ -4771,6 +4900,9 @@ mod server_hello_parse {
             );
             assert!(!client.is_null(), "a client X25519 key must be generated");
             (*s).pkey = client.cast();
+            // A real ClientHello construction records the group of the one share it sent; the
+            // ServerHello must name that group (no HelloRetryRequest in this reduction).
+            (*s).group_id = X25519;
 
             let server = evp_pkey_keygen(
                 core::ptr::null_mut(),
@@ -4916,6 +5048,97 @@ mod server_hello_parse {
         }
     }
 
+    /// The ServerHello may only select a group named in the client's `supported_groups`. The
+    /// default list contains `secp256r1`, so an explicit single-group list is used to make the
+    /// offered-list check (rather than the no-HRR check) the refusing gate.
+    #[test]
+    fn server_hello_group_outside_the_configured_offer_is_refused() {
+        let _g = crate::test_support::lock_global_state();
+        // SAFETY: the connection and context are this test's own objects; the group list is a
+        // NUL-terminated static string for the duration of the call.
+        unsafe {
+            let (ctx, s, _) = tls13_connection();
+            ERR_clear_error();
+            let ok = crate::ssl::ssl_lib::SSL_ctrl(
+                s,
+                SSL_CTRL_SET_GROUPS_LIST,
+                0,
+                c"x25519".as_ptr().cast_mut().cast::<c_void>(),
+            );
+            assert_eq!(ok, 1, "configure a single-group offer");
+            let mut share = [0u8; 65];
+            share[0] = 0x04;
+            let msg = server_hello(
+                SID,
+                TLS_AES_128_GCM_SHA256,
+                Some(&[
+                    key_share_ext(crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_secp256r1, &share),
+                    supported_versions_ext(0x0304),
+                ]),
+            );
+            assert_eq!(
+                tls_process_server_hello(s, &msg),
+                0,
+                "a group outside the configured supported_groups must be refused"
+            );
+            assert!(
+                error_reasons().contains(&SSL_R_BAD_KEY_SHARE),
+                "the refusal must be SSL_R_BAD_KEY_SHARE"
+            );
+            SSL_free(s);
+            SSL_CTX_free(ctx);
+        }
+    }
+
+    /// A ServerHello that carries a `key_share` for a group other than the one the client sent a
+    /// share for must be refused. Without HelloRetryRequest the client has a private key for
+    /// exactly one group, so accepting another would leave the key schedule with no shared secret
+    /// (or, worse, would look like a successful negotiation it cannot complete).
+    #[test]
+    fn server_hello_share_group_must_match_the_sent_share() {
+        let _g = crate::test_support::lock_global_state();
+        // SAFETY: the connection and context are this test's own objects; every generated key and
+        // its encoded point are released or frame-owned here.
+        unsafe {
+            let (ctx, s, _) = tls13_connection();
+            ERR_clear_error();
+            // Generate a *valid* P-256 point: the refusal must come from the group mismatch, not
+            // from an import that could not have succeeded anyway.
+            let mut point = [0u8; 133];
+            let (pkey, plen) = crate::ssl::tls13_enc::tls13_generate_key_share(
+                s,
+                crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_secp256r1,
+                point.as_mut_ptr(),
+                point.len(),
+            )
+            .expect("a P-256 share");
+            assert_eq!(plen, 65);
+            let msg = server_hello(
+                SID,
+                TLS_AES_128_GCM_SHA256,
+                Some(&[
+                    key_share_ext(
+                        crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_secp256r1,
+                        &point[..plen],
+                    ),
+                    supported_versions_ext(0x0304),
+                ]),
+            );
+            assert_eq!(
+                tls_process_server_hello(s, &msg),
+                0,
+                "the ServerHello must select the group the client sent a share for"
+            );
+            assert!(
+                error_reasons().contains(&SSL_R_BAD_KEY_SHARE),
+                "the refusal must be SSL_R_BAD_KEY_SHARE"
+            );
+            crate::evp::pkey::EVP_PKEY_free(pkey.cast());
+            SSL_free(s);
+            SSL_CTX_free(ctx);
+        }
+    }
+
     #[test]
     fn truncated_extension_block_is_refused() {
         let _g = crate::test_support::lock_global_state();
@@ -4987,7 +5210,7 @@ mod post_server_hello_parse {
     #![allow(clippy::panic, clippy::expect_used)]
 
     use super::*;
-    use crate::runtime::mem::CRYPTO_free;
+    use crate::ssl::crypto_abi::CRYPTO_free;
     use crate::ssl::ssl_lib::{
         SSL_CTX_free, SSL_CTX_new, SSL_free, SSL_get0_alpn_selected, SSL_new,
     };
@@ -5575,9 +5798,9 @@ mod certificate_request_sigalgs {
     #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
     use super::*;
+    use crate::crypto_abi::{ERR_clear_error, ERR_get_error};
     use crate::evp::pkey::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free, EvpPkey};
     use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_new, BIO_read};
-    use crate::runtime::err::{ERR_clear_error, ERR_get_error};
     use crate::runtime::obj as o;
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_lib::{SSL_CTX_free, SSL_CTX_new, SSL_free, SSL_new};
@@ -6025,6 +6248,7 @@ mod dhe_tests {
 
     use super::*;
     use crate::bn::bignum::{BN_bin2bn, BN_bn2bin, BN_free, BigNum};
+    use crate::crypto_abi::{ERR_clear_error, ERR_get_error};
     use crate::evp::digest::{EVP_DigestSign, EVP_DigestSignInit, EVP_MD_CTX_new};
     use crate::evp::legacy_sha::EVP_sha256;
     use crate::evp::pkey::{
@@ -6043,13 +6267,12 @@ mod dhe_tests {
         EVP_PKEY_CTX_set_rsa_mgf1_md, EVP_PKEY_CTX_set_rsa_padding,
         EVP_PKEY_CTX_set_rsa_pss_saltlen,
     };
-    use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_new, BIO_read};
-    use crate::runtime::err::{ERR_clear_error, ERR_get_error};
+    use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_new, BIO_read, BIO_write};
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_ciph::ssl3_get_cipher_by_id;
     use crate::ssl::ssl_lib::{
-        SSL_CTX_ctrl, SSL_CTX_free, SSL_CTX_new, SSL_CTX_set_cipher_list, SSL_free, SSL_get_wbio,
-        SSL_new, SSL_set_bio, SSL_set_connect_state, Ssl, SslCtx,
+        SSL_CTX_ctrl, SSL_CTX_free, SSL_CTX_new, SSL_CTX_set_cipher_list, SSL_connect, SSL_free,
+        SSL_get_error, SSL_get_wbio, SSL_new, SSL_set_bio, SSL_set_connect_state, Ssl, SslCtx,
     };
     use crate::ssl::ssl_sess::SSL_SESSION_new;
     use crate::x509::x509_set::{
@@ -6328,6 +6551,59 @@ mod dhe_tests {
                 p += 5 + len;
             }
             alert
+        }
+    }
+
+    /// A message that is not the awaited ServerHello fails the handshake as an unexpected
+    /// message, even when only its four-byte handshake header reached the connection.
+    ///
+    /// The authority's read state machine hands the parsed type to
+    /// `ossl_statem_client_read_transition` as soon as the header is buffered
+    /// (`ssl/statem/statem_clnt.c:238-241`: `goto err` → `SSLfatal(s,
+    /// SSL3_AD_UNEXPECTED_MESSAGE, SSL_R_UNEXPECTED_MESSAGE)`), so it sends fatal alert 10 and
+    /// raises `0x0a0000f4`. The record below is the exact one the error-queue probe sends: a
+    /// Certificate (type 11) whose declared body is longer than the record carries. Before the
+    /// fix the candidate drained the record and answered `SSL_ERROR_WANT_READ` with an empty
+    /// queue.
+    #[test]
+    fn early_certificate_is_an_unexpected_message() {
+        let _g = lock();
+        // `SSL_ERROR_SSL` — `ssl.h:1661`.
+        const SSL_ERROR_SSL: c_int = 1;
+        // SAFETY: every object is created and released in this frame.
+        unsafe {
+            ERR_clear_error();
+            let ctx = SSL_CTX_new(TLS_method());
+            assert!(!ctx.is_null());
+            let s = SSL_new(ctx);
+            assert!(!s.is_null());
+            let r = BIO_new(BIO_s_mem());
+            let w = BIO_new(BIO_s_mem());
+            assert!(!r.is_null() && !w.is_null());
+            // record type=handshake(22) ver=0x0303 len=5; HS type 11 (certificate), len 3.
+            const REC: [u8; 10] = [22, 0x03, 0x03, 0x00, 0x05, 0x0b, 0x00, 0x00, 0x03, 0x00];
+            assert_eq!(
+                BIO_write(r, REC.as_ptr().cast(), REC.len() as c_int),
+                REC.len() as c_int
+            );
+            SSL_set_bio(s, r, w);
+            SSL_set_connect_state(s);
+            let ret = SSL_connect(s);
+            let err = SSL_get_error(s, ret);
+            assert_eq!(ret, -1, "the handshake must fail, not retry");
+            assert_eq!(err, SSL_ERROR_SSL, "a protocol violation is SSL_ERROR_SSL");
+            assert_eq!(
+                error_reasons(),
+                vec![SSL_R_UNEXPECTED_MESSAGE],
+                "the early Certificate must raise UNEXPECTED_MESSAGE, not an empty queue"
+            );
+            assert_eq!(
+                last_alert(s),
+                Some((2, 10)),
+                "the authority sends fatal alert 10 (SSL3_AD_UNEXPECTED_MESSAGE)"
+            );
+            SSL_free(s);
+            SSL_CTX_free(ctx);
         }
     }
 

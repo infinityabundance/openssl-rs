@@ -1,0 +1,69 @@
+# Normalising-store sites on secret-marked values, reached by the
+# representative secret-bearing operations in
+# `src/bn/implicit_flow.rs::tests`.
+#
+# Format: `path:line  VERDICT: reason`. Every line needs a reason. A new site
+# fails the test until it is classified here; a stale entry fails too.
+#
+# VERDICT is one of:
+#   BOUNDARY  a deliberate publication/declassification point (value leaves the
+#             process, or is the documented typed exit to an exported BIGNUM).
+#   INERT     the store runs only on a value not derived from the operation's
+#             private key or nonce (public base-point coordinates, curve
+#             constants, or fresh independent blinding), so the normalised
+#             length carries no key/nonce dependence.
+#   CHANNEL   a key/nonce-derived value whose normalised length is read
+#             downstream in a secret-dependent branch or memory length. Fixed
+#             this batch if the reason says FIXED; otherwise UNRESOLVED and the
+#             ledger stays OPEN with the named consumer and missing mechanism.
+#
+# FIXED in the first implicit-flow batch (no longer recorded; kept as comments
+# so the change stays visible):
+# src/bn/arith.rs:805   FIXED: mod_add_reduced_ct's normalising store; generic
+#                       ladder_step/ladder_post now take mod_add_reduced_ct_fixed
+# src/bn/mont.rs:1925   FIXED: BN_mod_exp_mont_consttime's normalising arm; the
+#                       mont field inverse now publishes through
+#                       bn_mod_exp_mont_consttime_fixed_top
+#
+# FIXED in this batch (no longer recorded; pre-change line numbers):
+# src/bn/arith.rs:469   FIXED: BN_mul via field_mul in the P-256 plain
+#                       ladder_pre/ladder_post; both now take the fixed-width
+#                       plain product (BarrettCtx::mul_mod_fixed over k x k limbs)
+# src/bn/arith.rs:649   FIXED: BN_nnmod via field_mul in the same steps; the
+#                       Barrett residue is reduced at the fixed 2k-limb width
+# src/bn/arith.rs:1296  FIXED: mod_inverse_impl's const-time store on the P-256
+#                       field inverse and the DSA blinding-factor inverse; both
+#                       now use mod_inverse_fixed_width (public-exponent window)
+
+# --- published signature components: deliberate boundary -------------------
+src/dsa/ossl.rs:370  BOUNDARY: DSA published signature component s; mont_scale_order's non-fixed store; authority normalises the returned s at dsa_ossl.c
+src/sm2/sign.rs:441  BOUNDARY: SM2 published signature component s; mont_scale_order's non-fixed store; authority normalises the returned s at sm2_sign.c
+
+# --- documented declassification boundary ---------------------------------
+src/ec/smpl.rs:2982  BOUNDARY: declassify_coordinate, the P-256 engine's typed exit to the exported BIGNUM; length becomes observer-visible only here
+
+# --- INERT: reached only from ossl_ec_GFp_simple_ladder_pre ---------------
+# ladder_pre acts on the public base point (the peer public key for P-256 and
+# SM2 ECDH, the generator for SM2 sign) and fresh BN_priv_rand_range blinding; neither is
+# derived from the private scalar or nonce, so the recorded length is not a
+# key/nonce channel.
+src/bn/arith.rs:142   INERT: BN_add via BN_mod_sub_quick in ladder_pre (public base point + fresh blinding); the DSA nonce path now uses add_fixed_width
+src/bn/arith.rs:178   INERT: BN_sub via BN_mod_sub_quick in ladder_pre (ecdh,sm2-sign); public base point + fresh blinding
+src/bn/arith.rs:204   INERT: BN_uadd via BN_mod_add_quick in ladder_pre (ecdh,sm2-sign); public base point + fresh blinding
+src/bn/arith.rs:295   INERT: BN_usub via BN_mod_add_quick in ladder_pre (ecdh,sm2-sign); public base point + fresh blinding
+src/bn/arith.rs:1474  INERT: BN_lshift via BN_mod_lshift_quick in ladder_pre on the curve constant and fresh blinding; public data
+src/bn/bignum.rs:1781 INERT: from_bytes (BN_bin2bn) inside BN_priv_rand_range_ex in ladder_pre; decodes fresh blinding bytes, not key/nonce
+src/bn/mont.rs:1155   INERT: BN_to_montgomery/field_encode in ladder_pre on the fresh random y/z blinding; ladder_post encodes an unmarked temporary, so no marked secret destination
+
+# --- INERT: Montgomery field_mul in ladder_pre (both chains) ----------------
+# SM2 ECDH and SM2 sign both reach the mont BN_mod_mul_montgomery below only
+# through the generic mont field_sqr/field_mul in
+# ossl_ec_GFp_simple_ladder_pre, whose operands are the input point (the peer
+# public key for ECDH, the public generator for signing) plus the public curve
+# constant -- never the private scalar. The secret-scalar result is produced by
+# the admitted fixed step and fixed mont post; ossl_ec_GFp_mont_ladder_post sets
+# r.z_is_one = 1, so EC_POINT_get_affine_coordinates takes the BN_is_one fast
+# path and the fixed decode and does not call field_mul on the shared-secret
+# coordinate. The sm2-ecdh tripwire case (two generated SM2 keys, both shared
+# secrets equal) records this site too, with no trim, alongside sm2-sign.
+src/bn/mont.rs:1347   INERT: BN_mod_mul_montgomery reached via mont field_sqr/field_mul in ladder_pre on the public input point (peer public key for sm2-ecdh, generator for sm2-sign) + public curve constant; the admitted fixed step/post leave z_is_one=1 so affine export takes the fixed decode path and does not field_mul the secret shared result; no trim

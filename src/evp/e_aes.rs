@@ -42,6 +42,7 @@ use crate::aes::{
     aes_ctr32_encrypt_blocks, AES_cbc_encrypt, AES_decrypt, AES_encrypt, AES_set_decrypt_key,
     AES_set_encrypt_key, AesKey,
 };
+use crate::crypto_abi::{CRYPTO_malloc, CRYPTO_memcmp, OPENSSL_cleanse};
 use crate::evp::cipher::{
     CipherLegacyCleanupFn, CipherLegacyCtrlFn, CipherLegacyDoFn, CipherLegacyInitFn,
     EVP_CIPHER_get_mode, EvpCipher,
@@ -76,7 +77,6 @@ use crate::modes::{
 };
 use crate::rand::rand_lib::RAND_bytes;
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::{CRYPTO_malloc, CRYPTO_memcmp, OPENSSL_cleanse};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
     NID_aes_128_cbc, NID_aes_128_ccm, NID_aes_128_cfb1, NID_aes_128_cfb128, NID_aes_128_cfb8,

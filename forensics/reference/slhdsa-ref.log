@@ -1,0 +1,17 @@
+test_clearing_type_change_isolates_domains (forensics.reference.test_slhdsa_ref.AdrsDomainIsolation.test_clearing_type_change_isolates_domains) ... ok
+test_nonclearing_type_change_is_flagged (forensics.reference.test_slhdsa_ref.AdrsDomainIsolation.test_nonclearing_type_change_is_flagged) ... ok
+test_tree_high_half_staleness (forensics.reference.test_slhdsa_ref.AdrsDomainIsolation.test_tree_high_half_staleness) ... ok
+test_type_selects_exactly_one_domain (forensics.reference.test_slhdsa_ref.AdrsDomainIsolation.test_type_selects_exactly_one_domain) ... ok
+test_adrs_layout_matches_rust (forensics.reference.test_slhdsa_ref.AdrsLayout.test_adrs_layout_matches_rust) ... ok
+test_fors_and_hypertree_geometry (forensics.reference.test_slhdsa_ref.Geometry.test_fors_and_hypertree_geometry) ... ok
+test_geometry_mutation_controls (forensics.reference.test_slhdsa_ref.Geometry.test_geometry_mutation_controls) ... ok
+test_wots_geometry (forensics.reference.test_slhdsa_ref.Geometry.test_wots_geometry) ... ok
+test_wots_mutation_control (forensics.reference.test_slhdsa_ref.Geometry.test_wots_mutation_control) ... ok
+test_brief_formula_discrepancy_documented (forensics.reference.test_slhdsa_ref.Sizes.test_brief_formula_discrepancy_documented) ... ok
+test_size_formulas (forensics.reference.test_slhdsa_ref.Sizes.test_size_formulas) ... ok
+test_size_mutation_control (forensics.reference.test_slhdsa_ref.Sizes.test_size_mutation_control) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.002s
+
+OK

@@ -1,0 +1,53 @@
+# Arms identity — regenerated 2026-12-01T16:47:17Z
+
+## tarball
+d44d28a839ea9daf969cc69150fde59910b2b39361dad81a3bd6cbd19218db11  /court/openssh/dl/openssh-10.5p1.tar.gz
+d44d28a839ea9daf969cc69150fde59910b2b39361dad81a3bd6cbd19218db11  /court/openssh-authority/dl/openssh-10.5p1.tar.gz
+
+## libraries
+2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb  /work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3
+611e511db4273c4b6b522031fd171efce71b80661bb8310c2a21dfd18ec0efd2  /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3
+candidate libcrypto build-id: 9ec9249d7f40ba2a7e6491cc8489e16964759aa0
+authority libcrypto build-id: 5b4871ce9d78edeafc96f143d7d6697d943ad804
+
+## executables (candidate arm)
+ab8a6b4112371a1d7a02141b696c74280ab81ef5e2eb0ac6d22d93e8c71cb7c1  /court/openssh/openssh-10.5p1/ssh
+15de9603be734af78e842e41753bc5e0890bc26592d9ea8f2f043d2868f97ad6  /court/openssh/openssh-10.5p1/sshd
+401cbccf1454b4bb65895e3132fbc3644400ddf8baf18d1d72e2c344936a85d1  /court/openssh/openssh-10.5p1/ssh-keygen
+406c4b6806eedb315774bf58b0a74ea32576a7d2a76c07f6f4aab60e5d31eef0  /court/openssh/openssh-10.5p1/ssh-agent
+2827a9e3583ed2b450a90880ca6cfcc1ef87575f6282c99831accb15b87442fe  /court/openssh/openssh-10.5p1/ssh-add
+5b69b559519cf1f6928a4f6feb4e9d21bb6b05d8541743d74d39d1f3499dcb7a  /court/openssh/install/libexec/sshd-session
+
+## executables (authority arm)
+a90d0d7c02b8dd760f35a6e1cad5120be0af1d3e5d999b6be6edb728ec6b9a5b  /court/openssh-authority/openssh-10.5p1/ssh
+3a8a42fe866508742c6b76216a08e8918a75bd6dd55e00f76aba2c1f8b7d05e3  /court/openssh-authority/openssh-10.5p1/sshd
+83cdd443c9e6cccab4bcdcfd6605969483c2197549b3bf74c48c5fc5fa120edf  /court/openssh-authority/openssh-10.5p1/ssh-keygen
+ec9793607492f94ac7849037a7dec418dbcd30df8cd138d5a0155d5252d697ef  /court/openssh-authority/openssh-10.5p1/ssh-agent
+b0b6b68e6ac5f61695f4d0f2e20379fcd5ced624acbd46d15edd3dba5480f512  /court/openssh-authority/openssh-10.5p1/ssh-add
+e67574c089435703a3d611e7a675ee97d11aacfde7768d796dd6f5bc5b35e0cf  /court/openssh-authority/install/libexec/sshd-session
+
+## kexprobe binaries
+dc8f50e8bbf7d3fc1f8a2a9d90593b80e78050f925d7646096dbd7af803c9299  /court/openssh-differential/kexprobe-cand
+c54b53c625a537424064d7e4b2250bb96a36998577db44b65cee61eb08658845  /court/openssh-differential/kexprobe-auth
+
+## ldd: candidate ssh
+	libcrypto.so.3 => /work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3 (0x00007f0858000000)
+	libz.so.1 => /lib/x86_64-linux-gnu/libz.so.1 (0x00007f0858ada000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007f0857e1e000)
+## ldd: authority ssh
+	libcrypto.so.3 => /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3 (0x00007f0b11a00000)
+	libz.so.1 => /lib/x86_64-linux-gnu/libz.so.1 (0x00007f0b121e3000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007f0b1181e000)
+## ldd: kexprobe-cand
+	libcrypto.so.3 => /work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3 (0x00007fd571000000)
+## ldd: kexprobe-auth
+	libcrypto.so.3 => /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3 (0x00007f077f400000)
+
+## scripts / toolchain
+791f8920312e04a18111c47e778b4685aff6fd201c62fb5d16b066a42941fd44  /work/courts/phase17/downstream/openssh/probe.sh
+1559358e8415164e01e0519cbcd95d8366e7572d47cf61b927f2d3451a9d2752  /work/courts/phase17/downstream/openssh/build.sh
+dc16bdf97da7c0d0e5290875c1bf74533dcfa3444c83d462167b4fedba3c55f6  /work/evidence/safe-compatible/openssh/differential/cross-verify.sh
+bfc6c6e705f7253bdaf15162d85dce1c0bb1c28a807918e27cd81d740487570f  /work/evidence/safe-compatible/openssh/differential/kexprobe.c
+gcc: gcc (Debian 12.2.0-14+deb12u1) 12.2.0
+image: 1745423d8897
+kernel: 7.3.5-2-cachyos

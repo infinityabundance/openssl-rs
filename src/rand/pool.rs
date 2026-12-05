@@ -44,9 +44,9 @@ use core::ffi::{c_char, c_int, c_uchar, c_uint, c_void, CStr};
 use core::mem::size_of;
 use core::ptr;
 
+use crate::crypto_abi::{cleanse, CRYPTO_clear_free, CRYPTO_free, CRYPTO_zalloc};
 use crate::runtime::err::err_sites;
 use crate::runtime::err::{raise_site, raise_site_data};
-use crate::runtime::mem::{cleanse, CRYPTO_clear_free, CRYPTO_free, CRYPTO_zalloc};
 use crate::runtime::secure::{CRYPTO_secure_clear_free, CRYPTO_secure_zalloc};
 
 /// `RAND_POOL_FACTOR` — `include/crypto/rand_pool.h:35`.

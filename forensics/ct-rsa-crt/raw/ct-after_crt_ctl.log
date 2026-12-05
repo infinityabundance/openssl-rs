@@ -1,0 +1,15 @@
+==466== Memcheck, a memory error detector
+==466== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==466== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==466== Command: /work/court/tmp/ctrsa/instrument/ct_rsa crt_ctl /work/courts/phase18/timing/fixtures/rsa2048.der
+==466== Parent PID: 363
+==466== 
+==466== 
+==466== HEAP SUMMARY:
+==466==     in use at exit: 4,861 bytes in 71 blocks
+==466==   total heap usage: 266 allocs, 195 frees, 59,826 bytes allocated
+==466== 
+==466== For a detailed leak analysis, rerun with: --leak-check=full
+==466== 
+==466== For lists of detected and suppressed errors, rerun with: -s
+==466== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)

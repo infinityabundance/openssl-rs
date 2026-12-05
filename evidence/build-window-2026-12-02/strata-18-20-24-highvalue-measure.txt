@@ -1,0 +1,10 @@
+[downstream-high-value] measuring the high-value deep tier against both subjects (authority openssl-3.6.4-production + candidate artifacts/phase2/install)
+  [tier] git-core   authority L7-functional    
+  [tier] git-core   candidate L7-functional    
+  [tier] python     authority L7-functional    
+  [tier] python     candidate L7-functional    
+[downstream-high-value] elapsed=127s tier=8 (fingerprint=6 precedent=2) in_p1000=7 outside=1
+  authority loaded=8 runtime=8 functional=8 failed=0 not_attempted=0
+  candidate loaded=8 runtime=8 functional=8 failed=0 not_attempted=0
+  candidate_reaches_baseline=8 candidate_failures={} accounting={'tier_measured': 7, 'not_selected': 993}
+  -> forensics/downstream/high-value-tier.json

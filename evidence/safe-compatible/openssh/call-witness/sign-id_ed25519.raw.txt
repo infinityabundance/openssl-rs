@@ -1,0 +1,5 @@
+SCALL RAND_status from=/court/openssh/openssh-10.5p1/ssh-keygen
+Signing file /court/openssh/probe/dyn3.msg
+SCALL EVP_DigestSignInit from=/court/openssh/openssh-10.5p1/ssh-keygen
+SCALL EVP_DigestSign from=/court/openssh/openssh-10.5p1/ssh-keygen
+Write signature to /court/openssh/probe/dyn3.msg.sig

@@ -155,18 +155,11 @@ fn encode(x: &[Limb; P384_LIMBS]) -> [Limb; P384_LIMBS] {
 /// True only when this group **is** the standard P-384 group and its field path
 /// is the Montgomery method this fast arm specializes.
 ///
-/// # Safety
-///
-/// `group` is NULL or a live `EC_GROUP`.
-pub(crate) unsafe fn admits(group: *const EcGroup) -> bool {
-    // SAFETY: the caller guarantees `group` is NULL or live; every field and
-    // member read below belongs to that group.
+/// `group` is a live group; every field and member read below belongs to it.
+pub(crate) fn admits(group: &EcGroup) -> bool {
+    // SAFETY: a live `EcGroup`'s member pointers are NULL or live `BIGNUM`/
+    // `EC_POINT` objects it owns, so the non-NULL members read below are live.
     unsafe {
-        if group.is_null() {
-            return false;
-        }
-        let group = &*group;
-
         // The fast arm is reached through the Montgomery `field_mul`; a foreign
         // method is refused even if every parameter happens to match.
         if group.meth.is_null() {
@@ -252,7 +245,7 @@ mod tests {
     unsafe fn flag(group: *const EcGroup) -> bool {
         // SAFETY: the caller guarantees `group` is live.
         unsafe {
-            crate::ec::mont::mont_field_data(group).is_some_and(|mont| solinas384_admission(mont))
+            crate::ec::mont::mont_field_data(&*group).is_some_and(|mont| solinas384_admission(mont))
         }
     }
 
@@ -261,7 +254,7 @@ mod tests {
     unsafe fn assert_refused(group: *const EcGroup) {
         // SAFETY: the caller guarantees `group` is live and owns its field data.
         unsafe {
-            let Some(mont) = crate::ec::mont::mont_field_data(group) else {
+            let Some(mont) = crate::ec::mont::mont_field_data(&*group) else {
                 unreachable!("a refused Montgomery group must still own its field context")
             };
             assert!(!mont.is_null());
@@ -308,7 +301,7 @@ mod tests {
                 assert!(!group.is_null());
                 // P-521 uses Montgomery too, but its own admission is not this
                 // one; P-256's method does not own a MontCtx at all.
-                if let Some(mont) = crate::ec::mont::mont_field_data(group) {
+                if let Some(mont) = crate::ec::mont::mont_field_data(&*group) {
                     assert!(!solinas384_admission(mont), "not the P-384 identity");
                 }
 
@@ -480,11 +473,11 @@ mod tests {
                 1
             );
             assert!(
-                !crate::ec::p384::admits(group),
+                !crate::ec::p384::admits(&*group),
                 "a foreign field method is never admitted"
             );
             assert!(
-                crate::ec::mont::mont_field_data(group).is_none(),
+                crate::ec::mont::mont_field_data(&*group).is_none(),
                 "the foreign method does not establish `field_data1` as a MontCtx"
             );
 
@@ -533,7 +526,7 @@ mod tests {
                 sentinel.0, [PATTERN; 32],
                 "`field_data1` was interpreted as a MontCtx"
             );
-            assert!(!crate::ec::p384::admits(group));
+            assert!(!crate::ec::p384::admits(&*group));
 
             let ctx = BN_CTX_new();
             assert!(!ctx.is_null());
@@ -582,7 +575,7 @@ mod tests {
             assert!(!admitted_dup.is_null());
             assert!(flag(admitted_dup), "the admitted context is copied");
             assert!(
-                crate::ec::p384::admits(admitted_dup),
+                crate::ec::p384::admits(&*admitted_dup),
                 "the copy is the same P-384 identity"
             );
 

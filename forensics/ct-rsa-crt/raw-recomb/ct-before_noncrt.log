@@ -1,0 +1,105 @@
+==1650== Memcheck, a memory error detector
+==1650== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==1650== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==1650== Command: /work/court/tmp/ctrsa/instrument/ct_rsa noncrt /work/courts/phase18/timing/fixtures/rsa2048.der
+==1650== Parent PID: 1494
+==1650== 
+==1650== Conditional jump or move depends on uninitialised value(s)
+==1650==    at 0x4AE2DE3: BN_bn2binpad (in /work/court/tmp/ctrsa-before/libcrypto.so.3)
+==1650==    by 0x4A5BA39: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-before/libcrypto.so.3)
+==1650==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==1650==    by 0x109F40: main (ct_rsa.c:303)
+==1650==  Uninitialised value was created by a client request
+==1650==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==1650==    by 0x109772: run_noncrt (ct_rsa.c:252)
+==1650==    by 0x109F40: main (ct_rsa.c:303)
+==1650== 
+==1650== Use of uninitialised value of size 8
+==1650==    at 0x4AE2DF0: BN_bn2binpad (in /work/court/tmp/ctrsa-before/libcrypto.so.3)
+==1650==    by 0x4A5BA39: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-before/libcrypto.so.3)
+==1650==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==1650==    by 0x109F40: main (ct_rsa.c:303)
+==1650==  Uninitialised value was created by a client request
+==1650==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==1650==    by 0x109772: run_noncrt (ct_rsa.c:252)
+==1650==    by 0x109F40: main (ct_rsa.c:303)
+==1650== 
+==1650== Conditional jump or move depends on uninitialised value(s)
+==1650==    at 0x4AE2DF9: BN_bn2binpad (in /work/court/tmp/ctrsa-before/libcrypto.so.3)
+==1650==    by 0x4A5BA39: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-before/libcrypto.so.3)
+==1650==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==1650==    by 0x109F40: main (ct_rsa.c:303)
+==1650==  Uninitialised value was created by a client request
+==1650==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==1650==    by 0x109772: run_noncrt (ct_rsa.c:252)
+==1650==    by 0x109F40: main (ct_rsa.c:303)
+==1650== 
+==1650== Conditional jump or move depends on uninitialised value(s)
+==1650==    at 0x4AE2DFF: BN_bn2binpad (in /work/court/tmp/ctrsa-before/libcrypto.so.3)
+==1650==    by 0x4A5BA39: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-before/libcrypto.so.3)
+==1650==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==1650==    by 0x109F40: main (ct_rsa.c:303)
+==1650==  Uninitialised value was created by a client request
+==1650==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==1650==    by 0x109772: run_noncrt (ct_rsa.c:252)
+==1650==    by 0x109F40: main (ct_rsa.c:303)
+==1650== 
+==1650== Use of uninitialised value of size 8
+==1650==    at 0x4AE2E0B: BN_bn2binpad (in /work/court/tmp/ctrsa-before/libcrypto.so.3)
+==1650==    by 0x4A5BA39: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-before/libcrypto.so.3)
+==1650==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==1650==    by 0x109F40: main (ct_rsa.c:303)
+==1650==  Uninitialised value was created by a client request
+==1650==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==1650==    by 0x109772: run_noncrt (ct_rsa.c:252)
+==1650==    by 0x109F40: main (ct_rsa.c:303)
+==1650== 
+==1650== Conditional jump or move depends on uninitialised value(s)
+==1650==    at 0x4AE2E26: BN_bn2binpad (in /work/court/tmp/ctrsa-before/libcrypto.so.3)
+==1650==    by 0x4A5BA39: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-before/libcrypto.so.3)
+==1650==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==1650==    by 0x109F40: main (ct_rsa.c:303)
+==1650==  Uninitialised value was created by a client request
+==1650==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==1650==    by 0x109772: run_noncrt (ct_rsa.c:252)
+==1650==    by 0x109F40: main (ct_rsa.c:303)
+==1650== 
+==1650== Conditional jump or move depends on uninitialised value(s)
+==1650==    at 0x4AE2E44: BN_bn2binpad (in /work/court/tmp/ctrsa-before/libcrypto.so.3)
+==1650==    by 0x4A5BA39: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-before/libcrypto.so.3)
+==1650==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==1650==    by 0x109F40: main (ct_rsa.c:303)
+==1650==  Uninitialised value was created by a client request
+==1650==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==1650==    by 0x109772: run_noncrt (ct_rsa.c:252)
+==1650==    by 0x109F40: main (ct_rsa.c:303)
+==1650== 
+==1650== Conditional jump or move depends on uninitialised value(s)
+==1650==    at 0x4AE2EBC: BN_bn2binpad (in /work/court/tmp/ctrsa-before/libcrypto.so.3)
+==1650==    by 0x4A5BA39: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-before/libcrypto.so.3)
+==1650==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==1650==    by 0x109F40: main (ct_rsa.c:303)
+==1650==  Uninitialised value was created by a client request
+==1650==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==1650==    by 0x109772: run_noncrt (ct_rsa.c:252)
+==1650==    by 0x109F40: main (ct_rsa.c:303)
+==1650== 
+==1650== Conditional jump or move depends on uninitialised value(s)
+==1650==    at 0x4AE2EFA: BN_bn2binpad (in /work/court/tmp/ctrsa-before/libcrypto.so.3)
+==1650==    by 0x4A5BA39: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-before/libcrypto.so.3)
+==1650==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==1650==    by 0x109F40: main (ct_rsa.c:303)
+==1650==  Uninitialised value was created by a client request
+==1650==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==1650==    by 0x109772: run_noncrt (ct_rsa.c:252)
+==1650==    by 0x109F40: main (ct_rsa.c:303)
+==1650== 
+==1650== 
+==1650== HEAP SUMMARY:
+==1650==     in use at exit: 4,861 bytes in 71 blocks
+==1650==   total heap usage: 149 allocs, 78 frees, 29,386 bytes allocated
+==1650== 
+==1650== For a detailed leak analysis, rerun with: --leak-check=full
+==1650== 
+==1650== For lists of detected and suppressed errors, rerun with: -s
+==1650== ERROR SUMMARY: 263 errors from 9 contexts (suppressed: 0 from 0)

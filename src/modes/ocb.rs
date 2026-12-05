@@ -38,11 +38,11 @@
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 
-use crate::modes::{Block128F, Ocb128F};
-use crate::runtime::bio::owned::{CtxDestroy, RawCtx};
-use crate::runtime::mem::{
+use crate::crypto_abi::{
     CRYPTO_clear_free, CRYPTO_malloc_array, CRYPTO_memcmp, CRYPTO_realloc_array, OPENSSL_cleanse,
 };
+use crate::modes::{Block128F, Ocb128F};
+use crate::runtime::bio::owned::{CtxDestroy, RawCtx};
 
 /// The translation-unit coordinates, as the allocator reports them.
 const FILE: &core::ffi::CStr = c"crypto/modes/ocb128.c";

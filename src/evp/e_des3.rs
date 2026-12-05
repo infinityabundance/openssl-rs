@@ -48,6 +48,7 @@ use core::ffi::{c_int, c_long, c_ulong, c_void};
 use core::ptr;
 use core::sync::atomic::AtomicI32;
 
+use crate::crypto_abi::{CRYPTO_memcmp, OPENSSL_cleanse};
 use crate::des::{
     DES_ecb3_encrypt, DES_ede3_cbc_encrypt, DES_ede3_cfb64_encrypt, DES_ede3_cfb_encrypt,
     DES_ede3_ofb64_encrypt, DES_set_key_unchecked, DES_set_odd_parity, DesKeySchedule,
@@ -62,7 +63,6 @@ use crate::evp::cipher_ctx::{
 use crate::rand::rand_lib::{RAND_bytes, RAND_priv_bytes};
 use crate::runtime::buffer::BUF_reverse;
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::{CRYPTO_memcmp, OPENSSL_cleanse};
 use crate::runtime::obj::{
     NID_des_ede3_cbc, NID_des_ede3_cfb1, NID_des_ede3_cfb64, NID_des_ede3_cfb8, NID_des_ede3_ecb,
     NID_des_ede3_ofb64, NID_des_ede_cbc, NID_des_ede_cfb64, NID_des_ede_ecb, NID_des_ede_ofb64,

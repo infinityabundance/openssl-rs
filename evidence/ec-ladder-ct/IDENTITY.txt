@@ -1,0 +1,29 @@
+CT-EC-LADDER evidence identity (2026-12-03)
+
+source_commit=c406f5f4bc662c4a5af9fd786ccc8971726bc68c (staging, uncommitted)
+smpl_diff_sha256=8647eab3488a5e2c45aa20c1b51e896c0d8f2e7524b464b7c5bf7ee68a87d0fe
+survey=forensics/ct-survey/FIXED-TOP-SUBSTITUTION-SURVEY.md
+receipt=forensics/ct-ec-ladder/RECEIPT.md
+
+ctgrind driver: ec::ecdsa_ossl::tests::ctgrind_p384_scalar_mul_taints_scalar
+  (added to the existing EC ctgrind test module; ctape: P-384 scalar marked
+   undefined through the VALGRIND_MAKE_MEM_UNDEFINED client request)
+profile=debug test binary, CARGO_PROFILE_TEST_DEBUG=0, CARGO_INCREMENTAL=0
+valgrind=3.19.0, --tool=memcheck --error-exitcode=99 --error-limit=no
+          --track-origins=yes --num-callers=30
+
+before_log=before-p384.log  sha256 9f13c3f21f5eb98acef4d60e19fa0a2d50df7d602c46d83c7c5f06b02dd5474b
+  ERROR SUMMARY: 231938 errors from 99 contexts
+after_log=after2-p384.log   sha256 6e32007a213d6080c822e9460e199fd4f7fd149d0ef7487a8a7161e924bace87
+  ERROR SUMMARY: 278540 errors from 114 contexts
+after_log_step_only=after-p384.log  (six step sites fixed, post still open)
+
+pre_fix_dso=7bbef9687ae19e9d3ff6ab3e5fde8765459a3dbd7286c0427078515de2737f9a
+post_fix_dso=fd1c87f6b08317fbbf10c799fa5989211ce4d5293fa65c4257bc7576283e7bd8
+authority_dso=611e511db4273c4b6b522031fd171efce71b80661bb8310c2a21dfd18ec0efd2
+
+pfp11_differential=pfp11-diff.json
+  sha256 62e3c9bd751f7c401cc75ef266791f265d7dfd8563d5772b670e9fff02338f01
+  status PASS: ecdsa p384/p521 48/48 (+96 cross each), mul p384/p521 16/16
+timing=timing/ (post-fix) and timing-pre/ (pre-fix DSO), 5 replications per curve
+ct_release_gate_identity=2632b601e4e5ece3 (retained under ct-gate/)

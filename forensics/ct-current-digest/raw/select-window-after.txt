@@ -1,0 +1,112 @@
+candidate_dso d848e17338b3e9d3684d87f8ac25d525091e00b644a0db95b80c10896497e69a
+select_window_digit loop after value_barrier(digit mask); run_mont_ladder+0xf81..+0x10af
+
+
+/work/court/tmp/ctcd/candidate/distribution/libcrypto.so.3:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+00000000004564f0 <openssl_rs::bn::arith::run_mont_ladder+0xf60>:
+  4564f0:	jmp    456511 <openssl_rs::bn::arith::run_mont_ladder+0xf81>
+  4564f2:	inc    %rcx
+  4564f5:	lea    0x0(,%rbx,8),%rax
+  4564fd:	add    %rax,%r8
+  456500:	add    %rax,%rdi
+  456503:	cmp    0xd8(%rsp),%rcx
+  45650b:	je     45663f <openssl_rs::bn::arith::run_mont_ladder+0x10af>
+  456511:	xor    %eax,%eax
+  456513:	cmp    %rcx,0x70(%rsp)
+  456518:	sete   %al
+  45651b:	neg    %rax
+  45651e:	mov    %rax,0x20(%rsp)
+  456523:	lea    0x20(%rsp),%rax
+  456528:	mov    %rcx,%rax
+  45652b:	mul    %rbx
+  45652e:	jo     456931 <openssl_rs::bn::arith::run_mont_ladder+0x13a1>
+  456534:	mov    %rax,%rsi
+  456537:	add    %rbx,%rsi
+  45653a:	jb     456940 <openssl_rs::bn::arith::run_mont_ladder+0x13b0>
+  456540:	cmp    0x58(%rsp),%rsi
+  456545:	ja     45683e <openssl_rs::bn::arith::run_mont_ladder+0x12ae>
+  45654b:	cmpq   $0x0,0xd0(%rsp)
+  456554:	je     4564f2 <openssl_rs::bn::arith::run_mont_ladder+0xf62>
+  456556:	mov    0x20(%rsp),%rdx
+  45655b:	cmpq   $0x4,0x48(%rsp)
+  456561:	setb   %sil
+  456565:	or     0x1f(%rsp),%sil
+  45656a:	test   $0x1,%sil
+  45656e:	je     456574 <openssl_rs::bn::arith::run_mont_ladder+0xfe4>
+  456570:	xor    %esi,%esi
+  456572:	jmp    4565dd <openssl_rs::bn::arith::run_mont_ladder+0x104d>
+  456574:	movq   %rdx,%xmm0
+  456579:	pshufd $0x44,%xmm0,%xmm0
+  45657e:	xor    %esi,%esi
+  456580:	movdqu -0x10(%r8,%rsi,1),%xmm1
+  456587:	movdqu (%r8,%rsi,1),%xmm2
+  45658d:	pand   %xmm0,%xmm1
+  456591:	pand   %xmm0,%xmm2
+  456595:	mov    0x50(%rsp),%r9
+  45659a:	movdqu (%r9,%rsi,1),%xmm3
+  4565a0:	por    %xmm1,%xmm3
+  4565a4:	movdqu 0x10(%r9,%rsi,1),%xmm1
+  4565ab:	por    %xmm2,%xmm1
+  4565af:	movdqu %xmm3,(%r9,%rsi,1)
+  4565b5:	movdqu %xmm1,0x10(%r9,%rsi,1)
+  4565bc:	add    $0x20,%rsi
+  4565c0:	cmp    %rsi,0x68(%rsp)
+  4565c5:	jne    456580 <openssl_rs::bn::arith::run_mont_ladder+0xff0>
+  4565c7:	mov    0x108(%rsp),%r9
+  4565cf:	mov    %r9,%rsi
+  4565d2:	cmp    %r9,0x48(%rsp)
+  4565d7:	je     4564f2 <openssl_rs::bn::arith::run_mont_ladder+0xf62>
+  4565dd:	mov    %rsi,%r9
+  4565e0:	or     $0x1,%r9
+  4565e4:	testb  $0x1,0x48(%rsp)
+  4565e9:	je     456607 <openssl_rs::bn::arith::run_mont_ladder+0x1077>
+  4565eb:	mov    0x38(%rsp),%r10
+  4565f0:	lea    (%r10,%rax,8),%rax
+  4565f4:	mov    (%rax,%rsi,8),%rax
+  4565f8:	and    %rdx,%rax
+  4565fb:	mov    0x50(%rsp),%r10
+  456600:	or     %rax,(%r10,%rsi,8)
+  456604:	mov    %r9,%rsi
+  456607:	cmp    %r9,0x48(%rsp)
+  45660c:	je     4564f2 <openssl_rs::bn::arith::run_mont_ladder+0xf62>
+  456612:	mov    (%rdi,%rsi,8),%rax
+  456616:	and    %rdx,%rax
+  456619:	mov    0x50(%rsp),%r9
+  45661e:	or     %rax,(%r9,%rsi,8)
+  456622:	mov    0x8(%rdi,%rsi,8),%rax
+  456627:	and    %rdx,%rax
+  45662a:	or     %rax,0x8(%r9,%rsi,8)
+  45662f:	add    $0x2,%rsi
+  456633:	cmp    %rsi,0x48(%rsp)
+  456638:	jne    456612 <openssl_rs::bn::arith::run_mont_ladder+0x1082>
+  45663a:	jmp    4564f2 <openssl_rs::bn::arith::run_mont_ladder+0xf62>
+  45663f:	sub    $0x8,%rsp
+  456643:	mov    0x10(%rsp),%rdi
+  456648:	mov    %rbx,%rsi
+  45664b:	mov    0x58(%rsp),%rdx
+  456650:	mov    0xd8(%rsp),%rcx
+  456658:	mov    0x18(%rsp),%r8
+  45665d:	mov    %rbx,%r9
+  456660:	push   %rbx
+  456661:	push   0x70(%rsp)
+  456665:	lea    0x1(%rbx,%rbx,1),%rax
+  45666a:	push   %rax
+  45666b:	push   %r15
+  45666d:	push   0x188(%rsp)
+  456674:	push   %rbx
+  456675:	push   0xc8(%rsp)
+  45667c:	call   457730 <openssl_rs::bn::arith::mont_mul_ladder_into>
+  456681:	add    $0x40,%rsp
+  456685:	test   %al,%al
+  456687:	je     45672f <openssl_rs::bn::arith::run_mont_ladder+0x119f>
+  45668d:	mov    0x178(%rsp),%rax
+  456695:	mov    (%rsp),%rcx
+  456699:	mov    %rcx,(%rax)
+  45669c:	rex.WR
+  45669d:	.byte 0x8b
+  45669e:	insb   (%dx),%es:(%rdi)
+  45669f:	.byte 0x24

@@ -39,15 +39,15 @@ use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 use std::ffi::CStr;
 
+use crate::crypto_abi::{
+    CRYPTO_free, CRYPTO_malloc, CRYPTO_memcmp, CRYPTO_memdup, OPENSSL_cleanse,
+};
 use crate::evp::digest::{EVP_MD_CTX_free, EVP_MD_CTX_new};
 use crate::packet::{
     Packet, WPACKET_allocate_bytes, WPACKET_finish, WPACKET_get_total_written,
     WPACKET_init_static_len, WPACKET_memcpy, Wpacket,
 };
 use crate::runtime::err::{err_sites, raise_site_data};
-use crate::runtime::mem::{
-    CRYPTO_free, CRYPTO_malloc, CRYPTO_memcmp, CRYPTO_memdup, OPENSSL_cleanse,
-};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::secure::{CRYPTO_secure_clear_free, CRYPTO_secure_malloc};
 

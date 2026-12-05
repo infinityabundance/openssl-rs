@@ -88,6 +88,7 @@ use core::ptr;
 use std::sync::{Mutex, MutexGuard};
 
 use crate::asn1::layout::{Asn1Item, Asn1Pctx, Asn1String};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_strdup};
 use crate::evp::digest::EvpMdCtx;
 use crate::evp::keymgmt::KeymgmtImportFn;
 use crate::evp::pkey::EvpPkey;
@@ -95,7 +96,6 @@ use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::bio::sys::strlen;
 use crate::runtime::bio::Bio;
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup};
 use crate::runtime::stack::{
     OPENSSL_sk_find, OPENSSL_sk_new, OPENSSL_sk_num, OPENSSL_sk_push, OPENSSL_sk_sort,
     OPENSSL_sk_value, OpenSslStack,

@@ -1,0 +1,5 @@
+4194304
+decoded keys ['counts', 'crosschecks', 'documentation_clean', 'files', 'loc', 'non_claims', 'residuals', 'rule']
+rss after decode kB 485512
+canonical json bytes 138348617
+rss after canonical kB 911120

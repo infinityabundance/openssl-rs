@@ -66,6 +66,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use crate::asn1::layout::Asn1Type;
 use crate::asn1::text::i2t_ASN1_OBJECT;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_zalloc};
 use crate::evp::cipher::{EVP_CIPHER_fetch, EVP_CIPHER_free, EVP_CIPHER_get_nid, EvpCipher};
 use crate::evp::cipher_ctx::EvpCipherCtx;
 use crate::evp::digest::{EVP_MD_fetch, EVP_MD_free, EVP_MD_get_type, EvpMd};
@@ -74,7 +75,6 @@ use crate::runtime::bio::sys::strlen;
 use crate::runtime::err::{
     err_sites, raise_site, raise_site_data, ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark,
 };
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
 use crate::runtime::obj::{
     Asn1Object, NID_des_cbc, NID_des_ede3_cbc, NID_des_ede_cbc, NID_hmacWithMD5, NID_hmacWithSHA1,
     NID_hmacWithSHA224, NID_hmacWithSHA256, NID_hmacWithSHA384, NID_hmacWithSHA512,

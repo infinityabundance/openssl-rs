@@ -1,0 +1,15 @@
+==8671== Memcheck, a memory error detector
+==8671== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==8671== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==8671== Command: /work/court/tmp/ct-release-gate-0059/work/bin/ct_bn cmpcmp
+==8671== Parent PID: 8613
+==8671== 
+==8671== 
+==8671== HEAP SUMMARY:
+==8671==     in use at exit: 0 bytes in 0 blocks
+==8671==   total heap usage: 2 allocs, 2 frees, 8,192 bytes allocated
+==8671== 
+==8671== For a detailed leak analysis, rerun with: --leak-check=full
+==8671== 
+==8671== For lists of detected and suppressed errors, rerun with: -s
+==8671== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)

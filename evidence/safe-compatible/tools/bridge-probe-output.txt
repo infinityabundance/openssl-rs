@@ -1,0 +1,62 @@
+=== layout candidate ===
+ctx=0x7f2407703c08
+idx  0 delta=-45175104198952
+idx  1 delta=-45175104196968
+idx  2 delta=-45175104194664
+idx  3 delta=-45175104196616
+idx  4 delta=-45175104195272
+idx  5 delta=-45175104198616
+idx  6 delta=-45175104194424
+idx 10 delta=-45175104197544
+idx 11 delta=-45175104198424
+idx 12 delta=-45175104194328
+idx 14 delta=-45175104194520
+idx 15 delta=-45175104197304
+idx 16 delta=-45175104198712
+idx 17 delta=-45175104194488
+idx 18 delta=-45175104197064
+idx 19 delta=-45175104194264
+idx 20 delta=-45175104198184
+idx 21 delta=144
+idx 22 delta=-45175104194296
+comp_methods_offset=144
+conf_diagnostics=0
+=== layout authority ===
+ctx=0x7fae96626ce0
+idx  0 delta=-46093096044992
+idx  1 delta=-46093096043264
+idx  2 delta=-46093096008656
+idx  3 delta=-46093096042944
+idx  4 delta=-46093096042208
+idx  5 delta=-46093096044656
+idx  6 delta=-46093096008304
+idx 10 delta=-46093096043744
+idx 11 delta=-46093096044336
+idx 12 delta=-46093096008208
+idx 14 delta=-46093096008400
+idx 15 delta=-46093096043504
+idx 16 delta=-46093096044752
+idx 17 delta=-46093096008368
+idx 18 delta=-46093096007984
+idx 19 delta=-46093096008144
+idx 20 delta=-46093096044096
+idx 21 delta=304
+idx 22 delta=-46093096008176
+comp_methods_offset=304
+conf_diagnostics=0
+=== alloc candidate, no shim ===
+malloc=0x55a8c11f82a0
+freed
+=== alloc authority, no shim ===
+malloc=0x555c0df752a0
+freed
+=== alloc candidate, WITH forwarding shim ===
+BRIDGE_SHIM calls=1 frees=1 recursed=0
+malloc=0x558604b672a0
+freed
+cand_exit=0
+=== alloc authority, WITH forwarding shim ===
+malloc=0x562e24f362a0
+freed
+BRIDGE_SHIM calls=1 frees=1 recursed=0
+auth_exit=0

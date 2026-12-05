@@ -87,6 +87,7 @@ use crate::asn1::i2d::ASN1_item_i2d;
 use crate::asn1::layout::Asn1String;
 use crate::asn1::prim::ASN1_OBJECT_free;
 use crate::asn1::string::{ASN1_OCTET_STRING_free, ASN1_OCTET_STRING_new};
+use crate::crypto_abi::CRYPTO_malloc;
 use crate::evp::pkey::EvpPkey;
 use crate::runtime::bio::sys::{strcmp, strncmp};
 use crate::runtime::conf::lib::{
@@ -97,7 +98,6 @@ use crate::runtime::conf::types::{Conf, ConfValue};
 use crate::runtime::ctype::ossl_isspace;
 use crate::runtime::err::{raise_site, raise_site_data};
 use crate::runtime::lhash::OpenSslLhash;
-use crate::runtime::mem::CRYPTO_malloc;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{NID_undef, OBJ_nid2sn, OBJ_sn2nid, OBJ_txt2obj};
 use crate::runtime::owned_buf::OwnedBuf;

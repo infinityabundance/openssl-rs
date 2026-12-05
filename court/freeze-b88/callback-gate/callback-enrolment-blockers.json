@@ -1,0 +1,35 @@
+{
+ "blockers": [],
+ "closure": {
+  "family": "openssh",
+  "path": "evidence/closure-ssh-b88.json",
+  "sha256": "e0f3e21433336604b133b79aac9485eacf5d27c80752cbf4d50bbe554fc87486"
+ },
+ "count": 0,
+ "count_unit": "entries are per file-qualified callback definition; distinct_name_count counts callback names",
+ "distinct_name_count": 0,
+ "plug_in": {
+  "note": "enrol these records before the next census/closure run; do not hand-edit the applied ledger",
+  "requested_status": "BLOCKED",
+  "shape": "{file,line,kind,item,partition,reason}",
+  "target": "contracts.blockers in the V1 census consumed by forensics/tools/consumer_closure.py:obligation_candidates"
+ },
+ "schema": "openssl-rs/campaign/safe-c33/callback-enrolment/v1",
+ "source_identity": {
+  "instrument": {
+   "path": "forensics/tools/callback_enumeration_gate.py",
+   "sha256": "36ba225698054afaa1c5c2797ffda276cb0aae6287c863653bc688708b7f0c1b"
+  },
+  "inventory_source_head": "9e5b7df634b8bc76facfaa19e0a3ceffc93ad7b4",
+  "repository_head": "9e5b7df634b8bc76facfaa19e0a3ceffc93ad7b4",
+  "source_drift": {
+   "base_commit": "9e5b7df634b8bc76facfaa19e0a3ceffc93ad7b4",
+   "enforced": true,
+   "git_exit_code": 0,
+   "message": "source tree matches inventory source head",
+   "stderr": "",
+   "verdict": "SOURCE_UNCHANGED"
+  },
+  "source_mode": "worktree"
+ }
+}

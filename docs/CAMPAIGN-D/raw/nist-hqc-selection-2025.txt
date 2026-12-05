@@ -1,0 +1,22 @@
+SOURCE:    https://www.nist.gov/news-events/news/2025/03/nist-selects-hqc-fifth-algorithm-post-quantum-encryption
+STATUS:    FETCHED  (page dated March 11, 2025; footer: "Updated March 20, 2025")
+RETRIEVED: 2026-12-01 (UTC) via the fetch tool
+PROVENANCE: NIST official news announcement.
+
+VERBATIM SHORT EXCERPTS:
+- Title: "NIST Selects HQC as Fifth Algorithm for Post-Quantum Encryption" (March 11, 2025).
+- "NIST plans to issue a draft standard incorporating the HQC algorithm in about
+  a year, with a finalized standard expected in 2027."
+- "HQC is based on different math than ML-KEM" (error-correcting codes vs.
+  structured lattices).
+- "NIST plans to release a draft standard built around HQC for public comment in
+  about a year. Following a 90-day comment period, NIST will address the comments
+  and finalize the standard for release in 2027."
+- References: NIST IR 8545 (status report on the fourth round); NIST SP 800-227
+  (Initial Public Draft): Recommendations for Key-Encapsulation Mechanisms.
+
+DIGEST NOTE:
+The NIST selection of HQC (2025-03-11) is VERIFIED by the official announcement.
+No draft FIPS identifier or version is announced or retrievable as of retrieval,
+and the final standard had not been issued. The normative/draft HQC standard is
+therefore UNVERIFIED / not obtainable in this task.

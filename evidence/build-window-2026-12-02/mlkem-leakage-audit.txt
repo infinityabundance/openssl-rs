@@ -1,0 +1,157 @@
+ML-KEM LEAKAGE — BRANCH-AUDIT RECORD
+====================================
+task        verify the release build is branchless at src/ml_kem/key.rs:633-638
+binary      libcrypto.so.3 (stripped) aa4f64f9dd55972eb1484b8d37842b819b6e33b77c0ec9d25c1a93b59e8d9455
+            build-id 7e285b704f387b644d3b4bcdb45d4e1d2bd8f9d6
+profile     release, debug = 2 (see mlkem-leakage-build.txt)
+verdict     SITE IS BRANCHLESS BY DIRECT DISASSEMBLY, BUT THE SITE-SPECIFIC
+            NEGATIVE CONTROL DOES NOT FIRE. The machine-code half is NOT
+            closed on this evidence. No constant-time claim is made.
+
+TOOLING
+  audit tool        courts/phase18/timing/binary_branch_audit.py
+                    sha256 8b07f7e91dac28d8a2e9752efa929a541ed115e81e060d275979d4210dec0edc
+                    2,274 lines
+  inventory (full)  evidence/frc4/branch-audit-2ec587d7/targets.json
+                    sha256 b81c5121800b0ff8e2edc5e1dc0186ed2645703a498ea022b94ee1db2b591061
+                    32 targets (PFP-31's 31 + stage_magnitude); includes
+                    key::decap with the comparison-result contract
+  inventory (site)  evidence/build-window-2026-12-02/mlkem-leakage-targets-decap.json
+                    one target: the decapsulation carrier, with the same
+                    "comparison-result-branch-free" contract
+  invocation        python3 courts/phase18/timing/binary_branch_audit.py \
+                      --expect-sha256 <dso> \
+                      --targets-file <inventory> \
+                      --debug-file court/frc4/bw-mlkem/candidate/libcrypto.so.3.debug \
+                      court/frc4/bw-mlkem/candidate/libcrypto.so.3.stripped
+
+SOURCE SITE UNDER TEST (src/ml_kem/key.rs)
+  633        let mask = constant_time_eq_int_8(
+  634            0,
+  635            CRYPTO_memcmp(ctext.cast(), tmp_ctext.cast(), (*vinfo).ctext_bytes),
+  636        );
+  637        for i in 0..ML_KEM_SHARED_SECRET_BYTES {
+  638            *secret.add(i) = constant_time_select_8(mask, kr[i], failure_key[i]);
+  639        }
+  The inventory's recorded contract text names 633-639 (the loop including its
+  closing brace); the mask derivation is 633-636 and the select is 637-638.
+
+MEASUREMENT 1 — full 32-target inventory (coverage context)
+  exit 1. 31 of 32 targets resolved uniquely with complete disassembly.
+  Refused: stage_magnitude (P-256 nonce-inverse staging),
+  reason=llvm-suffix-missing. At this HEAD stage_magnitude exists in
+  src/ec/p256/fixed_base.rs:961 but has no .llvm.<digits> copy in the DSO, so
+  the inventory's LLVM-suffix witness no longer holds. This is UNRELATED to
+  ML-KEM and is recorded, not resolved, here. Because one target was refused
+  the run is FAIL-CLOSED and is not a gate result.
+
+MEASUREMENT 2 — focused inventory, decapsulation carrier only
+  file: mlkem-leakage-audit-decap-aa4f64f9.md / .stderr
+  exit 0. "1 expected targets resolved uniquely with complete disassembly".
+  carrier: _RNvNtNtCslddWxb5Ci21_10openssl_rs6ml_kem3key5decap @ 0x27ec50
+  size 1570 B, 340 insns, 15 jcc, 0 div, 1 cmov, 1 setcc, 0 jo, 0 loop,
+  9 calls, 0 cpuid.
+  comparison-result contract:
+    secret-derived conditional jumps : 0
+    undetermined conditions          : 0
+  flag readers (from the report):
+    - 15 jcc, all public-bound (four digest/hash status tests, two KDF/PKE
+      status tests, operand-size guards, the memcmp byte-loop back edge, and
+      the select store-loop back edge);
+    - 0x27f016 setne %al   condition 0x27f014: test %dl,%dl   secret-derived
+      (branchless; writes the normalised {0,1} into %al);
+    - 0x27f037 cmovne %rcx,%rdx  condition 0x27f02a: cmpl $0x0,0xa0(%rsp)
+      public-bound PER THE REGISTER-TAINT MODEL ONLY (the compared word was
+      spilled to a fixed slot; the tool models registers, not memory);
+    - no jcc is conditioned on the comparison result or on the mask.
+
+  DISASSEMBLY EXCERPT (unstripped DSO, identical .text; key.rs:633-638)
+    27f00d: 48 39 c8              cmp    %rcx,%rax
+    27f010: 75 ec                 jne    27effe        ; memcmp byte loop (public)
+    27f012: 31 c0                 xor    %eax,%eax
+    27f014: 84 d2                 test   %dl,%dl
+    27f016: 0f 95 c0              setne  %al        ; branchless normalisation
+    27f019: 89 84 24 a0 00 00 00  mov    %eax,0xa0(%rsp)  ; value barrier
+    27f020: 48 8d 84 24 a0 00 00  lea    0xa0(%rsp),%rax
+    27f027: 00
+    27f028: 31 c9                 xor    %ecx,%ecx
+    27f02a: 83 bc 24 a0 00 00 00  cmpl   $0x0,0xa0(%rsp)  ; constant_time_eq_int_8
+    27f031: 00
+    27f032: ba ff 00 00 00        mov    $0xff,%edx
+    27f037: 48 0f 45 d1           cmovne %rcx,%rdx      ; mask = 0xff / 0, branchless
+    27f03b: 48 89 d6              mov    %rdx,%rsi
+    27f03e: 48 f7 d6              not    %rsi
+    27f050: 0f b6 3c 0c           movzbl (%rsp,%rcx,1),%edi        ; select loop
+    27f054: 44 0f b6 44 0c 40     movzbl 0x40(%rsp,%rcx,1),%r8d
+    27f05a: 48 89 94 24 a0 00 00  mov    %rdx,0xa0(%rsp)   ; black_box
+    27f061: 00
+    27f062: 23 bc 24 a0 00 00 00  and    0xa0(%rsp),%edi
+    27f069: 48 89 b4 24 a0 00 00  mov    %rsi,0xa0(%rsp)   ; black_box
+    27f070: 00
+    27f071: 44 23 84 24 a0 00 00  and    0xa0(%rsp),%r8d
+    27f078: 00
+    27f079: 41 09 f8              or     %edi,%r8d
+    27f07c: 45 88 04 09           mov    %r8b,(%r9,%rcx,1) ; key.rs:638 store
+    27f080: 48 ff c1              inc    %rcx
+    27f083: 48 83 f9 20           cmp    $0x20,%rcx
+    27f087: 75 c7                 jne    27f050        ; select loop back edge (public)
+
+  The only conditional transfer after the comparison is the memcmp byte-loop
+  back edge (before the mask exists) and the select store-loop back edge (fixed
+  32-iteration bound). The comparison result reaches the store only as a
+  register-to-register `cmov` mask. There is no `jcc` on it.
+
+MEASUREMENT 3 — negative control, variant=mask (the exact consumption site)
+  canary DSO  5c05e15d38d95da5d155cbe545c0389a5212c1f8dbf0e7cc35401a6d44f5a47b
+  edit        src/ml_kem/key.rs:633-638 select replaced by
+              `if mask != 0 { canary_take_kr(..) } else { canary_take_failure_key(..) }`
+              with two distinct #[inline(never)] sinks
+  audit       exit 0  -> NEGATIVE CONTROL DID NOT FIRE
+  Why: the canary compiles to
+    39c964: test   %dl,%dl
+    39c966: setne  %al
+    39c969: mov    %eax,0xa4(%rsp)      ; value barrier spill
+    39c978: cmpl   $0x0,0xa4(%rsp)
+    39c980: je     39c996               ; <-- secret-dependent control transfer
+  The audit classifies 0x39c980's condition as public-bound because the
+  flag-setting instruction reads memory, and the contract's taint analysis is
+  a register-only may-taint model ("it does not model memory", docstring).
+  The value barrier introduced by the PFP-31 repair is exactly what moves the
+  mask into memory, so the instrument is blind to a branch on the repaired
+  mask. This is a demonstrated false negative (a counterexample), not a clean
+  result.
+
+MEASUREMENT 4 — control, variant=accum (register-borne comparison result)
+  canary DSO  72d0e2775a6611050f96416358c399dc019acbfc04d8d1cd18c3d6d7b34724c2
+  edit        branch on CRYPTO_memcmp's accumulator before any value barrier
+  audit       exit 1  -> FIRED
+    REFUSED target="ML-KEM decapsulation carrier ..." symbol="key::decap"
+      reason=secret-derived-conditional-jump
+      detail=0x34c144 je 34c15a ... condition from 0x34c142: test %dl,%dl
+  This proves the instrument detects a secret-derived branch in the same
+  function when the condition is register-borne. It does NOT exercise the
+  post-barrier consumption site, so it does not validate that site.
+
+CONCLUSIONS
+  1. Direct machine-code reading: the candidate has no conditional transfer
+     conditioned on the comparison result or the mask at key.rs:633-638.
+     The mask is produced by `setne` + `cmovne`; the select is and/or. That is
+     a branchless control-flow shape at this site in THIS binary/profile.
+  2. The branch audit's site-specific negative control fails to fire because
+     the repaired mask crosses the value barrier through a memory slot, which
+     the tool does not taint. Therefore the audit's "0 secret-derived
+     conditional jumps" at this site is not self-validating and cannot be
+     promoted to a PASS for the machine-code half.
+  3. PQ-MLKEM-LEAKAGE's machine-code half remains OPEN. The finding is the
+     detector gap, not a branch in the candidate. A memory-modelling detector
+     (e.g. BINSEC `-checkct` with a validated SSE script, or a dynamic taint
+     instrument) or a site-specific mechanical control is required.
+  4. This is a control-flow result only. No timing, cache, PMU, dudect or
+     constant-time claim is made. `cmovcc` between registers on x86-64 is
+     normally constant-time, but that is not measured here, and `cmov` is not
+     the same as a timing proof.
+
+DUDECT
+  NOT_AVAILABLE. No ML-KEM decapsulation dudect harness exists in the tree,
+  and the PFP-31 MLKEM-REJECTION record explicitly states that no timing
+  distribution, PMU counter or dudect test was run on this path.

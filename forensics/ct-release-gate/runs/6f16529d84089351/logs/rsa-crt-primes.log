@@ -1,0 +1,64 @@
+==44184== Memcheck, a memory error detector
+==44184== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==44184== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==44184== Command: /work/court/tmp/ct-release-gate-_wky7bg1/bin/ct_rsa crt_primes /work/courts/phase18/timing/fixtures/rsa2048.der
+==44184== Parent PID: 44139
+==44184== 
+==44184== Conditional jump or move depends on uninitialised value(s)
+==44184==    at 0x4D561A7: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (ossl.rs:3369)
+==44184==    by 0x4D58EF7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (ossl.rs:1087)
+==44184==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==44184==    by 0x109ED8: main (ct_rsa.c:293)
+==44184== 
+==44184== Conditional jump or move depends on uninitialised value(s)
+==44184==    at 0x4D049D9: UnknownInlinedFun (library/core/src/slice/iter/macros.rs:407)
+==44184==    by 0x4D049D9: UnknownInlinedFun (limbs.rs:407)
+==44184==    by 0x4D049D9: padded_bytes (bignum.rs:1888)
+==44184==    by 0x4D049D9: {closure#0} (bignum.rs:1912)
+==44184==    by 0x4D049D9: call_once<i32, openssl_rs::bn::bignum::BN_bn2binpad::{closure_env#0}> (library/core/src/panic/unwind_safe.rs:275)
+==44184==    by 0x4D049D9: do_call<core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::bignum::BN_bn2binpad::{closure_env#0}>, i32> (library/std/src/panicking.rs:576)
+==44184==    by 0x4D049D9: catch_unwind<i32, core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::bignum::BN_bn2binpad::{closure_env#0}>> (library/std/src/panicking.rs:544)
+==44184==    by 0x4D049D9: catch_unwind<core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::bignum::BN_bn2binpad::{closure_env#0}>, i32> (library/std/src/panic.rs:359)
+==44184==    by 0x4D049D9: guard_ffi<i32, openssl_rs::bn::bignum::BN_bn2binpad::{closure_env#0}> (mod.rs:78)
+==44184==    by 0x4D049D9: BN_bn2binpad (bignum.rs:1910)
+==44184==    by 0x4D59029: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (ossl.rs:1149)
+==44184==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==44184==    by 0x109ED8: main (ct_rsa.c:293)
+==44184== 
+==44184== Conditional jump or move depends on uninitialised value(s)
+==44184==    at 0x4D04A06: UnknownInlinedFun (limbs.rs:409)
+==44184==    by 0x4D04A06: padded_bytes (bignum.rs:1888)
+==44184==    by 0x4D04A06: {closure#0} (bignum.rs:1912)
+==44184==    by 0x4D04A06: call_once<i32, openssl_rs::bn::bignum::BN_bn2binpad::{closure_env#0}> (library/core/src/panic/unwind_safe.rs:275)
+==44184==    by 0x4D04A06: do_call<core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::bignum::BN_bn2binpad::{closure_env#0}>, i32> (library/std/src/panicking.rs:576)
+==44184==    by 0x4D04A06: catch_unwind<i32, core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::bignum::BN_bn2binpad::{closure_env#0}>> (library/std/src/panicking.rs:544)
+==44184==    by 0x4D04A06: catch_unwind<core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::bignum::BN_bn2binpad::{closure_env#0}>, i32> (library/std/src/panic.rs:359)
+==44184==    by 0x4D04A06: guard_ffi<i32, openssl_rs::bn::bignum::BN_bn2binpad::{closure_env#0}> (mod.rs:78)
+==44184==    by 0x4D04A06: BN_bn2binpad (bignum.rs:1910)
+==44184==    by 0x4D59029: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (ossl.rs:1149)
+==44184==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==44184==    by 0x109ED8: main (ct_rsa.c:293)
+==44184== 
+==44184== Conditional jump or move depends on uninitialised value(s)
+==44184==    at 0x4D04A24: padded_bytes (bignum.rs:1888)
+==44184==    by 0x4D04A24: {closure#0} (bignum.rs:1912)
+==44184==    by 0x4D04A24: call_once<i32, openssl_rs::bn::bignum::BN_bn2binpad::{closure_env#0}> (library/core/src/panic/unwind_safe.rs:275)
+==44184==    by 0x4D04A24: do_call<core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::bignum::BN_bn2binpad::{closure_env#0}>, i32> (library/std/src/panicking.rs:576)
+==44184==    by 0x4D04A24: catch_unwind<i32, core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::bignum::BN_bn2binpad::{closure_env#0}>> (library/std/src/panicking.rs:544)
+==44184==    by 0x4D04A24: catch_unwind<core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::bignum::BN_bn2binpad::{closure_env#0}>, i32> (library/std/src/panic.rs:359)
+==44184==    by 0x4D04A24: guard_ffi<i32, openssl_rs::bn::bignum::BN_bn2binpad::{closure_env#0}> (mod.rs:78)
+==44184==    by 0x4D04A24: BN_bn2binpad (bignum.rs:1910)
+==44184==    by 0x4D59029: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (ossl.rs:1149)
+==44184==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==44184==    by 0x109ED8: main (ct_rsa.c:293)
+==44184== 
+==44184== 
+==44184== HEAP SUMMARY:
+==44184==     in use at exit: 4,861 bytes in 71 blocks
+==44184==   total heap usage: 224 allocs, 153 frees, 42,602 bytes allocated
+==44184== 
+==44184== For a detailed leak analysis, rerun with: --leak-check=full
+==44184== 
+==44184== Use --track-origins=yes to see where uninitialised values come from
+==44184== For lists of detected and suppressed errors, rerun with: -s
+==44184== ERROR SUMMARY: 4 errors from 4 contexts (suppressed: 0 from 0)

@@ -32,9 +32,9 @@ use crate::cmp::crmf_asn::{
     crmf_msgs_it, crmf_pkipublicationinfo_it, CrmfAttributeTypeAndValue, CrmfCertId,
     CrmfCertTemplate, CrmfPkiPublicationInfo, SyncAdb, SyncAdbTable,
 };
+use crate::crypto_abi::CRYPTO_strdup;
 use crate::runtime::err::err_sites::ErrSite;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::CRYPTO_strdup;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
     Asn1Object, NID_authority_key_identifier, NID_crl_distribution_points, NID_id_it_caCerts,

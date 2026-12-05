@@ -1,0 +1,290 @@
+# RT-ALLOC — libssl still defines the allocator/init set; the import boundary is blocked
+
+Status: **NOT IMPLEMENTED — minimal coherent change does not exist at this increment.**
+No source, build-script, export or ledger-mechanism change was landed. `RT-ALLOC`
+moves `OPEN → BLOCKED` with the exact blocking dependency chain below. This is a
+report, not a promotion: §7 (`SAFETY_DISCHARGED`) is not claimed for anything.
+
+**Update (step 0):** the prerequisite crypto-artifact crate build is now green.
+The measured failure was **26** unresolved `crate::ssl::ssl_ciph_table`
+references, not 19 (14 `E0432` + 12 `E0433`; the earlier count omitted the
+path-expression class), all one mechanism. See §7. The architecture below is
+otherwise unchanged, so the item stays `BLOCKED`.
+
+Inspected against `HEAD e28077f416` and the phase-2 pair
+`artifacts/phase2/libssl.so.3` / `libcrypto.so.3` (built 2026-12-03 09:36).
+
+## 1. Current fact (mechanical, from the artifacts)
+
+`nm --defined-only` on `artifacts/phase2/libssl.so.3` for the requested set:
+
+| symbol | `.dynsym` | `.symtab` | undefined |
+|---|---|---|---|
+| `CRYPTO_malloc` | absent | `t` (local) | no |
+| `CRYPTO_free` | absent | `t` | no |
+| `CRYPTO_zalloc` | absent | `t` | no |
+| `CRYPTO_realloc` | absent | `t` | no |
+| `CRYPTO_set_mem_functions` | absent | `t` | no |
+| `OPENSSL_cleanup` | absent | `t` | no |
+| `OPENSSL_init_crypto` | absent | `t` | no |
+
+All seven are **local definitions**, not imports. They are absent from `.dynsym`
+only because `artifacts/phase2/libssl.ld:629` has `local: *;`, not because they
+are absent from the object graph.
+
+The other direction:
+
+- `libcrypto.so.3` **exports all seven** (`nm -D --defined-only`).
+- `libssl.so.3` has **0** undefined `EVP_`/`ERR_`/`CRYPTO_`/`RAND_`/`OSSL_`
+  symbols in `.dynsym`.
+- `DT_NEEDED libcrypto.so.3` is present but **vestigial**: `readelf -V` lists no
+  `File: libcrypto.so.3` entry (the only version-requiring files are
+  `ld-linux`, `libgcc_s`, `libc`). So today libssl binds **nothing** to
+  libcrypto.
+- `libssl.so.3` defined dynsyms: **608** (unchanged from RT-SPLIT-0/1).
+
+## 2. How libssl is linked, and why a “narrower archive list” cannot work
+
+`forensics/tools/build_phase2.sh:87-116` links both DSOs from the **single**
+`target/release/libopenssl_rs.a`:
+
+```
+inputs   = -Wl,--whole-archive $CRATE -Wl,--no-whole-archive .../libssl.shell.o
+ldflags  = -Wl,--allow-multiple-definition
+depflags = -Wl,--no-as-needed -L$PWD -lcrypto -Wl,--as-needed
+```
+
+`--whole-archive` forces every CGU object into the DSO. The `-lcrypto` is
+`--no-as-needed` only to create `DT_NEEDED`; nothing in libssl references it.
+
+The seven symbols live in `cgu.00` (five allocator functions) and `cgu.15`
+(two init functions) of that archive. Those objects are **not** narrow leaf
+objects:
+
+| object | defined symbols | examples also defined in it |
+|---|---|---|
+| `...-cgu.00.rcgu.o` | **1,709** | `CRYPTO_*`, allocator helpers |
+| `...-cgu.15.rcgu.o` | **2,099** | `ASN1_*`, `BIO_*`, `CMAC_*`, `CONF_*`, … |
+
+Rust codegen units are not module-aligned. Omitting or excluding either object
+from a “narrower archive list” therefore removes hundreds of public crypto
+symbols and a large set of **private, non-exported Rust items** that other
+objects (and libcrypto is not able to provide) reference. A narrower archive
+list cannot leave the seven undefined: the objects that define them are not
+separable from the rest of the crate.
+
+## 3. Why a source-level `ossl_rs_artifact_ssl` gate on the seven is half-wiring
+
+The existing cfgs are *structural* and gate no runtime module today
+(`src/lib.rs:82-86`; `src/ssl/mod.rs:626,637`; no
+`ossl_rs_artifact_ssl` occurrence in `src/runtime/mem.rs` or `init.rs`).
+Minting `#[cfg(ossl_rs_artifact_ssl)]` imports for the seven and dropping the
+local definitions appears to satisfy the symbol test, but it does **not** move
+the state:
+
+- Allocator table state is crate-private: `src/runtime/mem.rs:158-160`
+  (`MALLOC_FN`/`REALLOC_FN`/`FREE_FN`) and `:194` (`ALLOW_CUSTOMIZE`).
+  `malloc_request`/`realloc_request`/`dealloc` consult these
+  (`src/runtime/mem.rs:295,300,315,348,374,504,537`).
+- The shared routing already inspects the *address* of the local definition:
+  `src/runtime/dso_shared.rs:905-916` (`p == local`) and
+  `:1024-1055` (`shared_crypto_malloc/realloc/free`). If the local definition is
+  replaced by an import, `p == local` is true and the routing returns **NULL**,
+  so the funnels fall back to the *local* table — reintroducing exactly the
+  foreign-free/allocator-blind defect fixed at `df7c6387e`.
+- Init/`stopped` state is likewise crate-private:
+  `src/runtime/init.rs:385-397,479` (`STOPPED`, `BASE_INITED`, `OPTSDONE`,
+  `ATEXIT_OK`, `IN_INIT_CONFIG_LOCAL`). `OPENSSL_cleanup` sets `STOPPED`
+  (`init.rs:1113`); `src/runtime/err.rs:1121` calls `init::stopped()`
+  (`init.rs:1165`). Importing `OPENSSL_cleanup` without routing that state
+  leaves libssl's `STOPPED` clear, so `ERR_*` would stop refusing after cleanup
+  — the second divergence `df7c6387e` fixed. `base_init` also passes
+  `OPENSSL_cleanup` to `atexit` (`init.rs:700`), a type/route coupling.
+- Decisively, `mem.rs` **cannot leave the SSL archive** even if the seven were
+  gated out, because crypto modules that stay in libssl call the private,
+  non-exported `runtime::mem::cleanse`:
+  `src/rsa/ossl.rs:166`, `src/rsa/mod.rs:1689`, `src/mac/hmac.rs:43`,
+  `src/mac/poly1305.rs:53`, `src/bn/mont.rs:175`, `src/ec/p256.rs:123`,
+  `src/hpke/mod.rs:929`, `src/rc2.rs:21`. `libcrypto.so.3` does not export
+  `cleanse`. So `mem.rs` must remain, and it is the module that defines the
+  five allocator symbols.
+
+A change that gated only the seven would make the `nm` test pass while leaving
+two allocator/init states — the definition of half-wiring and a new hidden
+obligation. Per AGENTS.md §7/§22 and the brief, it is not landed.
+
+## 4. Exact minimum module set / blocking chain
+
+The seven symbols and the state they govern are one unit. To make libssl
+**import** them, the owners must move to the crypto artifact and libssl must
+reach them through an exported ABI; equivalently, the SSL artifact must stop
+compiling the modules below. The minimum coherent set is:
+
+1. `src/runtime/mem.rs` — symbols + `MALLOC_FN`/`REALLOC_FN`/`FREE_FN`/
+   `ALLOW_CUSTOMIZE` + every funnel. **Forced by `mem::cleanse`** (crypto
+   callers above) unless those callers also move.
+2. `src/runtime/init.rs` — `OPENSSL_init_crypto`, `OPENSSL_cleanup`,
+   `STOPPED`/`BASE_INITED`/`OPTSDONE`/`ATEXIT_OK`/`IN_INIT_CONFIG_LOCAL`,
+   `base_init`, `ossl_config_int` call sites.
+3. `src/runtime/err.rs` + `src/runtime/err_state.rs` — `err.rs:1121`
+   (`init::stopped()`), and cleanup's `unload_strings` (`init.rs:1158`).
+4. `src/runtime/thread_events.rs`, `thread.rs`, `threads_common.rs` —
+   `OPENSSL_cleanup` calls their teardown (`init.rs:1122,1145`).
+5. `src/runtime/dso_shared.rs` — the existing bridge; becomes the boundary (or
+   is deleted once there is one owner).
+
+Because the residual crypto modules in the SSL artifact call `mem` privately,
+the **complete** `SPLIT-SINGLE-OWNER-ARCHIVE` increment also moves the crypto
+tree that `src/ssl` references directly: `crate::evp` (196 refs),
+`crate::x509` (120), `crate::asn1` (24), `crate::packet` (22), `crate::ffi`
+(19), `crate::params` (13), `crate::bn` (13), `crate::pem` (11), `crate::rsa`
+(10), `crate::rand` (10), `crate::ml_kem` (8), `crate::mac` (7), `crate::ec`
+(7), `crate::engine` (5), `crate::provider` (3), `crate::digest` (3),
+`crate::context` (3), `crate::store` (2), `crate::srp` (2), `crate::dh`,
+`crate::ct`, `crate::crypto_async`, plus `crate::runtime`. Examples:
+`src/ssl/statem/statem_srvr.rs:4469` (`mem::CRYPTO_malloc`),
+`src/ssl/statem/extensions_cust.rs:40` (`crate::x509::x_x509::X509`),
+`src/ssl/statem/extensions_clnt.rs:365` (`crate::evp::pkey::EVP_PKEY_free`).
+
+This is the long-run obligation, not a single coherent edit. It is blocked, not
+open-ended: the exact next step is to build a **crypto-artifact crate**
+(`--cfg ossl_rs_artifact_crypto`) that owns items 1–5 and exposes them, then
+gate the SSL artifact against it. At the time of the original inspection that
+crypto build failed with 19 unresolved `crate::ssl::ssl_ciph_table` imports
+(RT-SPLIT-0/1 residual), so even step 0 of the split was not green. Step 0 is
+now green (§7): the measured set was 26 errors and they are resolved.
+
+## 5. What was and was not run
+
+- Run (read-only, no heavy command): `nm`, `readelf`, `ar`/`nm` on the existing
+  archive and artifacts, and source inspection.
+- **NOT RUN**: build, `cargo fmt`, `clippy`, `cargo test --lib`, the
+  libssl-copy probe, the curl court and the TLS-hybrid probe. No source changed,
+  so the existing gate and the recorded floor (brief: 2743) are untouched and
+  were not re-exercised. Claiming them would be a §3 “deferred is not pass”
+  violation.
+- `free -g` before the work: 29 GiB available, 6 GiB swap free. No build was
+  attempted; no court was started.
+
+## 6. Obligations
+
+- **Eliminated:** none (nothing landed).
+- **Relocated:** none.
+- **Hidden introduced:** **0** (no code change).
+- **Retained:** the duplicate definition of the seven in `libssl.so.3`, and the
+  consumer-visible consequence that a `CRYPTO_set_mem_functions` hook installed
+  through libcrypto governs libssl's allocations only through the runtime
+  `dso_shared` bridge, not because there is one owner. The behavioural
+  divergences themselves were fixed at `df7c6387e`; the architecture is not.
+
+## 7. Step 0 — the crypto-artifact crate build is green (2026-12-03)
+
+Source identity: `HEAD f19bd42572` plus this uncommitted change (the orchestrator
+commits it; no commit or push was made here). Files: `src/lib.rs`,
+`src/runtime/foreign.rs`, and the two ledger files + this receipt.
+
+### 7.1 Measured failure, exactly
+
+`RUSTFLAGS="--cfg ossl_rs_artifact_crypto" cargo check --lib` failed with **26
+errors**, not the 19 previously recorded. All 26 are the one mechanism
+`crate::ssl::ssl_ciph_table`; there is no second class.
+
+- **14 `E0432` (unresolved import):** `src/apps/ciphers.rs:67`;
+  `src/ssl/record/rec_layer_s3.rs:60`; `src/ssl/ssl_ciph.rs:60,61`;
+  `src/ssl/ssl_conf.rs:89`; `src/ssl/ssl_lib.rs:101`;
+  `src/ssl/statem/statem_clnt.rs:70,71,3246`;
+  `src/ssl/statem/statem_srvr.rs:72,3732,5101`;
+  `src/ssl/statem/statem_lib.rs:27`; `src/ssl/t1_lib.rs:93`.
+- **12 `E0433` (path cannot find `ssl_ciph_table`):**
+  `src/ssl/ssl_lib.rs:2024,2647,2728,11225,11507,11536,11636`;
+  `src/ssl/ssl_sess.rs:1853,1870`; `src/ssl/statem/extensions_clnt.rs:360`;
+  `src/ssl/statem/statem_srvr.rs:2263`; `src/ssl/t1_lib.rs:1176`.
+
+The earlier “19” counted only the `E0432` imports (and one of those lists was
+short); the 12 `E0433` path expressions were omitted.
+
+### 7.2 Root fix
+
+One owner, no duplicated data. The crypto artifact does not compile the SSL
+tree, so the SSL-owned table is never referenced there:
+
+- `src/lib.rs`: `pub mod ssl;` and `pub mod apps;` are now
+  `#[cfg(not(ossl_rs_artifact_crypto))]` (the CLI is an SSL consumer, not part of
+  either library artifact). The SSL artifact and the monolithic default are
+  unchanged; the leaf gate in `src/ssl/mod.rs` remains as a second defence.
+- `src/runtime/foreign.rs`: the only non-test, non-SSL reference to an SSL type
+  — `unsafe impl FreeOnDrop for crate::ssl::ssl_lib::SslSession` — is gated to
+  the same condition. No unsafe op was added; the existing `SAFETY:` contract is
+  unchanged.
+- The 4,862-line `src/ssl/ssl_ciph_table.rs` is **not** copied, split or edited.
+
+Test-only references to `crate::ssl::adv_alloc` (in `cms`, `asn1`, `runtime` test
+modules) are not compiled by `cargo check --lib`; the crypto+`test` configuration
+is **not** claimed (see residuals).
+
+### 7.3 Verification (all in the court; one heavy command at a time)
+
+| command | result |
+|---|---|
+| `cargo check --lib` with `RUSTFLAGS="--cfg ossl_rs_artifact_crypto"` | **exit 0** (21 dead-code warnings: helpers used only by the excluded SSL/CLI modules) |
+| `cargo check --lib` (default) | **exit 0** |
+| `cargo check --lib` with `RUSTFLAGS="--cfg ossl_rs_artifact_ssl"` | **exit 0** |
+| `cargo fmt --all -- --check` | **exit 0** |
+| `cargo clippy --all-targets -- -D warnings` | **exit 0** |
+| `cargo test --lib -- --test-threads=4` | **2743 passed / 0 failed / 56 ignored** (floor 2743) |
+| release archive rebuilt, `libssl.so.3` relinked, `nm -D --defined-only` count | **608** (unchanged) |
+
+Resource accounting: host `available` ≈ 29 GiB before the runs; court
+`memory.max` = `memory.swap.max` = 8,589,934,592 B (8 GiB); cgroup `memory.peak`
+= 5,713,010,688 B (5.32 GiB); `memory.events` `oom 0`, `oom_kill 0`;
+`RLIMIT_DATA` 4 GiB. No incident.
+
+### 7.4 Residuals
+
+- `RT-ALLOC` remains `BLOCKED`: this proves step 0 (the crypto *crate* build),
+  not the archive split. The seven symbols and their state are still local in
+  `libssl.so.3`; `SPLIT-SINGLE-OWNER-ARCHIVE` is still the blocking work.
+- The crypto+`test` crate configuration is not claimed and would still fail on
+  test-only `crate::ssl::adv_alloc` references. No test was moved or gated; the
+  default gate is unaffected.
+- The crypto build emits 21 `dead_code` warnings for helpers reached only by the
+  excluded SSL/CLI modules. They are warnings, not errors; no `allow` was added.
+- Hidden obligations introduced: **0**; new unsafe assumptions: **0**; new
+exported symbols: **0**.
+
+## 8. The archive-split mechanism, established mechanically (2026-12-05)
+
+So a later session does not re-derive it: the artifact split is reachable by a
+`#[cfg]`-gated module list, **not** by a Cargo feature and **not** by splitting
+into two crates — but the current artifact pipeline never passes the cfg, so a
+source gate alone changes no produced DSO.
+
+- One package, one `[lib]` target (`Cargo.toml:172-175`). `[features]` holds only
+`ct-call-site-probe`; the artifact cfgs are declared for `unexpected_cfgs`
+only. `build.rs` emits authority cfgs and never emits `ossl_rs_artifact_*`.
+- The compile split is the single module list in `src/lib.rs`: the crypto-tree
+modules are declared **unconditionally** (`src/lib.rs:88-262`); only `apps`
+and `ssl` carry `#[cfg(not(ossl_rs_artifact_crypto))]`. The only module
+already excluded from the SSL build is `runtime::err_state`
+(`src/runtime/mod.rs:55-56`). `--cfg ossl_rs_artifact_ssl` builds green today
+with 9 warnings — because it still compiles the crypto tree.
+- `forensics/tools/build_phase2.sh:60` runs **one** `cargo build --release` with
+no cfg, and both DSOs link that same `libopenssl_rs.a` with `--whole-archive`
+(`:90` libssl, `:104` libcrypto). `-lcrypto` on libssl exists only to force a
+`DT_NEEDED` entry (`:96`). Measured consequence: `libssl.so.3` defines 608
+dynamic symbols, has **0** undefined `CRYPTO_/ERR_/EVP_/OSSL_/RAND_` symbols,
+and its seven owner symbols are local `t` entries. The DSO boundary is
+therefore not real.
+- Cost of the honest fix, measured: gating the crypto tree out of the SSL build
+is all-or-nothing. Crypto-side edges into the runtime owners are `err` 1253,
+`thread` 57, `mem` 27, `init` 25, `dso_shared` 9, `thread_events` 6,
+`threads_common` 2. There is no small exported cluster to move first: the
+residual SSL-side references are crate-internal (`raise_with`, `err_reasons`,
+`peek_*`, `OpenSslInitSettings`, `OPENSSL_INIT_*`, the `dlsym` bridge, the
+test-only `adv_alloc`/`free_probe`) or carry a type dependency
+(`*mut CryptoRwlock`) that keeps the module compiled.
+- Therefore the next batch is not a source gate: it is `SPLIT-SINGLE-OWNER-ARCHIVE`
+— compile per cfg, link libssl against the crypto archive, and move
+`mem`/`init`/`err` state together (§3-§4). Anything smaller would be a
+relocation of names, not a dependency reduction, and this campaign does not
+count those.

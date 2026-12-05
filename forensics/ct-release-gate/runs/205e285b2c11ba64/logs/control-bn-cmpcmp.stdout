@@ -1,0 +1,3 @@
+ctgrind.base=0x4852000 consttime=0x4d56090 off=0x504090
+ctgrind.inverse=0x4d56f70 off=0x504f70
+ctgrind.cmpcmp.returned=1

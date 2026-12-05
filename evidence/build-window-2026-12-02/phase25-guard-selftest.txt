@@ -1,0 +1,1 @@
+[phase25-courts] self-test ok: the guard refuses a host invocation of the runner (4 reason(s), naming the marker and the opt-in flag)

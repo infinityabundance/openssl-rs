@@ -808,8 +808,9 @@ unsafe fn ec_key_group_check_fromdata(ec: *mut EcKey, params: *const OsslParam) 
 /// # Safety
 ///
 /// `ec` is live.
-unsafe fn ec_set_include_public(ec: *mut EcKey, include: c_int) -> c_int {
-    // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
+/// `ec` is a live key, borrowed for the call.
+fn ec_set_include_public(ec: &mut EcKey, include: c_int) -> c_int {
+    // SAFETY: a live `EcKey` is a live pointer to the key getters/setters below.
     unsafe {
         let mut flags = EC_KEY_get_enc_flags(ec);
 
@@ -862,7 +863,9 @@ pub unsafe extern "C" fn ossl_ec_key_otherparams_fromdata(
         if !p.is_null() {
             let mut include: c_int = 1;
 
-            if OSSL_PARAM_get_int(p, &mut include) == 0 || ec_set_include_public(ec, include) == 0 {
+            if OSSL_PARAM_get_int(p, &mut include) == 0
+                || ec_set_include_public(&mut *ec, include) == 0
+            {
                 return 0;
             }
         }
@@ -960,7 +963,7 @@ pub unsafe extern "C" fn ossl_ec_key_dup(src: *const EcKey, selection: c_int) ->
                 {
                     break 'build;
                 }
-                if crate::ec::p256::fixed_base::admits((*ret).group) {
+                if crate::ec::p256::fixed_base::admits((*ret).group.as_ref()) {
                     let _ = crate::ec::p256::fixed_base::establish_private_scalar_storage(
                         &mut *(*ret).priv_key,
                     );

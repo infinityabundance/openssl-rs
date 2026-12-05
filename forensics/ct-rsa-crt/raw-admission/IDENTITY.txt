@@ -1,0 +1,26 @@
+# CT-RSA-CRT admission batch — raw evidence identity
+
+source commit (batch):            76f49e5c8
+source tree fingerprint (901 .rs): bc72475b979f35d97ca762d4075de6d90b15e776e00e811fa2e535a5fea84c37
+libcrypto.so.3 sha256:            67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57
+libcrypto size / build-id:        17290056 B / 78e50fc5a10c9b5a2a5258ebd94a0fac4c1e4de6
+libssl.so.3 sha256:               ba27da95ad80d0d2b9556644bbb94dcb978513d0583d2f9b9807ae2b97c7e3fd
+canary DSO sha256:                9905dc99f9bb77720a09440463474fa2367ba98e46b94024f292451b202e8b86
+RSA fixture sha256:               e21dc60477d01d7524cbeb840f15f6d03abf043adebff811d0ad2a9d8fa4e4f1
+authority:                        openssl-3.6.4-production
+
+Build: cargo build --release --lib --offline, CARGO_BUILD_JOBS=4,
+court memory.max 8 GiB, RLIMIT_DATA 8 GiB, build memory.peak 5,851,033,600 B,
+host available 28–29 GiB.  Run: openssl-rs-court-tools:1 (valgrind 3.19.0),
+RLIMIT_DATA 6 GiB, one heavy command at a time.
+
+Files:
+  measure_ct.sh            ctgrind runner (crt/crt_exp/crt_dec/crt_primes + ctls)
+  crt_admission_diff.c     valid/malformed/boundary key differential (dlopen)
+  before-*.{log,stdout}    HEAD-before measurements (source 111a9e434)
+  after-*.{log,stdout}     final-candidate measurements (above DSO)
+  before/after-summary.tsv error/context/carrier counts per mode
+  before/after-classes.txt top-frame class tables
+  diff-authority.txt       authority transcript of crt_admission_diff
+  diff-candidate.txt       candidate transcript (diff vs authority in receipt)
+  gate-final.txt           ct_release_gate.py stdout+stderr, exit 0

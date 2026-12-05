@@ -48,6 +48,7 @@ use core::ptr;
 use crate::asn1::a_strex::ASN1_STRING_to_UTF8;
 use crate::asn1::layout::{Asn1String, V_ASN1_BMPSTRING, V_ASN1_OCTET_STRING};
 use crate::asn1::p8_pkey::PKCS8_PRIV_KEY_INFO_free;
+use crate::crypto_abi::CRYPTO_free;
 use crate::evp::evp_pkey::ossl_evp_pkcs82pkey_ex;
 use crate::evp::pkey::{EVP_PKEY_free, EvpPkey};
 use crate::pkcs12::p12_add::{
@@ -68,7 +69,6 @@ use crate::runtime::err::err_sites::ErrSite;
 use crate::runtime::err::{
     peek_last_lib, peek_last_reason, raise_site, ERR_pop_to_mark, ERR_set_mark,
 };
-use crate::runtime::mem::CRYPTO_free;
 use crate::runtime::obj::{
     NID_certBag, NID_friendlyName, NID_keyBag, NID_localKeyID, NID_pkcs7_data, NID_pkcs7_encrypted,
     NID_pkcs8ShroudedKeyBag, NID_safeContentsBag, NID_x509Certificate, OBJ_obj2nid,

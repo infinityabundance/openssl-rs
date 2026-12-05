@@ -425,6 +425,252 @@ pub(crate) fn magnitude(b: Option<&BigNum>) -> &[Limb] {
     }
 }
 
+/// A borrowed magnitude whose storage is initialised across a **public fixed
+/// width**.
+///
+/// There are two constructors, and both make the `0..width` range this view
+/// exposes initialised by construction rather than by a documented caller
+/// precondition:
+///
+/// * [`zero_extend_storage`] zero-fills an arbitrary magnitude to `width`.
+/// * [`FixedWidth::from_stored`] borrows a magnitude that
+///   [`store_consttime_fixed`] already left at exactly `width`; the safe slice it
+///   borrows *is* the initialised range, so no raw read is involved.
+///
+/// Either way [`copy_magnitude_fixed_width`] indexes a fully-initialised slice.
+pub(crate) struct FixedWidth<'a> {
+    /// Exactly `width` limbs, every one initialised.
+    limbs: &'a [Limb],
+    /// The number of low limbs the copy may consume, at most `limbs.len()`.
+    /// Secret-derived when the source is a normalised store (T8); fixed at
+    /// `limbs.len()` for a [`store_consttime_fixed`] magnitude, whose spare limbs
+    /// are zero. Used only as a constant-time mask input.
+    stored_len: usize,
+}
+
+impl<'a> FixedWidth<'a> {
+    /// A view of a magnitude [`store_consttime_fixed`] left at exactly `width`.
+    ///
+    /// Safe: the source is the magnitude's own slice, whose length is `width` and
+    /// whose every limb is initialised by that store's zero-fill. Returns `None`
+    /// for any other length, so a normalised magnitude takes the caller's growing
+    /// path instead of being read past its length.
+    pub(crate) fn from_stored(dst: &'a BigNum, width: usize) -> Option<FixedWidth<'a>> {
+        let limbs: &'a [Limb] = dst.d.as_slice();
+        if limbs.len() != width {
+            return None;
+        }
+        Some(FixedWidth {
+            limbs,
+            stored_len: width,
+        })
+    }
+
+    /// The initialised public-width storage, `store_consttime`'s `width` limbs.
+    pub(crate) fn limbs(&self) -> &'a [Limb] {
+        self.limbs
+    }
+
+    /// The magnitude's normalised length (possibly secret-derived).
+    pub(crate) fn stored_len(&self) -> usize {
+        self.stored_len
+    }
+}
+
+/// Why a [`PublicWidthScalar`] could not be constructed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum StageError {
+    /// The source magnitude is wider than the requested public width.
+    TooWide,
+    /// The fixed-width allocation was refused.
+    Refused,
+}
+
+/// A secret scalar whose magnitude is stored at a **public** limb width.
+///
+/// This is the admission boundary for a scalar that later feeds the EC ladder.
+/// [`from_bn`](Self::from_bn) reads the caller's stored length exactly once, to
+/// copy that many limbs, and then gives the destination a length word equal to
+/// the public `width`. Every consumer that reads `d.len()` afterwards therefore
+/// reads public geometry rather than a value-derived length: the ladder's setup
+/// guard, the blinding `add_fixed_width` calls and the per-bit `BN_is_bit_set`
+/// perform no secret-dependent length read. The value and sign are unchanged.
+///
+/// `BigNum`'s own invariant is "no trailing zero limbs"; a fixed-width scalar
+/// deliberately stores zero limbs above the value, which [`FixedWidth`] and the
+/// constant-time readers already accept for a [`store_consttime_fixed`]
+/// magnitude.
+pub(crate) struct PublicWidthScalar {
+    value: BigNum,
+    width: usize,
+}
+
+impl PublicWidthScalar {
+    /// Copy `src` into storage whose magnitude length is exactly `width`.
+    ///
+    /// The single read of `src.d.len()` below is the admission read: the number
+    /// of limbs to copy is a property of the secret value, so it is read once,
+    /// here. The destination's length comes from the public constant `width`,
+    /// so the taint does not propagate into the stored-length word.
+    pub(crate) fn from_bn(src: &BigNum, width: usize) -> Result<Self, StageError> {
+        let source_len = src.d.len();
+        if source_len > width {
+            return Err(StageError::TooWide);
+        }
+        let mut value = crate::bn::alloc::try_zeroed(width, 0u64).ok_or(StageError::Refused)?;
+        if source_len != 0 {
+            // SAFETY: `value` holds `width >= source_len` initialised limbs and
+            // `src.d` holds `source_len` initialised limbs. `value` is a fresh
+            // allocation, so the ranges cannot overlap even when a caller stages
+            // a scalar from the object it is about to replace.
+            unsafe {
+                core::ptr::copy_nonoverlapping(src.d.as_ptr(), value.as_mut_ptr(), source_len)
+            };
+        }
+        Ok(PublicWidthScalar {
+            value: BigNum {
+                d: value,
+                neg: src.neg,
+                flags: 0,
+            },
+            width,
+        })
+    }
+
+    /// Install the staged magnitude into `dst`, preserving `dst`'s own flags.
+    ///
+    /// The destination's length word is the public width from [`try_zeroed`],
+    /// not a value-derived count. `dst` keeps flags such as `BN_FLG_MALLOCED`
+    /// that its owner set; the caller sets `BN_FLG_CONSTTIME` as it did before.
+    ///
+    /// [`try_zeroed`]: crate::bn::alloc::try_zeroed
+    pub(crate) fn install(self, dst: &mut BigNum) {
+        debug_assert_eq!(self.value.d.len(), self.width);
+        dst.d = self.value.d;
+        dst.neg = self.value.neg;
+    }
+}
+
+/// Copy `width` limbs of a secret magnitude into `out` without a branch on the
+/// magnitude's (possibly secret-derived) length.
+///
+/// [`store_consttime`] records a length computed from the result's limbs, so a
+/// later `d.len()` is tainted even though its bytes are defined. Every slice
+/// operation that tests that length (`get`, indexing, `ad.len() > n`) is then a
+/// secret-dependent branch. This helper instead loops over the **public** width
+/// and selects each limb with [`constant_time_lt_s`]: limbs at or beyond the
+/// stored length contribute zero.
+///
+/// `src` is a [`FixedWidth`], whose constructor zero-initialised every limb in
+/// `0..width`; this function indexes that fully-initialised slice, so it reads no
+/// uninitialised capacity and needs no `unsafe` block or caller precondition. It
+/// does not allocate.
+pub(crate) fn copy_magnitude_fixed_width(out: &mut [Limb], src: &FixedWidth<'_>) -> bool {
+    use crate::runtime::constant_time::constant_time_lt_s;
+
+    let limbs = src.limbs();
+    if out.len() != limbs.len() {
+        return false;
+    }
+    let len = src.stored_len();
+    debug_assert!(
+        len <= limbs.len(),
+        "a fixed-width magnitude's stored length cannot exceed its public width"
+    );
+    for (i, slot) in out.iter_mut().enumerate() {
+        // `i < len` is evaluated in constant time; `len` may be tainted, so an
+        // ordinary comparison here would be the branch this helper exists to
+        // avoid. The barriers keep LLVM from folding the mask expression back
+        // into a `cmp`/`jae` (which it did before they were added).
+        let present = constant_time_lt_s(
+            crate::runtime::constant_time::value_barrier(i),
+            crate::runtime::constant_time::value_barrier(len),
+        ) as Limb;
+        // `i < out.len() == limbs.len()`, so this indexes only the initialised
+        // public-width storage; no raw read can reach spare capacity.
+        *slot = limbs[i] & present;
+    }
+    true
+}
+
+/// Return a view of a `BIGNUM`'s magnitude at `width` limbs, initialising it if
+/// needed.
+///
+/// Two cases, both initialising the exposed range by construction:
+/// * a magnitude [`store_consttime_fixed`] left at exactly `width` is borrowed
+///   directly — its own slice is the initialised range, so no grow or trim runs;
+/// * any other magnitude is zero-extended: `grow_cleansed` writes zeros into
+///   `dst.d.len()..width` and `normalise_consttime` trims the recorded length back
+///   without moving the bytes. The slice this returns then covers that initialised
+///   extent.
+///
+/// [`copy_magnitude_fixed_width`] reads the result at fixed offsets without a
+/// value-dependent index. Returns `None` for a null destination or a magnitude
+/// already wider than `width`, which the caller's contract must exclude.
+pub(crate) fn zero_extend_storage<'a>(
+    dst: Option<&'a mut BigNum>,
+    width: usize,
+) -> Option<FixedWidth<'a>> {
+    let dst = dst?;
+    // Fast path: `store_consttime_fixed` already zero-filled the magnitude to
+    // exactly `width`, so its own slice is the initialised range and no grow or
+    // trim is needed. The length test is on public geometry (`width`) for such a
+    // magnitude; a normalised magnitude simply falls through to the growing path.
+    if dst.d.len() == width {
+        let stored: &'a BigNum = dst;
+        return FixedWidth::from_stored(stored, width);
+    }
+    if dst.d.len() > width {
+        return None;
+    }
+    let d: &'a mut Vec<Limb> = &mut dst.d;
+    // `grow_cleansed` zero-initialises `[len..width)` through `resize`; it only
+    // allocates when the capacity is short.
+    if !limbs::grow_cleansed(d, width) {
+        return None;
+    }
+    // `d.len() == width` here, so this only trims back to the normalised length
+    // (no allocation, no value-dependent branch).
+    limbs::normalise_consttime(d, width)?;
+    let stored_len = d.len();
+    // SAFETY: `grow_cleansed` wrote an initialised zero to every limb in
+    // `[old_len..width)`, so the whole `0..width` extent is initialised, and
+    // `normalise_consttime` only shortened the length — it released nothing and
+    // left both the allocation and those bytes intact. The shared borrow is tied
+    // to `dst`, so no mutation can invalidate it while the view lives.
+    let limbs: &'a [Limb] = unsafe { core::slice::from_raw_parts(d.as_ptr(), width) };
+    Some(FixedWidth { limbs, stored_len })
+}
+
+/// [`zero_extend_storage`] that leaves the magnitude at `width` limbs and hands
+/// back the writable extent.
+///
+/// The extension zero-initialises `[len, width)` (through the same
+/// `grow_cleansed`), so the whole `0..width` extent is initialised storage the
+/// caller may both read and overwrite. The length stays at the public `width`
+/// instead of being trimmed back, which is what a fixed-width in-place routine
+/// needs. The length/growth tests are on the stored length, which the RSA
+/// ctgrind harness keeps defined (only magnitude limbs are tainted), so this
+/// introduces no value-dependent branch.
+///
+/// It allocates only when the existing capacity is short. A magnitude produced by
+/// [`store_consttime`] at this width already grew to it, so its capacity covers
+/// the extension and the normal path allocates nothing. Returns `None` for a null
+/// destination or a magnitude already wider than `width`.
+pub(crate) fn zero_extend_storage_mut(
+    dst: Option<&mut BigNum>,
+    width: usize,
+) -> Option<&mut [Limb]> {
+    let dst = dst?;
+    if dst.d.len() > width {
+        return None;
+    }
+    if !limbs::grow_cleansed(&mut dst.d, width) {
+        return None;
+    }
+    Some(&mut dst.d[..])
+}
+
 /// [`parts_fallible`] without the operand copy: magnitude borrowed in place, plus
 /// the sign.
 ///
@@ -502,8 +748,24 @@ pub(crate) mod replace_probe {
 ///
 /// Answers `false` only for a null destination, which is how the entry points
 /// report "no `r` to write to".
+#[cfg_attr(test, track_caller)]
 pub(crate) fn store(r: Option<&mut BigNum>, mut d: Vec<Limb>, neg: bool) -> bool {
+    // The crate's existing secret marks are the only classification used here:
+    // a destination the caller marked secure or constant-time is confidential,
+    // so a trim of what is stored into it is an implicit-flow source. An
+    // unmarked temporary carrying secret bytes is outside this signal and is
+    // recorded as a limit of the tripwire, not silently assumed safe.
+    #[cfg(test)]
+    let secret = r
+        .as_ref()
+        .is_some_and(|dst| dst.flags & (BN_FLG_SECURE | BN_FLG_CONSTTIME) != 0);
+    #[cfg(test)]
+    let before = d.len();
     limbs::normalise(&mut d);
+    #[cfg(test)]
+    if secret {
+        crate::bn::implicit_flow::probe::record(core::panic::Location::caller(), d.len() != before);
+    }
     match r {
         None => false,
         Some(dst) => {
@@ -536,18 +798,27 @@ pub(crate) fn store(r: Option<&mut BigNum>, mut d: Vec<Limb>, neg: bool) -> bool
 /// asks for `BN_num_bits`, `BN_bn2bin` or `d.len()` observes the result's bit
 /// length, because a fixed-width representation would report a width OpenSSL's
 /// normalised `BIGNUM` does not.
+#[cfg_attr(test, track_caller)]
 pub(crate) fn store_consttime(
     r: Option<&mut BigNum>,
     mut d: Vec<Limb>,
     neg: bool,
     width: usize,
 ) -> bool {
+    // `store_consttime` exists for magnitudes that may be secret (it is the
+    // constant-time entry points' store), so this site is always recorded. The
+    // event is a source of a secret-derived stored length whether or not this
+    // particular value was shorter than `width`.
+    #[cfg(test)]
+    let before = d.len();
     let Some(keep) = limbs::normalise_consttime(&mut d, width) else {
         // The zero-extension allocation was refused; the magnitude is still ours
         // and may be secret, so cleanse it before the ordinary drop.
         cleanse_storage(&mut d);
         return false;
     };
+    #[cfg(test)]
+    crate::bn::implicit_flow::probe::record(core::panic::Location::caller(), keep != before);
     match r {
         None => {
             // No destination to receive a secret-derived magnitude: cleanse it
@@ -570,6 +841,93 @@ pub(crate) fn store_consttime(
     }
 }
 
+/// [`store_consttime`] that leaves the magnitude at the **public width** instead of
+/// trimming it.
+///
+/// The destination keeps `width` limbs, all initialised: a shorter input is
+/// zero-extended and a full-width one is left as produced. That is the storage
+/// [`FixedWidth::from_stored`] consumes — its safe slice is exactly `width` limbs —
+/// so a reader needs no grow/trim pass and performs no length-dependent work. It is
+/// used only where the value is read again at that fixed width (the RSA CRT halves
+/// and their recombination); public results still go through [`store_consttime`].
+///
+/// `d.len()` must be **public geometry** (the producer's declared width), not a
+/// secret-derived length, so that the extend/refuse tests below are not branches on
+/// a secret. Both callers satisfy that: the ladder returns its modulus' limb count
+/// and the recombination sum is `n`'s. A magnitude wider than `width` is refused
+/// (and cleansed) rather than truncated.
+pub(crate) fn store_consttime_fixed(
+    r: Option<&mut BigNum>,
+    mut d: Vec<Limb>,
+    neg: bool,
+    width: usize,
+) -> bool {
+    if d.len() > width {
+        cleanse_storage(&mut d);
+        return false;
+    }
+    // `grow_cleansed` writes zeros across `[len, width)` through `resize`, so after
+    // this (or immediately, when the input is already at width) every limb in
+    // `0..width` is initialised. The length it tests is public at every caller.
+    if !limbs::grow_cleansed(&mut d, width) {
+        cleanse_storage(&mut d);
+        return false;
+    }
+    match r {
+        None => {
+            cleanse_storage(&mut d);
+            false
+        }
+        Some(dst) => {
+            cleanse_replaced(dst);
+            // A zero magnitude has no sign, as [`store_consttime`]'s masked test
+            // establishes. The fold visits the whole public width, so the pattern
+            // is the same whatever the value.
+            let mut acc: Limb = 0;
+            for &limb in d.iter() {
+                acc |= limb;
+            }
+            let not_zero = !crate::runtime::constant_time::constant_time_is_zero_s(acc as usize);
+            dst.d = d;
+            dst.neg = (((neg as usize) & not_zero) & 1) as c_int;
+            true
+        }
+    }
+}
+
+/// [`store_consttime_fixed`] for a magnitude that is still held by the
+/// secret-bearing owner.
+///
+/// The source [`SecretBuf`] wipes its allocation in `Drop` on **every** path,
+/// including the refusal and allocation-failure arms below. This copies its
+/// visible prefix into a destination-owned vector, which
+/// [`store_consttime_fixed`] then either moves into `dst` or cleanses on its own
+/// failure paths. No secret-derived byte is abandoned uncleansed, and the copy
+/// is the same size class the producer previously made when it transferred its
+/// result out of its own `SecretBuf`.
+///
+/// [`SecretBuf`]: crate::runtime::secret::SecretBuf
+pub(crate) fn store_consttime_fixed_secret(
+    r: Option<&mut BigNum>,
+    d: crate::runtime::secret::SecretBuf<Limb>,
+    neg: bool,
+    width: usize,
+) -> bool {
+    if d.len() > width {
+        // `d` drops and cleanses.
+        return false;
+    }
+    let Some(mut out) = crate::runtime::alloc::try_zeroed(width, 0u64) else {
+        // `d` drops and cleanses.
+        return false;
+    };
+    // `d.len() <= width == out.len()`.
+    out[..d.len()].copy_from_slice(&d);
+    // `store_consttime_fixed` cleanses `out` on every failure path and adopts it
+    // on success; `d` is cleansed by its own `Drop` when this frame returns.
+    store_consttime_fixed(r, out, neg, width)
+}
+
 /// Copy `s` into a NUL-terminated block the caller owns.
 ///
 /// This is the caller-ownership ABI edge: the block is one `CRYPTO_malloc(n, FILE, LINE)`
@@ -586,7 +944,7 @@ pub(crate) fn dup_cstring(s: &str) -> *mut c_char {
     };
     let p = unsafe {
         // SAFETY: `file` is NULL or a NUL-terminated coordinate valid for the call (a static literal/default, or a precondition established by the calling boundary), so `malloc_request`/the installed hook may read it.
-        crate::runtime::mem::CRYPTO_malloc(n, FILE.as_ptr(), LINE)
+        crate::crypto_abi::CRYPTO_malloc(n, FILE.as_ptr(), LINE)
     };
     if p.is_null() {
         return core::ptr::null_mut();
@@ -1421,6 +1779,27 @@ fn from_bytes(bytes: &[u8], bn: Option<&mut BigNum>, little: bool) -> bool {
     }
     d.truncate(used);
     store(bn, d, false)
+}
+
+/// Write a magnitude stored at a **public fixed width** as exactly `out.len()`
+/// bytes, most significant first unless `little`, zero padded on the
+/// insignificant side.
+///
+/// Unlike [`to_bytes`], this walks every limb of `v` at the public width and never
+/// scans for the value's top limb: neither the byte index nor the read depends on
+/// a limb's content. `v` is the initialised slice a [`FixedWidth`] exposes, and the
+/// caller establishes the public geometry — `out.len() <= v.len() * 8` and every bit
+/// of the top limb at or above `out.len() * 8` is zero (the value fits). A byte never
+/// straddles a limb because a byte offset is a multiple of eight bits and eight
+/// divides `Limb`'s width, so each byte is a pure shift of one limb.
+pub(crate) fn to_bytes_fixed(v: &[Limb], out: &mut [u8], little: bool) {
+    let n = out.len();
+    for (i, byte) in out.iter_mut().enumerate() {
+        let bitpos = if little { i * 8 } else { (n - 1 - i) * 8 };
+        // The limb index, the shift and whether the index is in range all depend on
+        // `i`, `n` and `v.len()` — public geometry — never on a limb's value.
+        *byte = v.get(bitpos / 64).map_or(0, |l| (l >> (bitpos % 64)) as u8);
+    }
 }
 
 /// Write the magnitude as `out.len()` bytes, most significant first unless
@@ -2304,9 +2683,12 @@ pub(crate) unsafe fn bn_wexpand(a: *mut BigNum, words: c_int) -> *mut BigNum {
 /// **A port, and the only function in this module that is one.** The authority's body sets
 /// `a->top` to `n / BN_BITS2` (or that plus one) *without* correcting it, which is what "fixed
 /// top" means and what lets a caller keep operating on a value whose width it knows. This
-/// representation has no `top` to leave wide — the magnitude is normalised on every store — so
-/// the reachable half of the contract is written and the representational half is named: the
-/// mask is applied, `BN_FLG_FIXED_TOP` is set, and the answer is 0 exactly when the authority's
+/// function preserves that width too: it stores the masked magnitude at exactly
+/// `ceil(n / 64)` limbs, the authority's fixed top (the loop visits that whole width, so a
+/// zeroed top limb is kept rather than trimmed). That makes the stored length the mask's
+/// public geometry — required by `CT-EC-NONCE-LENGTH`, 9 limbs for P-521's 521-bit order —
+/// instead of a value-derived count. The mask is
+/// applied, `BN_FLG_FIXED_TOP` is set, and the answer is 0 exactly when the authority's
 /// `w >= a->top` test refuses, i.e. when the requested width starts at or past the value's own
 /// top limb.
 ///
@@ -2340,12 +2722,23 @@ pub(crate) unsafe fn ossl_bn_mask_bits_fixed_top(a: *mut BigNum, n: c_int) -> c_
     let Some(mask) = limbs::sub_fallible(&pow, &[1u64]) else {
         return 0;
     };
-    let Some(masked) = limbs::and_fallible(&dst.d, &mask) else {
+    // CT-EC-NONCE-LENGTH: keep the masked magnitude at the authority's fixed top,
+    // `ceil(n / 64)` limbs, so the stored length is the mask's public geometry rather
+    // than a value-derived count. This is 9 for P-521's 521-bit order; using the
+    // pre-mask draw width instead would leave a zero limb on the curves whose order is
+    // a whole number of words (P-256, P-384) and break `BN_ucmp` against the range.
+    // The loop visits that whole width; `and_fallible` normalises and would reintroduce
+    // the length channel.
+    let width = (n as usize).div_ceil(64);
+    let Some(mut masked) = crate::bn::alloc::try_zeroed(width, 0u64) else {
         return 0;
     };
+    for (i, slot) in masked.iter_mut().enumerate() {
+        *slot = dst.d.get(i).copied().unwrap_or(0) & mask.get(i).copied().unwrap_or(0);
+    }
     drop(_quiet);
     let neg = dst.neg != 0;
-    if !store(Some(dst), masked, neg) {
+    if !store_consttime_fixed(Some(dst), masked, neg, width) {
         return 0;
     }
     dst.flags |= BN_FLG_FIXED_TOP;
@@ -2581,6 +2974,33 @@ mod tests {
 
             BN_free(a);
             BN_free(b);
+        }
+    }
+
+    /// `CT-EC-NONCE-LENGTH`: masking keeps the magnitude at its **pre-mask** (public
+    /// draw) width even when every bit above the mask is cleared, so a P-521 nonce whose
+    /// top nine bits are zero is not stored one limb short (the `2^-9` channel).
+    #[test]
+    fn the_fixed_top_mask_keeps_the_pre_mask_width() {
+        // A 9-limb value (bits 530 and 0) whose only bit above 520 is bit 530: masking
+        // to 521 bits leaves 1, and the top limb becomes zero. The normalising store
+        // this replaced trimmed the magnitude to a single limb instead.
+        // SAFETY: the object is allocated here and live for every call.
+        unsafe {
+            let a = BN_new();
+            assert_eq!(BN_set_bit(a, 530), 1);
+            assert_eq!(BN_set_bit(a, 0), 1);
+            let width = bn_get_top(a);
+            assert_eq!(width, 9, "the draw's public width is 9 limbs");
+            assert_eq!(ossl_bn_mask_bits_fixed_top(a, 521), 1);
+            assert_eq!(
+                bn_get_top(a),
+                width,
+                "the masked magnitude keeps the pre-mask public width"
+            );
+            assert_eq!(BN_get_word(a), 1, "the value is unchanged");
+            assert_eq!(BN_get_flags(a, BN_FLG_FIXED_TOP), BN_FLG_FIXED_TOP);
+            BN_free(a);
         }
     }
 
@@ -3067,6 +3487,561 @@ mod tests {
         );
         assert_eq!(patterns[0], (width, width));
         assert_eq!(kept, vec![1, width], "the result lengths remain visible");
+    }
+
+    /// `zero_extend_storage` initialises every limb it admits, so the fixed-width
+    /// copy never reads spare capacity left by an earlier, shorter value.
+    ///
+    /// The allocation's spare capacity is filled with a sentinel (every byte
+    /// written, so the inspection is defined). Mutation: replace
+    /// `grow_cleansed`'s `resize(new_len, 0)` with `unsafe { set_len(new_len) }`;
+    /// the sentinel then survives and the assertion below fails.
+    #[test]
+    fn zero_extend_storage_initialises_the_whole_public_width() {
+        const SENTINEL: Limb = 0xDEAD_BEEF_CAFE_BABE;
+        let width = 4usize;
+        let mut d: Vec<Limb> = Vec::new();
+        d.try_reserve_exact(width)
+            .unwrap_or_else(|_| unreachable!("a four-limb allocation succeeds"));
+        d.push(0x0123_4567_89ab_cdef);
+        // Poison the spare capacity exactly as a vector that once held a wider
+        // value would: an implementation that grows the length without writing is
+        // then observable.
+        for i in d.len()..width {
+            // SAFETY: `i < width <= capacity`, and the allocation is owned by `d`;
+            // writing `Limb` (Copy, no destructor) initialises the slot.
+            unsafe { core::ptr::write(d.as_mut_ptr().add(i), SENTINEL) };
+        }
+        let mut dst = BigNum {
+            d,
+            neg: 0,
+            flags: 0,
+        };
+        let view = zero_extend_storage(Some(&mut dst), width)
+            .unwrap_or_else(|| unreachable!("capacity covers the public width"));
+        assert_eq!(view.stored_len(), 1, "the normalised length is unchanged");
+        assert_eq!(view.limbs().len(), width);
+        assert_eq!(view.limbs()[0], 0x0123_4567_89ab_cdef);
+        assert!(
+            view.limbs()[1..].iter().all(|&limb| limb == 0),
+            "the extension must zero every admitted limb, not expose poisoned capacity"
+        );
+        assert_eq!(
+            dst.d,
+            vec![0x0123_4567_89ab_cdef],
+            "the value and normalised length are unchanged"
+        );
+    }
+
+    /// The mutable extension keeps the public width, initialises the admitted
+    /// limbs, and leaves the remainder writable for a fixed-width routine. The
+    /// value's low limbs are preserved; only the length and the zero fill change.
+    #[test]
+    fn zero_extend_storage_mut_exposes_the_whole_public_width() {
+        const WIDTH: usize = 4;
+        let mut dst = BigNum {
+            d: vec![0x0123_4567_89ab_cdef],
+            neg: 0,
+            flags: 0,
+        };
+        let buf = zero_extend_storage_mut(Some(&mut dst), WIDTH)
+            .unwrap_or_else(|| unreachable!("the extension cannot fail here"));
+        assert_eq!(buf.len(), WIDTH);
+        assert_eq!(buf[0], 0x0123_4567_89ab_cdef);
+        assert!(buf[1..].iter().all(|&limb| limb == 0));
+        for slot in buf.iter_mut() {
+            *slot = 7;
+        }
+        assert_eq!(dst.d.len(), WIDTH);
+        assert!(dst.d.iter().all(|&limb| limb == 7));
+
+        let mut wider = BigNum {
+            d: vec![1, 2, 3, 4, 5],
+            neg: 0,
+            flags: 0,
+        };
+        assert!(zero_extend_storage_mut(Some(&mut wider), WIDTH).is_none());
+        assert!(zero_extend_storage_mut(None, WIDTH).is_none());
+    }
+
+    /// A public-width scalar is stored at exactly the public width from
+    /// construction: the low limbs keep the caller's value, every higher limb is
+    /// zero, and the recorded length is the width, not the source's length. This
+    /// is the property that keeps the ladder's later length reads public.
+    #[test]
+    fn public_width_scalar_stores_at_the_public_length() {
+        let src = BigNum {
+            d: vec![0x1122_3344_5566_7788, 0x99aa_bbcc_ddee_ff00],
+            neg: 1,
+            flags: 0,
+        };
+        let staged = PublicWidthScalar::from_bn(&src, 5)
+            .unwrap_or_else(|_| unreachable!("two limbs fit in five"));
+        let mut dst = BigNum {
+            d: vec![9, 9, 9],
+            neg: 0,
+            flags: crate::bn::bignum::BN_FLG_MALLOCED,
+        };
+        staged.install(&mut dst);
+        assert_eq!(dst.d.len(), 5, "the length is the public width");
+        assert_eq!(dst.d[..2], src.d[..], "the value is preserved");
+        assert!(dst.d[2..].iter().all(|&limb| limb == 0));
+        assert_eq!(dst.neg, 1, "the sign is preserved");
+        assert_eq!(
+            dst.flags,
+            crate::bn::bignum::BN_FLG_MALLOCED,
+            "install keeps the destination's own flags"
+        );
+
+        let wider = BigNum {
+            d: vec![1, 2, 3, 4, 5, 6],
+            neg: 0,
+            flags: 0,
+        };
+        assert!(
+            matches!(
+                PublicWidthScalar::from_bn(&wider, 5),
+                Err(StageError::TooWide)
+            ),
+            "a magnitude wider than the width is refused"
+        );
+    }
+
+    /// The copy masks by the stored length, so residue beyond the normalised
+    /// length cannot leak into the result. This is the property that lets the
+    /// copy stay branch-free and the reason the mask reads `stored_len` at all.
+    #[test]
+    fn fixed_width_copy_masks_spare_capacity_by_the_stored_length() {
+        const RESIDUE: Limb = 0xDEAD_BEEF_CAFE_BABE;
+        let storage = [
+            0x1122_3344_5566_7788,
+            0x99aa_bbcc_ddee_ff00,
+            RESIDUE,
+            RESIDUE,
+        ];
+        let view = FixedWidth {
+            limbs: &storage,
+            stored_len: 2,
+        };
+        let mut out = [RESIDUE; 4];
+        assert!(copy_magnitude_fixed_width(&mut out, &view));
+        assert_eq!(
+            &out,
+            &[0x1122_3344_5566_7788, 0x99aa_bbcc_ddee_ff00, 0, 0],
+            "limbs at or beyond the stored length contribute zero"
+        );
+    }
+
+    /// `store_consttime_fixed` keeps the destination at the public width and the
+    /// view's fast path borrows exactly that initialised slice, with no grow or
+    /// trim. The mutation it pins: a normalised store (`store_consttime`) trims to
+    /// the value, `from_stored` refuses the width, and the fallback would have to
+    /// extend again — so a regression to the trimmed store is observable here as a
+    /// differing length, not merely a slower path.
+    #[test]
+    fn store_consttime_fixed_keeps_the_public_width_for_a_direct_view() {
+        const WIDTH: usize = 4;
+        let mut dst = BigNum {
+            d: Vec::new(),
+            neg: 0,
+            flags: 0,
+        };
+        assert!(store_consttime_fixed(
+            Some(&mut dst),
+            vec![0x0123_4567_89ab_cdef],
+            true,
+            WIDTH
+        ));
+        assert_eq!(dst.d.len(), WIDTH, "the store keeps the public width");
+        assert_eq!(
+            dst.d,
+            vec![0x0123_4567_89ab_cdef, 0, 0, 0],
+            "the shorter value is zero-extended"
+        );
+        assert_eq!(dst.neg, 1, "a non-zero value keeps its sign");
+
+        let view = zero_extend_storage(Some(&mut dst), WIDTH)
+            .unwrap_or_else(|| unreachable!("a fixed-width magnitude yields a view"));
+        assert_eq!(view.limbs().len(), WIDTH);
+        assert_eq!(view.stored_len(), WIDTH);
+        let mut out = [0u64; WIDTH];
+        assert!(copy_magnitude_fixed_width(&mut out, &view));
+        assert_eq!(out, [0x0123_4567_89ab_cdef, 0, 0, 0]);
+    }
+
+    /// The width-fixed writer emits exactly the requested bytes, walking the whole
+    /// public limb width, and agrees with the padding writer on a width that leaves
+    /// the top limb partly outside the buffer. Big- and little-endian are both
+    /// covered; the emitted bytes must be identical, only the branch structure
+    /// differs.
+    #[test]
+    fn to_bytes_fixed_matches_the_padding_writer_across_a_partial_top_limb() {
+        // 13 bytes = 104 bits: limb 1 contributes only bit 64, so the value fits.
+        let limbs = [0x1122_3344_5566_7788u64, 0x0000_0000_0000_00a5];
+        let mut fixed = [0u8; 13];
+        to_bytes_fixed(&limbs, &mut fixed, false);
+        let mut reference = [0u8; 13];
+        to_bytes(&limbs, &mut reference, false);
+        assert_eq!(
+            fixed, reference,
+            "big-endian bytes agree with the padding writer"
+        );
+        assert_eq!(fixed[4], 0xa5, "the partial top limb's low byte is emitted");
+        assert_eq!(fixed[12], 0x88, "the low limb's last byte is emitted");
+
+        let mut fixed_le = [0u8; 13];
+        to_bytes_fixed(&limbs, &mut fixed_le, true);
+        let mut reference_le = [0u8; 13];
+        to_bytes(&limbs, &mut reference_le, true);
+        assert_eq!(fixed_le, reference_le, "little-endian bytes agree");
+        assert_eq!(fixed_le[0], 0x88);
+        assert_eq!(fixed_le[8], 0xa5);
+        assert_eq!(fixed_le[12], 0, "the unused top byte is zero padding");
+    }
+
+    /// One xorshift64 step; the fixed-width storage properties are deterministic
+    /// and need no external dependency.
+    fn fixed_width_next(state: &mut u64) -> u64 {
+        let mut x = *state;
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        *state = x;
+        x
+    }
+
+    /// The mask that keeps exactly the `top_bits` low bits of the top limb.
+    fn fixed_width_fit_mask(top_bits: usize) -> Limb {
+        if top_bits >= 64 {
+            Limb::MAX
+        } else {
+            (1u64 << top_bits) - 1
+        }
+    }
+
+    /// Build a `width`-limb magnitude that fits `nbytes` big-endian bytes.
+    ///
+    /// `shape` selects the storage boundary: 0 zero, 1 a single leading zero
+    /// limb, 2 several leading zero limbs, 3 a partial top limb, 4 a top limb that
+    /// exactly fills its byte boundary, 5 an ordinary full value.
+    fn fixed_width_case(state: &mut u64, width: usize, nbytes: usize, shape: usize) -> Vec<Limb> {
+        let top_bits = nbytes * 8 - (width - 1) * 64;
+        let mask = fixed_width_fit_mask(top_bits);
+        let mut limbs: Vec<Limb> = (0..width).map(|_| fixed_width_next(state)).collect();
+        if width > 0 {
+            limbs[width - 1] &= mask;
+        }
+        match shape {
+            0 => limbs.fill(0),
+            1 if width >= 2 => {
+                limbs[width - 1] = 0;
+                limbs[width - 2] |= 1;
+            }
+            2 if width >= 3 => {
+                limbs[width - 1] = 0;
+                limbs[width - 2] = 0;
+                limbs[width - 3] |= 1;
+            }
+            3 if !nbytes.is_multiple_of(8) => {
+                // Keep at most the low `nbytes % 8` bytes of the top limb, and
+                // clear the highest allowed bit so the case is genuinely partial.
+                limbs[width - 1] &= mask >> 1;
+            }
+            3 if width > 0 => {
+                limbs[width - 1] = 0x00ff_00ff_00ff_00ff;
+            }
+            4 if width > 0 => {
+                // Every bit the byte count can hold is set: the top limb exactly
+                // fills its boundary (and the whole value is maximal for `nbytes`).
+                limbs[width - 1] = mask;
+            }
+            _ => {}
+        }
+        limbs
+    }
+
+    /// Table coverage for `store_consttime_fixed`: the destination keeps the
+    /// public width for a zero value, one or several leading zero limbs, a
+    /// partial top limb, a top limb filled exactly, and both `width == d.len()`
+    /// and `width > d.len()`. The sign is preserved only for a non-zero value.
+    #[test]
+    fn store_consttime_fixed_table_covers_the_storage_boundaries() {
+        type Case = (Vec<Limb>, usize, bool, Vec<Limb>, bool);
+        let cases: Vec<Case> = vec![
+            // Zero value: an empty magnitude and an explicit all-zero one.
+            (vec![], 4, true, vec![0, 0, 0, 0], false),
+            (vec![0, 0, 0], 3, true, vec![0, 0, 0], false),
+            // One leading zero limb, with the destination at the value's width.
+            (vec![0xabc, 0], 2, true, vec![0xabc, 0], true),
+            // Several leading zero limbs at the public width.
+            (vec![0xabc, 0, 0, 0], 4, true, vec![0xabc, 0, 0, 0], true),
+            // `width > value width`: the shorter value is zero-extended.
+            (vec![0xabc], 3, true, vec![0xabc, 0, 0], true),
+            // `width == value width`, with no spare limb.
+            (vec![0xabc, 0xdef], 2, true, vec![0xabc, 0xdef], true),
+            // The top limb is fully used.
+            (vec![0xabc, u64::MAX], 2, true, vec![0xabc, u64::MAX], true),
+            // The top limb is partial (high bits clear).
+            (vec![0xabc, 0x00ff], 2, true, vec![0xabc, 0x00ff], true),
+            // Width one and width zero.
+            (vec![0xabc], 1, false, vec![0xabc], false),
+            (vec![], 0, true, vec![], false),
+        ];
+        for (input, width, neg, want, want_neg) in cases {
+            let mut dst = BigNum {
+                d: Vec::new(),
+                neg: 0,
+                flags: 0,
+            };
+            assert!(
+                store_consttime_fixed(Some(&mut dst), input, neg, width),
+                "width={width}"
+            );
+            assert_eq!(dst.d, want, "width={width}");
+            assert_eq!(dst.d.len(), width, "the public width is kept");
+            assert_eq!(dst.neg != 0, want_neg, "width={width}");
+        }
+    }
+
+    /// A magnitude wider than the public width is refused, never truncated, and
+    /// the destination keeps its previous value. `from_stored` refuses a
+    /// magnitude not left at exactly the requested width, which is what makes a
+    /// normalised result take the growing path instead.
+    #[test]
+    fn fixed_width_storage_refuses_a_wider_magnitude_and_a_mismatched_view() {
+        let mut dst = BigNum {
+            d: vec![7, 8],
+            neg: 1,
+            flags: 0,
+        };
+        assert!(!store_consttime_fixed(
+            Some(&mut dst),
+            vec![1, 2, 3],
+            false,
+            2
+        ));
+        assert_eq!(
+            dst.d,
+            vec![7, 8],
+            "a refusal must not truncate into the destination"
+        );
+        assert_eq!(dst.neg, 1);
+        assert!(!store_consttime_fixed(None, vec![1], false, 4));
+
+        let stored = BigNum {
+            d: vec![1, 0, 0],
+            neg: 0,
+            flags: 0,
+        };
+        let view = FixedWidth::from_stored(&stored, 3)
+            .unwrap_or_else(|| unreachable!("the magnitude is stored at three limbs"));
+        assert_eq!(view.limbs(), &[1, 0, 0]);
+        assert_eq!(view.stored_len(), 3);
+        assert!(FixedWidth::from_stored(&stored, 4).is_none());
+        assert!(FixedWidth::from_stored(&stored, 2).is_none());
+        let normalised = BigNum {
+            d: vec![1],
+            neg: 0,
+            flags: 0,
+        };
+        assert!(
+            FixedWidth::from_stored(&normalised, 3).is_none(),
+            "a normalised magnitude must not be read past its length"
+        );
+        let zero = BigNum {
+            d: vec![0; 3],
+            neg: 0,
+            flags: 0,
+        };
+        assert!(FixedWidth::from_stored(&zero, 3).is_some());
+    }
+
+    /// Round-trip property: for every generated fitting case, `store_consttime_fixed`
+    /// keeps the public width, `FixedWidth::from_stored` borrows exactly that
+    /// initialised slice, and `to_bytes_fixed` equals both the authority's
+    /// `BN_bn2binpad` and the padding writer. The shapes cover a zero value, one
+    /// and several leading zero limbs, a partial top limb and a filled top limb.
+    #[test]
+    fn fixed_width_storage_round_trips_to_the_authoritative_encoding() {
+        let mut state = 0x9e37_79b9_7f4a_7c15u64;
+        let mut checked = 0usize;
+        for nbytes in 1..=33usize {
+            let width = nbytes.div_ceil(8);
+            for shape in 0..6usize {
+                if (shape == 1 && width < 2) || (shape == 2 && width < 3) {
+                    continue;
+                }
+                let limbs = fixed_width_case(&mut state, width, nbytes, shape);
+                let mut dst = BigNum {
+                    d: Vec::new(),
+                    neg: 0,
+                    flags: 0,
+                };
+                assert!(
+                    store_consttime_fixed(Some(&mut dst), limbs.clone(), shape % 2 == 0, width),
+                    "nbytes={nbytes} shape={shape}"
+                );
+                assert_eq!(dst.d.len(), width);
+                let view = FixedWidth::from_stored(&dst, width).unwrap_or_else(|| {
+                    unreachable!("the store left the magnitude at the public width")
+                });
+                assert_eq!(view.stored_len(), width);
+
+                let mut out = vec![0u8; nbytes];
+                to_bytes_fixed(view.limbs(), &mut out, false);
+
+                let mut direct = vec![0u8; nbytes];
+                to_bytes(&dst.d, &mut direct, false);
+                assert_eq!(out, direct, "nbytes={nbytes} shape={shape}");
+
+                let mut reference = vec![0xAAu8; nbytes];
+                // SAFETY: `dst` is a live `BigNum` and `reference` is `nbytes`
+                // writable bytes; the value was generated to fit that count.
+                let rc = unsafe { BN_bn2binpad(&dst, reference.as_mut_ptr(), nbytes as c_int) };
+                assert_eq!(rc, nbytes as c_int, "nbytes={nbytes} shape={shape}");
+                assert_eq!(out, reference, "nbytes={nbytes} shape={shape}");
+
+                let mut fixed_le = vec![0u8; nbytes];
+                to_bytes_fixed(view.limbs(), &mut fixed_le, true);
+                let mut reference_le = vec![0u8; nbytes];
+                // SAFETY: as above; little-endian padding of the same live value.
+                let rc_le =
+                    unsafe { BN_bn2lebinpad(&dst, reference_le.as_mut_ptr(), nbytes as c_int) };
+                assert_eq!(rc_le, nbytes as c_int);
+                assert_eq!(fixed_le, reference_le, "nbytes={nbytes} shape={shape}");
+
+                let mut copied = vec![0u64; width];
+                assert!(copy_magnitude_fixed_width(&mut copied, &view));
+                assert_eq!(copied, limbs, "stored_len == width copies every limb");
+                checked += 1;
+            }
+        }
+        assert!(checked >= 150, "the sweep must cover the boundary shapes");
+    }
+
+    /// The growing path preserves the value and zero-fills the extension at every
+    /// width, and both the shared and mutable views agree with the authority's
+    /// encoding. A destination already wider than the requested width is refused.
+    #[test]
+    fn zero_extend_storage_views_agree_with_the_stored_value() {
+        let mut state = 0x0123_4567_89ab_cdefu64;
+        for width in 0..=5usize {
+            for len in 0..=width {
+                let mut value: Vec<Limb> = (0..len).map(|_| fixed_width_next(&mut state)).collect();
+                if len > 0 {
+                    value[len - 1] |= 1;
+                }
+                let mut dst = BigNum {
+                    d: value.clone(),
+                    neg: 0,
+                    flags: 0,
+                };
+                let view = zero_extend_storage(Some(&mut dst), width)
+                    .unwrap_or_else(|| unreachable!("a narrower magnitude admits the extension"));
+                assert_eq!(view.limbs().len(), width, "width={width} len={len}");
+                assert!(view.stored_len() <= width);
+
+                let mut out = vec![0u8; width * 8];
+                to_bytes_fixed(view.limbs(), &mut out, false);
+                let mut reference = vec![0xAAu8; width * 8];
+                // SAFETY: `dst` is live and `reference` holds `width * 8` bytes.
+                let rc =
+                    unsafe { BN_bn2binpad(&dst, reference.as_mut_ptr(), (width * 8) as c_int) };
+                assert_eq!(rc, (width * 8) as c_int, "width={width} len={len}");
+                assert_eq!(out, reference, "width={width} len={len}");
+
+                let mut dst_mut = BigNum {
+                    d: value.clone(),
+                    neg: 0,
+                    flags: 0,
+                };
+                let buf = zero_extend_storage_mut(Some(&mut dst_mut), width)
+                    .unwrap_or_else(|| unreachable!("the mutable extension cannot fail here"));
+                assert_eq!(buf.len(), width);
+                assert_eq!(&buf[..len], &value[..], "the low limbs are preserved");
+                assert!(
+                    buf[len..].iter().all(|&limb| limb == 0),
+                    "the extension is zeroed"
+                );
+            }
+        }
+
+        let mut wider = BigNum {
+            d: vec![1, 2, 3],
+            neg: 0,
+            flags: 0,
+        };
+        assert!(zero_extend_storage(Some(&mut wider), 2).is_none());
+        assert!(zero_extend_storage(None, 2).is_none());
+        assert!(zero_extend_storage_mut(Some(&mut wider), 2).is_none());
+        assert!(zero_extend_storage_mut(None, 2).is_none());
+    }
+
+    /// The fallible growth path is reachable from these helpers through the
+    /// test allocation seam: a refused extension answers `None`/`false` rather
+    /// than aborting, and the destination is unchanged.
+    #[test]
+    fn fixed_width_allocation_failure_is_reported_and_the_destination_is_unchanged() {
+        let mut dst = BigNum {
+            d: Vec::new(),
+            neg: 0,
+            flags: 0,
+        };
+        {
+            let _guard = crate::bn::alloc::test_fail::fail_after(0);
+            assert!(!store_consttime_fixed(
+                Some(&mut dst),
+                vec![0x1234],
+                false,
+                4
+            ));
+        }
+        assert!(
+            dst.d.is_empty(),
+            "a refused store leaves the destination untouched"
+        );
+
+        let mut shared = BigNum {
+            d: vec![0x1234],
+            neg: 0,
+            flags: 0,
+        };
+        {
+            let _guard = crate::bn::alloc::test_fail::fail_after(0);
+            assert!(zero_extend_storage(Some(&mut shared), 4).is_none());
+        }
+        assert_eq!(shared.d, vec![0x1234]);
+
+        let mut mutable = BigNum {
+            d: vec![0x1234],
+            neg: 0,
+            flags: 0,
+        };
+        {
+            let _guard = crate::bn::alloc::test_fail::fail_after(0);
+            assert!(zero_extend_storage_mut(Some(&mut mutable), 4).is_none());
+        }
+        assert_eq!(mutable.d, vec![0x1234]);
+    }
+
+    /// Alias contract: `FixedWidth` holds a shared borrow of the magnitude for
+    /// its whole lifetime, so the borrow checker rejects forming the `&mut`
+    /// destination over the same storage. Overlapping source and destination is
+    /// therefore refused by the type system, not checked at run time; this test
+    /// exercises the only form safe code admits, disjoint buffers.
+    #[test]
+    fn fixed_width_copy_requires_disjoint_source_and_destination() {
+        let storage = [0x1111_2222_3333_4444u64, 0x5555_6666_7777_8888];
+        let view = FixedWidth {
+            limbs: &storage,
+            stored_len: 2,
+        };
+        let mut out = [0u64; 2];
+        assert!(copy_magnitude_fixed_width(&mut out, &view));
+        assert_eq!(out, storage);
+        // The view still borrows the source after the copy: no `&mut storage` can
+        // exist here, which is exactly the overlap the type system forbids.
+        assert_eq!(view.limbs(), &storage);
     }
 
     /// ctgrind case for T8: the constant-time store's trim must not branch on the

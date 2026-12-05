@@ -159,9 +159,15 @@ RUST_ALIAS_RE = re.compile(
 C_DEF_RE_TEMPLATE = r"(?m)^[A-Za-z_][A-Za-z0-9_ \t*]*\b{name}\s*\("
 
 # A `macro_rules!` definition, and the `$param` names its body turns into exported
-# symbols. See `macro_defs` and `expand_macro_invocations`.
+# symbols. See `macro_defs` and `expand_macro_invocations`. The declaration must be a
+# `#[no_mangle]` C-ABI function: a macro body may also declare a `pub(crate)` helper
+# (the carry-save width macro does), which is not an exported symbol and therefore not
+# a declaration this court reads or refuses.
 MACRO_RULES_RE = re.compile(r"macro_rules!\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{")
-MACRO_FN_RE_TEMPLATE = r"\bfn\s+\${name}\s*\("
+MACRO_FN_RE_TEMPLATE = (
+    r'#\[no_mangle\]\s*(?:#\[[^\n]*\]\s*)*(?:pub\s+)?(?:unsafe\s+)?extern\s+"C"\s+'
+    r'fn\s+\${name}\s*\('
+)
 MACRO_BINDING_RE = re.compile(r"\$([A-Za-z_][A-Za-z0-9_]*)")
 
 
@@ -1121,6 +1127,10 @@ def _macro_param(kind: str, binds: tuple[str, ...], expansion: str) -> MacroPara
     for bind in binds:
         fn_re = re.compile(MACRO_FN_RE_TEMPLATE.format(name=re.escape(bind)))
         for m in fn_re.finditer(expansion):
+            # A `pub(crate)` helper in a macro body creates no symbol at all (no
+            # `#[no_mangle]`, no C ABI), so it is not a declaration this plane
+            # inspects: reading it would report a non-export the atlas never names as
+            # unreadable. Only an exported symbol is a subject for this court.
             parts = rust_signature_parts(expansion, m.end() - 1)
             if parts is None:
                 continue

@@ -33,6 +33,7 @@
 use core::ffi::{c_char, c_int, c_uchar, c_uint, c_ulong, c_void};
 use core::ptr;
 
+use crate::crypto_abi::cleanse;
 use crate::evp::digest::{
     EVP_DigestFinal_ex, EVP_DigestInit_ex, EVP_DigestUpdate, EVP_MD_CTX_copy_ex, EVP_MD_CTX_free,
     EVP_MD_CTX_new, EVP_MD_CTX_reset, EVP_MD_CTX_set_flags, EVP_MD_get0_name,
@@ -40,7 +41,6 @@ use crate::evp::digest::{
 };
 use crate::evp::mac::EVP_Q_mac;
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
-use crate::runtime::mem::cleanse;
 
 /// `HMAC_MAX_MD_CBLOCK_SIZE` — `crypto/hmac/hmac_local.h:18`, "the current largest case is for
 /// SHA3-224". The two stack buffers `HMAC_Init_ex` keys into are exactly this long.

@@ -18,7 +18,7 @@
 use core::ffi::{c_int, c_long, c_uint, c_ulong};
 
 use crate::cipher_tables::RC2_KEY_TABLE;
-use crate::runtime::mem::cleanse;
+use crate::crypto_abi::cleanse;
 
 /// `RC2_BLOCK` — `include/openssl/rc2.h:26`.
 pub const RC2_BLOCK: usize = 8;

@@ -40,6 +40,7 @@ use core::ffi::{c_char, c_int, c_uchar, c_void, CStr};
 use core::ptr;
 
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc, OPENSSL_cleanse};
 use crate::der_writer::{
     ossl_DER_w_begin_sequence, ossl_DER_w_end_sequence, ossl_DER_w_precompiled,
 };
@@ -89,7 +90,6 @@ use crate::provider::cipher::{param_int, param_octet_string, param_utf8_string};
 use crate::provider::ctx::{ossl_prov_ctx_get_bool_param, ossl_prov_ctx_get_param, prov_libctx_of};
 use crate::runtime::err::err_sites;
 use crate::runtime::err::{raise_site, raise_site_data};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc, OPENSSL_cleanse};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::str::OPENSSL_strcasecmp;
@@ -329,7 +329,7 @@ unsafe fn ml_kem_pairwise_test(key: *const MlKemKey, key_flags: c_int) -> c_int 
             let operation_result =
                 ossl_ml_kem_decap(out.as_mut_ptr(), out.len(), ctext, (*v).ctext_bytes, key);
             if operation_result != 1
-                || crate::runtime::mem::CRYPTO_memcmp(
+                || crate::crypto_abi::CRYPTO_memcmp(
                     out.as_ptr().cast(),
                     secret.as_ptr().cast(),
                     out.len(),
@@ -921,7 +921,7 @@ unsafe fn check_seed(seed: *const u8, prvenc: *const u8, key: *mut MlKemKey) -> 
 
     // SAFETY: the buffers are readable per the contract.
     unsafe {
-        if crate::runtime::mem::CRYPTO_memcmp(
+        if crate::crypto_abi::CRYPTO_memcmp(
             seed.add(ML_KEM_SEED_BYTES - zlen).cast(),
             prvenc.add((*(*key).vinfo).prvkey_bytes - zlen).cast(),
             zlen,
@@ -964,8 +964,7 @@ unsafe fn check_prvenc(prvenc: *const u8, key: *mut MlKemKey) -> c_int {
             let encoded = ossl_ml_kem_encode_private_key(b.as_ptr(), len, key) != 0;
             ret = c_int::from(
                 encoded
-                    && crate::runtime::mem::CRYPTO_memcmp(b.as_ptr().cast(), prvenc.cast(), len)
-                        == 0,
+                    && crate::crypto_abi::CRYPTO_memcmp(b.as_ptr().cast(), prvenc.cast(), len) == 0,
             );
         }
         let had_buf = buf.is_some();
@@ -1061,7 +1060,7 @@ unsafe fn ml_kem_key_fromdata(
         if publen > 0 && prvlen > 0 {
             // point to the ek offset in dk = DKpke||ek||H(ek)||z
             let puboff = prvlen - ML_KEM_RANDOM_BYTES - ML_KEM_PKHASH_BYTES - publen;
-            if crate::runtime::mem::CRYPTO_memcmp(
+            if crate::crypto_abi::CRYPTO_memcmp(
                 pubenc,
                 prvenc.cast::<u8>().add(puboff).cast(),
                 publen,

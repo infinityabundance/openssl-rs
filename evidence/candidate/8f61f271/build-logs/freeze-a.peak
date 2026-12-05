@@ -1,0 +1,9 @@
+peak_attributable=no
+peak_bytes=3437854720
+peak_source=sampled memory.current every 0.5s
+peak_caveat=aggregate cgroup usage including reclaimable page cache, not per-process RSS; a sampled high-water can miss a spike between samples
+peak_before=4294967296
+peak_reset=unknown
+peak_after=4294967296
+sampled_max=3437854720
+sampling_interval_s=0.5

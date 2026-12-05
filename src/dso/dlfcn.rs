@@ -57,6 +57,7 @@
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 
+use crate::crypto_abi::{CRYPTO_malloc, CRYPTO_strdup};
 use crate::dso::{
     guard_ffi, meth_data_num, meth_data_pop, meth_data_push, meth_data_value,
     raise_data_load_failed, raise_data_sym_failure, Dso, DsoFuncType, DsoMethod,
@@ -65,7 +66,6 @@ use crate::dso::{
 use crate::runtime::bio::sys::{errno, set_errno};
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::{CRYPTO_malloc, CRYPTO_strdup};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_str::OwnedStr;
 
@@ -476,11 +476,11 @@ pub extern "C" fn DSO_METHOD_openssl() -> *mut DsoMethod {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::crypto_abi::CRYPTO_free;
     use crate::dso::{
         DSO_convert_filename, DSO_free, DSO_load, DSO_merge, DSO_new, DSO_set_filename,
         DSO_FLAG_NAME_TRANSLATION_EXT_ONLY, DSO_FLAG_NO_NAME_TRANSLATION,
     };
-    use crate::runtime::mem::CRYPTO_free;
     use core::ffi::c_long;
 
     #[test]

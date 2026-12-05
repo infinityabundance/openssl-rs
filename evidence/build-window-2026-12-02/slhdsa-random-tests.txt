@@ -1,0 +1,22 @@
+   Compiling openssl-rs v0.0.54 (/work)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 26.13s
+     Running unittests src/lib.rs (target/debug/deps/openssl_rs-1d7d0450c203e5d1)
+
+running 13 tests
+test provider::der_slh_dsa_key::tests::the_oids_are_the_authoritys_generated_bytes ... ok
+test provider::slh_dsa_sig::tests::a_refused_der_init_leaves_a_cleanable_packet ... ok
+test provider::slh_dsa_kmgmt::zero_state_sweep_slh_dsa_gen_ctx ... ok
+test provider::slh_dsa_sig::zero_state_sweep_prov_slh_dsa_ctx ... ok
+test slh_dsa::tests::a_one_byte_signature_destination_is_refused ... ok
+test slh_dsa::tests::every_adrs_writer_stays_inside_the_32_byte_blob ... ok
+test slh_dsa::tests::the_compressed_address_clear_stays_inside_its_blob ... ok
+test slh_dsa::tests::the_keymgmt_selection_bits_are_the_headers_and_select_as_the_header_says ... ok
+test provider::slh_dsa_sig::tests::rng_failure_cleanses_the_temporary_randomness ... ok
+test provider::slh_dsa_sig::tests::randomized_signing_varies_and_every_signature_verifies ... ok
+test slh_dsa::tests::the_root_recomputation_agrees_with_every_vector ... ok
+test provider::slh_dsa_sig::tests::deterministic_signing_is_reproducible_and_verifies ... ok
+test slh_dsa::tests::the_signature_digest_agrees_with_every_vector ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 2737 filtered out; finished in 59.05s
+
+TEST_EXIT:0

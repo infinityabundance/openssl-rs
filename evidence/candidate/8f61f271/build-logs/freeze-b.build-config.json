@@ -1,0 +1,28 @@
+{
+ "profile": "release",
+ "debug": "2",
+ "incremental": "false (cargo release default; CARGO_INCREMENTAL unset)",
+ "overflow_checks": true,
+ "panic": "unwind (crate default)",
+ "features": [],
+ "dependencies": [],
+ "remap": [
+  "/work=/build/src",
+  "/work/court/freeze-f9c7/target-b=/build/target",
+  "/work/court/freeze-f9c7/build-b/shell=/build/src"
+ ],
+ "offline": true,
+ "source_date_epoch": "1609459200",
+ "cargo_build_jobs": "4",
+ "env": {
+  "LC_ALL": "C.UTF-8",
+  "LANG": "C.UTF-8",
+  "HOSTNAME": "frc4-freeze-b",
+  "TMPDIR": "/work/court/freeze-f9c7/build-b/tmp"
+ },
+ "cc_wrapper_path": "/work/court/freeze-f9c7/build-b/cc.sh",
+ "ar_wrapper_path": "/work/court/freeze-f9c7/build-b/ar.sh",
+ "version_script": "/work/court/freeze-f9c7/build-b/shell/libcrypto.ld",
+ "libssl_version_script": "/work/court/freeze-f9c7/build-b/shell/libssl.ld",
+ "implemented_surface_used_for_link": "/work/court/freeze-f9c7/build-b/logs/freeze-b.implemented-surface.json"
+}

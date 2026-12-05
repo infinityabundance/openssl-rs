@@ -1,0 +1,2405 @@
+{
+ "consumer_binaries": {
+  "ssh": {
+   "build_id": "155b789d21787cd4d644fdaaa863b87353507d67",
+   "path": "/court/openssh/openssh-10.5p1/ssh",
+   "sha256": "ab8a6b4112371a1d7a02141b696c74280ab81ef5e2eb0ac6d22d93e8c71cb7c1"
+  },
+  "ssh-keygen": {
+   "build_id": "fb98f8a3d199e04734ce8bd01ac40389dda3bcc0",
+   "path": "/court/openssh/openssh-10.5p1/ssh-keygen",
+   "sha256": "401cbccf1454b4bb65895e3132fbc3644400ddf8baf18d1d72e2c344936a85d1"
+  },
+  "sshd": {
+   "build_id": "f4d6d8e8c976be1ae766587aaa8e6cf1759a2215",
+   "path": "/court/openssh/openssh-10.5p1/sshd",
+   "sha256": "15de9603be734af78e842e41753bc5e0890bc26592d9ea8f2f043d2868f97ad6"
+  }
+ },
+ "counts": {
+  "NO_PATH": 187
+ },
+ "dso": {
+  "build_id": "9ec9249d7f40ba2a7e6491cc8489e16964759aa0",
+  "path": "artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+  "sha256": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb"
+ },
+ "executed_witness": "PRESENT: kernel execution was observed under real OpenSSH workloads with the frozen libcrypto.so.3 (valgrind callgrind). See execution_witness; the static per-site NO_PATH below is retained unchanged.",
+ "executed_witness_static_record": "ABSENT: no digest of the loaded binary that ran the consumer is recorded with an executed call trace. FRC-6 requires EXECUTED and this is not it.",
+ "execution_witness": {
+  "additional_observed": [
+   {
+    "nearest_exported": "BN_mod_mul_montgomery",
+    "symbol": "redc_p384_in_place",
+    "total_calls": 28015
+   },
+   {
+    "nearest_exported": "BN_mod_mul_montgomery",
+    "symbol": "solinas384_active",
+    "total_calls": 27978
+   },
+   {
+    "nearest_exported": "BN_mod_mul_montgomery",
+    "symbol": "mont_mul_p384_fallible",
+    "total_calls": 27977
+   },
+   {
+    "nearest_exported": "BN_from_montgomery",
+    "symbol": "mont_reduce_p384_fallible",
+    "total_calls": 38
+   },
+   {
+    "nearest_exported": "BN_mod_exp_mont_consttime",
+    "symbol": "run_mont_ladder",
+    "total_calls": 12
+   },
+   {
+    "nearest_exported": "BN_mod_exp_mont_consttime",
+    "symbol": "mod_exp_core_consttime_from_parts_prepared",
+    "total_calls": 9
+   },
+   {
+    "nearest_exported": "BN_mod_exp_mont",
+    "symbol": "bn_mod_exp_mont_impl",
+    "total_calls": 5
+   },
+   {
+    "nearest_exported": "BN_mod_exp_mont",
+    "symbol": "mod_exp_core_consttime_prepared",
+    "total_calls": 3
+   },
+   {
+    "nearest_exported": "BN_mod_exp_mont",
+    "symbol": "mod_exp_core",
+    "total_calls": 2
+   },
+   {
+    "nearest_exported": "EVP_DigestSignFinal",
+    "symbol": "to_affine",
+    "total_calls": 2
+   }
+  ],
+  "canaries": "Camellia_encrypt / IDEA_encrypt / DES_encrypt1 did not fire in any workload",
+  "instrument": "valgrind callgrind 3.19.0 (dynamic binary instrumentation over the frozen DSO .symtab)",
+  "kernels": {
+   "mod_exp_core_consttime_staged": {
+    "dso": "libcrypto.so.3",
+    "hit": false,
+    "note": "not executed under these workloads; the prepared variants (mod_exp_core_consttime_prepared / _from_parts_prepared) executed",
+    "total_calls": 0
+   },
+   "mont_mul_fallible": {
+    "dso": "libcrypto.so.3",
+    "hit": true,
+    "total_calls": 117,
+    "workloads": [
+     {
+      "calls": 4,
+      "ir": 96,
+      "nearest_exported": "BN_MONT_CTX_set",
+      "workload": "openssh-ecdsa-p256-sign"
+     },
+     {
+      "calls": 3,
+      "ir": 72,
+      "nearest_exported": "BN_MONT_CTX_set",
+      "workload": "openssh-ecdsa-p256-verify"
+     },
+     {
+      "calls": 46,
+      "ir": 1104,
+      "nearest_exported": "BN_to_montgomery",
+      "workload": "openssh-ecdsa-p384-sign"
+     },
+     {
+      "calls": 33,
+      "ir": 792,
+      "nearest_exported": "BN_to_montgomery",
+      "workload": "openssh-ecdsa-p384-verify"
+     },
+     {
+      "calls": 14,
+      "ir": 336,
+      "nearest_exported": "BN_to_montgomery",
+      "workload": "openssh-rsa2048-sign"
+     },
+     {
+      "calls": 1,
+      "ir": 24,
+      "nearest_exported": "BN_MONT_CTX_set",
+      "workload": "openssh-rsa2048-verify"
+     },
+     {
+      "calls": 1,
+      "ir": 24,
+      "nearest_exported": "BN_MONT_CTX_set",
+      "workload": "openssh-ecdh-p256-kex"
+     },
+     {
+      "calls": 12,
+      "ir": 288,
+      "nearest_exported": "BN_to_montgomery",
+      "workload": "openssh-ecdh-p384-kex"
+     },
+     {
+      "calls": 3,
+      "ir": 72,
+      "nearest_exported": "BN_MONT_CTX_set",
+      "workload": "openssh-dh-group14-kex"
+     }
+    ]
+   },
+   "mont_mul_ladder_into": {
+    "dso": "libcrypto.so.3",
+    "hit": true,
+    "total_calls": 8604,
+    "workloads": [
+     {
+      "calls": 990,
+      "ir": 807840,
+      "nearest_exported": "BN_mod_exp_mont_consttime",
+      "workload": "openssh-ecdsa-p384-sign"
+     },
+     {
+      "calls": 1485,
+      "ir": 1211760,
+      "nearest_exported": "BN_mod_exp_mont_consttime",
+      "workload": "openssh-ecdsa-p384-verify"
+     },
+     {
+      "calls": 2617,
+      "ir": 11913444,
+      "nearest_exported": "BN_mod_exp_mont_consttime",
+      "workload": "openssh-rsa2048-sign"
+     },
+     {
+      "calls": 990,
+      "ir": 807840,
+      "nearest_exported": "BN_mod_exp_mont_consttime",
+      "workload": "openssh-ecdh-p384-kex"
+     },
+     {
+      "calls": 2522,
+      "ir": 121056,
+      "nearest_exported": "DH_compute_key",
+      "workload": "openssh-dh-group14-kex"
+     }
+    ]
+   },
+   "mont_reduce_into": {
+    "dso": "libcrypto.so.3",
+    "hit": true,
+    "total_calls": 16170,
+    "workloads": [
+     {
+      "calls": 5523,
+      "ir": 1634808,
+      "nearest_exported": "OPENSSL_init_crypto",
+      "workload": "openssh-ecdsa-p256-sign"
+     },
+     {
+      "calls": 428,
+      "ir": 126688,
+      "nearest_exported": "EVP_DigestVerifyFinal",
+      "workload": "openssh-ecdsa-p256-verify"
+     },
+     {
+      "calls": 10219,
+      "ir": 3024824,
+      "nearest_exported": "EC_POINT_mul",
+      "workload": "openssh-ecdh-p256-kex"
+     }
+    ]
+   },
+   "wide_mul_x86": {
+    "dso": "libcrypto.so.3",
+    "hit": false,
+    "note": "present in .symtab but no executed frame in any workload; the wide-multiply may be inlined into mont_reduce_into, so symbol-level absence is not a claim the logic never ran",
+    "total_calls": 0
+   }
+  },
+  "observed_dso": "libcrypto.so.3",
+  "per_site_NO_PATH": "retained unchanged: the static resolver result is not converted to EXECUTED by a higher-level hit",
+  "record": "evidence/frc6/executed-2ec587d7.json"
+ },
+ "family": "family:openssh",
+ "imported_symbol_count": 187,
+ "kernels": {
+  "mod_exp_core_consttime_staged": "0x353bc0",
+  "mont_mul_fallible": "0x161fc0",
+  "mont_mul_ladder_into": "0x3514f0",
+  "mont_reduce_into": "0x3d6b40",
+  "wide_mul_x86": "0x3d69b0"
+ },
+ "method": "static direct-call reachability over objdump -d on the frozen DSO; imports taken from the exact OpenSSH binaries",
+ "non_openssl_note": "undefined dynamic symbols not exported by the frozen DSO (libc and other libraries) are not OpenSSL imports and are not FRC-6 sites",
+ "non_openssl_undefined_ignored": 242,
+ "per_binary_import_counts": {
+  "ssh": 169,
+  "ssh-keygen": 169,
+  "sshd": 136
+ },
+ "recorded_union_count": 187,
+ "schema": "openssl-rs.frc6.witnesses/v1",
+ "sites": [
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "sshd"
+   ],
+   "imported_symbol": "AES_encrypt",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "sshd"
+   ],
+   "imported_symbol": "AES_set_encrypt_key",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen"
+   ],
+   "imported_symbol": "ASN1_OCTET_STRING_free",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen"
+   ],
+   "imported_symbol": "ASN1_STRING_get0_data",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen"
+   ],
+   "imported_symbol": "ASN1_STRING_length",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "BIO_ctrl",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "BIO_free",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "BIO_new",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "BIO_s_mem",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "BIO_write",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "BN_CTX_free",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "BN_CTX_new",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh-keygen"
+   ],
+   "imported_symbol": "BN_add",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh-keygen"
+   ],
+   "imported_symbol": "BN_add_word",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "BN_bin2bn",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "BN_bn2bin",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh-keygen"
+   ],
+   "imported_symbol": "BN_bn2hex",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "BN_clear_free",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "BN_cmp",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh-keygen"
+   ],
+   "imported_symbol": "BN_copy",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "BN_div",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "BN_dup",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen"
+   ],
+   "imported_symbol": "BN_free",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen"
+   ],
+   "imported_symbol": "BN_hex2bn",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh"
+   ],
+   "imported_symbol": "BN_is_bit_set",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh"
+   ],
+   "imported_symbol": "BN_is_negative",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "BN_is_one",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh-keygen"
+   ],
+   "imported_symbol": "BN_is_prime_ex",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh-keygen"
+   ],
+   "imported_symbol": "BN_lshift",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh-keygen"
+   ],
+   "imported_symbol": "BN_mod_word",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "BN_new",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "BN_num_bits",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "BN_print_fp",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh-keygen"
+   ],
+   "imported_symbol": "BN_rand",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh-keygen"
+   ],
+   "imported_symbol": "BN_rshift",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh-keygen"
+   ],
+   "imported_symbol": "BN_set_bit",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "BN_set_flags",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh-keygen"
+   ],
+   "imported_symbol": "BN_set_word",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "BN_sub",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "BN_value_one",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh"
+   ],
+   "imported_symbol": "DH_compute_key",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh"
+   ],
+   "imported_symbol": "DH_free",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh"
+   ],
+   "imported_symbol": "DH_generate_key",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh"
+   ],
+   "imported_symbol": "DH_get0_key",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh"
+   ],
+   "imported_symbol": "DH_get0_pqg",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh"
+   ],
+   "imported_symbol": "DH_new",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh"
+   ],
+   "imported_symbol": "DH_set0_pqg",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh"
+   ],
+   "imported_symbol": "DH_set_length",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh"
+   ],
+   "imported_symbol": "DH_size",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh"
+   ],
+   "imported_symbol": "ECDH_compute_key",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "ECDSA_SIG_free",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "ECDSA_SIG_get0",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "ECDSA_SIG_new",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "ECDSA_SIG_set0",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EC_GROUP_cmp",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EC_GROUP_free",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EC_GROUP_get_cofactor",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EC_GROUP_get_curve_name",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh"
+   ],
+   "imported_symbol": "EC_GROUP_get_degree",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EC_GROUP_get_order",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EC_GROUP_new_by_curve_name",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EC_GROUP_set_asn1_flag",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen"
+   ],
+   "imported_symbol": "EC_KEY_dup",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EC_KEY_free",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh"
+   ],
+   "imported_symbol": "EC_KEY_generate_key",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EC_KEY_get0_group",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EC_KEY_get0_private_key",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EC_KEY_get0_public_key",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen"
+   ],
+   "imported_symbol": "EC_KEY_new",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EC_KEY_new_by_curve_name",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EC_KEY_set_group",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EC_KEY_set_private_key",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EC_KEY_set_public_key",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh"
+   ],
+   "imported_symbol": "EC_POINT_clear_free",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EC_POINT_free",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EC_POINT_get_affine_coordinates",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EC_POINT_is_at_infinity",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EC_POINT_mul",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EC_POINT_new",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EC_POINT_oct2point",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EC_POINT_point2oct",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen"
+   ],
+   "imported_symbol": "ERR_error_string",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "ERR_error_string_n",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "ERR_get_error",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "ERR_get_error_line_data",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "ERR_peek_error",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "ERR_peek_last_error",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "ERR_reason_error_string",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_CIPHER_CTX_ctrl",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_CIPHER_CTX_free",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_CIPHER_CTX_get_iv_length",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_CIPHER_CTX_get_key_length",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_CIPHER_CTX_get_updated_iv",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_CIPHER_CTX_new",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_CIPHER_CTX_set_key_length",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_Cipher",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_CipherInit",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_Digest",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_DigestFinal_ex",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_DigestInit_ex",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_DigestSign",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_DigestSignInit",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_DigestUpdate",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_DigestVerify",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_DigestVerifyInit",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_MD_CTX_copy_ex",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_MD_CTX_free",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_MD_CTX_get0_md",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_MD_CTX_new",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_MD_get_block_size",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_PKEY_CTX_free",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_PKEY_CTX_new_id",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_PKEY_CTX_set_ec_paramgen_curve_nid",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_PKEY_CTX_set_rsa_keygen_bits",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_PKEY_cmp",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_PKEY_free",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_PKEY_get0_EC_KEY",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_PKEY_get0_RSA",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_PKEY_get1_EC_KEY",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_PKEY_get1_RSA",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_PKEY_get_base_id",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_PKEY_get_bits",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_PKEY_get_raw_private_key",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_PKEY_get_raw_public_key",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_PKEY_get_size",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_PKEY_keygen",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_PKEY_keygen_init",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_PKEY_new",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_PKEY_new_raw_private_key",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_PKEY_new_raw_public_key",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_PKEY_set1_EC_KEY",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_PKEY_set1_RSA",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_PKEY_up_ref",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_aes_128_cbc",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_aes_128_ctr",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_aes_128_gcm",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_aes_192_cbc",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_aes_192_ctr",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_aes_256_cbc",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_aes_256_ctr",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_aes_256_gcm",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_chacha20",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_des_ede3_cbc",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_md5",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_sha1",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_sha256",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_sha384",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "EVP_sha512",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "OPENSSL_init_crypto",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "sshd"
+   ],
+   "imported_symbol": "OpenSSL_version",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "OpenSSL_version_num",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh-keygen"
+   ],
+   "imported_symbol": "PEM_read_PUBKEY",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh-keygen"
+   ],
+   "imported_symbol": "PEM_read_RSAPublicKey",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "PEM_read_bio_PrivateKey",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh-keygen"
+   ],
+   "imported_symbol": "PEM_write_ECPrivateKey",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh-keygen"
+   ],
+   "imported_symbol": "PEM_write_EC_PUBKEY",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh-keygen"
+   ],
+   "imported_symbol": "PEM_write_RSAPrivateKey",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh-keygen"
+   ],
+   "imported_symbol": "PEM_write_RSAPublicKey",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh-keygen"
+   ],
+   "imported_symbol": "PEM_write_RSA_PUBKEY",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "PEM_write_bio_ECPrivateKey",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "PEM_write_bio_PrivateKey",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "PEM_write_bio_RSAPrivateKey",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "RAND_bytes",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "RAND_poll",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "RAND_seed",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "RAND_status",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen"
+   ],
+   "imported_symbol": "RSAPublicKey_dup",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "RSA_blinding_on",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "RSA_free",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "RSA_get0_crt_params",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "RSA_get0_factors",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "RSA_get0_key",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "RSA_new",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "RSA_set0_crt_params",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "RSA_set0_factors",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "RSA_set0_key",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen"
+   ],
+   "imported_symbol": "X509_NAME_free",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen"
+   ],
+   "imported_symbol": "X509_NAME_oneline",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen"
+   ],
+   "imported_symbol": "X509_free",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen"
+   ],
+   "imported_symbol": "X509_get_pubkey",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen"
+   ],
+   "imported_symbol": "d2i_ASN1_OCTET_STRING",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "d2i_ECDSA_SIG",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen"
+   ],
+   "imported_symbol": "d2i_ECPKParameters",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen"
+   ],
+   "imported_symbol": "d2i_X509",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen"
+   ],
+   "imported_symbol": "d2i_X509_NAME",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen",
+    "sshd"
+   ],
+   "imported_symbol": "i2d_ECDSA_SIG",
+   "witness_level": "NO_PATH"
+  },
+  {
+   "callee": null,
+   "depth": null,
+   "detail": "no direct-call path to a kernel in this artefact",
+   "imported_by": [
+    "ssh",
+    "ssh-keygen"
+   ],
+   "imported_symbol": "o2i_ECPublicKey",
+   "witness_level": "NO_PATH"
+  }
+ ],
+ "structural_finding": "The EVP and provider layers dispatch through function pointers, which a direct-call graph does not follow. NO_PATH is not a claim of non-invocation; it is the limit of this method. FRC-6 acceptance is EXECUTED and remains ABSENT.",
+ "witness_level": "LINKED"
+}

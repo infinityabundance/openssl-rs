@@ -41,6 +41,10 @@ use core::ffi::{c_char, c_int, c_uint, c_void, CStr};
 use core::ptr;
 
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{
+    CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_zalloc,
+    OPENSSL_cleanse,
+};
 use crate::evp::digest::{
     EVP_DigestFinal_ex, EVP_DigestInit_ex2, EVP_DigestUpdate, EVP_MD_CTX_copy_ex, EVP_MD_CTX_free,
     EVP_MD_CTX_get_params, EVP_MD_CTX_new, EVP_MD_CTX_set_params, EVP_MD_fetch, EVP_MD_free,
@@ -103,10 +107,6 @@ use crate::rsa::sign::{ossl_rsa_verify, RSA_sign, RSA_sign_ASN1_OCTET_STRING, RS
 use crate::rsa::{RSA_X931_hash_id, Rsa, RsaPssParams30, RSA_PSS_SALTLEN_AUTO_DIGEST_MAX};
 use crate::runtime::bio::print::BIO_snprintf;
 use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-use crate::runtime::mem::{
-    CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_zalloc,
-    OPENSSL_cleanse,
-};
 use crate::runtime::obj::NID_undef;
 use crate::runtime::str::{OPENSSL_strcasecmp, OPENSSL_strlcpy};
 

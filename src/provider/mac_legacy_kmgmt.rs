@@ -36,6 +36,7 @@ use core::ptr;
 use core::sync::atomic::{fence, AtomicI32, Ordering};
 
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_memcmp, CRYPTO_strdup};
 use crate::evp::cipher::{EVP_CIPHER_get0_name, EVP_CIPHER_is_a};
 use crate::evp::keymgmt::{
     OSSL_FUNC_KEYMGMT_EXPORT, OSSL_FUNC_KEYMGMT_EXPORT_TYPES, OSSL_FUNC_KEYMGMT_FREE,
@@ -61,7 +62,6 @@ use crate::provider::util::{
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_memcmp, CRYPTO_strdup};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::secure::{CRYPTO_secure_clear_free, CRYPTO_secure_malloc};
 use crate::selftest::OsslCallback;

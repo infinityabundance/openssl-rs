@@ -1,0 +1,6 @@
+  RT-HOSTILE-TLS     pass   (1046 observations, 87 entries, 5072 corpus bytes, 237 recorded divergence(s), findings a={'crash': 0, 'oom': 0, 'timeout': 0} c={'crash': 0, 'oom': 0, 'timeout': 0})
+  RT-HOSTILE-X509    pass   (1066 observations, 133 entries, 42802 corpus bytes, 0 recorded divergence(s), findings a={'crash': 0, 'oom': 0, 'timeout': 0} c={'crash': 0, 'oom': 0, 'timeout': 0})
+  CT-PRIMITIVES      pass   (6 paths, 1 separated finding(s), control separated vs reference independent)
+  RT-MEM-HARDENING   pass   (14 cases, 3 boundary group(s), control driven=True, findings a={'crash': 0, 'oom': 0, 'timeout': 0} c={'crash': 0, 'oom': 0, 'timeout': 0})
+  HOSTILE-BOUNDARY-REGISTER pass   (29 surfaces: 1 hardened, 18 measured, 10 not-claimed; no drift; shipped unsafe core=52382/boundary=5705 of 58087; test-only 5253 excluded)
+  -> artifacts/phase18/COURTS.json all_pass=True over 5 court(s)

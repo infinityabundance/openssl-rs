@@ -1,0 +1,82 @@
+==6176== Memcheck, a memory error detector
+==6176== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==6176== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==6176== Command: /work/target/ct-ec-remaining/gate-work-final3/bin/ecdsa_ct ecdsa
+==6176== Parent PID: 6127
+==6176== 
+==6176== Conditional jump or move depends on uninitialised value(s)
+==6176==    at 0x49B63B6: eq (library/core/src/cmp.rs:1878)
+==6176==    by 0x49B63B6: eq<u64, u64> (library/core/src/cmp.rs:2123)
+==6176==    by 0x49B63B6: eq<&u64> (library/core/src/option.rs:2443)
+==6176==    by 0x49B63B6: normalise (limbs.rs:42)
+==6176==    by 0x49B63B6: store (bignum.rs:678)
+==6176==    by 0x49B63B6: openssl_rs::bn::bignum::from_bytes (bignum.rs:1649)
+==6176==    by 0x4CFF4BB: {closure#0} (bignum.rs:1731)
+==6176==    by 0x4CFF4BB: call_once<*mut openssl_rs::bn::bignum::BigNum, openssl_rs::bn::bignum::BN_bin2bn::{closure_env#0}> (library/core/src/panic/unwind_safe.rs:275)
+==6176==    by 0x4CFF4BB: do_call<core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::bignum::BN_bin2bn::{closure_env#0}>, *mut openssl_rs::bn::bignum::BigNum> (library/std/src/panicking.rs:576)
+==6176==    by 0x4CFF4BB: catch_unwind<*mut openssl_rs::bn::bignum::BigNum, core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::bignum::BN_bin2bn::{closure_env#0}>> (library/std/src/panicking.rs:544)
+==6176==    by 0x4CFF4BB: catch_unwind<core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::bignum::BN_bin2bn::{closure_env#0}>, *mut openssl_rs::bn::bignum::BigNum> (library/std/src/panic.rs:359)
+==6176==    by 0x4CFF4BB: guard_ffi<*mut openssl_rs::bn::bignum::BigNum, openssl_rs::bn::bignum::BN_bin2bn::{closure_env#0}> (mod.rs:78)
+==6176==    by 0x4CFF4BB: BN_bin2bn (bignum.rs:1712)
+==6176==    by 0x4A2F55E: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (ecdsa_ossl.rs:1044)
+==6176==    by 0x4A47D63: ossl_ecdsa_simple_sign_sig (ecdsa_ossl.rs:927)
+==6176==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==6176==    by 0x109574: main (ecdsa_ct.c:174)
+==6176== 
+==6176== Conditional jump or move depends on uninitialised value(s)
+==6176==    at 0x4A2E0B6: {closure#0} (rand.rs:1429)
+==6176==    by 0x4A2E0B6: openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32 (rand.rs:1344)
+==6176==    by 0x4C795CF: openssl_rs::ec::p256::fixed_base::draw_typed_nonce (fixed_base.rs:1421)
+==6176==    by 0x4A300F9: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (ecdsa_ossl.rs:603)
+==6176==    by 0x4A2F67A: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (ecdsa_ossl.rs:1103)
+==6176==    by 0x4A47D63: ossl_ecdsa_simple_sign_sig (ecdsa_ossl.rs:927)
+==6176==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==6176==    by 0x109574: main (ecdsa_ct.c:174)
+==6176== 
+==6176== Conditional jump or move depends on uninitialised value(s)
+==6176==    at 0x4A3014A: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (ecdsa_ossl.rs:615)
+==6176==    by 0x4A2F67A: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (ecdsa_ossl.rs:1103)
+==6176==    by 0x4A47D63: ossl_ecdsa_simple_sign_sig (ecdsa_ossl.rs:927)
+==6176==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==6176==    by 0x109574: main (ecdsa_ct.c:174)
+==6176== 
+==6176== Conditional jump or move depends on uninitialised value(s)
+==6176==    at 0x4C798AB: openssl_rs::ec::p256::fixed_base::typed_base_mul_x (fixed_base.rs:1251)
+==6176==    by 0x4A30160: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (ecdsa_ossl.rs:619)
+==6176==    by 0x4A2F67A: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (ecdsa_ossl.rs:1103)
+==6176==    by 0x4A47D63: ossl_ecdsa_simple_sign_sig (ecdsa_ossl.rs:927)
+==6176==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==6176==    by 0x109574: main (ecdsa_ct.c:174)
+==6176== 
+==6176== Conditional jump or move depends on uninitialised value(s)
+==6176==    at 0x4A301B1: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (ecdsa_ossl.rs:631)
+==6176==    by 0x4A2F67A: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (ecdsa_ossl.rs:1103)
+==6176==    by 0x4A47D63: ossl_ecdsa_simple_sign_sig (ecdsa_ossl.rs:927)
+==6176==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==6176==    by 0x109574: main (ecdsa_ct.c:174)
+==6176== 
+==6176== Conditional jump or move depends on uninitialised value(s)
+==6176==    at 0x4A2FA69: UnknownInlinedFun (library/core/src/slice/iter/macros.rs:315)
+==6176==    by 0x4A2FA69: UnknownInlinedFun (limbs.rs:324)
+==6176==    by 0x4A2FA69: UnknownInlinedFun (bignum.rs:1234)
+==6176==    by 0x4A2FA69: UnknownInlinedFun (library/core/src/panic/unwind_safe.rs:275)
+==6176==    by 0x4A2FA69: UnknownInlinedFun (library/std/src/panicking.rs:576)
+==6176==    by 0x4A2FA69: UnknownInlinedFun (library/std/src/panicking.rs:544)
+==6176==    by 0x4A2FA69: UnknownInlinedFun (library/std/src/panic.rs:359)
+==6176==    by 0x4A2FA69: UnknownInlinedFun (mod.rs:78)
+==6176==    by 0x4A2FA69: UnknownInlinedFun (bignum.rs:1231)
+==6176==    by 0x4A2FA69: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (ecdsa_ossl.rs:1371)
+==6176==    by 0x4A47D63: ossl_ecdsa_simple_sign_sig (ecdsa_ossl.rs:927)
+==6176==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==6176==    by 0x109574: main (ecdsa_ct.c:174)
+==6176== 
+==6176== 
+==6176== HEAP SUMMARY:
+==6176==     in use at exit: 258,986 bytes in 3,002 blocks
+==6176==   total heap usage: 24,712 allocs, 21,710 frees, 1,128,370 bytes allocated
+==6176== 
+==6176== For a detailed leak analysis, rerun with: --leak-check=full
+==6176== 
+==6176== Use --track-origins=yes to see where uninitialised values come from
+==6176== For lists of detected and suppressed errors, rerun with: -s
+==6176== ERROR SUMMARY: 9 errors from 6 contexts (suppressed: 0 from 0)

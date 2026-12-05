@@ -100,6 +100,9 @@ pub(crate) mod p256;
 // PFP-59 — the P-384 exact-group admission predicate for the Solinas fast arm.
 pub(crate) mod p384;
 pub(crate) mod p521;
+// PFP-59 — the SM2 exact-group admission predicate for the fixed-width
+// Montgomery ladder arm (modulus-agnostic step/post; constants and identity only).
+pub(crate) mod sm2;
 // Phase 8.8's `crypto/ec/ec_pmeth.c` (D355): the `EC` `EVP_PKEY_METHOD` object and its callbacks,
 // published as `PMETH_STANDARD_METHODS`' row for `EVP_PKEY_EC`.
 pub mod lib;

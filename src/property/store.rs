@@ -68,6 +68,7 @@ use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 use core::sync::atomic::{AtomicU32, Ordering};
 
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, CRYPTO_memdup, CRYPTO_zalloc};
 use crate::property::defn_cache::{ossl_prop_defn_get, ossl_prop_defn_set};
 use crate::property::list::OsslPropertyList;
 use crate::property::parse::{ossl_parse_property, ossl_property_free};
@@ -80,7 +81,6 @@ use crate::runtime::lhash::{
     OPENSSL_LH_num_items, OPENSSL_LH_retrieve, OPENSSL_LH_set_down_load, OPENSSL_LH_strhash,
     OpenSslLhash,
 };
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_memdup, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::rdtsc::OPENSSL_rdtsc;
 use crate::runtime::sparse_array::{

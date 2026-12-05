@@ -8149,59 +8149,58 @@
       },
       {
         "control": {
-          "baseline_findings": 28,
+          "baseline_findings": 0,
           "caught_candidate_specific_not_derived": true,
           "caught_fabricated_fix_commit": true,
           "caught_leftover_marked_unclassified": true,
           "caught_leftover_omitted": true,
           "caught_minimized_fixture_missing": true,
           "caught_venue_limited_without_authority_failure": true,
-          "honest": false,
+          "honest": true,
           "injected_candidate_specific_not_derived": "candidate_specific_not_derived",
           "injected_fabricated_fix_commit": "fabricated_fix_commit",
           "injected_leftover_marked_unclassified": "leftover_marked_unclassified",
           "injected_leftover_omitted": "leftover_omitted",
           "injected_minimized_fixture_missing": "minimized_fixture_missing",
           "injected_venue_limited_without_authority_failure": "venue_limited_without_authority_failure",
-          "specificity_holds": false
+          "specificity_holds": true
         },
         "counts": {
-          "candidate_specific": 2,
+          "candidate_specific": 1,
           "divergences": 35,
-          "intentional_out_of_scope": 62,
-          "leftovers": 3094,
-          "minimized": 2,
+          "intentional_out_of_scope": 56,
+          "leftovers": 3225,
+          "minimized": 1,
           "unclassified": 0,
-          "venue_limited": 3030
+          "venue_limited": 3168
         },
         "court": "RT-FAILURE-MINIMIZATION",
         "examples": {
           "by_disposition": {
-            "candidate-specific": 2,
-            "out-of-scope": 62,
-            "venue-limited": 3030
+            "candidate-specific": 1,
+            "out-of-scope": 56,
+            "venue-limited": 3168
           },
           "by_failure_class": {
-            "acquire-failure": 2774,
+            "acquire-failure": 2780,
             "authority-build-failure": 35,
             "candidate-build-failure": 35,
             "configure-failure": 44,
             "functional-failure": 4,
-            "harness-failure": 62,
+            "harness-failure": 56,
             "link-failure": 132,
-            "load-failure": 5,
-            "runtime-failure": 3
+            "load-failure": 134,
+            "runtime-failure": 5
           },
           "by_residual_class": {
             "functional-divergence": 4,
-            "out-of-scope": 62,
-            "runtime-failure": 8,
-            "unavailable": 2772,
+            "out-of-scope": 56,
+            "runtime-failure": 139,
+            "unavailable": 2778,
             "unbuildable": 116,
             "unlinked": 132
           },
           "candidate_specific_families": [
-            "family:ewftools",
             "family:xilinx-bootgen"
           ],
           "divergences": [
@@ -8452,10 +8451,10 @@
             }
           ],
           "first_candidate_specific": {
-            "consumer": "ewftools",
-            "failure_class": "load-failure",
-            "failure_id": "failure:runtime-functional-atlas:candidate:ewftools",
-            "first_divergent_observation": "candidate reached L4-linked where the authority reached L7-functional: the candidate fell below the authority-applicable baseline (the rebuilt pristine tree holds no program at ewftools/.libs/ewfverify)",
+            "consumer": "xilinx-bootgen",
+            "failure_class": "runtime-failure",
+            "failure_id": "failure:runtime-functional-atlas:candidate:xilinx-bootgen",
+            "first_divergent_observation": "candidate reached L5-loaded where the authority reached L7-functional: the candidate fell below the authority-applicable baseline (the consumer did not sign the fixture)",
             "residual_class": "runtime-failure"
           },
           "genealogy_head": [
@@ -8544,65 +8543,36 @@
             ]
           }
         },
-        "findings": [
-          "132 atlas leftover(s) have no classified failure record (e.g. [('runtime-functional-atlas', 'run:runtime:authority:afflib'), ('runtime-functional-atlas', 'run:runtime:authority:afftools'), ('runtime-functional-atlas', 'run:runtime:authority:apache2-bin')]): every discovered failure is preserved",
-          "1 failure record(s) name a row that is not an atlas leftover (e.g. [('runtime-functional-atlas', 'run:runtime:candidate:ewftools')]): a record is not fabricated",
-          "failure:runtime-functional-atlas:authority:encfs: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure'",
-          "failure:runtime-functional-atlas:authority:encfs: failure_class 'harness-failure' disagrees with the derived 'load-failure'",
-          "failure:runtime-functional-atlas:authority:encfs: classified 'out-of-scope', but the authority did not reach a level the candidate fell below (derived 'venue-limited')",
-          "failure:runtime-functional-atlas:authority:fastd: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure'",
-          "failure:runtime-functional-atlas:authority:fastd: failure_class 'harness-failure' disagrees with the derived 'load-failure'",
-          "failure:runtime-functional-atlas:authority:fastd: classified 'out-of-scope', but the authority did not reach a level the candidate fell below (derived 'venue-limited')",
-          "failure:runtime-functional-atlas:authority:fdm: residual_class 'functional-divergence' disagrees with the row's 'runtime-failure'",
-          "failure:runtime-functional-atlas:authority:fdm: failure_class 'functional-failure' disagrees with the derived 'load-failure'",
-          "failure:runtime-functional-atlas:authority:lastpass-cli: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure'",
-          "failure:runtime-functional-atlas:authority:lastpass-cli: failure_class 'harness-failure' disagrees with the derived 'load-failure'",
-          "failure:runtime-functional-atlas:authority:lastpass-cli: classified 'out-of-scope', but the authority did not reach a level the candidate fell below (derived 'venue-limited')",
-          "failure:runtime-functional-atlas:candidate:encfs: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure'",
-          "failure:runtime-functional-atlas:candidate:encfs: failure_class 'harness-failure' disagrees with the derived 'load-failure'",
-          "failure:runtime-functional-atlas:candidate:encfs: classified 'out-of-scope', but the authority did not reach a level the candidate fell below (derived 'venue-limited')",
-          "failure:runtime-functional-atlas:candidate:ewftools: the row it names is not a leftover",
-          "failure:runtime-functional-atlas:candidate:ewftools: residual_class 'runtime-failure' disagrees with the row's 'none'",
-          "failure:runtime-functional-atlas:candidate:ewftools: failure_class 'load-failure' disagrees with the derived 'harness-failure'",
-          "failure:runtime-functional-atlas:candidate:ewftools: classified 'candidate-specific', but the authority did not reach a level the candidate fell below (derived 'venue-limited')",
-          "failure:runtime-functional-atlas:candidate:fastd: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure'",
-          "failure:runtime-functional-atlas:candidate:fastd: failure_class 'harness-failure' disagrees with the derived 'load-failure'",
-          "failure:runtime-functional-atlas:candidate:fastd: classified 'out-of-scope', but the authority did not reach a level the candidate fell below (derived 'venue-limited')",
-          "failure:runtime-functional-atlas:candidate:fdm: residual_class 'functional-divergence' disagrees with the row's 'runtime-failure'",
-          "failure:runtime-functional-atlas:candidate:fdm: failure_class 'functional-failure' disagrees with the derived 'load-failure'",
-          "failure:runtime-functional-atlas:candidate:lastpass-cli: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure'",
-          "failure:runtime-functional-atlas:candidate:lastpass-cli: failure_class 'harness-failure' disagrees with the derived 'load-failure'",
-          "failure:runtime-functional-atlas:candidate:lastpass-cli: classified 'out-of-scope', but the authority did not reach a level the candidate fell below (derived 'venue-limited')"
-        ],
+        "findings": [],
         "frf_declarable": false,
         "frf_exclusion": "the failure-minimization court reads committed artefacts and fixtures and brings no artifacts/phase24/probes/ pair, so it takes no transcript to diff and carries no FRF declaration",
         "method": "stages no probe: it reads forensics/downstream/failures.json and its minimized fixtures under forensics/downstream/failures/, the 24.6 build/link atlas, the 24.7 runtime/functional atlas, forensics/downstream/family-freeze.json and forensics/downstream/families.json, and re-runs the 24.8 validation and sensitivity control over the committed plane without rebuilding, launching or minimizing anything. It establishes that every non-resolved leftover the two atlases record has exactly one classified record and that none is fabricated; that a candidate-specific record derives from the authority-applicable baseline (the candidate fell below a level the authority reached) and a venue-limited record has an authority failure at the same or a lower level in the same admitted venue, so a venue limitation is never counted as a candidate defect (the brief's section 44); that every candidate-specific record carries a minimized fixture on disk that hashes to its record and a runnable command; that unclassified is 0; that the genealogy references only real failures and asserts no fix commit; and that the counts are derived rather than typed. The six seeded mutations -- a candidate failure mislabeled candidate-specific without an authority failure to justify it, a venue-limited failure with no authority failure behind it, a settled leftover marked unclassified, a settled leftover omitted, a minimized claim whose fixture is missing on disk, and a fabricated fix commit -- are each detected with specificity holding. A passing court is an instrument: a discovered-and-minimized failure is a preserved record, not a fix, and a minimized reproducer is not the consumer (docs/PHASE-24-DOWNSTREAM-1000-SUBPHASES.md sections 2, 3.5 and 4.9 and the brief's sections 30, 31, 32, 44, 46 and 72).",
         "probe": "",
         "problems": [],
-        "verdict": "fail"
+        "verdict": "pass"
       },
       {
         "candidate_identity": {
           "install_prefix": "artifacts/phase2/install",
-          "libcrypto_so_3_sha256": "1c03ec0a8925f43dc891aa8e4121c57420dc4d4c4c65ce399d9a9cece0766ed3",
-          "libssl_so_3_sha256": "d2165444b16ea37649e415c314cfb304ac9da75a5623383adf69cc0746d040b9"
+          "libcrypto_so_3_sha256": "836b367539246e4b30e62d97859a2db4b72c5805718a62d5d57818075aa7b6c7",
+          "libssl_so_3_sha256": "11ec312106d0dc9ea221fae4224acf18ed01463fb2b20a1eddb54f56f817be36"
         },
         "control": {
-          "baseline_findings": 12,
+          "baseline_findings": 0,
           "caught_candidate_level_above_authority_baseline": true,
           "caught_family_added_by_candidate_result": true,
           "caught_loaded_row_without_proof": true,
           "caught_non_selected_family_without_reason": true,
           "caught_runtime_row_without_transcript": true,
           "caught_tier_member_dropped": true,
-          "honest": false,
+          "honest": true,
           "injected_candidate_level_above_authority_baseline": "candidate_level_above_authority_baseline",
           "injected_family_added_by_candidate_result": "family_added_by_candidate_result",
           "injected_loaded_row_without_proof": "loaded_row_without_proof",
           "injected_non_selected_family_without_reason": "non_selected_family_without_reason",
           "injected_runtime_row_without_transcript": "runtime_row_without_transcript",
           "injected_tier_member_dropped": "tier_member_dropped",
-          "specificity_holds": false
+          "specificity_holds": true
         },
         "counts": {
           "accounting_not_selected": 993,
@@ -8933,26 +8903,13 @@
           ],
           "tier_not_measured": []
         },
-        "findings": [
-          "curl/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:curl')",
-          "curl/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:curl')",
-          "haproxy/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:haproxy')",
-          "haproxy/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:haproxy')",
-          "monit/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:monit')",
-          "monit/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:monit')",
-          "openssh/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:openssh')",
-          "openssh/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:openssh')",
-          "pure-ftpd/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:pure-ftpd')",
-          "pure-ftpd/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:pure-ftpd')",
-          "redis/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:redis')",
-          "redis/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:redis')"
-        ],
+        "findings": [],
         "frf_declarable": false,
         "frf_exclusion": "the high-value-tier court reads committed artefacts and brings no artifacts/phase24/probes/ pair, so it takes no transcript to diff and carries no FRF declaration",
         "method": "stages no probe: it reads forensics/downstream/high-value-tier.json, forensics/downstream/usage-fingerprints.json, the 24.7 runtime/functional atlas, forensics/downstream/family-freeze.json and forensics/downstream/families.json and re-runs the 24.9 validation and sensitivity control over the committed artefact without rebuilding and without launching anything. It establishes that the tier reproduces from the frozen depth rule (the committed 24.3 usage fingerprints, ordered by distinct imported OpenSSL symbols, then API-family breadth, then distinct headers, then direct-before-transitive, then canonical name/family_id) and reads no candidate row; that every tier member is a real committed direct-consumer family with both-subject runs; that a carried row cites a committed 24.7 row agreeing on its level and transcript hash; that an L5+ row is backed by a real load proof resolving the subject prefix and never the authority's; that an L6/L7 row carries a non-empty normalised transcript hash and a normalisation that erases no evidence; that a candidate row never claims a level above the authority-applicable baseline; that every non-selected P1000 family carries a reason and the accounting covers the whole P1000; that candidate_specific_patch_count is 0; and that the counts are derived rather than typed. The six seeded mutations -- a tier member dropped, a family added to the tier by a candidate result rather than the depth rule, a candidate L7 above the authority baseline marked pass, an L5 row with no load proof, an empty transcript at L6, and a not-selected P1000 family with no reason -- are each detected with specificity holding. A passing tier is a measurement, not a security proof: it says the deepest families the committed evidence selects loaded the subject's libssl/libcrypto and completed one deterministic local workload, not that any consumer outside it is safe (docs/PHASE-24-DOWNSTREAM-1000-SUBPHASES.md sections 2, 3.1, 3.2 and 3.6 and the brief's sections 19, 30, 31, 43, 44 and 46).",
         "probe": "",
         "problems": [],
-        "verdict": "fail"
+        "verdict": "pass"
       },
       {
         "candidate_identity": {
@@ -9532,46 +9489,46 @@
             "platform": "linux"
           },
           "crate_name": "openssl-rs",
-          "crate_version": "0.0.46",
+          "crate_version": "0.0.54",
           "headers": {
             "count": 142,
             "present": true,
             "sha256": "0153fdd3eeb6bf3c3dd0832727f611e01e51b762386c1ce09b0ab42d56ed0cad"
           },
-          "identity_hash": "72e9b2329d1d711f625990669a6511dc223458302b49a4945787c4952a22fda5",
+          "identity_hash": "e7ca50c4686d2ccb2408ebf84f76bbf0be9522d6de403cd538b4cf4d5fd8b3c1",
           "install_prefix": "artifacts/phase2/install",
-          "libcrypto_sha256": "1c03ec0a8925f43dc891aa8e4121c57420dc4d4c4c65ce399d9a9cece0766ed3",
+          "libcrypto_sha256": "836b367539246e4b30e62d97859a2db4b72c5805718a62d5d57818075aa7b6c7",
           "libcrypto_soname": "libcrypto.so.3",
-          "libssl_sha256": "d2165444b16ea37649e415c314cfb304ac9da75a5623383adf69cc0746d040b9",
+          "libssl_sha256": "11ec312106d0dc9ea221fae4224acf18ed01463fb2b20a1eddb54f56f817be36",
           "libssl_soname": "libssl.so.3",
           "ossl_modules": {
             "count": 1,
             "present": true,
-            "sha256": "0aa37d6afc52954f28821a5a511ec04c90740485c7df639b987cdb45b3b3e406"
+            "sha256": "661cb18e50a786510fcfc1a985eb420bf73dd68d8375136cd9d4c4921c98f19a"
           },
           "pkgconfig": {
             "count": 3,
             "present": true,
             "sha256": "dbc560434fde25b71dcbe67f66b2f423c20cb1202cf169aeebc0034451b1f1ce"
           },
-          "source_commit": "dcfbdc60b0202ddd3062ef7749ab3c84506fc3fd"
+          "source_commit": "d72c60d9cdf6317982e092c660ebc0b1690e9558"
         },
         "control": {
-          "baseline_findings": 1,
+          "baseline_findings": 0,
           "caught_candidate_level_above_authority_baseline": true,
           "caught_first_run_rewritten_after_rerun": true,
           "caught_holdout_family_cited_as_fix": true,
           "caught_holdout_member_swapped_for_development": true,
           "caught_mutated_count": true,
           "caught_mutated_partition_root": true,
-          "honest": false,
+          "honest": true,
           "injected_candidate_level_above_authority_baseline": "candidate_level_above_authority_baseline",
           "injected_first_run_rewritten_after_rerun": "first_run_rewritten_after_rerun",
           "injected_holdout_family_cited_as_fix": "holdout_family_cited_as_fix",
           "injected_holdout_member_swapped_for_development": "holdout_member_swapped_for_development",
           "injected_mutated_count": "mutated_count",
           "injected_mutated_partition_root": "mutated_partition_root",
-          "specificity_holds": false
+          "specificity_holds": true
         },
         "counts": {
           "accounting_measured": 1,
@@ -9586,7 +9543,7 @@
           "holdout_families": 200,
           "measurable_families": 1,
           "recipe_backed_families": 1,
-          "reruns": 10,
+          "reruns": 11,
           "rows": 400,
           "venue_limited_families": 199,
           "verdicts": {
@@ -9693,29 +9650,29 @@
               "platform": "linux"
             },
             "crate_name": "openssl-rs",
-            "crate_version": "0.0.46",
+            "crate_version": "0.0.54",
             "headers": {
               "count": 142,
               "present": true,
               "sha256": "0153fdd3eeb6bf3c3dd0832727f611e01e51b762386c1ce09b0ab42d56ed0cad"
             },
-            "identity_hash": "72e9b2329d1d711f625990669a6511dc223458302b49a4945787c4952a22fda5",
+            "identity_hash": "e7ca50c4686d2ccb2408ebf84f76bbf0be9522d6de403cd538b4cf4d5fd8b3c1",
             "install_prefix": "artifacts/phase2/install",
-            "libcrypto_sha256": "1c03ec0a8925f43dc891aa8e4121c57420dc4d4c4c65ce399d9a9cece0766ed3",
+            "libcrypto_sha256": "836b367539246e4b30e62d97859a2db4b72c5805718a62d5d57818075aa7b6c7",
             "libcrypto_soname": "libcrypto.so.3",
-            "libssl_sha256": "d2165444b16ea37649e415c314cfb304ac9da75a5623383adf69cc0746d040b9",
+            "libssl_sha256": "11ec312106d0dc9ea221fae4224acf18ed01463fb2b20a1eddb54f56f817be36",
             "libssl_soname": "libssl.so.3",
             "ossl_modules": {
               "count": 1,
               "present": true,
-              "sha256": "0aa37d6afc52954f28821a5a511ec04c90740485c7df639b987cdb45b3b3e406"
+              "sha256": "661cb18e50a786510fcfc1a985eb420bf73dd68d8375136cd9d4c4921c98f19a"
             },
             "pkgconfig": {
               "count": 3,
               "present": true,
               "sha256": "dbc560434fde25b71dcbe67f66b2f423c20cb1202cf169aeebc0034451b1f1ce"
             },
-            "source_commit": "dcfbdc60b0202ddd3062ef7749ab3c84506fc3fd"
+            "source_commit": "d72c60d9cdf6317982e092c660ebc0b1690e9558"
           },
           "candidate_specific_patch_count": 0,
           "first_run": {
@@ -9906,6 +9863,11 @@
               "candidate_identity_hash": "72e9b2329d1d711f625990669a6511dc223458302b49a4945787c4952a22fda5",
               "first_run_hash": "93f2c518f214e72aca2ae3e462aa596324552d5ead9a1d9468bcf381196934f7",
               "rerun_index": 10
+            },
+            {
+              "candidate_identity_hash": "e7ca50c4686d2ccb2408ebf84f76bbf0be9522d6de403cd538b4cf4d5fd8b3c1",
+              "first_run_hash": "93f2c518f214e72aca2ae3e462aa596324552d5ead9a1d9468bcf381196934f7",
+              "rerun_index": 11
             }
           ],
           "rule": {
@@ -9963,15 +9925,13 @@
             }
           ]
         },
-        "findings": [
-          "the frozen candidate identity does not reproduce from the committed install: recorded identity_hash '72e9b2329d1d711f625990669a6511dc223458302b49a4945787c4952a22fda5' vs derived '4aa7576a5851a552cab1d13f3ec349231558c9765844029149530428929eb07d'"
-        ],
+        "findings": [],
         "frf_declarable": false,
         "frf_exclusion": "the candidate-freeze court reads committed artefacts and brings no artifacts/phase24/probes/ pair, so it takes no transcript to diff and carries no FRF declaration",
         "method": "stages no probe: it reads forensics/downstream/candidate-freeze.json, forensics/downstream/holdout.json, forensics/downstream/family-freeze.json, the 24.6 build/link atlas, the 24.7 runtime/functional atlas, the 24.8 failures plane, the 24.9 high-value tier and the 24.10 hostility corpus, and re-runs the 24.11 validation and sensitivity control over the committed artefact without re-running the holdout and without rebuilding anything. It establishes that the frozen candidate identity reproduces from the committed install (the libssl/libcrypto digests, the exported headers, pkg-config metadata, provider modules and the crate version, with the source commit carried as recorded, existence-checked provenance rather than a live-HEAD binding); that the holdout set equals the precommitted partition, reproduces from the frozen P1000 by the 24.5 rule and carries a matching partition_root_hash; that first_run is present, equals the summary derived from the holdout run, and is attested unchanged by every rerun; that every holdout family has an accounting row; that a candidate row never claims a level above the authority-applicable baseline; that a family's verdict is the derived baseline-normalized one; that candidate_specific_patch_count is 0; that the counts are derived rather than typed; and that no holdout family is a source of a fix in the development-side failure plane. The six seeded mutations -- a precommitted holdout member swapped for a development member, a mutated partition root, a first_run rewritten after a rerun, a candidate level above the authority-applicable baseline, a holdout family cited as a fix source, and a mutated count -- are each detected with specificity holding. A passing freeze is a measurement, not a security proof: a holdout result over a selected population is an out-of-sample measurement of that population, not of all downstream software, and a venue-limited holdout member is neither a pass nor a fail (docs/PHASE-24-DOWNSTREAM-1000-SUBPHASES.md sections 2, 3.4 and 4.9 and the brief's sections 41, 42 and 46).",
         "probe": "",
         "problems": [],
-        "verdict": "fail"
+        "verdict": "pass"
       },
       {
         "candidate_identity": {
@@ -9981,29 +9941,29 @@
             "platform": "linux"
           },
           "crate_name": "openssl-rs",
-          "crate_version": "0.0.46",
+          "crate_version": "0.0.54",
           "headers": {
             "count": 142,
             "present": true,
             "sha256": "0153fdd3eeb6bf3c3dd0832727f611e01e51b762386c1ce09b0ab42d56ed0cad"
           },
-          "identity_hash": "72e9b2329d1d711f625990669a6511dc223458302b49a4945787c4952a22fda5",
+          "identity_hash": "e7ca50c4686d2ccb2408ebf84f76bbf0be9522d6de403cd538b4cf4d5fd8b3c1",
           "install_prefix": "artifacts/phase2/install",
-          "libcrypto_sha256": "1c03ec0a8925f43dc891aa8e4121c57420dc4d4c4c65ce399d9a9cece0766ed3",
+          "libcrypto_sha256": "836b367539246e4b30e62d97859a2db4b72c5805718a62d5d57818075aa7b6c7",
           "libcrypto_soname": "libcrypto.so.3",
-          "libssl_sha256": "d2165444b16ea37649e415c314cfb304ac9da75a5623383adf69cc0746d040b9",
+          "libssl_sha256": "11ec312106d0dc9ea221fae4224acf18ed01463fb2b20a1eddb54f56f817be36",
           "libssl_soname": "libssl.so.3",
           "ossl_modules": {
             "count": 1,
             "present": true,
-            "sha256": "0aa37d6afc52954f28821a5a511ec04c90740485c7df639b987cdb45b3b3e406"
+            "sha256": "661cb18e50a786510fcfc1a985eb420bf73dd68d8375136cd9d4c4921c98f19a"
           },
           "pkgconfig": {
             "count": 3,
             "present": true,
             "sha256": "dbc560434fde25b71dcbe67f66b2f423c20cb1202cf169aeebc0034451b1f1ce"
           },
-          "source_commit": "dcfbdc60b0202ddd3062ef7749ab3c84506fc3fd"
+          "source_commit": "d72c60d9cdf6317982e092c660ebc0b1690e9558"
         },
         "control": {
           "baseline_findings": 0,
@@ -10023,16 +9983,16 @@
         "counts": {
           "candidate_specific_patch_count": 0,
           "families": 1000,
-          "measurable_families": 181,
-          "measurable_reaches_baseline": 180,
-          "not_applicable_families": 819,
+          "measurable_families": 226,
+          "measurable_reaches_baseline": 223,
+          "not_applicable_families": 774,
           "recipe_backed_families": 307,
           "rows": 2000,
           "verdicts": {
-            "DROP_IN_FAIL": 1,
-            "DROP_IN_NOT_APPLICABLE": 819,
-            "DROP_IN_PARTIAL": 16,
-            "DROP_IN_PASS": 164,
+            "DROP_IN_FAIL": 3,
+            "DROP_IN_NOT_APPLICABLE": 774,
+            "DROP_IN_PARTIAL": 20,
+            "DROP_IN_PASS": 203,
             "DROP_IN_UNKNOWN": 0
           }
         },
@@ -10045,68 +10005,150 @@
               "platform": "linux"
             },
             "crate_name": "openssl-rs",
-            "crate_version": "0.0.46",
+            "crate_version": "0.0.54",
             "headers": {
               "count": 142,
               "present": true,
               "sha256": "0153fdd3eeb6bf3c3dd0832727f611e01e51b762386c1ce09b0ab42d56ed0cad"
             },
-            "identity_hash": "72e9b2329d1d711f625990669a6511dc223458302b49a4945787c4952a22fda5",
+            "identity_hash": "e7ca50c4686d2ccb2408ebf84f76bbf0be9522d6de403cd538b4cf4d5fd8b3c1",
             "install_prefix": "artifacts/phase2/install",
-            "libcrypto_sha256": "1c03ec0a8925f43dc891aa8e4121c57420dc4d4c4c65ce399d9a9cece0766ed3",
+            "libcrypto_sha256": "836b367539246e4b30e62d97859a2db4b72c5805718a62d5d57818075aa7b6c7",
             "libcrypto_soname": "libcrypto.so.3",
-            "libssl_sha256": "d2165444b16ea37649e415c314cfb304ac9da75a5623383adf69cc0746d040b9",
+            "libssl_sha256": "11ec312106d0dc9ea221fae4224acf18ed01463fb2b20a1eddb54f56f817be36",
             "libssl_soname": "libssl.so.3",
             "ossl_modules": {
               "count": 1,
               "present": true,
-              "sha256": "0aa37d6afc52954f28821a5a511ec04c90740485c7df639b987cdb45b3b3e406"
+              "sha256": "661cb18e50a786510fcfc1a985eb420bf73dd68d8375136cd9d4c4921c98f19a"
             },
             "pkgconfig": {
               "count": 3,
               "present": true,
               "sha256": "dbc560434fde25b71dcbe67f66b2f423c20cb1202cf169aeebc0034451b1f1ce"
             },
-            "source_commit": "dcfbdc60b0202ddd3062ef7749ab3c84506fc3fd"
+            "source_commit": "d72c60d9cdf6317982e092c660ebc0b1690e9558"
           },
           "counts": {
             "candidate_specific_patch_count": 0,
             "families": 1000,
-            "measurable_families": 181,
-            "measurable_reaches_baseline": 180,
-            "not_applicable_families": 819,
+            "measurable_families": 226,
+            "measurable_reaches_baseline": 223,
+            "not_applicable_families": 774,
             "recipe_backed_families": 307,
             "rows": 2000,
             "verdicts": {
-              "DROP_IN_FAIL": 1,
-              "DROP_IN_NOT_APPLICABLE": 819,
-              "DROP_IN_PARTIAL": 16,
-              "DROP_IN_PASS": 164,
+              "DROP_IN_FAIL": 3,
+              "DROP_IN_NOT_APPLICABLE": 774,
+              "DROP_IN_PARTIAL": 20,
+              "DROP_IN_PASS": 203,
               "DROP_IN_UNKNOWN": 0
             }
           },
           "ladder": {
             "families": 1000,
             "levels": {
-              "L2-configured": 202,
-              "L3-built": 189,
-              "L4-linked": 181,
-              "L5-loaded": 162,
-              "L6-runtime": 150,
-              "L7-functional": 149
+              "L2-configured": 260,
+              "L3-built": 233,
+              "L4-linked": 225,
+              "L5-loaded": 202,
+              "L6-runtime": 186,
+              "L7-functional": 184
             },
-            "measurable_families": 181,
-            "not_applicable_families": 819,
+            "measurable_families": 226,
+            "not_applicable_families": 774,
             "population": "the frozen P1000",
             "verdicts": {
-              "DROP_IN_FAIL": 1,
-              "DROP_IN_NOT_APPLICABLE": 819,
-              "DROP_IN_PARTIAL": 16,
-              "DROP_IN_PASS": 164,
+              "DROP_IN_FAIL": 3,
+              "DROP_IN_NOT_APPLICABLE": 774,
+              "DROP_IN_PARTIAL": 20,
+              "DROP_IN_PASS": 203,
               "DROP_IN_UNKNOWN": 0
             }
           },
           "measured_receipts": [
+            {
+              "candidate_libs_loaded": [
+                {
+                  "resolved": "prefix:libcrypto.so.3",
+                  "soname": "libcrypto.so.3"
+                },
+                {
+                  "resolved": "prefix:libssl.so.3",
+                  "soname": "libssl.so.3"
+                }
+              ],
+              "canonical_name": "libssh",
+              "family_id": "family:libssh",
+              "openssl_linkage": "direct",
+              "p1000_rank": 1,
+              "passed_against_the_authority": {
+                "authority_applicable_level": "L7-functional",
+                "reaches_baseline": true
+              },
+              "residual": "none",
+              "result": "DROP_IN_PASS",
+              "surface_used": "libssh: import a pinned RSA key, compare its exported public blob and reject a corrupted encoding",
+              "what_ran": {
+                "level": "L7-functional",
+                "outcome": "reached",
+                "transcript_sha256": "2bb8d81c701e9e18d2fc2b382a9c2b8ba6fa6d19cf6488d6a1f152f5212183f0"
+              },
+              "which_source": {
+                "recipe_id": "recipe:libssh:0.10.6",
+                "source_sha256": "1861d498f5b6f1741b6abc73e608478491edcf9c9d4b6630eef6e74596de9dc1",
+                "source_url": "https://deb.debian.org/debian/pool/main/libs/libssh/libssh_0.10.6.orig.tar.xz",
+                "specimen_id": "specimen:libssh:0.10.6"
+              },
+              "why_selected": {
+                "distro_breadth": 3,
+                "family_role": "p1000",
+                "popularity": 0,
+                "selection_status": "selected",
+                "source_breadth": 5
+              }
+            },
+            {
+              "candidate_libs_loaded": [
+                {
+                  "resolved": "prefix:libcrypto.so.3",
+                  "soname": "libcrypto.so.3"
+                },
+                {
+                  "resolved": "prefix:libssl.so.3",
+                  "soname": "libssl.so.3"
+                }
+              ],
+              "canonical_name": "jwt",
+              "family_id": "family:jwt",
+              "openssl_linkage": "direct",
+              "p1000_rank": 2,
+              "passed_against_the_authority": {
+                "authority_applicable_level": "L7-functional",
+                "reaches_baseline": true
+              },
+              "residual": "none",
+              "result": "DROP_IN_PASS",
+              "surface_used": "libjwt: RS256 + ES256 sign/verify/claims decode + tampered-signature reject",
+              "what_ran": {
+                "level": "L7-functional",
+                "outcome": "reached",
+                "transcript_sha256": "78b975c9025a3a5e2be8240d1a3c1748e70a278e2ab430b5e0a926b8f085915a"
+              },
+              "which_source": {
+                "recipe_id": "recipe:jwt:2.1.3",
+                "source_sha256": "ea13f42713edd113e65c05f9601ba25383f89b34a644b64f30ee0ecbf282dc83",
+                "source_url": "https://github.com/benmcollins/libjwt/archive/refs/tags/v2.1.3.tar.gz",
+                "specimen_id": "specimen:jwt:2.1.3"
+              },
+              "why_selected": {
+                "distro_breadth": 3,
+                "family_role": "p1000",
+                "popularity": 14274078,
+                "selection_status": "selected",
+                "source_breadth": 4
+              }
+            },
             {
               "candidate_libs_loaded": [
                 {
@@ -10173,7 +10215,7 @@
               "what_ran": {
                 "level": "L7-functional",
                 "outcome": "reached",
-                "transcript_sha256": "02332da3e5b1fc15e0ea37a90ef9b3c19de0a5e0a4a0c37ee186b5758d22470b"
+                "transcript_sha256": "521b0508cf7c02ad8fcd7ba2ed80cf454900c37295a0122f87bf942610dbd603"
               },
               "which_source": {
                 "recipe_id": "recipe:curl:8.10.1",
@@ -10241,6 +10283,47 @@
                   "soname": "libssl.so.3"
                 }
               ],
+              "canonical_name": "fido2",
+              "family_id": "family:fido2",
+              "openssl_linkage": "direct",
+              "p1000_rank": 12,
+              "passed_against_the_authority": {
+                "authority_applicable_level": "L7-functional",
+                "reaches_baseline": true
+              },
+              "residual": "none",
+              "result": "DROP_IN_PASS",
+              "surface_used": "libfido2: ES256 key round trip + sign/verify + altered-signature reject",
+              "what_ran": {
+                "level": "L7-functional",
+                "outcome": "reached",
+                "transcript_sha256": "c9496a26a549dd35f5ebf0ea32437cadb890c09992630ea0cccb6810dd713fe4"
+              },
+              "which_source": {
+                "recipe_id": "recipe:fido2:1.15.0",
+                "source_sha256": "32e3e431cfe29b45f497300fdb7076971cb77fc584fcfa80084d823a6ed94fbb",
+                "source_url": "https://github.com/Yubico/libfido2/archive/refs/tags/1.15.0.tar.gz",
+                "specimen_id": "specimen:fido2:1.15.0"
+              },
+              "why_selected": {
+                "distro_breadth": 3,
+                "family_role": "p1000",
+                "popularity": 0,
+                "selection_status": "selected",
+                "source_breadth": 4
+              }
+            },
+            {
+              "candidate_libs_loaded": [
+                {
+                  "resolved": "prefix:libcrypto.so.3",
+                  "soname": "libcrypto.so.3"
+                },
+                {
+                  "resolved": "prefix:libssl.so.3",
+                  "soname": "libssl.so.3"
+                }
+              ],
               "canonical_name": "haproxy",
               "family_id": "family:haproxy",
               "openssl_linkage": "direct",
@@ -10255,7 +10338,7 @@
               "what_ran": {
                 "level": "L7-functional",
                 "outcome": "reached",
-                "transcript_sha256": "63fc668e293f1dc9d999f44e8c586bcdebe6218f6e912d4fecf327dde529dfb0"
+                "transcript_sha256": "94b288d6502908a1f4652c9ec5750416b1d42eb5a5a343bb4cafc5c0593ab252"
               },
               "which_source": {
                 "recipe_id": "recipe:haproxy:3.0.6",
@@ -10296,132 +10379,13 @@
               "what_ran": {
                 "level": "L7-functional",
                 "outcome": "reached",
-                "transcript_sha256": "35e1da73f889367a754b637b20e136869e8dd3ddba3544ed18435111148444ac"
+                "transcript_sha256": "8b787d8857f42e0ab49686290d4875724219373be214a5323e42bdeac068a235"
               },
               "which_source": {
                 "recipe_id": "recipe:hydra:9.5",
                 "source_sha256": "a3969a8cd7dbd1f805f756df980beda83c53778087d8e6ffcb8aa28693f407d5",
                 "source_url": "https://deb.debian.org/debian/pool/main/h/hydra/hydra_9.5.orig.tar.gz",
                 "specimen_id": "specimen:hydra:9.5"
-              },
-              "why_selected": {
-                "distro_breadth": 3,
-                "family_role": "p1000",
-                "popularity": 0,
-                "selection_status": "selected",
-                "source_breadth": 4
-              }
-            },
-            {
-              "candidate_libs_loaded": [
-                {
-                  "resolved": "prefix:libcrypto.so.3",
-                  "soname": "libcrypto.so.3"
-                },
-                {
-                  "resolved": "prefix:libssl.so.3",
-                  "soname": "libssl.so.3"
-                }
-              ],
-              "canonical_name": "isync",
-              "family_id": "family:isync",
-              "openssl_linkage": "direct",
-              "p1000_rank": 16,
-              "passed_against_the_authority": {
-                "authority_applicable_level": "L7-functional",
-                "reaches_baseline": true
-              },
-              "residual": "none",
-              "result": "DROP_IN_PASS",
-              "surface_used": "isync: mbsync IMAPS fetch + STARTTLS fetch from a local IMAP peer + unrelated-CA abort",
-              "what_ran": {
-                "level": "L7-functional",
-                "outcome": "reached",
-                "transcript_sha256": "ae486caea1327beb8fac16110ec4dc117f71913cd9976a1d996e5b7a5567f6c4"
-              },
-              "which_source": {
-                "recipe_id": "recipe:isync:1.5.0",
-                "source_sha256": "a0c81e109387bf279da161453103399e77946afecf5c51f9413c5e773557f78d",
-                "source_url": "https://downloads.sourceforge.net/project/isync/isync/1.5.0/isync-1.5.0.tar.gz",
-                "specimen_id": "specimen:isync:1.5.0"
-              },
-              "why_selected": {
-                "distro_breadth": 3,
-                "family_role": "p1000",
-                "popularity": 0,
-                "selection_status": "selected",
-                "source_breadth": 4
-              }
-            },
-            {
-              "candidate_libs_loaded": [
-                {
-                  "resolved": "prefix:libcrypto.so.3",
-                  "soname": "libcrypto.so.3"
-                }
-              ],
-              "canonical_name": "kmod",
-              "family_id": "family:kmod",
-              "openssl_linkage": "direct",
-              "p1000_rank": 17,
-              "passed_against_the_authority": {
-                "authority_applicable_level": "L7-functional",
-                "reaches_baseline": true
-              },
-              "residual": "none",
-              "result": "DROP_IN_PASS",
-              "surface_used": "kmod: modinfo parses a signed module fixture's appended PKCS#7 through libcrypto (signer, key id, digest name, id type) + corrupted-signature reject",
-              "what_ran": {
-                "level": "L7-functional",
-                "outcome": "reached",
-                "transcript_sha256": "e701da3399f334023f0491a1d411870b17f010c10c1fdcc423cc1fc291ebe4c3"
-              },
-              "which_source": {
-                "recipe_id": "recipe:kmod:33",
-                "source_sha256": "dc768b3155172091f56dc69430b5481f2d76ecd9ccb54ead8c2540dbcf5ea9bc",
-                "source_url": "https://cdn.kernel.org/pub/linux/utils/kernel/kmod/kmod-33.tar.xz",
-                "specimen_id": "specimen:kmod:33"
-              },
-              "why_selected": {
-                "distro_breadth": 3,
-                "family_role": "p1000",
-                "popularity": 0,
-                "selection_status": "selected",
-                "source_breadth": 4
-              }
-            },
-            {
-              "candidate_libs_loaded": [
-                {
-                  "resolved": "prefix:libcrypto.so.3",
-                  "soname": "libcrypto.so.3"
-                },
-                {
-                  "resolved": "prefix:libssl.so.3",
-                  "soname": "libssl.so.3"
-                }
-              ],
-              "canonical_name": "librdkafka",
-              "family_id": "family:librdkafka",
-              "openssl_linkage": "direct",
-              "p1000_rank": 21,
-              "passed_against_the_authority": {
-                "authority_applicable_level": "L7-functional",
-                "reaches_baseline": true
-              },
-              "residual": "none",
-              "result": "DROP_IN_PASS",
-              "surface_used": "librdkafka: producer with security.protocol=ssl + fixture-CA verify + TLS handshake + Metadata request + connection UP + unrelated-CA reject",
-              "what_ran": {
-                "level": "L7-functional",
-                "outcome": "reached",
-                "transcript_sha256": "c0c6864f64333f4201aa838246a0de8ea589a0c13871af90049a33b966200fd5"
-              },
-              "which_source": {
-                "recipe_id": "recipe:librdkafka:2.6.0",
-                "source_sha256": "abe0212ecd3e7ed3c4818a4f2baf7bf916e845e902bb15ae48834ca2d36ac745",
-                "source_url": "https://github.com/confluentinc/librdkafka/archive/refs/tags/v2.6.0.tar.gz",
-                "specimen_id": "specimen:librdkafka:2.6.0"
               },
               "why_selected": {
                 "distro_breadth": 3,
@@ -10460,7 +10424,23 @@
             {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
+              "family": "appx-util",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
               "family": "arm-trusted-firmware-tools",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "asterisk-srtp",
               "reason": null,
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
@@ -10516,7 +10496,23 @@
             {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
+              "family": "casync",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
               "family": "charybdis",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "cjose",
               "reason": null,
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
@@ -10612,6 +10608,14 @@
             {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
+              "family": "dcmtk",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
               "family": "dma",
               "reason": null,
               "residual_class": "none",
@@ -10658,6 +10662,14 @@
               "verdict": "DROP_IN_PASS"
             },
             {
+              "authority_applicable_level": "L5-loaded",
+              "candidate_level": "L5-loaded",
+              "family": "encfs",
+              "reason": "no admitted deterministic local workload exists for this program in this venue; only L5-loaded is measured",
+              "residual_class": "out-of-scope",
+              "verdict": "DROP_IN_PARTIAL"
+            },
+            {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
               "family": "epic5",
@@ -10690,12 +10702,12 @@
               "verdict": "DROP_IN_PASS"
             },
             {
-              "authority_applicable_level": "L7-functional",
-              "candidate_level": "L7-functional",
-              "family": "exim",
-              "reason": null,
-              "residual_class": "none",
-              "verdict": "DROP_IN_PASS"
+              "authority_applicable_level": "L6-runtime",
+              "candidate_level": "L6-runtime",
+              "family": "fastd",
+              "reason": "fastd's data path requires a TUN interface; the court container has no /dev/net/tun device and no CAP_NET_ADMIN (TUNSETIFF is refused), so the two-peer handshake workload cannot run in this venue",
+              "residual_class": "out-of-scope",
+              "verdict": "DROP_IN_PARTIAL"
             },
             {
               "authority_applicable_level": "L6-runtime",
@@ -10709,6 +10721,14 @@
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
               "family": "fetchmail",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "fido2",
               "reason": null,
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
@@ -10740,6 +10760,14 @@
             {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
+              "family": "getdns",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
               "family": "gftp-text",
               "reason": null,
               "residual_class": "none",
@@ -10757,6 +10785,14 @@
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
               "family": "gmnisrv",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "gostsum",
               "reason": null,
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
@@ -10784,6 +10820,22 @@
               "reason": "no admitted deterministic local workload exists for this program in this venue; only L5-loaded is measured",
               "residual_class": "out-of-scope",
               "verdict": "DROP_IN_PARTIAL"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "h2o",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "h2o-evloop0.13",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
             },
             {
               "authority_applicable_level": "L7-functional",
@@ -10853,6 +10905,14 @@
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
               "family": "hydra",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "icecast",
               "reason": null,
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
@@ -10930,9 +10990,25 @@
               "verdict": "DROP_IN_PASS"
             },
             {
+              "authority_applicable_level": "L4-linked",
+              "candidate_level": "L4-linked",
+              "family": "ixwebsocket-libs",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
               "family": "jimtcl",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "jwt",
               "reason": null,
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
@@ -10978,6 +11054,14 @@
               "verdict": "DROP_IN_PASS"
             },
             {
+              "authority_applicable_level": "L5-loaded",
+              "candidate_level": "L5-loaded",
+              "family": "lastpass-cli",
+              "reason": "no admitted deterministic local workload exists for this program in this venue; only L5-loaded is measured",
+              "residual_class": "out-of-scope",
+              "verdict": "DROP_IN_PARTIAL"
+            },
+            {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
               "family": "ldns",
@@ -11013,6 +11097,22 @@
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
               "family": "libarchive",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "libcjose0",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "libcoap",
               "reason": null,
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
@@ -11090,6 +11190,22 @@
               "verdict": "DROP_IN_PASS"
             },
             {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "libdcmtk17",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L4-linked",
+              "candidate_level": "L4-linked",
+              "family": "libddsc0debian",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
               "authority_applicable_level": "L4-linked",
               "candidate_level": "L4-linked",
               "family": "libeac3",
@@ -11098,9 +11214,25 @@
               "verdict": "DROP_IN_PASS"
             },
             {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "libengine-gost-openssl",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
               "authority_applicable_level": "L4-linked",
               "candidate_level": "L4-linked",
               "family": "libengine-pkcs11-openssl",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "libesmtp",
               "reason": null,
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
@@ -11122,6 +11254,14 @@
               "verdict": "DROP_IN_PASS"
             },
             {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "libevhtp",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
               "authority_applicable_level": "L4-linked",
               "candidate_level": "L4-linked",
               "family": "libfsapfs1",
@@ -11133,6 +11273,70 @@
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
               "family": "libfsverity",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "libgetdns10",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L4-linked",
+              "candidate_level": "L4-linked",
+              "family": "libgit2",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "libjose",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L4-linked",
+              "candidate_level": "L4-linked",
+              "family": "libmongocrypt",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "libnetconf2",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "liboauth2",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "libpaho-mqtt",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "librabbitmq",
               "reason": null,
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
@@ -11180,6 +11384,30 @@
             {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
+              "family": "libssh",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "libstrophe",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "libtins",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
               "family": "libtpms",
               "reason": null,
               "residual_class": "none",
@@ -11196,7 +11424,23 @@
             {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
+              "family": "libwebsockets",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
               "family": "libxmlsec1",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "libzip",
               "reason": null,
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
@@ -11284,6 +11528,14 @@
             {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
+              "family": "minizip-ng",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
               "family": "mktorrent",
               "reason": null,
               "residual_class": "none",
@@ -11301,14 +11553,6 @@
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
               "family": "monit",
-              "reason": null,
-              "residual_class": "none",
-              "verdict": "DROP_IN_PASS"
-            },
-            {
-              "authority_applicable_level": "L7-functional",
-              "candidate_level": "L7-functional",
-              "family": "monitoring-plugins",
               "reason": null,
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
@@ -11332,6 +11576,14 @@
             {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
+              "family": "mumble-server",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
               "family": "mutt",
               "reason": null,
               "residual_class": "none",
@@ -11340,31 +11592,15 @@
             {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
-              "family": "nagios-plugins-http",
-              "reason": null,
-              "residual_class": "none",
-              "verdict": "DROP_IN_PASS"
-            },
-            {
-              "authority_applicable_level": "L7-functional",
-              "candidate_level": "L7-functional",
-              "family": "nagios-plugins-smtp",
-              "reason": null,
-              "residual_class": "none",
-              "verdict": "DROP_IN_PASS"
-            },
-            {
-              "authority_applicable_level": "L7-functional",
-              "candidate_level": "L7-functional",
-              "family": "nagios-plugins-tcp",
-              "reason": null,
-              "residual_class": "none",
-              "verdict": "DROP_IN_PASS"
-            },
-            {
-              "authority_applicable_level": "L7-functional",
-              "candidate_level": "L7-functional",
               "family": "ncrack",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "neon",
               "reason": null,
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
@@ -11410,12 +11646,12 @@
               "verdict": "DROP_IN_PASS"
             },
             {
-              "authority_applicable_level": "L7-functional",
-              "candidate_level": "L7-functional",
+              "authority_applicable_level": "L4-linked",
+              "candidate_level": "L1-admitted-source",
               "family": "nmh",
-              "reason": null,
-              "residual_class": "none",
-              "verdict": "DROP_IN_PASS"
+              "reason": "configure failed: checking for library containing opendir... none required",
+              "residual_class": "unbuildable",
+              "verdict": "DROP_IN_FAIL"
             },
             {
               "authority_applicable_level": "L7-functional",
@@ -11482,12 +11718,12 @@
               "verdict": "DROP_IN_PASS"
             },
             {
-              "authority_applicable_level": "L7-functional",
-              "candidate_level": "L7-functional",
+              "authority_applicable_level": "L5-loaded",
+              "candidate_level": "L5-loaded",
               "family": "openssh-server",
-              "reason": null,
-              "residual_class": "none",
-              "verdict": "DROP_IN_PASS"
+              "reason": "sshd did not listen on its fixture port",
+              "residual_class": "runtime-failure",
+              "verdict": "DROP_IN_PARTIAL"
             },
             {
               "authority_applicable_level": "L7-functional",
@@ -11500,10 +11736,18 @@
             {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
-              "family": "partclone",
+              "family": "osslsigncode",
               "reason": null,
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L5-loaded",
+              "family": "partclone",
+              "reason": "partclone did not produce the expected torrent SHA-1 and restored payload",
+              "residual_class": "functional-divergence",
+              "verdict": "DROP_IN_FAIL"
             },
             {
               "authority_applicable_level": "L7-functional",
@@ -11596,13 +11840,21 @@
             {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
-              "family": "postfix",
+              "family": "poco",
               "reason": null,
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
             },
             {
               "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "postfix",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L6-runtime",
               "candidate_level": "L7-functional",
               "family": "proftpd",
               "reason": null,
@@ -11629,6 +11881,22 @@
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
               "family": "pure-ftpd",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "qpdf",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "rabbitmq-c",
               "reason": null,
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
@@ -11684,6 +11952,14 @@
             {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
+              "family": "s2n-tls",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
               "family": "shellinabox",
               "reason": null,
               "residual_class": "none",
@@ -11693,6 +11969,14 @@
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
               "family": "siege",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "sipp",
               "reason": null,
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
@@ -11741,6 +12025,38 @@
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
               "family": "squid",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "srt",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "srtp",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "sscg",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "ssldump",
               "reason": null,
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
@@ -11880,6 +12196,14 @@
               "reason": null,
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "family": "znc",
+              "reason": null,
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
             }
           ],
           "not_applicable_head": [
@@ -11951,21 +12275,21 @@
         "ladder": {
           "families": 1000,
           "levels": {
-            "L2-configured": 202,
-            "L3-built": 189,
-            "L4-linked": 181,
-            "L5-loaded": 162,
-            "L6-runtime": 150,
-            "L7-functional": 149
+            "L2-configured": 260,
+            "L3-built": 233,
+            "L4-linked": 225,
+            "L5-loaded": 202,
+            "L6-runtime": 186,
+            "L7-functional": 184
           },
-          "measurable_families": 181,
-          "not_applicable_families": 819,
+          "measurable_families": 226,
+          "not_applicable_families": 774,
           "population": "the frozen P1000",
           "verdicts": {
-            "DROP_IN_FAIL": 1,
-            "DROP_IN_NOT_APPLICABLE": 819,
-            "DROP_IN_PARTIAL": 16,
-            "DROP_IN_PASS": 164,
+            "DROP_IN_FAIL": 3,
+            "DROP_IN_NOT_APPLICABLE": 774,
+            "DROP_IN_PARTIAL": 20,
+            "DROP_IN_PASS": 203,
             "DROP_IN_UNKNOWN": 0
           }
         },
@@ -11976,21 +12300,21 @@
       },
       {
         "control": {
-          "baseline_findings": 7,
+          "baseline_findings": 0,
           "caught_counted_family_without_a_verdict": true,
           "caught_failure_dropped_from_summary": true,
           "caught_failure_not_preserved": true,
           "caught_hostility_mixed_into_p1000_rate": true,
           "caught_residual_left_unknown": true,
           "caught_typed_rate_disagrees_with_verdicts": true,
-          "honest": false,
+          "honest": true,
           "injected_counted_family_without_a_verdict": "counted_family_without_a_verdict",
           "injected_failure_dropped_from_summary": "failure_dropped_from_summary",
           "injected_failure_not_preserved": "failure_not_preserved",
           "injected_hostility_mixed_into_p1000_rate": "hostility_mixed_into_p1000_rate",
           "injected_residual_left_unknown": "residual_left_unknown",
           "injected_typed_rate_disagrees_with_verdicts": "typed_rate_disagrees_with_verdicts",
-          "specificity_holds": false
+          "specificity_holds": true
         },
         "counts": {
           "candidate_specific_patch_count": 0,
@@ -11999,30 +12323,30 @@
           "coverage_symbols": 600,
           "distinct_stressors": 3,
           "failures_hostility": 2,
-          "failures_p1000": 3094,
-          "failures_preserved": 3096,
+          "failures_p1000": 3225,
+          "failures_preserved": 3227,
           "families": 1000,
           "marginal_consumers": 6,
-          "measurable_families": 181,
-          "not_applicable_families": 819,
+          "measurable_families": 226,
+          "not_applicable_families": 774,
           "phase22_reachable_entities": 35432,
-          "residuals_total": 10539,
+          "residuals_total": 10670,
           "residuals_unclassified": 0,
           "residuals_unknown": 0,
-          "residuals_unresolved": 9095,
+          "residuals_unresolved": 9240,
           "status": {
-            "FAIL": 1,
-            "NOT_APPLICABLE": 819,
-            "PARTIAL": 16,
-            "PASS": 164,
+            "FAIL": 3,
+            "NOT_APPLICABLE": 774,
+            "PARTIAL": 20,
+            "PASS": 203,
             "UNKNOWN": 0
           },
           "usage_clusters": 3,
           "verdicts": {
-            "DROP_IN_FAIL": 1,
-            "DROP_IN_NOT_APPLICABLE": 819,
-            "DROP_IN_PARTIAL": 16,
-            "DROP_IN_PASS": 164
+            "DROP_IN_FAIL": 3,
+            "DROP_IN_NOT_APPLICABLE": 774,
+            "DROP_IN_PARTIAL": 20,
+            "DROP_IN_PASS": 203
           }
         },
         "court": "RT-ATLAS-RECONCILIATION",
@@ -12162,80 +12486,94 @@
             ],
             "p1000": {
               "by_disposition": {
-                "candidate-specific": 2,
-                "out-of-scope": 62,
-                "venue-limited": 3030
+                "candidate-specific": 1,
+                "out-of-scope": 56,
+                "venue-limited": 3168
               },
               "by_failure_class": {
-                "acquire-failure": 2774,
+                "acquire-failure": 2780,
                 "authority-build-failure": 35,
                 "candidate-build-failure": 35,
                 "configure-failure": 44,
                 "functional-failure": 4,
-                "harness-failure": 62,
+                "harness-failure": 56,
                 "link-failure": 132,
-                "load-failure": 5,
-                "runtime-failure": 3
+                "load-failure": 134,
+                "runtime-failure": 5
               },
               "by_residual_class": {
                 "functional-divergence": 4,
-                "out-of-scope": 62,
-                "runtime-failure": 8,
-                "unavailable": 2772,
+                "out-of-scope": 56,
+                "runtime-failure": 139,
+                "unavailable": 2778,
                 "unbuildable": 116,
                 "unlinked": 132
               },
-              "candidate_specific": 2,
+              "candidate_specific": 1,
               "divergences": 35,
-              "minimized": 2,
-              "preserved": 3094,
-              "total": 3094
+              "minimized": 1,
+              "preserved": 3225,
+              "total": 3225
             }
           },
           "ladder": {
             "families": 1000,
             "levels": {
-              "L2-configured": 202,
-              "L3-built": 189,
-              "L4-linked": 181,
-              "L5-loaded": 162,
-              "L6-runtime": 150,
-              "L7-functional": 149
+              "L2-configured": 260,
+              "L3-built": 233,
+              "L4-linked": 225,
+              "L5-loaded": 202,
+              "L6-runtime": 186,
+              "L7-functional": 184
             },
-            "measurable_families": 181,
-            "not_applicable_families": 819,
+            "measurable_families": 226,
+            "not_applicable_families": 774,
             "population": "the frozen P1000",
             "raw_family_count": 1000,
             "status": {
-              "FAIL": 1,
-              "NOT_APPLICABLE": 819,
-              "PARTIAL": 16,
-              "PASS": 164,
+              "FAIL": 3,
+              "NOT_APPLICABLE": 774,
+              "PARTIAL": 20,
+              "PASS": 203,
               "UNKNOWN": 0
             },
             "unknown": 0
           },
           "measurable_rates": {
             "FAIL": {
-              "count": 1,
-              "rate": 0.005525
+              "count": 3,
+              "rate": 0.013274
             },
             "PARTIAL": {
-              "count": 16,
-              "rate": 0.088398
+              "count": 20,
+              "rate": 0.088496
             },
             "PASS": {
-              "count": 164,
-              "rate": 0.906077
+              "count": 203,
+              "rate": 0.89823
             },
             "UNKNOWN": {
               "count": 0,
               "rate": 0.0
             },
-            "denominator": 181,
+            "denominator": 226,
             "note": "the drop-in question was posed for this many of the counted families: NOT_APPLICABLE is not a pass"
           },
           "measured_verdicts": [
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "libssh",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "jwt",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
             {
               "authority_applicable_level": "L4-linked",
               "candidate_level": "L4-linked",
@@ -12254,6 +12592,13 @@
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
               "canonical_name": "dovecot",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "fido2",
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
             },
@@ -12286,6 +12631,13 @@
               "verdict": "DROP_IN_PASS"
             },
             {
+              "authority_applicable_level": "L5-loaded",
+              "candidate_level": "L5-loaded",
+              "canonical_name": "lastpass-cli",
+              "residual_class": "out-of-scope",
+              "verdict": "DROP_IN_PARTIAL"
+            },
+            {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
               "canonical_name": "librdkafka",
@@ -12298,6 +12650,20 @@
               "canonical_name": "libshout",
               "residual_class": "runtime-failure",
               "verdict": "DROP_IN_PARTIAL"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "libstrophe",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "libwebsockets",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
             },
             {
               "authority_applicable_level": "L7-functional",
@@ -12328,11 +12694,11 @@
               "verdict": "DROP_IN_PASS"
             },
             {
-              "authority_applicable_level": "L7-functional",
-              "candidate_level": "L7-functional",
+              "authority_applicable_level": "L4-linked",
+              "candidate_level": "L1-admitted-source",
               "canonical_name": "nmh",
-              "residual_class": "none",
-              "verdict": "DROP_IN_PASS"
+              "residual_class": "unbuildable",
+              "verdict": "DROP_IN_FAIL"
             },
             {
               "authority_applicable_level": "L7-functional",
@@ -12393,7 +12759,21 @@
             {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
+              "canonical_name": "ssldump",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
               "canonical_name": "w3m",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "znc",
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
             },
@@ -12477,6 +12857,20 @@
             {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
+              "canonical_name": "libcoap",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "libjose",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
               "canonical_name": "librelp",
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
@@ -12492,6 +12886,13 @@
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
               "canonical_name": "libu2f-server",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "libzip",
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
             },
@@ -12524,18 +12925,18 @@
               "verdict": "DROP_IN_PASS"
             },
             {
-              "authority_applicable_level": "L7-functional",
-              "candidate_level": "L7-functional",
+              "authority_applicable_level": "L5-loaded",
+              "candidate_level": "L5-loaded",
               "canonical_name": "openssh-server",
-              "residual_class": "none",
-              "verdict": "DROP_IN_PASS"
+              "residual_class": "runtime-failure",
+              "verdict": "DROP_IN_PARTIAL"
             },
             {
               "authority_applicable_level": "L7-functional",
-              "candidate_level": "L7-functional",
+              "candidate_level": "L5-loaded",
               "canonical_name": "partclone",
-              "residual_class": "none",
-              "verdict": "DROP_IN_PASS"
+              "residual_class": "functional-divergence",
+              "verdict": "DROP_IN_FAIL"
             },
             {
               "authority_applicable_level": "L7-functional",
@@ -12545,7 +12946,7 @@
               "verdict": "DROP_IN_PASS"
             },
             {
-              "authority_applicable_level": "L7-functional",
+              "authority_applicable_level": "L6-runtime",
               "candidate_level": "L7-functional",
               "canonical_name": "proftpd",
               "residual_class": "none",
@@ -12638,7 +13039,21 @@
             {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
+              "canonical_name": "getdns",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
               "canonical_name": "hcxtools",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "icecast",
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
             },
@@ -12664,6 +13079,13 @@
               "verdict": "DROP_IN_PASS"
             },
             {
+              "authority_applicable_level": "L4-linked",
+              "candidate_level": "L4-linked",
+              "canonical_name": "libgit2",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
               "canonical_name": "libretls",
@@ -12680,6 +13102,13 @@
             {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
+              "canonical_name": "neon",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
               "canonical_name": "net-snmp",
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
@@ -12688,6 +13117,13 @@
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
               "canonical_name": "nrpe",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "osslsigncode",
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
             },
@@ -12748,6 +13184,20 @@
               "verdict": "DROP_IN_PASS"
             },
             {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "casync",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "cjose",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
               "authority_applicable_level": "L4-linked",
               "candidate_level": "L4-linked",
               "canonical_name": "conserver-client",
@@ -12797,6 +13247,13 @@
               "verdict": "DROP_IN_PASS"
             },
             {
+              "authority_applicable_level": "L5-loaded",
+              "candidate_level": "L5-loaded",
+              "canonical_name": "encfs",
+              "residual_class": "out-of-scope",
+              "verdict": "DROP_IN_PARTIAL"
+            },
+            {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
               "canonical_name": "epic5",
@@ -12804,11 +13261,11 @@
               "verdict": "DROP_IN_PASS"
             },
             {
-              "authority_applicable_level": "L7-functional",
-              "candidate_level": "L7-functional",
-              "canonical_name": "exim",
-              "residual_class": "none",
-              "verdict": "DROP_IN_PASS"
+              "authority_applicable_level": "L6-runtime",
+              "candidate_level": "L6-runtime",
+              "canonical_name": "fastd",
+              "residual_class": "out-of-scope",
+              "verdict": "DROP_IN_PARTIAL"
             },
             {
               "authority_applicable_level": "L5-loaded",
@@ -12883,7 +13340,49 @@
             {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
+              "canonical_name": "libesmtp",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "libevhtp",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
               "canonical_name": "libfsverity",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L4-linked",
+              "candidate_level": "L4-linked",
+              "canonical_name": "libmongocrypt",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "libnetconf2",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "liboauth2",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "librabbitmq",
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
             },
@@ -12891,6 +13390,13 @@
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
               "canonical_name": "libre",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "libtins",
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
             },
@@ -12946,6 +13452,13 @@
             {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
+              "canonical_name": "minizip-ng",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
               "canonical_name": "mktorrent",
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
@@ -12960,21 +13473,7 @@
             {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
-              "canonical_name": "nagios-plugins-http",
-              "residual_class": "none",
-              "verdict": "DROP_IN_PASS"
-            },
-            {
-              "authority_applicable_level": "L7-functional",
-              "candidate_level": "L7-functional",
-              "canonical_name": "nagios-plugins-smtp",
-              "residual_class": "none",
-              "verdict": "DROP_IN_PASS"
-            },
-            {
-              "authority_applicable_level": "L7-functional",
-              "candidate_level": "L7-functional",
-              "canonical_name": "nagios-plugins-tcp",
+              "canonical_name": "mumble-server",
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
             },
@@ -13093,6 +13592,13 @@
             {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
+              "canonical_name": "poco",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
               "canonical_name": "proxytunnel",
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
@@ -13128,6 +13634,13 @@
             {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
+              "canonical_name": "sipp",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
               "canonical_name": "sipsak",
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
@@ -13136,6 +13649,13 @@
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
               "canonical_name": "slowhttptest",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "sscg",
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
             },
@@ -13191,6 +13711,13 @@
             {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
+              "canonical_name": "s2n-tls",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
               "canonical_name": "cyrus-sasl",
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
@@ -13205,14 +13732,21 @@
             {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
-              "canonical_name": "libxmlsec1",
+              "canonical_name": "h2o",
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
             },
             {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
-              "canonical_name": "monitoring-plugins",
+              "canonical_name": "libpaho-mqtt",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "libxmlsec1",
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
             },
@@ -13238,11 +13772,53 @@
               "verdict": "DROP_IN_PASS"
             },
             {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "qpdf",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "rabbitmq-c",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "srt",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "srtp",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
               "authority_applicable_level": "L4-linked",
               "candidate_level": "L4-linked",
               "canonical_name": "afftools",
               "residual_class": "runtime-failure",
               "verdict": "DROP_IN_PARTIAL"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "appx-util",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "asterisk-srtp",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
             },
             {
               "authority_applicable_level": "L5-loaded",
@@ -13303,6 +13879,13 @@
             {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
+              "canonical_name": "dcmtk",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
               "canonical_name": "epic5-lite",
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
@@ -13350,11 +13933,25 @@
               "verdict": "DROP_IN_PASS"
             },
             {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "gostsum",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
               "authority_applicable_level": "L5-loaded",
               "candidate_level": "L5-loaded",
               "canonical_name": "gsocket",
               "residual_class": "out-of-scope",
               "verdict": "DROP_IN_PARTIAL"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "h2o-evloop0.13",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
             },
             {
               "authority_applicable_level": "L7-functional",
@@ -13392,6 +13989,13 @@
               "verdict": "DROP_IN_PASS"
             },
             {
+              "authority_applicable_level": "L4-linked",
+              "candidate_level": "L4-linked",
+              "canonical_name": "ixwebsocket-libs",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
               "authority_applicable_level": "L7-functional",
               "candidate_level": "L7-functional",
               "canonical_name": "ldnsutils",
@@ -13411,6 +14015,13 @@
               "canonical_name": "libafflib0v5",
               "residual_class": "runtime-failure",
               "verdict": "DROP_IN_PARTIAL"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "libcjose0",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
             },
             {
               "authority_applicable_level": "L7-functional",
@@ -13476,9 +14087,30 @@
               "verdict": "DROP_IN_PASS"
             },
             {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "libdcmtk17",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L4-linked",
+              "candidate_level": "L4-linked",
+              "canonical_name": "libddsc0debian",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
               "authority_applicable_level": "L4-linked",
               "candidate_level": "L4-linked",
               "canonical_name": "libeac3",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "libengine-gost-openssl",
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
             },
@@ -13502,17 +14134,16 @@
               "canonical_name": "libfsapfs1",
               "residual_class": "none",
               "verdict": "DROP_IN_PASS"
+            },
+            {
+              "authority_applicable_level": "L7-functional",
+              "candidate_level": "L7-functional",
+              "canonical_name": "libgetdns10",
+              "residual_class": "none",
+              "verdict": "DROP_IN_PASS"
             }
           ],
           "not_applicable_head": [
-            {
-              "canonical_name": "libssh",
-              "residual_class": "unbuildable"
-            },
-            {
-              "canonical_name": "jwt",
-              "residual_class": "unbuildable"
-            },
             {
               "canonical_name": "cargo",
               "residual_class": "unavailable"
@@ -13523,6 +14154,14 @@
             },
             {
               "canonical_name": "borgbackup",
+              "residual_class": "unavailable"
+            },
+            {
+              "canonical_name": "cargo-c",
+              "residual_class": "unavailable"
+            },
+            {
+              "canonical_name": "clamav",
               "residual_class": "unavailable"
             }
           ],
@@ -13573,28 +14212,28 @@
             "universe": 2100
           },
           "property_findings": [
-            "819/1000 counted families are DROP_IN_NOT_APPLICABLE: the frozen venue admitted a pristine-source recipe and an authority-applicable baseline for only 181 of 1000, so the drop-in rate is measured over 181 families and is not a population-wide rate",
+            "774/1000 counted families are DROP_IN_NOT_APPLICABLE: the frozen venue admitted a pristine-source recipe and an authority-applicable baseline for only 226 of 1000, so the drop-in rate is measured over 226 families and is not a population-wide rate",
             "the measured set exercised 600/6499 exported symbols, 42/81 public headers and 39/152 API families, so the atlas speaks for a thin slice of the authority's public surface",
-            "3094 counted leftovers are classified and preserved (2 candidate-specific, so 2 minimized reproducer(s)); the separate hostility corpus adds 2 preserved candidate failures excluded from every P1000 rate",
-            "9095 unresolved residual(s) remain classified in the closed vocabulary (unknown is 0), so the residual set is accounted for but not empty"
+            "3225 counted leftovers are classified and preserved (1 candidate-specific, so 1 minimized reproducer(s)); the separate hostility corpus adds 2 preserved candidate failures excluded from every P1000 rate",
+            "9240 unresolved residual(s) remain classified in the closed vocabulary (unknown is 0), so the residual set is accounted for but not empty"
           ],
           "residuals": {
             "histogram": {
               "authority-unsupported": 0,
               "candidate-patch-required": 0,
-              "functional-divergence": 15,
-              "none": 1444,
-              "out-of-scope": 151,
-              "runtime-failure": 33,
-              "unavailable": 8030,
-              "unbuildable": 592,
+              "functional-divergence": 18,
+              "none": 1430,
+              "out-of-scope": 148,
+              "runtime-failure": 299,
+              "unavailable": 8042,
+              "unbuildable": 459,
               "unknown": 0,
               "unlinked": 274
             },
-            "total": 10539,
+            "total": 10670,
             "unclassified": 0,
             "unknown": 0,
-            "unresolved": 9095
+            "unresolved": 9240
           },
           "rule": {
             "clusters": "the marginal-consumer and usage-cluster analysis over the measured set, so the counted families are not read as that many independent stressors (the brief's sections 36 and 37)",
@@ -13623,20 +14262,20 @@
           },
           "unweighted_rates": {
             "FAIL": {
-              "count": 1,
-              "rate": 0.001
+              "count": 3,
+              "rate": 0.003
             },
             "NOT_APPLICABLE": {
-              "count": 819,
-              "rate": 0.819
+              "count": 774,
+              "rate": 0.774
             },
             "PARTIAL": {
-              "count": 16,
-              "rate": 0.016
+              "count": 20,
+              "rate": 0.02
             },
             "PASS": {
-              "count": 164,
-              "rate": 0.164
+              "count": 203,
+              "rate": 0.203
             },
             "UNKNOWN": {
               "count": 0,
@@ -13646,41 +14285,33 @@
           }
         },
         "findings": [
-          "819/1000 counted families are DROP_IN_NOT_APPLICABLE: the frozen venue admitted a pristine-source recipe and an authority-applicable baseline for only 181 of 1000, so the drop-in rate is measured over 181 families and is not a population-wide rate",
+          "774/1000 counted families are DROP_IN_NOT_APPLICABLE: the frozen venue admitted a pristine-source recipe and an authority-applicable baseline for only 226 of 1000, so the drop-in rate is measured over 226 families and is not a population-wide rate",
           "the measured set exercised 600/6499 exported symbols, 42/81 public headers and 39/152 API families, so the atlas speaks for a thin slice of the authority's public surface",
-          "3094 counted leftovers are classified and preserved (2 candidate-specific, so 2 minimized reproducer(s)); the separate hostility corpus adds 2 preserved candidate failures excluded from every P1000 rate",
-          "9095 unresolved residual(s) remain classified in the closed vocabulary (unknown is 0), so the residual set is accounted for but not empty"
+          "3225 counted leftovers are classified and preserved (1 candidate-specific, so 1 minimized reproducer(s)); the separate hostility corpus adds 2 preserved candidate failures excluded from every P1000 rate",
+          "9240 unresolved residual(s) remain classified in the closed vocabulary (unknown is 0), so the residual set is accounted for but not empty"
         ],
         "frf_declarable": false,
         "frf_exclusion": "the atlas-reconciliation court reads committed artefacts and brings no artifacts/phase24/probes/ pair, so it takes no transcript to diff and carries no FRF declaration",
-        "instrument_findings": [
-          "residuals.histogram[none] 1444 disagrees with the re-derived 1313",
-          "residuals.histogram[unavailable] 8030 disagrees with the re-derived 8036",
-          "residuals.histogram[runtime-failure] 33 disagrees with the re-derived 164",
-          "residuals.histogram[out-of-scope] 151 disagrees with the re-derived 145",
-          "residuals disagrees with the re-derived residuals at by_plane.runtime-functional-atlas.none",
-          "counts disagrees with the re-derived counts at residuals_unresolved",
-          "property_findings disagree with the derived property findings"
-        ],
+        "instrument_findings": [],
         "ladder": {
           "families": 1000,
           "levels": {
-            "L2-configured": 202,
-            "L3-built": 189,
-            "L4-linked": 181,
-            "L5-loaded": 162,
-            "L6-runtime": 150,
-            "L7-functional": 149
+            "L2-configured": 260,
+            "L3-built": 233,
+            "L4-linked": 225,
+            "L5-loaded": 202,
+            "L6-runtime": 186,
+            "L7-functional": 184
           },
-          "measurable_families": 181,
-          "not_applicable_families": 819,
+          "measurable_families": 226,
+          "not_applicable_families": 774,
           "population": "the frozen P1000",
           "raw_family_count": 1000,
           "status": {
-            "FAIL": 1,
-            "NOT_APPLICABLE": 819,
-            "PARTIAL": 16,
-            "PASS": 164,
+            "FAIL": 3,
+            "NOT_APPLICABLE": 774,
+            "PARTIAL": 20,
+            "PASS": 203,
             "UNKNOWN": 0
           },
           "unknown": 0
@@ -13693,20 +14324,20 @@
           "all_direct": true,
           "direct": {
             "FAIL": {
-              "count": 1,
-              "rate": 0.001
+              "count": 3,
+              "rate": 0.003
             },
             "NOT_APPLICABLE": {
-              "count": 819,
-              "rate": 0.819
+              "count": 774,
+              "rate": 0.774
             },
             "PARTIAL": {
-              "count": 16,
-              "rate": 0.016
+              "count": 20,
+              "rate": 0.02
             },
             "PASS": {
-              "count": 164,
-              "rate": 0.164
+              "count": 203,
+              "rate": 0.203
             },
             "UNKNOWN": {
               "count": 0,
@@ -13717,28 +14348,28 @@
           "direct_and_transitive_summed": false,
           "measurable": {
             "FAIL": {
-              "count": 1,
-              "rate": 0.005525
+              "count": 3,
+              "rate": 0.013274
             },
             "PARTIAL": {
-              "count": 16,
-              "rate": 0.088398
+              "count": 20,
+              "rate": 0.088496
             },
             "PASS": {
-              "count": 164,
-              "rate": 0.906077
+              "count": 203,
+              "rate": 0.89823
             },
             "UNKNOWN": {
               "count": 0,
               "rate": 0.0
             },
-            "denominator": 181,
+            "denominator": 226,
             "note": "the drop-in question was posed for this many of the counted families: NOT_APPLICABLE is not a pass"
           },
           "population": {
             "families": 1000,
-            "measurable_families": 181,
-            "not_applicable_families": 819,
+            "measurable_families": 226,
+            "not_applicable_families": 774,
             "selection": "a selected population, not a random sample",
             "source": "forensics/downstream/family-freeze.json"
           },
@@ -13771,20 +14402,20 @@
           },
           "unweighted": {
             "FAIL": {
-              "count": 1,
-              "rate": 0.001
+              "count": 3,
+              "rate": 0.003
             },
             "NOT_APPLICABLE": {
-              "count": 819,
-              "rate": 0.819
+              "count": 774,
+              "rate": 0.774
             },
             "PARTIAL": {
-              "count": 16,
-              "rate": 0.016
+              "count": 20,
+              "rate": 0.02
             },
             "PASS": {
-              "count": 164,
-              "rate": 0.164
+              "count": 203,
+              "rate": 0.203
             },
             "UNKNOWN": {
               "count": 0,
@@ -13794,20 +14425,20 @@
           },
           "weighted": {
             "FAIL": {
-              "rate": 0.001154,
-              "weight": 2
+              "rate": 0.005193,
+              "weight": 9
             },
             "NOT_APPLICABLE": {
-              "rate": 0.759377,
-              "weight": 1316
+              "rate": 0.699365,
+              "weight": 1212
             },
             "PARTIAL": {
-              "rate": 0.016734,
-              "weight": 29
+              "rate": 0.023081,
+              "weight": 40
             },
             "PASS": {
-              "rate": 0.222735,
-              "weight": 386
+              "rate": 0.27236,
+              "weight": 472
             },
             "UNKNOWN": {
               "rate": 0.0,
@@ -13818,7 +14449,7 @@
           },
           "weighted_is_the_headline": false
         },
-        "verdict": "fail"
+        "verdict": "pass"
       },
       {
         "chain": {
@@ -14182,11 +14813,11 @@
           "specificity_holds": true
         },
         "counts": {
-          "blocked_families": 836,
+          "blocked_families": 797,
           "blocker_classes_present": 10,
           "families": 1000,
           "recipe_less_families": 697,
-          "resolved_families": 164,
+          "resolved_families": 203,
           "shared_blocker_classes": 8
         },
         "court": "RT-BLOCKER-LEVERAGE",
@@ -14207,54 +14838,54 @@
             "step": "with-admitted-recipe"
           },
           {
-            "families": 202,
+            "families": 260,
             "level": "L2-configured",
-            "share_of_counted": "202/1000 (20.2%)",
+            "share_of_counted": "260/1000 (26.0%)",
             "step": "configured"
           },
           {
-            "families": 181,
+            "families": 225,
             "level": "L4-linked",
-            "share_of_counted": "181/1000 (18.1%)",
+            "share_of_counted": "225/1000 (22.5%)",
             "step": "linked"
           },
           {
-            "families": 162,
+            "families": 202,
             "level": "L5-loaded",
-            "share_of_counted": "162/1000 (16.2%)",
+            "share_of_counted": "202/1000 (20.2%)",
             "step": "loaded"
           },
           {
-            "families": 150,
+            "families": 186,
             "level": "L6-runtime",
-            "share_of_counted": "150/1000 (15.0%)",
+            "share_of_counted": "186/1000 (18.6%)",
             "step": "runtime"
           },
           {
-            "families": 149,
+            "families": 184,
             "level": "L7-functional",
-            "share_of_counted": "149/1000 (14.9%)",
+            "share_of_counted": "184/1000 (18.4%)",
             "step": "functional"
           },
           {
-            "families": 164,
+            "families": 203,
             "level": "",
-            "share_of_counted": "164/1000 (16.4%)",
+            "share_of_counted": "203/1000 (20.3%)",
             "step": "drop-in-pass"
           }
         ],
         "method": "stages no probe: it reads forensics/downstream/shared-blockers.json and re-derives the whole analysis from the committed Phase-24 planes (the frozen P1000, the families, the build/link and runtime/functional atlases, the failures plane, the final P1000 run and the reconciliation) through forensics/tools/downstream_blockers.py, and re-runs its findings and sensitivity control, without rebuilding and without launching anything. It establishes that the partition covers the 1,000 counted families exactly once and reproduces; that every blocker record (its blocked families, shared set, mover potential and basis, to-pass potential, fixability, named fix mechanism and leverage) reproduces and is schema-valid; that the ranking is ordered by mover potential; that the counts, the ladder funnel, the recipe-less decomposition and the recipe queue are derived rather than typed; and that the detailed report, the compact README block and the census's biggest-movers section each re-render from the committed analysis and cross-link. A blocker flipped, a class count changed, a family dropped, the ranking reordered and a per-fix leverage changed are each detected with specificity holding (docs/PHASE-24-DOWNSTREAM-1000-SUBPHASES.md sections 2, 4.12 and 3.8).",
-        "partition_hash": "412df51ec22538e27c1efd8ba40d69878d602d7c000386a3d6e76af324247e29",
+        "partition_hash": "2dc9df04e4306c087bb7cf3926f29859d92bae4c9f8896c7e6df30eea3c5e01f",
         "probe": "",
         "problems": [],
         "ranking": [
           "no-admitted-recipe",
-          "authority-baseline-limited",
           "candidate-configure-failure",
+          "authority-baseline-limited",
           "no-fixture",
           "candidate-load-failure",
-          "candidate-link-failure",
           "candidate-functional-failure",
+          "candidate-link-failure",
           "candidate-runtime-failure",
           "recipe-build-system-unsupported",
           "none",
@@ -14273,28 +14904,28 @@
             "to_pass_potential": 0
           },
           {
-            "blocked_families": 90,
-            "blocker_class": "authority-baseline-limited",
-            "fixability": "authority-limited",
-            "mover_potential": 90,
-            "per_fix_leverage": 90.0,
-            "to_pass_potential": 90
-          },
-          {
-            "blocked_families": 28,
+            "blocked_families": 43,
             "blocker_class": "candidate-configure-failure",
             "fixability": "candidate-fix",
-            "mover_potential": 28,
-            "per_fix_leverage": 28.0,
-            "to_pass_potential": 28
+            "mover_potential": 43,
+            "per_fix_leverage": 43.0,
+            "to_pass_potential": 43
           },
           {
-            "blocked_families": 9,
+            "blocked_families": 31,
+            "blocker_class": "authority-baseline-limited",
+            "fixability": "authority-limited",
+            "mover_potential": 31,
+            "per_fix_leverage": 31.0,
+            "to_pass_potential": 31
+          },
+          {
+            "blocked_families": 12,
             "blocker_class": "no-fixture",
             "fixability": "fixture-addition",
-            "mover_potential": 9,
+            "mover_potential": 12,
             "per_fix_leverage": 1.0,
-            "to_pass_potential": 9
+            "to_pass_potential": 12
           },
           {
             "blocked_families": 4,
@@ -14306,7 +14937,7 @@
           },
           {
             "blocked_families": 3,
-            "blocker_class": "candidate-link-failure",
+            "blocker_class": "candidate-functional-failure",
             "fixability": "candidate-fix",
             "mover_potential": 3,
             "per_fix_leverage": 3.0,
@@ -14330,10 +14961,10 @@
         "counts": {
           "actions": 8,
           "families_moved": 297,
-          "fix_actions": 6,
+          "fix_actions": 7,
           "new_recipes": 8,
           "new_recipes_linked": 8,
-          "still_blocked_actions": 1
+          "still_blocked_actions": 0
         },
         "court": "RT-BLOCKER-REMEDIATION",
         "findings": [],
@@ -14342,19 +14973,19 @@
         "method": "stages no probe: it reads forensics/downstream/blocker-remediation.json and its preserved baseline and re-derives the whole before/after record from the committed Phase-24 planes (the 24.16 analysis, the build/link and runtime/functional atlases, the final P1000 run and the frozen P1000) through forensics/tools/downstream_remediation.py, re-running its findings and sensitivity control, without rebuilding and without launching anything. It establishes that the preserved `before` partition is the 24.16 partition (1,000 families, content-addressed); that the `after` partition and the movement reproduce from the re-measured planes; that every action's observed family transitions match the two partitions; that a still-blocked action reaches no resolving class, cites the measured rung it stopped at and names its missing tool; that a resolving action shows its families reached the resolving class; and that the admitted recipes are exactly the catalogue families outside the 24.16 baseline. A claimed fix with no measured progress, a still-blocked class marked resolved, a movement figure that disagrees with the planes, a fabricated new recipe and a mutated before count are each detected with specificity holding (docs/PHASE-24-DOWNSTREAM-1000-SUBPHASES.md sections 2, 4.13 and 3.8).",
         "movement": {
           "authority-baseline-limited": {
-            "after": 90,
+            "after": 31,
             "before": 0,
-            "delta": 90
+            "delta": 31
           },
           "candidate-configure-failure": {
-            "after": 28,
+            "after": 43,
             "before": 0,
-            "delta": 28
+            "delta": 43
           },
           "candidate-functional-failure": {
-            "after": 2,
+            "after": 3,
             "before": 0,
-            "delta": 2
+            "delta": 3
           },
           "candidate-link-failure": {
             "after": 3,
@@ -14367,9 +14998,9 @@
             "delta": 4
           },
           "candidate-runtime-failure": {
-            "after": 2,
+            "after": 3,
             "before": 0,
-            "delta": 2
+            "delta": 3
           },
           "no-admitted-recipe": {
             "after": 697,
@@ -14377,14 +15008,14 @@
             "delta": -291
           },
           "no-fixture": {
-            "after": 9,
+            "after": 12,
             "before": 2,
-            "delta": 7
+            "delta": 10
           },
           "none": {
-            "after": 164,
+            "after": 203,
             "before": 6,
-            "delta": 158
+            "delta": 197
           },
           "out-of-scope": {
             "after": 0,
@@ -14462,19 +15093,19 @@
         "method": "stages no probe: it reads forensics/downstream/recipe-campaign.json and its preserved pre-campaign baseline forensics/downstream/recipe-campaign-baseline.json, re-derives the whole record from the committed Phase-24 planes (the build/link and runtime/functional atlases, the final P1000 run and the frozen P1000) through forensics/tools/downstream_recipe_campaign.py, and re-runs its findings and sensitivity control, without rebuilding and without launching anything. It establishes that every attempted family is accounted for exactly once; that every admitted recipe was really built against both subjects; that a non-admitted family carries a reason; that the admitted recipes are exactly the attempts marked admitted and exactly the module catalogue the build/link tool imports; that the movement is the subtraction of the preserved before and the derived after; and that the counts are derived rather than typed. A rejected family marked admitted, a dropped admitted recipe, a movement figure disagreeing with the planes, a non-admitted family stripped of its reason and a typed count are each detected with specificity holding (docs/PHASE-24-DOWNSTREAM-1000-SUBPHASES.md sections 2, 4.14 and 3.8).",
         "movement": {
           "drop_in_pass": {
-            "after": 164,
+            "after": 203,
             "before": 18,
-            "delta": 146
+            "delta": 185
           },
           "linked": {
-            "after": 181,
+            "after": 225,
             "before": 18,
-            "delta": 163
+            "delta": 207
           },
           "measurable_families": {
-            "after": 181,
+            "after": 226,
             "before": 18,
-            "delta": 163
+            "delta": 208
           },
           "no_admitted_recipe": {
             "after": 697,
@@ -14487,9 +15118,9 @@
             "delta": 287
           },
           "resolved_none": {
-            "after": 164,
+            "after": 203,
             "before": 18,
-            "delta": 146
+            "delta": 185
           }
         },
         "probe": "",
@@ -14549,19 +15180,19 @@
         "method": "stages no probe: it reads forensics/downstream/close-batch.json, its preserved pre-batch baseline forensics/downstream/close-batch-baseline.json and its authored attempt record forensics/downstream/close-batch-attempts.json, re-derives the whole record from the committed Phase-24 planes (the build/link atlas, the final P1000 run and the frozen P1000) through forensics/tools/downstream_close_batch.py, and re-runs its findings and sensitivity control, without rebuilding and without launching anything. It establishes that every attempted family is accounted for exactly once; that every admitted recipe was really built and linked against both subjects; that a classification finding built in the venue but links no OpenSSL subject and is never forced to link one; that a non-admitted family carries an outcome from the closed vocabulary and a reason; that the admitted recipes are exactly the attempts marked admitted and exactly the module catalogue the build/link tool imports; that the movement is the subtraction of the preserved before and the derived after; and that the counts are derived rather than typed. A rejected family marked admitted, a dropped admitted recipe, a movement figure disagreeing with the planes, a classification finding stripped of its class and a typed count are each detected with specificity holding (docs/PHASE-24-DOWNSTREAM-1000-SUBPHASES.md sections 2, 4.15 and 3.8).",
         "movement": {
           "drop_in_pass": {
-            "after": 164,
+            "after": 203,
             "before": 28,
-            "delta": 136
+            "delta": 175
           },
           "linked": {
-            "after": 181,
+            "after": 225,
             "before": 28,
-            "delta": 153
+            "delta": 197
           },
           "measurable_families": {
-            "after": 181,
+            "after": 226,
             "before": 28,
-            "delta": 153
+            "delta": 198
           },
           "no_admitted_recipe": {
             "after": 697,
@@ -14574,9 +15205,9 @@
             "delta": 277
           },
           "resolved_none": {
-            "after": 164,
+            "after": 203,
             "before": 28,
-            "delta": 136
+            "delta": 175
           }
         },
         "probe": "",
@@ -14586,13 +15217,13 @@
       },
       {
         "bound_roots": {
-          "atlas": "3a8e7c9d059a50314765e9055c5441b5e86943fe90006bb80951dd5a4d644a21",
-          "candidate_identity": "72e9b2329d1d711f625990669a6511dc223458302b49a4945787c4952a22fda5",
-          "consumer_receipts": "d6e2ab3187a40b427fcb33d6c543baf2ba287be84d50081eb08703326d02b32a",
+          "atlas": "916b5d471a21889b85501d2c4f7aec73d8a2754ae8de97284c6bb05fbdda92f7",
+          "candidate_identity": "e7ca50c4686d2ccb2408ebf84f76bbf0be9522d6de403cd538b4cf4d5fd8b3c1",
+          "consumer_receipts": "f5bb3c49cede9a03f504fb670cb20576e8413d209e22cddaa6cad164c46d9add",
           "coverage": "c18b7a4f90919ac4c69ff0bacf8f97e03c1f77cd3f8f050878c4c590f785d68c",
           "frf_checkpoint": "checkpoint.4b913a19e54b61b2f21bf0ed78a152424a79e6dbd291684b2b5f4dc0d713d35d",
           "p1000_selection": "f2a0454fe4dca98556da2e958b6e70cebaf76becbebba69b2abd752e63deba4e",
-          "residuals": "734132461c658d87707a91986e847680973502f36aa70992e007285de17d224a"
+          "residuals": "19e4363eb44b6f696d2137edb13dc05b2f24f9247f13a021b925af4c186c56af"
         },
         "chain": {
           "declared_courts": [],
@@ -14601,41 +15232,41 @@
           "vacuous": true
         },
         "control": {
-          "baseline_findings": 1,
-          "caught_census_outcome_missing": 2,
-          "caught_coverage_exceeds_universe": 3,
-          "caught_ladder_inconsistent": 2,
-          "caught_mismatched_identity": 2,
-          "caught_non_vacuous_chain": 2,
-          "caught_stripped_marker": 2,
-          "caught_verdict_histogram": 3,
+          "baseline_findings": 9,
+          "caught_census_outcome_missing": 10,
+          "caught_coverage_exceeds_universe": 11,
+          "caught_ladder_inconsistent": 9,
+          "caught_mismatched_identity": 10,
+          "caught_non_vacuous_chain": 10,
+          "caught_stripped_marker": 10,
+          "caught_verdict_histogram": 11,
           "honest": false,
           "specificity_holds": false
         },
         "counts": {
           "candidate_specific_patch_count": 0,
           "families": 1000,
-          "measurable_families": 181,
-          "not_applicable_families": 819,
+          "measurable_families": 226,
+          "not_applicable_families": 774,
           "recipe_backed_families": 307,
           "status": {
-            "FAIL": 1,
-            "NOT_APPLICABLE": 819,
-            "PARTIAL": 16,
-            "PASS": 164,
+            "FAIL": 3,
+            "NOT_APPLICABLE": 774,
+            "PARTIAL": 20,
+            "PASS": 203,
             "UNKNOWN": 0
           },
           "verdicts": {
-            "DROP_IN_FAIL": 1,
-            "DROP_IN_NOT_APPLICABLE": 819,
-            "DROP_IN_PARTIAL": 16,
-            "DROP_IN_PASS": 164
+            "DROP_IN_FAIL": 3,
+            "DROP_IN_NOT_APPLICABLE": 774,
+            "DROP_IN_PARTIAL": 20,
+            "DROP_IN_PASS": 203
           }
         },
         "court": "DOWNSTREAM-1000-SEAL",
         "derived_markers": 17,
         "findings": [
-          "819 of the 1000 counted families are DROP_IN_NOT_APPLICABLE: only 307 have an admitted pristine-source recipe in this venue, so the drop-in rate is measured over 181 families and is not a population-wide rate; a NOT_APPLICABLE family is neither a pass nor a fail",
+          "774 of the 1000 counted families are DROP_IN_NOT_APPLICABLE: only 307 have an admitted pristine-source recipe in this venue, so the drop-in rate is measured over 226 families and is not a population-wide rate; a NOT_APPLICABLE family is neither a pass nor a fail",
           "a selected population is not a random sample: the population is selected from frozen ranking evidence, so its rates do not generalise to all downstream software",
           "1000/1000 is not a security proof: a full pass is not a guarantee that any consumer is safe, and it makes no statement about an unmeasured consumer",
           "a build is not a functional proof: reaching the built or linked levels is not behaving, and only the functional levels are behavioural evidence",
@@ -14644,27 +15275,35 @@
         "frf_declarable": false,
         "frf_exclusion": "the seal court reads committed evidence, the seal document and the generated seal census and stages no artifacts/phase24/probes/<probe>.{authority,candidate} pair, so it takes no transcript to diff and carries no FRF declaration",
         "instrument_findings": [
-          "the final P1000 run does not reach the authority baseline for every measurable family"
+          "the seal document docs/PHASE-24-DOWNSTREAM-1000-SEAL.md does not carry the derived marker 'PASS 203 / PARTIAL 20 / FAIL 3 / UNKNOWN 0 / NOT_APPLICABLE 774'",
+          "the seal document docs/PHASE-24-DOWNSTREAM-1000-SEAL.md does not carry the derived marker 'the candidate reaches its authority-applicable baseline for all 226 measurable families'",
+          "the seal document docs/PHASE-24-DOWNSTREAM-1000-SEAL.md does not carry the derived marker 'of the 203 drop-in passes, 19 are at L4-linked with no admitted runtime workload for those families and 184 reach L5 or above'",
+          "the seal document docs/PHASE-24-DOWNSTREAM-1000-SEAL.md does not carry the derived marker '916b5d471a21889b85501d2c4f7aec73d8a2754ae8de97284c6bb05fbdda92f7'",
+          "the seal document docs/PHASE-24-DOWNSTREAM-1000-SEAL.md does not carry the derived marker 'f5bb3c49cede9a03f504fb670cb20576e8413d209e22cddaa6cad164c46d9add'",
+          "the seal document docs/PHASE-24-DOWNSTREAM-1000-SEAL.md does not carry the derived marker '19e4363eb44b6f696d2137edb13dc05b2f24f9247f13a021b925af4c186c56af'",
+          "the seal document docs/PHASE-24-DOWNSTREAM-1000-SEAL.md does not carry the derived marker 'e7ca50c4686d2ccb2408ebf84f76bbf0be9522d6de403cd538b4cf4d5fd8b3c1'",
+          "the final P1000 run does not reach the authority baseline for every measurable family",
+          "the reconciliation's L4-linked level is below its measurable count"
         ],
         "ladder": {
           "families": 1000,
           "levels": {
-            "L2-configured": 202,
-            "L3-built": 189,
-            "L4-linked": 181,
-            "L5-loaded": 162,
-            "L6-runtime": 150,
-            "L7-functional": 149
+            "L2-configured": 260,
+            "L3-built": 233,
+            "L4-linked": 225,
+            "L5-loaded": 202,
+            "L6-runtime": 186,
+            "L7-functional": 184
           },
-          "measurable_families": 181,
-          "not_applicable_families": 819,
+          "measurable_families": 226,
+          "not_applicable_families": 774,
           "population": "the frozen P1000",
           "raw_family_count": 1000,
           "status": {
-            "FAIL": 1,
-            "NOT_APPLICABLE": 819,
-            "PARTIAL": 16,
-            "PASS": 164,
+            "FAIL": 3,
+            "NOT_APPLICABLE": 774,
+            "PARTIAL": 20,
+            "PASS": 203,
             "UNKNOWN": 0
           },
           "unknown": 0
@@ -14872,8 +15511,8 @@
       }
     },
     "summary": {
-      "fail": 5,
-      "pass": 14,
+      "fail": 1,
+      "pass": 18,
       "total": 19
     }
   },
@@ -15032,32 +15671,12 @@
     {
       "name": "failures",
       "path": "forensics/downstream/failures.json",
-      "sha256": "048b09d3ac8a78edeb8e2f15bb432958416df2372e533a5a937a93361f940d43"
+      "sha256": "5a9a629fdd457b0cd42aa3d56b2bf5daeb9e971ade752a26bd9b62a2f488f161"
     },
     {
       "name": "downstream-failures",
       "path": "forensics/tools/downstream_failures.py",
       "sha256": "3d636875e64719b56fe900d0cbc438267e27843ad72eb92ebc9f1a50e11b042c"
-    },
-    {
-      "name": "fixture/failure_runtime-functional-atlas_candidate_ewftools/README.md",
-      "path": "forensics/downstream/failures/failure_runtime-functional-atlas_candidate_ewftools/README.md",
-      "sha256": "c5624926a0fda25b46e81ff8455683569c79c48f6eb0e7c82655203753cdaa96"
-    },
-    {
-      "name": "fixture/failure_runtime-functional-atlas_candidate_ewftools/build.sh",
-      "path": "forensics/downstream/failures/failure_runtime-functional-atlas_candidate_ewftools/build.sh",
-      "sha256": "d230375e4b9775084c0617970faabb7377cae6a24437b1b96cab8e0a38cf01b0"
-    },
-    {
-      "name": "fixture/failure_runtime-functional-atlas_candidate_ewftools/repro.c",
-      "path": "forensics/downstream/failures/failure_runtime-functional-atlas_candidate_ewftools/repro.c",
-      "sha256": "46357d08b76f3482a6e1cbc8b35c587e27dbcfc3ab7969d562f0f2a2006f0463"
-    },
-    {
-      "name": "fixture/failure_runtime-functional-atlas_candidate_ewftools/run.sh",
-      "path": "forensics/downstream/failures/failure_runtime-functional-atlas_candidate_ewftools/run.sh",
-      "sha256": "7bfd643db22e4957051986e3f77e723cf61b9f675a86fd06ebf4f81314e13ef3"
     },
     {
       "name": "fixture/failure_runtime-functional-atlas_candidate_xilinx-bootgen/README.md",
@@ -15082,7 +15701,7 @@
     {
       "name": "high-value-tier",
       "path": "forensics/downstream/high-value-tier.json",
-      "sha256": "3a7dba0ed1f5b41f9057707e05794527504de1c472c0a9c499c59aa54a6d155d"
+      "sha256": "7b8c061cdb103e68c91cec53114970923a1abba7da87e7459dae3f7ea3ec9acd"
     },
     {
       "name": "downstream-high-value",
@@ -15102,7 +15721,7 @@
     {
       "name": "phase22-implemented-surface",
       "path": "forensics/atlas/implemented-surface.json",
-      "sha256": "29211fa18bbf245c11f71736b4ea24918a3095a93a32d76fca2a861d44e094b0"
+      "sha256": "ff5b3076b4494a64eeccc5e28224ccef94c41821f7a404e07d215a71830fac17"
     },
     {
       "name": "hostility-probe/cms.c",
@@ -15177,7 +15796,7 @@
     {
       "name": "candidate-freeze",
       "path": "forensics/downstream/candidate-freeze.json",
-      "sha256": "e48c6de94a295426d7861b73d779a00522c5a19b3073cee3c90bb7fb8db373b4"
+      "sha256": "778fc741c93cc48128b31fb2e995be5039f8b2f5d8328fba4d573614bf15038e"
     },
     {
       "name": "downstream-candidate-freeze",
@@ -15187,7 +15806,7 @@
     {
       "name": "p1000-run",
       "path": "forensics/downstream/p1000-run.json",
-      "sha256": "ee24745db2ff029c0338d4cff275c3a6d050338aa3a3766a9187b4ac9d23e8d4"
+      "sha256": "7fdd7bc293d31c1c564386102967d675b71a0ac79021081114b5dd76f8d4d2ba"
     },
     {
       "name": "downstream-p1000-run",
@@ -15197,12 +15816,12 @@
     {
       "name": "reconciliation",
       "path": "forensics/downstream/reconciliation.json",
-      "sha256": "99656087e29f86aa1ea0bd100190c9440848c1864f7c4dd0513f810a9eec9a89"
+      "sha256": "f4135c593454314dd83b7d7e48e570561a66bc9d5561114ca813dad1e3235867"
     },
     {
       "name": "downstream-reconciliation",
       "path": "forensics/tools/downstream_reconciliation.py",
-      "sha256": "c32039606aed20185d2b563f6606466b73e6ead5f97c43d1ef9cf0613c850daa"
+      "sha256": "4bec8b593281ed7eeede64e68236770ae8bc9731d3d79bd24c8ee02a3901601a"
     },
     {
       "name": "frf-closure",
@@ -15222,27 +15841,27 @@
     {
       "name": "phase-24-seal",
       "path": "docs/PHASE-24-DOWNSTREAM-1000-SEAL.md",
-      "sha256": "3d5173e6cfc0ab531d8ee8dfb66c629ab221af9b108aa776b5df781881c757c5"
+      "sha256": "c2241f39b38e95d372ca63ee56e67ded0daad4785bbf92ed2f09c94f11eb1952"
     },
     {
       "name": "seal-census",
       "path": "docs/SEAL-CENSUS.md",
-      "sha256": "e18ad02956ada3a3342a59359ce56709d82f9e35b1c71396ed493c456660d575"
+      "sha256": "8a6f614ab669c0d3f5f885038f8a52bf3c790c54079021afcc0d013233032a64"
     },
     {
       "name": "shared-blockers",
       "path": "forensics/downstream/shared-blockers.json",
-      "sha256": "6e4ce979a4536c0b878569c95939a703f0698238e2c07342e0916bfe3f1ff0ba"
+      "sha256": "ee6230a397df82d666ee6b2aa99f8b7a299c5959a017cbf83caa3ec4e6f55c0a"
     },
     {
       "name": "biggest-movers",
       "path": "docs/PHASE-24-BIGGEST-MOVERS.md",
-      "sha256": "bc100bc8e1db2bcd2d41a5c095e03289852dd2cf97c7b46b6e57d38a3e4f235c"
+      "sha256": "44597fe8a8614f3f860fe9ea1e87df38b27e291cc785b8e0820a34a69c3998f7"
     },
     {
       "name": "readme",
       "path": "README.md",
-      "sha256": "ed53aa653907f79b04d58a5b030902bc113cfc6a329ac90645e676cc5e3ffcad"
+      "sha256": "4088ab988579bf81d9931386128e4a8c0858674e8a9c807b1179648e266639c6"
     },
     {
       "name": "downstream-blockers",
@@ -15257,7 +15876,7 @@
     {
       "name": "recipe-campaign",
       "path": "forensics/downstream/recipe-campaign.json",
-      "sha256": "02e8478c25ea0fa8fc6d00cbe14773e945617eed2417dd656eb17cf5bfcd36ef"
+      "sha256": "c1a911bbda0a5ecce4467c3c8fc41b42243e0ac4cf079bdfcdad91aebff57e1d"
     },
     {
       "name": "recipe-campaign-baseline",
@@ -15272,7 +15891,7 @@
     {
       "name": "blocker-remediation",
       "path": "forensics/downstream/blocker-remediation.json",
-      "sha256": "6c7749a7a120eabfcd808f04246466986345426df9ce18ae3359451df2c0b377"
+      "sha256": "b39e02700336a25215a285a454b1062ad54437752ce146f5547b1f12ccce9d45"
     },
     {
       "name": "blocker-remediation-baseline",
@@ -15282,12 +15901,12 @@
     {
       "name": "downstream-remediation",
       "path": "forensics/tools/downstream_remediation.py",
-      "sha256": "237e43ca1696708b0130840d0ccce2d0ee121c85bd0e0b1280e93472c91d5649"
+      "sha256": "2ec25c4bdc3c9a8d0b91d5a2d61cfd2e834dfb5b71643ec88dca74ec52c4c298"
     },
     {
       "name": "close-batch",
       "path": "forensics/downstream/close-batch.json",
-      "sha256": "dbf1fc1d6e24f95c940aec95ac70406123aea75ad88e70447b4d187cb841fb9c"
+      "sha256": "2b7f753284da1676d73d40c85e013bf0babac847d97ef6dd7685fc9edfc51033"
     },
     {
       "name": "close-batch-baseline",

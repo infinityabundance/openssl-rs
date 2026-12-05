@@ -43,6 +43,7 @@ use crate::asn1::p8_pkey::{
     d2i_PKCS8_PRIV_KEY_INFO, i2d_PKCS8_PRIV_KEY_INFO, PKCS8_PRIV_KEY_INFO_free, Pkcs8PrivKeyInfo,
 };
 use crate::asn1::x_sig::{d2i_X509_SIG, i2d_X509_SIG, X509Sig, X509_SIG_free, X509_SIG_new};
+use crate::crypto_abi::OPENSSL_cleanse;
 use crate::encoder_lib::{OSSL_ENCODER_CTX_get_num_encoders, OSSL_ENCODER_to_bio};
 use crate::encoder_meth::OSSL_ENCODER_CTX_free;
 use crate::encoder_pkey::{
@@ -62,7 +63,6 @@ use crate::pkcs12::p12_p8d::PKCS8_decrypt;
 use crate::pkcs12::p12_p8e::PKCS8_encrypt;
 use crate::runtime::bio::{BIO_free, BIO_new_fp, Bio, BIO_NOCLOSE};
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::OPENSSL_cleanse;
 
 // SAFETY: `strlen` is libc's `size_t strlen(const char *)`. Its argument is a non-NULL pointer to
 // a NUL-terminated string readable for the call; the result is a value and nothing is written or

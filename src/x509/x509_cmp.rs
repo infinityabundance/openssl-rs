@@ -230,11 +230,7 @@ fn X509_issuer_and_serial_hash_err(
 ) -> c_ulong {
     // SAFETY: each pointer is NULL or was returned by the matching allocation.
     unsafe {
-        crate::runtime::mem::CRYPTO_free(
-            f.cast::<c_void>(),
-            c"crypto/x509/x509_cmp.c".as_ptr(),
-            65,
-        );
+        crate::crypto_abi::CRYPTO_free(f.cast::<c_void>(), c"crypto/x509/x509_cmp.c".as_ptr(), 65);
         EVP_MD_free(digest);
         EVP_MD_CTX_free(ctx);
     }

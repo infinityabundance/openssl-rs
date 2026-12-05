@@ -46,10 +46,10 @@ use core::sync::atomic::AtomicI32;
 use crate::ffi::guard_ffi;
 use crate::runtime::bio::{BIO_f_brotli, BIO_f_zlib, BIO_f_zstd};
 use crate::runtime::err::raise_with;
-use crate::runtime::mem::CRYPTO_memdup;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::refcount::{down_ref, up_ref, DownRef};
+use crate::ssl::crypto_abi::CRYPTO_memdup;
 use crate::ssl::ssl_lib::{cert_active_key, Cert, CertKey, Ssl, SslCtx, TLSEXT_COMP_CERT_LIMIT};
 
 /// `OPENSSL_FILE` of this translation unit.

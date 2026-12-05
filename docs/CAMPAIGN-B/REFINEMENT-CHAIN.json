@@ -1,0 +1,1488 @@
+[
+  {
+    "mechanism": "MLKEM_512",
+    "family": "ML-KEM",
+    "spec": {
+      "status": "PRESENT_TITLE_ONLY",
+      "ref": "CA-FIPS203",
+      "note": "FIPS 203 verified in docs/CAMPAIGN-A/sources.json as HTTP 200 + title only; normative content not audited."
+    },
+    "model": {
+      "path": ["forensics/reference/mlkem_ref.py", "forensics/reference/mlkem_kem_ref.py"],
+      "status": "PASS",
+      "scope": "Independent FIPS 203 core arithmetic (q, zeta, NTT, compress) plus end-to-end K-PKE/ML-KEM KeyGen/Encaps/Decaps including implicit rejection; zeta-table constant identity; 2 ACVP generated vectors replayed in the model.",
+      "evidence": ["forensics/reference/mlkem-ref.log (13 tests OK)", "forensics/reference/mlkem-kem-ref.log (8 tests OK; 2 ACVP vectors)"]
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem about the mechanism, its model or the Rust implementation."
+    },
+    "rust": {
+      "refs": [
+        "src/ml_kem/mod.rs::ML_KEM_512_RANK",
+        "src/provider/ml_kem_kem.rs::ML_KEM_ASYM_KEM_FUNCTIONS",
+        "src/provider/ml_kem_kmgmt.rs::ML_KEM_512_KEYMGMT_FUNCTIONS"
+      ]
+    },
+    "source_audit": {
+      "status": "APPLICABLE",
+      "audit": "docs/CAMPAIGN-B/SOURCE-AUDIT-PQ-BOUNDARIES.json",
+      "boundary": "ML-KEM decapsulation",
+      "boundaries": 7,
+      "classifications": {
+        "BRANCHLESS_LOOKING": 4,
+        "BRANCHFUL": 2,
+        "FULL_LENGTH_COMPARE": 1
+      },
+      "note": "Source-only reading; no constant-time claim; every classification requires a build-time test."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4); no candidate binary at this identity."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "Runtime-gated; no transcript bound to a candidate binary."
+    },
+    "claim": "Spec-model KEM plus zeta/NTT/compression constant identity plus 2 ACVP vectors in the model; nothing established for the Rust implementation.",
+    "gaps": [
+      "No Rust <-> model differential.",
+      "MLKEM_IMPLICIT_REJECTION_CT is OPEN.",
+      "NTT_CORRECTNESS and HASH_PRIMITIVE_BINDING are UNVERIFIED.",
+      "No artifact, consumer or theorem link.",
+      "No machine-code constant-time check."
+    ]
+  },
+  {
+    "mechanism": "MLKEM_768",
+    "family": "ML-KEM",
+    "spec": {
+      "status": "PRESENT_TITLE_ONLY",
+      "ref": "CA-FIPS203",
+      "note": "Same source status as MLKEM_512."
+    },
+    "model": {
+      "path": ["forensics/reference/mlkem_ref.py", "forensics/reference/mlkem_kem_ref.py"],
+      "status": "PASS",
+      "scope": "Same core + end-to-end KEM model and constant identity as MLKEM_512.",
+      "evidence": ["forensics/reference/mlkem-ref.log (13 tests OK)", "forensics/reference/mlkem-kem-ref.log (8 tests OK; 2 ACVP vectors)"]
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/ml_kem/mod.rs::ML_KEM_768_RANK",
+        "src/provider/ml_kem_kem.rs::ML_KEM_ASYM_KEM_FUNCTIONS",
+        "src/provider/ml_kem_kmgmt.rs::ML_KEM_768_KEYMGMT_FUNCTIONS"
+      ]
+    },
+    "source_audit": {
+      "status": "APPLICABLE",
+      "audit": "docs/CAMPAIGN-B/SOURCE-AUDIT-PQ-BOUNDARIES.json",
+      "boundary": "ML-KEM decapsulation",
+      "boundaries": 7,
+      "classifications": {
+        "BRANCHLESS_LOOKING": 4,
+        "BRANCHFUL": 2,
+        "FULL_LENGTH_COMPARE": 1
+      },
+      "note": "Same 7 decapsulation boundaries as MLKEM_512."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "Runtime-gated."
+    },
+    "claim": "Same scoped claim as MLKEM_512.",
+    "gaps": [
+      "No Rust <-> model differential.",
+      "MLKEM_IMPLICIT_REJECTION_CT is OPEN.",
+      "NTT_CORRECTNESS and HASH_PRIMITIVE_BINDING are UNVERIFIED.",
+      "No artifact, consumer or theorem link.",
+      "No machine-code constant-time check."
+    ]
+  },
+  {
+    "mechanism": "MLKEM_1024",
+    "family": "ML-KEM",
+    "spec": {
+      "status": "PRESENT_TITLE_ONLY",
+      "ref": "CA-FIPS203",
+      "note": "Same source status as MLKEM_512."
+    },
+    "model": {
+      "path": ["forensics/reference/mlkem_ref.py", "forensics/reference/mlkem_kem_ref.py"],
+      "status": "PASS",
+      "scope": "Same core + end-to-end KEM model and constant identity.",
+      "evidence": ["forensics/reference/mlkem-ref.log (13 tests OK)", "forensics/reference/mlkem-kem-ref.log (8 tests OK; 2 ACVP vectors)"]
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/ml_kem/mod.rs::ML_KEM_SHARED_SECRET_BYTES",
+        "src/provider/ml_kem_kem.rs::ML_KEM_ASYM_KEM_FUNCTIONS",
+        "src/provider/ml_kem_kmgmt.rs::ML_KEM_1024_KEYMGMT_FUNCTIONS"
+      ]
+    },
+    "source_audit": {
+      "status": "APPLICABLE",
+      "audit": "docs/CAMPAIGN-B/SOURCE-AUDIT-PQ-BOUNDARIES.json",
+      "boundary": "ML-KEM decapsulation",
+      "boundaries": 7,
+      "classifications": {
+        "BRANCHLESS_LOOKING": 4,
+        "BRANCHFUL": 2,
+        "FULL_LENGTH_COMPARE": 1
+      },
+      "note": "Same 7 decapsulation boundaries; note the graph's first source_ref is a shared-secret constant, not a rank symbol."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "Runtime-gated."
+    },
+    "claim": "Same scoped claim as MLKEM_512.",
+    "gaps": [
+      "No Rust <-> model differential.",
+      "MLKEM_IMPLICIT_REJECTION_CT is OPEN.",
+      "NTT_CORRECTNESS and HASH_PRIMITIVE_BINDING are UNVERIFIED.",
+      "No artifact, consumer or theorem link.",
+      "No machine-code constant-time check."
+    ]
+  },
+  {
+    "mechanism": "MLDSA_44",
+    "family": "ML-DSA",
+    "spec": {
+      "status": "PRESENT_TITLE_ONLY",
+      "ref": "CA-FIPS204",
+      "note": "FIPS 204 verified as HTTP 200 + title only; content not audited."
+    },
+    "model": {
+      "path": ["forensics/reference/mldsa_ref.py"],
+      "status": "PASS",
+      "scope": "Core arithmetic (q, zeta, NTT, Montgomery reduction, Power2Round/Decompose/MakeHint/UseHint, 256-entry zeta-table identity) plus an admitted end-to-end FIPS 204 model (KeyGen/Sign/Verify) after repairing a SHAKE position-reset defect; the ACVP subset reproduces 44/65/87.",
+      "evidence": ["forensics/reference/mldsa-ref.log (11 tests OK)", "forensics/reference/test_mldsa_sig_ref.py (6 OK, 1 skipped; ACVP keyGen 3/3, external sigGen 4/4)", "src/ml_dsa/tests_acvp.rs (Rust differential 5/5)"]
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/ml_dsa/mod.rs::ML_DSA_44_SIG_LEN",
+        "src/ml_dsa/sign.rs::Scratch",
+        "src/provider/ml_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_ML_DSA",
+        "src/provider/ml_dsa_kmgmt.rs::ML_DSA_44_KEYMGMT_FUNCTIONS"
+      ]
+    },
+    "source_audit": {
+      "status": "APPLICABLE",
+      "audit": "docs/CAMPAIGN-B/SOURCE-AUDIT-PQ-BOUNDARIES.json",
+      "boundary": "ML-DSA signing and verify",
+      "boundaries": 7,
+      "classifications": {
+        "BRANCHLESS_LOOKING": 2,
+        "BRANCHFUL": 3,
+        "EARLY_EXIT": 2
+      },
+      "note": "FINDING-1: RNG-failure path returns without cleansing the 32-byte stack rand_tmp. Verify memcmp is on public data."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "Runtime-gated."
+    },
+    "claim": "Spec-model core arithmetic plus Montgomery-zeta constant identity and an admitted end-to-end FIPS 204 ACVP replay (keyGen 3/3, external sigGen 4/4) in the independent model, matched by the Rust differential src/ml_dsa/tests_acvp.rs. No validation certificate, EUF-CMA, constant-time, full-ACVP or implementation result; the internal ACVP case is covered in Rust via msg_is_mu only.",
+    "gaps": [
+      "The admitted model covers the external ACVP cases; the internal sigGen case is not runnable in the model and is covered in Rust via msg_is_mu only.",
+      "The ACVP subset is a retrieved sample, not a validation certificate or full coverage.",
+      "MLDSA_REJECTION_SAMPLING and MLDSA_RANDOMIZED_SIGNING are OPEN.",
+      "FINDING-1 (uncleansed rand_tmp) is source-audit-only.",
+      "NTT_CORRECTNESS is UNVERIFIED.",
+      "No Rust differential, artifact, consumer or theorem."
+    ]
+  },
+  {
+    "mechanism": "MLDSA_65",
+    "family": "ML-DSA",
+    "spec": {
+      "status": "PRESENT_TITLE_ONLY",
+      "ref": "CA-FIPS204",
+      "note": "Same source status as MLDSA_44."
+    },
+    "model": {
+      "path": ["forensics/reference/mldsa_ref.py"],
+      "status": "PASS",
+      "scope": "Core arithmetic plus admitted end-to-end FIPS 204 ACVP replay; same scope as MLDSA_44.",
+      "evidence": ["forensics/reference/mldsa-ref.log (11 tests OK)", "forensics/reference/test_mldsa_sig_ref.py (ACVP 44/65/87)", "src/ml_dsa/tests_acvp.rs (Rust differential 5/5)"]
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/ml_dsa/mod.rs::ML_DSA_65_SIG_LEN",
+        "src/ml_dsa/sign.rs::Scratch",
+        "src/provider/ml_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_ML_DSA",
+        "src/provider/ml_dsa_kmgmt.rs::ML_DSA_65_KEYMGMT_FUNCTIONS"
+      ]
+    },
+    "source_audit": {
+      "status": "APPLICABLE",
+      "audit": "docs/CAMPAIGN-B/SOURCE-AUDIT-PQ-BOUNDARIES.json",
+      "boundary": "ML-DSA signing and verify",
+      "boundaries": 7,
+      "classifications": {
+        "BRANCHLESS_LOOKING": 2,
+        "BRANCHFUL": 3,
+        "EARLY_EXIT": 2
+      },
+      "note": "Same 7 boundaries and FINDING-1 as MLDSA_44."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "Runtime-gated."
+    },
+    "claim": "Same scoped claim as MLDSA_44.",
+    "gaps": [
+      "The admitted model covers the external ACVP cases (44/65/87); the internal sigGen case is covered in Rust via msg_is_mu only.",
+      "MLDSA_REJECTION_SAMPLING and MLDSA_RANDOMIZED_SIGNING are OPEN.",
+      "FINDING-1 is source-audit-only.",
+      "NTT_CORRECTNESS is UNVERIFIED.",
+      "No Rust differential, artifact, consumer or theorem."
+    ]
+  },
+  {
+    "mechanism": "MLDSA_87",
+    "family": "ML-DSA",
+    "spec": {
+      "status": "PRESENT_TITLE_ONLY",
+      "ref": "CA-FIPS204",
+      "note": "Same source status as MLDSA_44."
+    },
+    "model": {
+      "path": ["forensics/reference/mldsa_ref.py"],
+      "status": "PASS",
+      "scope": "Core arithmetic plus admitted end-to-end FIPS 204 ACVP replay; same scope as MLDSA_44.",
+      "evidence": ["forensics/reference/mldsa-ref.log (11 tests OK)", "forensics/reference/test_mldsa_sig_ref.py (ACVP 44/65/87)", "src/ml_dsa/tests_acvp.rs (Rust differential 5/5)"]
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/ml_dsa/mod.rs::ML_DSA_87_SIG_LEN",
+        "src/ml_dsa/sign.rs::Scratch",
+        "src/provider/ml_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_ML_DSA",
+        "src/provider/ml_dsa_kmgmt.rs::ML_DSA_87_KEYMGMT_FUNCTIONS"
+      ]
+    },
+    "source_audit": {
+      "status": "APPLICABLE",
+      "audit": "docs/CAMPAIGN-B/SOURCE-AUDIT-PQ-BOUNDARIES.json",
+      "boundary": "ML-DSA signing and verify",
+      "boundaries": 7,
+      "classifications": {
+        "BRANCHLESS_LOOKING": 2,
+        "BRANCHFUL": 3,
+        "EARLY_EXIT": 2
+      },
+      "note": "Same 7 boundaries and FINDING-1 as MLDSA_44."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "Runtime-gated."
+    },
+    "claim": "Same scoped claim as MLDSA_44.",
+    "gaps": [
+      "The admitted model covers the external ACVP cases (44/65/87); the internal sigGen case is covered in Rust via msg_is_mu only.",
+      "MLDSA_REJECTION_SAMPLING and MLDSA_RANDOMIZED_SIGNING are OPEN.",
+      "FINDING-1 is source-audit-only.",
+      "NTT_CORRECTNESS is UNVERIFIED.",
+      "No Rust differential, artifact, consumer or theorem."
+    ]
+  },
+  {
+    "mechanism": "SLHDSA_SHA2_128S",
+    "family": "SLH-DSA",
+    "spec": {
+      "status": "PRESENT_TITLE_ONLY",
+      "ref": "CA-FIPS205",
+      "note": "FIPS 205 verified as HTTP 200 + title only; content not audited."
+    },
+    "model": {
+      "path": ["forensics/reference/slhdsa_ref.py"],
+      "status": "PASS",
+      "scope": "ADRS layout, domain isolation, WOTS+/FORS/hypertree geometry and size formulas for all 12 sets only; no WOTS/FORS/XMSS/hypertree or signature algorithm model.",
+      "evidence": ["forensics/reference/slhdsa-ref.log (12 tests OK)"]
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/slh_dsa/params.rs::SLH-DSA-SHA2-128s",
+        "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn",
+        "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"
+      ]
+    },
+    "source_audit": {
+      "status": "APPLICABLE",
+      "audit": "docs/CAMPAIGN-B/SOURCE-AUDIT-PQ-BOUNDARIES.json",
+      "boundary": "SLH-DSA ADRS",
+      "boundaries": 6,
+      "classifications": {
+        "BRANCHLESS_LOOKING": 6
+      },
+      "note": "ADRS only; hash/PRF and signing paths have no audit entry."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "Runtime-gated."
+    },
+    "claim": "Spec-model ADRS layout plus parameter geometry and size-formula identity only; no signature or hash-dispatch claim.",
+    "gaps": [
+      "No algorithm-level WOTS/FORS/XMSS/hypertree model.",
+      "No signature model.",
+      "SLHDSA_ADDRESS_DOMAIN and SLHDSA_HASH_DISPATCH are UNVERIFIED.",
+      "No Rust differential, artifact, consumer or theorem."
+    ]
+  },
+  {
+    "mechanism": "SLHDSA_SHA2_128F",
+    "family": "SLH-DSA",
+    "spec": {
+      "status": "PRESENT_TITLE_ONLY",
+      "ref": "CA-FIPS205",
+      "note": "Same source status as SLHDSA_SHA2_128S."
+    },
+    "model": {
+      "path": ["forensics/reference/slhdsa_ref.py"],
+      "status": "PASS",
+      "scope": "ADRS layout and geometry/sizes only.",
+      "evidence": ["forensics/reference/slhdsa-ref.log (12 tests OK)"]
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/slh_dsa/params.rs::SLH-DSA-SHA2-128f",
+        "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn",
+        "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"
+      ]
+    },
+    "source_audit": {
+      "status": "APPLICABLE",
+      "audit": "docs/CAMPAIGN-B/SOURCE-AUDIT-PQ-BOUNDARIES.json",
+      "boundary": "SLH-DSA ADRS",
+      "boundaries": 6,
+      "classifications": {
+        "BRANCHLESS_LOOKING": 6
+      },
+      "note": "ADRS only."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "Runtime-gated."
+    },
+    "claim": "Same scoped claim as SLHDSA_SHA2_128S.",
+    "gaps": [
+      "No algorithm-level WOTS/FORS/XMSS/hypertree model.",
+      "No signature model.",
+      "SLHDSA_ADDRESS_DOMAIN and SLHDSA_HASH_DISPATCH are UNVERIFIED.",
+      "No Rust differential, artifact, consumer or theorem."
+    ]
+  },
+  {
+    "mechanism": "SLHDSA_SHA2_192S",
+    "family": "SLH-DSA",
+    "spec": {
+      "status": "PRESENT_TITLE_ONLY",
+      "ref": "CA-FIPS205",
+      "note": "Same source status as SLHDSA_SHA2_128S."
+    },
+    "model": {
+      "path": ["forensics/reference/slhdsa_ref.py"],
+      "status": "PASS",
+      "scope": "ADRS layout and geometry/sizes only.",
+      "evidence": ["forensics/reference/slhdsa-ref.log (12 tests OK)"]
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/slh_dsa/params.rs::SLH-DSA-SHA2-192s",
+        "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn",
+        "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"
+      ]
+    },
+    "source_audit": {
+      "status": "APPLICABLE",
+      "audit": "docs/CAMPAIGN-B/SOURCE-AUDIT-PQ-BOUNDARIES.json",
+      "boundary": "SLH-DSA ADRS",
+      "boundaries": 6,
+      "classifications": {
+        "BRANCHLESS_LOOKING": 6
+      },
+      "note": "ADRS only."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "Runtime-gated."
+    },
+    "claim": "Same scoped claim as SLHDSA_SHA2_128S.",
+    "gaps": [
+      "No algorithm-level WOTS/FORS/XMSS/hypertree model.",
+      "No signature model.",
+      "SLHDSA_ADDRESS_DOMAIN and SLHDSA_HASH_DISPATCH are UNVERIFIED.",
+      "No Rust differential, artifact, consumer or theorem."
+    ]
+  },
+  {
+    "mechanism": "SLHDSA_SHA2_192F",
+    "family": "SLH-DSA",
+    "spec": {
+      "status": "PRESENT_TITLE_ONLY",
+      "ref": "CA-FIPS205",
+      "note": "Same source status as SLHDSA_SHA2_128S."
+    },
+    "model": {
+      "path": ["forensics/reference/slhdsa_ref.py"],
+      "status": "PASS",
+      "scope": "ADRS layout and geometry/sizes only.",
+      "evidence": ["forensics/reference/slhdsa-ref.log (12 tests OK)"]
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/slh_dsa/params.rs::SLH-DSA-SHA2-192f",
+        "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn",
+        "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"
+      ]
+    },
+    "source_audit": {
+      "status": "APPLICABLE",
+      "audit": "docs/CAMPAIGN-B/SOURCE-AUDIT-PQ-BOUNDARIES.json",
+      "boundary": "SLH-DSA ADRS",
+      "boundaries": 6,
+      "classifications": {
+        "BRANCHLESS_LOOKING": 6
+      },
+      "note": "ADRS only."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "Runtime-gated."
+    },
+    "claim": "Same scoped claim as SLHDSA_SHA2_128S.",
+    "gaps": [
+      "No algorithm-level WOTS/FORS/XMSS/hypertree model.",
+      "No signature model.",
+      "SLHDSA_ADDRESS_DOMAIN and SLHDSA_HASH_DISPATCH are UNVERIFIED.",
+      "No Rust differential, artifact, consumer or theorem."
+    ]
+  },
+  {
+    "mechanism": "SLHDSA_SHA2_256S",
+    "family": "SLH-DSA",
+    "spec": {
+      "status": "PRESENT_TITLE_ONLY",
+      "ref": "CA-FIPS205",
+      "note": "Same source status as SLHDSA_SHA2_128S."
+    },
+    "model": {
+      "path": ["forensics/reference/slhdsa_ref.py"],
+      "status": "PASS",
+      "scope": "ADRS layout and geometry/sizes only.",
+      "evidence": ["forensics/reference/slhdsa-ref.log (12 tests OK)"]
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/slh_dsa/params.rs::SLH-DSA-SHA2-256s",
+        "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn",
+        "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"
+      ]
+    },
+    "source_audit": {
+      "status": "APPLICABLE",
+      "audit": "docs/CAMPAIGN-B/SOURCE-AUDIT-PQ-BOUNDARIES.json",
+      "boundary": "SLH-DSA ADRS",
+      "boundaries": 6,
+      "classifications": {
+        "BRANCHLESS_LOOKING": 6
+      },
+      "note": "ADRS only."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "Runtime-gated."
+    },
+    "claim": "Same scoped claim as SLHDSA_SHA2_128S.",
+    "gaps": [
+      "No algorithm-level WOTS/FORS/XMSS/hypertree model.",
+      "No signature model.",
+      "SLHDSA_ADDRESS_DOMAIN and SLHDSA_HASH_DISPATCH are UNVERIFIED.",
+      "No Rust differential, artifact, consumer or theorem."
+    ]
+  },
+  {
+    "mechanism": "SLHDSA_SHA2_256F",
+    "family": "SLH-DSA",
+    "spec": {
+      "status": "PRESENT_TITLE_ONLY",
+      "ref": "CA-FIPS205",
+      "note": "Same source status as SLHDSA_SHA2_128S."
+    },
+    "model": {
+      "path": ["forensics/reference/slhdsa_ref.py"],
+      "status": "PASS",
+      "scope": "ADRS layout and geometry/sizes only.",
+      "evidence": ["forensics/reference/slhdsa-ref.log (12 tests OK)"]
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/slh_dsa/params.rs::SLH-DSA-SHA2-256f",
+        "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn",
+        "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"
+      ]
+    },
+    "source_audit": {
+      "status": "APPLICABLE",
+      "audit": "docs/CAMPAIGN-B/SOURCE-AUDIT-PQ-BOUNDARIES.json",
+      "boundary": "SLH-DSA ADRS",
+      "boundaries": 6,
+      "classifications": {
+        "BRANCHLESS_LOOKING": 6
+      },
+      "note": "ADRS only."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "Runtime-gated."
+    },
+    "claim": "Same scoped claim as SLHDSA_SHA2_128S.",
+    "gaps": [
+      "No algorithm-level WOTS/FORS/XMSS/hypertree model.",
+      "No signature model.",
+      "SLHDSA_ADDRESS_DOMAIN and SLHDSA_HASH_DISPATCH are UNVERIFIED.",
+      "No Rust differential, artifact, consumer or theorem."
+    ]
+  },
+  {
+    "mechanism": "SLHDSA_SHAKE_128S",
+    "family": "SLH-DSA",
+    "spec": {
+      "status": "PRESENT_TITLE_ONLY",
+      "ref": "CA-FIPS205",
+      "note": "Same source status as SLHDSA_SHA2_128S."
+    },
+    "model": {
+      "path": ["forensics/reference/slhdsa_ref.py"],
+      "status": "PASS",
+      "scope": "ADRS layout and geometry/sizes only.",
+      "evidence": ["forensics/reference/slhdsa-ref.log (12 tests OK)"]
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/slh_dsa/params.rs::SLH-DSA-SHAKE-128s",
+        "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn",
+        "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"
+      ]
+    },
+    "source_audit": {
+      "status": "APPLICABLE",
+      "audit": "docs/CAMPAIGN-B/SOURCE-AUDIT-PQ-BOUNDARIES.json",
+      "boundary": "SLH-DSA ADRS",
+      "boundaries": 6,
+      "classifications": {
+        "BRANCHLESS_LOOKING": 6
+      },
+      "note": "ADRS only."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "Runtime-gated."
+    },
+    "claim": "Same scoped claim as SLHDSA_SHA2_128S.",
+    "gaps": [
+      "No algorithm-level WOTS/FORS/XMSS/hypertree model.",
+      "No signature model.",
+      "SLHDSA_ADDRESS_DOMAIN and SLHDSA_HASH_DISPATCH are UNVERIFIED.",
+      "No Rust differential, artifact, consumer or theorem."
+    ]
+  },
+  {
+    "mechanism": "SLHDSA_SHAKE_128F",
+    "family": "SLH-DSA",
+    "spec": {
+      "status": "PRESENT_TITLE_ONLY",
+      "ref": "CA-FIPS205",
+      "note": "Same source status as SLHDSA_SHA2_128S."
+    },
+    "model": {
+      "path": ["forensics/reference/slhdsa_ref.py"],
+      "status": "PASS",
+      "scope": "ADRS layout and geometry/sizes only.",
+      "evidence": ["forensics/reference/slhdsa-ref.log (12 tests OK)"]
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/slh_dsa/params.rs::SLH-DSA-SHAKE-128f",
+        "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn",
+        "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"
+      ]
+    },
+    "source_audit": {
+      "status": "APPLICABLE",
+      "audit": "docs/CAMPAIGN-B/SOURCE-AUDIT-PQ-BOUNDARIES.json",
+      "boundary": "SLH-DSA ADRS",
+      "boundaries": 6,
+      "classifications": {
+        "BRANCHLESS_LOOKING": 6
+      },
+      "note": "ADRS only."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "Runtime-gated."
+    },
+    "claim": "Same scoped claim as SLHDSA_SHA2_128S.",
+    "gaps": [
+      "No algorithm-level WOTS/FORS/XMSS/hypertree model.",
+      "No signature model.",
+      "SLHDSA_ADDRESS_DOMAIN and SLHDSA_HASH_DISPATCH are UNVERIFIED.",
+      "No Rust differential, artifact, consumer or theorem."
+    ]
+  },
+  {
+    "mechanism": "SLHDSA_SHAKE_192S",
+    "family": "SLH-DSA",
+    "spec": {
+      "status": "PRESENT_TITLE_ONLY",
+      "ref": "CA-FIPS205",
+      "note": "Same source status as SLHDSA_SHA2_128S."
+    },
+    "model": {
+      "path": ["forensics/reference/slhdsa_ref.py"],
+      "status": "PASS",
+      "scope": "ADRS layout and geometry/sizes only.",
+      "evidence": ["forensics/reference/slhdsa-ref.log (12 tests OK)"]
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/slh_dsa/params.rs::SLH-DSA-SHAKE-192s",
+        "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn",
+        "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"
+      ]
+    },
+    "source_audit": {
+      "status": "APPLICABLE",
+      "audit": "docs/CAMPAIGN-B/SOURCE-AUDIT-PQ-BOUNDARIES.json",
+      "boundary": "SLH-DSA ADRS",
+      "boundaries": 6,
+      "classifications": {
+        "BRANCHLESS_LOOKING": 6
+      },
+      "note": "ADRS only."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "Runtime-gated."
+    },
+    "claim": "Same scoped claim as SLHDSA_SHA2_128S.",
+    "gaps": [
+      "No algorithm-level WOTS/FORS/XMSS/hypertree model.",
+      "No signature model.",
+      "SLHDSA_ADDRESS_DOMAIN and SLHDSA_HASH_DISPATCH are UNVERIFIED.",
+      "No Rust differential, artifact, consumer or theorem."
+    ]
+  },
+  {
+    "mechanism": "SLHDSA_SHAKE_192F",
+    "family": "SLH-DSA",
+    "spec": {
+      "status": "PRESENT_TITLE_ONLY",
+      "ref": "CA-FIPS205",
+      "note": "Same source status as SLHDSA_SHA2_128S."
+    },
+    "model": {
+      "path": ["forensics/reference/slhdsa_ref.py"],
+      "status": "PASS",
+      "scope": "ADRS layout and geometry/sizes only.",
+      "evidence": ["forensics/reference/slhdsa-ref.log (12 tests OK)"]
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/slh_dsa/params.rs::SLH-DSA-SHAKE-192f",
+        "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn",
+        "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"
+      ]
+    },
+    "source_audit": {
+      "status": "APPLICABLE",
+      "audit": "docs/CAMPAIGN-B/SOURCE-AUDIT-PQ-BOUNDARIES.json",
+      "boundary": "SLH-DSA ADRS",
+      "boundaries": 6,
+      "classifications": {
+        "BRANCHLESS_LOOKING": 6
+      },
+      "note": "ADRS only."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "Runtime-gated."
+    },
+    "claim": "Same scoped claim as SLHDSA_SHA2_128S.",
+    "gaps": [
+      "No algorithm-level WOTS/FORS/XMSS/hypertree model.",
+      "No signature model.",
+      "SLHDSA_ADDRESS_DOMAIN and SLHDSA_HASH_DISPATCH are UNVERIFIED.",
+      "No Rust differential, artifact, consumer or theorem."
+    ]
+  },
+  {
+    "mechanism": "SLHDSA_SHAKE_256S",
+    "family": "SLH-DSA",
+    "spec": {
+      "status": "PRESENT_TITLE_ONLY",
+      "ref": "CA-FIPS205",
+      "note": "Same source status as SLHDSA_SHA2_128S."
+    },
+    "model": {
+      "path": ["forensics/reference/slhdsa_ref.py"],
+      "status": "PASS",
+      "scope": "ADRS layout and geometry/sizes only.",
+      "evidence": ["forensics/reference/slhdsa-ref.log (12 tests OK)"]
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/slh_dsa/params.rs::SLH-DSA-SHAKE-256s",
+        "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn",
+        "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"
+      ]
+    },
+    "source_audit": {
+      "status": "APPLICABLE",
+      "audit": "docs/CAMPAIGN-B/SOURCE-AUDIT-PQ-BOUNDARIES.json",
+      "boundary": "SLH-DSA ADRS",
+      "boundaries": 6,
+      "classifications": {
+        "BRANCHLESS_LOOKING": 6
+      },
+      "note": "ADRS only."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "Runtime-gated."
+    },
+    "claim": "Same scoped claim as SLHDSA_SHA2_128S.",
+    "gaps": [
+      "No algorithm-level WOTS/FORS/XMSS/hypertree model.",
+      "No signature model.",
+      "SLHDSA_ADDRESS_DOMAIN and SLHDSA_HASH_DISPATCH are UNVERIFIED.",
+      "No Rust differential, artifact, consumer or theorem."
+    ]
+  },
+  {
+    "mechanism": "SLHDSA_SHAKE_256F",
+    "family": "SLH-DSA",
+    "spec": {
+      "status": "PRESENT_TITLE_ONLY",
+      "ref": "CA-FIPS205",
+      "note": "Same source status as SLHDSA_SHA2_128S."
+    },
+    "model": {
+      "path": ["forensics/reference/slhdsa_ref.py"],
+      "status": "PASS",
+      "scope": "ADRS layout and geometry/sizes only.",
+      "evidence": ["forensics/reference/slhdsa-ref.log (12 tests OK)"]
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/slh_dsa/params.rs::SLH-DSA-SHAKE-256f",
+        "src/slh_dsa/hash.rs::ossl_slh_get_hash_fn",
+        "src/provider/slh_dsa_sig.rs::ossl_DER_w_algorithmIdentifier_SLH_DSA"
+      ]
+    },
+    "source_audit": {
+      "status": "APPLICABLE",
+      "audit": "docs/CAMPAIGN-B/SOURCE-AUDIT-PQ-BOUNDARIES.json",
+      "boundary": "SLH-DSA ADRS",
+      "boundaries": 6,
+      "classifications": {
+        "BRANCHLESS_LOOKING": 6
+      },
+      "note": "ADRS only."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "Runtime-gated."
+    },
+    "claim": "Same scoped claim as SLHDSA_SHA2_128S.",
+    "gaps": [
+      "No algorithm-level WOTS/FORS/XMSS/hypertree model.",
+      "No signature model.",
+      "SLHDSA_ADDRESS_DOMAIN and SLHDSA_HASH_DISPATCH are UNVERIFIED.",
+      "No Rust differential, artifact, consumer or theorem."
+    ]
+  },
+  {
+    "mechanism": "AES_128_GCM",
+    "family": "AES-GCM",
+    "spec": {
+      "status": "UNVERIFIED",
+      "ref": "STD-SP800-38D",
+      "note": "Local standard anchor; not retrieved in Campaign A; sources.json records UNVERIFIED."
+    },
+    "model": {
+      "path": ["forensics/reference/primitive_constants_ref.py"],
+      "status": "PASS",
+      "scope": "AES S-box, inverse S-box and Rcon constant identity only; no AES block, GCM, GHASH or tag model.",
+      "evidence": ["forensics/reference/primitive-constants.log (11 tests OK)"]
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/provider/cipher_gcm.rs::AES128GCM_FUNCTIONS",
+        "src/modes/gcm.rs::CRYPTO_gcm128_new",
+        "src/evp/e_aes.rs::EVP_CIPH_GCM_MODE"
+      ]
+    },
+    "source_audit": {
+      "status": "N/A",
+      "audit": null,
+      "note": "No classical boundary entry in SOURCE-AUDIT-PQ-BOUNDARIES.json."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "Runtime-gated."
+    },
+    "claim": "AES table constant identity only; no AES/GCM algorithm, confidentiality, integrity or IV-uniqueness claim.",
+    "gaps": [
+      "No AES block or GCM/GHASH/tag model.",
+      "AES_GCM_IV_UNIQUENESS is OPEN.",
+      "No vector replay against the crate.",
+      "No Rust differential, artifact, consumer or theorem."
+    ]
+  },
+  {
+    "mechanism": "AES_256_GCM",
+    "family": "AES-GCM",
+    "spec": {
+      "status": "UNVERIFIED",
+      "ref": "STD-SP800-38D",
+      "note": "Same source status as AES_128_GCM."
+    },
+    "model": {
+      "path": ["forensics/reference/primitive_constants_ref.py"],
+      "status": "PASS",
+      "scope": "AES constant identity only.",
+      "evidence": ["forensics/reference/primitive-constants.log (11 tests OK)"]
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/provider/cipher_gcm.rs::AES256GCM_FUNCTIONS",
+        "src/modes/gcm.rs::CRYPTO_gcm128_new",
+        "src/evp/e_aes.rs::EVP_CIPH_GCM_MODE"
+      ]
+    },
+    "source_audit": {
+      "status": "N/A",
+      "audit": null,
+      "note": "No classical boundary entry."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "Runtime-gated."
+    },
+    "claim": "Same scoped claim as AES_128_GCM.",
+    "gaps": [
+      "No AES block or GCM/GHASH/tag model.",
+      "AES_GCM_IV_UNIQUENESS is OPEN.",
+      "No vector replay against the crate.",
+      "No Rust differential, artifact, consumer or theorem."
+    ]
+  },
+  {
+    "mechanism": "X25519",
+    "family": "ECDH",
+    "spec": {
+      "status": "UNVERIFIED",
+      "ref": "STD-RFC7748",
+      "note": "Local standard anchor; not retrieved in Campaign A; sources.json records UNVERIFIED. The reference model cites RFC 7748 directly."
+    },
+    "model": {
+      "path": ["forensics/reference/ec_constants_ref.py"],
+      "status": "PASS",
+      "scope": "Independent RFC 7748 X25519 ladder with section 5.2/6.1 KATs, scalar-1 identity and DH commutativity, plus p and a24 constant identity.",
+      "evidence": ["forensics/reference/ec-constants.log (11 tests OK)"]
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/ec/curve25519.rs::ossl_x25519",
+        "src/ec/ecdh_ossl.rs::ossl_ecdh_compute_key",
+        "src/provider/ecx_exch.rs::X25519_KEYEXCH_FUNCTIONS",
+        "src/ssl/t1_lib.rs::DEFAULT_GROUPS"
+      ]
+    },
+    "source_audit": {
+      "status": "N/A",
+      "audit": null,
+      "note": "No classical boundary entry."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "Runtime-gated."
+    },
+    "claim": "Independent RFC 7748 ladder model plus KATs and constant identity; no Rust ladder differential or key-agreement result.",
+    "gaps": [
+      "No Rust <-> model differential.",
+      "ECDH_PUBLIC_KEY_VALIDATION is UNVERIFIED.",
+      "No constant-time result.",
+      "No artifact, consumer or theorem."
+    ]
+  },
+  {
+    "mechanism": "P256_ECDH",
+    "family": "ECDH",
+    "spec": {
+      "status": "UNVERIFIED",
+      "ref": "STD-FIPS186-5",
+      "note": "Local standard anchor; not retrieved in Campaign A."
+    },
+    "model": {
+      "path": ["forensics/reference/ec_constants_ref.py"],
+      "status": "PASS",
+      "scope": "P-256 domain parameters, on-curve membership and group order only; no scalar multiplication or ECDH model.",
+      "evidence": ["forensics/reference/ec-constants.log (11 tests OK)"]
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/ec/p256.rs::P256Scalar",
+        "src/ec/ecdh_ossl.rs::ossl_ecdh_simple_compute_key",
+        "src/provider/ecdh_exch.rs::ECDH_KEYEXCH_FUNCTIONS"
+      ]
+    },
+    "source_audit": {
+      "status": "N/A",
+      "audit": null,
+      "note": "No classical boundary entry."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "Runtime-gated."
+    },
+    "claim": "P-256 domain-parameter identity only; no ECDH model or key-agreement claim.",
+    "gaps": [
+      "No ECDH algorithm model.",
+      "ECDH_PUBLIC_KEY_VALIDATION is UNVERIFIED.",
+      "No Rust differential, artifact, consumer or theorem."
+    ]
+  },
+  {
+    "mechanism": "P256_ECDSA",
+    "family": "ECDSA",
+    "spec": {
+      "status": "UNVERIFIED",
+      "ref": "STD-FIPS186-5",
+      "note": "Local standard anchor; not retrieved in Campaign A."
+    },
+    "model": {
+      "path": ["forensics/reference/ec_constants_ref.py"],
+      "status": "PASS",
+      "scope": "P-256 domain parameters, on-curve membership and group order only; no ECDSA sign/verify model.",
+      "evidence": ["forensics/reference/ec-constants.log (11 tests OK)"]
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/ec/p256.rs::P256Scalar",
+        "src/ec/ecdsa.rs::ECDSA_do_sign",
+        "src/ec/ecdsa_ossl.rs::ossl_ecdsa_sign",
+        "src/provider/ecdsa_sig.rs::ECDSA_SIGNATURE_FUNCTIONS"
+      ]
+    },
+    "source_audit": {
+      "status": "N/A",
+      "audit": null,
+      "note": "No classical boundary entry."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "Runtime-gated."
+    },
+    "claim": "P-256 domain-parameter identity only; no ECDSA sign/verify model or unforgeability claim.",
+    "gaps": [
+      "No ECDSA algorithm model.",
+      "SHA2_PRIMITIVE_BINDING is UNVERIFIED.",
+      "No nonce-handling evidence.",
+      "No Rust differential, artifact, consumer or theorem."
+    ]
+  },
+  {
+    "mechanism": "RSA_2048",
+    "family": "RSA",
+    "spec": {
+      "status": "UNVERIFIED",
+      "ref": "STD-RFC8017",
+      "note": "Local standard anchor; not retrieved in Campaign A."
+    },
+    "model": {
+      "path": [],
+      "status": "NONE",
+      "scope": "No RSA reference module, padding model or vector set exists.",
+      "evidence": null
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/rsa/sign.rs::RSA_sign",
+        "src/rsa/pss.rs::RSA_verify_PKCS1_PSS",
+        "src/rsa/gen.rs::RSA_DEFAULT_PRIME_NUM",
+        "src/provider/rsa_sig.rs::RSA_SIGNATURE_FUNCTIONS",
+        "src/provider/rsa_enc.rs::RSA_ASYM_CIPHER_FUNCTIONS"
+      ]
+    },
+    "source_audit": {
+      "status": "N/A",
+      "audit": null,
+      "note": "No classical boundary entry."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "Runtime-gated."
+    },
+    "claim": "NOTHING beyond source-visible structure.",
+    "gaps": [
+      "No reference model of RSA or its padding.",
+      "RSA_PADDING_CHECKS and SHA2_PRIMITIVE_BINDING are UNVERIFIED.",
+      "No vector replay.",
+      "No Rust differential, artifact, consumer or theorem."
+    ]
+  },
+  {
+    "mechanism": "RSA_3072",
+    "family": "RSA",
+    "spec": {
+      "status": "UNVERIFIED",
+      "ref": "STD-RFC8017",
+      "note": "Local standard anchor; not retrieved in Campaign A."
+    },
+    "model": {
+      "path": [],
+      "status": "NONE",
+      "scope": "No RSA reference module, padding model or vector set exists.",
+      "evidence": null
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/rsa/sign.rs::RSA_sign",
+        "src/rsa/pss.rs::RSA_verify_PKCS1_PSS",
+        "src/rsa/gen.rs::RSA_DEFAULT_PRIME_NUM",
+        "src/provider/rsa_sig.rs::RSA_SIGNATURE_FUNCTIONS",
+        "src/provider/rsa_enc.rs::RSA_ASYM_CIPHER_FUNCTIONS"
+      ]
+    },
+    "source_audit": {
+      "status": "N/A",
+      "audit": null,
+      "note": "No classical boundary entry."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "Runtime-gated."
+    },
+    "claim": "NOTHING beyond source-visible structure.",
+    "gaps": [
+      "No reference model of RSA or its padding.",
+      "RSA_PADDING_CHECKS and SHA2_PRIMITIVE_BINDING are UNVERIFIED.",
+      "No vector replay.",
+      "No Rust differential, artifact, consumer or theorem."
+    ]
+  },
+  {
+    "mechanism": "X25519MLKEM768",
+    "family": "HYBRID-KEM",
+    "spec": {
+      "status": "PRESENT_TITLE_ONLY",
+      "ref": "CA-RFC9954",
+      "note": "RFC 9954 verified in Campaign A as HTTP 200 + title; normative content not audited."
+    },
+    "model": {
+      "path": [],
+      "status": "NONE",
+      "scope": "No hybrid combiner or key-schedule model. The OR/AT_LEAST_ONE combiner is stated in prose in assumptions.json; the ML-KEM and X25519 component models do not cover the concatenation.",
+      "evidence": null
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/provider/mlx_kem.rs::mlx_kem_encapsulate",
+        "src/provider/kem.rs::MLX_ASYM_KEM_FUNCTIONS",
+        "src/provider/keymgmt.rs::X25519MLKEM768",
+        "src/provider/capabilities.rs::OSSL_TLS_GROUP_ID_X25519MLKEM768",
+        "src/provider/mlx_kmgmt.rs::HYBRID_VTABLE"
+      ]
+    },
+    "source_audit": {
+      "status": "N/A",
+      "audit": null,
+      "note": "No hybrid boundary entry."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "TLS 1.3 key-share consumption is now implemented and interop-tested at source (forensics/tls-hybrid/INTEROP.md); no candidate artifact/consumer execution is recorded here. Historical atlas hybrid rows are authority-only (CAMPAIGN-F 51-8)."
+    },
+    "claim": "Combiner OR model stated only; provider-layer source binding plus an implemented TLS 1.3 wire path (RFC 10024); no cryptographic result.",
+    "gaps": [
+      "No combiner model.",
+      "HYBRID_COMBINER_BINDING and ECDH_PUBLIC_KEY_VALIDATION are UNVERIFIED.",
+      "TLS 1.3 key-share consumption is implemented at source; no artifact/consumer execution or combiner proof.",
+      "No artifact, consumer or theorem."
+    ]
+  },
+  {
+    "mechanism": "X448MLKEM1024",
+    "family": "HYBRID-KEM",
+    "spec": {
+      "status": "PRESENT_TITLE_ONLY",
+      "ref": "CA-RFC10024",
+      "note": "RFC 10024 verified in Campaign A as HTTP 200 + title; content not audited."
+    },
+    "model": {
+      "path": [],
+      "status": "NONE",
+      "scope": "No hybrid combiner or key-schedule model; combiner stated in prose only.",
+      "evidence": null
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/provider/mlx_kem.rs::mlx_kem_decapsulate",
+        "src/provider/kem.rs::X448MLKEM1024",
+        "src/provider/keymgmt.rs::X448MLKEM1024",
+        "src/ec/curve448.rs::x448_int"
+      ]
+    },
+    "source_audit": {
+      "status": "N/A",
+      "audit": null,
+      "note": "No hybrid boundary entry."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "No TLS group id or key-share path exists (H-10); provider-layer binding only."
+    },
+    "claim": "Combiner OR model stated only; provider-layer source binding; no TLS wire path and no cryptographic result.",
+    "gaps": [
+      "No combiner model.",
+      "HYBRID_COMBINER_BINDING and ECDH_PUBLIC_KEY_VALIDATION are UNVERIFIED.",
+      "No TLS group id, key-share parsing or negotiation.",
+      "No artifact, consumer or theorem."
+    ]
+  },
+  {
+    "mechanism": "SecP256r1MLKEM768",
+    "family": "HYBRID-KEM",
+    "spec": {
+      "status": "PRESENT_TITLE_ONLY",
+      "ref": "CA-RFC10024",
+      "note": "RFC 10024 verified in Campaign A as HTTP 200 + title; content not audited."
+    },
+    "model": {
+      "path": [],
+      "status": "NONE",
+      "scope": "No hybrid combiner or key-schedule model; combiner stated in prose only.",
+      "evidence": null
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/provider/mlx_kem.rs::mlx_kem_encapsulate",
+        "src/provider/keymgmt.rs::SecP256r1MLKEM768",
+        "src/provider/capabilities.rs::OSSL_TLS_GROUP_ID_SecP256r1MLKEM768",
+        "src/ec/p256.rs::P256Scalar"
+      ]
+    },
+    "source_audit": {
+      "status": "N/A",
+      "audit": null,
+      "note": "No hybrid boundary entry."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "TLS 1.3 key-share consumption is now implemented and interop-tested at source (forensics/tls-hybrid/INTEROP.md); no candidate artifact/consumer execution is recorded here."
+    },
+    "claim": "Combiner OR model stated only; provider-layer source binding plus an implemented TLS 1.3 wire path (RFC 10024); no cryptographic result.",
+    "gaps": [
+      "No combiner model.",
+      "HYBRID_COMBINER_BINDING and ECDH_PUBLIC_KEY_VALIDATION are UNVERIFIED.",
+      "TLS 1.3 key-share consumption is implemented at source; no artifact/consumer execution or combiner proof.",
+      "No artifact, consumer or theorem."
+    ]
+  },
+  {
+    "mechanism": "SecP384r1MLKEM1024",
+    "family": "HYBRID-KEM",
+    "spec": {
+      "status": "PRESENT_TITLE_ONLY",
+      "ref": "CA-RFC10024",
+      "note": "RFC 10024 verified in Campaign A as HTTP 200 + title; content not audited."
+    },
+    "model": {
+      "path": [],
+      "status": "NONE",
+      "scope": "No hybrid combiner or key-schedule model; combiner stated in prose only.",
+      "evidence": null
+    },
+    "theorem": {
+      "status": "NONE",
+      "evidence": null,
+      "note": "No independently checked theorem."
+    },
+    "rust": {
+      "refs": [
+        "src/provider/mlx_kem.rs::mlx_kem_decapsulate",
+        "src/provider/keymgmt.rs::SecP384r1MLKEM1024",
+        "src/provider/capabilities.rs::OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024",
+        "src/ec/p384.rs::admits"
+      ]
+    },
+    "source_audit": {
+      "status": "N/A",
+      "audit": null,
+      "note": "No hybrid boundary entry."
+    },
+    "artifact": {
+      "status": "NOT_RUN",
+      "reason": "Build-gated (AGENTS.md 24.4)."
+    },
+    "consumer": {
+      "status": "NOT_RUN",
+      "reason": "TLS 1.3 key-share consumption is now implemented and interop-tested at source (forensics/tls-hybrid/INTEROP.md); no candidate artifact/consumer execution is recorded here."
+    },
+    "claim": "Combiner OR model stated only; provider-layer source binding plus an implemented TLS 1.3 wire path (RFC 10024); no cryptographic result.",
+    "gaps": [
+      "No combiner model.",
+      "HYBRID_COMBINER_BINDING and ECDH_PUBLIC_KEY_VALIDATION are UNVERIFIED.",
+      "TLS 1.3 key-share consumption is implemented at source; no artifact/consumer execution or combiner proof.",
+      "The literal SecretArray<64> bound is replaced by a table-derived bound (max 80).",
+      "No artifact, consumer or theorem."
+    ]
+  }
+]

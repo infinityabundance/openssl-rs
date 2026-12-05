@@ -1,0 +1,9 @@
+
+running 1 test
+test hpke::tests::hpke_key_schedule_timing_smoke ... pattern=00 median_ns=94062
+pattern=ff median_ns=94290
+pattern=55 median_ns=93000
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2852 filtered out; finished in 0.07s
+

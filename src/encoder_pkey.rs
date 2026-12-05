@@ -33,6 +33,7 @@ use core::mem::size_of;
 use core::ptr;
 
 use crate::context::namemap::{ossl_namemap_name2num, ossl_namemap_stored};
+use crate::crypto_abi::CRYPTO_malloc_array;
 use crate::encoder_lib::{
     OSSL_ENCODER_CTX_add_extra, OSSL_ENCODER_CTX_get_num_encoders, OSSL_ENCODER_CTX_set_cleanup,
     OSSL_ENCODER_CTX_set_construct, OSSL_ENCODER_CTX_set_construct_data,
@@ -56,7 +57,6 @@ use crate::passphrase::{
 use crate::provider::{ossl_provider_libctx, OsslProvider};
 use crate::runtime::bio::owned::{CtxDestroy, OwnedBlock, RawCtx};
 use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-use crate::runtime::mem::CRYPTO_malloc_array;
 use crate::runtime::stack::{
     OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_num, OPENSSL_sk_push, OPENSSL_sk_value,
     OpenSslStack,

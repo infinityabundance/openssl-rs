@@ -50,13 +50,13 @@
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 
+use crate::crypto_abi::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc, OPENSSL_cleanse};
 use crate::evp::digest::{
     EVP_DigestInit_ex2, EVP_DigestSqueeze, EVP_DigestUpdate, EVP_MD_CTX_free, EVP_MD_CTX_new,
     EvpMdCtx,
 };
 use crate::runtime::constant_time::{constant_time_ge_u32, constant_time_lt_u32};
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc, OPENSSL_cleanse};
 
 use super::encoders::{ossl_ml_dsa_sig_decode, ossl_ml_dsa_sig_encode, ossl_ml_dsa_w1_encode};
 use super::hash::{shake_xof_2, shake_xof_3};

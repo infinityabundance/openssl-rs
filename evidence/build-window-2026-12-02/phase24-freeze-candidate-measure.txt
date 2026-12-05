@@ -1,0 +1,91 @@
+[downstream-candidate-freeze] running the precommitted holdout (200 families) against the frozen candidate artifacts/phase2/install (identity e7ca50c4686d2ccb..., version 0.0.54, commit d72c60d9cdf6)
+  [holdout   22] libshout     authority L5-loaded        libshout did not stream over TLS
+  [holdout   22] libshout     candidate L5-loaded        libshout did not stream over TLS
+  [holdout   32] nmh          authority L7-functional    
+  [holdout   32] nmh          candidate L7-functional    
+  [holdout   34] openssh      authority L7-functional    
+  [holdout   34] openssh      candidate L7-functional    
+  [holdout   58] dmg2img      authority L4-linked        the rebuilt pristine tree holds no program at vfdecrypt
+  [holdout   58] dmg2img      candidate L4-linked        the rebuilt pristine tree holds no program at vfdecrypt
+  [holdout   65] git-crypt    authority L7-functional    
+  [holdout   65] git-crypt    candidate L7-functional    
+  [holdout   70] ima-evm-utils authority L7-functional    
+  [holdout   70] ima-evm-utils candidate L7-functional    
+  [holdout   73] keepalived   authority L7-functional    
+  [holdout   73] keepalived   candidate L7-functional    
+  [holdout   79] librelp      authority L7-functional    
+  [holdout   79] librelp      candidate L7-functional    
+  [holdout  110] tinc         authority L7-functional    
+  [holdout  110] tinc         candidate L7-functional    
+  [holdout  115] vboot-utils  authority L4-linked        the rebuilt pristine tree holds no program at build/futility
+  [holdout  115] vboot-utils  candidate L4-linked        the rebuilt pristine tree holds no program at build/futility
+  [holdout  120] yadifa       authority L5-loaded        no admitted deterministic local workload exists for this pro
+  [holdout  120] yadifa       candidate L5-loaded        no admitted deterministic local workload exists for this pro
+  [holdout  122] afflib       authority L4-linked        the program did not start and report its version
+  [holdout  122] afflib       candidate L4-linked        the program did not start and report its version
+  [holdout  126] dnsperf      authority L4-linked        the rebuilt pristine tree holds no program at src/dnsperf
+  [holdout  126] dnsperf      candidate L4-linked        the rebuilt pristine tree holds no program at src/dnsperf
+  [holdout  153] neon         authority L7-functional    
+  [holdout  153] neon         candidate L7-functional    
+  [holdout  173] yara         authority L7-functional    
+  [holdout  173] yara         candidate L7-functional    
+  [holdout  193] cjose        authority L7-functional    
+  [holdout  193] cjose        candidate L7-functional    
+  [holdout  203] cyrus-sasl-scram authority L7-functional    
+  [holdout  203] cyrus-sasl-scram candidate L7-functional    
+  [holdout  208] dma          authority L7-functional    
+  [holdout  208] dma          candidate L7-functional    
+  [holdout  217] encfs        authority L5-loaded        no admitted deterministic local workload exists for this pro
+  [holdout  217] encfs        candidate L5-loaded        no admitted deterministic local workload exists for this pro
+  [holdout  243] gvpe         authority L5-loaded        no admitted deterministic local workload exists for this pro
+  [holdout  243] gvpe         candidate L5-loaded        no admitted deterministic local workload exists for this pro
+  [holdout  245] httping      authority L7-functional    
+  [holdout  245] httping      candidate L7-functional    
+  [holdout  265] libevhtp     authority L7-functional    
+  [holdout  265] libevhtp     candidate L7-functional    
+  [holdout  286] lynx         authority L7-functional    
+  [holdout  286] lynx         candidate L7-functional    
+  [holdout  312] nghttp2      authority L4-linked        the rebuilt pristine tree holds no program at src/.libs/nght
+  [holdout  312] nghttp2      candidate L4-linked        the rebuilt pristine tree holds no program at src/.libs/nght
+  [holdout  334] openssh-client authority L7-functional    
+  [holdout  334] openssh-client candidate L7-functional    
+  [holdout  335] ophcrack     authority L4-linked        the rebuilt pristine tree holds no program at src/ophcrack
+  [holdout  335] ophcrack     candidate L4-linked        the rebuilt pristine tree holds no program at src/ophcrack
+  [holdout  350] perl-crypt-openssl-random authority L7-functional    
+  [holdout  350] perl-crypt-openssl-random candidate L7-functional    
+  [holdout  371] python3-m2crypto authority L4-linked        the L7 workload harness did not compile: collect2: error: ld
+  [holdout  371] python3-m2crypto candidate L4-linked        the L7 workload harness did not compile: collect2: error: ld
+  [holdout  372] python3-scrypt authority L5-loaded        the workload did not report scrypt_hash=ok, scrypt_differs=o
+  [holdout  372] python3-scrypt candidate L5-loaded        the workload did not report scrypt_hash=ok, scrypt_differs=o
+  [holdout  394] slowhttptest authority L7-functional    
+  [holdout  394] slowhttptest candidate L7-functional    
+  [holdout  421] trousers     authority L5-loaded        no admitted deterministic local workload exists for this pro
+  [holdout  421] trousers     candidate L5-loaded        no admitted deterministic local workload exists for this pro
+  [holdout  429] weex         authority L4-linked        the rebuilt pristine tree holds no program at src/weex
+  [holdout  429] weex         candidate L4-linked        the rebuilt pristine tree holds no program at src/weex
+  [holdout  442] s2n-tls      authority L7-functional    
+  [holdout  442] s2n-tls      candidate L7-functional    
+  [holdout  536] asterisk-srtp authority L7-functional    
+  [holdout  536] asterisk-srtp candidate L7-functional    
+  [holdout  564] bruteforce-wallet authority L5-loaded        no admitted deterministic local workload exists for this pro
+  [holdout  564] bruteforce-wallet candidate L5-loaded        no admitted deterministic local workload exists for this pro
+  [holdout  695] epic5-lite   authority L7-functional    
+  [holdout  695] epic5-lite   candidate L7-functional    
+  [holdout  787] gmnisrv      authority L7-functional    
+  [holdout  787] gmnisrv      candidate L7-functional    
+  [holdout  799] gostsum      authority L7-functional    
+  [holdout  799] gostsum      candidate L7-functional    
+  [holdout  828] hcxkeys      authority L7-functional    
+  [holdout  828] hcxkeys      candidate L7-functional    
+  [holdout  915] ldnsutils    authority L7-functional    
+  [holdout  915] ldnsutils    candidate L7-functional    
+  [holdout  944] libcrypt-openssl-ec-perl authority L7-functional    
+  [holdout  944] libcrypt-openssl-ec-perl candidate L7-functional    
+  [holdout  949] libcrypt-openssl-x509-perl authority L7-functional    
+  [holdout  949] libcrypt-openssl-x509-perl candidate L7-functional    
+[downstream-candidate-freeze] holdout=200 recipe_backed=1 measurable=1 venue_limited=199
+  authority loaded=1 runtime=1 functional=1 failed=0 not_attempted=199
+  candidate loaded=1 runtime=1 functional=1 failed=0 not_attempted=199
+  first_run: reaches_baseline=1 verdicts={'DROP_IN_FAIL': 0, 'DROP_IN_NOT_APPLICABLE': 0, 'DROP_IN_PARTIAL': 0, 'DROP_IN_PASS': 1, 'DROP_IN_UNKNOWN': 0} candidate_failures={'acquire-failure': 199} reruns=11
+  identity_hash=e7ca50c4686d2ccb2408ebf84f76bbf0be9522d6de403cd538b4cf4d5fd8b3c1
+  -> forensics/downstream/candidate-freeze.json

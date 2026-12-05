@@ -43,8 +43,8 @@ use core::ptr::{self, NonNull};
 #[cfg(target_arch = "x86_64")]
 use core::arch::x86_64::__m128i;
 
+use crate::crypto_abi::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc, CRYPTO_memcmp};
 use crate::modes::{Block128F, Ctr128F};
-use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc, CRYPTO_memcmp};
 
 /// The translation-unit coordinates, as `CRYPTO_malloc`/`CRYPTO_clear_free` report them.
 const FILE: &core::ffi::CStr = c"crypto/modes/gcm128.c";

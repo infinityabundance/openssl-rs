@@ -29,7 +29,6 @@
       {
         "closure": "the `CT-PRIMITIVES` court passes",
         "findings": [
-          "bn-modexp",
           "bn-inverse"
         ],
         "findings_present": true,
@@ -57,10 +56,10 @@
         "closure": "the `HOSTILE-BOUNDARY-REGISTER` court passes",
         "findings": [],
         "findings_present": false,
-        "measurement_state": "not_measured",
-        "observation": "HOSTILE-BOUNDARY-REGISTER is fail",
+        "measurement_state": "complete",
+        "observation": "HOSTILE-BOUNDARY-REGISTER is pass",
         "property_status": "not_claimed",
-        "state": "open",
+        "state": "implemented",
         "surface": "artifacts/phase18/COURTS.json",
         "unit": "hostile-boundary-register",
         "what": "the register that records what is hardened, what is measured and what is explicitly not claimed, and that fails the stratum if a recorded boundary drifts from its evidence"
@@ -71,8 +70,8 @@
       "contract_units": 5,
       "deferrals_received": 0,
       "deferred_to_later_phase": 0,
-      "implemented": 4,
-      "open_in_this_stratum": 1,
+      "implemented": 5,
+      "open_in_this_stratum": 0,
       "owned": 5,
       "provider_rows_open": 0,
       "provider_rows_owned": 0,
@@ -81,7 +80,7 @@
     "deferrals": [],
     "deferred": [],
     "implemented": [],
-    "note": "`open` is the only list that blocks this stratum, and its count is over the hostile hardening contract units rather than exported symbols, so the `implemented` and `open` *export* lists are empty by measurement and `open_in_this_stratum` is the live count. Phase 18 owns no provider registration row and no export: it activates no provider and adds no library surface, because it hardens the implementation the sixteen strata before it completed. Its five contract units are the hostile hardening contract docs/PHASE-18-SUBPHASES.md section 1 names -- a hostile TLS corpus, a hostile X.509 / malformed-input corpus, the constant-time secret-independence checks, the memory-safety / resource-exhaustion hardening and the hostile-boundary register -- and at activation all five are open, so this stratum's working set is exactly its five contract units. Nothing here is a security or parity claim: a passing hostile court is a bounded differential result over the corpus it drives, a `CT-*` court is a bounded secret-independence check rather than a proof, and docs/PHASE-18-SUBPHASES.md section 4 decides when the stratum may be called complete. Each contract unit records its two axes separately: `measurement_state` says the instrument completed, and `property_status`/`findings` say what is claimed about a security property. The `constant-time` unit's property is `NOT_CLAIMED` with the two BN separations (`bn-modexp`, `bn-inverse`) named as findings, so a passing `CT-PRIMITIVES` is an instrument result and must never be read as 'constant-time achieved'.",
+    "note": "`open` is the only list that blocks this stratum, and its count is over the hostile hardening contract units rather than exported symbols, so the `implemented` and `open` *export* lists are empty by measurement and `open_in_this_stratum` is the live count. Phase 18 owns no provider registration row and no export: it activates no provider and adds no library surface, because it hardens the implementation the sixteen strata before it completed. Its five contract units are the hostile hardening contract docs/PHASE-18-SUBPHASES.md section 1 names -- a hostile TLS corpus, a hostile X.509 / malformed-input corpus, the constant-time secret-independence checks, the memory-safety / resource-exhaustion hardening and the hostile-boundary register -- and at activation all five are open, so this stratum's working set is exactly its five contract units. Nothing here is a security or parity claim: a passing hostile court is a bounded differential result over the corpus it drives, a `CT-*` court is a bounded secret-independence check rather than a proof, and docs/PHASE-18-SUBPHASES.md section 4 decides when the stratum may be called complete. Each contract unit records its two axes separately: `measurement_state` says the instrument completed, and `property_status`/`findings` say what is claimed about a security property. The `constant-time` unit's property is `NOT_CLAIMED`: since the constant-pattern exponentiation (1f1655ef1) the only separation finding is `bn-inverse` (`bn-modexp` now measures `independent` at the screen's floor), so a passing `CT-PRIMITIVES` is an instrument result and must never be read as 'constant-time achieved'.",
     "open": [],
     "provider_rows": [],
     "rule": "this stratum's working set is not a set of exported symbols: Phase 18 owns no export, no provider registration row and no prerequisite deferral, so its working set is exactly the hostile hardening contract units docs/PHASE-18-SUBPHASES.md names, each measured by the Phase-18 courts registry. Every row is read from those atlases; the ledger types none of them, and `main` fails closed if the ownership atlas assigns this stratum an export, the provider census assigns it a row, or the prerequisite plane assigns it a deferral or unit",
@@ -113,7 +112,7 @@
     {
       "name": "phase-18-courts",
       "path": "artifacts/phase18/COURTS.json",
-      "sha256": "487ac096ccc16b2a2730046075ddad7a8a700903442e84a44e03face402e6f4b"
+      "sha256": "b45628d44309e777d96b2b5a01e4d60c3a7cf2c7fa70f5a5b8a569dcdadaab57"
     }
   ],
   "kind": "phase18-obligations",

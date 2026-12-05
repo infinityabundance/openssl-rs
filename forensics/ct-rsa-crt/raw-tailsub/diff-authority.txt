@@ -1,0 +1,8 @@
+valid check=1 enc=256 he=e6333307e55a0325 dec=256 hd=e6333307e55a0325
+p_even check=0 enc=-1 he=0000000000000000 dec=-1 hd=0000000000000000
+p_small check=0 enc=256 he=e6333307e55a0325 dec=256 hd=e6333307e55a0325
+p_short check=0 enc=256 he=e6333307e55a0325 dec=256 hd=e6333307e55a0325
+iqmp_zero check=0 enc=256 he=e6333307e55a0325 dec=256 hd=e6333307e55a0325
+iqmp_wide check=0 enc=-1 he=0000000000000000 dec=-1 hd=0000000000000000
+n_plus2 check=0 enc=256 he=9fc539aba529eb60 dec=256 hd=9fc539aba529eb60
+q_small check=0 enc=256 he=e6333307e55a0325 dec=256 hd=e6333307e55a0325

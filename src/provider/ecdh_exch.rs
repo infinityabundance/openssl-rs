@@ -37,6 +37,7 @@ use crate::bn::bignum::BN_is_one;
 use crate::bn::ctx::BN_CTX_free;
 use crate::bn::ctx::BN_CTX_new_ex;
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_memdup, CRYPTO_zalloc};
 use crate::ec::kdf::ossl_ecdh_kdf_X9_63;
 use crate::ec::key::{
     ossl_ec_key_get_libctx, EC_KEY_clear_flags, EC_KEY_dup, EC_KEY_free, EC_KEY_get0_group,
@@ -75,7 +76,6 @@ use crate::provider::ctx::prov_libctx_of;
 use crate::runtime::bio::sys::strcmp;
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 

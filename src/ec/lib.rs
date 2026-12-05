@@ -42,8 +42,9 @@ use core::ptr;
 use crate::asn1::owned::OwnedBlock;
 use crate::bn::arith::{BN_add, BN_cmp, BN_div, BN_rshift1, BN_sub};
 use crate::bn::bignum::{
-    BN_clear_free, BN_copy, BN_free, BN_is_negative, BN_is_odd, BN_is_zero, BN_new, BN_num_bits,
-    BN_set_bit, BN_set_word, BN_value_one, BigNum,
+    as_mut, copy_magnitude_fixed_width, zero_extend_storage, BN_clear_free, BN_copy, BN_free,
+    BN_is_negative, BN_is_odd, BN_is_zero, BN_new, BN_num_bits, BN_set_bit, BN_set_word,
+    BN_value_one, BigNum,
 };
 use crate::bn::ctx::{
     BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new, BN_CTX_new_ex, BN_CTX_secure_new,
@@ -51,7 +52,11 @@ use crate::bn::ctx::{
 };
 use crate::bn::exp::bn_mod_exp_mont_fixed_top;
 use crate::bn::mont::{
-    BN_MONT_CTX_copy, BN_MONT_CTX_free, BN_MONT_CTX_new, BN_MONT_CTX_set, MontCtx, SpecialReduction,
+    bn_mod_exp_mont_public_exponent, BN_MONT_CTX_copy, BN_MONT_CTX_free, BN_MONT_CTX_new,
+    BN_MONT_CTX_set, MontCtx, SpecialReduction,
+};
+use crate::crypto_abi::{
+    CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup, CRYPTO_zalloc,
 };
 use crate::ec::curve::{ossl_ec_curve_nid_from_params, EC_GROUP_new_by_curve_name_ex};
 use crate::ec::cvt::{EC_GROUP_new_curve_GF2m, EC_GROUP_new_curve_GFp};
@@ -78,9 +83,6 @@ use crate::params::{
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
 use crate::runtime::ex_data::{CRYPTO_get_ex_data, CRYPTO_set_ex_data};
-use crate::runtime::mem::{
-    CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup, CRYPTO_zalloc,
-};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
     NID_X9_62_characteristic_two_field, NID_X9_62_ppBasis, NID_X9_62_tpBasis, NID_undef,
@@ -686,31 +688,30 @@ pub unsafe extern "C" fn EC_METHOD_get_field_type(meth: *const EcMethod) -> c_in
 /// Builds `group->mont_data` from `group->order`. The field is cleared first, so a failure leaves
 /// it NULL rather than stale. The context is the group's own `libctx`.
 ///
-/// # Safety
-///
 /// `group` is live and its `order` is live.
-unsafe fn ec_precompute_mont_data(group: *mut EcGroup) -> c_int {
-    // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
+fn ec_precompute_mont_data(group: &mut EcGroup) -> c_int {
+    // SAFETY: a live `EcGroup`'s members are NULL or live objects it owns; the
+    // order is live per the caller's contract.
     unsafe {
-        let ctx = BN_CTX_new_ex((*group).libctx);
+        let ctx = BN_CTX_new_ex(group.libctx);
         let mut ret = 0;
 
-        BN_MONT_CTX_free((*group).mont_data);
-        (*group).mont_data = ptr::null_mut();
+        BN_MONT_CTX_free(group.mont_data);
+        group.mont_data = ptr::null_mut();
 
         if ctx.is_null() {
             return ret;
         }
 
-        (*group).mont_data = BN_MONT_CTX_new();
-        if (*group).mont_data.is_null() {
+        group.mont_data = BN_MONT_CTX_new();
+        if group.mont_data.is_null() {
             BN_CTX_free(ctx);
             return ret;
         }
 
-        if BN_MONT_CTX_set((*group).mont_data, (*group).order, ctx) == 0 {
-            BN_MONT_CTX_free((*group).mont_data);
-            (*group).mont_data = ptr::null_mut();
+        if BN_MONT_CTX_set(group.mont_data, group.order, ctx) == 0 {
+            BN_MONT_CTX_free(group.mont_data);
+            group.mont_data = ptr::null_mut();
             BN_CTX_free(ctx);
             return ret;
         }
@@ -728,20 +729,19 @@ unsafe fn ec_precompute_mont_data(group: *mut EcGroup) -> c_int {
 /// the cofactor is zeroed and success is reported. Otherwise `q` is `2^m` for a
 /// characteristic-two field and `p` otherwise, and `h = floor((q + 1 + n/2)/n)`.
 ///
-/// # Safety
-///
 /// `group` is live; its `order`, `field`, `cofactor` and `libctx` are live.
-unsafe fn ec_guess_cofactor(group: *mut EcGroup) -> c_int {
-    // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
+fn ec_guess_cofactor(group: &mut EcGroup) -> c_int {
+    // SAFETY: a live `EcGroup`'s members are NULL or live objects it owns; the
+    // order, field and cofactor are live per the caller's contract.
     unsafe {
         let mut ret = 0;
 
-        if BN_num_bits((*group).order) <= (BN_num_bits((*group).field) + 1) / 2 + 3 {
-            crate::bn::bignum::BN_zero_ex((*group).cofactor);
+        if BN_num_bits(group.order) <= (BN_num_bits(group.field) + 1) / 2 + 3 {
+            crate::bn::bignum::BN_zero_ex(group.cofactor);
             return 1;
         }
 
-        let ctx = BN_CTX_new_ex((*group).libctx);
+        let ctx = BN_CTX_new_ex(group.libctx);
         if ctx.is_null() {
             return 0;
         }
@@ -755,28 +755,28 @@ unsafe fn ec_guess_cofactor(group: *mut EcGroup) -> c_int {
         }
 
         /* set q = 2**m for binary fields; q = p otherwise */
-        if (*(*group).meth).field_type == NID_X9_62_characteristic_two_field {
+        if (*group.meth).field_type == NID_X9_62_characteristic_two_field {
             crate::bn::bignum::BN_zero_ex(q);
-            if BN_set_bit(q, BN_num_bits((*group).field) - 1) == 0 {
+            if BN_set_bit(q, BN_num_bits(group.field) - 1) == 0 {
                 BN_CTX_end(ctx);
                 BN_CTX_free(ctx);
                 return ret;
             }
-        } else if BN_copy(q, (*group).field).is_null() {
+        } else if BN_copy(q, group.field).is_null() {
             BN_CTX_end(ctx);
             BN_CTX_free(ctx);
             return ret;
         }
 
         /* h = floor((q + 1)/n) == floor((q + 1 + n/2)/n) */
-        if BN_rshift1((*group).cofactor, (*group).order) == 0
-            || BN_add((*group).cofactor, (*group).cofactor, q) == 0
-            || BN_add((*group).cofactor, (*group).cofactor, BN_value_one()) == 0
+        if BN_rshift1(group.cofactor, group.order) == 0
+            || BN_add(group.cofactor, group.cofactor, q) == 0
+            || BN_add(group.cofactor, group.cofactor, BN_value_one()) == 0
             || BN_div(
-                (*group).cofactor,
+                group.cofactor,
                 ptr::null_mut(),
-                (*group).cofactor,
-                (*group).order,
+                group.cofactor,
+                group.order,
                 ctx,
             ) == 0
         {
@@ -819,7 +819,7 @@ pub unsafe extern "C" fn EC_GROUP_set_generator(
         // The setter is gated on the group's method identity
         // (`B-EC-MONT-FIELD-DATA1`), so `field_data1` is only interpreted when
         // it is established to be a `MontCtx`.
-        set_group_special_reduction(group, SpecialReduction::None);
+        set_group_special_reduction(&mut *group, SpecialReduction::None);
         if generator.is_null() {
             // SAFETY: a compile-time-constant site (`ec_lib.c:374`, ERR_R_PASSED_NULL_PARAMETER).
             raise_site(&err_sites::EC_LIB_374);
@@ -871,13 +871,13 @@ pub unsafe extern "C" fn EC_GROUP_set_generator(
             if BN_copy((*group).cofactor, cofactor).is_null() {
                 return 0;
             }
-        } else if ec_guess_cofactor(group) == 0 {
+        } else if ec_guess_cofactor(&mut *group) == 0 {
             crate::bn::bignum::BN_zero_ex((*group).cofactor);
             return 0;
         }
 
         let ok = if BN_is_odd((*group).order) != 0 {
-            ec_precompute_mont_data(group)
+            ec_precompute_mont_data(&mut *group)
         } else {
             BN_MONT_CTX_free((*group).mont_data);
             (*group).mont_data = ptr::null_mut();
@@ -887,14 +887,14 @@ pub unsafe extern "C" fn EC_GROUP_set_generator(
             // The group is fully established; admit only an exact curve
             // identity. Each predicate is the audited one at this boundary; the
             // single write below records which specialised arm it selected.
-            let reduction = if crate::ec::p521::admits(group) {
+            let reduction = if crate::ec::p521::admits(&*group) {
                 SpecialReduction::Mersenne521
-            } else if crate::ec::p384::admits(group) {
+            } else if crate::ec::p384::admits(&*group) {
                 SpecialReduction::Solinas384
             } else {
                 SpecialReduction::None
             };
-            set_group_special_reduction(group, reduction);
+            set_group_special_reduction(&mut *group, reduction);
         }
         ok
     }
@@ -2374,9 +2374,14 @@ pub unsafe extern "C" fn ossl_ec_group_simple_order_bits(group: *const EcGroup) 
 /// `static int ec_field_inverse_mod_ord(const EC_GROUP *group, BIGNUM *r, const BIGNUM *x,
 /// BN_CTX *ctx)` — `crypto/ec/ec_lib.c:1236-1282`.
 ///
-/// The default inverse modulo the order: Fermat's little theorem, `x^(order-2) mod order`,
-/// through `bn_mod_exp_mont_fixed_top` so the result is fixed-top. No Montgomery data or no
-/// context is a failure, not a fallback.
+/// The default inverse modulo the order: Fermat's little theorem, `x^(order-2) mod order`.
+/// `fixed_top` selects the store shape. `false` keeps the public result's ordinary shape
+/// through [`bn_mod_exp_mont_fixed_top`], the crate's normalising substitution for the
+/// authority's fixed-top wrapper. `true` runs the same public-exponent ladder through
+/// [`crate::bn::mont::bn_mod_exp_mont_public_exponent`], which forces the constant-time
+/// schedule and stores at the order's public limb count; only the SM2 signing equation
+/// selects it (`ec_field_inverse_mod_ord_fixed_top`). No Montgomery data or no context is a
+/// failure, not a fallback.
 ///
 /// PFP-4: when — and only when — the group is the standard P-256 group, its generator is the
 /// tracked one and its method is the plain ladder ([`crate::ec::p256::fixed_base::admits`]'s
@@ -2393,13 +2398,14 @@ pub unsafe extern "C" fn ossl_ec_group_simple_order_bits(group: *const EcGroup) 
 ///
 /// # Safety
 ///
-/// `group` is live with live `order` and `mont_data`; `r` and `x` are live; `ctx` is NULL or a
-/// live secure context.
-unsafe fn ec_field_inverse_mod_ord(
+/// `group` is live with live `order` and `mont_data`; `r` and `x` are live and `x` is not
+/// observed by another reference (it may alias `r`); `ctx` is NULL or a live secure context.
+unsafe fn ec_field_inverse_mod_ord_impl(
     group: *const EcGroup,
     r: *mut BigNum,
-    x: *const BigNum,
+    x: *mut BigNum,
     ctx: *mut BnCtx,
+    fixed_top: bool,
 ) -> c_int {
     // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
     unsafe {
@@ -2415,14 +2421,15 @@ unsafe fn ec_field_inverse_mod_ord(
         // branch-free in the secret (the exponent is the public constant `n-2`);
         // every other group keeps the generic ladder. The typed entry returns the
         // inverse and this ABI boundary performs the write-back, so a call whose
-        // `r` aliases `x` never forms two conflicting borrows; `store_coordinate`
-        // reports a write-back failure as 0, this function's own failure answer.
+        // `r` aliases `x` never forms two conflicting borrows; the store reports a
+        // write-back failure as 0, this function's own failure answer.
         if let Some(inverse) = crate::ec::p256::fixed_base::try_inverse_order(&*group, &*x) {
-            return if crate::ec::smpl::store_coordinate(r, inverse.as_limbs()) {
-                1
+            let stored = if fixed_top {
+                crate::ec::smpl::store_coordinate_fixed(&mut *r, inverse.as_limbs())
             } else {
-                0
+                crate::ec::smpl::store_coordinate(&mut *r, inverse.as_limbs())
             };
+            return if stored { 1 } else { 0 };
         }
 
         if ctx.is_null() {
@@ -2451,7 +2458,15 @@ unsafe fn ec_field_inverse_mod_ord(
             BN_CTX_free(new_ctx);
             return ret;
         }
-        if bn_mod_exp_mont_fixed_top(r, x, e, (*group).order, ctx, (*group).mont_data) == 0 {
+        let ok = if fixed_top {
+            // The exponent `order - 2` is public, so the public-exponent entry is
+            // the right constant-time arm: it does not depend on a caller flag and
+            // it stores at the modulus' public limb count.
+            bn_mod_exp_mont_public_exponent(r, x, e, (*group).order, (*group).mont_data)
+        } else {
+            bn_mod_exp_mont_fixed_top(r, x, e, (*group).order, ctx, (*group).mont_data)
+        };
+        if ok == 0 {
             BN_CTX_end(ctx);
             BN_CTX_free(new_ctx);
             return ret;
@@ -2462,6 +2477,75 @@ unsafe fn ec_field_inverse_mod_ord(
         BN_CTX_free(new_ctx);
         ret
     }
+}
+
+/// [`ec_field_inverse_mod_ord_impl`] with the authority's normalising store.
+///
+/// # Safety
+///
+/// As [`ec_field_inverse_mod_ord_impl`]; this arm never writes through `x`.
+unsafe fn ec_field_inverse_mod_ord(
+    group: *const EcGroup,
+    r: *mut BigNum,
+    x: *const BigNum,
+    ctx: *mut BnCtx,
+) -> c_int {
+    // SAFETY: the contract is the implementation's; the normalising arm stages no
+    // base and so never writes through the pointer.
+    unsafe { ec_field_inverse_mod_ord_impl(group, r, x.cast_mut(), ctx, false) }
+}
+
+/// [`ec_field_inverse_mod_ord_impl`] leaving `r` at the order's public limb count.
+///
+/// CT-SM2-PRODUCT-B. The SM2 signing equation feeds `(1 + dA)^-1` to a fixed-width
+/// Montgomery product, so the inverse's recorded limb count must be public geometry
+/// rather than the value's trimmed width. `x` is the caller's scratch and may alias
+/// `r`; the public-exponent entry stages it at the modulus' public width (which is why
+/// this arm takes `*mut`) before the ladder runs.
+///
+/// # Safety
+///
+/// As [`ec_field_inverse_mod_ord_impl`].
+unsafe fn ec_field_inverse_mod_ord_fixed_top(
+    group: *const EcGroup,
+    r: *mut BigNum,
+    x: *mut BigNum,
+    ctx: *mut BnCtx,
+) -> c_int {
+    // SAFETY: the caller's contract is the implementation's.
+    unsafe { ec_field_inverse_mod_ord_impl(group, r, x, ctx, true) }
+}
+
+/// Re-install `v`'s magnitude at exactly `width` limbs.
+///
+/// Used by the fixed-top dispatcher only for a method-supplied inverse, whose own
+/// store shape is the method's choice. The value is unchanged; the installed
+/// length becomes the public order width, so the caller's fixed-width read is
+/// geometry rather than a value property.
+///
+/// # Safety
+///
+/// `v` is null or a live, uniquely-owned `BIGNUM`; `width` is public geometry.
+unsafe fn stage_fixed_width(v: *mut BigNum, width: usize) -> bool {
+    let fixed = {
+        // SAFETY: `v` is null-or-live and uniquely owned per this function's contract;
+        // the extension may reallocate its storage and keeps its value and normalised
+        // length.
+        let Some(view) = (unsafe { zero_extend_storage(as_mut(v), width) }) else {
+            return false;
+        };
+        let Some(mut fixed) = crate::runtime::alloc::try_zeroed(width, 0u64) else {
+            return false;
+        };
+        if !copy_magnitude_fixed_width(&mut fixed, &view) {
+            return false;
+        }
+        fixed
+    };
+    // SAFETY: the view's shared borrow ended when `fixed` was produced, and `v` is a
+    // live, uniquely-owned object per this function's contract.
+    unsafe { (*v).d = fixed };
+    true
 }
 
 /// `int ossl_ec_group_do_inverse_ord(const EC_GROUP *group, BIGNUM *res, const BIGNUM *x,
@@ -2487,6 +2571,46 @@ pub unsafe extern "C" fn ossl_ec_group_do_inverse_ord(
         } else {
             ec_field_inverse_mod_ord(group, res, x, ctx)
         }
+    }
+}
+
+/// `ossl_ec_group_do_inverse_ord`'s dispatch, leaving `res` at the order's public
+/// limb count.
+///
+/// Only the SM2 signing equation (CT-SM2-PRODUCT-B) selects this: its
+/// `(1 + dA)^-1` feeds a fixed-width Montgomery product, so the recorded limb
+/// count must be public geometry. A method that supplies `field_inverse_mod_ord`
+/// keeps its own body (none of the five tables on this profile does); its result
+/// is re-installed at the order width so the caller's fixed-width read stays
+/// public. The value is identical to `ossl_ec_group_do_inverse_ord`'s.
+///
+/// # Safety
+///
+/// `group` is live with a non-null `order`; `res` is live; `x` is a live,
+/// uniquely-owned `BIGNUM` not observed by another reference during the call (it
+/// may alias `res`), because the default arm stages it in place; `ctx` is NULL or
+/// live.
+pub(crate) unsafe fn ossl_ec_group_do_inverse_ord_fixed_top(
+    group: *const EcGroup,
+    res: *mut BigNum,
+    x: *mut BigNum,
+    ctx: *mut BnCtx,
+) -> c_int {
+    // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
+    unsafe {
+        if let Some(field_inverse_mod_ord) = (*(*group).meth).field_inverse_mod_ord {
+            let ret = field_inverse_mod_ord(group, res, x.cast_const(), ctx);
+            if ret != 1 {
+                return ret;
+            }
+            let order = (*group).order;
+            if order.is_null() {
+                return 0;
+            }
+            let width = (BN_num_bits(order) as usize).div_ceil(64);
+            return if stage_fixed_width(res, width) { 1 } else { 0 };
+        }
+        ec_field_inverse_mod_ord_fixed_top(group, res, x, ctx)
     }
 }
 

@@ -57,10 +57,10 @@ use core::ptr;
 use std::sync::{Mutex, MutexGuard};
 
 use crate::asn1::prim::ASN1_OBJECT_free;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_strdup, CRYPTO_strndup};
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::err::err_sites::ErrSite;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup, CRYPTO_strndup};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{Asn1Object, OBJ_dup};
 use crate::runtime::owned_buf::OwnedBuf;

@@ -430,7 +430,7 @@ unsafe fn state_machine(s: *mut Ssl, server: bool) -> c_int {
 
         // `statem.c:370-371`: `ERR_clear_error(); clear_sys_error();`. The crate models no system
         // error word, so only the queue is cleared (recorded in the module header).
-        crate::runtime::err::ERR_clear_error();
+        crate::crypto_abi::ERR_clear_error();
 
         (*s).statem_in_handshake += 1;
 

@@ -790,7 +790,7 @@ pub(crate) unsafe fn tls12_decrypt_record(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::runtime::mem::CRYPTO_free;
+    use crate::ssl::crypto_abi::CRYPTO_free;
 
     fn hex(s: &str) -> Vec<u8> {
         assert!(

@@ -60,7 +60,7 @@
 use core::ffi::{c_int, c_uint, c_void, CStr};
 use core::ptr::NonNull;
 
-use crate::runtime::mem::{CRYPTO_calloc, CRYPTO_free, CRYPTO_zalloc};
+use crate::crypto_abi::{CRYPTO_calloc, CRYPTO_free, CRYPTO_zalloc};
 use crate::runtime::obj::{Asn1Object, NID_any_policy, OBJ_nid2obj, OBJ_obj2nid};
 use crate::runtime::stack::{
     OPENSSL_sk_delete, OPENSSL_sk_find, OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_num,

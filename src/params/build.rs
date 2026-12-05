@@ -34,13 +34,13 @@ use core::ptr;
 use crate::bn::bignum::{
     BN_bn2nativepad, BN_get_flags, BN_is_negative, BN_num_bits, BN_signed_bn2native, BigNum,
 };
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
 use crate::params::dup::{
     ossl_param_bytes_to_blocks, ossl_param_set_secure_block, AlignedBlock, OSSL_PARAM_ALIGN_SIZE,
 };
 use crate::params::{OsslParam, OSSL_PARAM_UNMODIFIED};
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
 use crate::runtime::secure::{CRYPTO_secure_allocated, CRYPTO_secure_free, CRYPTO_secure_malloc};
 
 /// The authority translation unit this module reconstructs.

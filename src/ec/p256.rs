@@ -120,7 +120,7 @@ use core::marker::PhantomData;
 use core::sync::atomic::{AtomicU8, Ordering};
 
 use crate::bn::limbs::Limb;
-use crate::runtime::mem::cleanse;
+use crate::crypto_abi::cleanse;
 
 const LIMBS: usize = 4;
 

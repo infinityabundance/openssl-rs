@@ -40,6 +40,7 @@
 use core::ffi::{c_char, c_int, c_long, c_void};
 use core::ptr;
 
+use crate::crypto_abi::OPENSSL_cleanse;
 use crate::evp::digest::{
     EVP_DigestFinalXOF, EVP_DigestFinal_ex, EVP_DigestInit_ex2, EVP_DigestUpdate, EVP_MD_get0_name,
     EVP_MD_get_size,
@@ -48,7 +49,6 @@ use crate::evp::mac::{EVP_MAC_final, EVP_MAC_init, EVP_MAC_update};
 use crate::packet::{WPACKET_memcpy, Wpacket};
 use crate::params::{OSSL_PARAM_construct_end, OSSL_PARAM_construct_utf8_string, OsslParam};
 use crate::rsa::PKCS1_MGF1;
-use crate::runtime::mem::OPENSSL_cleanse;
 
 use super::params::OSSL_SLH_DSA_SHA2_NUM_ZEROS_H_AND_T_BOUND1;
 use super::{SlhDsaHashCtx, MAX_DIGEST_SIZE, SLH_MAX_N};

@@ -1,0 +1,1 @@
+pin=taskset -c 1

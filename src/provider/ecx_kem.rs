@@ -41,6 +41,7 @@ use core::ffi::{c_char, c_int, c_uchar, c_uint, c_void, CStr};
 use core::ptr;
 
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{cleanse, CRYPTO_free, CRYPTO_zalloc};
 use crate::ec::ecx_backend::{ossl_ecx_key_fromdata, ossl_ecx_public_from_private};
 use crate::ec::ecx_key::{
     ossl_ecx_compute_key, ossl_ecx_key_allocate_privkey, ossl_ecx_key_free, ossl_ecx_key_new,
@@ -69,7 +70,6 @@ use crate::rand::rand_lib::RAND_priv_bytes_ex;
 use crate::runtime::bio::print::BIO_snprintf;
 use crate::runtime::err::err_sites;
 use crate::runtime::err::{raise_site, raise_site_data};
-use crate::runtime::mem::{cleanse, CRYPTO_free, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 

@@ -46,6 +46,7 @@ use core::sync::atomic::{AtomicU32, Ordering};
 
 use crate::aes::AES_BLOCK_SIZE;
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{cleanse, CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
 use crate::evp::cipher::{
     EVP_CIPHER_fetch, EVP_CIPHER_free, EVP_CIPHER_get0_name, EVP_CIPHER_get_key_length, EvpCipher,
 };
@@ -98,7 +99,6 @@ use crate::provider::util::{
     OSSL_ALG_PARAM_CIPHER, OSSL_ALG_PARAM_DIGEST, OSSL_ALG_PARAM_ENGINE, OSSL_ALG_PARAM_PROPERTIES,
 };
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::{cleanse, CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::secure::{
     CRYPTO_secure_clear_free, CRYPTO_secure_malloc, CRYPTO_secure_zalloc,

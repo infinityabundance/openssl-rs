@@ -58,12 +58,12 @@
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 
+use crate::crypto_abi::{CRYPTO_memcmp, OPENSSL_cleanse};
 use crate::ec::curve25519_data::{BI, K25519_PRECOMP};
 use crate::evp::digest::{
     EVP_Digest, EVP_DigestFinal_ex, EVP_DigestInit_ex, EVP_DigestUpdate, EVP_MD_CTX_free,
     EVP_MD_CTX_new, EVP_MD_fetch, EVP_MD_free, EvpMd, EvpMdCtx,
 };
-use crate::runtime::mem::{CRYPTO_memcmp, OPENSSL_cleanse};
 
 /// `SHA512_DIGEST_LENGTH` — `include/openssl/sha.h:81`.
 const SHA512_LEN: usize = 64;

@@ -32,6 +32,7 @@ use core::ffi::{c_char, c_int, c_uchar, c_uint, c_void, CStr};
 use core::ptr;
 
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::ec::asn1::ECDSA_size;
 use crate::ec::key::{EC_KEY_free, EC_KEY_up_ref};
 use crate::ec::EcKey;
@@ -66,7 +67,6 @@ use crate::provider::cipher::{param_octet_string, param_size_t, param_utf8_strin
 use crate::provider::ctx::prov_libctx_of;
 use crate::provider::der_sm2_sig::ossl_DER_w_algorithmIdentifier_SM2_with_MD;
 use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::str::OPENSSL_strlcpy;

@@ -61,6 +61,7 @@ use crate::bn::ctx::{
     BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new_ex, BN_CTX_secure_new_ex, BN_CTX_start, BnCtx,
 };
 use crate::bn::rand::BN_priv_rand_range_ex;
+use crate::crypto_abi::CRYPTO_clear_free;
 use crate::ec::curve::EC_GROUP_new_by_curve_name_ex;
 use crate::ec::ecdsa::{ECDSA_SIG_free, ECDSA_do_sign, ECDSA_do_verify};
 use crate::ec::kmeth::ossl_ec_key_new_method_int;
@@ -78,7 +79,6 @@ use crate::engine::eng_lib::Engine;
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
 use crate::runtime::ex_data::{CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_EX_INDEX_EC_KEY};
-use crate::runtime::mem::CRYPTO_clear_free;
 use crate::runtime::obj::{NID_X9_62_prime_field, NID_sm2};
 use crate::selftest::{
     OSSL_SELF_TEST_free, OSSL_SELF_TEST_get_callback, OSSL_SELF_TEST_new, OSSL_SELF_TEST_onbegin,
@@ -375,7 +375,7 @@ pub unsafe extern "C" fn EC_KEY_copy(dest: *mut EcKey, src: *const EcKey) -> *mu
                 // Standard P-256: `BN_copy` reproduces the source's four limbs; make
                 // sure the fixed-width storage invariant holds on the destination as
                 // well (a normalised source is widened here).
-                if crate::ec::p256::fixed_base::admits((*dest).group) {
+                if crate::ec::p256::fixed_base::admits((*dest).group.as_ref()) {
                     let _ = crate::ec::p256::fixed_base::establish_private_scalar_storage(
                         &mut *(*dest).priv_key,
                     );
@@ -678,7 +678,7 @@ unsafe fn ec_generate_key(eckey: *mut EcKey, pairwise_test: c_int) -> c_int {
         // Standard P-256: keep the private scalar at the fixed four-limb width so
         // the signing ingress reads it at fixed offsets. The value is unchanged;
         // a failed reservation leaves the normalised object and the generic path.
-        if crate::ec::p256::fixed_base::admits(group) {
+        if crate::ec::p256::fixed_base::admits(group.as_ref()) {
             let _ = crate::ec::p256::fixed_base::establish_private_scalar_storage(&mut *priv_key);
         }
 
@@ -784,7 +784,7 @@ pub unsafe extern "C" fn ossl_ec_generate_key_dhkem(
         {
             return ec_generate_key_dhkem_end(eckey, ok);
         }
-        if crate::ec::p256::fixed_base::admits((*eckey).group) {
+        if crate::ec::p256::fixed_base::admits((*eckey).group.as_ref()) {
             let _ = crate::ec::p256::fixed_base::establish_private_scalar_storage(
                 &mut *(*eckey).priv_key,
             );
@@ -1440,7 +1440,7 @@ pub unsafe extern "C" fn EC_KEY_set_private_key(key: *mut EcKey, priv_key: *cons
             return 0; /* intentional for legacy compatibility */
         }
 
-        let tmp_key = if crate::ec::p256::fixed_base::admits((*key).group) {
+        let tmp_key = if crate::ec::p256::fixed_base::admits((*key).group.as_ref()) {
             // Standard P-256: establish the private scalar at the fixed four-limb
             // width. This is the storage half of the typed signing ingress — the
             // reader loads all four limbs at fixed offsets, so neither the
@@ -1880,7 +1880,7 @@ pub unsafe extern "C" fn ossl_ec_key_simple_oct2priv(
             raise_site(&err_sites::EC_KEY_1004);
             return 0;
         }
-        if crate::ec::p256::fixed_base::admits((*eckey).group) {
+        if crate::ec::p256::fixed_base::admits((*eckey).group.as_ref()) {
             let _ = crate::ec::p256::fixed_base::establish_private_scalar_storage(
                 &mut *(*eckey).priv_key,
             );

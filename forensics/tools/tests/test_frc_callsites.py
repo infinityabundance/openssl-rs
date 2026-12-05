@@ -309,6 +309,181 @@ class Derivation(unittest.TestCase):
         self.assertEqual(by_loc["src/bn/arith.rs:12"]["disposition"], "EXCLUDED")
 
 
+class ModuleInventory(unittest.TestCase):
+    """Controls for the parameterised, module-scoped indirect-call inventory."""
+
+    OBJDUMP = """\
+0000000000300000 <_RNvNtCs1u_10openssl_rs5modes3gcm10crypt_core>:
+  300000:\tlea    0x1000(%rip),%rcx        # 301000 <_RNvNtCs1u_10openssl_rs3aes3aes_encrypt_block>
+  300007:\tcall   *%rcx
+  300009:\tcall   *0x2000(%rip)        # 302000 <memcpy@GLIBC_2.14>
+  300010:\tmov    0x8(%rdi),%rax
+  300014:\tcall   *%rax
+  300016:\tlea    0x2000(%rip),%r8        # 302800 <_switch_table>
+  30001d:\tmovslq (%r8,%rcx,4),%rcx
+  300021:\tadd    %r8,%rcx
+  300024:\tjmp    *%rcx
+  300026:\tcall   *%r15
+  300030:\tmov    0x4000(%rip),%rax        # 304000 <_RNvNtCs1u_10openssl_rs7runtime3mem7FREE_FN>
+  300037:\ttest   %rax,%rax
+  300039:\tlea    0x3000(%rip),%rcx        # 303000 <_RNvNtCs1u_10openssl_rs7runtime3mem12default_free>
+  300040:\tcmovne %rax,%rcx
+  300044:\tcall   *%rcx
+  300046:\tret
+"""
+
+    NM = """\
+0000000000300000 0000000000000100 t openssl_rs::modes::gcm::crypt_core
+0000000000301000 0000000000000010 t openssl_rs::aes::aes_encrypt_block
+"""
+
+    RELOCATIONS = """\
+0000000000302000  0000000100000006 R_X86_64_GLOB_DAT      0000000000000000 memcpy@GLIBC_2.14 + 0
+"""
+
+    def _doc(self) -> dict:
+        return f5.derive_module_inventory(
+            self.OBJDUMP, self.NM,
+            f5.parse_relocations_full(self.RELOCATIONS),
+            {"TLS-RECORD": ("openssl_rs::modes::",)})
+
+    def test_relocation_split_keeps_relative_and_imports(self) -> None:
+        reloc = f5.parse_relocations_full(
+            "  302000  0000000100000006 R_X86_64_GLOB_DAT      0 memcpy@GLIBC_2.14 + 0\n"
+            "  301000  0000000000000008 R_X86_64_RELATIVE      301000\n")
+        self.assertEqual(reloc["imports"], {0x302000: "memcpy"})
+        self.assertEqual(reloc["relative"], {0x301000: 0x301000})
+
+    def test_each_mechanism_is_classified_from_its_witness(self) -> None:
+        sites = self._doc()["sites"]
+        by_site = {site["call_site"]: site for site in sites}
+        self.assertEqual(by_site["0x300007"]["class"], "compiler-materialised")
+        self.assertEqual(by_site["0x300009"]["class"], "loader-relocation")
+        self.assertEqual(by_site["0x300009"]["target_import"], "memcpy")
+        self.assertEqual(by_site["0x300014"]["class"], "interface-dispatch")
+        self.assertEqual(by_site["0x300014"]["dispatch"], "field-dispatch")
+        self.assertEqual(by_site["0x300014"]["field"], {"base": "%rdi", "disp": 8})
+        self.assertEqual(by_site["0x300024"]["class"], "compiler-materialised")
+        self.assertEqual(by_site["0x300024"]["mechanism"], "jump-table")
+        self.assertEqual(by_site["0x300026"]["class"], "unresolved")
+        self.assertEqual(by_site["0x300026"]["mechanism"], "incoming-argument")
+
+    def test_allocator_hook_select_is_interface_dispatch(self) -> None:
+        site = {s["call_site"]: s for s in self._doc()["sites"]}["0x300044"]
+        self.assertEqual(site["class"], "interface-dispatch")
+        self.assertEqual(site["mechanism"], "mutable-global")
+        self.assertIn("FREE_FN", site["global_symbol"])
+
+    def test_group_summary_counts_sum_to_sites(self) -> None:
+        doc = self._doc()
+        self.assertEqual(doc["summary"]["TLS-RECORD"]["total"], len(doc["sites"]))
+        self.assertEqual(doc["summary"]["TLS-RECORD"]["total"], 6)
+        self.assertEqual(doc["summary"]["TLS-RECORD"]["by_class"], {
+            "compiler-materialised": 2,
+            "interface-dispatch": 2,
+            "loader-relocation": 1,
+            "unresolved": 1,
+        })
+
+    def test_two_runs_are_byte_identical(self) -> None:
+        first = json.dumps(self._doc(), indent=1, sort_keys=True)
+        second = json.dumps(self._doc(), indent=1, sort_keys=True)
+        self.assertEqual(first, second)
+
+    def test_a_function_outside_the_module_filter_is_not_inventoried(self) -> None:
+        doc = f5.derive_module_inventory(
+            self.OBJDUMP, self.NM, f5.parse_relocations_full(self.RELOCATIONS),
+            {"OTHER": ("openssl_rs::provider::kdf",)})
+        self.assertEqual(doc["sites"], [])
+        self.assertEqual(doc["summary"]["OTHER"]["total"], 0)
+
+
+class BaseTypeWitness(unittest.TestCase):
+    """The interface name must come from the base struct type, not an offset.
+
+    ``ASN1_TEMPLATE.item`` and ``ASN1_ITEM.funcs`` are both at displacement
+    ``0x20``.  The old detector named a site from the caller module and the
+    displacement, so it conflated distinct structs.  These controls require a
+    symbol-backed base witness and refuse to name a type without one.
+    """
+
+    OBJDUMP = """\
+0000000000310000 <_RNvNtCs1u_10openssl_rs4asn13new14item_embed_new>:
+  310000:\tcall   *0x20(%rdi)
+  310003:\tret
+
+0000000000311000 <_RNvNtCs1u_10openssl_rs8provider10cipher_gcm14ossl_gcm_dinit>:
+  311000:\tcall   *0x20(%rsi)
+  311003:\tret
+
+0000000000312000 <_RNvNtCs1u_10openssl_rs4asn13new14named_static_case>:
+  312000:\tlea    0x2000(%rip),%rax        # 314000 <ASN1_TEMPLATE_item_table>
+  312007:\tcall   *0x20(%rax)
+  312009:\tret
+
+0000000000313000 <_RNvNtCs1u_10openssl_rs4asn13new14second_static_case>:
+  313000:\tlea    0x2000(%rip),%rcx        # 314100 <ASN1_ITEM_funcs_table>
+  313007:\tcall   *0x20(%rcx)
+  313009:\tret
+"""
+
+    NM = """\
+0000000000310000 0000000000000010 t openssl_rs::asn1::new::item_embed_new
+0000000000311000 0000000000000010 t openssl_rs::provider::cipher_gcm::ossl_gcm_dinit
+0000000000312000 0000000000000010 t openssl_rs::asn1::new::named_static_case
+0000000000313000 0000000000000010 t openssl_rs::asn1::new::second_static_case
+"""
+
+    def _sites(self) -> dict:
+        doc = f5.derive_module_inventory(
+            self.OBJDUMP, self.NM,
+            f5.parse_relocations_full(""),
+            {"X509-PARSE": ("openssl_rs::asn1::",),
+             "TLS-RECORD": ("openssl_rs::provider::cipher_gcm",)})
+        return {site["call_site"]: site for site in doc["sites"]}
+
+    def test_same_displacement_in_different_structs_is_not_conflated(self) -> None:
+        # Both sites read `0x20` from an incoming argument, the exact shape the
+        # old detector named from the caller module.  Neither may receive a
+        # type name, and the two must not collapse onto one interface.
+        sites = self._sites()
+        asn1 = f5.interface_name(sites["0x310000"])
+        prov = f5.interface_name(sites["0x311000"])
+        self.assertEqual(asn1["interface"], "UNIDENTIFIED")
+        self.assertEqual(prov["interface"], "UNIDENTIFIED")
+        self.assertNotEqual(asn1["interface"], "ASN1_ITEM.funcs")
+        self.assertNotEqual(prov["interface"], "PROV_CIPHER_HW")
+        self.assertEqual(asn1["base_type_witness"], "unestablished")
+        self.assertEqual(sites["0x310000"]["field"]["base"], "%rdi")
+        self.assertEqual(sites["0x311000"]["field"]["base"], "%rsi")
+
+    def test_named_static_base_resolves_a_genuine_dispatch(self) -> None:
+        # A `lea` of a named static gives the base register a symbol witness, so
+        # the site is named by that static.  Positive control: the detector is
+        # not merely refusing everything.
+        sites = self._sites()
+        first = f5.interface_name(sites["0x312007"])
+        second = f5.interface_name(sites["0x313007"])
+        self.assertEqual(first["base_type_witness"], "named-static")
+        self.assertIn("ASN1_TEMPLATE_item_table", first["interface"])
+        self.assertEqual(second["base_type_witness"], "named-static")
+        self.assertIn("ASN1_ITEM_funcs_table", second["interface"])
+        self.assertNotEqual(first["interface"], second["interface"])
+
+    def test_allocator_seam_resolves_from_its_named_global(self) -> None:
+        # `runtime::mem::FREE_FN` is a named global; the reaching `mov` names it,
+        # so the allocator seam remains identified by a binary witness.
+        doc = f5.derive_module_inventory(
+            ModuleInventory.OBJDUMP, ModuleInventory.NM,
+            f5.parse_relocations_full(ModuleInventory.RELOCATIONS),
+            {"TLS-RECORD": ("openssl_rs::modes::",)})
+        site = {s["call_site"]: s for s in doc["sites"]}["0x300044"]
+        info = f5.interface_name(site)
+        self.assertEqual(info["base_type_witness"], "named-global")
+        self.assertEqual(info["interface"],
+                         "CRYPTO_set_mem_functions allocation hooks")
+
+
 class CommandLine(unittest.TestCase):
     def test_self_test_exits_zero(self) -> None:
         self.assertEqual(f5._self_test(), 0)

@@ -50,7 +50,7 @@
 use core::ffi::{c_uchar, c_uint, c_void};
 use core::ptr;
 
-use crate::runtime::mem::cleanse;
+use crate::crypto_abi::cleanse;
 
 /// `POLY1305_BLOCK_SIZE` — `crypto/poly1305.h:16`.
 pub(crate) const POLY1305_BLOCK_SIZE: usize = 16;

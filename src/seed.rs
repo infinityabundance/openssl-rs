@@ -37,11 +37,11 @@ use core::ffi::{c_int, c_void};
 use core::mem::size_of_val;
 
 use crate::cipher_tables::{SEED_KC, SEED_SS};
+use crate::crypto_abi::OPENSSL_cleanse;
 use crate::modes::{
     Block128F, CRYPTO_cbc128_decrypt, CRYPTO_cbc128_encrypt, CRYPTO_cfb128_encrypt,
     CRYPTO_ofb128_encrypt,
 };
-use crate::runtime::mem::OPENSSL_cleanse;
 
 /// `SEED_BLOCK_SIZE` — `include/openssl/seed.h:55`.
 pub const SEED_BLOCK_SIZE: usize = 16;

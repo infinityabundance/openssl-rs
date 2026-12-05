@@ -134,16 +134,16 @@
       "classification": "measured",
       "court": "CT-PRIMITIVES",
       "surface_keys": ["ct.bn-modexp", "ct.bn-inverse"],
-      "finding": "both BN paths measure `separated` -- the two BN separations are recorded as findings, not failed",
+      "finding": "`bn-inverse` measures `separated` and is recorded as a finding, not failed; `bn-modexp` measures `independent` at the 50 percent floor since the constant-pattern exponentiation (1f1655ef1), so it is no longer a separation finding",
       "evidence": {
         "verdict": "pass",
         "threshold_percent": 150,
-        "path_classes": {"bn-modexp": "separated", "bn-inverse": "separated", "rsa-private": "independent", "ec-scalar-mul": "independent", "aead-tag-memcmp": "independent", "tls-key-schedule-hkdf": "independent"},
-        "findings": ["bn-inverse", "bn-modexp"],
-        "finding_count": 2,
+        "path_classes": {"bn-modexp": "independent", "bn-inverse": "separated", "rsa-private": "independent", "ec-scalar-mul": "independent", "aead-tag-memcmp": "independent", "tls-key-schedule-hkdf": "independent"},
+        "findings": ["bn-inverse"],
+        "finding_count": 1,
         "control_honest": true
       },
-      "note": "measured, not hardened: the reduced engine's BN square-and-multiply core carries this implementation's timing profile by its own module documentation (src/bn/exp.rs); the court's contract is to record the separation with a sensitivity-proven instrument, not to claim constant time (section 3.6)."
+      "note": "measured, not hardened. Until the constant-pattern exponentiation (1f1655ef1) the secret exponent drove the `mod_exp_core` branch, and `bn-modexp` measured `separated` (about 2x); it now measures `independent` at the 50 percent floor (ratio 1.000 on the 2026-12-01 run), which is a result at this screen's resolution and not a constant-time claim (evidence/timing-bn-repair.json; section 3.6). `bn-inverse` remains `separated` (about 4.76x)."
     },
     {
       "id": "ct-rsa",
@@ -155,7 +155,7 @@
       "finding": "independent at the 50 percent floor",
       "evidence": {
         "verdict": "pass",
-        "path_classes": {"bn-modexp": "separated", "bn-inverse": "separated", "rsa-private": "independent", "ec-scalar-mul": "independent", "aead-tag-memcmp": "independent", "tls-key-schedule-hkdf": "independent"},
+        "path_classes": {"bn-modexp": "independent", "bn-inverse": "separated", "rsa-private": "independent", "ec-scalar-mul": "independent", "aead-tag-memcmp": "independent", "tls-key-schedule-hkdf": "independent"},
         "threshold_percent": 150
       },
       "note": "measured, not hardened; the screen's resolution is the 50 percent floor (section 3.1)."
@@ -170,7 +170,7 @@
       "finding": "independent at the 50 percent floor",
       "evidence": {
         "verdict": "pass",
-        "path_classes": {"bn-modexp": "separated", "bn-inverse": "separated", "rsa-private": "independent", "ec-scalar-mul": "independent", "aead-tag-memcmp": "independent", "tls-key-schedule-hkdf": "independent"},
+        "path_classes": {"bn-modexp": "independent", "bn-inverse": "separated", "rsa-private": "independent", "ec-scalar-mul": "independent", "aead-tag-memcmp": "independent", "tls-key-schedule-hkdf": "independent"},
         "threshold_percent": 150
       },
       "note": "measured, not hardened (section 3.1)."
@@ -185,7 +185,7 @@
       "finding": "independent at the 50 percent floor; the sensitivity control varies it and is caught",
       "evidence": {
         "verdict": "pass",
-        "path_classes": {"bn-modexp": "separated", "bn-inverse": "separated", "rsa-private": "independent", "ec-scalar-mul": "independent", "aead-tag-memcmp": "independent", "tls-key-schedule-hkdf": "independent"},
+        "path_classes": {"bn-modexp": "independent", "bn-inverse": "separated", "rsa-private": "independent", "ec-scalar-mul": "independent", "aead-tag-memcmp": "independent", "tls-key-schedule-hkdf": "independent"},
         "control_class": "separated",
         "control_honest": true
       },
@@ -201,7 +201,7 @@
       "finding": "independent at the 50 percent floor",
       "evidence": {
         "verdict": "pass",
-        "path_classes": {"bn-modexp": "separated", "bn-inverse": "separated", "rsa-private": "independent", "ec-scalar-mul": "independent", "aead-tag-memcmp": "independent", "tls-key-schedule-hkdf": "independent"},
+        "path_classes": {"bn-modexp": "independent", "bn-inverse": "separated", "rsa-private": "independent", "ec-scalar-mul": "independent", "aead-tag-memcmp": "independent", "tls-key-schedule-hkdf": "independent"},
         "threshold_percent": 150
       },
       "note": "measured, not hardened (section 3.1)."

@@ -74,6 +74,7 @@ use crate::asn1::fre::ASN1_item_free;
 use crate::asn1::items::{ASN1_INTEGER_it, ASN1_OCTET_STRING_it};
 use crate::asn1::layout::*;
 use crate::asn1::prim::ASN1_INTEGER_get;
+use crate::crypto_abi::OPENSSL_cleanse;
 use crate::evp::cipher::{EVP_CIPHER_get_iv_length, EVP_CIPHER_get_key_length, EvpCipher};
 use crate::evp::cipher_ctx::{EVP_CipherInit_ex, EvpCipherCtx};
 use crate::evp::digest::{EVP_MD_get0_name, EVP_MD_get_size, EvpMd};
@@ -85,7 +86,6 @@ use crate::params::{
     OSSL_PARAM_construct_utf8_string,
 };
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::OPENSSL_cleanse;
 
 /// `EVP_MAX_MD_SIZE` — `include/openssl/evp.h:34`.
 const EVP_MAX_MD_SIZE: usize = 64;

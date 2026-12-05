@@ -90,6 +90,7 @@ use crate::asn1::time::{
     ASN1_GENERALIZEDTIME_adj, ASN1_TIME_adj, ASN1_TIME_diff, ASN1_UTCTIME_adj,
 };
 use crate::asn1::x_algor::X509_ALGOR_cmp;
+use crate::crypto_abi::CRYPTO_free;
 use crate::evp::digest::EvpMd;
 use crate::evp::legacy_evp::EVP_get_digestbyname;
 use crate::evp::pkey::{
@@ -120,7 +121,6 @@ use crate::runtime::ex_data::{
     CRYPTO_free_ex_data, CRYPTO_get_ex_data, CRYPTO_new_ex_data, CRYPTO_set_ex_data,
     CRYPTO_EX_INDEX_X509_STORE_CTX,
 };
-use crate::runtime::mem::CRYPTO_free;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
     Asn1Object, NID_authority_key_identifier, NID_commonName, NID_delta_crl,

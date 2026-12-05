@@ -2163,8 +2163,8 @@ mod typed_door_tests {
     use super::*;
     use crate::asn1::layout::V_ASN1_UNDEF;
     use crate::asn1::owned::OwnedBlock;
+    use crate::crypto_abi::CRYPTO_free;
     use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_free, BIO_new};
-    use crate::runtime::mem::CRYPTO_free;
     use crate::runtime::mem_coords::SeamFile;
     use crate::runtime::obj::{NID_rsaEncryption, OBJ_nid2obj};
     use crate::x509::x_pubkey::{

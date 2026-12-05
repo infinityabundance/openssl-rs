@@ -49,7 +49,8 @@ use crate::bn::arith::{
     mont_mul_fallible, pad_to, resolve_ladder_width, PreparedMontParams,
 };
 use crate::bn::bignum::{
-    as_mut, as_ref, magnitude, parts_fallible, store, store_consttime, BigNum,
+    as_mut, as_ref, copy_magnitude_fixed_width, magnitude, parts_fallible, store, store_consttime,
+    store_consttime_fixed, zero_extend_storage, BigNum, FixedWidth,
 };
 use crate::bn::ctx::BnCtx;
 use crate::bn::limbs::{self, Limb};
@@ -149,6 +150,18 @@ pub struct MontCtx {
     /// consequence: `MontCtx` is an opaque, Rust-owned `Box`, not `#[repr(C)]`,
     /// and no consumer sees its layout.
     special: SpecialReduction,
+    /// The modulus' significant bit length, computed once when the domain is
+    /// prepared. It is derived from the modulus on the ingestion path (see
+    /// [`mont_set_admitted`]), so the RSA CRT operation can compare `p` and
+    /// `q` widths without rescanning their contents. It is public geometry for
+    /// the validated primes and travels with `BN_MONT_CTX_copy`.
+    geometry_bits: usize,
+    /// The enclosing object's `dirty_cnt` at the moment this domain was
+    /// prepared, or `-1` when it was not prepared through an admitted entry
+    /// point. The RSA CRT operation uses it to decide that a cached context
+    /// still belongs to the current key material without comparing the secret
+    /// modulus contents. It is an ordinary integer and has no ABI consequence.
+    built_dirty: c_int,
 }
 
 // The cached-context slot is a caller-owned `*mut MontCtx` in the ABI structs
@@ -172,7 +185,7 @@ fn cleanse_n0(n0: &mut [Limb; 2]) {
     let bytes = core::mem::size_of_val(n0);
     // SAFETY: `n0` is a live, uniquely borrowed array of `bytes` writable bytes;
     // `cleanse` only stores zeros through it.
-    unsafe { crate::runtime::mem::cleanse(n0.as_mut_ptr().cast::<u8>(), bytes) };
+    unsafe { crate::crypto_abi::cleanse(n0.as_mut_ptr().cast::<u8>(), bytes) };
 }
 
 impl Drop for MontCtx {
@@ -226,6 +239,8 @@ fn new_mont() -> *mut MontCtx {
         radix_bits: 0,
         backend: MontBackend::PortableRedc,
         special: SpecialReduction::None,
+        geometry_bits: 0,
+        built_dirty: -1,
     })
     .unwrap_or(core::ptr::null_mut())
 }
@@ -281,11 +296,46 @@ fn mont_set(mont: &mut MontCtx, m: &[Limb]) -> bool {
     if slen == 0 || refuses(m) {
         return false;
     }
-    let m = &m[..slen];
+    mont_set_with_width(mont, &m[..slen], slen)
+}
+
+/// [`mont_set`] for a modulus whose public geometry was admitted at ingestion.
+///
+/// The caller has established, at the key-validation/import boundary, that
+/// `m` is normalised at exactly `width` limbs, that its value is greater than
+/// one and that it is odd. This entry point therefore performs **no scan over
+/// the modulus contents**: the radix width, the refusals and the value length
+/// all come from the admitted public terms. That is what lets the RSA CRT path
+/// prepare `p` and `q` once at ingestion instead of re-deriving their
+/// secret-derived lengths on every private operation.
+///
+/// A width that does not describe the stored modulus is refused rather than
+/// truncated, so the admission is checked against representation geometry the
+/// caller can see; a mismatch means the caller's claim was wrong, not that the
+/// modulus needs a different width.
+fn mont_set_admitted(mont: &mut MontCtx, m: &[Limb], width: usize) -> bool {
+    if width == 0 || m.len() != width {
+        return false;
+    }
+    // The caller admitted an odd modulus greater than one; the low limb's
+    // parity is the one fact preparation cannot avoid, and it is checked at
+    // ingestion (where the value is not under a timing measurement) before
+    // this function is reached. Guard the contract in debug builds only, so
+    // release code does not branch on the secret low limb here.
+    debug_assert!(m[0] & 1 == 1, "admitted Montgomery modulus must be odd");
+    debug_assert!(
+        width > 1 || m[0] != 1,
+        "admitted Montgomery modulus must exceed one"
+    );
+    mont_set_with_width(mont, m, width)
+}
+
+/// The shared preparation body; `m` is already the admitted value width.
+fn mont_set_with_width(mont: &mut MontCtx, m: &[Limb], width: usize) -> bool {
     // Public geometry first. `ri = ceil(bits / 64) * 64`; with the value-length
     // view its top limb is non-zero, so the bit length lies in
-    // `((slen-1)*64, slen*64]` and the ceiling is `slen`.
-    let Some(ri_bits) = slen.checked_mul(64) else {
+    // `((width-1)*64, width*64]` and the ceiling is `width`.
+    let Some(ri_bits) = width.checked_mul(64) else {
         return false;
     };
     let Ok(ri) = c_int::try_from(ri_bits) else {
@@ -341,6 +391,12 @@ fn mont_set(mont: &mut MontCtx, m: &[Limb]) -> bool {
     // A new modulus invalidates any prior admission; only the EC group's
     // exact-identity predicate may re-establish it.
     mont.special = SpecialReduction::None;
+    // `bit_len_consttime` visits every limb under a mask: it had to read the
+    // admitted modulus here anyway, and this records its public value length for
+    // the CRT path selection without a later scan. A fresh preparation is not
+    // yet admitted against an object's `dirty_cnt`.
+    mont.geometry_bits = limbs::bit_len_consttime(m);
+    mont.built_dirty = -1;
     mont.rr = rr;
     mont.one = one;
     true
@@ -362,6 +418,26 @@ impl MontCtx {
             one: &self.one[..],
         }
     }
+}
+
+/// The public value width recorded when `mont` was prepared, or `None` for null.
+///
+/// # Safety
+///
+/// `mont` must be null or a live `MontCtx`.
+pub(crate) unsafe fn mont_geometry_bits(mont: *const MontCtx) -> Option<usize> {
+    // SAFETY: the caller's contract.
+    unsafe { as_ref_mont(mont) }.map(|mc| mc.geometry_bits)
+}
+
+/// The `dirty_cnt` recorded when `mont` was prepared, or `None` for null.
+///
+/// # Safety
+///
+/// `mont` must be null or a live `MontCtx`.
+pub(crate) unsafe fn mont_built_dirty(mont: *const MontCtx) -> Option<c_int> {
+    // SAFETY: the caller's contract.
+    unsafe { as_ref_mont(mont) }.map(|mc| mc.built_dirty)
 }
 
 /// Record the specialised reduction `admitted` on the `MontCtx` behind `mont`.
@@ -386,6 +462,30 @@ pub(crate) unsafe fn set_special_reduction(mont: *mut MontCtx, admitted: Special
 pub(crate) unsafe fn special_reduction(mont: *const MontCtx) -> SpecialReduction {
     // SAFETY: the caller's contract.
     unsafe { as_ref_mont(mont) }.map_or(SpecialReduction::None, |mc| mc.special)
+}
+
+/// Test-only shape read for the fixed-width dispatch predicate.
+///
+/// Returns `(mersenne_active, solinas_active, n0, is_p384, is_p521)` for the
+/// prepared domain, so a guard can distinguish an admission failure from a
+/// modulus-identity failure without exposing the fields.
+///
+/// # Safety
+///
+/// `mont` must be null or a live `MontCtx`.
+#[cfg(test)]
+pub(crate) unsafe fn fixed_kernel_shape(
+    mont: *const MontCtx,
+) -> Option<(bool, bool, Limb, bool, bool)> {
+    // SAFETY: the caller's contract.
+    let mc = unsafe { as_ref_mont(mont) }?;
+    Some((
+        mersenne521_active(mc),
+        solinas384_active(mc),
+        mc.n0[0],
+        crate::bn::solinas::is_p384(&mc.n),
+        crate::bn::mersenne::is_p521(&mc.n),
+    ))
 }
 
 /// The test-only P-521 half of the admission read side.
@@ -604,6 +704,70 @@ pub unsafe extern "C" fn BN_MONT_CTX_free(mont: *mut MontCtx) {
     });
 }
 
+/// An operation-local, uniquely-owned Montgomery context.
+///
+/// The crate's cached contexts are owned by their enclosing ABI object and released
+/// by that object's `finish` hook. A caller that must build one for a single
+/// operation — because the enclosing object's cache cannot be trusted — needs the
+/// same single release on every exit, including an early return. This owner is that
+/// release: it holds only a context it published itself through
+/// [`prepare_locked`](Self::prepare_locked), and its `Drop` calls the one authority
+/// releaser ([`BN_MONT_CTX_free`]).
+///
+/// The safe interface cannot manufacture a context pointer: the only way to give the
+/// owner a value is through the `unsafe` preparation entry, whose contract requires
+/// a live modulus. A safe caller therefore cannot make `Drop` release an invalid
+/// pointer.
+pub(crate) struct OwnedMontCtx {
+    ptr: *mut MontCtx,
+}
+
+impl OwnedMontCtx {
+    /// An owner that holds no context. Its `Drop` is a no-op.
+    pub(crate) const fn empty() -> Self {
+        Self {
+            ptr: core::ptr::null_mut(),
+        }
+    }
+
+    /// Prepare a new context for `m` through the authority's locked publication
+    /// routine and adopt it.
+    ///
+    /// A slot that already holds a context is returned unchanged, exactly as
+    /// [`BN_MONT_CTX_set_locked`] does; an owner built by [`empty`](Self::empty)
+    /// therefore always receives a context this call published.
+    ///
+    /// # Safety
+    ///
+    /// `m` must be null or a live `BIGNUM` that outlives the call; `ctx` must be null
+    /// or a live `BN_CTX`. The returned pointer is live for as long as this owner and
+    /// no other owner releases it.
+    pub(crate) unsafe fn prepare_locked(
+        &mut self,
+        m: *const BigNum,
+        ctx: *mut BnCtx,
+    ) -> *mut MontCtx {
+        // SAFETY: the caller's contract; `self.ptr` is null or a context this owner
+        // published, and the setter never frees or replaces a published context.
+        unsafe { BN_MONT_CTX_set_locked(&mut self.ptr, core::ptr::null_mut(), m, ctx) }
+    }
+
+    /// The context this owner holds, or null.
+    pub(crate) fn as_ptr(&self) -> *mut MontCtx {
+        self.ptr
+    }
+}
+
+impl Drop for OwnedMontCtx {
+    fn drop(&mut self) {
+        if !self.ptr.is_null() {
+            // SAFETY: the only writer of `self.ptr` is `prepare_locked`, which takes
+            // its value from `BN_MONT_CTX_set_locked`; this is its single release.
+            unsafe { BN_MONT_CTX_free(self.ptr) };
+        }
+    }
+}
+
 /// `int BN_MONT_CTX_set(BN_MONT_CTX *mont, const BIGNUM *mod, BN_CTX *ctx)`
 ///
 /// # Safety
@@ -701,6 +865,8 @@ pub unsafe extern "C" fn BN_MONT_CTX_copy(to: *mut MontCtx, from: *mut MontCtx) 
         // copies the curve, generator, order and cofactor first, so an admitted
         // source is an admitted destination and a refused one stays refused.
         dst.special = src.special;
+        dst.geometry_bits = src.geometry_bits;
+        dst.built_dirty = src.built_dirty;
         to
     })
 }
@@ -747,6 +913,50 @@ pub unsafe extern "C" fn BN_MONT_CTX_set_locked(
     m: *const BigNum,
     ctx: *mut BnCtx,
 ) -> *mut MontCtx {
+    // SAFETY: the caller's contract, forwarded unchanged.
+    unsafe { set_locked_impl(pmont, lock, m, ctx, None) }
+}
+
+/// [`BN_MONT_CTX_set_locked`] for a modulus whose public geometry was admitted
+/// at ingestion.
+///
+/// The only difference from the exported entry point is that a freshly built
+/// context is prepared by [`mont_set_admitted`], so its radix and refusals come
+/// from the caller's admitted `width` instead of a scan of the modulus' secret
+/// limbs. That scan happened once at key import/validation; a private operation
+/// that finds the context already published pays nothing for it.
+///
+/// # Safety
+///
+/// As [`BN_MONT_CTX_set_locked`]; additionally the caller must have established
+/// that `m` is a normalised, odd modulus greater than one whose value width is
+/// exactly `width` limbs, and that `width > 0`. A width that does not match the
+/// modulus' stored length is refused, not repaired.
+pub(crate) unsafe fn bn_mont_ctx_set_locked_admitted(
+    pmont: *mut *mut MontCtx,
+    lock: *mut CryptoRwlock,
+    m: *const BigNum,
+    ctx: *mut BnCtx,
+    width: usize,
+    dirty: c_int,
+) -> *mut MontCtx {
+    // SAFETY: the caller's contract, forwarded unchanged.
+    unsafe { set_locked_impl(pmont, lock, m, ctx, Some((width, dirty))) }
+}
+
+/// The double-checked publication both public entry points above share.
+///
+/// # Safety
+///
+/// As [`BN_MONT_CTX_set_locked`]; `admitted_width` carries that function's extra
+/// admission contract when it is `Some`.
+unsafe fn set_locked_impl(
+    pmont: *mut *mut MontCtx,
+    lock: *mut CryptoRwlock,
+    m: *const BigNum,
+    ctx: *mut BnCtx,
+    admitted_width: Option<(usize, c_int)>,
+) -> *mut MontCtx {
     guard_ffi(core::ptr::null_mut(), || {
         if pmont.is_null() {
             return core::ptr::null_mut();
@@ -775,7 +985,32 @@ pub unsafe extern "C" fn BN_MONT_CTX_set_locked(
             // of which this function's caller guarantees.
             unsafe {
                 let fresh = BN_MONT_CTX_new();
-                if BN_MONT_CTX_set(fresh, m, ctx) == 1 {
+                let set = if fresh.is_null() {
+                    false
+                } else {
+                    match admitted_width {
+                        Some((width, dirty)) => {
+                            // SAFETY: the caller admitted the geometry; the modulus is
+                            // null-or-live per this function's contract.
+                            match as_ref(m) {
+                                Some(b) => {
+                                    // `fresh` is non-null and this call's own object.
+                                    let prepared =
+                                        mont_set_admitted(&mut *fresh, magnitude(Some(b)), width);
+                                    if prepared {
+                                        // Recorded before publication, so every reader
+                                        // that observes the pointer also observes the tag.
+                                        (*fresh).built_dirty = dirty;
+                                    }
+                                    prepared
+                                }
+                                None => false,
+                            }
+                        }
+                        None => BN_MONT_CTX_set(fresh, m, ctx) == 1,
+                    }
+                };
+                if set {
                     // Release: the initialised, immutable context is visible to the
                     // acquiring fast path before the pointer naming it.
                     slot.store(fresh, Ordering::Release);
@@ -791,6 +1026,72 @@ pub unsafe extern "C" fn BN_MONT_CTX_set_locked(
         }
         out
     })
+}
+
+/// Fixed-width Montgomery conversion for the RSA CRT recombination boundary.
+///
+/// The counterpart of [`BN_to_montgomery`] for a caller that must not let the
+/// result be trimmed before the next operation: the operand is zero-extended to
+/// the prepared modulus' limb count and returned at exactly that width, without
+/// the `store`/`normalise` step. The intermediate destination is secret-bearing
+/// on the RSA CRT reach, so it is held in a [`SecretBuf`].
+///
+/// # Safety
+///
+/// `mont` must be null or a live, immutable [`MontCtx`] for the duration of the
+/// call; `a` is an ordinary slice that the caller keeps valid and unmutated.
+pub(crate) unsafe fn to_montgomery_fixed_width(
+    mont: *const MontCtx,
+    a: &[Limb],
+) -> Option<Vec<Limb>> {
+    // SAFETY: the caller guarantees `mont` is null or a live, unmutated context.
+    let mc = unsafe { as_ref_mont(mont) }?;
+    fixed_mont_mul(mc, a, &mc.rr)
+}
+
+/// Fixed-width Montgomery multiplication for the RSA CRT recombination boundary.
+///
+/// As [`BN_mod_mul_montgomery`], but returning the operands' `n`-limb Montgomery
+/// product without a trim, so the caller can chain the CRT recombination at a
+/// fixed width. Both operands must already be below the modulus.
+///
+/// # Safety
+///
+/// `mont` must be null or a live, immutable [`MontCtx`] for the duration of the
+/// call; `a` and `b` are ordinary slices the caller keeps valid and unmutated.
+pub(crate) unsafe fn mod_mul_montgomery_fixed_width(
+    mont: *const MontCtx,
+    a: &[Limb],
+    b: &[Limb],
+) -> Option<Vec<Limb>> {
+    // SAFETY: the caller guarantees `mont` is null or a live, unmutated context.
+    let mc = unsafe { as_ref_mont(mont) }?;
+    fixed_mont_mul(mc, a, b)
+}
+
+/// The shared body of the two fixed-width Montgomery helpers.
+fn fixed_mont_mul(mc: &MontCtx, a: &[Limb], b: &[Limb]) -> Option<Vec<Limb>> {
+    let n = mc.n.len();
+    if n == 0 || a.len() > n || b.len() > n {
+        return None;
+    }
+    // `pad_to`'s length and copy count are the public modulus width. The padded
+    // operands are secret-derived, so they are held in secret storage rather than
+    // released intact on the failure path.
+    let pa = SecretBuf::from_vec(pad_to(a, n)?);
+    let pb = SecretBuf::from_vec(pad_to(b, n)?);
+    // Use the same specialised reduction arms as `BN_mod_mul_montgomery` when
+    // the prepared domain admits one. The operands are now exactly `n` limbs, so
+    // each kernel's width precondition holds; without this dispatch an admitted
+    // P-384/P-521 domain would silently take the slower generic REDC and the EC
+    // ladder's timing delta would come from the kernel change, not the width.
+    if mersenne521_active(mc) {
+        crate::bn::mersenne::mont_mul_p521_fallible(&pa, &pb)
+    } else if solinas384_active(mc) {
+        crate::bn::solinas::mont_mul_p384_fallible(&pa, &pb)
+    } else {
+        mont_mul_fallible(&pa, &pb, &mc.n, mc.n0[0])
+    }
 }
 
 /// `int BN_to_montgomery(BIGNUM *r, const BIGNUM *a, BN_MONT_CTX *mont, BN_CTX *ctx)`
@@ -895,6 +1196,84 @@ pub unsafe extern "C" fn BN_from_montgomery(
         };
         // SAFETY: `r` is null-or-live per this function's `# Safety` section.
         c_int::from(store(unsafe { as_mut(r) }, value, false))
+    })
+}
+
+/// `BN_BLINDING_invert_ex`'s Montgomery unblinding step, written the way the authority
+/// writes it: a fixed-top Montgomery product retained at the operands' public width.
+///
+/// [`BN_mod_mul_montgomery`] computes the same product but stores through [`store`],
+/// whose [`limbs::normalise`] pops trailing zero limbs in a `while v.last() == 0`
+/// loop. On the RSA blinding path the operand is the secret-derived product
+/// `(blinded_result * Ai) mod n`, so that loop is a timing oracle on the unblinded
+/// result's top limbs. This entry point keeps the product at the modulus' public
+/// limb count (via [`fixed_mont_mul`], whose padded operands are `SecretBuf`s) and
+/// stores it through [`store_consttime_fixed`], which has no value-dependent control
+/// flow. The value is byte-identical to `BN_mod_mul_montgomery`'s; the representation
+/// keeps the public width, as the crate's RSA CRT result already does, rather than
+/// trimming to the normalised length (the authority's `bn_correct_top_consttime`).
+/// A branchless trim would compute the length from the secret limbs and relocate the
+/// leak into the caller's `BN_bn2binpad` length checks, so it is not used here.
+///
+/// # Safety
+///
+/// As [`BN_mod_mul_montgomery`], except the operands are residues in `[0, mont->n)`
+/// (every blinding caller satisfies this: `n` and `Ai` are reduced). `mont` must be a
+/// live, immutable context; `r` may alias `a` or `b`, since both shared reads end
+/// before the product is stored.
+pub(crate) unsafe fn bn_mod_mul_montgomery_fixed_top(
+    r: *mut BigNum,
+    a: *const BigNum,
+    b: *const BigNum,
+    mont: *const MontCtx,
+) -> c_int {
+    guard_ffi(0, || {
+        // SAFETY: `a` is null-or-live per this function's `# Safety` section.
+        let x = unsafe { as_ref(a) };
+        // SAFETY: `b` is null-or-live per this function's `# Safety` section.
+        let y = unsafe { as_ref(b) };
+        let ad = magnitude(x);
+        let bd = magnitude(y);
+        // SAFETY: `mont` is null-or-live per this function's `# Safety` section.
+        let Some(mc) = (unsafe { as_ref_mont(mont) }) else {
+            return 0;
+        };
+        let width = mc.n.len();
+        if width == 0 {
+            return 0;
+        }
+        // The operands are reduced by contract, so REDC's `a * b < m * R` bound holds
+        // and the fixed-pattern product serves directly. A wider operand (outside
+        // every caller, as in `BN_mod_mul_montgomery`) keeps the general reduction;
+        // the dispatch is on the public limb count, never on a value.
+        let value = if ad.len() <= width && bd.len() <= width {
+            match fixed_mont_mul(mc, ad, bd) {
+                Some(v) => v,
+                None => return 0,
+            }
+        } else {
+            let Some(prod) = limbs::mul_fallible(ad, bd) else {
+                return 0;
+            };
+            match mont_reduce(&prod, &mc.n, mc.n0[0]) {
+                Some(v) => v,
+                None => return 0,
+            }
+        };
+        // The product is stored at the modulus' public limb count. `store_consttime_fixed`
+        // keeps that width (a defined length in the ctgrind model) and masks the sign on a
+        // branchless OR-fold of the limbs, so nothing here branches on a limb value. Trimming
+        // to the normalised length instead would compute the length from the secret limbs
+        // (`normalise_consttime`'s mask/select), moving the leak into the caller's
+        // `BN_bn2binpad` length-dependent branches; the crate's RSA path deliberately keeps
+        // its result fixed-width for that reason (see `rsa_ossl_mod_exp` / `export_decrypted_fixed`).
+        // SAFETY: `r` is null-or-live per this function's `# Safety` section.
+        c_int::from(store_consttime_fixed(
+            unsafe { as_mut(r) },
+            value,
+            false,
+            width,
+        ))
     })
 }
 
@@ -1003,7 +1382,104 @@ pub unsafe extern "C" fn BN_mod_exp_mont(
     in_mont: *mut MontCtx,
 ) -> c_int {
     // SAFETY: the caller's contract, forwarded unchanged.
-    unsafe { bn_mod_exp_mont_impl(r, a, p, m, in_mont, LadderWidth::Modulus) }
+    unsafe { bn_mod_exp_mont_impl(r, a, p, m, in_mont, LadderWidth::Modulus, None, false) }
+}
+
+/// `BN_mod_exp_mont` leaving the result at the modulus' public limb count.
+///
+/// Only `dsa_sign_setup` selects this: its `g^k mod p` dividend is read again at
+/// the modulus' public width by `BarrettCtx::reduce_wide_fixed`, whose window
+/// read (`x.get(base + j)`) is a slice bound check. A normalised store would
+/// make that bound a function of the residue's trimmed length — a value
+/// property (T8). The fixed store leaves `r` at `md.len()` limbs with every
+/// limb initialised, so the bound is public geometry. The value is unchanged
+/// (only leading zero limbs differ), and no other caller's output shape is
+/// touched.
+///
+/// # Safety
+///
+/// As [`BN_mod_exp_mont`].
+pub(crate) unsafe fn bn_mod_exp_mont_fixed_top(
+    r: *mut BigNum,
+    a: *const BigNum,
+    p: *const BigNum,
+    m: *const BigNum,
+    _ctx: *mut BnCtx,
+    in_mont: *mut MontCtx,
+) -> c_int {
+    // SAFETY: the caller's contract, forwarded unchanged.
+    unsafe { bn_mod_exp_mont_impl(r, a, p, m, in_mont, LadderWidth::Modulus, None, true) }
+}
+
+/// `BN_mod_exp_mont` for the RSA CRT tail verification: a **public** exponent
+/// (`e`) whose base is the CRT result, a function of the private key.
+///
+/// The authority reaches the same coordinates through `BN_mod_exp_mont`, whose
+/// dispatch is flag-driven: with no `BN_FLG_CONSTTIME` operand it takes the
+/// variable-time core, and the result-derived base then drives that core's
+/// division and multiplication. That is the residue `CT-RSA-CRT` attributes to
+/// the tail. This entry point instead always runs the fixed-pattern ladder, and
+/// sizes it from the exponent's whole-limb count — the one width that is public
+/// on this path (`bn_exp.c:633-637` uses `p->top * BN_BITS2` for the same
+/// reason). Selecting [`LadderWidth::PublicExponent`] is a declaration that the
+/// exponent's **length** is public, not that the base is; the base may be secret
+/// and the ladder never branches on it.
+///
+/// A secret exponent must not use this entry point, and it is `pub(crate)` so
+/// that no C caller can.
+///
+/// The base is staged at the modulus' public limb count before the ladder runs.
+/// That is not cosmetic: the ladder's base reduction compares the base's length
+/// with the modulus' (`arith::run_mont_ladder`), and here the base is the CRT
+/// result, whose normalised length is secret-derived (T8). Staging it at a
+/// public width first means the ladder's length test and its copy are geometry,
+/// not a digest of the private key. The staging copy is constant-time
+/// (`bignum::copy_magnitude_fixed_width`).
+///
+/// # Safety
+///
+/// `r` must be null or a live `BIGNUM`; `a` must be a **live** `BIGNUM` (a null
+/// base is refused) that no other reference observes for the duration of the
+/// call, because the staging step may reallocate its storage; `p` and `m` must
+/// each be null or live; `r` may alias `a`, `p` or `m`; `in_mont` must be null or
+/// a live `BN_MONT_CTX`.
+pub(crate) unsafe fn bn_mod_exp_mont_public_exponent(
+    r: *mut BigNum,
+    a: *mut BigNum,
+    p: *const BigNum,
+    m: *const BigNum,
+    in_mont: *mut MontCtx,
+) -> c_int {
+    // The modulus' limb count is public; the staging needs it before the body
+    // reads the operand.
+    // SAFETY: `m` is null-or-live per this function's `# Safety` section.
+    let z = unsafe { as_ref(m) };
+    let width = magnitude(z).len();
+    // Stage the base at the modulus' public width. `zero_extend_storage` returns a
+    // view over storage it has just zero-initialised across `0..width`, so the copy
+    // is a safe fixed-offset read; the view's shared borrow of `a` ends before the
+    // body runs, because `r` may alias `a`.
+    // SAFETY: `a` is live and unaliased per this function's `# Safety` section;
+    // the extension keeps the value and the normalised length, so it is not an
+    // observable change to the base.
+    let Some(view) = (unsafe { zero_extend_storage(as_mut(a), width) }) else {
+        return 0;
+    };
+    // SAFETY: the caller's contract, forwarded unchanged. The view carries the
+    // storage-initialisation guarantee into the body, which copies it before any
+    // store to `r` (so `r` may still alias `a`).
+    unsafe {
+        bn_mod_exp_mont_impl(
+            r,
+            a,
+            p,
+            m,
+            in_mont,
+            LadderWidth::PublicExponent,
+            Some(view),
+            true,
+        )
+    }
 }
 
 /// `BN_mod_exp_mont` with the constant-time ladder bounded by a **public policy
@@ -1027,6 +1503,12 @@ pub unsafe extern "C" fn BN_mod_exp_mont(
 /// (`stored_exponent_limbs <= policy`) is computationally identical to the former
 /// policy ladder.
 ///
+/// **The result storage width is the caller's choice** (`fixed_top`). The DH
+/// agreement asks for the modulus' public limb count so it can export its shared
+/// secret through [`crate::bn::bignum::to_bytes_fixed`] without a value-dependent
+/// length scan; the public-key derivation keeps the authority's normalised
+/// result, so the stored key is not a fixed-top `BIGNUM`.
+///
 /// # Safety
 ///
 /// As [`BN_mod_exp_mont`].
@@ -1039,6 +1521,7 @@ pub(crate) unsafe fn bn_mod_exp_mont_policy(
     in_mont: *mut MontCtx,
     policy_limbs: usize,
     stored_exponent_limbs: usize,
+    fixed_top: bool,
 ) -> c_int {
     // SAFETY: forwarded under this function's contract.
     unsafe {
@@ -1052,6 +1535,8 @@ pub(crate) unsafe fn bn_mod_exp_mont_policy(
                 policy_limbs,
                 stored_exponent_limbs,
             },
+            None,
+            fixed_top,
         )
     }
 }
@@ -1093,22 +1578,47 @@ pub(crate) enum LadderWidth {
     /// base (the blinding factor) is never branched on. **No constant-time claim
     /// is made about the exponent**: its length is observable by construction
     /// and is public on this path. A secret exponent must not select this arm.
+    ///
+    /// Selecting this arm **also selects the fixed-pattern ladder**; it does not
+    /// require a `BN_FLG_CONSTTIME` operand. Its callers are the RSA blinding
+    /// refresh, the SP 800-56B pairwise test's public step, and the RSA CRT tail
+    /// verification ([`bn_mod_exp_mont_public_exponent`]), all of which raise a
+    /// public exponent to a base that may be secret-derived.
     PublicExponent,
 }
 
 /// [`BN_mod_exp_mont`]'s body with an explicit public ladder-width policy.
 ///
 /// The `Policy` arm is consulted only on the constant-time path, exactly as
-/// `BN_FLG_CONSTTIME` is; the variable-time path is unchanged. Its
+/// `BN_FLG_CONSTTIME` is; the variable-time path is unchanged. The
+/// `PublicExponent` arm selects the constant-time path itself (see
+/// [`LadderWidth::PublicExponent`]). Its
 /// `stored_exponent_limbs` is the exponent's normalised limb count, captured once
 /// by the key object at ingestion (PFP-39), and is used to resolve the ladder width
 /// instead of reading `p`'s length per operation.
+///
+/// `staged_base` is `Some` only from [`bn_mod_exp_mont_public_exponent`], whose
+/// base may be secret-derived: the ladder's base reduction branches on
+/// `ad.len()`, which is a function of the secret when the base is. The caller
+/// stages the base into an owned buffer at the modulus' public limb count,
+/// through [`crate::bn::bignum::zero_extend_storage`] and
+/// [`crate::bn::bignum::copy_magnitude_fixed_width`], so this function never reads
+/// the base's spare storage or its (possibly secret-derived) length. Every other
+/// caller passes `None` and the operand through unchanged.
+///
+/// `fixed_top` stores the result through [`store_consttime_fixed`] at the
+/// modulus' public limb count. [`bn_mod_exp_mont_public_exponent`] and
+/// [`bn_mod_exp_mont_fixed_top`] ask for it: each caller re-reads the result at
+/// that width (the RSA CRT tail congruency, and DSA's `reduce_wide_fixed`
+/// dividend), where a trimmed length would itself be a tainted control value.
+/// Every other caller keeps the normalised [`store_consttime`] representation.
 ///
 /// # Safety
 ///
 /// As [`BN_mod_exp_mont`]: `r` is null or a live `BIGNUM`; `a`, `p` and `m` are each
 /// null or live; `r` may alias any of them; `in_mont` is null or a live
 /// `BN_MONT_CTX`.
+#[allow(clippy::too_many_arguments)]
 pub(crate) unsafe fn bn_mod_exp_mont_impl(
     r: *mut BigNum,
     a: *const BigNum,
@@ -1116,13 +1626,12 @@ pub(crate) unsafe fn bn_mod_exp_mont_impl(
     m: *const BigNum,
     in_mont: *mut MontCtx,
     width: LadderWidth,
+    staged_base: Option<FixedWidth<'_>>,
+    fixed_top: bool,
 ) -> c_int {
     guard_ffi(0, || {
         // SAFETY: `a` is null-or-live per this function's `# Safety` section.
         let x = unsafe { as_ref(a) };
-        let Some((ad, _)) = parts_fallible(x) else {
-            return 0;
-        };
         // SAFETY: `p` is null-or-live per this function's `# Safety` section.
         let y = unsafe { as_ref(p) };
         // Secret on the constant-time path. Borrowed, not cloned: the staging
@@ -1138,6 +1647,29 @@ pub(crate) unsafe fn bn_mod_exp_mont_impl(
             unsafe { raise_site(&BN_EXP_327) };
             return 0;
         }
+        let (ad, _) = match staged_base {
+            Some(view) => {
+                // The modulus' limb count is public geometry, so this buffer's
+                // length — and every later branch on it — is public. The copy is
+                // a fixed-width constant-time read of the view's initialised
+                // storage, so no raw read reaches the base's spare capacity.
+                let Some(mut buf) = crate::bn::alloc::try_zeroed(md.len(), 0u64) else {
+                    return 0;
+                };
+                if !copy_magnitude_fixed_width(&mut buf, &view) {
+                    return 0;
+                }
+                // The copy is the view's last use: its shared borrow of `a` ends
+                // here, before the body, which may store through `r` aliasing `a`.
+                (buf, false)
+            }
+            None => {
+                let Some((ad, neg)) = parts_fallible(x) else {
+                    return 0;
+                };
+                (ad, neg)
+            }
+        };
         // A supplied context is validated before dispatch. Present-but-stale is
         // refused, never silently ignored: the authority would use it and return
         // a wrong answer.
@@ -1160,7 +1692,14 @@ pub(crate) unsafe fn bn_mod_exp_mont_impl(
         // base is what routes `dsa_sign_setup`'s `k` through the fixed-pattern
         // ladder in `dsa_mod_inverse_fermat`. Omitting `a` left the secret-base
         // Fermat inversion on the variable-time path.
-        let consttime = unsafe { gets_consttime(a) || gets_consttime(p) || gets_consttime(m) };
+        //
+        // `PublicExponent` selects the fixed schedule by itself. That arm already
+        // declares the exponent's length public and exists so a caller with an
+        // unmarked-but-public exponent can ask for the ladder; requiring the
+        // caller to set a flag as well would mean setting it on the *modulus*,
+        // whose flag semantics are the modulus-width arm's.
+        let consttime = matches!(&width, LadderWidth::PublicExponent)
+            || unsafe { gets_consttime(a) || gets_consttime(p) || gets_consttime(m) };
         let result = if consttime {
             // The authority's `BN_mod_exp` dispatches on the same flags. The
             // modulus is odd here (the refusal above), so the Montgomery-form
@@ -1171,12 +1710,14 @@ pub(crate) unsafe fn bn_mod_exp_mont_impl(
             // * `Policy` (the DH method) uses a declared public bound, widened to
             //   cover the exponent count captured at ingestion (PFP-43, PFP-39),
             //   and only *refuses* an exponent wider than the resolved width;
-            // * `PublicExponent` (the RSA blinding refresh) uses the exponent's own
+            // * `PublicExponent` (the RSA blinding refresh, the SP 800-56B
+            //   pairwise test's public step and the CRT tail verification) uses the
+            //   exponent's own
             //   normalised limb count because that length is public on this path —
             //   the authority's `bn_mod_exp_mont_fixed_top` uses `p->top * BN_BITS2`
             //   for the same reason (`bn_exp.c:633-637`). This is the only arm that
-            //   derives the loop width from the exponent, and only the blinding
-            //   refresh selects it. See [`LadderWidth::PublicExponent`] and
+            //   derives the loop width from the exponent, and every selector is a
+            //   public exponent. See [`LadderWidth::PublicExponent`] and
             //   [`mod_exp_core_consttime_policy`].
             match width {
                 LadderWidth::Policy {
@@ -1211,8 +1752,13 @@ pub(crate) unsafe fn bn_mod_exp_mont_impl(
                 // SAFETY: `r` is null-or-live per this function's `# Safety` section.
                 let dst = unsafe { as_mut(r) };
                 // The consttime path may carry a secret-derived result, so it is
-                // stored without a value-dependent trim branch.
-                c_int::from(if consttime {
+                // stored without a value-dependent trim branch. `fixed_top` keeps
+                // the result at the modulus` public limb count (the RSA CRT tail
+                // reads it again at that width, and a trimmed length would be a
+                // tainted control value there).
+                c_int::from(if fixed_top {
+                    store_consttime_fixed(dst, v, false, md.len())
+                } else if consttime {
                     store_consttime(dst, v, false, md.len())
                 } else {
                     store(dst, v, false)
@@ -1243,6 +1789,57 @@ pub unsafe extern "C" fn BN_mod_exp_mont_consttime(
     _ctx: *mut BnCtx,
     in_mont: *mut MontCtx,
 ) -> c_int {
+    // SAFETY: the caller's contract, forwarded unchanged.
+    unsafe { bn_mod_exp_mont_consttime_stored(r, a, p, m, _ctx, in_mont, false, None) }
+}
+
+/// [`BN_mod_exp_mont_consttime`] leaving the result at the modulus' public limb
+/// count.
+///
+/// The EC ladder's fixed-width `ladder_post` inverts a secret field element and
+/// then encodes and multiplies by it. With the normalised store the inverse's
+/// limb count is a function of its value, and the following operations read that
+/// count; this entry point keeps the same arithmetic and the same refusals while
+/// publishing through [`store_consttime_fixed`].
+///
+/// # Safety
+///
+/// As [`BN_mod_exp_mont_consttime`].
+pub(crate) unsafe fn bn_mod_exp_mont_consttime_fixed_top(
+    r: *mut BigNum,
+    a: *const BigNum,
+    p: *const BigNum,
+    m: *const BigNum,
+    ctx: *mut BnCtx,
+    in_mont: *mut MontCtx,
+) -> c_int {
+    // SAFETY: the caller's contract, forwarded unchanged; `fixed_top` is a
+    // representation choice, not a precondition.
+    unsafe { bn_mod_exp_mont_consttime_stored(r, a, p, m, ctx, in_mont, true, None) }
+}
+
+/// [`BN_mod_exp_mont_consttime`]'s body with a selectable output representation.
+///
+/// `fixed_top` leaves the result at the modulus' public limb count with every limb
+/// initialised ([`store_consttime_fixed`]), so a caller that reads it back at that
+/// width can take a [`FixedWidth`] slice by construction instead of re-growing and
+/// re-trimming it. Only the RSA CRT pair asks for this; every other caller keeps
+/// the normalised [`store_consttime`] representation.
+///
+/// # Safety
+///
+/// As `BN_mod_exp_mont`.
+#[allow(clippy::too_many_arguments)]
+unsafe fn bn_mod_exp_mont_consttime_stored(
+    r: *mut BigNum,
+    a: *const BigNum,
+    p: *const BigNum,
+    m: *const BigNum,
+    _ctx: *mut BnCtx,
+    in_mont: *mut MontCtx,
+    fixed_top: bool,
+    admitted_width: Option<usize>,
+) -> c_int {
     guard_ffi(0, || {
         // SAFETY: `a` is null-or-live per this function's `# Safety` section.
         let x = unsafe { as_ref(a) };
@@ -1260,6 +1857,38 @@ pub unsafe extern "C" fn BN_mod_exp_mont_consttime(
         let Some((md, _)) = parts_fallible(z) else {
             return 0;
         };
+        // The admitted arm is reached only from the RSA CRT pair, whose caller
+        // established `md`'s oddness and value width at key ingestion. It skips
+        // the zero/even scan, the value-length scan and the whole-modulus context
+        // comparison, so no branch or address here depends on the secret modulus.
+        if let Some(width) = admitted_width {
+            if width == 0 || md.len() != width {
+                return 0;
+            }
+            // SAFETY: `in_mont` is null-or-live per this function's `# Safety`
+            // section; the caller also guarantees it is the prepared domain for
+            // this exact modulus.
+            let Some(mc) = (unsafe { as_ref_mont(in_mont) }) else {
+                return 0;
+            };
+            if mc.n.len() != width {
+                return 0;
+            }
+            let prepared = mc.prepared();
+            return match crate::bn::arith::mod_exp_core_consttime_admitted(
+                &ad, pd, &md, width, &prepared,
+            ) {
+                // SAFETY: `r` is null-or-live per this function's `# Safety` section.
+                Some(v) => c_int::from(store_consttime_fixed(
+                    // SAFETY: as above.
+                    unsafe { as_mut(r) },
+                    v,
+                    false,
+                    width,
+                )),
+                None => 0,
+            };
+        }
         if refuses(&md) {
             // SAFETY: the site is a compile-time constant.
             unsafe { raise_site(&BN_EXP_622) };
@@ -1285,11 +1914,58 @@ pub unsafe extern "C" fn BN_mod_exp_mont_consttime(
         // loop width is the modulus' limb count, a public parameter.
         match mod_exp_core_consttime_from_parts_prepared(&ad, pd, &md, md.len(), prepared.as_ref())
         {
-            // SAFETY: `r` is null-or-live per this function's `# Safety` section;
-            // the result may derive from a secret exponent, so it is stored
+            // The result may derive from a secret exponent, so it is stored
             // without a value-dependent trim branch.
-            Some(v) => c_int::from(store_consttime(unsafe { as_mut(r) }, v, false, md.len())),
+            Some(v) => {
+                // SAFETY: `r` is null-or-live per this function's `# Safety` section.
+                let dst = unsafe { as_mut(r) };
+                c_int::from(if fixed_top {
+                    store_consttime_fixed(dst, v, false, md.len())
+                } else {
+                    store_consttime(dst, v, false, md.len())
+                })
+            }
             None => 0,
+        }
+    })
+}
+
+/// [`BN_mod_exp_mont_consttime_x2`] storing both halves at each modulus' width.
+///
+/// The RSA CRT pair reads them immediately through [`zero_extend_storage`]'s
+/// fixed-width fast path. The exported `_x2` entry point keeps the normalised
+/// output contract; this crate-internal variant exists only for that read pattern.
+///
+/// # Safety
+///
+/// As [`BN_mod_exp_mont_consttime`].
+#[allow(clippy::too_many_arguments)]
+pub(crate) unsafe fn bn_mod_exp_mont_consttime_x2_fixed(
+    r1: *mut BigNum,
+    a1: *const BigNum,
+    p1: *const BigNum,
+    m1: *const BigNum,
+    mont1: *mut MontCtx,
+    r2: *mut BigNum,
+    a2: *const BigNum,
+    p2: *const BigNum,
+    m2: *const BigNum,
+    mont2: *mut MontCtx,
+    ctx: *mut BnCtx,
+    admitted_width: Option<usize>,
+) -> c_int {
+    guard_ffi(0, || {
+        // SAFETY: the caller's `BN_mod_exp_mont_consttime` contract covers each
+        // half; `fixed_top` is a private representation choice, not a precondition.
+        if unsafe {
+            bn_mod_exp_mont_consttime_stored(r1, a1, p1, m1, ctx, mont1, true, admitted_width)
+        } == 0
+        {
+            return 0;
+        }
+        // SAFETY: as above, for the second half.
+        unsafe {
+            bn_mod_exp_mont_consttime_stored(r2, a2, p2, m2, ctx, mont2, true, admitted_width)
         }
     })
 }
@@ -1461,6 +2137,43 @@ mod tests {
         // SAFETY: `b` is live.
         assert_eq!(unsafe { BN_set_word(b, w) }, 1);
         b
+    }
+
+    /// An admitted preparation uses the stated public width instead of scanning
+    /// the modulus, records its bit length and `dirty_cnt` tag, and refuses a
+    /// width that does not describe the stored modulus.
+    #[test]
+    fn admitted_preparation_uses_the_stated_width_and_refuses_a_mismatch() {
+        // SAFETY: every object here is allocated by this test and live.
+        unsafe {
+            let m = new_owned(vec![0xffff_ffff_ffff_fffd], 0);
+            let mut slot: *mut MontCtx = core::ptr::null_mut();
+            // Two limbs is not this modulus' stored width: refused, slot unset.
+            assert!(bn_mont_ctx_set_locked_admitted(
+                &mut slot,
+                core::ptr::null_mut(),
+                m,
+                core::ptr::null_mut(),
+                2,
+                7
+            )
+            .is_null());
+            assert!(slot.is_null());
+            let ctx = bn_mont_ctx_set_locked_admitted(
+                &mut slot,
+                core::ptr::null_mut(),
+                m,
+                core::ptr::null_mut(),
+                1,
+                7,
+            );
+            assert!(!ctx.is_null());
+            assert_eq!(slot, ctx);
+            assert_eq!(mont_geometry_bits(ctx), Some(64));
+            assert_eq!(mont_built_dirty(ctx), Some(7));
+            BN_MONT_CTX_free(ctx);
+            BN_free(m);
+        }
     }
 
     /// Copy an object so an aliased-output case does not destroy the input used by
@@ -1977,6 +2690,9 @@ mod tests {
                 0,
                 "mod_mul_montgomery alias"
             );
+            // SAFETY: `x` was allocated by `copy_of` in this iteration and is not
+            // used again.
+            unsafe { BN_free(x) };
         }
 
         // BN_mod_exp_mont: r == a, r == p, and r == m.
@@ -2041,6 +2757,22 @@ mod tests {
         );
         // SAFETY: both are live.
         assert_eq!(unsafe { BN_ucmp(word_out, power) }, 0, "mont_word alias");
+
+        // The test owns every object it allocated. Release them all so Miri's
+        // leak checker sees a clean process exit; otherwise each `BN_new` and the
+        // Montgomery context are reported as test-scope leaks.
+        // SAFETY: every pointer below was allocated by `BN_new`/`word`/`copy_of`
+        // or `BN_MONT_CTX_new` in this test, is still live, and is not read after
+        // release.
+        unsafe {
+            for obj in [
+                mont_a, alias, back, alias_back, product, power, alias_a, alias_p, alias_m, ct,
+                word_out, a, b, m, p,
+            ] {
+                BN_free(obj);
+            }
+            BN_MONT_CTX_free(mont);
+        }
     }
 
     /// `BN_mod_exp_mont` dispatches on `BN_FLG_CONSTTIME`: the flagged call must
@@ -2281,6 +3013,8 @@ mod tests {
                                     m,
                                     mont,
                                     LadderWidth::PublicExponent,
+                                    None,
+                                    false,
                                 ),
                                 1,
                                 "public-exponent ladder m={m_limbs:?} e_width={e_width}"
@@ -2305,6 +3039,52 @@ mod tests {
             cases >= 100,
             "the population must be exercised, got {cases}"
         );
+    }
+
+    /// The RSA CRT tail entry point: a **public** exponent with no
+    /// `BN_FLG_CONSTTIME` anywhere still runs the fixed-pattern ladder, at the
+    /// exponent's whole-limb width, and answers the variable-time oracle. Plain
+    /// `BN_mod_exp_mont` is variable-time in exactly this shape, which is the
+    /// residue this entry point removes.
+    #[test]
+    fn the_public_exponent_entry_runs_the_ladder_without_a_flag() {
+        use crate::bn::arith::ladder_probe;
+
+        for m_limbs in adversarial_moduli() {
+            // SAFETY: every object is created, used and released inside this test.
+            unsafe {
+                let m = new_owned(m_limbs.clone(), 0);
+                let a = word(3);
+                let e = word(65537);
+                let r = BN_new();
+                ladder_probe::reset();
+                assert_eq!(
+                    bn_mod_exp_mont_public_exponent(r, a, e, m, core::ptr::null_mut()),
+                    1,
+                    "public-exponent entry m={m_limbs:?}"
+                );
+                assert_eq!(
+                    ladder_probe::ladder_bits(),
+                    vec![64],
+                    "a one-limb public exponent is a 64-bit fixed schedule"
+                );
+                assert_eq!(ladder_probe::vartime_bits(), Vec::<usize>::new());
+
+                let e_limbs = vec![65537u64];
+                let a_limbs = vec![3u64];
+                let Some(expected_limbs) = mod_exp_core(&a_limbs, &e_limbs, &m_limbs) else {
+                    unreachable!("the variable-time oracle answers every case")
+                };
+                let expected = new_owned(expected_limbs, 0);
+                assert_eq!(BN_ucmp(r, expected), 0, "entry vs variable-time oracle");
+
+                BN_free(expected);
+                BN_free(r);
+                BN_free(a);
+                BN_free(e);
+                BN_free(m);
+            }
+        }
     }
 
     /// The packed code `ERR_peek_error` reports for the local refusal site.
@@ -2506,7 +3286,7 @@ mod tests {
                 ladder_probe::reset();
                 let r = BN_new();
                 assert_eq!(
-                    bn_mod_exp_mont_impl(r, a, e, m, core::ptr::null_mut(), width),
+                    bn_mod_exp_mont_impl(r, a, e, m, core::ptr::null_mut(), width, None, false),
                     1
                 );
                 BN_free(r);

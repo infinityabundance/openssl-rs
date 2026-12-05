@@ -71,6 +71,9 @@ use core::sync::atomic::Ordering;
 use crate::bn::arith::BN_cmp;
 use crate::bn::ctx::{BN_GENCB_free, BN_GENCB_get_arg, BN_GENCB_new, BN_GENCB_set, BnGencb};
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{
+    CRYPTO_clear_free, CRYPTO_free, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_zalloc,
+};
 use crate::dh::backend::{
     ossl_dh_dup, ossl_dh_key_fromdata, ossl_dh_key_todata, ossl_dh_params_fromdata,
     ossl_dh_params_todata,
@@ -158,9 +161,6 @@ use crate::provider::slh_dsa_kmgmt::{
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::bio::print::BIO_snprintf;
 use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-use crate::runtime::mem::{
-    CRYPTO_clear_free, CRYPTO_free, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_zalloc,
-};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::NID_undef;
 use crate::runtime::owned_buf::OwnedBuf;

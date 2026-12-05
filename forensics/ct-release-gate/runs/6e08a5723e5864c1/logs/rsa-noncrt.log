@@ -1,0 +1,76 @@
+==32614== Memcheck, a memory error detector
+==32614== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==32614== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==32614== Command: /work/court/tmp/witness-scratch-final/bin/ct_rsa noncrt /work/courts/phase18/timing/fixtures/rsa2048.der
+==32614== Parent PID: 32567
+==32614== 
+==32614== Conditional jump or move depends on uninitialised value(s)
+==32614==    at 0x49FB7B3: BN_bn2binpad (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32614==    by 0x4CA1449: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32614==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==32614==    by 0x109F40: main (ct_rsa.c:303)
+==32614== 
+==32614== Use of uninitialised value of size 8
+==32614==    at 0x49FB7C0: BN_bn2binpad (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32614==    by 0x4CA1449: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32614==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==32614==    by 0x109F40: main (ct_rsa.c:303)
+==32614== 
+==32614== Conditional jump or move depends on uninitialised value(s)
+==32614==    at 0x49FB7C9: BN_bn2binpad (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32614==    by 0x4CA1449: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32614==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==32614==    by 0x109F40: main (ct_rsa.c:303)
+==32614== 
+==32614== Conditional jump or move depends on uninitialised value(s)
+==32614==    at 0x49FB7CF: BN_bn2binpad (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32614==    by 0x4CA1449: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32614==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==32614==    by 0x109F40: main (ct_rsa.c:303)
+==32614== 
+==32614== Use of uninitialised value of size 8
+==32614==    at 0x49FB7DB: BN_bn2binpad (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32614==    by 0x4CA1449: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32614==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==32614==    by 0x109F40: main (ct_rsa.c:303)
+==32614== 
+==32614== Conditional jump or move depends on uninitialised value(s)
+==32614==    at 0x49FB7F6: BN_bn2binpad (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32614==    by 0x4CA1449: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32614==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==32614==    by 0x109F40: main (ct_rsa.c:303)
+==32614== 
+==32614== Conditional jump or move depends on uninitialised value(s)
+==32614==    at 0x49FB814: BN_bn2binpad (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32614==    by 0x4CA1449: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32614==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==32614==    by 0x109F40: main (ct_rsa.c:303)
+==32614== 
+==32614== Conditional jump or move depends on uninitialised value(s)
+==32614==    at 0x49FB88C: BN_bn2binpad (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32614==    by 0x4CA1449: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32614==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==32614==    by 0x109F40: main (ct_rsa.c:303)
+==32614== 
+==32614== Conditional jump or move depends on uninitialised value(s)
+==32614==    at 0x49FB8CA: BN_bn2binpad (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32614==    by 0x4CA1449: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32614==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==32614==    by 0x109F40: main (ct_rsa.c:303)
+==32614== 
+==32614== Conditional jump or move depends on uninitialised value(s)
+==32614==    at 0x49FB9FB: BN_bn2binpad (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32614==    by 0x4CA1449: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32614==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==32614==    by 0x109F40: main (ct_rsa.c:303)
+==32614== 
+==32614== 
+==32614== HEAP SUMMARY:
+==32614==     in use at exit: 4,861 bytes in 71 blocks
+==32614==   total heap usage: 165 allocs, 94 frees, 31,754 bytes allocated
+==32614== 
+==32614== For a detailed leak analysis, rerun with: --leak-check=full
+==32614== 
+==32614== Use --track-origins=yes to see where uninitialised values come from
+==32614== For lists of detected and suppressed errors, rerun with: -s
+==32614== ERROR SUMMARY: 264 errors from 10 contexts (suppressed: 0 from 0)

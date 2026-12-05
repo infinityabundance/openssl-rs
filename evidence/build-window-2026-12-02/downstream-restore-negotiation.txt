@@ -1,0 +1,31 @@
+evidence/build-window-2026-12-02/downstream-restore-curl-court.txt:* SSL connection using TLSv1.3 / TLS_AES_256_GCM_SHA384 / [blank] / UNDEF
+evidence/build-window-2026-12-02/downstream-restore-curl-court.txt:http_code=200
+evidence/build-window-2026-12-02/downstream-restore-curl-court.txt:ssl_verify_result=0
+evidence/build-window-2026-12-02/downstream-restore-curl-court.txt:neg_http_code=000
+evidence/build-window-2026-12-02/downstream-restore-curl-court.txt:neg_ssl_verify_result=20
+evidence/build-window-2026-12-02/downstream-restore-curl-court.txt:curl_negative_exit=60
+evidence/build-window-2026-12-02/downstream-restore-curl-court.txt:concurrent_200s=16/16
+evidence/build-window-2026-12-02/downstream-restore-curl-court.txt:live_tls_probe.sh: OK
+evidence/build-window-2026-12-02/downstream-restore-openssh-court.txt:OpenSSH_10.5p1, OpenSSL 3.6.4 25 Aug 2026
+evidence/build-window-2026-12-02/downstream-restore-openssh-court.txt:  [PASS] default-negotiated: kex=mlkem768x25519-sha256 hostkey=ssh-ed25519 cipher/mac=chacha20-poly1305@openssh.com/<implicit> auth=publickey
+evidence/build-window-2026-12-02/downstream-restore-openssh-court.txt:  [PASS] x25519/ed25519/aes256-gcm: kex=curve25519-sha256 hostkey=ssh-ed25519 cipher/mac=aes256-gcm@openssh.com/<implicit> auth=publickey
+evidence/build-window-2026-12-02/downstream-restore-openssh-court.txt:  [PASS] dh-group14-sha256(bn)/ed25519/aes128-ctr: kex=diffie-hellman-group14-sha256 hostkey=ssh-ed25519 cipher/mac=aes128-ctr/hmac-sha2-256 auth=publickey
+evidence/build-window-2026-12-02/downstream-restore-openssh-court.txt:  [PASS] dh-group16-sha512(bn): kex=diffie-hellman-group16-sha512 hostkey=ssh-ed25519 cipher/mac=chacha20-poly1305@openssh.com/<implicit> auth=publickey
+evidence/build-window-2026-12-02/downstream-restore-openssh-court.txt:  [PASS] dh-group18-sha512(bn): kex=diffie-hellman-group18-sha512 hostkey=ssh-ed25519 cipher/mac=chacha20-poly1305@openssh.com/<implicit> auth=publickey
+evidence/build-window-2026-12-02/downstream-restore-openssh-court.txt:  [PASS] dh-gex-sha256(bn,moduli): kex=diffie-hellman-group-exchange-sha256 hostkey=ssh-ed25519 cipher/mac=chacha20-poly1305@openssh.com/<implicit> auth=publickey
+evidence/build-window-2026-12-02/downstream-restore-openssh-court.txt:  [PASS] ecdh-nistp256(kex)/ed25519/aes128-ctr: kex=ecdh-sha2-nistp256 hostkey=ssh-ed25519 cipher/mac=aes128-ctr/hmac-sha2-256 auth=publickey
+evidence/build-window-2026-12-02/downstream-restore-openssh-court.txt:  [PASS] ecdh-nistp384(kex)/ed25519: kex=ecdh-sha2-nistp384 hostkey=ssh-ed25519 cipher/mac=chacha20-poly1305@openssh.com/<implicit> auth=publickey
+evidence/build-window-2026-12-02/downstream-restore-openssh-court.txt:  [PASS] ecdh-nistp521(kex)/ed25519: kex=ecdh-sha2-nistp521 hostkey=ssh-ed25519 cipher/mac=chacha20-poly1305@openssh.com/<implicit> auth=publickey
+evidence/build-window-2026-12-02/downstream-restore-openssh-court.txt:  [PASS] ecdsa-hostkey(EXPECT FAIL: key parse defect): kex=ecdh-sha2-nistp256 hostkey=ecdsa-sha2-nistp256 cipher/mac=aes128-ctr/hmac-sha2-256 auth=publickey
+evidence/build-window-2026-12-02/downstream-restore-openssh-court.txt:  [PASS] chacha20-poly1305: kex=mlkem768x25519-sha256 hostkey=ssh-ed25519 cipher/mac=chacha20-poly1305@openssh.com/<implicit> auth=publickey
+evidence/build-window-2026-12-02/downstream-restore-openssh-court.txt:  [PASS] aes128-ctr/hmac-sha1: kex=mlkem768x25519-sha256 hostkey=ssh-ed25519 cipher/mac=aes128-ctr/hmac-sha1 auth=publickey
+evidence/build-window-2026-12-02/downstream-restore-openssh-court.txt:  [PASS] aes128-ctr/umac-64-etm: kex=mlkem768x25519-sha256 hostkey=ssh-ed25519 cipher/mac=aes128-ctr/umac-64-etm@openssh.com auth=publickey
+evidence/build-window-2026-12-02/downstream-restore-openssh-court.txt:  [PASS] rsa-hostkey/rsa-sha2-512(EXPECT FAIL: key parse defect): kex=mlkem768x25519-sha256 hostkey=rsa-sha2-512 cipher/mac=chacha20-poly1305@openssh.com/<implicit> auth=publickey
+evidence/build-window-2026-12-02/downstream-restore-openssh-court.txt:  [PASS] sntrup761x25519-sha512: kex=sntrup761x25519-sha512 hostkey=ssh-ed25519 cipher/mac=chacha20-poly1305@openssh.com/<implicit> auth=publickey
+evidence/build-window-2026-12-02/downstream-restore-openssh-court.txt:  [PASS] mlkem768x25519-sha256(PQ): kex=mlkem768x25519-sha256 hostkey=ssh-ed25519 cipher/mac=chacha20-poly1305@openssh.com/<implicit> auth=publickey
+evidence/build-window-2026-12-02/downstream-restore-openssh-court.txt:  [PASS] auth-ecdsa-userkey: kex=mlkem768x25519-sha256 hostkey=ssh-ed25519 cipher/mac=chacha20-poly1305@openssh.com/<implicit> auth=publickey
+evidence/build-window-2026-12-02/downstream-restore-openssh-court.txt:  [PASS] auth-rsa-userkey: kex=mlkem768x25519-sha256 hostkey=ssh-ed25519 cipher/mac=chacha20-poly1305@openssh.com/<implicit> auth=publickey
+evidence/build-window-2026-12-02/downstream-restore-openssh-court.txt:=== 6. ssh-agent login ===
+evidence/build-window-2026-12-02/downstream-restore-openssh-court.txt:  [PASS] agent login: AGENT_OK
+evidence/build-window-2026-12-02/downstream-restore-openssh-court.txt:concurrent_logins=16/16
+evidence/build-window-2026-12-02/downstream-restore-openssh-court.txt:=== SUMMARY: 31 pass, 0 fail ===

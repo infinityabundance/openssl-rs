@@ -526,7 +526,7 @@ fn admits_group(group: &EcGroup) -> bool {
         // The method must be exactly the plain prime-field ladder this engine
         // mirrors. A custom curve built through `EC_GROUP_new_curve_GFp` uses the
         // Montgomery method and fails here.
-        if !ec_method_field_is_plain(group.meth) {
+        if group.meth.is_null() || !ec_method_field_is_plain(&*group.meth) {
             return false;
         }
         let step_ok = (*group.meth).ladder_step.is_some_and(|step| {
@@ -558,13 +558,10 @@ fn admits_group(group: &EcGroup) -> bool {
     }
 }
 
-/// # Safety
-///
-/// `group` is NULL or a live `EC_GROUP`.
-pub(crate) unsafe fn admits(group: *const EcGroup) -> bool {
-    // SAFETY: the caller guarantees `group` is NULL or live; a non-NULL value is
-    // adopted once here and handed to the safe predicate.
-    match unsafe { group.as_ref() } {
+/// `group` is NULL or a live group; the caller adopts the raw slot into a
+/// borrow at its own boundary and this predicate reads only the borrow.
+pub(crate) fn admits(group: Option<&EcGroup>) -> bool {
+    match group {
         Some(group) => admits_group(group),
         None => false,
     }
@@ -1709,7 +1706,10 @@ mod tests {
             let c = Ctx::new();
             let generator = EC_GROUP_get0_generator(c.group);
             assert!(!generator.is_null());
-            assert!(admits(c.group), "the standard group must be admitted");
+            assert!(
+                admits(c.group.as_ref()),
+                "the standard group must be admitted"
+            );
 
             let mut rng = Rng(0x5046_5033_5046_5033);
             let before = probe::count();
@@ -1849,7 +1849,10 @@ mod tests {
         // SAFETY: the caller supplies a live group; points and a context are made
         // and released here.
         unsafe {
-            assert!(!admits(group), "the non-standard group must be refused");
+            assert!(
+                !admits(group.as_ref()),
+                "the non-standard group must be refused"
+            );
             let ctx = BN_CTX_new();
             assert!(!ctx.is_null());
             let fast = EC_POINT_new(group);
@@ -2006,7 +2009,10 @@ mod tests {
         // SAFETY: all objects live for the test and are released here.
         unsafe {
             let c = Ctx::new();
-            assert!(admits(c.group), "the standard group must be admitted");
+            assert!(
+                admits(c.group.as_ref()),
+                "the standard group must be admitted"
+            );
 
             // Four limbs, so the fixed-width private-scalar ingress admits the
             // `d` position and a bad operand in another position is what refuses
@@ -2317,7 +2323,10 @@ mod tests {
         // SAFETY: every object lives here; `Ctx` releases the group and context.
         unsafe {
             let c = Ctx::new();
-            assert!(admits(c.group), "the standard group must be admitted");
+            assert!(
+                admits(c.group.as_ref()),
+                "the standard group must be admitted"
+            );
             let order = (*c.group).order;
             let mont = (*c.group).mont_data;
             let mut e_limbs = ORDER_MODULUS.to_vec();
@@ -2372,7 +2381,7 @@ mod tests {
                 let inverse =
                     try_inverse_order(&*c.group, &x).expect("the admitted arm must answer");
                 assert!(crate::ec::smpl::store_coordinate(
-                    &raw mut fast,
+                    &mut fast,
                     inverse.as_limbs()
                 ));
                 assert_eq!(

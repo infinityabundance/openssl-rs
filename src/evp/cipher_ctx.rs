@@ -67,6 +67,7 @@ use crate::asn1::evp_asn1::{
 };
 use crate::asn1::layout::*;
 use crate::asn1::owned::OwnedBlock;
+use crate::crypto_abi::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
 use crate::evp::cipher::{
     evp_do_ciph_ctx_getparams, evp_do_ciph_ctx_setparams, EVP_CIPHER_free,
     EVP_CIPHER_get0_provider, EVP_CIPHER_get_block_size, EVP_CIPHER_get_flags,
@@ -83,7 +84,6 @@ use crate::provider::{ossl_provider_ctx, ossl_provider_libctx};
 use crate::rand::rand_lib::RAND_priv_bytes_ex;
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::NID_undef;
 use crate::runtime::obj::OBJ_nid2sn;
@@ -400,7 +400,7 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_reset(ctx: *mut EvpCipherCtx) -> c_int {
                 // SAFETY: `cipher_data` is this context's own seam-allocated block of at least
                 // `ctx_size` bytes: either the exact block this file allocated at the legacy init,
                 // or the block `EVP_CIPHER_CTX_set_cipher_data`'s contract admitted.
-                unsafe { crate::runtime::mem::OPENSSL_cleanse(cipher_data, ctx_size as usize) };
+                unsafe { crate::crypto_abi::OPENSSL_cleanse(cipher_data, ctx_size as usize) };
             }
         }
         // SAFETY: `ctx` is live.

@@ -71,6 +71,7 @@ use core::ptr;
 use crate::asn1::layout::Asn1String;
 use crate::asn1::prim::ASN1_INTEGER_to_BN;
 use crate::bn::bignum::{BN_free, BigNum};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_strdup};
 use crate::evp::digest::{EVP_MD_get0_name, EVP_MD_get_size, EvpMd};
 use crate::evp::pkey::{EVP_PKEY_free, EVP_PKEY_up_ref, EvpPkey};
 use crate::params::build::{
@@ -94,7 +95,6 @@ use crate::runtime::bio::Bio;
 use crate::runtime::err::{
     err_sites, raise_site, raise_site_data, ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark,
 };
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup};
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::stack::{
     OPENSSL_sk_free, OPENSSL_sk_num, OPENSSL_sk_pop_free, OPENSSL_sk_shift, OpenSslStack,
@@ -2825,7 +2825,7 @@ mod adv_probe {
     #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
     use super::*;
-    use crate::runtime::mem::CRYPTO_malloc;
+    use crate::crypto_abi::CRYPTO_malloc;
     use crate::ssl::adv_alloc;
 
     /// Load the two providers whose published `OSSL_OP_STORE` rows resolve the `file` loader.

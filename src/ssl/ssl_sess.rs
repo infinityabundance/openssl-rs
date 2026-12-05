@@ -134,7 +134,6 @@ use crate::runtime::ex_data::{
     CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_get_ex_data, CRYPTO_new_ex_data,
     CRYPTO_set_ex_data, CRYPTO_EX_INDEX_SSL_SESSION,
 };
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_str::OwnedCStr;
 use crate::runtime::refcount::{down_ref, up_ref, DownRef};
@@ -145,6 +144,7 @@ use crate::runtime::stack::{
 use crate::runtime::thread::{
     CRYPTO_THREAD_read_lock, CRYPTO_THREAD_unlock, CRYPTO_THREAD_write_lock,
 };
+use crate::ssl::crypto_abi::{CRYPTO_free, CRYPTO_memdup, CRYPTO_zalloc};
 use crate::ssl::ssl_asn1::{d2i_SSL_SESSION, i2d_SSL_SESSION};
 use crate::ssl::ssl_init::OPENSSL_init_ssl;
 use crate::ssl::ssl_lib::{

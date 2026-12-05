@@ -41,6 +41,7 @@ use core::ptr;
 
 use crate::asn1::owned::OwnedBlock;
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::OPENSSL_cleanse;
 use crate::decoder_meth::{
     OSSL_FUNC_DECODER_DECODE, OSSL_FUNC_DECODER_FREECTX, OSSL_FUNC_DECODER_NEWCTX,
     OSSL_FUNC_DECODER_SETTABLE_CTX_PARAMS, OSSL_FUNC_DECODER_SET_CTX_PARAMS,
@@ -67,7 +68,6 @@ use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::bio::sys::{strcmp, strlen};
 use crate::runtime::bio::BIO_free;
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::OPENSSL_cleanse;
 use crate::runtime::str::OPENSSL_strcasecmp;
 use crate::selftest::OsslCallback;
 

@@ -89,6 +89,7 @@ use crate::asn1::items::{ASN1_ANY_it, ASN1_INTEGER_it};
 use crate::asn1::layout::*;
 use crate::asn1::prim::ASN1_INTEGER_get;
 use crate::asn1::x_algor::{X509Algor, X509_ALGOR_it};
+use crate::crypto_abi::OPENSSL_cleanse;
 use crate::evp::cipher::{EVP_CIPHER_fetch, EVP_CIPHER_free, EvpCipher};
 use crate::evp::cipher_ctx::{
     EVP_CIPHER_CTX_get0_cipher, EVP_CIPHER_CTX_get_key_length, EVP_CIPHER_asn1_to_param,
@@ -108,7 +109,6 @@ use crate::runtime::bio::sys::strlen;
 use crate::runtime::err::{
     err_sites, raise_site, ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark,
 };
-use crate::runtime::mem::OPENSSL_cleanse;
 use crate::runtime::obj::{NID_hmacWithSHA1, NID_undef, OBJ_nid2sn, OBJ_obj2nid, OBJ_obj2txt};
 
 /// `EVP_MAX_KEY_LENGTH` — `include/openssl/evp.h:35`.

@@ -30,12 +30,12 @@
 
 use core::ffi::{c_char, c_int, c_uchar, c_uint, c_void};
 
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_zalloc};
 use crate::quic_vlint::{
     ossl_quic_vlint_encode, ossl_quic_vlint_encode_len, ossl_quic_vlint_encode_n,
     OSSL_QUIC_VLINT_4B_MIN,
 };
 use crate::runtime::buffer::{BUF_MEM_grow, BufMem};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
 
 /// `DEFAULT_BUF_SIZE` — the floor `WPACKET_reserve_bytes` grows a buffer to.
 const DEFAULT_BUF_SIZE: usize = 256;

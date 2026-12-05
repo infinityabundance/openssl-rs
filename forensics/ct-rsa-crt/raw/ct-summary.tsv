@@ -1,0 +1,9 @@
+case	mode	errors	contexts	carrier_contexts	valgrind_exit
+after_crt	crt	49226	241	0	99
+after_crt_exp	crt_exp	49203	220	0	99
+after_crt_primes	crt_primes	49226	241	0	99
+after_crt_ctl	crt_ctl	0	0	0	0
+after_noncrt	noncrt	263	9	0	99
+after_noncrt_ctl	noncrt_ctl	0	0	0	0
+before_crt	crt	62314	242	1	99
+before_crt_exp	crt_exp	13088	1	1	99

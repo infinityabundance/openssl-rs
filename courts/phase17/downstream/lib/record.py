@@ -34,7 +34,7 @@ PREFIX = {
 }
 PROGRAMS = ["curl", "git", "haproxy", "nginx", "openssh", "python"]
 AUTHORITY = "openssl-rt-3.6.4-r2"
-CANDIDATE_SHELL = "/work/artifacts/phase2/install"
+CANDIDATE_SHELL = "/work/artifacts/install-2ec587d7-adc238f3"
 
 
 def repo_root() -> Path:

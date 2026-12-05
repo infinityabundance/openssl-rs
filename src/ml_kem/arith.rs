@@ -1015,7 +1015,7 @@ pub(crate) unsafe fn cbd_2(
         let mut randbuf = [0u8; 4 * ML_KEM_DEGREE / 8];
 
         if prf(randbuf.as_mut_ptr(), randbuf.len(), in_, mdctx, key) == 0 {
-            crate::runtime::mem::OPENSSL_cleanse(randbuf.as_mut_ptr().cast(), randbuf.len());
+            crate::crypto_abi::OPENSSL_cleanse(randbuf.as_mut_ptr().cast(), randbuf.len());
             return 0;
         }
 
@@ -1042,7 +1042,7 @@ pub(crate) unsafe fn cbd_2(
             }
         }
 
-        crate::runtime::mem::OPENSSL_cleanse(randbuf.as_mut_ptr().cast(), randbuf.len());
+        crate::crypto_abi::OPENSSL_cleanse(randbuf.as_mut_ptr().cast(), randbuf.len());
         1
     }
 }
@@ -1063,7 +1063,7 @@ pub(crate) unsafe fn cbd_3(
         let mut randbuf = [0u8; 6 * ML_KEM_DEGREE / 8];
 
         if prf(randbuf.as_mut_ptr(), randbuf.len(), in_, mdctx, key) == 0 {
-            crate::runtime::mem::OPENSSL_cleanse(randbuf.as_mut_ptr().cast(), randbuf.len());
+            crate::crypto_abi::OPENSSL_cleanse(randbuf.as_mut_ptr().cast(), randbuf.len());
             return 0;
         }
 
@@ -1120,7 +1120,7 @@ pub(crate) unsafe fn cbd_3(
             }
         }
 
-        crate::runtime::mem::OPENSSL_cleanse(randbuf.as_mut_ptr().cast(), randbuf.len());
+        crate::crypto_abi::OPENSSL_cleanse(randbuf.as_mut_ptr().cast(), randbuf.len());
         1
     }
 }
@@ -1161,7 +1161,7 @@ pub(crate) unsafe fn gencbd_vector(
             ret = 1;
         }
 
-        crate::runtime::mem::OPENSSL_cleanse(input.as_mut_ptr().cast(), input.len());
+        crate::crypto_abi::OPENSSL_cleanse(input.as_mut_ptr().cast(), input.len());
         ret
     }
 }
@@ -1203,7 +1203,7 @@ pub(crate) unsafe fn gencbd_vector_ntt(
             ret = 1;
         }
 
-        crate::runtime::mem::OPENSSL_cleanse(input.as_mut_ptr().cast(), input.len());
+        crate::crypto_abi::OPENSSL_cleanse(input.as_mut_ptr().cast(), input.len());
         ret
     }
 }
@@ -1252,11 +1252,8 @@ pub(crate) unsafe fn encrypt_cpa(
 
         // FIPS 203 "y" vector
         if gencbd_vector_ntt(y, cbd_1, &mut counter, r, rank, mdctx, key) == 0 {
-            crate::runtime::mem::OPENSSL_cleanse(input.as_mut_ptr().cast(), input.len());
-            crate::runtime::mem::OPENSSL_cleanse(
-                (&raw mut v).cast(),
-                core::mem::size_of::<Scalar>(),
-            );
+            crate::crypto_abi::OPENSSL_cleanse(input.as_mut_ptr().cast(), input.len());
+            crate::crypto_abi::OPENSSL_cleanse((&raw mut v).cast(), core::mem::size_of::<Scalar>());
             return 0;
         }
         // FIPS 203 "v" scalar
@@ -1285,8 +1282,8 @@ pub(crate) unsafe fn encrypt_cpa(
                 ret = 1;
             }
         }
-        crate::runtime::mem::OPENSSL_cleanse(input.as_mut_ptr().cast(), input.len());
-        crate::runtime::mem::OPENSSL_cleanse((&raw mut v).cast(), core::mem::size_of::<Scalar>());
+        crate::crypto_abi::OPENSSL_cleanse(input.as_mut_ptr().cast(), input.len());
+        crate::crypto_abi::OPENSSL_cleanse((&raw mut v).cast(), core::mem::size_of::<Scalar>());
         ret
     }
 }
@@ -1320,10 +1317,7 @@ pub(crate) unsafe fn decrypt_cpa(
         scalar_compress(&mut v, 1);
         scalar_encode_1(out, &v);
 
-        crate::runtime::mem::OPENSSL_cleanse((&raw mut v).cast(), core::mem::size_of::<Scalar>());
-        crate::runtime::mem::OPENSSL_cleanse(
-            (&raw mut mask).cast(),
-            core::mem::size_of::<Scalar>(),
-        );
+        crate::crypto_abi::OPENSSL_cleanse((&raw mut v).cast(), core::mem::size_of::<Scalar>());
+        crate::crypto_abi::OPENSSL_cleanse((&raw mut mask).cast(), core::mem::size_of::<Scalar>());
     }
 }

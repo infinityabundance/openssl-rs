@@ -37,9 +37,9 @@
 use core::ffi::{c_int, c_void};
 use core::ptr;
 
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_zalloc};
 use crate::params::OsslParam;
 use crate::runtime::err::err_sites;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
 use crate::runtime::secure::{
     CRYPTO_secure_allocated, CRYPTO_secure_clear_free, CRYPTO_secure_zalloc,
 };

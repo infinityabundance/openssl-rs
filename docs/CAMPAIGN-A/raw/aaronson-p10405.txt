@@ -1,0 +1,51 @@
+SOURCE: https://scottaaronson.blog/?p=10405
+RETRIEVED: 2026-12-01 (UTC; see sources.json for exact timestamp)
+STATUS: FETCHED
+CATEGORY: BLOG_POST (personal blog; NOT mathematical authority)
+NORMALIZATION: HTML -> plain text; whitespace collapsed; typographic quotes/dashes ASCII-folded; excerpts elided with [...]. Wording unaltered. Comment excerpts attributed by author name where shown.
+
+TITLE: Now It Can Be Told
+AUTHOR: Scott Aaronson (Shtetl-Optimized)
+POSTED: Monday, November 30th, 2026, 12:17 pm
+
+[excerpt 1 -- main post]
+
+So, it appears that Anthropic is going to imminently release a paper entitled "Quasi-Polynomial Quantum Algorithms for Integral Lattices and Module Lattices of Small Rank Over Power-of-Two Cyclotomic Rings." [...]
+
+**Important Update (evening of Nov. 30):** Anthropic has finally released its paper on this; see also here for an initial assessment from the Cryptography Incident Review Group (CIRG) that Anthropic briefed, and here for very helpful commentary from Chris Peikert.
+
+The most important new piece of information is that, even while the scaling of the attack is n O(log n) (where n is the "structure degree") for any fixed lattice rank r, it's _also_ exponential in poly(r). Thus, while this is a much better scaling with n than was previously known or expected, and than we know how to achieve classically, the effect on RingLWE- and ModuleLWE-based encryption might **strongly** depend on whether or not the rank dependence can be improved. [...]
+
+[On the other hand, Noah Stephens-Davidowitz points out in my comment section that the NIST standard ML-KEM-512 uses only r=2--so in that case, the new attack is considered to be impractical "merely" because the constant factors are galactic. Personally, I'm deeply uncomfortable with any cryptosystem whose security rests only on constant factors, rather than on the hypothesis that any attack takes time that scales exponentially with some parameter, and that parameter being sufficiently large. As I noted before, astronomical constants can be and often are astronomically improved.]
+
+[...]
+
+For cryptographers, the paper title is pretty self-explanatory, but for those tuning in from home: the upshot is that some of the main forms of "post-quantum" cryptography that people had been switching to, on the advice of standards bodies like NIST, are not fully "post-quantum" at all. Specifically, assuming (as I henceforth will) that the claimed result is correct, the structured lattice problems called RingLWE and ModuleLWE can no longer be considered quantumly hard in an asymptotic sense [ **added:** at least, not in the low-rank case]. The AI discovered a quasipolynomial (meaning, n polylog(n)) time quantum algorithm to solve these problems, albeit one whose constants are apparently bad enough to render it impractical, even supposing you had a scalable quantum computer capable of running (e.g.) Shor's factoring algorithm. But constants can be and very often are improved!
+
+[...]
+
+Anyway, as I tried to explain to everyone last week, this is a major development in cryptanalysis, but _not_ an imminent danger to current encryption: firstly because the attack needs a quantum computer, secondly because of the huge constants, [ **added:** thirdly because of the exponential dependence on rank], and fourthly because these ModuleLWE-based systems apparently aren't used in isolation even when they're currently used. [...]
+
+[excerpt 2 -- selected reader/expert comments as rendered in the page]
+
+Comment #106, Noah Stephens-Davidowitz (verbatim excerpt):
+"Also, Anthropic did not assemble CIRG. We held a workshop with (roughly) this group; and at that workshop, we both discussed forming a group to handle things like this and learned about this result from Anthropic.
+And your correction "[at least not in the low-rank case]" still isn't right. 1) Even for Ring-LWE, the algorithm is currently thought to be galactic. 2) The most relevant case is ML-KEM-512 takes k = 2. So, the rank is essentially minimal for Module-LWE unless we're counting Ring-LWE as a degenerate case of Module-LWE. [...] I think that's pretty clearly low rank. But, that's exactly the parameter setting where we've been saying very loudly that the algorithm as it is today absolutely does not break anything. So, saying Module-LWE "can no longer be considered quantumly hard" in the low-rank case is both inaccurate and risks suggesting that ML-KEM-512 is broken, which would be a very big deal."
+
+Comment #111, Noah Stephens-Davidowitz (verbatim excerpt):
+"The good news is that there seem to be multiple reasons that the algorithm is galactic. The algorithm really splits more-or-less cleanly into two steps: (1) a beautiful quantum algorithm for finding unit vectors in an integral lattice in n dimensions in time ~n^{4log_2 n}, which after some tricks and a QFT gives you vectors in the dual of such a lattice with length ~n; and (2) a quite complicated classical reduction from structured lattice problems to this lattice problem.
+The quantum part isn't quite galactic, but it is kind of stellar E.g., the simplest way of interpreting ML-KEM-512 as a lattice problem yields dimension 1024, which is already time 2^{400}, ignoring lower-order terms. [...]
+The resulting algorithm as written is comically absurdly ridiculously galactic. After all the tensor-product dust settles, you end up with lattices whose dimension is significantly larger than 2^{10,000}. [...]
+The bad news is that the algorithm is very complicated, the paper is AI slop, and we have not understood it adequately yet. [...]"
+
+Comment #43, VL (verbatim excerpt):
+"Module lattices are modules of rank r and degree n, so being polylog in n is not enough. If the Anthropic algorithm is still exponential in the rank, and the degree is some fixed constant (e.g. 64,128,256), then does it really matter much (in practice) if the attack is now exp(poly(r)*polylog(n)) instead of exp(r*n) as was previously believed? The constants are really what matter here. And asymptotically, it matters which parameter you increase to increase hardness. The NIST standards, in fact, fix n and vary r to increase hardness."
+
+Comment #80, VL (verbatim excerpt):
+"If one fixes the degree n=256 (as in ML-KEM and ML-DSA) and keeps increasing the rank, the hardness grows at the same rate regardless of what the best algorithm is for the ring part (exponential or quasi-polynomial). So the growth is still exponential in the rank exactly as before (well, now that we have the actual paper out, we know it grows even more than exponentially). The only thing that the quasi-polynomial improvement does is it starts the problem off easier for some (large-enough) ring degree when the rank is fixed. So it's misleading to say that there is a quasi-polynomial algorithm for Module-LWE. You have to specify what's the parameter that you're varying in the asymptote."
+
+Comment #120, Viktor Dukhovni (verbatim excerpt):
+"Therefore for e.g. ML-KEM what matters is not whether Module-LWE over a field extension of degree 2^n is exponentially hard for large-enough n, but rather whether ML-KEM-512/768/1024 still meet or exceed their target work-factors [...] So we only care about 2^n = 256, the specific qs (field characteristics) and the three standardised module ranks. What happens for larger n only matters to the extent that "improved" attack asymptotics translate to realistic workfactors for the standard parameters."
+
+Comment #153, Thomas Debris-Alazard (verbatim excerpt):
+"The ML-KEM scheme has fixed a n=256, and growing k=2,3,4, giving respectively MLKEM-512/768/1024. Therefore I do not think presenting the attack as quasi-poly with a large constant is asymptotically valid. It's rather super-(duper)-exponential, maybe with a small constant due to k=d/256."

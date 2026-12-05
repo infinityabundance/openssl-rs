@@ -1,0 +1,45 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.01s
+     Running unittests src/lib.rs (target/debug/deps/openssl_rs-1d7d0450c203e5d1)
+
+running 38 tests
+test dsa::ossl::tests::the_finish_hook_clears_the_mont_cache_it_releases ... ok
+test dsa::ossl::tests::dsa_verify_pair_uses_the_public_exponents_bit_lengths ... ok
+test dsa::ossl::tests::fermat_inverse_uses_the_group_order_width ... ok
+test rsa::ossl::tests::a_first_use_rng_callback_may_reenter_rsa_decryption ... ok
+test rsa::ossl::tests::a_panic_at_each_fallible_step_leaves_no_entry_and_the_next_attempt_succeeds ... ok
+test rsa::ossl::tests::a_method_transition_drops_blindings_that_borrow_the_released_cache ... ok
+test rsa::ossl::tests::a_blinded_private_operation_does_not_take_the_crt_tail_fallback ... ok
+test rsa::ossl::tests::an_unblinded_object_is_released_without_faulting ... ok
+test rsa::ossl::tests::a_peer_wait_that_is_never_satisfied_is_the_bounded_timeout ... ok
+test rsa::ossl::tests::a_reentrant_call_for_the_mid_initialisation_object_is_refused ... ok
+test rsa::ossl::tests::an_rng_callback_that_destroys_the_object_publishes_nothing ... ok
+test rsa::ossl::tests::concurrent_first_use_installs_exactly_one_secret ... ok
+test rsa::ossl::tests::destruction_during_initialisation_is_a_defined_refusal ... ok
+test rsa::ossl::tests::every_invariant_has_a_fault_the_exploration_catches ... ok
+test rsa::ossl::tests::external_key_pkcs1_decryption_does_not_distinguish_padding ... ok
+test rsa::ossl::tests::every_allocation_failure_in_rsa_crt_returns_an_error ... ok
+test rsa::ossl::tests::rng_and_allocation_failure_publish_nothing ... ok
+test rsa::ossl::tests::ctgrind_rsa_crt_secret_moduli ... ok
+test rsa::ossl::tests::internal_key_pkcs1_decryption_is_unchanged ... ok
+test rsa::ossl::tests::the_blinding_array_round_trips_through_the_object ... ok
+test rsa::ossl::tests::the_default_method_is_a_pointer_store ... ok
+test rsa::ossl::tests::the_default_table_is_the_authoritys ... ok
+test rsa::ossl::tests::rsa_crt_pair_uses_each_primes_limb_count ... ok
+test rsa::ossl::tests::rsa_public_operations_use_the_public_exponent_bit_length ... ok
+test rsa::ossl::tests::the_finish_hook_clears_every_slot_it_releases ... ok
+test rsa::ossl::tests::the_kdk_is_a_function_of_the_exponent_and_the_ciphertext ... ok
+test rsa::ossl::tests::the_lifecycle_hooks_set_the_caches_and_release_nothing_they_do_not_own ... ok
+test rsa::ossl::tests::the_low_limb_read_is_the_x931_input ... ok
+test rsa::ossl::tests::the_model_agrees_with_the_store_on_the_named_scenarios ... ok
+test rsa::ossl::tests::the_external_synthetic_answer_is_not_attacker_computable ... ok
+test rsa::ossl::tests::the_public_only_key_gets_a_secret_that_is_not_the_public_hash ... ok
+test rsa::ossl::tests::the_smooth_and_slow_crt_arms_agree_and_the_blinding_cancels ... ok
+test rsa::ossl::tests::the_state_machine_exploration_finds_no_invariant_violation ... ok
+test rsa::ossl::tests::the_tls_shaped_padding_check_answers_one_length ... ok
+test runtime::bio::bss_dgram::tests::ossl_time_round_trips_and_rounds_up ... ok
+test rsa::ossl::tests::ctgrind_rsa_crt_secret_exponents ... ok
+test rsa::ossl::tests::the_prepared_crt_path_answers_what_the_unprepared_path_answers ... ok
+test rsa::ossl::tests::the_external_length_channel_is_measured ... ok
+
+test result: ok. 38 passed; 0 failed; 0 ignored; 0 measured; 2700 filtered out; finished in 29.07s
+

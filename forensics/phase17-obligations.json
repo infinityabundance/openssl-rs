@@ -90,7 +90,7 @@
     {
       "name": "phase-17-courts",
       "path": "artifacts/phase17/COURTS.json",
-      "sha256": "511d59357364f8435ce028d8313e077ee2c18310cc33cd62029b248cba2691d3"
+      "sha256": "1217387023b7527156e5ef0abffb82262b09f586fbcdc3fb065aa26ce58e7315"
     }
   ],
   "kind": "phase17-obligations",

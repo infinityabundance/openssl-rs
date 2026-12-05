@@ -30,19 +30,25 @@ use core::ffi::c_int;
 use core::ptr;
 
 use crate::bn::arith::{
-    BN_add, BN_add_word, BN_cmp, BN_lshift, BN_mod_add, BN_mod_add_quick, BN_mod_inverse_consttime,
+    mod_add_reduced_ct_fixed, mod_inverse_fixed_width, mod_lshift1_quick_fixed,
+    mod_lshift_quick_fixed, mod_mul_fixed_width, mod_sub_reduced_ct_fixed, BN_add, BN_add_word,
+    BN_cmp, BN_lshift, BN_mod_add, BN_mod_add_quick, BN_mod_inverse_consttime,
     BN_mod_lshift1_quick, BN_mod_lshift_quick, BN_mod_mul, BN_mod_sqr, BN_mod_sub_quick,
     BN_mul_word, BN_nnmod, BN_rshift1, BN_ucmp, BN_usub,
 };
+use crate::bn::barrett::BarrettCtx;
 use crate::bn::bignum::{
-    as_mut, BN_clear_free, BN_copy, BN_free, BN_is_odd, BN_is_one, BN_is_zero, BN_new, BN_num_bits,
-    BN_set_negative, BN_set_word, BN_value_one, BN_zero_ex, BigNum,
+    as_mut, as_ref, magnitude, store_consttime_fixed, BN_clear_free, BN_copy, BN_free, BN_is_odd,
+    BN_is_one, BN_is_zero, BN_new, BN_num_bits, BN_set_negative, BN_set_word, BN_value_one,
+    BN_zero_ex, BigNum,
 };
 use crate::bn::ctx::{
     BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new_ex, BN_CTX_secure_new_ex, BN_CTX_start, BnCtx,
 };
 use crate::bn::limbs;
+use crate::bn::mont::{mod_mul_montgomery_fixed_width, to_montgomery_fixed_width, MontCtx};
 use crate::bn::rand::BN_priv_rand_range_ex;
+use crate::crypto_abi::CRYPTO_malloc_array;
 use crate::ec::ecdh_ossl::ossl_ecdh_simple_compute_key;
 use crate::ec::ecdsa_ossl::{
     ossl_ecdsa_simple_sign_setup, ossl_ecdsa_simple_sign_sig, ossl_ecdsa_simple_verify_sig,
@@ -58,7 +64,7 @@ use crate::ec::lib::{
     EC_POINT_invert, EC_POINT_is_at_infinity, EC_POINT_set_Jprojective_coordinates_GFp,
     EC_POINT_set_affine_coordinates, EC_POINT_set_to_infinity,
 };
-use crate::ec::p256::Canonical4;
+use crate::ec::p256::{Canonical4, FIELD_MODULUS};
 use crate::ec::{
     EcComputeKeyFn, EcFieldMulFn, EcFieldSqrFn, EcGroup, EcGroupCheckDiscriminantFn, EcGroupCopyFn,
     EcGroupFinishFn, EcGroupGetCurveFn, EcGroupInitFn, EcGroupQueryFn, EcGroupSetCurveFn,
@@ -71,7 +77,6 @@ use crate::ec::{
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
 use crate::runtime::err::{ERR_pop_to_mark, ERR_set_mark};
-use crate::runtime::mem::CRYPTO_malloc_array;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::NID_X9_62_prime_field;
 use crate::runtime::owned_buf::OwnedBuf;
@@ -910,20 +915,10 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_point_get_affine_coordinates(
 
             if BN_is_one(z_) != 0 {
                 if (*meth).field_decode.is_some() {
-                    if !x.is_null()
-                        && (*meth)
-                            .field_decode
-                            .map_or(1, |f| f(group, x, (*point).x, ctx))
-                            == 0
-                    {
+                    if !x.is_null() && !decode_affine_coordinate(group, x, (*point).x, ctx) {
                         break 'err;
                     }
-                    if !y.is_null()
-                        && (*meth)
-                            .field_decode
-                            .map_or(1, |f| f(group, y, (*point).y, ctx))
-                            == 0
-                    {
+                    if !y.is_null() && !decode_affine_coordinate(group, y, (*point).y, ctx) {
                         break 'err;
                     }
                 } else {
@@ -2156,28 +2151,60 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_field_inv(
                 }
             }
 
-            let field_mul = match (*(*group).meth).field_mul {
+            let meth = (*group).meth;
+            // The P-256 prime field has a fixed-width product and inverse; every
+            // other method keeps the authority's normalising field operations. The
+            // modulus identity is public geometry, so this selection is not a branch
+            // on a secret value.
+            let fixed = if ec_method_field_is_plain(&*meth)
+                && (*(*group).field).d.as_slice() == FIELD_MODULUS.as_slice()
+            {
+                BarrettCtx::new(&(*(*group).field).d)
+            } else {
+                None
+            };
+            let field_mul = match (*meth).field_mul {
                 Some(f) => f,
                 None => break 'err,
             };
 
             /* r := a * e */
-            if field_mul(group, r, a, e, ctx) == 0 {
+            let blinded = match fixed.as_ref() {
+                // SAFETY: `r`, `a` and `e` are live per the enclosing contract, and
+                // `bar` is the prepared public modulus.
+                Some(bar) => mod_mul_fixed_width(bar, r, a, e),
+                // SAFETY: the method's own field multiplication, live per the chain above.
+                None => field_mul(group, r, a, e, ctx) != 0,
+            };
+            if !blinded {
                 break 'err;
             }
             /* r := 1/(a * e) */
             // `r` is `a * e`, with `a` the (secret on signing) field element and
             // `e` the authority's random blinding factor; `group->field` is the
-            // public prime modulus and is odd, so this is inside the
-            // fixed-iteration binary EEA's domain. The authority's structure —
-            // blind, invert, unblind — is preserved; only the inversion's
-            // execution is made independent of the field element's value.
-            if BN_mod_inverse_consttime(r, r, (*group).field).is_null() {
+            // public prime modulus and is odd. The authority's structure — blind,
+            // invert, unblind — is preserved. The fixed-width path computes the same
+            // `(a*e)^(p-2) = (a*e)^-1` by a public-exponent window, so neither the
+            // schedule nor the stored width follows the field element's value.
+            let inverted = match fixed.as_ref() {
+                // SAFETY: `r` is live; the prepared modulus is prime (an EC field).
+                Some(bar) => mod_inverse_fixed_width(bar, r, r),
+                // SAFETY: the pointers are live per the enclosing contract; `r` and
+                // `(*group).field` are inside the constant-time EEA's domain.
+                None => !BN_mod_inverse_consttime(r, r, (*group).field).is_null(),
+            };
+            if !inverted {
                 raise_site(&err_sites::ECP_SMPL_1405);
                 break 'err;
             }
             /* r := e/(a * e) = 1/a */
-            if field_mul(group, r, r, e, ctx) == 0 {
+            let unblinded = match fixed.as_ref() {
+                // SAFETY: as for the blinded product above.
+                Some(bar) => mod_mul_fixed_width(bar, r, r, e),
+                // SAFETY: the method's own field multiplication, live per the chain above.
+                None => field_mul(group, r, r, e, ctx) != 0,
+            };
+            if !unblinded {
                 break 'err;
             }
 
@@ -2297,19 +2324,47 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_ladder_pre(
         let t5 = (*s).y;
 
         let meth = (*group).meth;
-        let field_sqr = (*meth).field_sqr;
-        let field_mul = (*meth).field_mul;
+        // The P-256 prime field takes the fixed-width product, so the coordinates
+        // this step writes keep the modulus' public limb width. The selection is on
+        // the public modulus identity, not on any value.
+        let fixed = if ec_method_field_is_plain(&*meth)
+            && (*(*group).field).d.as_slice() == FIELD_MODULUS.as_slice()
+        {
+            BarrettCtx::new(&(*(*group).field).d)
+        } else {
+            None
+        };
+        let field_mul = |g: *const EcGroup,
+                         dst: *mut BigNum,
+                         a: *const BigNum,
+                         b: *const BigNum,
+                         c: *mut BnCtx|
+         -> c_int {
+            match fixed.as_ref() {
+                // SAFETY: every pointer is live per the enclosing contract, and the
+                // prepared modulus is the group's own public field.
+                Some(bar) => c_int::from(mod_mul_fixed_width(bar, dst, a, b)),
+                // SAFETY: the method's own field multiplication, live per the enclosing contract.
+                None => match (*meth).field_mul {
+                    Some(f) => f(g, dst, a, b, c),
+                    None => 0,
+                },
+            }
+        };
+        let field_sqr =
+            |g: *const EcGroup, dst: *mut BigNum, a: *const BigNum, c: *mut BnCtx| -> c_int {
+                match fixed.as_ref() {
+                    // SAFETY: as in `field_mul` above.
+                    Some(bar) => c_int::from(mod_mul_fixed_width(bar, dst, a, a)),
+                    // SAFETY: the method's own field squaring, live per the enclosing contract.
+                    None => match (*meth).field_sqr {
+                        Some(f) => f(g, dst, a, c),
+                        None => 0,
+                    },
+                }
+            };
 
         let ok = {
-            let field_sqr = match field_sqr {
-                Some(f) => f,
-                None => return 0,
-            };
-            let field_mul = match field_mul {
-                Some(f) => f,
-                None => return 0,
-            };
-
             (*p).z_is_one != 0 /* r := 2p */
                 && field_sqr(group, t3, (*p).x, ctx) != 0
                 && BN_mod_sub_quick(t4, t3, (*group).a, (*group).field) != 0
@@ -2357,11 +2412,6 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_ladder_pre(
             }
         }
 
-        let field_mul = match (*meth).field_mul {
-            Some(f) => f,
-            None => return 0,
-        };
-
         /* blind r and s independently */
         if field_mul(group, (*r).z, (*r).z, (*r).y, ctx) == 0
             || field_mul(group, (*r).x, (*r).x, (*r).y, ctx) == 0
@@ -2380,6 +2430,16 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_ladder_pre(
 
 /// `int ossl_ec_GFp_simple_ladder_step(const EC_GROUP *group, EC_POINT *r, EC_POINT *s,
 /// EC_POINT *p, BN_CTX *ctx)` — `crypto/ec/ecp_smpl.c:1560-1623`.
+///
+/// The six modular additions are the authority's fixed-top
+/// `bn_mod_add_fixed_top`, modelled by [`mod_add_reduced_ct`]. The crate's
+/// `BN_mod_add_quick` is the general `BN_uadd` + `limbs::cmp` + conditional
+/// `BN_usub` sequence instead, so using it here would branch on the magnitude of
+/// a sum derived from the scalar six times per bit (measured: ctgrind on a
+/// tainted P-384 scalar reports `BN_mod_add_quick`/`limbs::cmp`/`BN_usub`
+/// contexts). Every addend is already reduced, which is the fixed helper's
+/// arithmetic precondition. The other `_quick` operations are the authority's
+/// own value-dependent forms and are preserved.
 ///
 /// # Safety
 ///
@@ -2415,46 +2475,245 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_ladder_step(
                 _ => break 'err,
             };
 
+            // The authority's ladder step calls `BN_mod_add_quick`, whose
+            // fixed-top body masks the conditional subtraction at the modulus'
+            // public width. The crate's `BN_mod_add_quick` is the general
+            // `BN_uadd` + `limbs::cmp` + conditional `BN_usub` sequence, which
+            // branches on the magnitude of a sum derived from the scalar. These
+            // six adds run six times per scalar bit, so they take the fixed
+            // masked form directly: every addend is already reduced in
+            // `[0, group->field)` (a field-product or a prior ladder output),
+            // which is `mod_add_reduced_ct`'s precondition. The plain-field
+            // P-256 path does not reach this step; P-384/P-521 and the
+            // Montgomery method (all non-P-256 named curves here) do.
             if t6.is_null()
                 || field_mul(group, t6, (*r).x, (*s).x, ctx) == 0
                 || field_mul(group, t0, (*r).z, (*s).z, ctx) == 0
                 || field_mul(group, t4, (*r).x, (*s).z, ctx) == 0
                 || field_mul(group, t3, (*r).z, (*s).x, ctx) == 0
                 || field_mul(group, t5, (*group).a, t0, ctx) == 0
-                || BN_mod_add_quick(t5, t6, t5, (*group).field) == 0
-                || BN_mod_add_quick(t6, t3, t4, (*group).field) == 0
+                || !mod_add_reduced_ct_fixed(t5, t6, t5, (*group).field)
+                || !mod_add_reduced_ct_fixed(t6, t3, t4, (*group).field)
                 || field_mul(group, t5, t6, t5, ctx) == 0
                 || field_sqr(group, t0, t0, ctx) == 0
-                || BN_mod_lshift_quick(t2, (*group).b, 2, (*group).field) == 0
+                || !mod_lshift_quick_fixed(t2, (*group).b, 2, (*group).field)
                 || field_mul(group, t0, t2, t0, ctx) == 0
-                || BN_mod_lshift1_quick(t5, t5, (*group).field) == 0
-                || BN_mod_sub_quick(t3, t4, t3, (*group).field) == 0
+                || !mod_lshift1_quick_fixed(t5, t5, (*group).field)
+                || !mod_sub_reduced_ct_fixed(t3, t4, t3, (*group).field)
                 /* s->Z coord output */
                 || field_sqr(group, (*s).z, t3, ctx) == 0
                 || field_mul(group, t4, (*s).z, (*p).x, ctx) == 0
-                || BN_mod_add_quick(t0, t0, t5, (*group).field) == 0
+                || !mod_add_reduced_ct_fixed(t0, t0, t5, (*group).field)
                 /* s->X coord output */
-                || BN_mod_sub_quick((*s).x, t0, t4, (*group).field) == 0
+                || !mod_sub_reduced_ct_fixed((*s).x, t0, t4, (*group).field)
                 || field_sqr(group, t4, (*r).x, ctx) == 0
                 || field_sqr(group, t5, (*r).z, ctx) == 0
                 || field_mul(group, t6, t5, (*group).a, ctx) == 0
-                || BN_mod_add_quick(t1, (*r).x, (*r).z, (*group).field) == 0
+                || !mod_add_reduced_ct_fixed(t1, (*r).x, (*r).z, (*group).field)
                 || field_sqr(group, t1, t1, ctx) == 0
-                || BN_mod_sub_quick(t1, t1, t4, (*group).field) == 0
-                || BN_mod_sub_quick(t1, t1, t5, (*group).field) == 0
-                || BN_mod_sub_quick(t3, t4, t6, (*group).field) == 0
+                || !mod_sub_reduced_ct_fixed(t1, t1, t4, (*group).field)
+                || !mod_sub_reduced_ct_fixed(t1, t1, t5, (*group).field)
+                || !mod_sub_reduced_ct_fixed(t3, t4, t6, (*group).field)
                 || field_sqr(group, t3, t3, ctx) == 0
                 || field_mul(group, t0, t5, t1, ctx) == 0
                 || field_mul(group, t0, t2, t0, ctx) == 0
                 /* r->X coord output */
-                || BN_mod_sub_quick((*r).x, t3, t0, (*group).field) == 0
-                || BN_mod_add_quick(t3, t4, t6, (*group).field) == 0
+                || !mod_sub_reduced_ct_fixed((*r).x, t3, t0, (*group).field)
+                || !mod_add_reduced_ct_fixed(t3, t4, t6, (*group).field)
                 || field_sqr(group, t4, t5, ctx) == 0
                 || field_mul(group, t4, t4, t2, ctx) == 0
                 || field_mul(group, t1, t1, t3, ctx) == 0
-                || BN_mod_lshift1_quick(t1, t1, (*group).field) == 0
+                || !mod_lshift1_quick_fixed(t1, t1, (*group).field)
                 /* r->Z coord output */
-                || BN_mod_add_quick((*r).z, t4, t1, (*group).field) == 0
+                || !mod_add_reduced_ct_fixed((*r).z, t4, t1, (*group).field)
+            {
+                break 'err;
+            }
+
+            ret = 1;
+        }
+
+        BN_CTX_end(ctx);
+    }
+    ret
+}
+
+/// `dst = a * b mod group->field` in the Montgomery domain, stored at the
+/// modulus' public width.
+///
+/// The product is [`mod_mul_montgomery_fixed_width`], which reads the operands'
+/// limb counts; the ladder's operands are always exactly `width` limbs, so the
+/// only length the helper observes is public geometry. `a` and `b` may alias
+/// `out` (the step squares in place): both shared reads end before the store.
+///
+/// # Safety
+///
+/// `mont` is a live, immutable Montgomery context for `group->field`; `out`, `a`
+/// and `b` are live `BIGNUM`s; `a` and `b` hold residues in `[0, group->field)`.
+unsafe fn mont_mul_fixed_store(
+    mont: *const MontCtx,
+    out: *mut BigNum,
+    a: *const BigNum,
+    b: *const BigNum,
+    width: usize,
+) -> bool {
+    // SAFETY: the caller's contract makes every pointer live and the contexts
+    // distinct; the shared views end before `out` is borrowed.
+    let product = unsafe {
+        let ad = magnitude(as_ref(a));
+        let bd = magnitude(as_ref(b));
+        match mod_mul_montgomery_fixed_width(mont, ad, bd) {
+            Some(v) => v,
+            None => return false,
+        }
+    };
+    // SAFETY: `out` is live per this function's `# Safety` section.
+    store_consttime_fixed(unsafe { as_mut(out) }, product, false, width)
+}
+
+/// Zero-extend a point coordinate to the modulus' public width in place.
+///
+/// This is the one staging step between the authority's normalised
+/// coordinates and the ladder's fixed-width state. It reads `src.get(i)` for
+/// `i in 0..width`; a coordinate's trimmed `d.len()` is the residual length read
+/// the plain workspace also records (`stage_fixed_width_exponent`). The write is
+/// [`store_consttime_fixed`] at the public width, so every later read sees a
+/// limb count that is geometry.
+///
+/// # Safety
+///
+/// `bn` is a live, uniquely-owned `BIGNUM` whose value is in `[0, group->field)`;
+/// `width` is that modulus' limb count.
+pub(crate) unsafe fn stage_coordinate_fixed(bn: *mut BigNum, width: usize) -> bool {
+    // SAFETY: `bn` is live and uniquely owned per this function's contract; the
+    // shared view ends before the store borrows it mutably.
+    let fixed = unsafe {
+        let src = magnitude(as_ref(bn));
+        if src.len() > width {
+            return false;
+        }
+        let Some(mut v) = crate::runtime::alloc::try_zeroed(width, 0u64) else {
+            return false;
+        };
+        for (i, slot) in v.iter_mut().enumerate() {
+            *slot = src.get(i).copied().unwrap_or(0);
+        }
+        v
+    };
+    // SAFETY: `bn` is live per this function's `# Safety` section.
+    store_consttime_fixed(unsafe { as_mut(bn) }, fixed, false, width)
+}
+
+/// Stage the X and Z coordinates of a ladder point at the modulus' public width.
+///
+/// The ladder step reads and writes only X and Z; `Y` is not part of the
+/// Montgomery ladder's state (`ladder_post` recomputes `r->Y`), so it is left
+/// alone here and in [`crate::ec::mult`]'s fixed conditional swap.
+///
+/// # Safety
+///
+/// `p` is a live point whose X/Z coordinates are live in `[0, group->field)`.
+pub(crate) unsafe fn stage_point_xz_fixed(p: *mut EcPoint, width: usize) -> bool {
+    // SAFETY: the enclosing function's `# Safety` section covers the two slots.
+    unsafe { stage_coordinate_fixed((*p).x, width) && stage_coordinate_fixed((*p).z, width) }
+}
+
+/// `int ossl_ec_GFp_simple_ladder_step` for a Montgomery-encoded field, run over
+/// fixed-width state.
+///
+/// The authority's dataflow at `crypto/ec/ecp_smpl.c:1560-1623` is reproduced
+/// step for step: the same thirteen multiplications, seven squarings, six modular
+/// additions, six modular subtractions and three shifts over the same operand
+/// pairs. The difference is storage and reduction: the products go through
+/// [`mod_mul_montgomery_fixed_width`] (the same Montgomery domain
+/// `ossl_ec_GFp_mont_field_mul` uses, including the admitted Solinas/Mersenne
+/// kernels), the additions and subtractions through
+/// [`mod_add_reduced_ct_fixed`]/[`mod_sub_reduced_ct_fixed`], and the shifts
+/// through [`mod_lshift_quick_fixed`]/[`mod_lshift1_quick_fixed`]. Every result
+/// is stored with [`store_consttime_fixed`] at `group->field.d.len()` limbs, so
+/// no operand the next operation reads has a secret-derived length.
+///
+/// `r` and `s` must already have been staged by [`stage_point_xz_fixed`]; the
+/// output coordinates remain at that width and are normalised at `ladder_post`.
+///
+/// # Safety
+///
+/// `group` is live with a live `field`, `a`, `b` and a `MontCtx` in
+/// `field_data1`; `r` and `s` are distinct live points whose X/Z magnitudes are
+/// exactly `group->field.d.len()` limbs and in `[0, group->field)`; `p` is a live
+/// point whose X is in `[0, group->field)`; `ctx` is a live context.
+#[allow(non_snake_case)] // named after the authority's step it mirrors
+pub(crate) unsafe extern "C" fn ossl_ec_GFp_mont_ladder_step(
+    group: *const EcGroup,
+    r: *mut EcPoint,
+    s: *mut EcPoint,
+    p: *mut EcPoint,
+    ctx: *mut BnCtx,
+) -> c_int {
+    let mut ret = 0;
+
+    // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
+    unsafe {
+        let field = (*group).field;
+        let n = (*field).d.len();
+        if n == 0 {
+            return 0;
+        }
+        let Some(mont) = crate::ec::mont::mont_field_data(&*group) else {
+            return 0;
+        };
+        let mont = mont.cast_const();
+
+        BN_CTX_start(ctx);
+        let t0 = BN_CTX_get(ctx);
+        let t1 = BN_CTX_get(ctx);
+        let t2 = BN_CTX_get(ctx);
+        let t3 = BN_CTX_get(ctx);
+        let t4 = BN_CTX_get(ctx);
+        let t5 = BN_CTX_get(ctx);
+        let t6 = BN_CTX_get(ctx);
+
+        'err: {
+            if t6.is_null()
+                || !mont_mul_fixed_store(mont, t6, (*r).x, (*s).x, n)
+                || !mont_mul_fixed_store(mont, t0, (*r).z, (*s).z, n)
+                || !mont_mul_fixed_store(mont, t4, (*r).x, (*s).z, n)
+                || !mont_mul_fixed_store(mont, t3, (*r).z, (*s).x, n)
+                || !mont_mul_fixed_store(mont, t5, (*group).a, t0, n)
+                || !mod_add_reduced_ct_fixed(t5, t6, t5, field)
+                || !mod_add_reduced_ct_fixed(t6, t3, t4, field)
+                || !mont_mul_fixed_store(mont, t5, t6, t5, n)
+                || !mont_mul_fixed_store(mont, t0, t0, t0, n)
+                || !mod_lshift_quick_fixed(t2, (*group).b, 2, field)
+                || !mont_mul_fixed_store(mont, t0, t2, t0, n)
+                || !mod_lshift1_quick_fixed(t5, t5, field)
+                || !mod_sub_reduced_ct_fixed(t3, t4, t3, field)
+                /* s->Z coord output */
+                || !mont_mul_fixed_store(mont, (*s).z, t3, t3, n)
+                || !mont_mul_fixed_store(mont, t4, (*s).z, (*p).x, n)
+                || !mod_add_reduced_ct_fixed(t0, t0, t5, field)
+                /* s->X coord output */
+                || !mod_sub_reduced_ct_fixed((*s).x, t0, t4, field)
+                || !mont_mul_fixed_store(mont, t4, (*r).x, (*r).x, n)
+                || !mont_mul_fixed_store(mont, t5, (*r).z, (*r).z, n)
+                || !mont_mul_fixed_store(mont, t6, t5, (*group).a, n)
+                || !mod_add_reduced_ct_fixed(t1, (*r).x, (*r).z, field)
+                || !mont_mul_fixed_store(mont, t1, t1, t1, n)
+                || !mod_sub_reduced_ct_fixed(t1, t1, t4, field)
+                || !mod_sub_reduced_ct_fixed(t1, t1, t5, field)
+                || !mod_sub_reduced_ct_fixed(t3, t4, t6, field)
+                || !mont_mul_fixed_store(mont, t3, t3, t3, n)
+                || !mont_mul_fixed_store(mont, t0, t5, t1, n)
+                || !mont_mul_fixed_store(mont, t0, t2, t0, n)
+                /* r->X coord output */
+                || !mod_sub_reduced_ct_fixed((*r).x, t3, t0, field)
+                || !mod_add_reduced_ct_fixed(t3, t4, t6, field)
+                || !mont_mul_fixed_store(mont, t4, t5, t5, n)
+                || !mont_mul_fixed_store(mont, t4, t4, t2, n)
+                || !mont_mul_fixed_store(mont, t1, t1, t3, n)
+                || !mod_lshift1_quick_fixed(t1, t1, field)
+                /* r->Z coord output */
+                || !mod_add_reduced_ct_fixed((*r).z, t4, t1, field)
             {
                 break 'err;
             }
@@ -2478,15 +2737,8 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_ladder_step(
 /// compute over the wrong domain. The encoding columns are therefore part of the
 /// predicate, not an afterthought.
 ///
-/// # Safety
-///
-/// `meth` is null or a live method table.
-pub(crate) unsafe fn ec_method_field_is_plain(meth: *const EcMethod) -> bool {
-    if meth.is_null() {
-        return false;
-    }
-    // SAFETY: the caller guarantees `meth` is null or a live method table.
-    let meth = unsafe { &*meth };
+/// `meth` is a live method table, borrowed for the call.
+pub(crate) fn ec_method_field_is_plain(meth: &EcMethod) -> bool {
     let plain_mul = meth
         .field_mul
         .is_some_and(|f| core::ptr::fn_addr_eq(f, ossl_ec_GFp_simple_field_mul as EcFieldMulFn));
@@ -2498,6 +2750,32 @@ pub(crate) unsafe fn ec_method_field_is_plain(meth: *const EcMethod) -> bool {
         && meth.field_encode.is_none()
         && meth.field_decode.is_none()
         && meth.field_set_to_one.is_none()
+}
+
+/// Whether `group` is one of the admitted P-384/P-521 Montgomery groups whose
+/// coordinates the fixed-width ladder keeps at the field's public limb count.
+///
+/// This is the single predicate shared by the fixed-width `ladder_post`, its
+/// affine export and the ECDH staging path; keying on the method's `field_mul`
+/// function address plus the curve admission prevents a foreign method or a
+/// modified generator from selecting the fixed-width dataflow.
+pub(crate) fn group_is_admitted_mont(group: &EcGroup) -> bool {
+    if group.meth.is_null() {
+        return false;
+    }
+    // SAFETY: `group.meth` is the live method table the group borrows.
+    let mont_mul = unsafe {
+        (*group.meth).field_mul.is_some_and(|f| {
+            core::ptr::fn_addr_eq(
+                f,
+                crate::ec::mont::ossl_ec_GFp_mont_field_mul as EcFieldMulFn,
+            )
+        })
+    };
+    mont_mul
+        && (crate::ec::p384::admits(group)
+            || crate::ec::p521::admits(group)
+            || crate::ec::sm2::admits(group))
 }
 
 /// The same ladder step as [`ossl_ec_GFp_simple_ladder_step`], with every field
@@ -2606,10 +2884,10 @@ pub(crate) unsafe fn ossl_ec_GFp_simple_ladder_step_workspace(
         scratch.double(t1, md);
         scratch.add(rz, t4, t1, md);
 
-        if !store_coordinate((*r).x, rx)
-            || !store_coordinate((*r).z, rz)
-            || !store_coordinate((*s).x, sx)
-            || !store_coordinate((*s).z, sz)
+        if !store_coordinate(&mut *(*r).x, rx)
+            || !store_coordinate(&mut *(*r).z, rz)
+            || !store_coordinate(&mut *(*s).x, sx)
+            || !store_coordinate(&mut *(*s).z, sz)
         {
             return 0;
         }
@@ -2657,24 +2935,17 @@ pub(crate) unsafe fn ossl_ec_GFp_simple_ladder_step_workspace(
 /// separate fallible allocation, which cleanses the old block before releasing
 /// it; a refusal leaves the coordinate unchanged and answers `false`.
 ///
-/// # Safety
-///
-/// `dst` is null or a live, uniquely-owned `BIGNUM` coordinate.
-pub(crate) unsafe fn store_coordinate(dst: *mut BigNum, src: &[limbs::Limb]) -> bool {
-    // SAFETY: the caller guarantees `dst` is null or a live, uniquely-owned
-    // `BIGNUM`; this is the only borrow of it in this call.
-    let Some(bn) = (unsafe { as_mut(dst) }) else {
-        return false;
-    };
-    store_coordinate_owned(bn, src)
+/// The destination is an exclusive borrow, so no raw adoption happens here.
+pub(crate) fn store_coordinate(dst: &mut BigNum, src: &[limbs::Limb]) -> bool {
+    store_coordinate_owned(dst, src)
 }
 
 /// The body of [`store_coordinate`] over an exclusive borrow.
 ///
-/// `store_coordinate` is the C-ABI façade that adopts a raw `BIGNUM`; this is the
-/// same write expressed as a safe operation on a `&mut BigNum`, so an internal
+/// The write expressed as a safe operation on a `&mut BigNum`; an internal
 /// caller that already owns the destination does not need an `unsafe` block. The
 /// value-derived length and the branchless trim are identical.
+#[cfg_attr(test, track_caller)]
 pub(crate) fn store_coordinate_owned(bn: &mut BigNum, src: &[limbs::Limb]) -> bool {
     if bn.d.capacity() < src.len() && !limbs::reserve_cleansed(&mut bn.d, src.len()) {
         return false;
@@ -2685,6 +2956,15 @@ pub(crate) fn store_coordinate_owned(bn: &mut BigNum, src: &[limbs::Limb]) -> bo
     // conditional jump; the result is byte-identical to the loop trim.
     limbs::normalise_branchless(&mut bn.d);
     bn.neg = 0;
+    // A ladder coordinate carries `BN_FLG_CONSTTIME`; its own write-back is a
+    // normalising store, so name the caller for the implicit-flow tripwire.
+    #[cfg(test)]
+    if bn.flags & (crate::bn::bignum::BN_FLG_SECURE | crate::bn::bignum::BN_FLG_CONSTTIME) != 0 {
+        crate::bn::implicit_flow::probe::record(
+            core::panic::Location::caller(),
+            bn.d.len() != src.len(),
+        );
+    }
     true
 }
 
@@ -2697,13 +2977,9 @@ pub(crate) fn store_coordinate_owned(bn: &mut BigNum, src: &[limbs::Limb]) -> bo
 /// value acquire the exported `BIGNUM` representation, with its observer-visible
 /// length.
 ///
-/// # Safety
-///
-/// `dst` is null or a live, uniquely-owned `BIGNUM` coordinate.
-pub(crate) unsafe fn declassify_coordinate(dst: *mut BigNum, src: &Canonical4) -> bool {
-    // SAFETY: the caller's contract is exactly `store_coordinate`'s; `src` is a
-    // live engine value and is only read.
-    unsafe { store_coordinate(dst, src.as_limbs()) }
+/// The destination is an exclusive borrow; the source is a live engine value read only.
+pub(crate) fn declassify_coordinate(dst: &mut BigNum, src: &Canonical4) -> bool {
+    store_coordinate_owned(dst, src.as_limbs())
 }
 
 /// Store `src` at its own (public) width **without** trimming leading zero
@@ -2723,16 +2999,9 @@ pub(crate) unsafe fn declassify_coordinate(dst: *mut BigNum, src: &Canonical4) -
 /// `AGENTS.md` §17 and `LEAKAGE-MODEL.md` §5.4), the representation is
 /// observationally invisible through them.
 ///
-/// # Safety
-///
-/// `dst` is null or a live, uniquely-owned `BIGNUM` coordinate.
-pub(crate) unsafe fn store_coordinate_fixed(dst: *mut BigNum, src: &[limbs::Limb]) -> bool {
-    // SAFETY: the caller guarantees `dst` is null or a live, uniquely-owned
-    // `BIGNUM`; this is the only borrow of it in this call.
-    let Some(bn) = (unsafe { as_mut(dst) }) else {
-        return false;
-    };
-    store_coordinate_fixed_owned(bn, src)
+/// The destination is an exclusive borrow, so no raw adoption happens here.
+pub(crate) fn store_coordinate_fixed(dst: &mut BigNum, src: &[limbs::Limb]) -> bool {
+    store_coordinate_fixed_owned(dst, src)
 }
 
 /// The body of [`store_coordinate_fixed`] over an exclusive borrow.
@@ -2755,13 +3024,9 @@ pub(crate) fn store_coordinate_fixed_owned(bn: &mut BigNum, src: &[limbs::Limb])
 /// The fixed-width counterpart of [`declassify_coordinate`]: keep the engine's
 /// four-limb width on the published value instead of trimming it.
 ///
-/// # Safety
-///
-/// `dst` is null or a live, uniquely-owned `BIGNUM` coordinate.
-pub(crate) unsafe fn declassify_coordinate_fixed(dst: *mut BigNum, src: &Canonical4) -> bool {
-    // SAFETY: the caller's contract is exactly `store_coordinate_fixed`'s; `src`
-    // is a live engine value and is only read.
-    unsafe { store_coordinate_fixed(dst, src.as_limbs()) }
+/// The destination is an exclusive borrow; the source is a live engine value read only.
+pub(crate) fn declassify_coordinate_fixed(dst: &mut BigNum, src: &Canonical4) -> bool {
+    store_coordinate_fixed(dst, src.as_limbs())
 }
 
 /// The fixed-width declassification over an exclusive borrow.
@@ -2772,14 +3037,168 @@ pub(crate) fn declassify_coordinate_fixed_owned(dst: &mut BigNum, src: &Canonica
     store_coordinate_fixed_owned(dst, src.as_limbs())
 }
 
-/// `int ossl_ec_GFp_simple_ladder_post(const EC_GROUP *group, EC_POINT *r, EC_POINT *s,
-/// EC_POINT *p, BN_CTX *ctx)` — `crypto/ec/ecp_smpl.c:1648-1720`.
+/// Decode a fixed-width Montgomery coordinate to its plain value, keeping the
+/// modulus' public limb count.
+///
+/// `mont_mul(a, 1)` is `a * R^-1`, the same conversion [`BN_from_montgomery`]
+/// performs, but [`mod_mul_montgomery_fixed_width`] leaves the result at the
+/// public width. Both operands have public lengths here: `a` is the ladder's
+/// fixed-width state and the one is a single limb.
 ///
 /// # Safety
 ///
-/// `group` is live; `r`, `s`, `p` are live points; `ctx` is a live context.
-#[allow(non_snake_case)] // the authority's own symbol name; ABI-PROTOTYPE resolves it by this exact spelling
-pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_ladder_post(
+/// `mont` is a live, immutable Montgomery context for `group->field`; `out` and
+/// `a` are live `BIGNUM`s; `a` holds a residue in `[0, group->field)`.
+unsafe fn mont_decode_fixed_store(
+    mont: *const MontCtx,
+    out: *mut BigNum,
+    a: *const BigNum,
+    width: usize,
+) -> bool {
+    // SAFETY: the caller's contract makes every pointer live; the shared read
+    // ends before `out` is borrowed.
+    let plain = unsafe {
+        let ad = magnitude(as_ref(a));
+        match mod_mul_montgomery_fixed_width(mont, ad, &[1u64]) {
+            Some(v) => v,
+            None => return false,
+        }
+    };
+    // SAFETY: `out` is live per this function's `# Safety` section.
+    store_consttime_fixed(unsafe { as_mut(out) }, plain, false, width)
+}
+
+/// Decode an affine coordinate into the caller's `BIGNUM`, keeping the field's
+/// public limb width for an admitted fixed-width group.
+///
+/// The authority's `field_decode` normalises its output, encoding the position
+/// of the value's highest non-zero limb in `d.len()`. For the ECDH shared `x`
+/// that length is secret, so an admitted group keeps the value at the public
+/// width until the fixed-width export consumes it; the ECDSA component `r` is
+/// canonicalised at `BN_nnmod` instead. Every other group keeps the authority's
+/// normalising decode. The decoded value is identical either way.
+///
+/// # Safety
+///
+/// `group` is live with a live `field`; `dst` and `src` are live `BIGNUM`s; `src`
+/// holds a residue in `[0, group->field)`; `ctx` is null or live.
+unsafe fn decode_affine_coordinate(
+    group: *const EcGroup,
+    dst: *mut BigNum,
+    src: *const BigNum,
+    ctx: *mut BnCtx,
+) -> bool {
+    // SAFETY: the caller's contract makes `group` live.
+    if group_is_admitted_mont(unsafe { &*group }) {
+        // SAFETY: as above, plus the group's live `field`.
+        let width = unsafe { (*(*group).field).d.len() };
+        if width == 0 {
+            return false;
+        }
+        // SAFETY: as above.
+        let Some(mont) = crate::ec::mont::mont_field_data(unsafe { &*group }) else {
+            return false;
+        };
+        // SAFETY: the caller's contract makes `mont`, `dst` and `src` live.
+        return unsafe { mont_decode_fixed_store(mont.cast_const(), dst, src, width) };
+    }
+    // SAFETY: the caller's contract makes every pointer live.
+    let meth = unsafe { (*group).meth };
+    // SAFETY: as above; `field_decode` is the live method column.
+    unsafe { (*meth).field_decode }.is_some_and(|f| unsafe { f(group, dst, src, ctx) } != 0)
+}
+
+/// Encode a fixed-width plain coordinate into the Montgomery domain, keeping the
+/// modulus' public limb count.
+///
+/// The input is already at the public width, so the zero-extension inside
+/// [`to_montgomery_fixed_width`] never reads a secret-derived length.
+///
+/// # Safety
+///
+/// `mont` is a live, immutable Montgomery context for `group->field`; `out` and
+/// `a` are live `BIGNUM`s; `a` holds a residue in `[0, group->field)`.
+unsafe fn mont_encode_fixed_store(
+    mont: *const MontCtx,
+    out: *mut BigNum,
+    a: *const BigNum,
+    width: usize,
+) -> bool {
+    // SAFETY: the caller's contract makes every pointer live; the shared read
+    // ends before `out` is borrowed.
+    let encoded = unsafe {
+        let ad = magnitude(as_ref(a));
+        match to_montgomery_fixed_width(mont, ad) {
+            Some(v) => v,
+            None => return false,
+        }
+    };
+    // SAFETY: `out` is live per this function's `# Safety` section.
+    store_consttime_fixed(unsafe { as_mut(out) }, encoded, false, width)
+}
+
+/// The final affine-coordinate multiply, published at the modulus' public limb
+/// width rather than in the normalised form.
+///
+/// Every operand is at the modulus' public width, so no copy length is
+/// secret-derived, and [`store_consttime_fixed`] installs all `width` limbs
+/// without inspecting the value. The published `EC_POINT` coordinate is the same
+/// magnitude as the authority's normalised form; only the padding differs, and
+/// the public encoders and the affine export read the value, not the padding.
+/// Canonicalising the public ECDSA component `r = x mod n` happens at `BN_nnmod`
+/// in the signing path; the ECDH shared `x` stays at field width until the
+/// fixed-width export consumes it. This removes the last value-dependent trim
+/// from `ladder_post`.
+///
+/// # Safety
+///
+/// `mont` is a live, immutable Montgomery context for `group->field`; `out`, `a`
+/// and `b` are live `BIGNUM`s; `a` and `b` hold residues in `[0, group->field)`.
+unsafe fn mont_mul_publish(
+    mont: *const MontCtx,
+    out: *mut BigNum,
+    a: *const BigNum,
+    b: *const BigNum,
+    width: usize,
+) -> bool {
+    // SAFETY: the caller's contract makes every pointer live; the shared reads
+    // end before `out` is borrowed.
+    let product = unsafe {
+        let ad = magnitude(as_ref(a));
+        let bd = magnitude(as_ref(b));
+        match mod_mul_montgomery_fixed_width(mont, ad, bd) {
+            Some(v) => v,
+            None => return false,
+        }
+    };
+    // SAFETY: `out` is live per this function's `# Safety` section.
+    store_consttime_fixed(unsafe { as_mut(out) }, product, false, width)
+}
+
+/// `int ossl_ec_GFp_simple_ladder_post` for an admitted Montgomery field, run
+/// over fixed-width state.
+///
+/// The authority's dataflow at `crypto/ec/ecp_smpl.c:1648-1720` is reproduced
+/// step for step, including the inverse's `decode`/`invert`/`encode` sequence.
+/// The difference is storage: every multiply and square goes through
+/// [`mod_mul_montgomery_fixed_width`], every add/sub through
+/// [`mod_add_reduced_ct_fixed`]/[`mod_sub_reduced_ct_fixed`], the two shifts
+/// through [`mod_lshift1_quick_fixed`], and the inverse is published by
+/// [`ossl_ec_GFp_mont_field_inv_fixed`] at the public width. The two final
+/// products are normalised in [`mont_mul_publish`], which is this function's
+/// only value-dependent trim and the point where `EC_POINT`'s canonical
+/// representation is restored.
+///
+/// Only the admitted P-384/P-521 Montgomery groups reach here; every other
+/// method keeps the authority's normalising body.
+///
+/// # Safety
+///
+/// `group` is a live admitted group; `r`, `s`, `p` are live points whose X/Z
+/// magnitudes are at `group->field.d.len()` limbs and in `[0, group->field)`;
+/// `p`'s X is at that width; `ctx` is a live context.
+#[allow(non_snake_case)] // named after the authority's post it mirrors
+pub(crate) unsafe extern "C" fn ossl_ec_GFp_mont_ladder_post(
     group: *const EcGroup,
     r: *mut EcPoint,
     s: *mut EcPoint,
@@ -2801,6 +3220,126 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_ladder_post(
             return 1;
         }
 
+        let field = (*group).field;
+        let n = (*field).d.len();
+        if n == 0 {
+            return 0;
+        }
+        let Some(mont) = crate::ec::mont::mont_field_data(&*group) else {
+            return 0;
+        };
+        let mont = mont.cast_const();
+
+        BN_CTX_start(ctx);
+        let t0 = BN_CTX_get(ctx);
+        let t1 = BN_CTX_get(ctx);
+        let t2 = BN_CTX_get(ctx);
+        let t3 = BN_CTX_get(ctx);
+        let t4 = BN_CTX_get(ctx);
+        let t5 = BN_CTX_get(ctx);
+        let t6 = BN_CTX_get(ctx);
+
+        'err: {
+            if t6.is_null()
+                || !mod_lshift1_quick_fixed(t4, (*p).y, field)
+                || !mont_mul_fixed_store(mont, t6, (*r).x, t4, n)
+                || !mont_mul_fixed_store(mont, t6, (*s).z, t6, n)
+                || !mont_mul_fixed_store(mont, t5, (*r).z, t6, n)
+                || !mod_lshift1_quick_fixed(t1, (*group).b, field)
+                || !mont_mul_fixed_store(mont, t1, (*s).z, t1, n)
+                || !mont_mul_fixed_store(mont, t3, (*r).z, (*r).z, n)
+                || !mont_mul_fixed_store(mont, t2, t3, t1, n)
+                || !mont_mul_fixed_store(mont, t6, (*r).z, (*group).a, n)
+                || !mont_mul_fixed_store(mont, t1, (*p).x, (*r).x, n)
+                || !mod_add_reduced_ct_fixed(t1, t1, t6, field)
+                || !mont_mul_fixed_store(mont, t1, (*s).z, t1, n)
+                || !mont_mul_fixed_store(mont, t0, (*p).x, (*r).z, n)
+                || !mod_add_reduced_ct_fixed(t6, (*r).x, t0, field)
+                || !mont_mul_fixed_store(mont, t6, t6, t1, n)
+                || !mod_add_reduced_ct_fixed(t6, t6, t2, field)
+                || !mod_sub_reduced_ct_fixed(t0, t0, (*r).x, field)
+                || !mont_mul_fixed_store(mont, t0, t0, t0, n)
+                || !mont_mul_fixed_store(mont, t0, t0, (*s).x, n)
+                || !mod_sub_reduced_ct_fixed(t0, t6, t0, field)
+                || !mont_mul_fixed_store(mont, t1, (*s).z, t4, n)
+                || !mont_mul_fixed_store(mont, t1, t3, t1, n)
+                || !mont_decode_fixed_store(mont, t1, t1, n)
+                || crate::ec::mont::ossl_ec_GFp_mont_field_inv_fixed(group, t1, t1, ctx) == 0
+                || !mont_encode_fixed_store(mont, t1, t1, n)
+                || !mont_mul_publish(mont, (*r).x, t5, t1, n)
+                || !mont_mul_publish(mont, (*r).y, t0, t1, n)
+            {
+                break 'err;
+            }
+
+            let meth = (*group).meth;
+            if (*meth).field_set_to_one.is_some() {
+                if (*meth)
+                    .field_set_to_one
+                    .map_or(1, |f| f(group, (*r).z, ctx))
+                    == 0
+                {
+                    break 'err;
+                }
+            } else if BN_set_word((*r).z, 1) == 0 {
+                break 'err;
+            }
+
+            (*r).z_is_one = 1;
+            ret = 1;
+        }
+
+        BN_CTX_end(ctx);
+    }
+    ret
+}
+
+/// `int ossl_ec_GFp_simple_ladder_post(const EC_GROUP *group, EC_POINT *r, EC_POINT *s,
+/// EC_POINT *p, BN_CTX *ctx)` — `crypto/ec/ecp_smpl.c:1648-1720`.
+///
+/// The authority's three `BN_mod_add_quick` calls fold the ladder's secret
+/// coordinates into the affine result. They take `mod_add_reduced_ct` here for
+/// the reason given on the step: each addend is a field-product residue in
+/// `[0, group->field)`, and the general quick add's magnitude compare and
+/// conditional subtraction would follow the secret. The remaining `_quick`
+/// shift/subtract calls are the authority's own value-dependent forms and are
+/// left as such.
+///
+/// # Safety
+///
+/// `group` is live; `r`, `s`, `p` are live points; `ctx` is a live context.
+#[allow(non_snake_case)] // the authority's own symbol name; ABI-PROTOTYPE resolves it by this exact spelling
+pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_ladder_post(
+    group: *const EcGroup,
+    r: *mut EcPoint,
+    s: *mut EcPoint,
+    p: *mut EcPoint,
+    ctx: *mut BnCtx,
+) -> c_int {
+    let mut ret = 0;
+
+    // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
+    unsafe {
+        // The admitted P-384/P-521 Montgomery groups keep the ladder's coordinates
+        // at the field's public limb count, and this post is where that state ends.
+        // Its normalising body would trim every intermediate and let the next
+        // multiply read a secret-derived length, so those groups take the
+        // fixed-width dataflow instead; every other method keeps this body.
+        if group_is_admitted_mont(&*group) {
+            return ossl_ec_GFp_mont_ladder_post(group, r, s, p, ctx);
+        }
+
+        if BN_is_zero((*r).z) != 0 {
+            return EC_POINT_set_to_infinity(group, r);
+        }
+
+        if BN_is_zero((*s).z) != 0 {
+            if EC_POINT_copy(r, p) == 0 || EC_POINT_invert(group, r, ctx) == 0 {
+                return 0;
+            }
+            return 1;
+        }
+
         BN_CTX_start(ctx);
         let t0 = BN_CTX_get(ctx);
         let t1 = BN_CTX_get(ctx);
@@ -2811,40 +3350,74 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_simple_ladder_post(
         let t6 = BN_CTX_get(ctx);
 
         let meth = (*group).meth;
-        let field_mul = (*meth).field_mul;
-        let field_sqr = (*meth).field_sqr;
+        // The P-256 prime field takes the fixed-width product so the coordinates
+        // this final step writes keep the modulus' public limb width. The field
+        // inversion it calls is fixed internally for the same group (see
+        // `ossl_ec_GFp_simple_field_inv`). Selection is on public geometry.
+        let fixed = if ec_method_field_is_plain(&*meth)
+            && (*(*group).field).d.as_slice() == FIELD_MODULUS.as_slice()
+        {
+            BarrettCtx::new(&(*(*group).field).d)
+        } else {
+            None
+        };
 
         'err: {
-            let (field_mul, field_sqr) = match (field_mul, field_sqr) {
-                (Some(m), Some(s)) => (m, s),
-                _ => break 'err,
-            };
             let field_inv = match (*meth).field_inv {
                 Some(f) => f,
                 None => break 'err,
             };
+            let field_mul = |g: *const EcGroup,
+                             dst: *mut BigNum,
+                             a: *const BigNum,
+                             b: *const BigNum,
+                             c: *mut BnCtx|
+             -> c_int {
+                match fixed.as_ref() {
+                    // SAFETY: every pointer is live per the enclosing contract, and
+                    // the prepared modulus is the group's own public field.
+                    Some(bar) => c_int::from(mod_mul_fixed_width(bar, dst, a, b)),
+                    // SAFETY: the method's own field multiplication, live per the contract.
+                    None => match (*meth).field_mul {
+                        Some(f) => f(g, dst, a, b, c),
+                        None => 0,
+                    },
+                }
+            };
+            let field_sqr =
+                |g: *const EcGroup, dst: *mut BigNum, a: *const BigNum, c: *mut BnCtx| -> c_int {
+                    match fixed.as_ref() {
+                        // SAFETY: as in `field_mul` above.
+                        Some(bar) => c_int::from(mod_mul_fixed_width(bar, dst, a, a)),
+                        // SAFETY: the method's own field squaring, live per the contract.
+                        None => match (*meth).field_sqr {
+                            Some(f) => f(g, dst, a, c),
+                            None => 0,
+                        },
+                    }
+                };
 
             if t6.is_null()
-                || BN_mod_lshift1_quick(t4, (*p).y, (*group).field) == 0
+                || !mod_lshift1_quick_fixed(t4, (*p).y, (*group).field)
                 || field_mul(group, t6, (*r).x, t4, ctx) == 0
                 || field_mul(group, t6, (*s).z, t6, ctx) == 0
                 || field_mul(group, t5, (*r).z, t6, ctx) == 0
-                || BN_mod_lshift1_quick(t1, (*group).b, (*group).field) == 0
+                || !mod_lshift1_quick_fixed(t1, (*group).b, (*group).field)
                 || field_mul(group, t1, (*s).z, t1, ctx) == 0
                 || field_sqr(group, t3, (*r).z, ctx) == 0
                 || field_mul(group, t2, t3, t1, ctx) == 0
                 || field_mul(group, t6, (*r).z, (*group).a, ctx) == 0
                 || field_mul(group, t1, (*p).x, (*r).x, ctx) == 0
-                || BN_mod_add_quick(t1, t1, t6, (*group).field) == 0
+                || !mod_add_reduced_ct_fixed(t1, t1, t6, (*group).field)
                 || field_mul(group, t1, (*s).z, t1, ctx) == 0
                 || field_mul(group, t0, (*p).x, (*r).z, ctx) == 0
-                || BN_mod_add_quick(t6, (*r).x, t0, (*group).field) == 0
+                || !mod_add_reduced_ct_fixed(t6, (*r).x, t0, (*group).field)
                 || field_mul(group, t6, t6, t1, ctx) == 0
-                || BN_mod_add_quick(t6, t6, t2, (*group).field) == 0
-                || BN_mod_sub_quick(t0, t0, (*r).x, (*group).field) == 0
+                || !mod_add_reduced_ct_fixed(t6, t6, t2, (*group).field)
+                || !mod_sub_reduced_ct_fixed(t0, t0, (*r).x, (*group).field)
                 || field_sqr(group, t0, t0, ctx) == 0
                 || field_mul(group, t0, t0, (*s).x, ctx) == 0
-                || BN_mod_sub_quick(t0, t6, t0, (*group).field) == 0
+                || !mod_sub_reduced_ct_fixed(t0, t6, t0, (*group).field)
                 || field_mul(group, t1, (*s).z, t4, ctx) == 0
                 || field_mul(group, t1, t3, t1, ctx) == 0
                 || ((*meth).field_decode.is_some()
@@ -2934,7 +3507,7 @@ mod tests {
         unsafe {
             let dst = BN_new();
             assert!(!dst.is_null());
-            assert!(store_coordinate_fixed(dst, &[1, 0, 0, 0]));
+            assert!(store_coordinate_fixed_owned(&mut *dst, &[1, 0, 0, 0]));
             assert_eq!((*dst).d.len(), 4, "the public four-limb width is stored");
             assert_eq!(BN_is_one(dst), 1, "the value is still one");
             assert_eq!(BN_num_bits(dst), 1, "the bit length is still one");
@@ -2945,7 +3518,7 @@ mod tests {
 
             let zero = BN_new();
             assert!(!zero.is_null());
-            assert!(store_coordinate_fixed(zero, &[0, 0, 0, 0]));
+            assert!(store_coordinate_fixed_owned(&mut *zero, &[0, 0, 0, 0]));
             assert_eq!((*zero).d.len(), 4);
             assert_eq!(BN_is_zero(zero), 1);
             BN_free(zero);
@@ -3055,6 +3628,244 @@ mod tests {
         }
     }
 
+    /// Deterministic xorshift64, so the differential's random half is reproducible.
+    fn next_limb(state: &mut u64) -> u64 {
+        let mut x = *state;
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        *state = x;
+        x
+    }
+
+    /// One differential input in `[0, group->field)`: seven edge shapes (zero,
+    /// one, `p-1`, the modulus' top limb alone, a full-width pattern, a pattern
+    /// whose top limb is zero, and a random value) by `shape`.
+    ///
+    /// # Safety
+    ///
+    /// `field` is a live `BIGNUM`; `ctx` is live; the result is released by the caller.
+    unsafe fn mont_case_value(
+        state: &mut u64,
+        field: *const BigNum,
+        ctx: *mut BnCtx,
+        width: usize,
+        shape: usize,
+    ) -> *mut BigNum {
+        // SAFETY: every object below is created and released by the caller.
+        unsafe {
+            let mut v: Vec<u64> = match shape {
+                0 => Vec::new(),
+                1 => vec![1],
+                2 => {
+                    let d = &(*field).d;
+                    let mut v = d.clone();
+                    v[0] -= 1;
+                    v
+                }
+                3 => {
+                    let d = &(*field).d;
+                    let mut v = vec![0u64; width];
+                    v[width - 1] = d[width - 1];
+                    v
+                }
+                4 => (0..width)
+                    .map(|i| 0x0123_4567_89ab_cdefu64.wrapping_mul(i as u64 + 1) | 1)
+                    .collect(),
+                5 => (0..width - 1)
+                    .map(|i| 0x0fed_cba9_8765_4321u64.wrapping_mul(i as u64 + 3) | 1)
+                    .collect(),
+                _ => (0..width).map(|_| next_limb(state)).collect(),
+            };
+            limbs::normalise(&mut v);
+            let bn = BN_new();
+            assert!(!bn.is_null());
+            (*bn).d = v;
+            (*bn).neg = 0;
+            assert_eq!(BN_nnmod(bn, bn, field, ctx), 1);
+            bn
+        }
+    }
+
+    /// The fixed-width Montgomery step must produce exactly the values the
+    /// authority's normalising step produces, and its X/Z outputs must be the
+    /// zero-extension of those values at the modulus' public width.
+    ///
+    /// # Safety
+    ///
+    /// Every object is created and released here.
+    unsafe fn compare_mont_steps(nid: c_int) {
+        // SAFETY: every pointer below is a fresh object this test owns and
+        // null-checks, and every pointer handed to a callee is live.
+        unsafe {
+            let group = EC_GROUP_new_by_curve_name(nid);
+            assert!(!group.is_null());
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+            let field = (*group).field;
+            let width = (*field).d.len();
+
+            let r_old = EC_POINT_new(group);
+            let s_old = EC_POINT_new(group);
+            let p_old = EC_POINT_new(group);
+            let r_new = EC_POINT_new(group);
+            let s_new = EC_POINT_new(group);
+            let p_new = EC_POINT_new(group);
+            assert!(!r_old.is_null() && !s_old.is_null() && !p_old.is_null());
+            assert!(!r_new.is_null() && !s_new.is_null() && !p_new.is_null());
+
+            let zero = BN_new();
+            let one = BN_new();
+            assert!(!zero.is_null() && !one.is_null());
+            assert_eq!(BN_set_word(zero, 0), 1);
+            assert_eq!(BN_set_word(one, 1), 1);
+
+            let mut state = 0x9e37_79b9_7f4a_7c15u64;
+            for case in 0..48usize {
+                let shape = |j: usize| if case < 7 { (case + j) % 7 } else { 6 };
+                let values: [*mut BigNum; 5] = [
+                    mont_case_value(&mut state, field, ctx, width, shape(0)),
+                    mont_case_value(&mut state, field, ctx, width, shape(1)),
+                    mont_case_value(&mut state, field, ctx, width, shape(2)),
+                    mont_case_value(&mut state, field, ctx, width, shape(3)),
+                    mont_case_value(&mut state, field, ctx, width, shape(4)),
+                ];
+
+                set_point(group, r_old, values[0], zero, values[1], ctx);
+                set_point(group, s_old, values[2], zero, values[3], ctx);
+                set_point(group, p_old, values[4], zero, one, ctx);
+                set_point(group, r_new, values[0], zero, values[1], ctx);
+                set_point(group, s_new, values[2], zero, values[3], ctx);
+                set_point(group, p_new, values[4], zero, one, ctx);
+
+                assert_eq!(
+                    ossl_ec_GFp_simple_ladder_step(group, r_old, s_old, p_old, ctx),
+                    1
+                );
+                assert!(stage_point_xz_fixed(r_new, width));
+                assert!(stage_point_xz_fixed(s_new, width));
+                assert!(stage_coordinate_fixed((*p_new).x, width));
+                assert_eq!(
+                    ossl_ec_GFp_mont_ladder_step(group, r_new, s_new, p_new, ctx),
+                    1,
+                    "fixed step refused nid {nid} case {case}"
+                );
+
+                for (old, new, what, fixed) in [
+                    ((*r_old).x, (*r_new).x, "r->X", true),
+                    ((*r_old).y, (*r_new).y, "r->Y", false),
+                    ((*r_old).z, (*r_new).z, "r->Z", true),
+                    ((*s_old).x, (*s_new).x, "s->X", true),
+                    ((*s_old).y, (*s_new).y, "s->Y", false),
+                    ((*s_old).z, (*s_new).z, "s->Z", true),
+                ] {
+                    assert_eq!(
+                        BN_cmp(old, new),
+                        0,
+                        "{what} value differs (nid {nid} case {case})"
+                    );
+                    if fixed {
+                        let old_d = &(*old).d;
+                        let new_d = &(*new).d;
+                        assert_eq!(
+                            new_d.len(),
+                            width,
+                            "{what} is not at the public width (nid {nid} case {case})"
+                        );
+                        for (i, &limb) in new_d.iter().enumerate() {
+                            assert_eq!(
+                                limb,
+                                old_d.get(i).copied().unwrap_or(0),
+                                "{what} limb {i} is not the zero-extension (nid {nid} case {case})"
+                            );
+                        }
+                    }
+                }
+
+                for bn in values {
+                    BN_free(bn);
+                }
+            }
+
+            BN_free(zero);
+            BN_free(one);
+            EC_POINT_free(r_old);
+            EC_POINT_free(s_old);
+            EC_POINT_free(p_old);
+            EC_POINT_free(r_new);
+            EC_POINT_free(s_new);
+            EC_POINT_free(p_new);
+            BN_CTX_free(ctx);
+            EC_GROUP_free(group);
+        }
+    }
+
+    /// Step-for-step differential for the two curves the fixed-width Montgomery
+    /// ladder serves: the authority's normalising step and the fixed-width step
+    /// must agree on every coordinate over the seven edge shapes and 41 random
+    /// inputs.
+    #[test]
+    fn the_mont_ladder_step_is_bit_identical_to_the_authoritys_step() {
+        // SAFETY: each case creates and releases its own objects.
+        unsafe {
+            compare_mont_steps(NID_secp384r1);
+            compare_mont_steps(NID_secp521r1);
+        }
+    }
+
+    /// The fixed-width Montgomery product must take the admitted specialised
+    /// reduction kernel on both curves, not the generic SOS fallback.
+    ///
+    /// Mutation guarded: if `fixed_mont_mul`'s dispatch were removed, the probe
+    /// counter would not move and this test would fail. The dispatch is what keeps
+    /// the ladder's timing in the same class as `BN_mod_mul_montgomery`.
+    #[test]
+    fn the_fixed_width_mont_mul_uses_the_admitted_kernel() {
+        use crate::bn::mont::{fixed_kernel_shape, mod_mul_montgomery_fixed_width};
+        // SAFETY: every object is created and released here.
+        unsafe {
+            for (nid, limbs, shape, probe) in [
+                (
+                    NID_secp384r1,
+                    crate::bn::solinas::P384_LIMBS,
+                    (false, true, crate::bn::solinas::P384_N0, true, false),
+                    crate::bn::solinas::probe::count as fn() -> u64,
+                ),
+                (
+                    NID_secp521r1,
+                    crate::bn::mersenne::P521_LIMBS,
+                    (true, false, crate::bn::mersenne::P521_N0, false, true),
+                    crate::bn::mersenne::probe::count as fn() -> u64,
+                ),
+            ] {
+                let group = EC_GROUP_new_by_curve_name(nid);
+                assert!(!group.is_null());
+                let mont = crate::ec::mont::mont_field_data(&*group);
+                assert!(mont.is_some(), "nid {nid}");
+                assert_eq!(
+                    fixed_kernel_shape(mont.expect("mont field data").cast_const()),
+                    Some(shape),
+                    "nid {nid} admission shape"
+                );
+                let one = vec![1u64; limbs];
+                let before = probe();
+                let out = mod_mul_montgomery_fixed_width(
+                    mont.expect("mont field data").cast_const(),
+                    &one,
+                    &one,
+                )
+                .expect("fixed product");
+                assert_eq!(out.len(), limbs, "nid {nid}");
+                assert_eq!(
+                    probe(),
+                    before + 1,
+                    "nid {nid} did not take the admitted kernel"
+                );
+                EC_GROUP_free(group);
+            }
+        }
+    }
+
     #[test]
     fn the_workspace_ladder_step_is_bit_identical_to_the_authoritys_step() {
         // Only P-256 resolves to the plain `EC_GFp_simple` method in this crate;
@@ -3081,8 +3892,9 @@ mod tests {
             ] {
                 let group = EC_GROUP_new_by_curve_name(nid);
                 assert!(!group.is_null());
+                assert!(!(*group).meth.is_null());
                 assert_eq!(
-                    ec_method_field_is_plain((*group).meth),
+                    ec_method_field_is_plain(&*(*group).meth),
                     expected,
                     "nid {nid}"
                 );

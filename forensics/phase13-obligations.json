@@ -2204,12 +2204,12 @@
     {
       "name": "phase7-obligations",
       "path": "forensics/phase7-obligations.json",
-      "sha256": "726370413197ea62e23ff588c403feb5920d10b77bd8bc07c0ae732b119a6d4e"
+      "sha256": "5b66a0a7b75dd44283e2810054871b923e1f10129ed4b4621731ec2f8f99423a"
     },
     {
       "name": "phase12-obligations",
       "path": "forensics/phase12-obligations.json",
-      "sha256": "fdd9e3e59529dc380b5a992b7d566ed71fa75f218eca87dca88d680c37955464"
+      "sha256": "b2fa5886afbd2d54b23ea030268766b16c16e2a85a5fb3c58ca6fd5e818b0f51"
     }
   ],
   "kind": "phase13-obligations",

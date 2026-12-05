@@ -37,8 +37,8 @@ use core::ffi::{c_char, c_int};
 use core::ptr;
 
 use crate::asn1::owned::OwnedBlock;
+use crate::crypto_abi::CRYPTO_calloc;
 use crate::runtime::err::{err_sites, raise_site_data};
-use crate::runtime::mem::CRYPTO_calloc;
 use crate::runtime::str::OPENSSL_strncasecmp;
 
 /// `ML_COMMON_SPKI_OVERHEAD` — `ml_common_codecs.h:29`. The 22 bytes every ML-KEM/ML-DSA

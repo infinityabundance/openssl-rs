@@ -1,0 +1,169 @@
+# openssl-rs — constant-time artefact release gate (heavy; NOT a required check)
+#
+# WHAT THIS IS
+# ------------
+# This workflow runs `forensics/tools/ct_release_gate.py` (documented in
+# docs/RELEASE_GATES.md §8a) against a distribution pair built from the
+# checkout. It is deliberately a SEPARATE workflow, not a job in ci.yml, and it
+# is NOT a required check: docs/CI.md lists it among the things branch
+# protection must not require.
+#
+# WHY IT IS NOT ON EVERY PUSH
+# ---------------------------
+# It needs the timing-tools image (valgrind is absent from the minimal court
+# image), a built distribution pair, a built authority header tree, and a
+# memory-borne canary DSO. That is a genuinely heavy job — the workflow says so
+# rather than presenting it as a cheap check — so it runs only on:
+#   * pushes to `release/**`, and
+#   * manual `workflow_dispatch`.
+#
+# WHAT IT COVERS
+# --------------
+#   * the distribution libcrypto/libssl pair built from this checkout, with the
+#     gate checking the SHA-256 the job itself computed;
+#   * the mandatory matrix the gate defines (REQUIRED_ENTRIES): BN modexp, the
+#     five RSA CRT modes, RSA non-CRT, ECDSA signing, ML-KEM decapsulation at
+#     512/768/1024, plus the gate's negative/sensitivity controls and the
+#     memory-borne canary;
+#   * the raw valgrind logs, summary and machine report, retained and uploaded.
+#
+# WHAT IT DOES NOT COVER
+# ----------------------
+#   * IT DOES NOT RECORD WITNESSES. `WITNESSES` in ct_release_gate.py is bound
+#     to the exact DSO and canary digests. A candidate the gate has never
+#     measured fails closed with exit 3 (UNCLASSIFIED), and this workflow reports
+#     that as a failure with instructions. Turning a retained run into witnesses
+#     is `forensics/tools/ct_witness_record.py`, a deliberate human/review step;
+#     a gate that wrote its own acceptance table would certify nothing.
+#   * It is not a required check and does not gate publishing. The required jobs
+#     in ci.yml are unchanged; branch protection must not list this workflow.
+#   * It is not a parity, memory-safety or cryptographic-assurance result: one
+#     Linux x86-64 runner, one release build profile, only the listed entry
+#     points. A green run is not a constant-time proof (AGENTS.md §5, §8, §11).
+#   * If the authority build, the pair build or the canary build fails, the gate
+#     does NOT run; the job fails at that step with the missing prerequisite
+#     named, rather than skipping silently.
+#
+# STATUS
+# ------
+# This workflow is wired but has NOT executed on a runner. Until it does, its
+# status is NOT_RUN: its syntax and path references were checked locally, and
+# nothing else about it is evidence. The dominant execution risk is the
+# timing-tools image build (valgrind/ctgrind/dudect/BINSEC/opam); if it does
+# not fit a hosted runner's disk or time, the job fails in that step and needs
+# a qualified/larger runner rather than a cheaper approximation.
+#
+# See docs/CI.md.
+
+name: ct-release-gate (release/** + manual; heavy, not required)
+
+on:
+  push:
+    branches:
+      - 'release/**'
+  workflow_dispatch:
+
+concurrency:
+  group: ct-release-gate-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # The value is replaced in the capacity step from the runner's live
+  # MemAvailable (AGENTS.md §6.1 / §24.4). These are only safe defaults for a
+  # 16 GiB runner; the step refuses the run if the floor is not met.
+  #
+  # OPENSSL_RS_COURT_IMAGE is deliberately NOT set here: `build` and
+  # `build-tools` refuse if it names the tools tag. It is selected after the
+  # tools image exists, for the running container only.
+  OPENSSL_RS_COURT_MEM: 6g
+  OPENSSL_RS_COURT_MEMRES: 6g
+  OPENSSL_RS_COURT_MEMSWAP: 6g
+  OPENSSL_RS_COURT_BUILD_MEM: 6g
+  CARGO_BUILD_JOBS: 4
+
+jobs:
+  ct-release-gate:
+    name: ct artefact gate (valgrind; heavy; not a required check)
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Derive the court cap from live MemAvailable (AGENTS §6.1/§24.4)
+        run: |
+          set -eu
+          avail=$(free -g | awk '/^Mem:/{print $7}')
+          if [ -z "${avail:-}" ]; then
+            echo "::error::cannot read MemAvailable; refusing to run uncapped"
+            exit 1
+          fi
+          cap=$(( avail - 8 ))
+          [ "$cap" -gt 6 ] && cap=6
+          if [ "$cap" -lt 3 ]; then
+            echo "::error::runner reports ${avail} GiB available; need a >=3 GiB court cap plus 8 GiB host reserve. Refusing to run unprotected."
+            exit 1
+          fi
+          echo "runner available=${avail}g -> court cap=${cap}g, host reserve >=8g"
+          {
+            echo "OPENSSL_RS_COURT_MEM=${cap}g"
+            echo "OPENSSL_RS_COURT_MEMRES=${cap}g"
+            echo "OPENSSL_RS_COURT_MEMSWAP=${cap}g"
+            echo "OPENSSL_RS_COURT_BUILD_MEM=${cap}g"
+          } >> "$GITHUB_ENV"
+
+      - name: Build the minimal court image
+        # `build` does not pass a build-level memory cap (only `build-tools`
+        # does, via OPENSSL_RS_COURT_BUILD_MEM). That is a pre-existing launcher
+        # gap, named here rather than hidden; the court and the tools build are
+        # capped, and the capacity step refuses a runner without headroom.
+        run: bash docker/openssl-rs-court.sh build
+
+      - name: Build the timing-tools image (valgrind/ctgrind)
+        run: |
+          bash docker/openssl-rs-court.sh build-tools
+          # Only now select the tools tag. `build`/`build-tools` above must run
+          # with the default minimal tag, or they refuse (they reject an IMAGE
+          # that names the tools image).
+          echo "OPENSSL_RS_COURT_IMAGE=openssl-rs-court-tools:1" >> "$GITHUB_ENV"
+
+      - name: Start the timing-tools court with the derived caps
+        run: bash docker/openssl-rs-court.sh up
+
+      - name: Court preconditions
+        run: bash docker/openssl-rs-court.sh verify
+
+      - name: Acquire the pinned production authority (public headers)
+        run: bash docker/openssl-rs-court.sh exec env CARGO_BUILD_JOBS=4 python3 forensics/tools/authority_acquire.py --authority openssl-3.6.4-production
+
+      - name: Build the production authority (the gate compiles against its headers)
+        run: bash docker/openssl-rs-court.sh exec env CARGO_BUILD_JOBS=4 python3 forensics/tools/authority_build.py --authority openssl-3.6.4-production
+
+      - name: Build the distribution pair and install tree
+        # Canonical build. It also re-runs the Phase-2 ABI courts, so a failure
+        # there fails this step; that is reported, not hidden.
+        run: bash docker/openssl-rs-court.sh exec env CARGO_BUILD_JOBS=4 GITHUB_ACTIONS=true bash forensics/tools/build_phase2.sh
+
+      - name: Build the memory-borne canary and run the mandatory-matrix gate
+        # Builds the canary from a scratch `git archive HEAD`, checks every
+        # prerequisite by path, then runs ct_release_gate.py and explains its
+        # exit status. Exit 3 means the exact candidate digest is unwitnessed:
+        # fail closed, do not record witnesses here.
+        run: bash docker/openssl-rs-court.sh exec env CARGO_BUILD_JOBS=4 GITHUB_SHA=${{ github.sha }} bash forensics/tools/ci_ct_release_gate.sh
+
+      - name: Upload the retained gate run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ct-release-gate-${{ github.sha }}
+          path: |
+            court/tmp/ct-release-gate/runs/
+            court/tmp/ct-release-gate/report.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Stop the court container
+        if: always()
+        run: bash docker/openssl-rs-court.sh down

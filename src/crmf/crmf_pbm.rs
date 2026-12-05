@@ -20,6 +20,7 @@ use crate::asn1::x_algor::X509_ALGOR_set0;
 use crate::crmf::crmf_asn::{
     CrmfPbmParameter, OSSL_CRMF_PBMPARAMETER_free, OSSL_CRMF_PBMPARAMETER_new,
 };
+use crate::crypto_abi::OPENSSL_cleanse;
 use crate::evp::digest::{
     EVP_DigestFinal_ex, EVP_DigestInit_ex, EVP_DigestUpdate, EVP_MD_CTX_free, EVP_MD_CTX_new,
     EVP_MD_fetch, EVP_MD_free,
@@ -30,7 +31,6 @@ use crate::rand::rand_lib::RAND_bytes_ex;
 use crate::runtime::err::err_reasons::*;
 use crate::runtime::err::err_sites::ErrSite;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::OPENSSL_cleanse;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{Asn1Object, OBJ_nid2obj, OBJ_obj2nid, OBJ_obj2txt};
 use crate::runtime::owned_buf::OwnedBuf;

@@ -1,0 +1,478 @@
+{
+  "gate": "ct-release-gate",
+  "subject": {
+    "libcrypto": "/work/court/tmp/ct-sm2-reduction/dso/after/distribution/libcrypto.so.3",
+    "libcrypto_sha256": "7110daa3c35d04ad0c1593142dfa2f52234b9292f4e44f89592c6e663692067b",
+    "libssl": "/work/court/tmp/ct-sm2-reduction/dso/after/distribution/libssl.so.3",
+    "libssl_sha256": "94522d43d13f0c1d63013669acad14274681cff6187e75c53a605365984d8cb3",
+    "rsa_fixture": "/work/courts/phase18/timing/fixtures/rsa2048.der",
+    "rsa_fixture_sha256": "e21dc60477d01d7524cbeb840f15f6d03abf043adebff811d0ad2a9d8fa4e4f1",
+    "workdir": "/work/court/tmp/ct-sm2-reduction/gate"
+  },
+  "canary": {
+    "path": "/work/court/ctgate-dc301132/canary-b/distribution/libcrypto.so.3",
+    "sha256": "9905dc99f9bb77720a09440463474fa2367ba98e46b94024f292451b202e8b86"
+  },
+  "identity": {
+    "source_commit": "902b2c8f5b9cc952a4c5d7945c43fbe78e5065ad",
+    "src_fingerprint": "952c65daf85d85b5d2b66294ca2b1bf665d3f0734909283e0b8d5a6a883e61c3",
+    "libcrypto_sha256": "7110daa3c35d04ad0c1593142dfa2f52234b9292f4e44f89592c6e663692067b",
+    "libssl_sha256": "94522d43d13f0c1d63013669acad14274681cff6187e75c53a605365984d8cb3",
+    "canary_sha256": "9905dc99f9bb77720a09440463474fa2367ba98e46b94024f292451b202e8b86",
+    "rsa_fixture_sha256": "e21dc60477d01d7524cbeb840f15f6d03abf043adebff811d0ad2a9d8fa4e4f1",
+    "gate_identity": "67a104d32fa982ca",
+    "retain_dir": "court/tmp/ct-sm2-reduction/gate-retain/67a104d32fa982ca"
+  },
+  "carrier_class": [
+    "run_mont_ladder",
+    "select_window_digit",
+    "mont_mul_*",
+    "ml_kem::key::decap"
+  ],
+  "recombination_class": [
+    "BN_sub/BN_mul (and limb helpers) reached through rsa_crt_recombine_smooth / rsa_ossl_mod_exp"
+  ],
+  "required_entries": [
+    "bn-modexp",
+    "rsa-crt",
+    "rsa-crt-exp",
+    "rsa-crt-primes",
+    "rsa-crt-dec",
+    "rsa-noncrt",
+    "ecdsa-sign",
+    "mlkem-decap-512",
+    "mlkem-decap-768",
+    "mlkem-decap-1024"
+  ],
+  "classification_registry": {
+    "bn": [],
+    "rsa": [
+      {
+        "pattern": "\\bBN_bn2binpad\\b",
+        "category": "authorised-boundary",
+        "attribution": "public-signature export: fixed-width result encoding"
+      },
+      {
+        "pattern": "rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b",
+        "category": "inherent-fault-decision",
+        "attribution": "fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision"
+      }
+    ],
+    "rsa_noncrt": [
+      {
+        "pattern": "\\bBN_bn2binpad\\b",
+        "category": "authorised-boundary",
+        "attribution": "public-signature export: fixed-width result encoding"
+      }
+    ],
+    "ecdsa": [
+      {
+        "pattern": "ecdsa_sign_setup\\b",
+        "category": "known-and-attributed-residue",
+        "attribution": "ECDSA nonce setup (recorded PFP-7 baseline)"
+      },
+      {
+        "pattern": "fixed_base::typed_base_mul_x\\b",
+        "category": "known-and-attributed-residue",
+        "attribution": "ECDSA fixed-base multiplication (recorded residue)"
+      },
+      {
+        "pattern": "sign_sig_impl\\b",
+        "category": "known-and-attributed-residue",
+        "attribution": "ECDSA signature assembly (recorded residue)"
+      },
+      {
+        "pattern": "ossl_bn_gen_dsa_nonce_fixed_top_be32\\b",
+        "category": "known-and-attributed-residue",
+        "attribution": "ECDSA nonce derivation (recorded residue)"
+      },
+      {
+        "pattern": "bignum::from_bytes\\b",
+        "category": "known-and-attributed-residue",
+        "attribution": "ECDSA nonce import (recorded residue)"
+      }
+    ],
+    "mlkem": [
+      {
+        "pattern": "matrix_expand\\b",
+        "category": "known-and-attributed-residue",
+        "attribution": "ML-KEM matrix expansion from the imported seed (recorded residue)"
+      },
+      {
+        "pattern": "ml_kem_pairwise_test\\b",
+        "category": "inherent-fault-decision",
+        "attribution": "ML-KEM pairwise consistency decision (inherent fault check)"
+      }
+    ],
+    "length": [
+      {
+        "pattern": "mod_exp_core_consttime_from_parts_prepared\\b",
+        "category": "authorised-boundary",
+        "attribution": "fixed-width staging copy of the exponent length"
+      }
+    ],
+    "control_cmpnaive": [
+      {
+        "pattern": "do_cmpnaive\\b",
+        "category": "authorised-boundary",
+        "attribution": "deliberate leaky comparator: the control's own sink"
+      }
+    ]
+  },
+  "rows": [
+    {
+      "kind": "entry",
+      "name": "bn-modexp",
+      "driver": "ct_bn",
+      "mode": "modexp",
+      "profile": "bn",
+      "param": "",
+      "tainted": "BN_mod_exp_mont_consttime, exponent contents",
+      "errors": 0,
+      "contexts": 0,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 0,
+      "classified_contexts": {},
+      "unclassified_contexts": [],
+      "valgrind_exit": 0,
+      "verdict": "PASS",
+      "log": "logs/bn-modexp.log",
+      "stdout": "logs/bn-modexp.stdout"
+    },
+    {
+      "kind": "entry",
+      "name": "rsa-crt",
+      "driver": "ct_rsa",
+      "mode": "crt",
+      "profile": "rsa",
+      "param": "",
+      "tainted": "RSA_private_encrypt CRT, p,q,d,dmp1,dmq1",
+      "errors": 4,
+      "contexts": 4,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 4,
+      "classified_contexts": {
+        "inherent-fault-decision": 1,
+        "authorised-boundary": 3
+      },
+      "unclassified_contexts": [],
+      "valgrind_exit": 99,
+      "verdict": "PASS",
+      "log": "logs/rsa-crt.log",
+      "stdout": "logs/rsa-crt.stdout"
+    },
+    {
+      "kind": "entry",
+      "name": "rsa-crt-exp",
+      "driver": "ct_rsa",
+      "mode": "crt_exp",
+      "profile": "rsa",
+      "param": "",
+      "tainted": "RSA CRT, d,dmp1,dmq1",
+      "errors": 4,
+      "contexts": 4,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 4,
+      "classified_contexts": {
+        "inherent-fault-decision": 1,
+        "authorised-boundary": 3
+      },
+      "unclassified_contexts": [],
+      "valgrind_exit": 99,
+      "verdict": "PASS",
+      "log": "logs/rsa-crt-exp.log",
+      "stdout": "logs/rsa-crt-exp.stdout"
+    },
+    {
+      "kind": "entry",
+      "name": "rsa-crt-primes",
+      "driver": "ct_rsa",
+      "mode": "crt_primes",
+      "profile": "rsa",
+      "param": "",
+      "tainted": "RSA CRT, p,q",
+      "errors": 4,
+      "contexts": 4,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 4,
+      "classified_contexts": {
+        "inherent-fault-decision": 1,
+        "authorised-boundary": 3
+      },
+      "unclassified_contexts": [],
+      "valgrind_exit": 99,
+      "verdict": "PASS",
+      "log": "logs/rsa-crt-primes.log",
+      "stdout": "logs/rsa-crt-primes.stdout"
+    },
+    {
+      "kind": "entry",
+      "name": "rsa-crt-dec",
+      "driver": "ct_rsa",
+      "mode": "crt_dec",
+      "profile": "rsa",
+      "param": "",
+      "tainted": "RSA_private_decrypt CRT, p,q,d,dmp1,dmq1",
+      "errors": 1,
+      "contexts": 1,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 1,
+      "classified_contexts": {
+        "inherent-fault-decision": 1
+      },
+      "unclassified_contexts": [],
+      "valgrind_exit": 99,
+      "verdict": "PASS",
+      "log": "logs/rsa-crt-dec.log",
+      "stdout": "logs/rsa-crt-dec.stdout"
+    },
+    {
+      "kind": "entry",
+      "name": "rsa-noncrt",
+      "driver": "ct_rsa",
+      "mode": "noncrt",
+      "profile": "rsa_noncrt",
+      "param": "",
+      "tainted": "RSA non-CRT, d",
+      "errors": 263,
+      "contexts": 9,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 9,
+      "classified_contexts": {
+        "authorised-boundary": 9
+      },
+      "unclassified_contexts": [],
+      "valgrind_exit": 99,
+      "verdict": "PASS",
+      "log": "logs/rsa-noncrt.log",
+      "stdout": "logs/rsa-noncrt.stdout"
+    },
+    {
+      "kind": "entry",
+      "name": "ecdsa-sign",
+      "driver": "ecdsa_ct",
+      "mode": "ecdsa",
+      "profile": "ecdsa",
+      "param": "",
+      "tainted": "ECDSA_do_sign, message digest",
+      "errors": 9,
+      "contexts": 6,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 6,
+      "classified_contexts": {
+        "known-and-attributed-residue": 6
+      },
+      "unclassified_contexts": [],
+      "valgrind_exit": 99,
+      "verdict": "PASS",
+      "log": "logs/ecdsa-sign.log",
+      "stdout": "logs/ecdsa-sign.stdout"
+    },
+    {
+      "kind": "entry",
+      "name": "mlkem-decap-512",
+      "driver": "pfp31_mlkem",
+      "mode": "taint",
+      "profile": "mlkem",
+      "param": "512",
+      "tainted": "ML-KEM decapsulation, FIPS 203 seed",
+      "errors": 1271,
+      "contexts": 3,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 3,
+      "classified_contexts": {
+        "known-and-attributed-residue": 2,
+        "inherent-fault-decision": 1
+      },
+      "unclassified_contexts": [],
+      "valgrind_exit": 99,
+      "verdict": "PASS",
+      "log": "logs/mlkem-decap-512.log",
+      "stdout": "logs/mlkem-decap-512.stdout"
+    },
+    {
+      "kind": "entry",
+      "name": "mlkem-decap-768",
+      "driver": "pfp31_mlkem",
+      "mode": "taint",
+      "profile": "mlkem",
+      "param": "768",
+      "tainted": "ML-KEM decapsulation, FIPS 203 seed",
+      "errors": 2895,
+      "contexts": 3,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 3,
+      "classified_contexts": {
+        "known-and-attributed-residue": 2,
+        "inherent-fault-decision": 1
+      },
+      "unclassified_contexts": [],
+      "valgrind_exit": 99,
+      "verdict": "PASS",
+      "log": "logs/mlkem-decap-768.log",
+      "stdout": "logs/mlkem-decap-768.stdout"
+    },
+    {
+      "kind": "entry",
+      "name": "mlkem-decap-1024",
+      "driver": "pfp31_mlkem",
+      "mode": "taint",
+      "profile": "mlkem",
+      "param": "1024",
+      "tainted": "ML-KEM decapsulation, FIPS 203 seed",
+      "errors": 4990,
+      "contexts": 3,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 3,
+      "classified_contexts": {
+        "known-and-attributed-residue": 2,
+        "inherent-fault-decision": 1
+      },
+      "unclassified_contexts": [],
+      "valgrind_exit": 99,
+      "verdict": "PASS",
+      "log": "logs/mlkem-decap-1024.log",
+      "stdout": "logs/mlkem-decap-1024.stdout"
+    },
+    {
+      "kind": "control",
+      "name": "control-bn-cmpcmp",
+      "driver": "ct_bn",
+      "mode": "cmpcmp",
+      "profile": "bn",
+      "param": "",
+      "tainted": "negative control: CRYPTO_memcmp",
+      "errors": 0,
+      "contexts": 0,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 0,
+      "classified_contexts": {},
+      "unclassified_contexts": [],
+      "valgrind_exit": 0,
+      "verdict": "PASS",
+      "log": "logs/control-bn-cmpcmp.log",
+      "stdout": "logs/control-bn-cmpcmp.stdout"
+    },
+    {
+      "kind": "control",
+      "name": "control-bn-cmpnaive",
+      "driver": "ct_bn",
+      "mode": "cmpnaive",
+      "profile": "control_cmpnaive",
+      "param": "",
+      "tainted": "positive control: deliberately leaky comparator",
+      "errors": 4096,
+      "contexts": 1,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 1,
+      "classified_contexts": {
+        "authorised-boundary": 1
+      },
+      "unclassified_contexts": [],
+      "valgrind_exit": 99,
+      "verdict": "FIRED",
+      "log": "logs/control-bn-cmpnaive.log",
+      "stdout": "logs/control-bn-cmpnaive.stdout"
+    },
+    {
+      "kind": "control",
+      "name": "control-length-taint",
+      "driver": "ct_bn",
+      "mode": "modexp_len",
+      "profile": "length",
+      "param": "",
+      "tainted": "length-taint sensitivity: exponent length",
+      "errors": 5,
+      "contexts": 5,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 5,
+      "classified_contexts": {
+        "authorised-boundary": 5
+      },
+      "unclassified_contexts": [],
+      "valgrind_exit": 99,
+      "verdict": "PASS",
+      "log": "logs/control-length-taint.log",
+      "stdout": "logs/control-length-taint.stdout"
+    },
+    {
+      "kind": "control",
+      "name": "control-recomb",
+      "driver": "ct_rsa",
+      "mode": "crt_dec",
+      "profile": "rsa",
+      "param": "",
+      "tainted": "recombination sensitivity: BN_sub/BN_mul must be absent",
+      "errors": 1,
+      "contexts": 1,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 1,
+      "classified_contexts": {
+        "inherent-fault-decision": 1
+      },
+      "unclassified_contexts": [],
+      "valgrind_exit": 99,
+      "verdict": "SILENT",
+      "log": "logs/control-recomb.log",
+      "stdout": "logs/control-recomb.stdout"
+    },
+    {
+      "kind": "control",
+      "name": "control-canary-B",
+      "driver": "pfp31_mlkem",
+      "mode": "taint",
+      "profile": "mlkem",
+      "param": "",
+      "tainted": "memory-borne canary (must fire)",
+      "errors": 1273,
+      "contexts": 5,
+      "carrier_contexts": 2,
+      "recombination_contexts": 0,
+      "decap_contexts": 2,
+      "residue_contexts": 3,
+      "classified_contexts": {
+        "known-and-attributed-residue": 2,
+        "inherent-fault-decision": 1
+      },
+      "unclassified_contexts": [],
+      "valgrind_exit": 99,
+      "verdict": "FIRED",
+      "log": "logs/control-canary-B.log",
+      "stdout": "logs/control-canary-B.stdout"
+    }
+  ],
+  "verdict": "PASS",
+  "exit_code": 0,
+  "refusal": null,
+  "failure": null,
+  "started": "2026-12-04T06:05:55Z",
+  "finished": "2026-12-04T06:06:04Z"
+}

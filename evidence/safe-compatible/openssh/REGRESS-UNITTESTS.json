@@ -1,0 +1,291 @@
+{
+ "arms": {
+  "authority": {
+   "libcrypto_build_id": "5b4871ce9d78edeafc96f143d7d6697d943ad804",
+   "libcrypto_sha256": "611e511db4273c4b6b522031fd171efce71b80661bb8310c2a21dfd18ec0efd2",
+   "prefix": "/work/forensics/authorities/prefix/openssl-3.6.4-production",
+   "work_dir": "/court/openssh-authority"
+  },
+  "candidate": {
+   "libcrypto_build_id": "9ec9249d7f40ba2a7e6491cc8489e16964759aa0",
+   "libcrypto_sha256": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
+   "prefix": "/work/artifacts/install-2ec587d7-adc238f3",
+   "work_dir": "/court/openssh"
+  }
+ },
+ "build": {
+  "authority": {
+   "command": "make -j4 regress-unit-binaries",
+   "rc": 0,
+   "sampled_peak_bytes": 321449984,
+   "ssh_sha256_unchanged": true
+  },
+  "candidate": {
+   "command": "make -j4 regress-unit-binaries",
+   "note": "unit binaries already present and up to date at 2026-12-01 07:08; ssh/sshd/ssh-keygen hashes unchanged",
+   "rc": 0,
+   "sampled_peak_bytes": 166096896
+  }
+ },
+ "differing_outcomes": [],
+ "excluded_tests": [],
+ "instrument": "OpenSSH 10.5p1 regress/unittests binaries (unit suite, not the network regress suite)",
+ "logs": {
+  "authority": "evidence/safe-compatible/openssh/regress/authority/",
+  "candidate": "evidence/safe-compatible/openssh/regress/candidate/"
+ },
+ "memory_gate": {
+  "available_gib": 13,
+  "cap_bytes": 4294967296,
+  "court_memory_max_bytes": 4294967296,
+  "floor_met": true,
+  "host_reserve_gib": 9,
+  "rlimit_data_kib": 4194304
+ },
+ "run": {
+  "command": "SRC=<arm source> LOG=<log dir> sh run-unittests.sh",
+  "driver": "evidence/safe-compatible/openssh/regress/run-unittests.sh",
+  "per_unit_timeout_s": 180,
+  "units_run": 13
+ },
+ "scope": "Runs the unmodified tree's own unit-test binaries built by courts/phase17/downstream/openssh/build.sh, one process per unit, against the candidate-linked and authority-linked arms. Functional/compatibility evidence only; not safety evidence and not a SAFE_COMPATIBLE claim (AGENTS.md \u00a77/\u00a78).",
+ "shared_failures": [
+  {
+   "authority": "FAIL rc=134 (SIGABRT) at the same assertion",
+   "candidate": "FAIL rc=134 (SIGABRT) at test #1 utf8_setlocale; ASSERT_PTR_NE(loc,NULL) failed",
+   "classification": "shared property, not a candidate defect; identical abort on both arms",
+   "logs": [
+    "evidence/safe-compatible/openssh/regress/candidate/utf8.log",
+    "evidence/safe-compatible/openssh/regress/authority/utf8.log"
+   ],
+   "reason": "environmental: the court image provides only C, C.utf8 and POSIX locales; the test setlocale()s en_US.UTF-8, and /usr/share/i18n/locales/en_US is absent so localedef cannot generate it",
+   "unit": "utf8"
+  }
+ ],
+ "source": {
+  "tarball_sha256": "d44d28a839ea9daf969cc69150fde59910b2b39361dad81a3bd6cbd19218db11",
+  "url": "https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-10.5p1.tar.gz",
+  "version": "10.5p1"
+ },
+ "totals": {
+  "authority_fail": 1,
+  "authority_pass": 12,
+  "authority_tests_ok": 868,
+  "candidate_fail": 1,
+  "candidate_pass": 12,
+  "candidate_tests_ok": 868,
+  "differing_outcomes": 0,
+  "skipped": 0,
+  "units": 13
+ },
+ "units": [
+  {
+   "authority": {
+    "binary_sha256": "2c2b5bcebeac46887c66056388609274e8f2128efe3377b4065b313928587646",
+    "rc": 0,
+    "status": "PASS",
+    "tests_ok": 121
+   },
+   "candidate": {
+    "binary_sha256": "c851f5f2afb5eee3b538eb69ab3a1b7f5375cf8c746aa5f79135c41df2da36a2",
+    "rc": 0,
+    "status": "PASS",
+    "tests_ok": 121
+   },
+   "outcome_same": true,
+   "unit": "sshbuf"
+  },
+  {
+   "authority": {
+    "binary_sha256": "fd58db8d188679cf558e26d85b53cec84bee0caa0cc044404f9843512b0c0873",
+    "rc": 0,
+    "status": "PASS",
+    "tests_ok": 101
+   },
+   "candidate": {
+    "binary_sha256": "356cf852c5276744ce529adb6f80fd41450a5f026d80b7297e6e0fdb3db67a92",
+    "rc": 0,
+    "status": "PASS",
+    "tests_ok": 101
+   },
+   "outcome_same": true,
+   "unit": "sshkey"
+  },
+  {
+   "authority": {
+    "binary_sha256": "17ecfbdacfb9aa7e2d439344f03d605539e3539146698cce54e3416677713bde",
+    "rc": 0,
+    "status": "PASS",
+    "tests_ok": 332
+   },
+   "candidate": {
+    "binary_sha256": "78f0d2751e2d194cd80b69e0750ca73df66ef4887beddbb423e414aa1e780958",
+    "rc": 0,
+    "status": "PASS",
+    "tests_ok": 332
+   },
+   "outcome_same": true,
+   "unit": "kex"
+  },
+  {
+   "authority": {
+    "binary_sha256": "d902d85fe853c0201382354bb43e1171dcce4b004d3c9c16efff109816d3e0bb",
+    "rc": 0,
+    "status": "PASS",
+    "tests_ok": 18
+   },
+   "candidate": {
+    "binary_sha256": "bfaa964b6a9f07b3230bc7139de7501dd10d8468ece84d3fc8d833fcdec06d62",
+    "rc": 0,
+    "status": "PASS",
+    "tests_ok": 18
+   },
+   "outcome_same": true,
+   "unit": "hostkeys"
+  },
+  {
+   "authority": {
+    "binary_sha256": "ad810b309118decbe7c27582ea9f9a5d68540bb851133b3fe3b5a3303b36dbe4",
+    "rc": 0,
+    "status": "PASS",
+    "tests_ok": 18
+   },
+   "candidate": {
+    "binary_sha256": "e01f68c6e7b1cd77530f29e273a485a17f42e7e54208b113d0fd4972aa96c407",
+    "rc": 0,
+    "status": "PASS",
+    "tests_ok": 18
+   },
+   "outcome_same": true,
+   "unit": "crypto"
+  },
+  {
+   "authority": {
+    "binary_sha256": "994e44da5e02ce72a990c6deb7d175f33c62699c43d4a5c2fc81e7ac9206e6a1",
+    "rc": 0,
+    "status": "PASS",
+    "tests_ok": 8
+   },
+   "candidate": {
+    "binary_sha256": "6e981bec5f1539177e72cfd2c8a0947237e8decd261251a00a867f44332de6de",
+    "rc": 0,
+    "status": "PASS",
+    "tests_ok": 8
+   },
+   "outcome_same": true,
+   "unit": "sshsig"
+  },
+  {
+   "authority": {
+    "binary_sha256": "182559924b92a7e95a1f8aa984cd41be6a4c0704417974e2ab40e938978dc865",
+    "rc": 0,
+    "status": "PASS",
+    "tests_ok": 146
+   },
+   "candidate": {
+    "binary_sha256": "7294a99efed074931136eabc1cfbb4cdfe227db9cb67e5335bbe8ea3f353faa5",
+    "rc": 0,
+    "status": "PASS",
+    "tests_ok": 146
+   },
+   "outcome_same": true,
+   "unit": "authopt"
+  },
+  {
+   "authority": {
+    "binary_sha256": "94bd2880509dd8c434cfbb904256a8b2e7bbdf64e1b389ffb86443498f9f77de",
+    "rc": 0,
+    "status": "PASS",
+    "tests_ok": 2
+   },
+   "candidate": {
+    "binary_sha256": "daaedb27b56505c1efaa8f88ddeb0d203b81a36477ca973b523b72c7227af76c",
+    "rc": 0,
+    "status": "PASS",
+    "tests_ok": 2
+   },
+   "outcome_same": true,
+   "unit": "bitmap"
+  },
+  {
+   "authority": {
+    "binary_sha256": "285da1a99c50aaf6c52c954b81115f4a5c6bac3679476f0d73ef79f5a40a2a78",
+    "rc": 0,
+    "status": "PASS",
+    "tests_ok": 1
+   },
+   "candidate": {
+    "binary_sha256": "9771b13440b9937e10a37590627032a4f2a59eaf6b5f9bd91a19c29d58ab14b5",
+    "rc": 0,
+    "status": "PASS",
+    "tests_ok": 1
+   },
+   "outcome_same": true,
+   "unit": "conversion"
+  },
+  {
+   "authority": {
+    "binary_sha256": "84151885abfbdc7bcb8e2c4ef6d5324438136509dcb0c83688f90f911f754907",
+    "rc": 0,
+    "status": "PASS",
+    "tests_ok": 7
+   },
+   "candidate": {
+    "binary_sha256": "82e5e5e91328bd811fed3a6908d0cb8089208535ed8cd7416cd1f02ce9cfdf01",
+    "rc": 0,
+    "status": "PASS",
+    "tests_ok": 7
+   },
+   "outcome_same": true,
+   "unit": "match"
+  },
+  {
+   "authority": {
+    "binary_sha256": "d4269152729ed4b6a244c89702a62df77be4e48586ec965db920fb1b7f787ddd",
+    "rc": 0,
+    "status": "PASS",
+    "tests_ok": 108
+   },
+   "candidate": {
+    "binary_sha256": "886a6b8c302046d9338137f13ebdd6437ebd192239382510688ad6eacb6747ef",
+    "rc": 0,
+    "status": "PASS",
+    "tests_ok": 108
+   },
+   "outcome_same": true,
+   "unit": "misc"
+  },
+  {
+   "authority": {
+    "binary_sha256": "bdb14fb83d07377e8bab75111baa69be388a6b73c42f95baddee52b1f593384a",
+    "rc": 0,
+    "status": "PASS",
+    "tests_ok": 6
+   },
+   "candidate": {
+    "binary_sha256": "8ae7a1ebb53133e2090af6c56bf6243f700a96ddf273b75a9148caaa0e8da40c",
+    "rc": 0,
+    "status": "PASS",
+    "tests_ok": 6
+   },
+   "outcome_same": true,
+   "unit": "servconf"
+  },
+  {
+   "authority": {
+    "binary_sha256": "18d347c69224e69285a4292024b4b1b5afe041db9994411855d3ba3de8a52b32",
+    "rc": 134,
+    "status": "FAIL",
+    "tests_ok": null
+   },
+   "candidate": {
+    "binary_sha256": "9b68e4c012448452b9726ad09c417b0e3c26f22800702143c64afc0977205fbd",
+    "rc": 134,
+    "status": "FAIL",
+    "tests_ok": null
+   },
+   "outcome_same": true,
+   "unit": "utf8"
+  }
+ ]
+}

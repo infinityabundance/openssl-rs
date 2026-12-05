@@ -8007,8 +8007,8 @@
     "authority_prefix": "forensics/authorities/prefix/openssl-3.6.4-production",
     "candidate_identity": {
       "install_prefix": "artifacts/phase2/install",
-      "libcrypto_so_3_sha256": "1c03ec0a8925f43dc891aa8e4121c57420dc4d4c4c65ce399d9a9cece0766ed3",
-      "libssl_so_3_sha256": "d2165444b16ea37649e415c314cfb304ac9da75a5623383adf69cc0746d040b9"
+      "libcrypto_so_3_sha256": "836b367539246e4b30e62d97859a2db4b72c5805718a62d5d57818075aa7b6c7",
+      "libssl_so_3_sha256": "11ec312106d0dc9ea221fae4224acf18ed01463fb2b20a1eddb54f56f817be36"
     },
     "counts": {
       "accounting": {
@@ -8085,8 +8085,8 @@
       "cpu_max": "800000 100000",
       "entry_point": "PHASE24_CONTAINER",
       "image": "openssl-rs-court:1",
-      "memory_max": "8589934592",
-      "memory_swap_max": "max",
+      "memory_max": "4294967296",
+      "memory_swap_max": "0",
       "note": "the census runs inside the admitted court container, which docker/openssl-rs-court.sh starts with --memory/--memory-swap/--cpus/--pids-limit, --restart=no and no-new-privileges; each step is bounded by this tool's own timeout and the network is used only for acquisition",
       "pids_max": "2048",
       "platform": "linux"
@@ -8194,12 +8194,12 @@
         "load_proof": {
           "all_under_prefix": true,
           "dynamic_load_trace": [
-            "240977:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3",
-            "240977:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
-            "240977:\tcalling init: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
-            "240977:\tcalling init: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3",
-            "240977:\tcalling fini: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3 [0]",
-            "240977:\tcalling fini: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3 [0]"
+            "44513:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3",
+            "44513:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
+            "44513:\tcalling init: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
+            "44513:\tcalling init: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3",
+            "44513:\tcalling fini: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3 [0]",
+            "44513:\tcalling fini: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3 [0]"
           ],
           "ldd_exit": 0,
           "proven": true,
@@ -8247,8 +8247,8 @@
         "resource_limits": {
           "cpu_max": "800000 100000",
           "image": "openssl-rs-court:1",
-          "memory_max": "8589934592",
-          "memory_swap_max": "max",
+          "memory_max": "4294967296",
+          "memory_swap_max": "0",
           "pids_max": "2048",
           "platform": "linux"
         },
@@ -8289,10 +8289,10 @@
           "how to fix it, please visit the webpage mentioned above.",
           "== s_server ==",
           "exit=0",
-          "803B56D0EF7F0000:error:0A000126:SSL routines::unexpected eof while reading:../../src/openssl-3.6.4/ssl/record/rec_layer_s3.c:698:",
-          "803B56D0EF7F0000:error:0A000418:SSL routines:ssl3_read_bytes:tlsv1 alert unknown ca:../../src/openssl-3.6.4/ssl/record/rec_layer_s3.c:918:SSL alert number 48"
+          "800B0A796A7F0000:error:0A000126:SSL routines::unexpected eof while reading:../../src/openssl-3.6.4/ssl/record/rec_layer_s3.c:698:",
+          "800B0A796A7F0000:error:0A000418:SSL routines:ssl3_read_bytes:tlsv1 alert unknown ca:../../src/openssl-3.6.4/ssl/record/rec_layer_s3.c:918:SSL alert number 48"
         ],
-        "transcript_sha256": "3e96c65368905846c4413fe8d2c79113e747126066d0858f6084b1ee84f7b9c9",
+        "transcript_sha256": "40cc0ba11e1423fb359e68707ba53e67e74cd6225dbee7c7957f24867aa6acf7",
         "variant_id": "variant:curl:8.10.1:pristine",
         "workload": "curl: verified TLS1.3 fetch + unrelated-CA reject",
         "workload_result": {
@@ -8347,12 +8347,12 @@
         "load_proof": {
           "all_under_prefix": true,
           "dynamic_load_trace": [
-            "240998:\t  trying file=/work/artifacts/phase2/install/lib/libssl.so.3",
-            "240998:\t  trying file=/work/artifacts/phase2/install/lib/libcrypto.so.3",
-            "240998:\tcalling init: /work/artifacts/phase2/install/lib/libcrypto.so.3",
-            "240998:\tcalling init: /work/artifacts/phase2/install/lib/libssl.so.3",
-            "240998:\tcalling fini: /work/artifacts/phase2/install/lib/libssl.so.3 [0]",
-            "240998:\tcalling fini: /work/artifacts/phase2/install/lib/libcrypto.so.3 [0]"
+            "44534:\t  trying file=/work/artifacts/phase2/install/lib/libssl.so.3",
+            "44534:\t  trying file=/work/artifacts/phase2/install/lib/libcrypto.so.3",
+            "44534:\tcalling init: /work/artifacts/phase2/install/lib/libcrypto.so.3",
+            "44534:\tcalling init: /work/artifacts/phase2/install/lib/libssl.so.3",
+            "44534:\tcalling fini: /work/artifacts/phase2/install/lib/libssl.so.3 [0]",
+            "44534:\tcalling fini: /work/artifacts/phase2/install/lib/libcrypto.so.3 [0]"
           ],
           "ldd_exit": 0,
           "proven": true,
@@ -8400,8 +8400,8 @@
         "resource_limits": {
           "cpu_max": "800000 100000",
           "image": "openssl-rs-court:1",
-          "memory_max": "8589934592",
-          "memory_swap_max": "max",
+          "memory_max": "4294967296",
+          "memory_swap_max": "0",
           "pids_max": "2048",
           "platform": "linux"
         },
@@ -8442,10 +8442,10 @@
           "how to fix it, please visit the webpage mentioned above.",
           "== s_server ==",
           "exit=0",
-          "800BE3466E7F0000:error:0A000126:SSL routines::unexpected eof while reading:../../src/openssl-3.6.4/ssl/record/rec_layer_s3.c:698:",
-          "800BE3466E7F0000:error:0A000418:SSL routines:ssl3_read_bytes:tlsv1 alert unknown ca:../../src/openssl-3.6.4/ssl/record/rec_layer_s3.c:918:SSL alert number 48"
+          "802BA7ABE27F0000:error:0A000126:SSL routines::unexpected eof while reading:../../src/openssl-3.6.4/ssl/record/rec_layer_s3.c:698:",
+          "802BA7ABE27F0000:error:0A000418:SSL routines:ssl3_read_bytes:tlsv1 alert unknown ca:../../src/openssl-3.6.4/ssl/record/rec_layer_s3.c:918:SSL alert number 48"
         ],
-        "transcript_sha256": "494f9c219bef8ed83963f62c2ad81b6a1f4c32b9f8b9320c921acd5c40b6e33a",
+        "transcript_sha256": "219a64989e8c655e2fa9ad285767d8f2666ac6d78031c506b7088edf71cb3819",
         "variant_id": "variant:curl:8.10.1:pristine",
         "workload": "curl: verified TLS1.3 fetch + unrelated-CA reject",
         "workload_result": {
@@ -8494,9 +8494,9 @@
         "load_proof": {
           "all_under_prefix": true,
           "dynamic_load_trace": [
-            "327464:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
-            "327464:\tcalling init: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
-            "327464:\tcalling fini: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3 [0]"
+            "1678214:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
+            "1678214:\tcalling init: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
+            "1678214:\tcalling fini: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3 [0]"
           ],
           "ldd_exit": 0,
           "proven": true,
@@ -8539,13 +8539,13 @@
         "resource_limits": {
           "cpu_max": "800000 100000",
           "image": "openssl-rs-court:1",
-          "memory_max": "8589934592",
-          "memory_swap_max": "max",
+          "memory_max": "4294967296",
+          "memory_swap_max": "0",
           "pids_max": "2048",
           "platform": "linux"
         },
         "run_id": "run:runtime:authority:git-core",
-        "source_root_hash": "ed1f7d4ad864b1b2f8f9f35c52045e2302a5229abc047b81f9c5c8b609c37853",
+        "source_root_hash": "1d74835ba253f3db2e1659d49b58a52b0982a67bc4755bd75777d31fa894b5ef",
         "source_sha256": "26c56c296b38c0695b26fa95f475f1d01704d2d38e73465ca30b0b2f5dc789d3",
         "source_url": "https://mirrors.edge.kernel.org/pub/software/scm/git/git-2.56.0.tar.xz",
         "specimen_id": "specimen:git-core:2.56.0",
@@ -8628,9 +8628,9 @@
         "load_proof": {
           "all_under_prefix": true,
           "dynamic_load_trace": [
-            "363457:\t  trying file=/work/artifacts/phase2/install/lib/libcrypto.so.3",
-            "363457:\tcalling init: /work/artifacts/phase2/install/lib/libcrypto.so.3",
-            "363457:\tcalling fini: /work/artifacts/phase2/install/lib/libcrypto.so.3 [0]"
+            "1714198:\t  trying file=/work/artifacts/phase2/install/lib/libcrypto.so.3",
+            "1714198:\tcalling init: /work/artifacts/phase2/install/lib/libcrypto.so.3",
+            "1714198:\tcalling fini: /work/artifacts/phase2/install/lib/libcrypto.so.3 [0]"
           ],
           "ldd_exit": 0,
           "proven": true,
@@ -8673,13 +8673,13 @@
         "resource_limits": {
           "cpu_max": "800000 100000",
           "image": "openssl-rs-court:1",
-          "memory_max": "8589934592",
-          "memory_swap_max": "max",
+          "memory_max": "4294967296",
+          "memory_swap_max": "0",
           "pids_max": "2048",
           "platform": "linux"
         },
         "run_id": "run:runtime:candidate:git-core",
-        "source_root_hash": "9adcb31e84e4f2d58acb1a72359cf099734abaef86c2a3c16a925a77a3565325",
+        "source_root_hash": "e30a97102e0b0b271f99d0428416ae131826f5e976445af6f3123d29c8ddac51",
         "source_sha256": "26c56c296b38c0695b26fa95f475f1d01704d2d38e73465ca30b0b2f5dc789d3",
         "source_url": "https://mirrors.edge.kernel.org/pub/software/scm/git/git-2.56.0.tar.xz",
         "specimen_id": "specimen:git-core:2.56.0",
@@ -8768,12 +8768,12 @@
         "load_proof": {
           "all_under_prefix": true,
           "dynamic_load_trace": [
-            "242144:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3",
-            "242144:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
-            "242144:\tcalling init: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
-            "242144:\tcalling init: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3",
-            "242144:\tcalling fini: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3 [0]",
-            "242144:\tcalling fini: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3 [0]"
+            "179107:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3",
+            "179107:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
+            "179107:\tcalling init: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
+            "179107:\tcalling init: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3",
+            "179107:\tcalling fini: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3 [0]",
+            "179107:\tcalling fini: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3 [0]"
           ],
           "ldd_exit": 0,
           "proven": true,
@@ -8821,8 +8821,8 @@
         "resource_limits": {
           "cpu_max": "800000 100000",
           "image": "openssl-rs-court:1",
-          "memory_max": "8589934592",
-          "memory_swap_max": "max",
+          "memory_max": "4294967296",
+          "memory_swap_max": "0",
           "pids_max": "2048",
           "platform": "linux"
         },
@@ -8844,7 +8844,7 @@
           "HAProxy version 3.0.6-c2c0090 2024/11/07 - https://haproxy.org/",
           "Status: long-term supported branch - will stop receiving fixes around Q2 2029.",
           "Known bugs: http://www.haproxy.org/bugs/bugs-3.0.6.html",
-          "Running on: Linux 7.3.3-1-cachyos #1 SMP PREEMPT_DYNAMIC Sat, 07 Nov 2026 {clock} +0000 x86_64",
+          "Running on: Linux 7.3.5-2-cachyos #1 SMP PREEMPT_DYNAMIC Fri, 20 Nov 2026 {clock} +0000 x86_64",
           "== workload ==",
           "exit=0",
           "== haproxy -c ==",
@@ -8875,7 +8875,7 @@
           "depth=0 CN={addr}",
           "verify return:1"
         ],
-        "transcript_sha256": "eb80a973cf57f387d86458ac7da061469dd1102b3e97e7e46a87124c85db075b",
+        "transcript_sha256": "b7163ec35d6f9f0b571ceefb389b26805aa5d9e6f3153aae9522eb613d2f3e66",
         "variant_id": "variant:haproxy:3.0.6:pristine",
         "workload": "haproxy: TLS terminator with a verified response",
         "workload_result": {
@@ -8930,12 +8930,12 @@
         "load_proof": {
           "all_under_prefix": true,
           "dynamic_load_trace": [
-            "242185:\t  trying file=/work/artifacts/phase2/install/lib/libssl.so.3",
-            "242185:\t  trying file=/work/artifacts/phase2/install/lib/libcrypto.so.3",
-            "242185:\tcalling init: /work/artifacts/phase2/install/lib/libcrypto.so.3",
-            "242185:\tcalling init: /work/artifacts/phase2/install/lib/libssl.so.3",
-            "242185:\tcalling fini: /work/artifacts/phase2/install/lib/libssl.so.3 [0]",
-            "242185:\tcalling fini: /work/artifacts/phase2/install/lib/libcrypto.so.3 [0]"
+            "179162:\t  trying file=/work/artifacts/phase2/install/lib/libssl.so.3",
+            "179162:\t  trying file=/work/artifacts/phase2/install/lib/libcrypto.so.3",
+            "179162:\tcalling init: /work/artifacts/phase2/install/lib/libcrypto.so.3",
+            "179162:\tcalling init: /work/artifacts/phase2/install/lib/libssl.so.3",
+            "179162:\tcalling fini: /work/artifacts/phase2/install/lib/libssl.so.3 [0]",
+            "179162:\tcalling fini: /work/artifacts/phase2/install/lib/libcrypto.so.3 [0]"
           ],
           "ldd_exit": 0,
           "proven": true,
@@ -8983,8 +8983,8 @@
         "resource_limits": {
           "cpu_max": "800000 100000",
           "image": "openssl-rs-court:1",
-          "memory_max": "8589934592",
-          "memory_swap_max": "max",
+          "memory_max": "4294967296",
+          "memory_swap_max": "0",
           "pids_max": "2048",
           "platform": "linux"
         },
@@ -9006,7 +9006,7 @@
           "HAProxy version 3.0.6-c2c0090 2024/11/07 - https://haproxy.org/",
           "Status: long-term supported branch - will stop receiving fixes around Q2 2029.",
           "Known bugs: http://www.haproxy.org/bugs/bugs-3.0.6.html",
-          "Running on: Linux 7.3.3-1-cachyos #1 SMP PREEMPT_DYNAMIC Sat, 07 Nov 2026 {clock} +0000 x86_64",
+          "Running on: Linux 7.3.5-2-cachyos #1 SMP PREEMPT_DYNAMIC Fri, 20 Nov 2026 {clock} +0000 x86_64",
           "== workload ==",
           "exit=0",
           "== haproxy -c ==",
@@ -9037,7 +9037,7 @@
           "depth=0 CN={addr}",
           "verify return:1"
         ],
-        "transcript_sha256": "63fc668e293f1dc9d999f44e8c586bcdebe6218f6e912d4fecf327dde529dfb0",
+        "transcript_sha256": "94b288d6502908a1f4652c9ec5750416b1d42eb5a5a343bb4cafc5c0593ab252",
         "variant_id": "variant:haproxy:3.0.6:pristine",
         "workload": "haproxy: TLS terminator with a verified response",
         "workload_result": {
@@ -9092,12 +9092,12 @@
         "load_proof": {
           "all_under_prefix": true,
           "dynamic_load_trace": [
-            "257184:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3",
-            "257184:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
-            "257184:\tcalling init: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
-            "257184:\tcalling init: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3",
-            "257184:\tcalling fini: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3 [0]",
-            "257184:\tcalling fini: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3 [0]"
+            "208347:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3",
+            "208347:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
+            "208347:\tcalling init: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
+            "208347:\tcalling init: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3",
+            "208347:\tcalling fini: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3 [0]",
+            "208347:\tcalling fini: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3 [0]"
           ],
           "ldd_exit": 0,
           "proven": true,
@@ -9145,8 +9145,8 @@
         "resource_limits": {
           "cpu_max": "800000 100000",
           "image": "openssl-rs-court:1",
-          "memory_max": "8589934592",
-          "memory_swap_max": "max",
+          "memory_max": "4294967296",
+          "memory_swap_max": "0",
           "pids_max": "2048",
           "platform": "linux"
         },
@@ -9177,7 +9177,7 @@
           "== authority s_client GET tls1_2 ==",
           "exit=0",
           "HTTP/1.0 401 Unauthorized",
-          "Date: Tue, 10 Nov 2026 {clock} GMT",
+          "Date: Sat, 28 Nov 2026 {clock} GMT",
           "Server: monit 5.34.3",
           "Content-Length: 361",
           "Connection: close",
@@ -9201,10 +9201,10 @@
           "Connecting to {addr}",
           "depth=0 CN={addr}",
           "verify error:num=20:unable to get local issuer certificate",
-          "803BE39C217F0000:error:0A000086:SSL routines:tls_post_process_server_certificate:certificate verify failed:../../src/openssl-3.6.4/ssl/statem/statem_clnt.c:2125:",
-          "803BE39C217F0000:error:0A000197:SSL routines:SSL_shutdown:shutdown while in init:../../src/openssl-3.6.4/ssl/ssl_lib.c:2804:"
+          "800BA4FA037F0000:error:0A000086:SSL routines:tls_post_process_server_certificate:certificate verify failed:../../src/openssl-3.6.4/ssl/statem/statem_clnt.c:2125:",
+          "800BA4FA037F0000:error:0A000197:SSL routines:SSL_shutdown:shutdown while in init:../../src/openssl-3.6.4/ssl/ssl_lib.c:2804:"
         ],
-        "transcript_sha256": "e6f891ef9beefa24122de263f1a272f78c1f1890eeb58029b53a9065845df8e5",
+        "transcript_sha256": "c2e84b7c277f27aec375c67a9b9549fb102849bc6cfcb1b8451b317ec6596913",
         "variant_id": "variant:monit:5.34.3:pristine",
         "workload": "monit: TLS httpd handshake + HTTP response over TLS 1.3 and TLS 1.2 + unrelated-CA reject",
         "workload_result": {
@@ -9259,12 +9259,12 @@
         "load_proof": {
           "all_under_prefix": true,
           "dynamic_load_trace": [
-            "257210:\t  trying file=/work/artifacts/phase2/install/lib/libssl.so.3",
-            "257210:\t  trying file=/work/artifacts/phase2/install/lib/libcrypto.so.3",
-            "257210:\tcalling init: /work/artifacts/phase2/install/lib/libcrypto.so.3",
-            "257210:\tcalling init: /work/artifacts/phase2/install/lib/libssl.so.3",
-            "257210:\tcalling fini: /work/artifacts/phase2/install/lib/libssl.so.3 [0]",
-            "257210:\tcalling fini: /work/artifacts/phase2/install/lib/libcrypto.so.3 [0]"
+            "208373:\t  trying file=/work/artifacts/phase2/install/lib/libssl.so.3",
+            "208373:\t  trying file=/work/artifacts/phase2/install/lib/libcrypto.so.3",
+            "208373:\tcalling init: /work/artifacts/phase2/install/lib/libcrypto.so.3",
+            "208373:\tcalling init: /work/artifacts/phase2/install/lib/libssl.so.3",
+            "208373:\tcalling fini: /work/artifacts/phase2/install/lib/libssl.so.3 [0]",
+            "208373:\tcalling fini: /work/artifacts/phase2/install/lib/libcrypto.so.3 [0]"
           ],
           "ldd_exit": 0,
           "proven": true,
@@ -9312,8 +9312,8 @@
         "resource_limits": {
           "cpu_max": "800000 100000",
           "image": "openssl-rs-court:1",
-          "memory_max": "8589934592",
-          "memory_swap_max": "max",
+          "memory_max": "4294967296",
+          "memory_swap_max": "0",
           "pids_max": "2048",
           "platform": "linux"
         },
@@ -9344,7 +9344,7 @@
           "== authority s_client GET tls1_2 ==",
           "exit=0",
           "HTTP/1.0 401 Unauthorized",
-          "Date: Tue, 10 Nov 2026 {clock} GMT",
+          "Date: Sat, 28 Nov 2026 {clock} GMT",
           "Server: monit 5.34.3",
           "Content-Length: 361",
           "Connection: close",
@@ -9368,10 +9368,10 @@
           "Connecting to {addr}",
           "depth=0 CN={addr}",
           "verify error:num=20:unable to get local issuer certificate",
-          "80DB62408E7F0000:error:0A000086:SSL routines:tls_post_process_server_certificate:certificate verify failed:../../src/openssl-3.6.4/ssl/statem/statem_clnt.c:2125:",
-          "80DB62408E7F0000:error:0A000197:SSL routines:SSL_shutdown:shutdown while in init:../../src/openssl-3.6.4/ssl/ssl_lib.c:2804:"
+          "80FBB7479A7F0000:error:0A000086:SSL routines:tls_post_process_server_certificate:certificate verify failed:../../src/openssl-3.6.4/ssl/statem/statem_clnt.c:2125:",
+          "80FBB7479A7F0000:error:0A000197:SSL routines:SSL_shutdown:shutdown while in init:../../src/openssl-3.6.4/ssl/ssl_lib.c:2804:"
         ],
-        "transcript_sha256": "a21904bdd2fff3899c7cda6a98c5a7f93b122b5975c5af2d215f568638567041",
+        "transcript_sha256": "db4d475b343957ddf0a642f61ab969c52fe09bb4c11c86653a6534665e5f9c36",
         "variant_id": "variant:monit:5.34.3:pristine",
         "workload": "monit: TLS httpd handshake + HTTP response over TLS 1.3 and TLS 1.2 + unrelated-CA reject",
         "workload_result": {
@@ -9421,14 +9421,14 @@
         "load_proof": {
           "all_under_prefix": true,
           "dynamic_load_trace": [
-            "272498:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/glibc-hwcaps/x86-64-v4/libcrypto.so.3",
-            "272498:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/glibc-hwcaps/x86-64-v3/libcrypto.so.3",
-            "272498:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/glibc-hwcaps/x86-64-v2/libcrypto.so.3",
-            "272498:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/tls/x86_64/x86_64/libcrypto.so.3",
-            "272498:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/tls/x86_64/libcrypto.so.3",
-            "272498:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/tls/x86_64/libcrypto.so.3",
-            "272498:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/tls/libcrypto.so.3",
-            "272498:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/x86_64/x86_64/libcrypto.so.3"
+            "225444:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/glibc-hwcaps/x86-64-v3/libcrypto.so.3",
+            "225444:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/glibc-hwcaps/x86-64-v2/libcrypto.so.3",
+            "225444:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/tls/haswell/x86_64/libcrypto.so.3",
+            "225444:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/tls/haswell/libcrypto.so.3",
+            "225444:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/tls/x86_64/libcrypto.so.3",
+            "225444:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/tls/libcrypto.so.3",
+            "225444:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/haswell/x86_64/libcrypto.so.3",
+            "225444:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/haswell/libcrypto.so.3"
           ],
           "ldd_exit": 0,
           "proven": true,
@@ -9471,8 +9471,8 @@
         "resource_limits": {
           "cpu_max": "800000 100000",
           "image": "openssl-rs-court:1",
-          "memory_max": "8589934592",
-          "memory_swap_max": "max",
+          "memory_max": "4294967296",
+          "memory_swap_max": "0",
           "pids_max": "2048",
           "platform": "linux"
         },
@@ -9489,37 +9489,18 @@
         "steps": [],
         "subject": "authority",
         "transcript_excerpt": [
-          "      |                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-          "   56 |                                    __va_arg_pack ());",
-          "      |                                    ~~~~~~~~~~~~~~~~~",
-          "ssh-keygen.c: In function ‘do_gen_all_hostkeys’:",
-          "ssh-keygen.c:1161:55: warning: ‘%s’ directive output may be truncated writing up to 1024 bytes into a region of size 1023 [-Wformat-truncation=]",
-          " 1161 |                 snprintf(comment, sizeof comment, \"%s@%s\", pw->pw_name,",
-          "      |                                                       ^~",
-          " 1162 |                     hostname);",
-          "      |                     ~~~~~~~~                           ",
-          "In function ‘snprintf’,",
-          "    inlined from ‘do_gen_all_hostkeys’ at ssh-keygen.c:1161:3:",
-          "/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: note: ‘__builtin___snprintf_chk’ output 2 or more bytes (assuming 1026) into a destination of size 1024",
-          "   54 |   return __builtin___snprintf_chk (__s, __n, __USE_FORTIFY_LEVEL - 1,",
-          "      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-          "   55 |                                    __glibc_objsize (__s), __fmt,",
-          "      |                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-          "   56 |                                    __va_arg_pack ());",
-          "      |                                    ~~~~~~~~~~~~~~~~~",
-          "ssh-keygen.c: In function ‘main’:",
-          "ssh-keygen.c:3954:55: warning: ‘%s’ directive output may be truncated writing up to 1024 bytes into a region of size 1023 [-Wformat-truncation=]",
-          " 3954 |                 snprintf(comment, sizeof comment, \"%s@%s\", pw->pw_name, hostname);",
-          "      |                                                       ^~                ~~~~~~~~",
-          "In function ‘snprintf’,",
-          "    inlined from ‘main’ at ssh-keygen.c:3954:3:",
-          "/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: note: ‘__builtin___snprintf_chk’ output 2 or more bytes (assuming 1026) into a destination of size 1024",
-          "   54 |   return __builtin___snprintf_chk (__s, __n, __USE_FORTIFY_LEVEL - 1,",
-          "      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-          "   55 |                                    __glibc_objsize (__s), __fmt,",
-          "      |                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-          "   56 |                                    __va_arg_pack ());",
-          "      |                                    ~~~~~~~~~~~~~~~~~",
+          "== launch ==",
+          "exit=0",
+          "OpenSSH_9.9p1, OpenSSL 3.6.4 25 Aug 2026",
+          "== workload ==",
+          "exit=0",
+          "== make ssh-keygen ==",
+          "exit=0",
+          "(cd openbsd-compat && make)",
+          "make[1]: Entering directory '{repo}/court/phase24-build-link/openssh/authority/src/openssh-9.9p1/openbsd-compat'",
+          "make[1]: Nothing to be done for 'all'.",
+          "make[1]: Leaving directory '{repo}/court/phase24-build-link/openssh/authority/src/openssh-9.9p1/openbsd-compat'",
+          "Makefile:702: warning: ignoring prerequisites on suffix rule definition",
           "== ssh-keygen keygen ==",
           "exit=0",
           "== ssh-keygen -Y sign ==",
@@ -9528,9 +9509,9 @@
           "Write signature to msg.sig",
           "== ssh-keygen -Y verify ==",
           "exit=0",
-          "Good \"file\" signature for runtime with ED25519 key SHA256:/9miV5zJU+eY3YxXzULldf2kMkgNHRBSzF5P/Qx4cq4"
+          "Good \"file\" signature for runtime with ED25519 key SHA256:e1J2SyC7nZRCKKi+7nHBBK5zyb7P7OjSir2/xlEINMo"
         ],
-        "transcript_sha256": "2ae7a90636a22e2f1111eefb5d756876c84e47bb42c7ac7baf6a176b9634fb06",
+        "transcript_sha256": "23de5fa93926c3f7207d1ec242bce0bcb26acf7da10dfb9f57ae0cb6fbc2d509",
         "variant_id": "variant:openssh:9.9p1:pristine",
         "workload": "openssh: ssh-keygen Ed25519 sign/verify (libcrypto)",
         "workload_result": {
@@ -9580,14 +9561,14 @@
         "load_proof": {
           "all_under_prefix": true,
           "dynamic_load_trace": [
-            "272522:\t  trying file=/work/artifacts/phase2/install/lib/glibc-hwcaps/x86-64-v4/libcrypto.so.3",
-            "272522:\t  trying file=/work/artifacts/phase2/install/lib/glibc-hwcaps/x86-64-v3/libcrypto.so.3",
-            "272522:\t  trying file=/work/artifacts/phase2/install/lib/glibc-hwcaps/x86-64-v2/libcrypto.so.3",
-            "272522:\t  trying file=/work/artifacts/phase2/install/lib/tls/x86_64/x86_64/libcrypto.so.3",
-            "272522:\t  trying file=/work/artifacts/phase2/install/lib/tls/x86_64/libcrypto.so.3",
-            "272522:\t  trying file=/work/artifacts/phase2/install/lib/tls/x86_64/libcrypto.so.3",
-            "272522:\t  trying file=/work/artifacts/phase2/install/lib/tls/libcrypto.so.3",
-            "272522:\t  trying file=/work/artifacts/phase2/install/lib/x86_64/x86_64/libcrypto.so.3"
+            "225459:\t  trying file=/work/artifacts/phase2/install/lib/glibc-hwcaps/x86-64-v3/libcrypto.so.3",
+            "225459:\t  trying file=/work/artifacts/phase2/install/lib/glibc-hwcaps/x86-64-v2/libcrypto.so.3",
+            "225459:\t  trying file=/work/artifacts/phase2/install/lib/tls/haswell/x86_64/libcrypto.so.3",
+            "225459:\t  trying file=/work/artifacts/phase2/install/lib/tls/haswell/libcrypto.so.3",
+            "225459:\t  trying file=/work/artifacts/phase2/install/lib/tls/x86_64/libcrypto.so.3",
+            "225459:\t  trying file=/work/artifacts/phase2/install/lib/tls/libcrypto.so.3",
+            "225459:\t  trying file=/work/artifacts/phase2/install/lib/haswell/x86_64/libcrypto.so.3",
+            "225459:\t  trying file=/work/artifacts/phase2/install/lib/haswell/libcrypto.so.3"
           ],
           "ldd_exit": 0,
           "proven": true,
@@ -9630,8 +9611,8 @@
         "resource_limits": {
           "cpu_max": "800000 100000",
           "image": "openssl-rs-court:1",
-          "memory_max": "8589934592",
-          "memory_swap_max": "max",
+          "memory_max": "4294967296",
+          "memory_swap_max": "0",
           "pids_max": "2048",
           "platform": "linux"
         },
@@ -9648,37 +9629,18 @@
         "steps": [],
         "subject": "candidate",
         "transcript_excerpt": [
-          "      |                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-          "   56 |                                    __va_arg_pack ());",
-          "      |                                    ~~~~~~~~~~~~~~~~~",
-          "ssh-keygen.c: In function ‘do_gen_all_hostkeys’:",
-          "ssh-keygen.c:1161:55: warning: ‘%s’ directive output may be truncated writing up to 1024 bytes into a region of size 1023 [-Wformat-truncation=]",
-          " 1161 |                 snprintf(comment, sizeof comment, \"%s@%s\", pw->pw_name,",
-          "      |                                                       ^~",
-          " 1162 |                     hostname);",
-          "      |                     ~~~~~~~~                           ",
-          "In function ‘snprintf’,",
-          "    inlined from ‘do_gen_all_hostkeys’ at ssh-keygen.c:1161:3:",
-          "/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: note: ‘__builtin___snprintf_chk’ output 2 or more bytes (assuming 1026) into a destination of size 1024",
-          "   54 |   return __builtin___snprintf_chk (__s, __n, __USE_FORTIFY_LEVEL - 1,",
-          "      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-          "   55 |                                    __glibc_objsize (__s), __fmt,",
-          "      |                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-          "   56 |                                    __va_arg_pack ());",
-          "      |                                    ~~~~~~~~~~~~~~~~~",
-          "ssh-keygen.c: In function ‘main’:",
-          "ssh-keygen.c:3954:55: warning: ‘%s’ directive output may be truncated writing up to 1024 bytes into a region of size 1023 [-Wformat-truncation=]",
-          " 3954 |                 snprintf(comment, sizeof comment, \"%s@%s\", pw->pw_name, hostname);",
-          "      |                                                       ^~                ~~~~~~~~",
-          "In function ‘snprintf’,",
-          "    inlined from ‘main’ at ssh-keygen.c:3954:3:",
-          "/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: note: ‘__builtin___snprintf_chk’ output 2 or more bytes (assuming 1026) into a destination of size 1024",
-          "   54 |   return __builtin___snprintf_chk (__s, __n, __USE_FORTIFY_LEVEL - 1,",
-          "      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-          "   55 |                                    __glibc_objsize (__s), __fmt,",
-          "      |                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-          "   56 |                                    __va_arg_pack ());",
-          "      |                                    ~~~~~~~~~~~~~~~~~",
+          "== launch ==",
+          "exit=0",
+          "OpenSSH_9.9p1, OpenSSL 3.6.4 25 Aug 2026",
+          "== workload ==",
+          "exit=0",
+          "== make ssh-keygen ==",
+          "exit=0",
+          "(cd openbsd-compat && make)",
+          "make[1]: Entering directory '{repo}/court/phase24-build-link/openssh/candidate/src/openssh-9.9p1/openbsd-compat'",
+          "make[1]: Nothing to be done for 'all'.",
+          "make[1]: Leaving directory '{repo}/court/phase24-build-link/openssh/candidate/src/openssh-9.9p1/openbsd-compat'",
+          "Makefile:702: warning: ignoring prerequisites on suffix rule definition",
           "== ssh-keygen keygen ==",
           "exit=0",
           "== ssh-keygen -Y sign ==",
@@ -9687,9 +9649,9 @@
           "Write signature to msg.sig",
           "== ssh-keygen -Y verify ==",
           "exit=0",
-          "Good \"file\" signature for runtime with ED25519 key SHA256:nWL6r7uk47Vtcs55hPdHFsSQrQq+W2Z8sYYmf2v9kpQ"
+          "Good \"file\" signature for runtime with ED25519 key SHA256:KjrtEz7Sv274+9W7vj/DWqAo6K9PmlgbhwJC/PCRO3U"
         ],
-        "transcript_sha256": "859362915361760a3b7afb872b93fc883d76b7bf874db27c5b43eadfc5b99a3b",
+        "transcript_sha256": "7ef5fe1f813d1727c12c580a9e7e2c76500098d15490dc22fb610f5b960d2356",
         "variant_id": "variant:openssh:9.9p1:pristine",
         "workload": "openssh: ssh-keygen Ed25519 sign/verify (libcrypto)",
         "workload_result": {
@@ -9744,14 +9706,14 @@
         "load_proof": {
           "all_under_prefix": true,
           "dynamic_load_trace": [
-            "280922:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/glibc-hwcaps/x86-64-v4/libssl.so.3",
-            "280922:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/glibc-hwcaps/x86-64-v3/libssl.so.3",
-            "280922:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/glibc-hwcaps/x86-64-v2/libssl.so.3",
-            "280922:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/tls/x86_64/x86_64/libssl.so.3",
-            "280922:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/tls/x86_64/libssl.so.3",
-            "280922:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/tls/x86_64/libssl.so.3",
-            "280922:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/tls/libssl.so.3",
-            "280922:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/x86_64/x86_64/libssl.so.3"
+            "245721:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/glibc-hwcaps/x86-64-v3/libssl.so.3",
+            "245721:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/glibc-hwcaps/x86-64-v2/libssl.so.3",
+            "245721:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/tls/haswell/x86_64/libssl.so.3",
+            "245721:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/tls/haswell/libssl.so.3",
+            "245721:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/tls/x86_64/libssl.so.3",
+            "245721:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/tls/libssl.so.3",
+            "245721:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/haswell/x86_64/libssl.so.3",
+            "245721:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/haswell/libssl.so.3"
           ],
           "ldd_exit": 0,
           "proven": true,
@@ -9799,8 +9761,8 @@
         "resource_limits": {
           "cpu_max": "800000 100000",
           "image": "openssl-rs-court:1",
-          "memory_max": "8589934592",
-          "memory_swap_max": "max",
+          "memory_max": "4294967296",
+          "memory_swap_max": "0",
           "pids_max": "2048",
           "platform": "linux"
         },
@@ -9824,13 +9786,13 @@
           "SSL-Session:",
           "    Protocol  : TLSv1.2",
           "    Cipher    : ECDHE-RSA-CHACHA20-POLY1305",
-          "    Session-ID: 0412709A7B022449B2079247E9FAE41707C3EC8814B9E58B09331479691DE89B",
+          "    Session-ID: E0D4139BD9C5D948154CD0BFC7AD670116BEA8FB53702C105FF017BE2B59234A",
           "    Session-ID-ctx: ",
-          "    Master-Key: 00C106067939879A1A851E999B4D9ED790A3570D9E6BE47E211F5A1B38138D2C865BC121263EA1F050870B46F51014C2",
+          "    Master-Key: 1E2E05E7EB8FE57043041789618998D7A84CB7638E1249FD1BDA6CEBC5B3557B2CDB06BA693563EC1CCAD784D083C856",
           "    PSK identity: None",
           "    PSK identity hint: None",
           "    SRP username: None",
-          "    Start Time: 1794290382",
+          "    Start Time: 1795885252",
           "    Timeout   : 7200 (sec)",
           "    Verify return code: 0 (ok)",
           "    Extended master secret: yes",
@@ -9846,19 +9808,19 @@
           "depth=0 CN={addr}",
           "verify return:1",
           "220 You will be disconnected after 15 minutes of inactivity.",
-          "80BB1EEA2F7F0000:error:0A000126:SSL routines::unexpected eof while reading:../../src/openssl-3.6.4/ssl/record/rec_layer_s3.c:698:",
-          "80BB1EEA2F7F0000:error:0A000197:SSL routines:SSL_shutdown:shutdown while in init:../../src/openssl-3.6.4/ssl/ssl_lib.c:2804:",
+          "808BD901077F0000:error:0A000126:SSL routines::unexpected eof while reading:../../src/openssl-3.6.4/ssl/record/rec_layer_s3.c:698:",
+          "808BD901077F0000:error:0A000197:SSL routines:SSL_shutdown:shutdown while in init:../../src/openssl-3.6.4/ssl/ssl_lib.c:2804:",
           "== authority s_client unrelated-ca (must fail) ==",
           "exit=1",
           "Connecting to {addr}",
           "depth=0 CN={addr}",
           "verify error:num=20:unable to get local issuer certificate",
-          "802BAEFC037F0000:error:0A000086:SSL routines:tls_post_process_server_certificate:certificate verify failed:../../src/openssl-3.6.4/ssl/statem/statem_clnt.c:2125:",
-          "802BAEFC037F0000:error:0A000197:SSL routines:SSL_shutdown:shutdown while in init:../../src/openssl-3.6.4/ssl/ssl_lib.c:2804:",
+          "800BFD0DC57F0000:error:0A000086:SSL routines:tls_post_process_server_certificate:certificate verify failed:../../src/openssl-3.6.4/ssl/statem/statem_clnt.c:2125:",
+          "800BFD0DC57F0000:error:0A000197:SSL routines:SSL_shutdown:shutdown while in init:../../src/openssl-3.6.4/ssl/ssl_lib.c:2804:",
           "== pure-ftpd ==",
           "exit=0"
         ],
-        "transcript_sha256": "9d0ecf689f7b1d3b7fd02ba99fdedba7b5c33b87c59234fda7c0cfa58a9da3d5",
+        "transcript_sha256": "c7de5bda8251d87cd11378e23b881ca0d2459e9ade16ea742ca7de4a47f0ddf8",
         "variant_id": "variant:pure-ftpd:1.0.52:pristine",
         "workload": "pure-ftpd: authenticated FTPS login + PWD over explicit TLS 1.3 and TLS 1.2 + unrelated-CA reject",
         "workload_result": {
@@ -9913,14 +9875,14 @@
         "load_proof": {
           "all_under_prefix": true,
           "dynamic_load_trace": [
-            "280963:\t  trying file=/work/artifacts/phase2/install/lib/glibc-hwcaps/x86-64-v4/libssl.so.3",
-            "280963:\t  trying file=/work/artifacts/phase2/install/lib/glibc-hwcaps/x86-64-v3/libssl.so.3",
-            "280963:\t  trying file=/work/artifacts/phase2/install/lib/glibc-hwcaps/x86-64-v2/libssl.so.3",
-            "280963:\t  trying file=/work/artifacts/phase2/install/lib/tls/x86_64/x86_64/libssl.so.3",
-            "280963:\t  trying file=/work/artifacts/phase2/install/lib/tls/x86_64/libssl.so.3",
-            "280963:\t  trying file=/work/artifacts/phase2/install/lib/tls/x86_64/libssl.so.3",
-            "280963:\t  trying file=/work/artifacts/phase2/install/lib/tls/libssl.so.3",
-            "280963:\t  trying file=/work/artifacts/phase2/install/lib/x86_64/x86_64/libssl.so.3"
+            "245762:\t  trying file=/work/artifacts/phase2/install/lib/glibc-hwcaps/x86-64-v3/libssl.so.3",
+            "245762:\t  trying file=/work/artifacts/phase2/install/lib/glibc-hwcaps/x86-64-v2/libssl.so.3",
+            "245762:\t  trying file=/work/artifacts/phase2/install/lib/tls/haswell/x86_64/libssl.so.3",
+            "245762:\t  trying file=/work/artifacts/phase2/install/lib/tls/haswell/libssl.so.3",
+            "245762:\t  trying file=/work/artifacts/phase2/install/lib/tls/x86_64/libssl.so.3",
+            "245762:\t  trying file=/work/artifacts/phase2/install/lib/tls/libssl.so.3",
+            "245762:\t  trying file=/work/artifacts/phase2/install/lib/haswell/x86_64/libssl.so.3",
+            "245762:\t  trying file=/work/artifacts/phase2/install/lib/haswell/libssl.so.3"
           ],
           "ldd_exit": 0,
           "proven": true,
@@ -9968,8 +9930,8 @@
         "resource_limits": {
           "cpu_max": "800000 100000",
           "image": "openssl-rs-court:1",
-          "memory_max": "8589934592",
-          "memory_swap_max": "max",
+          "memory_max": "4294967296",
+          "memory_swap_max": "0",
           "pids_max": "2048",
           "platform": "linux"
         },
@@ -9986,20 +9948,20 @@
         "steps": [],
         "subject": "candidate",
         "transcript_excerpt": [
-          "    Session-ID: 9D87D989C82DEF1B20249C26DC4A99ACBD3369D725445857D0865127C4C0CBDA",
+          "    Session-ID: 61BA2693EFA4DCEF22B2F40818BB2829A594AC115903524AEFC541B0821A89A3",
           "    Session-ID-ctx: ",
-          "    Master-Key: 83F4314F01DC2A3B1F16D79295C7FBAD0194AFC289D6D362D483BA10733ED81AFB0ADF8406F9F39E83340D8198E9E85A",
+          "    Master-Key: 10F63BB3DEAC9E6AE6452EB0C2F3E927B8937D4A20424E79277926F805AFF7C47D7662D2FF595320B9940FCE4B64FC4C",
           "    PSK identity: None",
           "    PSK identity hint: None",
           "    SRP username: None",
           "    TLS session ticket lifetime hint: 3600 (seconds)",
           "    TLS session ticket:",
-          "    0000 - a2 53 da 31 a1 b6 c0 79-b7 90 65 a3 0c 07 80 e4   .S.1...y..e.....",
-          "    0010 - 0a f2 b1 cc 17 2b 98 b3-74 98 94 9c 8c d8 4e 76   .....+..t.....Nv",
-          "    0020 - 1a e3 db 7a d5 ff f8 6d-b5 cb 0c cc f6 88 ce 0a   ...z...m........",
-          "    0030 - 37 08 cb 72 c9 6c 04 2e-27 a1 ad 4b 90 39 4b 6b   7..r.l..'..K.9Kk",
+          "    0000 - 0c 67 4c 2f 72 69 31 1c-72 6c cd a3 59 af 35 e7   .gL/ri1.rl..Y.5.",
+          "    0010 - 56 e4 6b 7b 83 a4 96 fe-e3 f4 9f 34 ad 53 81 77   V.k{.......4.S.w",
+          "    0020 - 35 f9 c4 f6 61 f6 ae d4-b0 03 3d 5d 49 67 00 5c   5...a.....=]Ig.\\",
+          "    0030 - c3 7e 2f e7 61 a3 dd a4-d7 61 c6 f2 6c 71 64 57   .~/.a....a..lqdW",
           "",
-          "    Start Time: 1794290382",
+          "    Start Time: 1795885253",
           "    Timeout   : 7200 (sec)",
           "    Verify return code: 0 (ok)",
           "    Extended master secret: no",
@@ -10015,19 +9977,19 @@
           "depth=0 CN={addr}",
           "verify return:1",
           "220 You will be disconnected after 15 minutes of inactivity.",
-          "80DB88B6BF7F0000:error:0A000126:SSL routines::unexpected eof while reading:../../src/openssl-3.6.4/ssl/record/rec_layer_s3.c:698:",
-          "80DB88B6BF7F0000:error:0A000197:SSL routines:SSL_shutdown:shutdown while in init:../../src/openssl-3.6.4/ssl/ssl_lib.c:2804:",
+          "80EBCFE9F47F0000:error:0A000126:SSL routines::unexpected eof while reading:../../src/openssl-3.6.4/ssl/record/rec_layer_s3.c:698:",
+          "80EBCFE9F47F0000:error:0A000197:SSL routines:SSL_shutdown:shutdown while in init:../../src/openssl-3.6.4/ssl/ssl_lib.c:2804:",
           "== authority s_client unrelated-ca (must fail) ==",
           "exit=1",
           "Connecting to {addr}",
           "depth=0 CN={addr}",
           "verify error:num=20:unable to get local issuer certificate",
-          "80BB2A74597F0000:error:0A000086:SSL routines:tls_post_process_server_certificate:certificate verify failed:../../src/openssl-3.6.4/ssl/statem/statem_clnt.c:2125:",
-          "80BB2A74597F0000:error:0A000197:SSL routines:SSL_shutdown:shutdown while in init:../../src/openssl-3.6.4/ssl/ssl_lib.c:2804:",
+          "80FBAE68CA7F0000:error:0A000086:SSL routines:tls_post_process_server_certificate:certificate verify failed:../../src/openssl-3.6.4/ssl/statem/statem_clnt.c:2125:",
+          "80FBAE68CA7F0000:error:0A000197:SSL routines:SSL_shutdown:shutdown while in init:../../src/openssl-3.6.4/ssl/ssl_lib.c:2804:",
           "== pure-ftpd ==",
           "exit=0"
         ],
-        "transcript_sha256": "6c4257adaed21e9a22b47fa7b259e1295d350a36e6b7f49612b528d3d5f54875",
+        "transcript_sha256": "6013c254bcea742df46ecc7ba851fc77df66663d5f8688222edfc76e4271fe4d",
         "variant_id": "variant:pure-ftpd:1.0.52:pristine",
         "workload": "pure-ftpd: authenticated FTPS login + PWD over explicit TLS 1.3 and TLS 1.2 + unrelated-CA reject",
         "workload_result": {
@@ -10082,12 +10044,12 @@
           "all_under_prefix": true,
           "artifact": "court/phase24-high-value/python/authority/Python-3.12.15/Modules/_ssl.cpython-312-x86_64-linux-gnu.so",
           "dynamic_load_trace": [
-            "371799:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3",
-            "371799:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
-            "371799:\tcalling init: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
-            "371799:\tcalling init: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3",
-            "371799:\tcalling fini: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3 [0]",
-            "371799:\tcalling fini: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3 [0]"
+            "1722540:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3",
+            "1722540:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
+            "1722540:\tcalling init: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
+            "1722540:\tcalling init: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3",
+            "1722540:\tcalling fini: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3 [0]",
+            "1722540:\tcalling fini: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3 [0]"
           ],
           "ldd_exit": 0,
           "proven": true,
@@ -10135,13 +10097,13 @@
         "resource_limits": {
           "cpu_max": "800000 100000",
           "image": "openssl-rs-court:1",
-          "memory_max": "8589934592",
-          "memory_swap_max": "max",
+          "memory_max": "4294967296",
+          "memory_swap_max": "0",
           "pids_max": "2048",
           "platform": "linux"
         },
         "run_id": "run:runtime:authority:python",
-        "source_root_hash": "2e6601fc39df5551a0194498f30cab4b772a264c030a0b410c75fa96bf37ff7d",
+        "source_root_hash": "303bf188ada7051be1c8b03dc69aacf27f192758631f1fe70e151b8bd8f3523f",
         "source_sha256": "c2c4321961fab0fb999d66e0cecf521c2ab3994c7992873ea99e306c1094fd5a",
         "source_url": "https://www.python.org/ftp/python/3.12.15/Python-3.12.15.tar.xz",
         "specimen_id": "specimen:python:3.12.15",
@@ -10167,10 +10129,10 @@
           "unrelated_rejected=1",
           "== s_server ==",
           "exit=0",
-          "807BA75F787F0000:error:0A000126:SSL routines::unexpected eof while reading:../../src/openssl-3.6.4/ssl/record/rec_layer_s3.c:698:",
-          "807BA75F787F0000:error:0A000418:SSL routines:ssl3_read_bytes:tlsv1 alert unknown ca:../../src/openssl-3.6.4/ssl/record/rec_layer_s3.c:918:SSL alert number 48"
+          "807B7072457F0000:error:0A000126:SSL routines::unexpected eof while reading:../../src/openssl-3.6.4/ssl/record/rec_layer_s3.c:698:",
+          "807B7072457F0000:error:0A000418:SSL routines:ssl3_read_bytes:tlsv1 alert unknown ca:../../src/openssl-3.6.4/ssl/record/rec_layer_s3.c:918:SSL alert number 48"
         ],
-        "transcript_sha256": "98a9f64081eaf90eae98b3215f82a8df39d71c95ac74c11de92c12882cde400d",
+        "transcript_sha256": "51dddb377e2d98742062d04cc5cd816a177fa7ea7428b0c28715e1808a9b889f",
         "variant_id": "variant:python:3.12.15:pristine",
         "workload": "python: verified TLS1.3 fetch + unrelated-CA reject (CPython _ssl)",
         "workload_result": {
@@ -10225,12 +10187,12 @@
           "all_under_prefix": true,
           "artifact": "court/phase24-high-value/python/candidate/Python-3.12.15/Modules/_ssl.cpython-312-x86_64-linux-gnu.so",
           "dynamic_load_trace": [
-            "380148:\t  trying file=/work/artifacts/phase2/install/lib/libssl.so.3",
-            "380148:\t  trying file=/work/artifacts/phase2/install/lib/libcrypto.so.3",
-            "380148:\tcalling init: /work/artifacts/phase2/install/lib/libcrypto.so.3",
-            "380148:\tcalling init: /work/artifacts/phase2/install/lib/libssl.so.3",
-            "380148:\tcalling fini: /work/artifacts/phase2/install/lib/libssl.so.3 [0]",
-            "380148:\tcalling fini: /work/artifacts/phase2/install/lib/libcrypto.so.3 [0]"
+            "1730889:\t  trying file=/work/artifacts/phase2/install/lib/libssl.so.3",
+            "1730889:\t  trying file=/work/artifacts/phase2/install/lib/libcrypto.so.3",
+            "1730889:\tcalling init: /work/artifacts/phase2/install/lib/libcrypto.so.3",
+            "1730889:\tcalling init: /work/artifacts/phase2/install/lib/libssl.so.3",
+            "1730889:\tcalling fini: /work/artifacts/phase2/install/lib/libssl.so.3 [0]",
+            "1730889:\tcalling fini: /work/artifacts/phase2/install/lib/libcrypto.so.3 [0]"
           ],
           "ldd_exit": 0,
           "proven": true,
@@ -10278,13 +10240,13 @@
         "resource_limits": {
           "cpu_max": "800000 100000",
           "image": "openssl-rs-court:1",
-          "memory_max": "8589934592",
-          "memory_swap_max": "max",
+          "memory_max": "4294967296",
+          "memory_swap_max": "0",
           "pids_max": "2048",
           "platform": "linux"
         },
         "run_id": "run:runtime:candidate:python",
-        "source_root_hash": "ae9937c11add0c41019308eb696b0d3bfdf5cddf3ea5a0aab53affa200d9286c",
+        "source_root_hash": "377ee52b6331120e55eafb7124de1993f8065c39bdde8c4189bd29ed3f165403",
         "source_sha256": "c2c4321961fab0fb999d66e0cecf521c2ab3994c7992873ea99e306c1094fd5a",
         "source_url": "https://www.python.org/ftp/python/3.12.15/Python-3.12.15.tar.xz",
         "specimen_id": "specimen:python:3.12.15",
@@ -10310,10 +10272,10 @@
           "unrelated_rejected=1",
           "== s_server ==",
           "exit=0",
-          "80AB3AF7217F0000:error:0A000126:SSL routines::unexpected eof while reading:../../src/openssl-3.6.4/ssl/record/rec_layer_s3.c:698:",
-          "80AB3AF7217F0000:error:0A000418:SSL routines:ssl3_read_bytes:tlsv1 alert unknown ca:../../src/openssl-3.6.4/ssl/record/rec_layer_s3.c:918:SSL alert number 48"
+          "80BB26184E7F0000:error:0A000126:SSL routines::unexpected eof while reading:../../src/openssl-3.6.4/ssl/record/rec_layer_s3.c:698:",
+          "80BB26184E7F0000:error:0A000418:SSL routines:ssl3_read_bytes:tlsv1 alert unknown ca:../../src/openssl-3.6.4/ssl/record/rec_layer_s3.c:918:SSL alert number 48"
         ],
-        "transcript_sha256": "8e3f74458ecd3a77b523eaad23d790be72b92c976c9820007dd7f0f7e92e0127",
+        "transcript_sha256": "75d1169c2cc597d53b4c196ff90755a23b1aa901097d259f33a3d3118f5fdaba",
         "variant_id": "variant:python:3.12.15:pristine",
         "workload": "python: verified TLS1.3 fetch + unrelated-CA reject (CPython _ssl)",
         "workload_result": {
@@ -10368,12 +10330,12 @@
         "load_proof": {
           "all_under_prefix": true,
           "dynamic_load_trace": [
-            "291420:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3",
-            "291420:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
-            "291420:\tcalling init: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
-            "291420:\tcalling init: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3",
-            "291420:\tcalling fini: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3 [0]",
-            "291420:\tcalling fini: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3 [0]"
+            "256247:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3",
+            "256247:\t  trying file=/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
+            "256247:\tcalling init: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
+            "256247:\tcalling init: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3",
+            "256247:\tcalling fini: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3 [0]",
+            "256247:\tcalling fini: /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3 [0]"
           ],
           "ldd_exit": 0,
           "proven": true,
@@ -10421,8 +10383,8 @@
         "resource_limits": {
           "cpu_max": "800000 100000",
           "image": "openssl-rs-court:1",
-          "memory_max": "8589934592",
-          "memory_swap_max": "max",
+          "memory_max": "4294967296",
+          "memory_swap_max": "0",
           "pids_max": "2048",
           "platform": "linux"
         },
@@ -10475,12 +10437,12 @@
           "Connecting to {addr}",
           "depth=1 CN=runtime test CA",
           "verify error:num=19:self-signed certificate in certificate chain",
-          "802BE3F6567F0000:error:0A000086:SSL routines:tls_post_process_server_certificate:certificate verify failed:../../src/openssl-3.6.4/ssl/statem/statem_clnt.c:2125:",
-          "802BE3F6567F0000:error:0A000197:SSL routines:SSL_shutdown:shutdown while in init:../../src/openssl-3.6.4/ssl/ssl_lib.c:2804:",
+          "80CBA62CA77F0000:error:0A000086:SSL routines:tls_post_process_server_certificate:certificate verify failed:../../src/openssl-3.6.4/ssl/statem/statem_clnt.c:2125:",
+          "80CBA62CA77F0000:error:0A000197:SSL routines:SSL_shutdown:shutdown while in init:../../src/openssl-3.6.4/ssl/ssl_lib.c:2804:",
           "== redis-server ==",
           "exit=0"
         ],
-        "transcript_sha256": "6457700fe8185f501473dd432ebef17006cd194881548bc3b2deb718c80e8ed6",
+        "transcript_sha256": "7548b9c306aded57065f9a8c74c281cf0054f256499d9c03273ff3e99dc2b9e2",
         "variant_id": "variant:redis:7.4.1:pristine",
         "workload": "redis: TLS handshake + encrypted PING/+PONG + SET/GET round trip + unrelated-CA reject",
         "workload_result": {
@@ -10535,12 +10497,12 @@
         "load_proof": {
           "all_under_prefix": true,
           "dynamic_load_trace": [
-            "291448:\t  trying file=/work/artifacts/phase2/install/lib/libssl.so.3",
-            "291448:\t  trying file=/work/artifacts/phase2/install/lib/libcrypto.so.3",
-            "291448:\tcalling init: /work/artifacts/phase2/install/lib/libcrypto.so.3",
-            "291448:\tcalling init: /work/artifacts/phase2/install/lib/libssl.so.3",
-            "291448:\tcalling fini: /work/artifacts/phase2/install/lib/libssl.so.3 [0]",
-            "291448:\tcalling fini: /work/artifacts/phase2/install/lib/libcrypto.so.3 [0]"
+            "256275:\t  trying file=/work/artifacts/phase2/install/lib/libssl.so.3",
+            "256275:\t  trying file=/work/artifacts/phase2/install/lib/libcrypto.so.3",
+            "256275:\tcalling init: /work/artifacts/phase2/install/lib/libcrypto.so.3",
+            "256275:\tcalling init: /work/artifacts/phase2/install/lib/libssl.so.3",
+            "256275:\tcalling fini: /work/artifacts/phase2/install/lib/libssl.so.3 [0]",
+            "256275:\tcalling fini: /work/artifacts/phase2/install/lib/libcrypto.so.3 [0]"
           ],
           "ldd_exit": 0,
           "proven": true,
@@ -10588,8 +10550,8 @@
         "resource_limits": {
           "cpu_max": "800000 100000",
           "image": "openssl-rs-court:1",
-          "memory_max": "8589934592",
-          "memory_swap_max": "max",
+          "memory_max": "4294967296",
+          "memory_swap_max": "0",
           "pids_max": "2048",
           "platform": "linux"
         },
@@ -10642,12 +10604,12 @@
           "Connecting to {addr}",
           "depth=0 CN={addr}",
           "verify error:num=20:unable to get local issuer certificate",
-          "800BD38FAC7F0000:error:0A000086:SSL routines:tls_post_process_server_certificate:certificate verify failed:../../src/openssl-3.6.4/ssl/statem/statem_clnt.c:2125:",
-          "800BD38FAC7F0000:error:0A000197:SSL routines:SSL_shutdown:shutdown while in init:../../src/openssl-3.6.4/ssl/ssl_lib.c:2804:",
+          "80EBE306DF7F0000:error:0A000086:SSL routines:tls_post_process_server_certificate:certificate verify failed:../../src/openssl-3.6.4/ssl/statem/statem_clnt.c:2125:",
+          "80EBE306DF7F0000:error:0A000197:SSL routines:SSL_shutdown:shutdown while in init:../../src/openssl-3.6.4/ssl/ssl_lib.c:2804:",
           "== redis-server ==",
           "exit=0"
         ],
-        "transcript_sha256": "ab1040d5320aa5cec6762645eaede13e9db80641f4e7ef6fc88280656e0e738e",
+        "transcript_sha256": "95fb5f7b7a24e02ee7edcfea2cbeb3ec59a92a2e5bf14478cbddbb0c2d6f5013",
         "variant_id": "variant:redis:7.4.1:pristine",
         "workload": "redis: TLS handshake + encrypted PING/+PONG + SET/GET round trip + unrelated-CA reject",
         "workload_result": {
@@ -10667,7 +10629,7 @@
         ],
         "family_id": "family:git-core",
         "licence": "unknown",
-        "pristine_source_root_hash": "9adcb31e84e4f2d58acb1a72359cf099734abaef86c2a3c16a925a77a3565325",
+        "pristine_source_root_hash": "e30a97102e0b0b271f99d0428416ae131826f5e976445af6f3123d29c8ddac51",
         "pristine_source_sha256": "26c56c296b38c0695b26fa95f475f1d01704d2d38e73465ca30b0b2f5dc789d3",
         "specimen_id": "specimen:git-core:2.56.0",
         "upstream_ref": "https://mirrors.edge.kernel.org/pub/software/scm/git/git-2.56.0.tar.xz",
@@ -10681,7 +10643,7 @@
         ],
         "family_id": "family:python",
         "licence": "unknown",
-        "pristine_source_root_hash": "ae9937c11add0c41019308eb696b0d3bfdf5cddf3ea5a0aab53affa200d9286c",
+        "pristine_source_root_hash": "377ee52b6331120e55eafb7124de1993f8065c39bdde8c4189bd29ed3f165403",
         "pristine_source_sha256": "c2c4321961fab0fb999d66e0cecf521c2ab3994c7992873ea99e306c1094fd5a",
         "specimen_id": "specimen:python:3.12.15",
         "upstream_ref": "https://www.python.org/ftp/python/3.12.15/Python-3.12.15.tar.xz",
@@ -10843,7 +10805,7 @@
       }
     ]
   },
-  "body_hash": "2d4463b0bb3cd1383e7763c8bd4bdca1f201b0c13cced0de3ef24a0a3de9c0d9",
+  "body_hash": "593ac578524efcd5916f3593a49fb1ce80867cfca01746b2e8f6bdaa5149c173",
   "generator": "forensics/tools/downstream_high_value.py",
   "inputs": [
     {
@@ -10864,12 +10826,12 @@
     {
       "name": "runtime-functional-atlas",
       "path": "forensics/downstream/runtime-functional-atlas.json",
-      "sha256": "608f984a6fef1163f51c6ba338db4ede4ad80e4a2305d07b7601a0f07ef19374"
+      "sha256": "0fd121f89d4d32f4e066f7cbeeeb95131cd9a2f6e77c0188575fd5cd5e478811"
     },
     {
       "name": "build-link-atlas",
       "path": "forensics/downstream/build-link-atlas.json",
-      "sha256": "d2f93a4244ac02712cceac8c65efe67af7e28924e01d18fb2d26ce4b14cdb81c"
+      "sha256": "400aaf6a41919f7d4d0014940ec903fe9d30d4e3965b00efd820614ff1ffbbca"
     },
     {
       "name": "downstream-high-value",
@@ -10879,12 +10841,12 @@
     {
       "name": "downstream-runtime",
       "path": "forensics/tools/downstream_runtime.py",
-      "sha256": "ed74e85f5aed79f46b033efc3a59abf08a4b9a7dd68cc4144603871c704a8975"
+      "sha256": "1223e224680c899d5a77ffaaefcab9ea62845107279ddcb10a338135426494c2"
     },
     {
       "name": "downstream-build-link",
       "path": "forensics/tools/downstream_build_link.py",
-      "sha256": "0165c40201d9721d909140ec0d1c01231fccd41ecf8602bb85f9ec018f8e0776"
+      "sha256": "9eac0d78c8ffab291ef8ad4739f83f9e8f885192be8b18335984c7bcee8b2018"
     },
     {
       "name": "downstream-census",
@@ -10909,12 +10871,12 @@
     {
       "name": "phase17-harness/git",
       "path": "courts/phase17/downstream/git/build.sh",
-      "sha256": "8919e84a00027e7ec5f5eb5275073c4d6850796486d5c3848ede07d9f345445e"
+      "sha256": "5cc9a5bd4a44ea0f94b92a77c985c1dd617dd1bc986ee795bc564ec27c8c63f2"
     },
     {
       "name": "phase17-harness/python",
       "path": "courts/phase17/downstream/python/build.sh",
-      "sha256": "e2c86c5b96881f1429fd0189ab61b62902383217452a5c433551d755715b0f57"
+      "sha256": "8873d0e9cf1e076211b996ce9c0d433f5ba7e434f686c009ad87e37a7321b59a"
     }
   ],
   "kind": "downstream-high-value-tier",

@@ -64,10 +64,12 @@ records both axes explicitly so the two cannot be conflated:
     list itself.
 
 `constant-time` is the unit where the two axes visibly diverge: `CT-PRIMITIVES` passes as an
-instrument while recording the two BN paths (`bn-modexp`, `bn-inverse`) as `separated` findings,
-so its property reads `NOT_CLAIMED` with `findings_present`. **A passing `CT-PRIMITIVES` must
-never be read as "constant-time achieved".** The findings are read from the court row, not typed
-here; the ledger fails closed if the court stops carrying them.
+instrument while recording `bn-inverse` as a `separated` finding and `bn-modexp` as
+`independent` at the screen's floor (the constant-pattern exponentiation, 1f1655ef1, removed
+the secret-exponent branch), so its property reads `NOT_CLAIMED` with `findings_present`.
+**A passing `CT-PRIMITIVES` must never be read as "constant-time achieved".** The findings are
+read from the court row, not typed here; the ledger fails closed if the court stops carrying
+them.
 
 Outputs
 -------
@@ -387,9 +389,11 @@ def main(argv: list[str]) -> int:
             "stratum may be called complete. Each contract unit records its two axes "
             "separately: `measurement_state` says the instrument completed, and "
             "`property_status`/`findings` say what is claimed about a security property. The "
-            "`constant-time` unit's property is `NOT_CLAIMED` with the two BN separations "
-            "(`bn-modexp`, `bn-inverse`) named as findings, so a passing `CT-PRIMITIVES` is an "
-            "instrument result and must never be read as 'constant-time achieved'."
+            "`constant-time` unit's property is `NOT_CLAIMED`: since the constant-pattern "
+            "exponentiation (1f1655ef1) the only separation finding is `bn-inverse` "
+            "(`bn-modexp` now measures `independent` at the screen's floor), so a passing "
+            "`CT-PRIMITIVES` is an instrument result and must never be read as 'constant-time "
+            "achieved'."
         ),
     }
 

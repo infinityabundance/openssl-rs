@@ -1,0 +1,40 @@
+==74988== Memcheck, a memory error detector
+==74988== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==74988== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==74988== Command: /work/court/tmp/ct-sm2-product-b/gate-work/bin/ct_rsa crt_exp /work/courts/phase18/timing/fixtures/rsa2048.der
+==74988== Parent PID: 74943
+==74988== 
+==74988== Conditional jump or move depends on uninitialised value(s)
+==74988==    at 0x4D10287: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74988==    by 0x4D12FC7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74988==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==74988==    by 0x109E81: main (ct_rsa.c:289)
+==74988== 
+==74988== Conditional jump or move depends on uninitialised value(s)
+==74988==    at 0x4B5DF79: BN_bn2binpad (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74988==    by 0x4D130F9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74988==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==74988==    by 0x109E81: main (ct_rsa.c:289)
+==74988== 
+==74988== Conditional jump or move depends on uninitialised value(s)
+==74988==    at 0x4B5DFA6: BN_bn2binpad (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74988==    by 0x4D130F9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74988==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==74988==    by 0x109E81: main (ct_rsa.c:289)
+==74988== 
+==74988== Conditional jump or move depends on uninitialised value(s)
+==74988==    at 0x4B5DFC4: BN_bn2binpad (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74988==    by 0x4D130F9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74988==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==74988==    by 0x109E81: main (ct_rsa.c:289)
+==74988== 
+==74988== 
+==74988== HEAP SUMMARY:
+==74988==     in use at exit: 4,861 bytes in 71 blocks
+==74988==   total heap usage: 224 allocs, 153 frees, 42,602 bytes allocated
+==74988== 
+==74988== For a detailed leak analysis, rerun with: --leak-check=full
+==74988== 
+==74988== Use --track-origins=yes to see where uninitialised values come from
+==74988== For lists of detected and suppressed errors, rerun with: -s
+==74988== ERROR SUMMARY: 4 errors from 4 contexts (suppressed: 0 from 0)

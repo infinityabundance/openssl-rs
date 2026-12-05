@@ -1,0 +1,51 @@
+==32621== Memcheck, a memory error detector
+==32621== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==32621== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==32621== Command: /work/court/tmp/witness-scratch-final/bin/ct_bn modexp_len
+==32621== Parent PID: 32567
+==32621== 
+==32621== Conditional jump or move depends on uninitialised value(s)
+==32621==    at 0x4AE194C: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32621==    by 0x4ADB171: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32621==    by 0x4AC6206: BN_mod_exp_mont_consttime (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32621==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==32621==    by 0x1097F3: main (ct_bn.c:214)
+==32621== 
+==32621== Conditional jump or move depends on uninitialised value(s)
+==32621==    at 0x4AE1A72: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32621==    by 0x4ADB171: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32621==    by 0x4AC6206: BN_mod_exp_mont_consttime (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32621==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==32621==    by 0x1097F3: main (ct_bn.c:214)
+==32621== 
+==32621== Conditional jump or move depends on uninitialised value(s)
+==32621==    at 0x4AE1A82: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32621==    by 0x4ADB171: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32621==    by 0x4AC6206: BN_mod_exp_mont_consttime (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32621==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==32621==    by 0x1097F3: main (ct_bn.c:214)
+==32621== 
+==32621== Conditional jump or move depends on uninitialised value(s)
+==32621==    at 0x4AE1AB6: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32621==    by 0x4ADB171: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32621==    by 0x4AC6206: BN_mod_exp_mont_consttime (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32621==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==32621==    by 0x1097F3: main (ct_bn.c:214)
+==32621== 
+==32621== Conditional jump or move depends on uninitialised value(s)
+==32621==    at 0x4AE1AC7: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32621==    by 0x4ADB171: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32621==    by 0x4AC6206: BN_mod_exp_mont_consttime (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32621==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==32621==    by 0x1097F3: main (ct_bn.c:214)
+==32621== 
+==32621== 
+==32621== HEAP SUMMARY:
+==32621==     in use at exit: 0 bytes in 0 blocks
+==32621==   total heap usage: 33 allocs, 33 frees, 1,784 bytes allocated
+==32621== 
+==32621== For a detailed leak analysis, rerun with: --leak-check=full
+==32621== 
+==32621== Use --track-origins=yes to see where uninitialised values come from
+==32621== For lists of detected and suppressed errors, rerun with: -s
+==32621== ERROR SUMMARY: 5 errors from 5 contexts (suppressed: 0 from 0)

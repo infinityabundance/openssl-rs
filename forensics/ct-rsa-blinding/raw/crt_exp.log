@@ -1,0 +1,40 @@
+==342== Memcheck, a memory error detector
+==342== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==342== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==342== Command: /work/forensics/ct-rsa-blinding/raw/ct_rsa crt_exp /work/courts/phase18/timing/fixtures/rsa2048.der
+==342== Parent PID: 330
+==342== 
+==342== Conditional jump or move depends on uninitialised value(s)
+==342==    at 0x4C8D41F: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==342==    by 0x4C903DF: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==342==    by 0x109C92: run_crt (ct_rsa.c:189)
+==342==    by 0x109F9F: main (ct_rsa.c:301)
+==342== 
+==342== Conditional jump or move depends on uninitialised value(s)
+==342==    at 0x4DA5379: BN_bn2binpad (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==342==    by 0x4C90457: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==342==    by 0x109C92: run_crt (ct_rsa.c:189)
+==342==    by 0x109F9F: main (ct_rsa.c:301)
+==342== 
+==342== Conditional jump or move depends on uninitialised value(s)
+==342==    at 0x4DA53A6: BN_bn2binpad (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==342==    by 0x4C90457: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==342==    by 0x109C92: run_crt (ct_rsa.c:189)
+==342==    by 0x109F9F: main (ct_rsa.c:301)
+==342== 
+==342== Conditional jump or move depends on uninitialised value(s)
+==342==    at 0x4DA53C4: BN_bn2binpad (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==342==    by 0x4C90457: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/install/lib/libcrypto.so.3)
+==342==    by 0x109C92: run_crt (ct_rsa.c:189)
+==342==    by 0x109F9F: main (ct_rsa.c:301)
+==342== 
+==342== 
+==342== HEAP SUMMARY:
+==342==     in use at exit: 4,861 bytes in 71 blocks
+==342==   total heap usage: 224 allocs, 153 frees, 42,602 bytes allocated
+==342== 
+==342== For a detailed leak analysis, rerun with: --leak-check=full
+==342== 
+==342== Use --track-origins=yes to see where uninitialised values come from
+==342== For lists of detected and suppressed errors, rerun with: -s
+==342== ERROR SUMMARY: 4 errors from 4 contexts (suppressed: 0 from 0)

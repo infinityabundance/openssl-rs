@@ -901,8 +901,8 @@ crate::runtime::bio::zero_state::zero_state_sweep!(BioSsl => zero_state_sweep_bi
 mod adv_probe {
     use super::*;
     use crate::runtime::bio::BIO_read;
-    use crate::runtime::mem::CRYPTO_free;
     use crate::ssl::adv_alloc;
+    use crate::ssl::crypto_abi::CRYPTO_free;
 
     /// Allocation-refusal control for `BIO_C_SET_SSL`'s re-creation arm.
     ///

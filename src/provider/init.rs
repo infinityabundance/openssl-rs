@@ -59,6 +59,7 @@ use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong, c_void};
 use core::ptr;
 
 use crate::context::dispatch::{function_for, function_ptr_for, OsslDispatch};
+use crate::crypto_abi::{CRYPTO_calloc, CRYPTO_strdup};
 use crate::dso::{
     DSO_bind_func, DSO_convert_filename, DSO_ctrl, DSO_free, DSO_load, DSO_merge, DSO_new,
     DSO_CTRL_SET_FLAGS, DSO_FLAG_NAME_TRANSLATION_EXT_ONLY,
@@ -69,7 +70,6 @@ use crate::runtime::defaults::ossl_get_modulesdir;
 use crate::runtime::err::err_sites;
 use crate::runtime::err::{raise_site, raise_site_data, ERR_load_strings};
 use crate::runtime::getenv::ossl_safe_getenv;
-use crate::runtime::mem::{CRYPTO_calloc, CRYPTO_strdup};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::thread::{CRYPTO_THREAD_read_lock, CRYPTO_THREAD_unlock};
 

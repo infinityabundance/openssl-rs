@@ -54,6 +54,7 @@
 
 use core::ffi::{c_char, c_int, c_uchar, c_void};
 
+use crate::crypto_abi::CRYPTO_free;
 use crate::evp::pkey_ctx::{
     evp_pkey_ctx_get_params_strict, evp_pkey_ctx_set_params_strict, EVP_PKEY_CTX_ctrl, EvpPkeyCtx,
     EVP_PKEY_CTRL_DH_KDF_MD, EVP_PKEY_CTRL_DH_KDF_OID, EVP_PKEY_CTRL_DH_KDF_TYPE,
@@ -71,7 +72,6 @@ use crate::params::{
 };
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::CRYPTO_free;
 use crate::runtime::obj::Asn1Object;
 
 /// The allocation-tracking `file` argument for this unit's one release.

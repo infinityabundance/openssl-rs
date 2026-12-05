@@ -28,7 +28,7 @@
 
 use core::ffi::{c_int, c_uchar};
 
-use crate::runtime::mem::OPENSSL_cleanse;
+use crate::crypto_abi::OPENSSL_cleanse;
 
 mod portable;
 

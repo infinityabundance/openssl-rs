@@ -18,8 +18,8 @@
 use core::ffi::c_void;
 use core::ptr;
 
+use crate::crypto_abi::{CRYPTO_memcmp, OPENSSL_cleanse};
 use crate::modes::Block128F;
-use crate::runtime::mem::{CRYPTO_memcmp, OPENSSL_cleanse};
 
 /// `default_iv` — `crypto/modes/wrap128.c:22-24`.
 const DEFAULT_IV: [u8; 8] = [0xA6, 0xA6, 0xA6, 0xA6, 0xA6, 0xA6, 0xA6, 0xA6];

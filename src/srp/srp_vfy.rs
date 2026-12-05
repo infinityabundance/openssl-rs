@@ -39,6 +39,7 @@ use crate::bn::bignum::{
     BN_bin2bn, BN_bn2bin, BN_clear_free, BN_dup, BN_free, BN_new, BN_num_bits, BigNum,
 };
 use crate::bn::ctx::{BN_CTX_free, BN_CTX_new_ex};
+use crate::crypto_abi::CRYPTO_strdup;
 use crate::evp::digest::{
     EVP_DigestFinal_ex, EVP_DigestInit_ex, EVP_DigestUpdate, EVP_MD_CTX_free, EVP_MD_CTX_new,
     EVP_MD_fetch, EVP_MD_free, EvpMd,
@@ -55,7 +56,6 @@ use crate::runtime::bio::{
 };
 use crate::runtime::err::err_sites::ErrSite;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::CRYPTO_strdup;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::stack::{
     OPENSSL_sk_free, OPENSSL_sk_insert, OPENSSL_sk_new_null, OPENSSL_sk_num, OPENSSL_sk_pop_free,

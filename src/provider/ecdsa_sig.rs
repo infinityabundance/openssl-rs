@@ -37,6 +37,7 @@ use core::ptr;
 
 use crate::bn::bignum::{BN_clear_free, BigNum};
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::ec::asn1::ECDSA_size;
 use crate::ec::ecdsa::{ECDSA_sign_ex, ECDSA_verify};
 use crate::ec::ecdsa_ossl::ossl_ecdsa_deterministic_sign;
@@ -83,7 +84,6 @@ use crate::provider::ctx::prov_libctx_of;
 use crate::provider::der_ec_sig::ossl_DER_w_algorithmIdentifier_ECDSA_with_MD;
 use crate::provider::digest_to_nid::ossl_digest_get_approved_nid;
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::NID_undef;
 use crate::runtime::str::{OPENSSL_strcasecmp, OPENSSL_strlcpy};

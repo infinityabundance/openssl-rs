@@ -161,31 +161,31 @@
       "coverage_symbols": 600,
       "distinct_stressors": 3,
       "failures_hostility": 2,
-      "failures_p1000": 3094,
-      "failures_p1000_preserved": 3094,
-      "failures_preserved": 3096,
+      "failures_p1000": 3225,
+      "failures_p1000_preserved": 3225,
+      "failures_preserved": 3227,
       "families": 1000,
       "marginal_consumers": 6,
-      "measurable_families": 181,
-      "not_applicable_families": 819,
+      "measurable_families": 226,
+      "not_applicable_families": 774,
       "phase22_reachable_entities": 35432,
-      "residuals_total": 10539,
+      "residuals_total": 10670,
       "residuals_unclassified": 0,
       "residuals_unknown": 0,
-      "residuals_unresolved": 9095,
+      "residuals_unresolved": 9240,
       "status": {
-        "FAIL": 1,
-        "NOT_APPLICABLE": 819,
-        "PARTIAL": 16,
-        "PASS": 164,
+        "FAIL": 3,
+        "NOT_APPLICABLE": 774,
+        "PARTIAL": 20,
+        "PASS": 203,
         "UNKNOWN": 0
       },
       "usage_clusters": 3,
       "verdicts": {
-        "DROP_IN_FAIL": 1,
-        "DROP_IN_NOT_APPLICABLE": 819,
-        "DROP_IN_PARTIAL": 16,
-        "DROP_IN_PASS": 164
+        "DROP_IN_FAIL": 3,
+        "DROP_IN_NOT_APPLICABLE": 774,
+        "DROP_IN_PARTIAL": 20,
+        "DROP_IN_PASS": 203
       }
     },
     "coverage": {
@@ -265,33 +265,33 @@
           "runtime-functional-atlas"
         ],
         "by_disposition": {
-          "candidate-specific": 2,
-          "out-of-scope": 62,
-          "venue-limited": 3030
+          "candidate-specific": 1,
+          "out-of-scope": 56,
+          "venue-limited": 3168
         },
         "by_failure_class": {
-          "acquire-failure": 2774,
+          "acquire-failure": 2780,
           "authority-build-failure": 35,
           "candidate-build-failure": 35,
           "configure-failure": 44,
           "functional-failure": 4,
-          "harness-failure": 62,
+          "harness-failure": 56,
           "link-failure": 132,
-          "load-failure": 5,
-          "runtime-failure": 3
+          "load-failure": 134,
+          "runtime-failure": 5
         },
         "by_residual_class": {
           "functional-divergence": 4,
-          "out-of-scope": 62,
-          "runtime-failure": 8,
-          "unavailable": 2772,
+          "out-of-scope": 56,
+          "runtime-failure": 139,
+          "unavailable": 2778,
           "unbuildable": 116,
           "unlinked": 132
         },
-        "candidate_specific": 2,
+        "candidate_specific": 1,
         "divergences": 35,
-        "minimized": 2,
-        "preserved": 3094,
+        "minimized": 1,
+        "preserved": 3225,
         "sample": [
           {
             "class": "acquire-failure",
@@ -349,7 +349,7 @@
           }
         ],
         "source": "forensics/downstream/failures.json",
-        "total": 3094
+        "total": 3225
       },
       "taxonomy": [
         "acquire-failure",
@@ -371,22 +371,22 @@
     "ladder": {
       "families": 1000,
       "levels": {
-        "L2-configured": 202,
-        "L3-built": 189,
-        "L4-linked": 181,
-        "L5-loaded": 162,
-        "L6-runtime": 150,
-        "L7-functional": 149
+        "L2-configured": 260,
+        "L3-built": 233,
+        "L4-linked": 225,
+        "L5-loaded": 202,
+        "L6-runtime": 186,
+        "L7-functional": 184
       },
-      "measurable_families": 181,
-      "not_applicable_families": 819,
+      "measurable_families": 226,
+      "not_applicable_families": 774,
       "population": "the frozen P1000",
       "raw_family_count": 1000,
       "status": {
-        "FAIL": 1,
-        "NOT_APPLICABLE": 819,
-        "PARTIAL": 16,
-        "PASS": 164,
+        "FAIL": 3,
+        "NOT_APPLICABLE": 774,
+        "PARTIAL": 20,
+        "PASS": 203,
         "UNKNOWN": 0
       },
       "unknown": 0
@@ -447,30 +447,30 @@
       "universe": 2100
     },
     "property_findings": [
-      "819/1000 counted families are DROP_IN_NOT_APPLICABLE: the frozen venue admitted a pristine-source recipe and an authority-applicable baseline for only 181 of 1000, so the drop-in rate is measured over 181 families and is not a population-wide rate",
+      "774/1000 counted families are DROP_IN_NOT_APPLICABLE: the frozen venue admitted a pristine-source recipe and an authority-applicable baseline for only 226 of 1000, so the drop-in rate is measured over 226 families and is not a population-wide rate",
       "the measured set exercised 600/6499 exported symbols, 42/81 public headers and 39/152 API families, so the atlas speaks for a thin slice of the authority's public surface",
-      "3094 counted leftovers are classified and preserved (2 candidate-specific, so 2 minimized reproducer(s)); the separate hostility corpus adds 2 preserved candidate failures excluded from every P1000 rate",
-      "9095 unresolved residual(s) remain classified in the closed vocabulary (unknown is 0), so the residual set is accounted for but not empty"
+      "3225 counted leftovers are classified and preserved (1 candidate-specific, so 1 minimized reproducer(s)); the separate hostility corpus adds 2 preserved candidate failures excluded from every P1000 rate",
+      "9240 unresolved residual(s) remain classified in the closed vocabulary (unknown is 0), so the residual set is accounted for but not empty"
     ],
     "property_status": "NOT_CLAIMED",
     "rates": {
       "all_direct": true,
       "direct": {
         "FAIL": {
-          "count": 1,
-          "rate": 0.001
+          "count": 3,
+          "rate": 0.003
         },
         "NOT_APPLICABLE": {
-          "count": 819,
-          "rate": 0.819
+          "count": 774,
+          "rate": 0.774
         },
         "PARTIAL": {
-          "count": 16,
-          "rate": 0.016
+          "count": 20,
+          "rate": 0.02
         },
         "PASS": {
-          "count": 164,
-          "rate": 0.164
+          "count": 203,
+          "rate": 0.203
         },
         "UNKNOWN": {
           "count": 0,
@@ -481,28 +481,28 @@
       "direct_and_transitive_summed": false,
       "measurable": {
         "FAIL": {
-          "count": 1,
-          "rate": 0.005525
+          "count": 3,
+          "rate": 0.013274
         },
         "PARTIAL": {
-          "count": 16,
-          "rate": 0.088398
+          "count": 20,
+          "rate": 0.088496
         },
         "PASS": {
-          "count": 164,
-          "rate": 0.906077
+          "count": 203,
+          "rate": 0.89823
         },
         "UNKNOWN": {
           "count": 0,
           "rate": 0.0
         },
-        "denominator": 181,
+        "denominator": 226,
         "note": "the drop-in question was posed for this many of the counted families: NOT_APPLICABLE is not a pass"
       },
       "population": {
         "families": 1000,
-        "measurable_families": 181,
-        "not_applicable_families": 819,
+        "measurable_families": 226,
+        "not_applicable_families": 774,
         "selection": "a selected population, not a random sample",
         "source": "forensics/downstream/family-freeze.json"
       },
@@ -535,20 +535,20 @@
       },
       "unweighted": {
         "FAIL": {
-          "count": 1,
-          "rate": 0.001
+          "count": 3,
+          "rate": 0.003
         },
         "NOT_APPLICABLE": {
-          "count": 819,
-          "rate": 0.819
+          "count": 774,
+          "rate": 0.774
         },
         "PARTIAL": {
-          "count": 16,
-          "rate": 0.016
+          "count": 20,
+          "rate": 0.02
         },
         "PASS": {
-          "count": 164,
-          "rate": 0.164
+          "count": 203,
+          "rate": 0.203
         },
         "UNKNOWN": {
           "count": 0,
@@ -558,20 +558,20 @@
       },
       "weighted": {
         "FAIL": {
-          "rate": 0.001154,
-          "weight": 2
+          "rate": 0.005193,
+          "weight": 9
         },
         "NOT_APPLICABLE": {
-          "rate": 0.759377,
-          "weight": 1316
+          "rate": 0.699365,
+          "weight": 1212
         },
         "PARTIAL": {
-          "rate": 0.016734,
-          "weight": 29
+          "rate": 0.023081,
+          "weight": 40
         },
         "PASS": {
-          "rate": 0.222735,
-          "weight": 386
+          "rate": 0.27236,
+          "weight": 472
         },
         "UNKNOWN": {
           "rate": 0.0,
@@ -596,9 +596,9 @@
         },
         "failures": {
           "functional-divergence": 4,
-          "out-of-scope": 62,
-          "runtime-failure": 8,
-          "unavailable": 2772,
+          "out-of-scope": 56,
+          "runtime-failure": 139,
+          "unavailable": 2778,
           "unbuildable": 116,
           "unlinked": 132
         },
@@ -611,20 +611,20 @@
           "unlinked": 1
         },
         "p1000-run": {
-          "functional-divergence": 6,
-          "none": 493,
-          "out-of-scope": 27,
-          "runtime-failure": 17,
+          "functional-divergence": 9,
+          "none": 610,
+          "out-of-scope": 36,
+          "runtime-failure": 21,
           "unavailable": 2088,
-          "unbuildable": 360,
+          "unbuildable": 227,
           "unlinked": 9
         },
         "runtime-functional-atlas": {
           "functional-divergence": 4,
-          "none": 416,
-          "out-of-scope": 62,
-          "runtime-failure": 8,
-          "unavailable": 1386,
+          "none": 285,
+          "out-of-scope": 56,
+          "runtime-failure": 139,
+          "unavailable": 1392,
           "unlinked": 124
         }
       },
@@ -643,28 +643,28 @@
       "histogram": {
         "authority-unsupported": 0,
         "candidate-patch-required": 0,
-        "functional-divergence": 15,
-        "none": 1444,
-        "out-of-scope": 151,
-        "runtime-failure": 33,
-        "unavailable": 8030,
-        "unbuildable": 592,
+        "functional-divergence": 18,
+        "none": 1430,
+        "out-of-scope": 148,
+        "runtime-failure": 299,
+        "unavailable": 8042,
+        "unbuildable": 459,
         "unknown": 0,
         "unlinked": 274
       },
       "records": [
         {
           "class": "functional-divergence",
-          "detail": "the unrelated CA did not abort the IMAPS fetch",
+          "detail": "the workload did not report dnssec_sign=ok, dnssec_verify=ok, dnssec_tamper=rejected",
           "disposition": "classified",
           "evidence": [
-            "family:family:fdm",
-            "recipe:recipe:fdm:1.9+git20181219",
-            "artifact:fdm",
+            "family:family:perl-net-dns-sec",
+            "recipe:recipe:perl-net-dns-sec:1.20",
+            "artifact:.l7-perl-harness",
             "local_only:loopback"
           ],
           "residual_id": "residual:runtime-functional-atlas:run:functional-divergence",
-          "run_id": "run:runtime:authority:fdm"
+          "run_id": "run:runtime:authority:perl-net-dns-sec"
         },
         {
           "class": "none",
@@ -694,16 +694,16 @@
         },
         {
           "class": "runtime-failure",
-          "detail": "the rebuilt pristine tree holds no program at ewftools/.libs/ewfverify",
+          "detail": "the program did not start and report its version",
           "disposition": "classified",
           "evidence": [
-            "family:family:ewftools",
-            "recipe:recipe:ewftools:20140813",
-            "artifact:ewftools/.libs/ewfverify",
+            "family:family:afflib",
+            "recipe:recipe:afflib:3.7.20",
+            "artifact:tools/.libs/affsign",
             "local_only:loopback"
           ],
           "residual_id": "residual:runtime-functional-atlas:run:runtime-failure",
-          "run_id": "run:runtime:candidate:ewftools"
+          "run_id": "run:runtime:authority:afflib"
         },
         {
           "class": "unavailable",
@@ -741,11 +741,11 @@
           "run_id": "run:build-link:authority:bind9"
         }
       ],
-      "resolved": 1444,
-      "total": 10539,
+      "resolved": 1430,
+      "total": 10670,
       "unclassified": 0,
       "unknown": 0,
-      "unresolved": 9095
+      "unresolved": 9240
     },
     "rule": {
       "clusters": "the marginal-consumer and usage-cluster analysis over the measured set, so the counted families are not read as that many independent stressors (the brief's sections 36 and 37)",
@@ -774,32 +774,32 @@
     },
     "verdicts": [
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "libssh",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:libssh",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 1,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "jwt",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:jwt",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 2,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -928,18 +928,18 @@
         "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "fido2",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:fido2",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 12,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -1012,18 +1012,18 @@
         "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L5-loaded",
+        "candidate_level": "L5-loaded",
         "candidate_specific_patch_count": 0,
         "canonical_name": "lastpass-cli",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:lastpass-cli",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 18,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PARTIAL",
+        "residual_class": "out-of-scope",
+        "verdict": "DROP_IN_PARTIAL"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -1082,32 +1082,32 @@
         "verdict": "DROP_IN_PARTIAL"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "libstrophe",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:libstrophe",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 23,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "libwebsockets",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:libwebsockets",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 24,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L7-functional",
@@ -1208,18 +1208,18 @@
         "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L7-functional",
-        "candidate_level": "L7-functional",
+        "authority_applicable_level": "L4-linked",
+        "candidate_level": "L1-admitted-source",
         "candidate_specific_patch_count": 0,
         "canonical_name": "nmh",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:nmh",
-        "linkage_proven": true,
+        "linkage_proven": false,
         "openssl_linkage": "direct",
         "p1000_rank": 32,
-        "recorded_verdict": "DROP_IN_PASS",
-        "residual_class": "none",
-        "verdict": "DROP_IN_PASS"
+        "recorded_verdict": "DROP_IN_FAIL",
+        "residual_class": "unbuildable",
+        "verdict": "DROP_IN_FAIL"
       },
       {
         "authority_applicable_level": "L7-functional",
@@ -1404,18 +1404,18 @@
         "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "ssldump",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:ssldump",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 46,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -1502,18 +1502,18 @@
         "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "znc",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:znc",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 53,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -1824,32 +1824,32 @@
         "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "libcoap",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:libcoap",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 76,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "libjose",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:libjose",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 77,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -1922,18 +1922,18 @@
         "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "libzip",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:libzip",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 83,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L7-functional",
@@ -2048,8 +2048,8 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L7-functional",
-        "candidate_level": "L7-functional",
+        "authority_applicable_level": "L5-loaded",
+        "candidate_level": "L5-loaded",
         "candidate_specific_patch_count": 0,
         "canonical_name": "openssh-server",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
@@ -2057,9 +2057,9 @@
         "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 92,
-        "recorded_verdict": "DROP_IN_PASS",
-        "residual_class": "none",
-        "verdict": "DROP_IN_PASS"
+        "recorded_verdict": "DROP_IN_PARTIAL",
+        "residual_class": "runtime-failure",
+        "verdict": "DROP_IN_PARTIAL"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -2077,7 +2077,7 @@
       },
       {
         "authority_applicable_level": "L7-functional",
-        "candidate_level": "L7-functional",
+        "candidate_level": "L5-loaded",
         "candidate_specific_patch_count": 0,
         "canonical_name": "partclone",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
@@ -2085,9 +2085,9 @@
         "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 94,
-        "recorded_verdict": "DROP_IN_PASS",
-        "residual_class": "none",
-        "verdict": "DROP_IN_PASS"
+        "recorded_verdict": "DROP_IN_FAIL",
+        "residual_class": "functional-divergence",
+        "verdict": "DROP_IN_FAIL"
       },
       {
         "authority_applicable_level": "L1-admitted-source",
@@ -2132,7 +2132,7 @@
         "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L7-functional",
+        "authority_applicable_level": "L6-runtime",
         "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "proftpd",
@@ -2482,8 +2482,8 @@
         "verdict": "DROP_IN_PARTIAL"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L2-configured",
+        "candidate_level": "L2-configured",
         "candidate_specific_patch_count": 0,
         "canonical_name": "apr-util",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
@@ -2622,18 +2622,18 @@
         "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "getdns",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:getdns",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 133,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -2692,18 +2692,18 @@
         "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L0-catalogued",
-        "candidate_level": "L0-catalogued",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "icecast",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:icecast",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 138,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unavailable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L4-linked",
@@ -2776,18 +2776,18 @@
         "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L4-linked",
+        "candidate_level": "L4-linked",
         "candidate_specific_patch_count": 0,
         "canonical_name": "libgit2",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:libgit2",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 144,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L7-functional",
@@ -2902,18 +2902,18 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "neon",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:neon",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 153,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L7-functional",
@@ -2944,8 +2944,8 @@
         "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L2-configured",
+        "candidate_level": "L2-configured",
         "candidate_specific_patch_count": 0,
         "canonical_name": "openiked",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
@@ -2972,18 +2972,18 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "osslsigncode",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:osslsigncode",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 158,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -3406,18 +3406,18 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "casync",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:casync",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 189,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -3462,18 +3462,18 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "cjose",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:cjose",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 193,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -3798,18 +3798,18 @@
         "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L5-loaded",
+        "candidate_level": "L5-loaded",
         "candidate_specific_patch_count": 0,
         "canonical_name": "encfs",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:encfs",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 217,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PARTIAL",
+        "residual_class": "out-of-scope",
+        "verdict": "DROP_IN_PARTIAL"
       },
       {
         "authority_applicable_level": "L7-functional",
@@ -3840,8 +3840,8 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L2-configured",
+        "candidate_level": "L2-configured",
         "candidate_specific_patch_count": 0,
         "canonical_name": "eurephia",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
@@ -3854,18 +3854,18 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L7-functional",
-        "candidate_level": "L7-functional",
+        "authority_applicable_level": "L0-catalogued",
+        "candidate_level": "L0-catalogued",
         "candidate_specific_patch_count": 0,
         "canonical_name": "exim",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:exim",
-        "linkage_proven": true,
+        "linkage_proven": false,
         "openssl_linkage": "direct",
         "p1000_rank": 221,
-        "recorded_verdict": "DROP_IN_PASS",
-        "residual_class": "none",
-        "verdict": "DROP_IN_PASS"
+        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
+        "residual_class": "unavailable",
+        "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -3882,18 +3882,18 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L6-runtime",
+        "candidate_level": "L6-runtime",
         "candidate_specific_patch_count": 0,
         "canonical_name": "fastd",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:fastd",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 223,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PARTIAL",
+        "residual_class": "out-of-scope",
+        "verdict": "DROP_IN_PARTIAL"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -4456,32 +4456,32 @@
         "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "libesmtp",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:libesmtp",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 264,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "libevhtp",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:libevhtp",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 265,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L7-functional",
@@ -4526,60 +4526,60 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L4-linked",
+        "candidate_level": "L4-linked",
         "candidate_specific_patch_count": 0,
         "canonical_name": "libmongocrypt",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:libmongocrypt",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 269,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "libnetconf2",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:libnetconf2",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 270,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "liboauth2",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:liboauth2",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 271,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "librabbitmq",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:librabbitmq",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 272,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -4652,18 +4652,18 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "libtins",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:libtins",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 278,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -4862,18 +4862,18 @@
         "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "minizip-ng",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:minizip-ng",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 293,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L7-functional",
@@ -4946,18 +4946,18 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "mumble-server",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:mumble-server",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 299,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -4988,22 +4988,22 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L7-functional",
-        "candidate_level": "L7-functional",
+        "authority_applicable_level": "L2-configured",
+        "candidate_level": "L2-configured",
         "candidate_specific_patch_count": 0,
         "canonical_name": "nagios-plugins-http",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:nagios-plugins-http",
-        "linkage_proven": true,
+        "linkage_proven": false,
         "openssl_linkage": "direct",
         "p1000_rank": 302,
-        "recorded_verdict": "DROP_IN_PASS",
-        "residual_class": "none",
-        "verdict": "DROP_IN_PASS"
+        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
+        "residual_class": "unbuildable",
+        "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L3-built",
-        "candidate_level": "L3-built",
+        "authority_applicable_level": "L2-configured",
+        "candidate_level": "L2-configured",
         "candidate_specific_patch_count": 0,
         "canonical_name": "nagios-plugins-ldap",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
@@ -5016,18 +5016,18 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L7-functional",
-        "candidate_level": "L7-functional",
+        "authority_applicable_level": "L2-configured",
+        "candidate_level": "L2-configured",
         "candidate_specific_patch_count": 0,
         "canonical_name": "nagios-plugins-smtp",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:nagios-plugins-smtp",
-        "linkage_proven": true,
+        "linkage_proven": false,
         "openssl_linkage": "direct",
         "p1000_rank": 304,
-        "recorded_verdict": "DROP_IN_PASS",
-        "residual_class": "none",
-        "verdict": "DROP_IN_PASS"
+        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
+        "residual_class": "unbuildable",
+        "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -5044,18 +5044,18 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L7-functional",
-        "candidate_level": "L7-functional",
+        "authority_applicable_level": "L2-configured",
+        "candidate_level": "L2-configured",
         "candidate_specific_patch_count": 0,
         "canonical_name": "nagios-plugins-tcp",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:nagios-plugins-tcp",
-        "linkage_proven": true,
+        "linkage_proven": false,
         "openssl_linkage": "direct",
         "p1000_rank": 306,
-        "recorded_verdict": "DROP_IN_PASS",
-        "residual_class": "none",
-        "verdict": "DROP_IN_PASS"
+        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
+        "residual_class": "unbuildable",
+        "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
         "authority_applicable_level": "L7-functional",
@@ -5814,18 +5814,18 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "poco",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:poco",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 361,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -6248,18 +6248,18 @@
         "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "sipp",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:sipp",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 392,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L7-functional",
@@ -6360,18 +6360,18 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "sscg",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:sscg",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 400,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L7-functional",
@@ -6948,18 +6948,18 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "s2n-tls",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:s2n-tls",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 442,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -6976,8 +6976,8 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L2-configured",
+        "candidate_level": "L2-configured",
         "candidate_specific_patch_count": 0,
         "canonical_name": "bibtexconv",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
@@ -7060,8 +7060,8 @@
         "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L2-configured",
+        "candidate_level": "L2-configured",
         "candidate_specific_patch_count": 0,
         "canonical_name": "davix",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
@@ -7200,18 +7200,18 @@
         "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "h2o",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:h2o",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 460,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L1-admitted-source",
@@ -7270,18 +7270,18 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "libpaho-mqtt",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:libpaho-mqtt",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 465,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L7-functional",
@@ -7312,18 +7312,18 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L7-functional",
-        "candidate_level": "L7-functional",
+        "authority_applicable_level": "L2-configured",
+        "candidate_level": "L2-configured",
         "candidate_specific_patch_count": 0,
         "canonical_name": "monitoring-plugins",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:monitoring-plugins",
-        "linkage_proven": true,
+        "linkage_proven": false,
         "openssl_linkage": "direct",
         "p1000_rank": 468,
-        "recorded_verdict": "DROP_IN_PASS",
-        "residual_class": "none",
-        "verdict": "DROP_IN_PASS"
+        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
+        "residual_class": "unbuildable",
+        "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
         "authority_applicable_level": "L7-functional",
@@ -7536,32 +7536,32 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "qpdf",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:qpdf",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 484,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "rabbitmq-c",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:rabbitmq-c",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 485,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -7676,36 +7676,36 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "srt",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:srt",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 494,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "srtp",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:srtp",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 495,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L3-built",
+        "candidate_level": "L3-built",
         "candidate_specific_patch_count": 0,
         "canonical_name": "stubby",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
@@ -8180,18 +8180,18 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "appx-util",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:appx-util",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 530,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -8264,18 +8264,18 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "asterisk-srtp",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:asterisk-srtp",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 536,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -9748,18 +9748,18 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "dcmtk",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:dcmtk",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 642,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -11946,18 +11946,18 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "gostsum",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:gostsum",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 799,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -12310,18 +12310,18 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "h2o-evloop0.13",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:h2o-evloop0.13",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 825,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -12982,18 +12982,18 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L4-linked",
+        "candidate_level": "L4-linked",
         "candidate_specific_patch_count": 0,
         "canonical_name": "ixwebsocket-libs",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:ixwebsocket-libs",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 873,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -13738,8 +13738,8 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L2-configured",
+        "candidate_level": "L2-configured",
         "candidate_specific_patch_count": 0,
         "canonical_name": "libaprutil1",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
@@ -13864,18 +13864,18 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "libcjose0",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:libcjose0",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 936,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -14158,36 +14158,36 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "libdcmtk17",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:libdcmtk17",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 957,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L4-linked",
+        "candidate_level": "L4-linked",
         "candidate_specific_patch_count": 0,
         "canonical_name": "libddsc0debian",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:libddsc0debian",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 958,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L2-configured",
+        "candidate_level": "L2-configured",
         "candidate_specific_patch_count": 0,
         "canonical_name": "libdigidoc-tools",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
@@ -14200,8 +14200,8 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L2-configured",
+        "candidate_level": "L2-configured",
         "candidate_specific_patch_count": 0,
         "canonical_name": "libdigidoc2",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
@@ -14396,18 +14396,18 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "libengine-gost-openssl",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:libengine-gost-openssl",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 974,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L4-linked",
@@ -14494,8 +14494,8 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L2-configured",
+        "candidate_level": "L2-configured",
         "candidate_specific_patch_count": 0,
         "canonical_name": "libfreefare0",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
@@ -14648,18 +14648,18 @@
         "verdict": "DROP_IN_NOT_APPLICABLE"
       },
       {
-        "authority_applicable_level": "L1-admitted-source",
-        "candidate_level": "L1-admitted-source",
+        "authority_applicable_level": "L7-functional",
+        "candidate_level": "L7-functional",
         "candidate_specific_patch_count": 0,
         "canonical_name": "libgetdns10",
         "directness_class": "DIRECT_OPENSSL_CONSUMER",
         "family_id": "family:libgetdns10",
-        "linkage_proven": false,
+        "linkage_proven": true,
         "openssl_linkage": "direct",
         "p1000_rank": 992,
-        "recorded_verdict": "DROP_IN_NOT_APPLICABLE",
-        "residual_class": "unbuildable",
-        "verdict": "DROP_IN_NOT_APPLICABLE"
+        "recorded_verdict": "DROP_IN_PASS",
+        "residual_class": "none",
+        "verdict": "DROP_IN_PASS"
       },
       {
         "authority_applicable_level": "L0-catalogued",
@@ -14775,7 +14775,7 @@
       }
     ]
   },
-  "body_hash": "3a8e7c9d059a50314765e9055c5441b5e86943fe90006bb80951dd5a4d644a21",
+  "body_hash": "916b5d471a21889b85501d2c4f7aec73d8a2754ae8de97284c6bb05fbdda92f7",
   "generator": "forensics/tools/downstream_reconciliation.py",
   "inputs": [
     {
@@ -14791,22 +14791,22 @@
     {
       "name": "build-link-atlas",
       "path": "forensics/downstream/build-link-atlas.json",
-      "sha256": "d2f93a4244ac02712cceac8c65efe67af7e28924e01d18fb2d26ce4b14cdb81c"
+      "sha256": "400aaf6a41919f7d4d0014940ec903fe9d30d4e3965b00efd820614ff1ffbbca"
     },
     {
       "name": "runtime-functional-atlas",
       "path": "forensics/downstream/runtime-functional-atlas.json",
-      "sha256": "608f984a6fef1163f51c6ba338db4ede4ad80e4a2305d07b7601a0f07ef19374"
+      "sha256": "0fd121f89d4d32f4e066f7cbeeeb95131cd9a2f6e77c0188575fd5cd5e478811"
     },
     {
       "name": "failures",
       "path": "forensics/downstream/failures.json",
-      "sha256": "048b09d3ac8a78edeb8e2f15bb432958416df2372e533a5a937a93361f940d43"
+      "sha256": "5a9a629fdd457b0cd42aa3d56b2bf5daeb9e971ade752a26bd9b62a2f488f161"
     },
     {
       "name": "high-value-tier",
       "path": "forensics/downstream/high-value-tier.json",
-      "sha256": "3a7dba0ed1f5b41f9057707e05794527504de1c472c0a9c499c59aa54a6d155d"
+      "sha256": "7b8c061cdb103e68c91cec53114970923a1abba7da87e7459dae3f7ea3ec9acd"
     },
     {
       "name": "hostility-corpus",
@@ -14816,12 +14816,12 @@
     {
       "name": "candidate-freeze",
       "path": "forensics/downstream/candidate-freeze.json",
-      "sha256": "e48c6de94a295426d7861b73d779a00522c5a19b3073cee3c90bb7fb8db373b4"
+      "sha256": "778fc741c93cc48128b31fb2e995be5039f8b2f5d8328fba4d573614bf15038e"
     },
     {
       "name": "p1000-run",
       "path": "forensics/downstream/p1000-run.json",
-      "sha256": "ee24745db2ff029c0338d4cff275c3a6d050338aa3a3766a9187b4ac9d23e8d4"
+      "sha256": "7fdd7bc293d31c1c564386102967d675b71a0ac79021081114b5dd76f8d4d2ba"
     },
     {
       "name": "usage-fingerprints",
@@ -14841,7 +14841,7 @@
     {
       "name": "implemented-surface",
       "path": "forensics/atlas/implemented-surface.json",
-      "sha256": "dcdfd203d40d862a0f22b3ae3e7d4a9a6cdd314a3e6285e45eaa6e593d06320c"
+      "sha256": "bf01fb7ccdac175998529b9de07d0b6905362e007e90dd140b6b1cc963e33886"
     },
     {
       "name": "symbol-ownership",
@@ -14876,7 +14876,7 @@
     {
       "name": "downstream-reconciliation",
       "path": "forensics/tools/downstream_reconciliation.py",
-      "sha256": "c32039606aed20185d2b563f6606466b73e6ead5f97c43d1ef9cf0613c850daa"
+      "sha256": "4bec8b593281ed7eeede64e68236770ae8bc9731d3d79bd24c8ee02a3901601a"
     },
     {
       "name": "downstream-hostility",

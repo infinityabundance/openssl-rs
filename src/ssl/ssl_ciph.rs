@@ -41,6 +41,7 @@ use core::ffi::{c_char, c_int, c_uint, c_void};
 use core::ptr;
 
 use crate::context::OSSL_LIB_CTX_get_data;
+use crate::crypto_abi::{ERR_pop_to_mark, ERR_set_mark};
 use crate::evp::cipher::{EVP_CIPHER_fetch, EVP_CIPHER_free, EvpCipher};
 use crate::evp::digest::{EVP_MD_fetch, EVP_MD_free, EvpMd};
 use crate::evp::exchange::{EVP_KEYEXCH_fetch, EVP_KEYEXCH_free};
@@ -48,7 +49,6 @@ use crate::evp::legacy_evp::EVP_get_digestbyname;
 use crate::evp::signature::{EVP_SIGNATURE_fetch, EVP_SIGNATURE_free};
 use crate::ffi::guard_ffi;
 use crate::runtime::bio::comp::{COMP_get_name, COMP_get_type, CompMethod};
-use crate::runtime::err::{ERR_pop_to_mark, ERR_set_mark};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{NID_undef, OBJ_nid2sn};
 use crate::runtime::owned_buf::OwnedBuf;

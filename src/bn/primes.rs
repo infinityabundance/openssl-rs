@@ -84,10 +84,10 @@ use crate::bn::rand::{
     BN_priv_rand_ex, BN_priv_rand_range_ex, BN_rand_ex, BN_RAND_BOTTOM_ANY, BN_RAND_BOTTOM_ODD,
     BN_RAND_TOP_ONE, BN_RAND_TOP_TWO,
 };
+use crate::crypto_abi::{CRYPTO_calloc, CRYPTO_free};
 use crate::ffi::guard_ffi;
 use crate::runtime::err::err_sites::{BN_PRIME_135, BN_PRIME_143};
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::{CRYPTO_calloc, CRYPTO_free};
 use crate::runtime::mem_coords::SeamFile;
 
 // =============================================================================================
@@ -1913,7 +1913,7 @@ mod tests {
         // SAFETY: `p` is this frame's slot and `c` is NUL-terminated and live.
         unsafe {
             assert!(BN_hex2bn(&mut p, c) > 0);
-            crate::runtime::mem::CRYPTO_free(c.cast(), core::ptr::null(), 0);
+            crate::crypto_abi::CRYPTO_free(c.cast(), core::ptr::null(), 0);
         }
         p
     }

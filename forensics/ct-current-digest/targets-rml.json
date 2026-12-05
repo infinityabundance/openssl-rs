@@ -1,0 +1,4 @@
+[
+  {"family": "Montgomery ladder carrier (window/scan inlined)", "module": "arith", "symbol": "run_mont_ladder"},
+  {"family": "Montgomery multiply (ladder-fused)", "module": "arith", "symbol": "mont_mul_ladder_into"}
+]

@@ -59,9 +59,40 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
 
+// ---------------------------------------------------------------------------
+// Artifact partition (RT-SPLIT-0).
+//
+// The long-run obligation SPLIT-SINGLE-OWNER-ARCHIVE removes libssl's embedded
+// crypto copy by compiling *this one crate* under two configurations and
+// linking a crypto artifact and an SSL artifact from the result. The mechanism
+// is a pair of explicit cfgs, set by `RUSTFLAGS`, and never by a normal build:
+//
+//   * `ossl_rs_artifact_crypto` — the crypto artifact's crate build.
+//   * `ossl_rs_artifact_ssl`    — the SSL artifact's crate build.
+//
+// With neither cfg set the build is the existing monolithic crate, byte-for-byte
+// unchanged in behaviour and exports. The two flags are mutually exclusive: a
+// single crate build belongs to exactly one artifact.
+//
+// This is a *structural* partition, not a two-DSO runtime. RT-SPLIT-0 places one
+// zero-surface leaf (`src/ssl/ssl_ciph_table.rs`) behind the mechanism; the
+// second artifact, the internal crypto boundary and the cross-DSO runtime it
+// will need are the remaining increments of the long-run obligation, and are
+// not claimed here.
+#[cfg(all(ossl_rs_artifact_crypto, ossl_rs_artifact_ssl))]
+compile_error!(
+    "ossl_rs_artifact_crypto and ossl_rs_artifact_ssl are mutually exclusive: \
+     the crate is compiled once per artifact configuration"
+);
+
 pub mod aes;
 // Phase 16.4's `apps/`: the `openssl` CLI dispatcher, its option parser and its
 // generated tables. The Phase-2 shell's `openssl` executable is built from it.
+//
+// RT-SPLIT-0: the CLI is a consumer of the `ssl` object model (`apps/ciphers.rs`
+// reads `ssl_ciph_table`), not part of either library artifact, so the
+// crypto-artifact build excludes it along with `ssl` below.
+#[cfg(not(ossl_rs_artifact_crypto))]
 pub mod apps;
 pub mod aria;
 pub mod asn1;
@@ -93,7 +124,12 @@ pub mod cmp;
 // compatibility selection, and the modules are `cfg(test)`-visible so the generated layout
 // assertions are exercised by the crate's own gates. See `src/compat/mod.rs`.
 pub mod compat;
+// The crypto artifact's exported memory ABI (`CRYPTO_*`, `OPENSSL_cleanse`), named by
+// both the crypto tree and the SSL tree instead of the implementing memory module.
+// Declarations only; the definitions remain in `src/runtime/mem.rs`. See
+// `forensics/rt-split/RT-ALLOC.md` and `SPLIT-OWNER-INCREMENT-1.md`.
 pub mod context;
+pub(crate) mod crypto_abi;
 // Phase 13.7 — `crypto/async/`: the ASYNC job-and-wait framework. The directory is named for
 // the authority's `crypto/async/`, and its files follow that layout; the module is reachable as
 // `crypto_async` because `async` is a Rust keyword. See `src/async/mod.rs`.
@@ -223,6 +259,14 @@ pub(crate) mod srp;
 // first slice lands `ssl_lib.c`'s object/accessor/control/callback/BIO surface and the one method
 // constructor that slice's court needs. See `src/ssl/mod.rs` for the slice record and the measured
 // divergences.
+//
+// RT-SPLIT-0: the whole `ssl` tree belongs to the SSL artifact. The crypto-artifact
+// build (`ossl_rs_artifact_crypto`) excludes it, so the SSL-owned
+// `ssl::ssl_ciph_table` (and every module that reads it) is never referenced by a
+// crypto DSO. The default monolithic build and the SSL-artifact build
+// (`ossl_rs_artifact_ssl`) both compile it unchanged; the leaf gate in
+// `src/ssl/mod.rs` remains as a second line of defence.
+#[cfg(not(ossl_rs_artifact_crypto))]
 pub mod ssl;
 #[forbid(unsafe_code)]
 pub mod status;

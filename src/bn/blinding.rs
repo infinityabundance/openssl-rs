@@ -50,8 +50,8 @@ use crate::bn::bignum::{
 use crate::bn::ctx::BnCtx;
 use crate::bn::limbs;
 use crate::bn::mont::{
-    bn_mod_exp_mont_impl, BN_mod_exp_mont, BN_mod_mul_montgomery, BN_to_montgomery, LadderWidth,
-    MontCtx,
+    bn_mod_exp_mont_impl, bn_mod_mul_montgomery_fixed_top, BN_mod_exp_mont, BN_mod_mul_montgomery,
+    BN_to_montgomery, LadderWidth, MontCtx,
 };
 use crate::bn::rand::BN_priv_rand_range_ex;
 use crate::ffi::guard_ffi;
@@ -178,6 +178,19 @@ pub struct Blinding {
     bn_mod_exp: BnModExp,
     /// `lock` — the context's own lock.
     lock: *mut CryptoRwlock,
+}
+
+#[cfg(test)]
+impl Blinding {
+    /// Test-only view of the installed factor pair `(A, Ai)`.
+    ///
+    /// The ctgrind blinding-factor gate marks the magnitude limbs of the factor
+    /// this context actually installed, which the exported functions do not
+    /// expose. No release caller reads the pair this way; both are NULL before
+    /// `create_param` publishes them.
+    pub(crate) fn factor_pair(&self) -> (*mut BigNum, *mut BigNum) {
+        (self.a, self.ai)
+    }
 }
 
 /// Read a `*mut Blinding` as a mutable reference.
@@ -487,10 +500,12 @@ pub unsafe extern "C" fn BN_BLINDING_invert(
 /// only shape in which `BN_BLINDING_create_param` can have left `A`/`Ai` when the
 /// caller passed a Montgomery context. The authority's body writes that branch with
 /// `bn_mul_mont_fixed_top` plus a hand-rolled `dmax`/`top` fix-up and a closing
-/// `bn_correct_top_consttime`; here it is `BN_mod_mul_montgomery`, whose *value* is
-/// the same and which normalises the top itself. The fix-up is representation only —
-/// it exists so the multiply takes the constant-time path — so nothing a caller can
-/// observe differs. See the module note.
+/// `bn_correct_top_consttime`. Here it is `bn_mod_mul_montgomery_fixed_top`, which
+/// keeps the product at the modulus' public limb count instead of trimming it, so
+/// `BN_mod_mul_montgomery`'s value-dependent `while v.last() == 0` `normalise` loop —
+/// a timing oracle on the secret-derived `(blinded_result * Ai) mod n` — is never
+/// reached. The value is unchanged; the representation keeps the public width (as
+/// the crate's RSA CRT result does), a recorded divergence from the authority's trim.
 ///
 /// # Safety
 ///
@@ -519,9 +534,9 @@ pub unsafe extern "C" fn BN_BLINDING_invert_ex(
         }
         if !bc.m_ctx.is_null() {
             // SAFETY: `n` and `factor` are live per this function's contract and the
-            // Montgomery context belongs to the caller; `BN_mod_mul_montgomery` has
-            // exactly that contract.
-            return unsafe { BN_mod_mul_montgomery(n, n, factor, bc.m_ctx, ctx) };
+            // Montgomery context belongs to the caller; the operands are reduced
+            // residues (`n` is a Montgomery result, `factor` is `Ai`).
+            return unsafe { bn_mod_mul_montgomery_fixed_top(n, n, factor, bc.m_ctx) };
         }
         // SAFETY: `BN_mod_mul`'s contract is this function's contract.
         unsafe { BN_mod_mul(n, n, factor, bc.mod_, ctx) }
@@ -1109,6 +1124,8 @@ unsafe fn create_param_impl(
                         (*ret).mod_,
                         mctx_eff,
                         LadderWidth::PublicExponent,
+                        None,
+                        false,
                     )
                 } else {
                     // SAFETY: the pointer was installed by the caller, whose
@@ -1234,7 +1251,7 @@ pub(crate) mod test_hooks {
 mod tests {
     use super::*;
     use crate::bn::arith::{BN_cmp, BN_sub_word};
-    use crate::bn::bignum::{BN_hex2bn, BN_is_one};
+    use crate::bn::bignum::{BN_bn2binpad, BN_hex2bn, BN_is_one, BN_num_bits};
     use crate::bn::ctx::{BN_CTX_free, BN_CTX_new};
     use crate::bn::mont::{BN_MONT_CTX_free, BN_MONT_CTX_new, BN_MONT_CTX_set};
     use crate::runtime::err::{err_sites, ERR_clear_error, ERR_peek_error};
@@ -1256,7 +1273,7 @@ mod tests {
         // SAFETY: `p` is this frame's slot and `c` is NUL-terminated and live.
         unsafe {
             assert!(BN_hex2bn(&mut p, c) > 0);
-            crate::runtime::mem::CRYPTO_free(c.cast(), core::ptr::null(), 0);
+            crate::crypto_abi::CRYPTO_free(c.cast(), core::ptr::null(), 0);
         }
         p
     }
@@ -1574,6 +1591,96 @@ mod tests {
             BN_CTX_free(ctx);
             BN_free(keep);
             BN_free(expect);
+            BN_free(d);
+            BN_free(e);
+            BN_free(m);
+        }
+    }
+
+    /// Repeated private operations on ONE blinded key must stay byte-identical to
+    /// the same operation under a fresh blinding each time. Round 0 of the shared
+    /// context takes the fresh `convert_ex` arm; every later round drives
+    /// `BN_BLINDING_update` (both the factor and its inverse are squared). A change
+    /// to the update path that altered a result would surface here as a byte
+    /// difference, rather than as a silently changed ciphertext.
+    ///
+    /// The Montgomery context is supplied on purpose, so the update path's
+    /// `BN_mod_mul_montgomery` arm is the one exercised.
+    #[test]
+    fn repeated_operations_on_one_blinded_key_match_a_fresh_blinding_each_time() {
+        let m = hex(MODULUS);
+        let e = hex("010001");
+        let d = hex(PRIVATE_EXPONENT);
+        let keep = hex("123456789abcdef0fedcba9876543210");
+        // SAFETY: `BN_CTX_new` and `BN_MONT_CTX_new` take no pointers.
+        let ctx = unsafe { BN_CTX_new() };
+        // SAFETY: `BN_MONT_CTX_new` takes no pointers.
+        let mont = unsafe { BN_MONT_CTX_new() };
+        // SAFETY: every pointer is live.
+        unsafe { assert_eq!(BN_MONT_CTX_set(mont, m, ctx), 1) };
+        // SAFETY: every argument is live; the modulus is odd and large enough.
+        let shared =
+            unsafe { BN_BLINDING_create_param(core::ptr::null_mut(), e, m, ctx, None, mont) };
+        assert!(!shared.is_null());
+
+        // SAFETY: `m` is live.
+        let width = ((unsafe { BN_num_bits(m) } + 7) / 8) as usize;
+        let mut got = vec![0u8; width];
+        let mut want = vec![0u8; width];
+
+        for round in 0..8 {
+            // SAFETY: `BN_new` takes no pointers.
+            let n = unsafe { BN_new() };
+            // SAFETY: `BN_new` takes no pointers.
+            let r = unsafe { BN_new() };
+            // SAFETY: every pointer is live.
+            let shared_ok = unsafe {
+                BN_copy(n, keep) == n
+                    && BN_BLINDING_convert_ex(n, r, shared, ctx) == 1
+                    && BN_mod_exp(n, n, d, m, ctx) == 1
+                    && BN_BLINDING_invert_ex(n, r, shared, ctx) == 1
+                    && BN_bn2binpad(n, got.as_mut_ptr(), width as c_int) == width as c_int
+            };
+            assert!(shared_ok, "round {round}: shared-context operation failed");
+
+            // SAFETY: every argument is live.
+            let fresh =
+                unsafe { BN_BLINDING_create_param(core::ptr::null_mut(), e, m, ctx, None, mont) };
+            assert!(!fresh.is_null(), "round {round}: fresh blinding");
+            // SAFETY: `BN_new` takes no pointers.
+            let fn_ = unsafe { BN_new() };
+            // SAFETY: `BN_new` takes no pointers.
+            let fr = unsafe { BN_new() };
+            // SAFETY: every pointer is live.
+            let fresh_ok = unsafe {
+                BN_copy(fn_, keep) == fn_
+                    && BN_BLINDING_convert_ex(fn_, fr, fresh, ctx) == 1
+                    && BN_mod_exp(fn_, fn_, d, m, ctx) == 1
+                    && BN_BLINDING_invert_ex(fn_, fr, fresh, ctx) == 1
+                    && BN_bn2binpad(fn_, want.as_mut_ptr(), width as c_int) == width as c_int
+            };
+            assert!(fresh_ok, "round {round}: fresh-context operation failed");
+            assert_eq!(
+                got, want,
+                "round {round}: shared key diverged from a fresh key"
+            );
+
+            // SAFETY: allocated in this iteration.
+            unsafe {
+                BN_BLINDING_free(fresh);
+                BN_free(fr);
+                BN_free(fn_);
+                BN_free(r);
+                BN_free(n);
+            }
+        }
+
+        // SAFETY: allocated in this test.
+        unsafe {
+            BN_BLINDING_free(shared);
+            BN_MONT_CTX_free(mont);
+            BN_CTX_free(ctx);
+            BN_free(keep);
             BN_free(d);
             BN_free(e);
             BN_free(m);

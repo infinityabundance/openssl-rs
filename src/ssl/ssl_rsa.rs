@@ -35,6 +35,7 @@ use core::ffi::{c_char, c_int, c_long, c_uint, c_void};
 use core::ptr;
 
 use crate::asn1::d2i_pr::d2i_PrivateKey_ex;
+use crate::crypto_abi::{ERR_clear_error, ERR_peek_error};
 use crate::evp::pkey::{
     EVP_PKEY_can_sign, EVP_PKEY_copy_parameters, EVP_PKEY_eq, EVP_PKEY_free,
     EVP_PKEY_missing_parameters, EVP_PKEY_up_ref, EvpPkey,
@@ -46,7 +47,7 @@ use crate::pem::pem_xaux::PEM_read_bio_X509_AUX;
 use crate::runtime::bio::bss_file::BIO_s_file;
 use crate::runtime::bio::iolib::BIO_ctrl;
 use crate::runtime::bio::{BIO_free, BIO_new, Bio, BIO_CLOSE, BIO_C_SET_FILENAME, BIO_FP_READ};
-use crate::runtime::err::{raise_with, ERR_clear_error, ERR_peek_error};
+use crate::runtime::err::raise_with;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::stack::{OPENSSL_sk_num, OPENSSL_sk_value, OpenSslStack};

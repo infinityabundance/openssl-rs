@@ -819,7 +819,7 @@ pub(crate) struct Asn1StreamArg {
 #[allow(non_snake_case)] // the authority's own macro spelling (`OPENSSL_clear_free`)
 pub(crate) unsafe fn OPENSSL_clear_free(ptr_: *mut c_uchar, len: usize) {
     // SAFETY: the caller's contract; `CRYPTO_clear_free` zeroes before releasing.
-    unsafe { crate::runtime::mem::CRYPTO_clear_free(ptr_.cast(), len, core::ptr::null(), 0) };
+    unsafe { crate::crypto_abi::CRYPTO_clear_free(ptr_.cast(), len, core::ptr::null(), 0) };
 }
 
 /// `ossl_asn1_string_set_bits_left(ASN1_STRING *str, unsigned int num)` —

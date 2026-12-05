@@ -42,6 +42,7 @@ use crate::bn::ctx::{
     BN_GENCB_new, BN_GENCB_set_old, BnCtx, BnGencb,
 };
 use crate::bn::primes::BN_generate_prime_ex2;
+use crate::crypto_abi::CRYPTO_calloc;
 use crate::rsa::check::ossl_rsa_check_public_exponent;
 use crate::rsa::mp::{
     multip_info_free_thunk, ossl_rsa_multip_cap, ossl_rsa_multip_info_new, RSA_MAX_PRIME_NUM,
@@ -49,6 +50,7 @@ use crate::rsa::mp::{
 use crate::rsa::object::{
     RSA_private_decrypt, RSA_public_encrypt, RSA_size, RSA_ASN1_VERSION_MULTI,
 };
+use crate::rsa::ossl::rsa_invalidate_cached_key;
 use crate::rsa::sp800::ossl_rsa_sp800_56b_generate_key;
 use crate::rsa::{Rsa, RsaPrimeInfo};
 use crate::runtime::err::err_sites::{
@@ -57,7 +59,6 @@ use crate::runtime::err::err_sites::{
 use crate::runtime::err::{
     peek_last_lib, peek_last_reason, raise_site, ERR_pop_to_mark, ERR_set_mark,
 };
-use crate::runtime::mem::CRYPTO_calloc;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::stack::{
@@ -607,7 +608,11 @@ unsafe fn rsa_multiprime_keygen(
         // SAFETY: `rsa` is live; each `BN_new`/`BN_secure_new` answers a fresh object
         // or NULL, and the `BN_set_flags` calls take a live object.
         unsafe {
-            (*rsa).dirty_cnt = (*rsa).dirty_cnt.wrapping_add(1);
+            // The caller supplies the object. Key generation replaces whatever
+            // material it held, so advance the generation and drop the old
+            // Montgomery domains (and the blindings that borrow `_method_mod_n`)
+            // before the components are overwritten in place.
+            rsa_invalidate_cached_key(rsa);
 
             /* We need the RSA components non-NULL */
             if (*rsa).n.is_null() {
