@@ -21,6 +21,12 @@
  *   noncrt      d                     (key rebuilt from n, e, d only)
  *   noncrt_ctl  nothing
  *
+ * Blinding-off measurement modes (existing behaviour, unchanged):
+ *   crt_blind, crt_dec_blind, noncrt_blind add the same taint sets as crt,
+ *   crt_dec and noncrt but leave the built-in blinding ON (the calls to
+ *   RSA_blinding_off are skipped).  The measured operation then includes the
+ *   blinding convert/update pair, while the tainted operands are the same.
+ *
  * The BIGNUM mirror is the one ct_bn.c verified against this crate's DSO:
  * BN_num_bits reads the limb pointer at +0x8 and the normalised length at +0x10
  * (Vec is preceded by one 8-byte field in the exported representation).  Only
@@ -124,7 +130,7 @@ static void fill_message(unsigned char *msg, int size)
 /* CRT private operation on the DER key.  taint_exp / taint_primes select which
  * operands become secret, so a context can be attributed rather than guessed. */
 static int run_crt(const char *der_path, int taint_exp, int taint_primes,
-                   int decrypt)
+                   int decrypt, int blind)
 {
     long len = 0;
     unsigned char *der = read_file(der_path, &len);
@@ -163,7 +169,9 @@ static int run_crt(const char *der_path, int taint_exp, int taint_primes,
             top_of(p), top_of(q), top_of(d), top_of(dmp1), top_of(dmq1),
             top_of(iqmp));
 
-    RSA_blinding_off(rsa);
+    if (!blind)
+        RSA_blinding_off(rsa);
+    fprintf(stderr, "ctrsa.blinding=%s\n", blind ? "on" : "off");
     fill_message(msg, size);
 
     if (taint_exp) {
@@ -203,7 +211,7 @@ out:
 
 /* Non-CRT contrast: a key carrying only n, e and d, so the private operation is
  * a single modular exponentiation with the secret exponent d over public n. */
-static int run_noncrt(const char *der_path, int taint_d)
+static int run_noncrt(const char *der_path, int taint_d, int blind)
 {
     long len = 0;
     unsigned char *der = read_file(der_path, &len);
@@ -245,7 +253,9 @@ static int run_noncrt(const char *der_path, int taint_d)
         return 0;
     }
     size = RSA_size(plain);
-    RSA_blinding_off(plain);
+    if (!blind)
+        RSA_blinding_off(plain);
+    fprintf(stderr, "ctrsa.blinding=%s\n", blind ? "on" : "off");
     fill_message(msg, size);
     fprintf(stderr, "ctrsa.operands=top d=%d\n", top_of(dd));
     if (taint_d)
@@ -286,29 +296,38 @@ int main(int argc, char **argv)
     }
 
     if (strcmp(mode, "crt") == 0)
-        ok = run_crt(der, 1, 1, 0);
+        ok = run_crt(der, 1, 1, 0, 0);
     else if (strcmp(mode, "crt_exp") == 0)
-        ok = run_crt(der, 1, 0, 0);
+        ok = run_crt(der, 1, 0, 0, 0);
     else if (strcmp(mode, "crt_primes") == 0)
-        ok = run_crt(der, 0, 1, 0);
+        ok = run_crt(der, 0, 1, 0, 0);
     else if (strcmp(mode, "crt_ctl") == 0)
-        ok = run_crt(der, 0, 0, 0);
+        ok = run_crt(der, 0, 0, 0, 0);
     else if (strcmp(mode, "crt_dec") == 0)
-        ok = run_crt(der, 1, 1, 1);
+        ok = run_crt(der, 1, 1, 1, 0);
     else if (strcmp(mode, "crt_dec_exp") == 0)
-        ok = run_crt(der, 1, 0, 1);
+        ok = run_crt(der, 1, 0, 1, 0);
     else if (strcmp(mode, "crt_dec_primes") == 0)
-        ok = run_crt(der, 0, 1, 1);
+        ok = run_crt(der, 0, 1, 1, 0);
     else if (strcmp(mode, "crt_dec_ctl") == 0)
-        ok = run_crt(der, 0, 0, 1);
+        ok = run_crt(der, 0, 0, 1, 0);
+    else if (strcmp(mode, "crt_blind") == 0)
+        ok = run_crt(der, 1, 1, 0, 1);
+    else if (strcmp(mode, "crt_exp_blind") == 0)
+        ok = run_crt(der, 1, 0, 0, 1);
+    else if (strcmp(mode, "crt_dec_blind") == 0)
+        ok = run_crt(der, 1, 1, 1, 1);
     else if (strcmp(mode, "noncrt") == 0)
-        ok = run_noncrt(der, 1);
+        ok = run_noncrt(der, 1, 0);
     else if (strcmp(mode, "noncrt_ctl") == 0)
-        ok = run_noncrt(der, 0);
+        ok = run_noncrt(der, 0, 0);
+    else if (strcmp(mode, "noncrt_blind") == 0)
+        ok = run_noncrt(der, 1, 1);
     else {
         fprintf(stderr,
                 "usage: %s crt|crt_exp|crt_primes|crt_ctl|crt_dec|crt_dec_exp|"
-                "crt_dec_primes|crt_dec_ctl|noncrt|noncrt_ctl"
+                "crt_dec_primes|crt_dec_ctl|noncrt|noncrt_ctl|"
+                "crt_blind|crt_exp_blind|crt_dec_blind|noncrt_blind"
                 " [rsa2048.der]\n",
                 argv[0]);
         return 2;
