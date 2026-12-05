@@ -2772,7 +2772,10 @@ pub(crate) fn group_is_admitted_mont(group: &EcGroup) -> bool {
             )
         })
     };
-    mont_mul && (crate::ec::p384::admits(group) || crate::ec::p521::admits(group))
+    mont_mul
+        && (crate::ec::p384::admits(group)
+            || crate::ec::p521::admits(group)
+            || crate::ec::sm2::admits(group))
 }
 
 /// The same ladder step as [`ossl_ec_GFp_simple_ladder_step`], with every field

@@ -697,9 +697,10 @@ pub(crate) unsafe extern "C" fn ossl_ec_scalar_mul_ladder(
                     core::ptr::fn_addr_eq(step, ossl_ec_GFp_simple_ladder_step as EcLadderFn)
                 });
             // The Montgomery method installs the same ladder step but keeps its
-            // coordinates encoded. Only the two curves whose reduction kernel and
-            // curve identity are admitted take the fixed-width form; every other
-            // Montgomery curve keeps the authority's normalising step.
+            // coordinates encoded. Only the curves whose reduction context and
+            // curve identity are admitted (P-384, P-521, SM2) take the fixed-width
+            // form; every other Montgomery curve keeps the authority's normalising
+            // step.
             let mont_ladder = !meth.is_null()
                 && (*meth).field_mul.is_some_and(|f| {
                     core::ptr::fn_addr_eq(f, ossl_ec_GFp_mont_field_mul as EcFieldMulFn)
@@ -707,7 +708,9 @@ pub(crate) unsafe extern "C" fn ossl_ec_scalar_mul_ladder(
                 && (*meth).ladder_step.is_some_and(|step| {
                     core::ptr::fn_addr_eq(step, ossl_ec_GFp_simple_ladder_step as EcLadderFn)
                 })
-                && (crate::ec::p384::admits(&*group) || crate::ec::p521::admits(&*group));
+                && (crate::ec::p384::admits(&*group)
+                    || crate::ec::p521::admits(&*group)
+                    || crate::ec::sm2::admits(&*group));
             let is_p256 = (*(*group).field).d.as_slice() == p256::FIELD_MODULUS.as_slice();
             // Kernel selection happens once, here, from the public modulus identity
             // and the CPU capability bits. No operation below consults a value.

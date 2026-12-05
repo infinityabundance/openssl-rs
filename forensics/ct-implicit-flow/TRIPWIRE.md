@@ -123,6 +123,26 @@ Consumers established by the backtrace (now fed fixed-width values):
 None of the sites trimmed on this input (the values were full width), so this
 is a source-*context* set, not a trim count.
 
+## SM2 admission attempt (2026-12-05)
+
+SM2 (`NID_sm2`) was added to the fixed-width Montgomery arm at **both** gates:
+the step predicate in `src/ec/mult.rs` and `group_is_admitted_mont` in
+`src/ec/smpl.rs` (which selects the fixed post and fixed affine decode). The
+step and post are modulus-agnostic, so the coupled representation contract is
+satisfied for the whole group; `ec::sm2::tests::the_standard_sm2_group_is_admitted`
+asserts the exact constants and `z_is_one`.
+
+**The site count does not drop: it stays 11.** The fixed step/post use
+`fixed_mont_mul` and no longer reach `BN_mod_mul_montgomery`, but the generic
+`ossl_ec_GFp_simple_ladder_pre` (its `fixed` branch is P-256-plain only) and/or
+`ossl_ec_GFp_simple_point_get_affine_coordinates` (affine export of the secret
+`k*G`) still call the mont `field_mul`/`field_sqr`, which reaches
+`src/bn/mont.rs:1347`. The previous attribution of that site to the ladder
+step/post is therefore **refuted**; the residual is affine export and/or pre on
+marked ladder coordinates. It is **not** reclassified INERT to reach a count:
+the ledger stays OPEN and names this residual. The next fix is a fixed-width
+affine-export/pre path for admitted groups, or a per-call-site witness.
+
 ## Where the count appears
 
 The test prints, to stderr:
