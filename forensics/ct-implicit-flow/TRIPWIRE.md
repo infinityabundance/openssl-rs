@@ -56,6 +56,7 @@ The test reuses the crate's existing fixtures, not a new harness:
 | ECDH | a second generated P-256 key's public point |
 | DSA sign | the pinned `courts/phase17/fixtures/dsa-key.pem` values used by `dsa::ossl` tests |
 | SM2 sign | the `test/sm2_internal_test.c` Annex A private key |
+| SM2 ECDH | two freshly generated `NID_sm2` keys; each side derives the shared secret from the other's public point and the two results must agree |
 | DH agreement | `DH_new_by_nid(NID_ffdhe2048)` |
 
 ## Result after this batch: 14 sites → 11 sites, 3 more fixed (5 total)
@@ -143,6 +144,36 @@ marked ladder coordinates. It is **not** reclassified INERT to reach a count:
 the ledger stays OPEN and names this residual. The next fix is a fixed-width
 affine-export/pre path for admitted groups, or a per-call-site witness.
 
+## SM2 ECDH case closes the mont.rs:1347 residual (2026-12-05)
+
+The SM2 sign fixture alone could not witness whether the site was reached from
+the public input point (`ladder_pre`) or from affine export of the secret
+`k*G`. An **SM2 ECDH** case was added to the same test: two freshly generated
+`NID_sm2` keys each derive the shared secret from the other's public point
+(`ECDH_compute_key`), and the two results must agree. It records the same 11
+sites, all whitelisted, with no new site; `src/bn/mont.rs:1347` is recorded
+`[no-trim, shared] sm2-ecdh,sm2-sign`.
+
+Per-call-site witness for the site: both chains reach it only through the
+generic mont `field_sqr`/`field_mul` in `ossl_ec_GFp_simple_ladder_pre`, whose
+operands are the input point (the peer public key for ECDH, the generator for
+signing) and the public curve constant -- never the private scalar. The
+secret-scalar result is produced by the admitted fixed step and fixed mont
+post; `ossl_ec_GFp_mont_ladder_post` sets `r.z_is_one = 1`, so
+`EC_POINT_get_affine_coordinates` takes the `BN_is_one` fast path and the fixed
+decode, never `field_mul`, on the shared-secret coordinate. The site is
+therefore reclassified **INERT** (public operand) and the sole channel is
+closed.
+
+**CT-IMPLICIT-FLOW-SOURCES is DONE.** Scope: the source lower bound across the
+operations this fixture exercises (RSA-1024 CRT sign/decrypt, P-256 ECDSA
+sign, P-256 ECDH, DSA sign, SM2 sign, SM2 ECDH, ffdhe2048 DH agreement); it is
+not a statement about every caller and it measures no width.
+
+Gate after the change: `cargo fmt --all -- --check` exit 0; `cargo clippy
+--all-targets -- -D warnings` exit 0; `cargo test --lib -- --test-threads=4`
+2810 passed / 0 failed / 56 ignored.
+
 ## Where the count appears
 
 The test prints, to stderr:
@@ -150,7 +181,7 @@ The test prints, to stderr:
 ```
 implicit-flow tripwire: 11 distinct normalising-store site(s) on secret-marked
 values, 11 whitelisted (normalise-on-secret is a ctgrind-visible lower bound)
-  src/bn/arith.rs:142 [no-trim, shared] ecdh,sm2-sign
+  src/bn/arith.rs:142 [no-trim, shared] ecdh,sm2-ecdh,sm2-sign
   ...
 ```
 

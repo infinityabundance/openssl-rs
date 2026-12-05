@@ -43,8 +43,8 @@ src/sm2/sign.rs:441  BOUNDARY: SM2 published signature component s; mont_scale_o
 src/ec/smpl.rs:2982  BOUNDARY: declassify_coordinate, the P-256 engine's typed exit to the exported BIGNUM; length becomes observer-visible only here
 
 # --- INERT: reached only from ossl_ec_GFp_simple_ladder_pre ---------------
-# ladder_pre acts on the public base point (the peer public key for ECDH, the
-# generator for SM2 sign) and fresh BN_priv_rand_range blinding; neither is
+# ladder_pre acts on the public base point (the peer public key for P-256 and
+# SM2 ECDH, the generator for SM2 sign) and fresh BN_priv_rand_range blinding; neither is
 # derived from the private scalar or nonce, so the recorded length is not a
 # key/nonce channel.
 src/bn/arith.rs:142   INERT: BN_add via BN_mod_sub_quick in ladder_pre (public base point + fresh blinding); the DSA nonce path now uses add_fixed_width
@@ -55,12 +55,15 @@ src/bn/arith.rs:1474  INERT: BN_lshift via BN_mod_lshift_quick in ladder_pre on 
 src/bn/bignum.rs:1781 INERT: from_bytes (BN_bin2bn) inside BN_priv_rand_range_ex in ladder_pre; decodes fresh blinding bytes, not key/nonce
 src/bn/mont.rs:1155   INERT: BN_to_montgomery/field_encode in ladder_pre on the fresh random y/z blinding; ladder_post encodes an unmarked temporary, so no marked secret destination
 
-# --- CHANNEL (UNRESOLVED): SM2's Montgomery field operations ---------------
-# SM2 is now admitted to the fixed-width step and post (mult.rs mont_ladder and
-# group_is_admitted_mont), so those no longer call BN_mod_mul_montgomery. The
-# site below is still reached on sm2-sign by the generic mont field_mul/field_sqr
-# in ossl_ec_GFp_simple_ladder_pre (public base point + fresh blinding) and/or
-# ossl_ec_GFp_simple_point_get_affine_coordinates (affine export of the secret
-# k*G). Ledger CT-IMPLICIT-FLOW-SOURCES stays OPEN; no reclassification without
-# a per-call-site witness or a fixed-width affine/pre path.
-src/bn/mont.rs:1347   CHANNEL UNRESOLVED: BN_mod_mul_montgomery still reached on sm2-sign after SM2 step/post admission; the fixed step/post use fixed_mont_mul, leaving the generic field_mul/field_sqr in ladder_pre and/or point_get_affine_coordinates (affine export of secret k*G)
+# --- INERT: Montgomery field_mul in ladder_pre (both chains) ----------------
+# SM2 ECDH and SM2 sign both reach the mont BN_mod_mul_montgomery below only
+# through the generic mont field_sqr/field_mul in
+# ossl_ec_GFp_simple_ladder_pre, whose operands are the input point (the peer
+# public key for ECDH, the public generator for signing) plus the public curve
+# constant -- never the private scalar. The secret-scalar result is produced by
+# the admitted fixed step and fixed mont post; ossl_ec_GFp_mont_ladder_post sets
+# r.z_is_one = 1, so EC_POINT_get_affine_coordinates takes the BN_is_one fast
+# path and the fixed decode and does not call field_mul on the shared-secret
+# coordinate. The sm2-ecdh tripwire case (two generated SM2 keys, both shared
+# secrets equal) records this site too, with no trim, alongside sm2-sign.
+src/bn/mont.rs:1347   INERT: BN_mod_mul_montgomery reached via mont field_sqr/field_mul in ladder_pre on the public input point (peer public key for sm2-ecdh, generator for sm2-sign) + public curve constant; the admitted fixed step/post leave z_is_one=1 so affine export takes the fixed decode path and does not field_mul the secret shared result; no trim

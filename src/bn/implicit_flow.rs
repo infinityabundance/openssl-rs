@@ -155,9 +155,9 @@ mod tests {
         }
     }
 
-    /// Run RSA CRT sign and decrypt, ECDSA sign, ECDH, DSA sign, SM2 sign and
-    /// DH agreement, then require the recorded normalising-store sites to equal
-    /// the whitelist.
+    /// Run RSA CRT sign and decrypt, ECDSA sign, ECDH (P-256 and SM2), DSA
+    /// sign, SM2 sign and DH agreement, then require the recorded normalising-store
+    /// sites to equal the whitelist.
     ///
     /// A site that normalises a secret-marked value but has no whitelist entry
     /// fails here with its `file:line`; so does a whitelist entry that these
@@ -266,6 +266,14 @@ mod tests {
             EC_POINT_free(sm2_point);
             BN_free(sm2_d);
 
+            // Two freshly generated SM2 keys, for the ECDH agreement below.
+            let sm2_ecdh_a: *mut EcKey = EC_KEY_new_by_curve_name(NID_sm2);
+            assert!(!sm2_ecdh_a.is_null());
+            assert_eq!(EC_KEY_generate_key(sm2_ecdh_a), 1);
+            let sm2_ecdh_b: *mut EcKey = EC_KEY_new_by_curve_name(NID_sm2);
+            assert!(!sm2_ecdh_b.is_null());
+            assert_eq!(EC_KEY_generate_key(sm2_ecdh_b), 1);
+
             let dh: *mut Dh = DH_new_by_nid(NID_ffdhe2048);
             assert!(!dh.is_null());
             assert_eq!(DH_generate_key(dh), 1);
@@ -362,6 +370,35 @@ mod tests {
             );
             merge_sites(&mut attribution, "sm2-sign", probe::disarm());
 
+            // SM2 ECDH agreement: each side derives the shared secret from the
+            // other's public point, and the two results must agree.
+            let sm2_a_pub = EC_KEY_get0_public_key(sm2_ecdh_a);
+            assert!(!sm2_a_pub.is_null());
+            let sm2_b_pub = EC_KEY_get0_public_key(sm2_ecdh_b);
+            assert!(!sm2_b_pub.is_null());
+            let mut sm2_ab = [0u8; 32];
+            let mut sm2_ba = [0u8; 32];
+            probe::arm();
+            let sm2_ab_len = ECDH_compute_key(
+                sm2_ab.as_mut_ptr().cast(),
+                sm2_ab.len(),
+                sm2_b_pub,
+                sm2_ecdh_a,
+                None,
+            );
+            let sm2_ba_len = ECDH_compute_key(
+                sm2_ba.as_mut_ptr().cast(),
+                sm2_ba.len(),
+                sm2_a_pub,
+                sm2_ecdh_b,
+                None,
+            );
+            merge_sites(&mut attribution, "sm2-ecdh", probe::disarm());
+            assert!(sm2_ab_len > 0);
+            assert_eq!(sm2_ab_len, sm2_ba_len);
+            let sm2_ab_len = sm2_ab_len as usize;
+            assert_eq!(&sm2_ab[..sm2_ab_len], &sm2_ba[..sm2_ab_len]);
+
             // DH agreement with the object's own public value (the exponentiation
             // is what matters; the peer is public either way).
             let mut dh_pub: *const BigNum = ptr::null();
@@ -383,6 +420,8 @@ mod tests {
             EC_KEY_free(ecdh_peer);
             DSA_free(dsa);
             EC_KEY_free(sm2);
+            EC_KEY_free(sm2_ecdh_a);
+            EC_KEY_free(sm2_ecdh_b);
             DH_free(dh);
         };
 
