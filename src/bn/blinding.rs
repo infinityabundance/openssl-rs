@@ -50,8 +50,8 @@ use crate::bn::bignum::{
 use crate::bn::ctx::BnCtx;
 use crate::bn::limbs;
 use crate::bn::mont::{
-    bn_mod_exp_mont_impl, bn_mod_mul_montgomery_fixed_top, BN_mod_exp_mont, BN_mod_mul_montgomery,
-    BN_to_montgomery, LadderWidth, MontCtx,
+    bn_mod_exp_mont_impl, bn_mod_mul_montgomery_fixed_top, BN_mod_exp_mont, BN_to_montgomery,
+    LadderWidth, MontCtx,
 };
 use crate::bn::rand::BN_priv_rand_range_ex;
 use crate::ffi::guard_ffi;
@@ -724,8 +724,15 @@ pub unsafe extern "C" fn BN_BLINDING_update(b: *mut Blinding, ctx: *mut BnCtx) -
                     ok = false;
                 } else {
                     let first = if !(*bp).m_ctx.is_null() {
-                        BN_mod_mul_montgomery(inv_sq.get(), (*bp).ai, (*bp).ai, (*bp).m_ctx, ctx)
-                            != 0
+                        // Fixed-top: the squared factors are secret-derived reduced
+                        // residues, so keep the modulus' public width instead of the
+                        // value-dependent `normalise` trim (see the helper contract).
+                        bn_mod_mul_montgomery_fixed_top(
+                            inv_sq.get(),
+                            (*bp).ai,
+                            (*bp).ai,
+                            (*bp).m_ctx,
+                        ) != 0
                     } else {
                         BN_mod_mul(inv_sq.get(), (*bp).ai, (*bp).ai, (*bp).mod_, ctx) != 0
                     };
@@ -733,7 +740,8 @@ pub unsafe extern "C" fn BN_BLINDING_update(b: *mut Blinding, ctx: *mut BnCtx) -
                     test_hooks::maybe_panic_between_blinding_squares();
                     let second = first
                         && if !(*bp).m_ctx.is_null() {
-                            BN_mod_mul_montgomery(sq.get(), (*bp).a, (*bp).a, (*bp).m_ctx, ctx) != 0
+                            bn_mod_mul_montgomery_fixed_top(sq.get(), (*bp).a, (*bp).a, (*bp).m_ctx)
+                                != 0
                         } else {
                             BN_mod_mul(sq.get(), (*bp).a, (*bp).a, (*bp).mod_, ctx) != 0
                         };
@@ -829,7 +837,10 @@ pub unsafe extern "C" fn BN_BLINDING_convert_ex(
             }
 
             if !(*bp).m_ctx.is_null() {
-                BN_mod_mul_montgomery(n, n, (*bp).a, (*bp).m_ctx, ctx)
+                // Fixed-top: the destination is the secret-derived message, so keep the
+                // modulus' public width (see the helper contract); `n` may alias the
+                // input.
+                bn_mod_mul_montgomery_fixed_top(n, n, (*bp).a, (*bp).m_ctx)
             } else {
                 BN_mod_mul(n, n, (*bp).a, (*bp).mod_, ctx)
             }

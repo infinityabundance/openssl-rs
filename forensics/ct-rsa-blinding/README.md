@@ -421,3 +421,103 @@ not a silent instrument failure.
   symbol-level attribution survives a different build profile (`debug=0`
   carries no line numbers); or a fix. No gate witness was added and
   `ct_release_gate.py` is unchanged.
+
+## Update-site follow-up (2026-12-05) — attempted, relocated, not eliminated
+
+`BN_BLINDING_update`'s two factor squares (`src/bn/blinding.rs:727,736`) were
+repointed from `BN_mod_mul_montgomery` to
+`bn_mod_mul_montgomery_fixed_top`. The helper fits the site: both operands
+(`a` and `ai`) are reduced residues in `[0, mont->n)`, the modulus width is
+public, it returns the same `c_int` 0/1, and each output is a fresh `TempBn`
+(no aliasing with the inputs). The value is unchanged; only the stored
+representation keeps the public width instead of the normalised length.
+
+Measured with the same harness, fixture and gate shape (`memcheck`,
+`--error-limit=no --num-callers=12`):
+
+| test | before contexts | after contexts | before errors | after errors |
+|---|---|---|---|---|
+| `ctgrind_rsa_blinding_factor` | 22 | **22** | 1833 | 1829 |
+| `ctgrind_rsa_blinding_factor_repeated` | 13 | **13** | 3668 | 3660 |
+| `ctgrind_rsa_blinding_factor_branch_control` | 1 | **1** | 32 | 32 |
+
+`BN_BLINDING_update` no longer appears in any stack (before: 1 measurement
+context and 1 repeated context). **The context is not removed; it relocates.**
+`BN_BLINDING_convert_ex` now appears in 1 measurement and 1 repeated context
+(before: 0), and `limbs::normalise` remains a top frame (4 and 3 contexts,
+unchanged). The chain moves from
+`normalise → store → BN_mod_mul_montgomery → BN_BLINDING_update` to
+`normalise → store → BN_mod_mul_montgomery → BN_BLINDING_convert_ex`
+(`src/bn/blinding.rs:831`): the fixed-width square from `update` leaves
+trailing zero limbs, and the next `convert` multiply's `store` trims the
+result in the same value-dependent loop. The top-frame tallies are otherwise
+identical before and after. Raw logs: `raw/incrate_{measure,repeat}.after.log`,
+`raw/incrate_control.after.log`.
+
+Top frames after (measurement): 8 `limbs::mul_fixed_top_into`, 4
+`limbs::normalise`, 2 `rsa_ossl_mod_exp`, 2 `limbs::cmp`, 2 `limbs::bit_len`,
+and one each of `div_ceil`, `padded_bytes`, `BN_ucmp::{closure#0}`,
+`rposition`.
+
+The negative control still fires (**1 context / 32 errors**), so the
+instrument is intact and the unchanged total is not a silent measurement
+failure. In-crate RSA byte-identity regression tests pass as part of the
+library suite (**2813 passed / 0 failed / 56 ignored**); `fmt` and
+`clippy -D warnings` are clean. `pfp5_diff` was **NOT_RUN** because the
+distribution DSO was not rebuilt.
+
+**Disposition: NOT DONE.** A relocation is not a discharge (§0/§7). The
+remaining observable is `BN_BLINDING_convert_ex`'s `BN_mod_mul_montgomery` on
+the fixed-width factor; closing it needs the same fixed-top treatment there
+(or a representation that does not feed trailing zero limbs into the next
+normalising store), re-measured with this taint set.
+
+## Convert-site fix (2026-12-05) — blinding-path residue closed
+
+**Status: DONE.** (The NOT DONE disposition above is preserved as the earlier
+measurement it was; this section supersedes it.) The update-site relocation
+recorded above — one
+`limbs::normalise → store → BN_mod_mul_montgomery → BN_BLINDING_convert_ex`
+context — is removed at its new site. `BN_BLINDING_convert_ex`'s Montgomery
+multiply (`src/bn/blinding.rs:840`) now calls
+`bn_mod_mul_montgomery_fixed_top(n, n, (*bp).a, (*bp).m_ctx)`. The destination
+`n` aliases the input, which the helper's contract explicitly permits (both
+shared reads end before the product is stored), and the helper derives the
+modulus width itself, so no width fix-up is needed — the same form as the
+`invert` and `update` sites. The now-unused `BN_mod_mul_montgomery` import was
+removed.
+
+Same test binary (`target/debug/deps/openssl_rs-bbd926a658e09206`), harness and
+fixture:
+
+| test | before (contexts / errors) | after | top-frame change |
+|---|---|---|---|
+| `ctgrind_rsa_blinding_factor` | 22 / 1829 | **21 / 1827** | `limbs::normalise` 4 → 3 |
+| `ctgrind_rsa_blinding_factor_repeated` | 13 / 3660 | **12 / 3656** | `limbs::normalise` 3 → 2 |
+| `ctgrind_rsa_blinding_factor_branch_control` | 1 / 32 | **1 / 32** (fires) | unchanged |
+
+`BN_BLINDING_convert_ex`, `BN_mod_mul_montgomery` and
+`bn_mod_mul_montgomery_fixed_top` appear in **0** contexts; every other top
+frame is unchanged, so the dropped context is **not relocated**. Raw logs:
+`court/tmp/after.{measure,repeat,control}.log` (this run; the committed
+`raw/incrate_*.after.log` are the pre-change update-site state).
+
+Byte identity: distribution DSO rebuilt by `forensics/tools/build_phase2.sh`,
+`artifacts/phase2/install/lib/libcrypto.so.3` sha256
+`9434e81f1579d96475c3fc9ddfd6d50a4380aafc8e52f76ae45c08c620c9c190`; phase-2 ABI
+courts **11/11** pass; `pfp5_diff` **161/161** transcript lines identical,
+**RSA 8/8**, DH 2. Gates: `cargo fmt --all -- --check` exit 0, `cargo clippy
+--all-targets -- -D warnings` exit 0, `cargo test --lib -- --test-threads=4`
+**2813 passed / 0 failed / 56 ignored**. Memory: host `available` 24–25 GiB,
+derived cap 4g; both courts (`openssl-rs-court`, `openssl-rs-court-58-tools`)
+`4294967296` B; `memory.events` oom=0, oom_kill=0.
+
+### Not established
+
+A context count is not statistical timing evidence; dudect remains `NOT_RUN`.
+This removes the last normalising store on the blinding multiply path, but the
+`noncrt` residue is a separate classification (`CT-RSA-NONCRT-BLIND-RESIDUE`,
+`RANKING.md` A.4/A.5), and the authority-boundary and gate re-binding questions
+are unchanged. The tripwire does not see this site (destination is the unmarked
+message, factor is only an operand); that is the recorded limitation and was not
+extended.
