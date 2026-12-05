@@ -4071,7 +4071,22 @@ unsafe fn tls12_process_new_session_ticket(s: *mut Ssl, msg: &[u8]) -> c_int {
         (*sess).ext_tick_lifetime_hint = lifetime as core::ffi::c_ulong;
         (*sess).ext_tick_age_add = 0;
         let mut digest = [0u8; 32];
-        crate::digest::sha2::SHA256(ticket.as_ptr(), ticklen, digest.as_mut_ptr());
+        let mut dlen: core::ffi::c_uint = 0;
+        // Route the ticket id through the exported one-shot digest in `libcrypto` (the
+        // authority's site), not a digest copy compiled into the SSL tree:
+        // `resume_id = SHA256(ticket[0..ticklen])` (`statem_clnt.c:2851-2872`).
+        if crate::crypto_abi::EVP_Digest(
+            ticket.as_ptr().cast(),
+            ticklen,
+            digest.as_mut_ptr(),
+            &mut dlen,
+            crate::crypto_abi::EVP_sha256(),
+            core::ptr::null_mut(),
+        ) == 0
+            || dlen != 32
+        {
+            return 0;
+        }
         (*sess).session_id_length = 32;
         core::ptr::copy_nonoverlapping(digest.as_ptr(), (*sess).session_id.as_mut_ptr(), 32);
         (*sess).not_resumable.store(0, Ordering::Relaxed);
@@ -4168,9 +4183,22 @@ pub(crate) unsafe fn tls13_process_new_session_ticket(s: *mut Ssl, msg: &[u8]) -
             return 0;
         }
         (*sess).master_key_length = (*s).hs_md_len;
-        // The client's resume id is `SHA256(ticket)` (`statem_clnt.c:2851-2872`).
+        // The client's resume id is `SHA256(ticket)`, routed through the exported one-shot
+        // digest in `libcrypto` (`statem_clnt.c:2851-2872`).
         let mut digest = [0u8; 32];
-        crate::digest::sha2::SHA256(ticket.as_ptr(), ticklen, digest.as_mut_ptr());
+        let mut dlen: core::ffi::c_uint = 0;
+        if crate::crypto_abi::EVP_Digest(
+            ticket.as_ptr().cast(),
+            ticklen,
+            digest.as_mut_ptr(),
+            &mut dlen,
+            crate::crypto_abi::EVP_sha256(),
+            core::ptr::null_mut(),
+        ) == 0
+            || dlen != 32
+        {
+            return 0;
+        }
         (*sess).session_id_length = 32;
         core::ptr::copy_nonoverlapping(digest.as_ptr(), (*sess).session_id.as_mut_ptr(), 32);
         (*sess).not_resumable.store(0, Ordering::Relaxed);
@@ -6915,5 +6943,63 @@ mod dhe_tests {
             read_server_dhe_params(&body).is_some(),
             "the DHE parser must accept the same frame"
         );
+    }
+}
+
+/// Byte-identity evidence for the routed ticket id (`COMPUTE-ROUTING-PLAN.md` §4.1).
+///
+/// The client's resume id is `SHA256(ticket)`. The computation was moved from the SSL tree's own
+/// `digest::sha2::SHA256` copy to the exported `EVP_Digest` one-shot with the legacy
+/// `EVP_sha256()` method. These tests pin that the routed entry point produces the same bytes for
+/// the same input, and that a comparator which cannot observe a changed input is not evidence
+/// (§16 negative control).
+#[cfg(test)]
+mod ticket_id_routing_tests {
+    use core::ffi::c_uint;
+
+    /// The routed id: `EVP_Digest(data, len, ...)` under `EVP_sha256()`.
+    fn routed_sha256(data: &[u8]) -> [u8; 32] {
+        let mut out = [0u8; 32];
+        let mut dlen: c_uint = 0;
+        // SAFETY: `data` is readable for `data.len()` bytes, `out` is 32 writable bytes, `dlen`
+        // is a live local, `EVP_sha256()` is the static legacy method, and the engine is NULL.
+        let ret = unsafe {
+            crate::crypto_abi::EVP_Digest(
+                data.as_ptr().cast(),
+                data.len(),
+                out.as_mut_ptr(),
+                &mut dlen,
+                crate::crypto_abi::EVP_sha256(),
+                core::ptr::null_mut(),
+            )
+        };
+        assert_eq!(ret, 1, "EVP_Digest must succeed for SHA-256");
+        assert_eq!(dlen, 32, "SHA-256 reports a 32-byte digest");
+        out
+    }
+
+    #[test]
+    fn routed_ticket_id_equals_the_in_ssl_sha256() {
+        let inputs: [&[u8]; 4] = [b"", b"ticket", &[0xCD; 64], &[0x00, 0xFF, 0x7A, 0x10, 0x00]];
+        for ticket in inputs {
+            let mut want = [0u8; 32];
+            // SAFETY: `ticket` is readable for its length; `want` is 32 writable bytes.
+            unsafe {
+                crate::digest::sha2::SHA256(ticket.as_ptr(), ticket.len(), want.as_mut_ptr());
+            }
+            assert_eq!(
+                routed_sha256(ticket),
+                want,
+                "the routed id must be byte-identical to the in-ssl SHA256(ticket)"
+            );
+        }
+    }
+
+    /// §16 negative control: flipping one ticket byte must change the id.
+    #[test]
+    fn ticket_id_reacts_to_a_one_byte_change() {
+        let a = routed_sha256(b"ticket-and-some-bytes");
+        let b = routed_sha256(b"ticket-and-some-byter");
+        assert_ne!(a, b, "a one-byte change must change the id");
     }
 }

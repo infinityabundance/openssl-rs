@@ -3922,3 +3922,50 @@ const _: unsafe extern "C" fn(
     *const u8,
     usize,
 ) -> c_int = crate::evp::kem::EVP_PKEY_decapsulate;
+
+// --- Exported one-shot digest ABI -------------------------------------------
+//
+// The TLS1.3 client derives a session's resume id as `SHA256(ticket)`. The
+// authority computes that in `libcrypto` (the client's `NewSessionTicket`
+// handler calls `EVP_Digest` over the ticket bytes), so the computation is routed
+// through the exported one-shot entry point and the legacy `EVP_sha256()` method
+// instead of a copy of the digest implementation compiled into the SSL tree. The
+// legacy method is deliberate: it needs no provider activation, so the handshake
+// does not acquire a new dependency on the default provider (`COMPUTE-ROUTING-PLAN.md`
+// §6 B1). `EVP_sha256` itself is declared with the other exported digest
+// factories above; the handle type `EvpMd` comes from `evp_leaf`.
+unsafe extern "C" {
+    /// `int EVP_Digest(const void *data, size_t count, unsigned char *md,
+    ///                 unsigned int *size, const EVP_MD *type, ENGINE *impl)`
+    ///
+    /// # Safety
+    /// `data` must be readable for `count` bytes; `md` must be writable for the
+    /// digest's size; `size` must be NULL or writable; `type` must be NULL or a
+    /// live `EVP_MD`; `impl` must be NULL.
+    pub(crate) unsafe fn EVP_Digest(
+        data: *const c_void,
+        count: usize,
+        md: *mut c_uchar,
+        size: *mut c_uint,
+        type_: *const crate::evp_leaf::EvpMd,
+        impl_: *mut c_void,
+    ) -> c_int;
+}
+
+const _: unsafe extern "C" fn(
+    *const c_void,
+    usize,
+    *mut c_uchar,
+    *mut c_uint,
+    *const crate::evp_leaf::EvpMd,
+    *mut c_void,
+) -> c_int = EVP_Digest;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *const c_void,
+    usize,
+    *mut c_uchar,
+    *mut c_uint,
+    *const crate::evp_leaf::EvpMd,
+    *mut c_void,
+) -> c_int = crate::evp::digest::EVP_Digest;

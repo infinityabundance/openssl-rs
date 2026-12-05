@@ -12,9 +12,9 @@
   ],
   "summary": {
     "total": 91,
-    "DONE": 61,
+    "DONE": 62,
     "IN_PROGRESS": 0,
-    "OPEN": 21,
+    "OPEN": 20,
     "BLOCKED": 3,
     "NOT_RUN": 3,
     "CLOSED": 3
@@ -449,17 +449,17 @@
       "id": "CBOM-SCHEMA",
       "area": "CBOM",
       "item": "Validate CBOM against official CycloneDX schema",
-      "status": "OPEN",
-      "evidence": "structural checks only",
-      "next": "fetch schema"
+      "status": "DONE",
+      "evidence": "2026-12-05: official CycloneDX 1.6 JSON Schema (cyclonedx.org/schema/bom-1.6.schema.json plus its spdx.schema.json and jsf-0.82.schema.json siblings) fetched and applied with forensics/tools/cbom_schema_check.py (self-contained draft-07 subset; the court has no jsonschema): PASS, 0 violations, format annotations unenforced. Committed BOM sha256 836f2cd3e36c73112b7c5ab9027b1d80052960a0ba13bafaa8240760988b27d8; structural cbom_check.py PASS. Schema is not vendored; fetch and command are in docs/CAMPAIGN-B/CBOM.md section 5.1. Note: the 29 mechanism components carry no version/purl because the schema requires only type+name; the root component carries both.",
+      "next": "—"
     },
     {
       "id": "CBOM-DEPS",
       "area": "CBOM",
       "item": "Hybrid component dependsOn",
       "status": "OPEN",
-      "evidence": "empty dependsOn",
-      "next": "graph mechanism edges"
+      "evidence": "2026-12-05: the root component root:openssl-rs now dependsOn the 29 bundled in-tree mechanism components (generated from Cargo.toml plus each mechanism's graph source_refs); Cargo [dependencies] and [build-dependencies] are empty, so there is no external dependency edge. Hybrid-to-base edges remain explicitly empty: the graph's combiner names assumption ids (EC_DH_CDH, MLKEM_INDCCA_REDUCTION), not mechanism ids, and X448 and P-384 ECDH are not BOM components, so populating hybrid edges would invent components. cbom_check.py enforces the root edges and the explicit empty mechanism edges. See docs/CAMPAIGN-B/CBOM.md section 3.",
+      "next": "Add X448 and P-384 ECDH mechanism components (source_refs plus graph records), then derive hybrid-to-base edges in cbom_export.py"
     },
     {
       "id": "QUARANTINE-MLDSA-SIG",
