@@ -38,6 +38,9 @@ use crate::asn1::i2d::ASN1_item_i2d;
 use crate::asn1::items::ASN1_OCTET_STRING_it;
 use crate::asn1::layout::{Asn1Item, Asn1String, Asn1Template, *};
 use crate::asn1::x_int64::{INT32_it, UINT32_it, ZINT32_it, ZINT64_it, ZUINT32_it, ZUINT64_it};
+use crate::asn1_flags::{
+    ASN1_TFLG_EMBED, ASN1_TFLG_EXPLICIT, ASN1_TFLG_IMPLICIT, ASN1_TFLG_OPTIONAL,
+};
 use crate::crypto_abi::openssl_rs_err_raise_with as raise_with;
 use crate::evp::pkey::EVP_PKEY_free;
 use crate::ffi::guard_ffi;

@@ -540,46 +540,14 @@ pub(crate) const ASN1_ITYPE_NDEF_SEQUENCE: c_char = 0x6;
 
 // ---------------------------------------------------------------------------
 // `ASN1_TFLG_*` — per-field template flags.
+//
+// The definitions moved to the dependency-free leaf [`crate::asn1_flags`] so an
+// artifact can name a flag without depending on this tree. Re-exported here at
+// the same (crate) visibility so the established `crate::asn1::layout::
+// ASN1_TFLG_*` path keeps working for every existing caller.
 // ---------------------------------------------------------------------------
 
-/// The field may be absent.
-pub(crate) const ASN1_TFLG_OPTIONAL: c_ulong = 0x1;
-/// The field is a `SET OF`.
-pub(crate) const ASN1_TFLG_SET_OF: c_ulong = 0x1 << 1;
-/// The field is a `SEQUENCE OF`.
-pub(crate) const ASN1_TFLG_SEQUENCE_OF: c_ulong = 0x2 << 1;
-/// Mask of the two "of" kinds.
-pub(crate) const ASN1_TFLG_SK_MASK: c_ulong = 0x3 << 1;
-/// Implicit tagging: the underlying tag is replaced.
-pub(crate) const ASN1_TFLG_IMPTAG: c_ulong = 0x1 << 3;
-/// Explicit tagging: the underlying type is wrapped in a constructed one.
-pub(crate) const ASN1_TFLG_EXPTAG: c_ulong = 0x2 << 3;
-/// Mask of the two tagging kinds.
-pub(crate) const ASN1_TFLG_TAG_MASK: c_ulong = 0x3 << 3;
-/// Universal tag class.
-pub(crate) const ASN1_TFLG_UNIVERSAL: c_ulong = 0x0 << 6;
-/// Application tag class.
-pub(crate) const ASN1_TFLG_APPLICATION: c_ulong = 0x1 << 6;
-/// Context-specific tag class.
-pub(crate) const ASN1_TFLG_CONTEXT: c_ulong = 0x2 << 6;
-/// Private tag class.
-pub(crate) const ASN1_TFLG_PRIVATE: c_ulong = 0x3 << 6;
-/// Mask of the tag class bits.
-pub(crate) const ASN1_TFLG_TAG_CLASS: c_ulong = 0x3 << 6;
-/// Mask of the `ANY DEFINED BY` bits.
-pub(crate) const ASN1_TFLG_ADB_MASK: c_ulong = 0x3 << 8;
-/// The selector is an OID; `item` is an `ASN1_ADB`.
-pub(crate) const ASN1_TFLG_ADB_OID: c_ulong = 0x1 << 8;
-/// The selector is an integer; `item` is an `ASN1_ADB`.
-pub(crate) const ASN1_TFLG_ADB_INT: c_ulong = 0x1 << 9;
-/// Encode with indefinite length when required.
-pub(crate) const ASN1_TFLG_NDEF: c_ulong = 0x1 << 11;
-/// The field is embedded in the structure rather than pointed at.
-pub(crate) const ASN1_TFLG_EMBED: c_ulong = 0x1 << 12;
-/// Context-specific implicit tagging, as the macros spell it.
-pub(crate) const ASN1_TFLG_IMPLICIT: c_ulong = ASN1_TFLG_IMPTAG | ASN1_TFLG_CONTEXT;
-/// Context-specific explicit tagging, as the macros spell it.
-pub(crate) const ASN1_TFLG_EXPLICIT: c_ulong = ASN1_TFLG_EXPTAG | ASN1_TFLG_CONTEXT;
+pub(crate) use crate::asn1_flags::*;
 
 // ---------------------------------------------------------------------------
 // `ASN1_AFLG_*` — behaviour bits in `ASN1_AUX.flags`.
