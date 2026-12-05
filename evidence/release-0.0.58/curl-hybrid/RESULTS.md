@@ -40,6 +40,8 @@ Result: **PASS** (clean refusal).
   `DS-SAFECOMPAT-CURL`.
 - No authority differential beyond the court's own cases; no cryptographic
   (`Wycheproof`/ACVP) or constant-time evidence is added here.
-- The functional `live_tls_probe.sh` court and the 16-way concurrency case were
-  recorded for the earlier 0.0.57 binding and were **not re-run** against 0.0.58.
+- The functional `live_tls_probe.sh` court **was subsequently run** against the
+  same 0.0.58 prefix (2026-12-04, separate from the hybrid court): HTTP 200,
+  `ssl_verify_result=0`, unrelated-CA control rejected (curl exit 60 / verify 20),
+  16/16 concurrent 200s. Raw log `functional.log` (`d9e17cca…`).
 - OpenSSH is a separate, later batch and remains bound to its previous digest.
