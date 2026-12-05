@@ -19,7 +19,7 @@
 
 use core::ffi::{c_int, c_uint};
 
-use crate::runtime::err::err_reasons::{
+use crate::err_reasons::{
     SSL_R_AT_LEAST_TLS_1_2_NEEDED_IN_SUITEB_MODE, SSL_R_NO_PROTOCOLS_AVAILABLE,
     SSL_R_UNSUPPORTED_PROTOCOL, SSL_R_VERSION_TOO_HIGH, SSL_R_VERSION_TOO_LOW,
 };

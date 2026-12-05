@@ -859,7 +859,7 @@ unsafe fn use_certificate_chain_file(
         let lib = crate::err_shim::peek_last_lib();
         let reason = crate::err_shim::peek_last_reason();
         if lib == ERR_LIB_PEM
-            && reason == crate::runtime::err::err_reasons::PEM_R_NO_START_LINE as core::ffi::c_ulong
+            && reason == crate::err_reasons::PEM_R_NO_START_LINE as core::ffi::c_ulong
         {
             // SAFETY: thread-local error state.
             ERR_clear_error();

@@ -55,12 +55,12 @@ use core::ffi::c_int;
 use core::sync::atomic::Ordering;
 
 use crate::crypto_abi::{ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark};
+use crate::err_reasons::SSL_R_CERTIFICATE_VERIFY_FAILED;
 use crate::packet::{
     WPACKET_close, WPACKET_get_length, WPACKET_put_bytes_u16, WPACKET_put_bytes_u8,
     WPACKET_start_sub_packet_len__, Wpacket,
 };
 use crate::rand::rand_lib::RAND_bytes;
-use crate::runtime::err::err_reasons::SSL_R_CERTIFICATE_VERIFY_FAILED;
 use crate::runtime::foreign::OwnedCtx;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
@@ -3585,7 +3585,7 @@ unsafe fn status_callback_initial_flight(s: *mut Ssl) -> c_int {
                     ossl_statem_fatal(
                         s,
                         SSL_AD_BAD_CERTIFICATE_STATUS_RESPONSE,
-                        crate::runtime::err::err_reasons::SSL_R_INVALID_STATUS_RESPONSE,
+                        crate::err_reasons::SSL_R_INVALID_STATUS_RESPONSE,
                     )
                 };
                 return 0;
@@ -3596,7 +3596,7 @@ unsafe fn status_callback_initial_flight(s: *mut Ssl) -> c_int {
                     ossl_statem_fatal(
                         s,
                         SSL_AD_INTERNAL_ERROR,
-                        crate::runtime::err::err_reasons::SSL_R_OCSP_CALLBACK_FAILURE,
+                        crate::err_reasons::SSL_R_OCSP_CALLBACK_FAILURE,
                     )
                 };
                 return 0;

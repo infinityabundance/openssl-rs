@@ -26,6 +26,29 @@
 //! here because it is an exported entry point, even though only the test harness
 //! installs it.
 //!
+//! # Artifact contract
+//!
+//! The `unsafe extern "C"` declarations in this file are compiled in every
+//! configuration. The `const _: fn(...) = <definition>;` coercions and the
+//! definition-module re-export are the **binding check**: they prove that each
+//! declaration has the same signature as the Rust definition that provides it.
+//!
+//! In the default monolithic build and the crypto artifact
+//! (`ossl_rs_artifact_crypto`) that check is compiled. In the SSL artifact
+//! (`ossl_rs_artifact_ssl`) the definition-side half is gated out, because the
+//! boundary exists precisely so the SSL artifact does not reference the crypto
+//! implementation modules. Consequently, **the compiler does not check that the
+//! SSL artifact's declarations agree with the crypto artifact's definitions in
+//! that configuration**. That is an open obligation, not a discharged one; it
+//! is tracked as `SSL-ABI-SIGNATURE-PARITY` and must be established by an
+//! external check (symbol/link-time or a cross-artifact signature test) before
+//! the split is claimed sound.
+//!
+//! Coercions whose right-hand side is a leaf/shared item
+//! (`crate::evp_leaf`, `crate::asn1_leaf`, `crate::err_shim`) stay ungated:
+//! those modules are compiled into both artifacts, so their agreement is
+//! checked on both sides.
+//!
 //! SPDX-License-Identifier: Apache-2.0
 
 use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong, c_void};
@@ -219,50 +242,64 @@ unsafe extern "C" {
 // defined by `runtime::mem`, so today the set is complete; a future declaration
 // without an in-crate definition must add its own bridge.
 const _: unsafe extern "C" fn(usize, *const c_char, c_int) -> *mut c_void = CRYPTO_malloc;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(usize, *const c_char, c_int) -> *mut c_void =
     crate::runtime::mem::CRYPTO_malloc;
 const _: unsafe extern "C" fn(usize, *const c_char, c_int) -> *mut c_void = CRYPTO_zalloc;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(usize, *const c_char, c_int) -> *mut c_void =
     crate::runtime::mem::CRYPTO_zalloc;
 const _: unsafe extern "C" fn(usize, usize, *const c_char, c_int) -> *mut c_void = CRYPTO_calloc;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(usize, usize, *const c_char, c_int) -> *mut c_void =
     crate::runtime::mem::CRYPTO_calloc;
 const _: unsafe extern "C" fn(usize, usize, *const c_char, c_int) -> *mut c_void =
     CRYPTO_malloc_array;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(usize, usize, *const c_char, c_int) -> *mut c_void =
     crate::runtime::mem::CRYPTO_malloc_array;
 const _: unsafe extern "C" fn(*mut c_void, usize, *const c_char, c_int) -> *mut c_void =
     CRYPTO_realloc;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut c_void, usize, *const c_char, c_int) -> *mut c_void =
     crate::runtime::mem::CRYPTO_realloc;
 const _: unsafe extern "C" fn(*mut c_void, usize, usize, *const c_char, c_int) -> *mut c_void =
     CRYPTO_clear_realloc;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut c_void, usize, usize, *const c_char, c_int) -> *mut c_void =
     crate::runtime::mem::CRYPTO_clear_realloc;
 const _: unsafe extern "C" fn(*mut c_void, usize, usize, *const c_char, c_int) -> *mut c_void =
     CRYPTO_realloc_array;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut c_void, usize, usize, *const c_char, c_int) -> *mut c_void =
     crate::runtime::mem::CRYPTO_realloc_array;
 const _: unsafe extern "C" fn(*mut c_void, *const c_char, c_int) = CRYPTO_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut c_void, *const c_char, c_int) = crate::runtime::mem::CRYPTO_free;
 const _: unsafe extern "C" fn(*mut c_void, usize, *const c_char, c_int) = CRYPTO_clear_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut c_void, usize, *const c_char, c_int) =
     crate::runtime::mem::CRYPTO_clear_free;
 const _: unsafe extern "C" fn(*const c_void, usize, *const c_char, c_int) -> *mut c_void =
     CRYPTO_memdup;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*const c_void, usize, *const c_char, c_int) -> *mut c_void =
     crate::runtime::mem::CRYPTO_memdup;
 const _: unsafe extern "C" fn(*const c_char, *const c_char, c_int) -> *mut c_char = CRYPTO_strdup;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*const c_char, *const c_char, c_int) -> *mut c_char =
     crate::runtime::mem::CRYPTO_strdup;
 const _: unsafe extern "C" fn(*const c_char, usize, *const c_char, c_int) -> *mut c_char =
     CRYPTO_strndup;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*const c_char, usize, *const c_char, c_int) -> *mut c_char =
     crate::runtime::mem::CRYPTO_strndup;
 const _: unsafe extern "C" fn(*const c_void, *const c_void, usize) -> c_int = CRYPTO_memcmp;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*const c_void, *const c_void, usize) -> c_int =
     crate::runtime::mem::CRYPTO_memcmp;
 const _: unsafe extern "C" fn(*mut c_void, usize) = OPENSSL_cleanse;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut c_void, usize) = crate::runtime::mem::OPENSSL_cleanse;
 
 // The same agreement for the exported error ABI: each declaration above is
@@ -272,23 +309,32 @@ const _: unsafe extern "C" fn(*mut c_void, usize) = crate::runtime::mem::OPENSSL
 // same as for the memory block: C symbol versioning and visibility, an external
 // implementation, and C widths beyond `c_int`/`c_ulong` on this target.
 const _: extern "C" fn() = ERR_clear_error;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: extern "C" fn() = crate::runtime::err::ERR_clear_error;
 const _: extern "C" fn() -> c_ulong = ERR_get_error;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: extern "C" fn() -> c_ulong = crate::runtime::err::ERR_get_error;
 const _: extern "C" fn() -> c_ulong = ERR_peek_error;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: extern "C" fn() -> c_ulong = crate::runtime::err::ERR_peek_error;
 const _: extern "C" fn() -> c_ulong = ERR_peek_last_error;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: extern "C" fn() -> c_ulong = crate::runtime::err::ERR_peek_last_error;
 const _: extern "C" fn() = ERR_new;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: extern "C" fn() = crate::runtime::err::ERR_new;
 const _: unsafe extern "C" fn(*const c_char, c_int, *const c_char) = ERR_set_debug;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*const c_char, c_int, *const c_char) =
     crate::runtime::err::ERR_set_debug;
 const _: extern "C" fn() -> c_int = ERR_set_mark;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: extern "C" fn() -> c_int = crate::runtime::err::ERR_set_mark;
 const _: extern "C" fn() -> c_int = ERR_pop_to_mark;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: extern "C" fn() -> c_int = crate::runtime::err::ERR_pop_to_mark;
 const _: extern "C" fn() -> c_int = ERR_clear_last_mark;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: extern "C" fn() -> c_int = crate::runtime::err::ERR_clear_last_mark;
 
 // --- Exported object ABI ----------------------------------------------------
@@ -302,6 +348,7 @@ unsafe extern "C" {
 }
 
 const _: extern "C" fn(c_int) -> *const c_char = OBJ_nid2sn;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: extern "C" fn(c_int) -> *const c_char = crate::runtime::obj::OBJ_nid2sn;
 
 // --- Exported ASN.1 codec ABI -----------------------------------------------
@@ -402,6 +449,7 @@ const _: unsafe extern "C" fn(
     c_long,
     *const crate::asn1_leaf::Asn1Item,
 ) -> *mut c_void = ASN1_item_d2i;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut *mut c_void,
     *mut *const c_uchar,
@@ -414,6 +462,7 @@ const _: unsafe extern "C" fn(
     *mut *mut c_uchar,
     *const crate::asn1_leaf::Asn1Item,
 ) -> c_int = ASN1_item_i2d;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *const c_void,
     *mut *mut c_uchar,
@@ -421,15 +470,18 @@ const _: unsafe extern "C" fn(
 ) -> c_int = crate::asn1::i2d::ASN1_item_i2d;
 
 const _: unsafe extern "C" fn(*mut c_void, *const crate::asn1_leaf::Asn1Item) = ASN1_item_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut c_void, *const crate::asn1_leaf::Asn1Item) =
     crate::asn1::fre::ASN1_item_free;
 
 const _: unsafe extern "C" fn(*mut crate::asn1_leaf::Asn1String) = ASN1_STRING_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::asn1_leaf::Asn1String) =
     crate::asn1::string::ASN1_STRING_free;
 
 const _: unsafe extern "C" fn(*mut crate::asn1_leaf::Asn1String, c_long) -> c_int =
     ASN1_INTEGER_set;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::asn1_leaf::Asn1String, c_long) -> c_int =
     crate::asn1::prim::ASN1_INTEGER_set;
 
@@ -441,6 +493,7 @@ const _: unsafe extern "C" fn(
     *mut c_void,
     *const c_char,
 ) -> *mut crate::evp::pkey::EvpPkey = d2i_PrivateKey_ex;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     c_int,
     *mut *mut crate::evp::pkey::EvpPkey,
@@ -456,6 +509,7 @@ const _: unsafe extern "C" fn(
     c_int,
     c_ulong,
 ) -> c_int = X509_NAME_print_ex;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::runtime::bio::Bio,
     *const crate::x509::x_name::X509Name,
@@ -464,19 +518,26 @@ const _: unsafe extern "C" fn(
 ) -> c_int = crate::asn1::a_strex::X509_NAME_print_ex;
 
 const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = ASN1_OCTET_STRING_it;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item =
     crate::asn1::items::ASN1_OCTET_STRING_it;
 const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = INT32_it;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = crate::asn1::x_int64::INT32_it;
 const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = UINT32_it;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = crate::asn1::x_int64::UINT32_it;
 const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = ZINT32_it;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = crate::asn1::x_int64::ZINT32_it;
 const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = ZUINT32_it;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = crate::asn1::x_int64::ZUINT32_it;
 const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = ZINT64_it;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = crate::asn1::x_int64::ZINT64_it;
 const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = ZUINT64_it;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: extern "C" fn() -> *const crate::asn1_leaf::Asn1Item = crate::asn1::x_int64::ZUINT64_it;
 
 // --- Exported object-name ABI (continued) -----------------------------------
@@ -496,8 +557,10 @@ unsafe extern "C" {
 }
 
 const _: extern "C" fn(c_int) -> *const c_char = OBJ_nid2ln;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: extern "C" fn(c_int) -> *const c_char = crate::runtime::obj::OBJ_nid2ln;
 const _: unsafe extern "C" fn(*const c_char) -> c_int = OBJ_txt2nid;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*const c_char) -> c_int = crate::runtime::obj::OBJ_txt2nid;
 
 // --- Exported BIO ABI -------------------------------------------------------
@@ -524,10 +587,12 @@ unsafe extern "C" {
 const _: unsafe extern "C" fn(
     *const crate::runtime::bio::BioMethod,
 ) -> *mut crate::runtime::bio::Bio = BIO_new;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *const crate::runtime::bio::BioMethod,
 ) -> *mut crate::runtime::bio::Bio = crate::runtime::bio::BIO_new;
 const _: unsafe extern "C" fn(*mut crate::runtime::bio::Bio) -> c_int = BIO_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::runtime::bio::Bio) -> c_int =
     crate::runtime::bio::BIO_free;
 
@@ -605,6 +670,7 @@ const _: extern "C" fn(
     Option<ExDupFn>,
     Option<ExNewFn>,
 ) -> c_int = CRYPTO_get_ex_new_index;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: extern "C" fn(
     c_int,
     c_long,
@@ -618,6 +684,7 @@ const _: unsafe extern "C" fn(
     *mut c_void,
     *mut crate::runtime::ex_data::CryptoExData,
 ) -> c_int = CRYPTO_new_ex_data;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     c_int,
     *mut c_void,
@@ -625,6 +692,7 @@ const _: unsafe extern "C" fn(
 ) -> c_int = crate::runtime::ex_data::CRYPTO_new_ex_data;
 const _: unsafe extern "C" fn(c_int, *mut c_void, *mut crate::runtime::ex_data::CryptoExData) =
     CRYPTO_free_ex_data;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(c_int, *mut c_void, *mut crate::runtime::ex_data::CryptoExData) =
     crate::runtime::ex_data::CRYPTO_free_ex_data;
 const _: unsafe extern "C" fn(
@@ -632,6 +700,7 @@ const _: unsafe extern "C" fn(
     *mut crate::runtime::ex_data::CryptoExData,
     *const crate::runtime::ex_data::CryptoExData,
 ) -> c_int = CRYPTO_dup_ex_data;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     c_int,
     *mut crate::runtime::ex_data::CryptoExData,
@@ -667,6 +736,7 @@ const _: unsafe extern "C" fn(
     Option<ConfListCb>,
     *mut c_void,
 ) -> c_int = CONF_parse_list;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *const c_char,
     c_int,
@@ -703,6 +773,7 @@ const _: unsafe extern "C" fn(
     Option<MemReallocFn>,
     Option<MemFreeFn>,
 ) -> c_int = CRYPTO_set_mem_functions;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     Option<MemMallocFn>,
     Option<MemReallocFn>,
@@ -722,6 +793,7 @@ unsafe extern "C" {
 }
 
 const _: unsafe extern "C" fn(c_int, c_int, *const c_char) = openssl_rs_err_set_error;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(c_int, c_int, *const c_char) =
     crate::runtime::err::openssl_rs_err_set_error;
 
@@ -742,6 +814,7 @@ unsafe extern "C" {
 
 const _: unsafe extern "C" fn(u64, *const crate::runtime::init::OpenSslInitSettings) -> c_int =
     OPENSSL_init_crypto;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(u64, *const crate::runtime::init::OpenSslInitSettings) -> c_int =
     crate::runtime::init::OPENSSL_init_crypto;
 
@@ -897,26 +970,32 @@ const _: unsafe extern "C" fn(
     *const c_char,
     *const c_char,
 ) -> *mut crate::evp_leaf::EvpCipher = EVP_CIPHER_fetch;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut c_void,
     *const c_char,
     *const c_char,
 ) -> *mut crate::evp_leaf::EvpCipher = crate::evp::cipher::EVP_CIPHER_fetch;
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpCipher) = EVP_CIPHER_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpCipher) =
     crate::evp::cipher::EVP_CIPHER_free;
 const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpCipher) -> c_int =
     EVP_CIPHER_get_key_length;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpCipher) -> c_int =
     crate::evp::cipher::EVP_CIPHER_get_key_length;
 const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpCipher) -> c_int =
     EVP_CIPHER_get_iv_length;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpCipher) -> c_int =
     crate::evp::cipher::EVP_CIPHER_get_iv_length;
 const _: unsafe extern "C" fn() -> *mut crate::evp_leaf::EvpCipherCtx = EVP_CIPHER_CTX_new;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn() -> *mut crate::evp_leaf::EvpCipherCtx =
     crate::evp::cipher_ctx::EVP_CIPHER_CTX_new;
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpCipherCtx) = EVP_CIPHER_CTX_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpCipherCtx) =
     crate::evp::cipher_ctx::EVP_CIPHER_CTX_free;
 const _: unsafe extern "C" fn(
@@ -925,6 +1004,7 @@ const _: unsafe extern "C" fn(
     c_int,
     *mut c_void,
 ) -> c_int = EVP_CIPHER_CTX_ctrl;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpCipherCtx,
     c_int,
@@ -933,6 +1013,7 @@ const _: unsafe extern "C" fn(
 ) -> c_int = crate::evp::cipher_ctx::EVP_CIPHER_CTX_ctrl;
 const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpCipherCtx) -> c_int =
     EVP_CIPHER_CTX_get_iv_length;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpCipherCtx) -> c_int =
     crate::evp::cipher_ctx::EVP_CIPHER_CTX_get_iv_length;
 const _: unsafe extern "C" fn(
@@ -942,6 +1023,7 @@ const _: unsafe extern "C" fn(
     *const c_uchar,
     *const c_uchar,
 ) -> c_int = EVP_EncryptInit_ex;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpCipherCtx,
     *const crate::evp_leaf::EvpCipher,
@@ -956,6 +1038,7 @@ const _: unsafe extern "C" fn(
     *const c_uchar,
     *const c_uchar,
 ) -> c_int = EVP_DecryptInit_ex;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpCipherCtx,
     *const crate::evp_leaf::EvpCipher,
@@ -970,6 +1053,7 @@ const _: unsafe extern "C" fn(
     *const c_uchar,
     c_int,
 ) -> c_int = EVP_EncryptUpdate;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpCipherCtx,
     *mut c_uchar,
@@ -982,6 +1066,7 @@ const _: unsafe extern "C" fn(
     *mut c_uchar,
     *mut c_int,
 ) -> c_int = EVP_EncryptFinal_ex;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpCipherCtx,
     *mut c_uchar,
@@ -994,6 +1079,7 @@ const _: unsafe extern "C" fn(
     *const c_uchar,
     c_int,
 ) -> c_int = EVP_DecryptUpdate;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpCipherCtx,
     *mut c_uchar,
@@ -1006,6 +1092,7 @@ const _: unsafe extern "C" fn(
     *mut c_uchar,
     *mut c_int,
 ) -> c_int = EVP_DecryptFinal_ex;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpCipherCtx,
     *mut c_uchar,
@@ -1020,6 +1107,7 @@ const _: unsafe extern "C" fn(
 // and `EVP_DigestVerifyInit` are declared here too.
 // ---------------------------------------------------------------------------------------------
 
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpMdCtx,
     *mut *mut crate::evp_leaf::EvpPkeyCtx,
@@ -1027,6 +1115,7 @@ const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::Engine,
     *mut crate::evp_leaf::EvpPkey,
 ) -> c_int = crate::evp::digest::EVP_DigestSignInit;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpMdCtx,
     *mut *mut crate::evp_leaf::EvpPkeyCtx,
@@ -1164,25 +1253,31 @@ const _: unsafe extern "C" fn(
     *const c_char,
     *const c_char,
 ) -> *mut crate::evp_leaf::EvpMd = EVP_MD_fetch;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut c_void,
     *const c_char,
     *const c_char,
 ) -> *mut crate::evp_leaf::EvpMd = crate::evp::digest::EVP_MD_fetch;
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMd) = EVP_MD_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMd) = crate::evp::digest::EVP_MD_free;
 const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpMd) -> c_int = EVP_MD_get_size;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpMd) -> c_int =
     crate::evp::digest::EVP_MD_get_size;
 const _: unsafe extern "C" fn() -> *mut crate::evp_leaf::EvpMdCtx = EVP_MD_CTX_new;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn() -> *mut crate::evp_leaf::EvpMdCtx =
     crate::evp::digest::EVP_MD_CTX_new;
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMdCtx) = EVP_MD_CTX_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMdCtx) = crate::evp::digest::EVP_MD_CTX_free;
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpMdCtx,
     *const crate::evp_leaf::EvpMdCtx,
 ) -> c_int = EVP_MD_CTX_copy_ex;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpMdCtx,
     *const crate::evp_leaf::EvpMdCtx,
@@ -1192,6 +1287,7 @@ const _: unsafe extern "C" fn(
     *const crate::evp_leaf::EvpMd,
     *mut c_void,
 ) -> c_int = EVP_DigestInit_ex;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpMdCtx,
     *const crate::evp_leaf::EvpMd,
@@ -1199,10 +1295,12 @@ const _: unsafe extern "C" fn(
 ) -> c_int = crate::evp::digest::EVP_DigestInit_ex;
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMdCtx, *const c_void, usize) -> c_int =
     EVP_DigestUpdate;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMdCtx, *const c_void, usize) -> c_int =
     crate::evp::digest::EVP_DigestUpdate;
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMdCtx, *mut c_uchar, *mut c_uint) -> c_int =
     EVP_DigestFinal_ex;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMdCtx, *mut c_uchar, *mut c_uint) -> c_int =
     crate::evp::digest::EVP_DigestFinal_ex;
 const _: unsafe extern "C" fn(
@@ -1212,6 +1310,7 @@ const _: unsafe extern "C" fn(
     *const u8,
     usize,
 ) -> c_int = EVP_DigestSign;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpMdCtx,
     *mut u8,
@@ -1226,6 +1325,7 @@ const _: unsafe extern "C" fn(
     *const u8,
     usize,
 ) -> c_int = EVP_DigestVerify;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpMdCtx,
     *const u8,
@@ -1244,18 +1344,22 @@ const _: unsafe extern "C" fn(
 // leaf-clean. `evp_pkey_keygen` is a crate-internal Rust-ABI helper, re-exported below.
 pub(crate) use crate::evp::pkey::evp_pkey_keygen;
 
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpPkeyCtx,
     *const crate::evp_leaf::OsslParam,
 ) -> c_int = crate::evp::pkey_ctx::EVP_PKEY_CTX_set_params;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *const crate::evp_leaf::EvpPkey,
     *const c_char,
     *mut *mut crate::evp_leaf::BigNum,
 ) -> c_int = crate::evp::pkey::EVP_PKEY_get_bn_param;
 
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkey, *mut crate::evp_leaf::Dh) -> c_int =
     crate::evp::pkey::EVP_PKEY_set1_DH;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::Bio,
     *const crate::evp_leaf::EvpPkey,
@@ -1455,31 +1559,40 @@ unsafe extern "C" {
 }
 
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkey) = EVP_PKEY_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkey) = crate::evp::pkey::EVP_PKEY_free;
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkey) -> c_int = EVP_PKEY_up_ref;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkey) -> c_int =
     crate::evp::pkey::EVP_PKEY_up_ref;
 const _: unsafe extern "C" fn() -> *mut crate::evp_leaf::EvpPkey = EVP_PKEY_new;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn() -> *mut crate::evp_leaf::EvpPkey = crate::evp::pkey::EVP_PKEY_new;
 const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> c_int = EVP_PKEY_get_id;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> c_int =
     crate::evp::pkey::EVP_PKEY_get_id;
 const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> c_int = EVP_PKEY_get_base_id;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> c_int =
     crate::evp::pkey::EVP_PKEY_get_base_id;
 const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey, *const c_char) -> c_int =
     EVP_PKEY_is_a;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey, *const c_char) -> c_int =
     crate::evp::pkey::EVP_PKEY_is_a;
 const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> c_int =
     EVP_PKEY_get_security_bits;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> c_int =
     crate::evp::pkey::EVP_PKEY_get_security_bits;
 const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> c_int = EVP_PKEY_get_size;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> c_int =
     crate::evp::pkey::EVP_PKEY_get_size;
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkey, *mut *mut u8) -> usize =
     EVP_PKEY_get1_encoded_public_key;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkey, *mut *mut u8) -> usize =
     crate::evp::pkey::EVP_PKEY_get1_encoded_public_key;
 const _: unsafe extern "C" fn(
@@ -1488,6 +1601,7 @@ const _: unsafe extern "C" fn(
     usize,
     *mut usize,
 ) -> c_int = EVP_PKEY_get_group_name;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *const crate::evp_leaf::EvpPkey,
     *mut c_char,
@@ -1496,9 +1610,11 @@ const _: unsafe extern "C" fn(
 ) -> c_int = crate::evp::pkey::EVP_PKEY_get_group_name;
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkey, c_int, *mut c_void) -> c_int =
     EVP_PKEY_assign;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkey, c_int, *mut c_void) -> c_int =
     crate::evp::pkey::EVP_PKEY_assign;
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkey, c_int) -> c_int = EVP_PKEY_set_type;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkey, c_int) -> c_int =
     crate::evp::pkey::EVP_PKEY_set_type;
 const _: unsafe extern "C" fn(
@@ -1508,6 +1624,7 @@ const _: unsafe extern "C" fn(
     *const u8,
     usize,
 ) -> *mut crate::evp_leaf::EvpPkey = EVP_PKEY_new_raw_public_key_ex;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut c_void,
     *const c_char,
@@ -1523,6 +1640,7 @@ const _: unsafe extern "C" fn(
     usize,
     *const c_char,
 ) -> *mut crate::evp_leaf::EvpPkey = openssl_rs_evp_pkey_q_keygen;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut c_void,
     *const c_char,
@@ -1535,6 +1653,7 @@ const _: unsafe extern "C" fn(
     *const crate::evp_leaf::EvpPkey,
     *const crate::evp_leaf::EvpPkey,
 ) -> c_int = EVP_PKEY_eq;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *const crate::evp_leaf::EvpPkey,
     *const crate::evp_leaf::EvpPkey,
@@ -1543,15 +1662,18 @@ const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpPkey,
     *const crate::evp_leaf::EvpPkey,
 ) -> c_int = EVP_PKEY_copy_parameters;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpPkey,
     *const crate::evp_leaf::EvpPkey,
 ) -> c_int = crate::evp::pkey::EVP_PKEY_copy_parameters;
 const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> c_int =
     EVP_PKEY_missing_parameters;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> c_int =
     crate::evp::pkey::EVP_PKEY_missing_parameters;
 const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> c_int = EVP_PKEY_can_sign;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> c_int =
     crate::evp::pkey::EVP_PKEY_can_sign;
 const _: unsafe extern "C" fn(
@@ -1559,6 +1681,7 @@ const _: unsafe extern "C" fn(
     *const c_char,
     *const c_char,
 ) -> *mut crate::evp_leaf::EvpPkeyCtx = EVP_PKEY_CTX_new_from_name;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut c_void,
     *const c_char,
@@ -1569,24 +1692,28 @@ const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpPkey,
     *const c_char,
 ) -> *mut crate::evp_leaf::EvpPkeyCtx = EVP_PKEY_CTX_new_from_pkey;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut c_void,
     *mut crate::evp_leaf::EvpPkey,
     *const c_char,
 ) -> *mut crate::evp_leaf::EvpPkeyCtx = crate::evp::pkey_ctx::EVP_PKEY_CTX_new_from_pkey;
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx) = EVP_PKEY_CTX_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx) =
     crate::evp::pkey_ctx::EVP_PKEY_CTX_free;
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpPkeyCtx,
     *const crate::evp_leaf::EvpMd,
 ) -> c_int = EVP_PKEY_CTX_set_signature_md;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpPkeyCtx,
     *const crate::evp_leaf::EvpMd,
 ) -> c_int = crate::evp::pkey_ctx::EVP_PKEY_CTX_set_signature_md;
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx, *const c_char) -> c_int =
     EVP_PKEY_CTX_set_group_name;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx, *const c_char) -> c_int =
     crate::evp::pkey_ctx::EVP_PKEY_CTX_set_group_name;
 
@@ -1638,16 +1765,21 @@ unsafe extern "C" {
 }
 
 const _: extern "C" fn() -> *const crate::evp_leaf::EvpMd = EVP_sha256;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: extern "C" fn() -> *const crate::evp_leaf::EvpMd = crate::evp::legacy_sha::EVP_sha256;
 const _: extern "C" fn() -> *const crate::evp_leaf::EvpMd = EVP_sha384;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: extern "C" fn() -> *const crate::evp_leaf::EvpMd = crate::evp::legacy_sha::EVP_sha384;
 const _: extern "C" fn() -> *const crate::evp_leaf::EvpMd = EVP_sha512;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: extern "C" fn() -> *const crate::evp_leaf::EvpMd = crate::evp::legacy_sha::EVP_sha512;
 const _: unsafe extern "C" fn(*const c_char) -> *const crate::evp_leaf::EvpMd =
     EVP_get_digestbyname;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*const c_char) -> *const crate::evp_leaf::EvpMd =
     crate::evp::legacy_evp::EVP_get_digestbyname;
 const _: extern "C" fn() -> *const crate::evp_leaf::EvpCipher = EVP_aes_128_gcm;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: extern "C" fn() -> *const crate::evp_leaf::EvpCipher = crate::evp::e_aes::EVP_aes_128_gcm;
 
 // --- Exported fetched-method ABI --------------------------------------------
@@ -1706,12 +1838,14 @@ const _: unsafe extern "C" fn(
     *const c_char,
     *const c_char,
 ) -> *mut crate::evp_leaf::EvpKeyExch = EVP_KEYEXCH_fetch;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut c_void,
     *const c_char,
     *const c_char,
 ) -> *mut crate::evp_leaf::EvpKeyExch = crate::evp::exchange::EVP_KEYEXCH_fetch;
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpKeyExch) = EVP_KEYEXCH_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpKeyExch) =
     crate::evp::exchange::EVP_KEYEXCH_free;
 const _: unsafe extern "C" fn(
@@ -1719,16 +1853,19 @@ const _: unsafe extern "C" fn(
     *const c_char,
     *const c_char,
 ) -> *mut crate::evp_leaf::EvpSignature = EVP_SIGNATURE_fetch;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut c_void,
     *const c_char,
     *const c_char,
 ) -> *mut crate::evp_leaf::EvpSignature = crate::evp::signature::EVP_SIGNATURE_fetch;
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpSignature) = EVP_SIGNATURE_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpSignature) =
     crate::evp::signature::EVP_SIGNATURE_free;
 const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> *const c_void =
     EVP_PKEY_get0_EC_KEY;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> *const crate::ec::EcKey =
     crate::evp::p_legacy_assign::EVP_PKEY_get0_EC_KEY;
 
@@ -1892,21 +2029,25 @@ unsafe extern "C" {
 }
 
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx) -> c_int = EVP_PKEY_derive_init;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx) -> c_int =
     crate::evp::exchange::EVP_PKEY_derive_init;
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpPkeyCtx,
     *mut crate::evp_leaf::EvpPkey,
 ) -> c_int = EVP_PKEY_derive_set_peer;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpPkeyCtx,
     *mut crate::evp_leaf::EvpPkey,
 ) -> c_int = crate::evp::exchange::EVP_PKEY_derive_set_peer;
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx, *mut u8, *mut usize) -> c_int =
     EVP_PKEY_derive;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx, *mut u8, *mut usize) -> c_int =
     crate::evp::exchange::EVP_PKEY_derive;
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx) -> c_int = EVP_PKEY_encrypt_init;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx) -> c_int =
     crate::evp::asymcipher::EVP_PKEY_encrypt_init;
 const _: unsafe extern "C" fn(
@@ -1916,6 +2057,7 @@ const _: unsafe extern "C" fn(
     *const u8,
     usize,
 ) -> c_int = EVP_PKEY_encrypt;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpPkeyCtx,
     *mut u8,
@@ -1924,6 +2066,7 @@ const _: unsafe extern "C" fn(
     usize,
 ) -> c_int = crate::evp::asymcipher::EVP_PKEY_encrypt;
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx) -> c_int = EVP_PKEY_decrypt_init;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx) -> c_int =
     crate::evp::asymcipher::EVP_PKEY_decrypt_init;
 const _: unsafe extern "C" fn(
@@ -1933,6 +2076,7 @@ const _: unsafe extern "C" fn(
     *const u8,
     usize,
 ) -> c_int = EVP_PKEY_decrypt;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpPkeyCtx,
     *mut u8,
@@ -1941,24 +2085,29 @@ const _: unsafe extern "C" fn(
     usize,
 ) -> c_int = crate::evp::asymcipher::EVP_PKEY_decrypt;
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx) -> c_int = EVP_PKEY_public_check;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx) -> c_int =
     crate::evp::pmeth_check::EVP_PKEY_public_check;
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx) -> c_int =
     EVP_PKEY_param_check_quick;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx) -> c_int =
     crate::evp::pmeth_check::EVP_PKEY_param_check_quick;
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx) -> c_int = EVP_PKEY_keygen_init;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx) -> c_int =
     crate::evp::pmeth_gn::EVP_PKEY_keygen_init;
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpPkeyCtx,
     *mut *mut crate::evp_leaf::EvpPkey,
 ) -> c_int = EVP_PKEY_keygen;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpPkeyCtx,
     *mut *mut crate::evp_leaf::EvpPkey,
 ) -> c_int = crate::evp::pmeth_gn::EVP_PKEY_keygen;
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx) -> c_int = EVP_PKEY_fromdata_init;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx) -> c_int =
     crate::evp::pmeth_gn::EVP_PKEY_fromdata_init;
 const _: unsafe extern "C" fn(
@@ -1967,6 +2116,7 @@ const _: unsafe extern "C" fn(
     c_int,
     *mut crate::evp_leaf::OsslParam,
 ) -> c_int = EVP_PKEY_fromdata;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpPkeyCtx,
     *mut *mut crate::evp_leaf::EvpPkey,
@@ -1977,6 +2127,7 @@ const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpPkeyCtx,
     *const crate::evp_leaf::OsslParam,
 ) -> c_int = EVP_PKEY_encapsulate_init;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpPkeyCtx,
     *const crate::evp_leaf::OsslParam,
@@ -1988,6 +2139,7 @@ const _: unsafe extern "C" fn(
     *mut u8,
     *mut usize,
 ) -> c_int = EVP_PKEY_encapsulate;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpPkeyCtx,
     *mut u8,
@@ -1999,6 +2151,7 @@ const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpPkeyCtx,
     *const crate::evp_leaf::OsslParam,
 ) -> c_int = EVP_PKEY_decapsulate_init;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpPkeyCtx,
     *const crate::evp_leaf::OsslParam,
@@ -2010,6 +2163,7 @@ const _: unsafe extern "C" fn(
     *const u8,
     usize,
 ) -> c_int = EVP_PKEY_decapsulate;
+#[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpPkeyCtx,
     *mut u8,

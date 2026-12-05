@@ -735,6 +735,14 @@
       "status": "DONE",
       "evidence": "Found 2026-12-05 when it failed once during the EVP leaf batch. mutating_the_exponent_after_set0_key_cannot_change_the_resolved_schedule (src/dh/key.rs:1834) generated a random peer key and compared DH_compute_key output, which strips a leading zero per RFC 5246, against a BN_bn2binpad expectation, which does not. When the peer's top byte was 0x00 (~1/256) the assertion at :1905 failed. Not a product defect: zero-stripping is correct and documented. Fixed by computing with DH_compute_key_padded so both sides are padded. Verified 2000/2000 isolated and 200/200 parallel runs with 0 failures (about 7-8 leading-zero peers exercised), full suite 2814 passed / 0 failed / 56 ignored.",
       "scope": "src/dh/key.rs test only; no product change."
+    },
+    {
+      "id": "SSL-ABI-SIGNATURE-PARITY",
+      "area": "RT",
+      "item": "The SSL artifact compiles crypto_abi declarations without the definition-binding coercions, so cross-artifact signature agreement is unchecked there",
+      "status": "OPEN",
+      "evidence": "Introduced 2026-12-05 when the 131 definition-side const _ coercions in src/crypto_abi.rs were gated to not(ossl_rs_artifact_ssl). The gate is necessary: an ungated coercion names the definition, so compiling the declarations also compiles every definition module into the SSL artifact -- the boundary pulled in what it keeps out. The cost is that the default and crypto configurations still check declaration<->definition binding, while the SSL configuration checks only that the declaration parses. Closing this needs a cross-artifact check: either a generated signature manifest compared between the two builds, or per-symbol type witnesses emitted by both configurations and diffed. Until then no claim of compiler-verified signature agreement exists for the split SSL artifact.",
+      "scope": "src/crypto_abi.rs gating; forensics/tools; the two-configuration build."
     }
   ]
 }

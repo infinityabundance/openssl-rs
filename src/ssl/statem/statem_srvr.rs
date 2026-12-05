@@ -896,7 +896,7 @@ unsafe fn tls_handle_status_request(s: *mut Ssl) -> c_int {
                             ossl_statem_fatal(
                                 s,
                                 SSL_AD_INTERNAL_ERROR,
-                                crate::runtime::err::err_reasons::SSL_R_CLIENTHELLO_TLSEXT,
+                                crate::err_reasons::SSL_R_CLIENTHELLO_TLSEXT,
                             )
                         };
                         return 0;
@@ -2582,7 +2582,7 @@ pub(crate) unsafe fn tls_process_client_hello(s: *mut Ssl, hs: &[u8]) -> c_int {
             ossl_statem_fatal(
                 s,
                 SSL_AD_HANDSHAKE_FAILURE,
-                crate::runtime::err::err_reasons::SSL_R_NO_SHARED_CIPHER,
+                crate::err_reasons::SSL_R_NO_SHARED_CIPHER,
             )
         };
         return 0;

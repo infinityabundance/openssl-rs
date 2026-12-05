@@ -38,12 +38,12 @@
 use core::ffi::{c_char, c_int, c_long, c_void};
 use core::ptr;
 
+use crate::err_reasons::{
+    SSL_R_SSL3_EXT_INVALID_SERVERNAME, SSL_R_SSL3_EXT_INVALID_SERVERNAME_TYPE,
+};
 use crate::err_shim::raise_with;
 use crate::ffi::guard_ffi;
 use crate::runtime::bio::sys::strlen;
-use crate::runtime::err::err_reasons::{
-    SSL_R_SSL3_EXT_INVALID_SERVERNAME, SSL_R_SSL3_EXT_INVALID_SERVERNAME_TYPE,
-};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_str::OwnedCStr;
 use crate::ssl::record::rec_layer_s3::{record_layer_read_pending, record_layer_write_pending};

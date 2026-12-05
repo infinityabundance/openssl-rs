@@ -95,8 +95,10 @@ mod err_strings;
 #[path = "err_sites.rs"]
 pub(crate) mod err_sites;
 
-#[path = "err_reasons.rs"]
-pub(crate) mod err_reasons;
+// The generated reason table is declared at the crate root (`crate::err_reasons`)
+// because it carries no state; re-exported here so existing
+// `runtime::err::err_reasons::...` paths keep resolving.
+pub(crate) use crate::err_reasons;
 
 #[path = "err_loaders.rs"]
 mod err_loaders;

@@ -138,6 +138,13 @@ pub mod context;
 pub(crate) mod crypto_abi;
 // Stateless `ERR_*` shim for the SSL artifact: no statics, no per-thread queue.
 pub(crate) mod err_shim;
+// The authority's `ERR` reason codes: a stateless table of constants with no
+// per-thread state. Declared at the crate root so it is available to both
+// artifacts; `runtime::err` re-exports it for the existing paths. The file
+// stays under `runtime/` because `forensics/tools/gen_err_reasons.py` writes it
+// there.
+#[path = "runtime/err_reasons.rs"]
+pub(crate) mod err_reasons;
 // Phase 13.7 — `crypto/async/`: the ASYNC job-and-wait framework. The directory is named for
 // the authority's `crypto/async/`, and its files follow that layout; the module is reachable as
 // `crypto_async` because `async` is a Rust keyword. See `src/async/mod.rs`.
