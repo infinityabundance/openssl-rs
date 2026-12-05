@@ -55,6 +55,7 @@ use core::ffi::c_int;
 use core::sync::atomic::Ordering;
 
 use crate::crypto_abi::{ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark};
+use crate::crypto_abi::{OPENSSL_sk_new_null, OPENSSL_sk_num, OPENSSL_sk_push, OPENSSL_sk_value};
 use crate::err_reasons::SSL_R_CERTIFICATE_VERIFY_FAILED;
 use crate::packet::{
     WPACKET_close, WPACKET_get_length, WPACKET_put_bytes_u16, WPACKET_put_bytes_u8,
@@ -64,9 +65,6 @@ use crate::rand::rand_lib::RAND_bytes;
 use crate::runtime::foreign::OwnedCtx;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
-use crate::runtime::stack::{
-    OPENSSL_sk_new_null, OPENSSL_sk_num, OPENSSL_sk_push, OPENSSL_sk_value,
-};
 use crate::ssl::ssl_ciph_table as t;
 use crate::ssl::ssl_ciph_table::SslCipher;
 use crate::ssl::ssl_lib::{SSL_get_ciphers, Ssl};
@@ -5803,10 +5801,10 @@ mod certificate_request_sigalgs {
     use super::*;
     use crate::crypto_abi::BIO_new;
     use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
+    use crate::crypto_abi::{BIO_ctrl_pending, BIO_read, BIO_s_mem};
     use crate::crypto_abi::{ERR_clear_error, ERR_get_error};
     use crate::crypto_abi::{X509_free, X509_new};
     use crate::evp_leaf::EvpPkey;
-    use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_read};
     use crate::runtime::obj as o;
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_lib::{SSL_CTX_free, SSL_CTX_new, SSL_free, SSL_new};
@@ -6263,6 +6261,7 @@ mod dhe_tests {
     use crate::crypto_abi::X509_new;
     use crate::crypto_abi::X509_sign;
     use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
+    use crate::crypto_abi::{BIO_ctrl_pending, BIO_read, BIO_s_mem, BIO_write};
     use crate::crypto_abi::{ERR_clear_error, ERR_get_error};
     use crate::crypto_abi::{EVP_DigestSign, EVP_MD_CTX_new};
     use crate::crypto_abi::{
@@ -6283,7 +6282,6 @@ mod dhe_tests {
         EVP_PKEY_CTX_set_rsa_mgf1_md, EVP_PKEY_CTX_set_rsa_padding,
         EVP_PKEY_CTX_set_rsa_pss_saltlen,
     };
-    use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_read, BIO_write};
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_ciph::ssl3_get_cipher_by_id;
     use crate::ssl::ssl_lib::{

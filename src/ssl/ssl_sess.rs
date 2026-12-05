@@ -131,6 +131,10 @@ use crate::crypto_abi::OSSL_STACK_OF_X509_free;
 use crate::crypto_abi::X509_free;
 use crate::crypto_abi::X509_up_ref;
 use crate::crypto_abi::{CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_new_ex_data};
+use crate::crypto_abi::{
+    OPENSSL_sk_delete, OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_num, OPENSSL_sk_push,
+    OPENSSL_sk_value,
+};
 use crate::err_shim::raise_with;
 use crate::ffi::guard_ffi;
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
@@ -140,10 +144,6 @@ use crate::runtime::ex_data::{
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_str::OwnedCStr;
 use crate::runtime::refcount::{down_ref, up_ref, DownRef};
-use crate::runtime::stack::{
-    OPENSSL_sk_delete, OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_num, OPENSSL_sk_push,
-    OPENSSL_sk_value,
-};
 use crate::runtime::thread::{
     CRYPTO_THREAD_read_lock, CRYPTO_THREAD_unlock, CRYPTO_THREAD_write_lock,
 };
@@ -3258,13 +3258,14 @@ mod cache_lifecycle_tests {
     use crate::crypto_abi::X509_gmtime_adj;
     use crate::crypto_abi::X509_sign;
     use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
+    use crate::crypto_abi::{BIO_read, BIO_s_mem, BIO_write};
     use crate::crypto_abi::{X509_NAME_free, X509_NAME_new};
     use crate::crypto_abi::{X509_free, X509_new};
     use crate::crypto_abi::{
         X509_set_issuer_name, X509_set_pubkey, X509_set_subject_name, X509_set_version,
     };
     use crate::evp_leaf::EvpPkey;
-    use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_read, BIO_write, Bio};
+    use crate::runtime::bio::Bio;
     use crate::runtime::ex_data::CryptoExData;
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_ciph_table::SSL_OP_NO_TICKET;

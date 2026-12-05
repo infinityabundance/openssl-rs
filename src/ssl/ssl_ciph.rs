@@ -48,6 +48,11 @@ use crate::crypto_abi::{EVP_CIPHER_fetch, EVP_CIPHER_free};
 use crate::crypto_abi::{EVP_KEYEXCH_fetch, EVP_KEYEXCH_free};
 use crate::crypto_abi::{EVP_MD_fetch, EVP_MD_free};
 use crate::crypto_abi::{EVP_SIGNATURE_fetch, EVP_SIGNATURE_free};
+use crate::crypto_abi::{
+    OPENSSL_sk_delete, OPENSSL_sk_dup, OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_num,
+    OPENSSL_sk_push, OPENSSL_sk_set_cmp_func, OPENSSL_sk_sort, OPENSSL_sk_unshift,
+    OPENSSL_sk_value,
+};
 use crate::evp_leaf::EvpCipher;
 use crate::evp_leaf::EvpMd;
 use crate::ffi::guard_ffi;
@@ -55,11 +60,7 @@ use crate::runtime::bio::comp::{COMP_get_name, COMP_get_type, CompMethod};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::NID_undef;
 use crate::runtime::owned_buf::OwnedBuf;
-use crate::runtime::stack::{
-    OPENSSL_sk_delete, OPENSSL_sk_dup, OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_num,
-    OPENSSL_sk_push, OPENSSL_sk_set_cmp_func, OPENSSL_sk_sort, OPENSSL_sk_unshift,
-    OPENSSL_sk_value, OpenSslStack,
-};
+use crate::runtime::stack::OpenSslStack;
 use crate::ssl::ssl_ciph_table as t;
 use crate::ssl::ssl_ciph_table::SslCipher;
 use crate::ssl::ssl_lib::{Cert, SSL_get_ciphers, Ssl, SslCtx};

@@ -58,7 +58,7 @@
 
 use core::ffi::c_int;
 
-use crate::runtime::bio::iolib::BIO_ctrl;
+use crate::crypto_abi::BIO_ctrl;
 use crate::ssl::ssl_lib::{raise_statem, Ssl};
 
 /// `TLS_ST_BEFORE` — `ssl.h:1066`, the first `OSSL_HANDSHAKE_STATE`; "no handshake has been

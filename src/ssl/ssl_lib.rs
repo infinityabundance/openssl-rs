@@ -44,6 +44,7 @@ use crate::bn::bignum::BigNum;
 use crate::crypto_abi::a2i_IPADDRESS;
 use crate::crypto_abi::ASN1_STRING_free;
 use crate::crypto_abi::BIO_new;
+use crate::crypto_abi::BIO_s_socket;
 use crate::crypto_abi::EVP_MD_get_size;
 use crate::crypto_abi::EVP_get_digestbyname;
 use crate::crypto_abi::OBJ_nid2sn;
@@ -51,9 +52,17 @@ use crate::crypto_abi::OSSL_STACK_OF_X509_free;
 use crate::crypto_abi::X509_up_ref;
 use crate::crypto_abi::{d2i_PUBKEY, i2d_PUBKEY};
 use crate::crypto_abi::{d2i_X509, X509_free};
+use crate::crypto_abi::{
+    BIO_ctrl, BIO_find_type, BIO_free_all, BIO_int_ctrl, BIO_method_type, BIO_next, BIO_pop,
+    BIO_push, BIO_up_ref,
+};
 use crate::crypto_abi::{CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_new_ex_data};
 use crate::crypto_abi::{ERR_peek_error, ERR_pop_to_mark, ERR_set_mark};
 use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_get_security_bits, EVP_PKEY_up_ref};
+use crate::crypto_abi::{
+    OPENSSL_sk_dup, OPENSSL_sk_find, OPENSSL_sk_free, OPENSSL_sk_insert, OPENSSL_sk_new_null,
+    OPENSSL_sk_new_reserve, OPENSSL_sk_num, OPENSSL_sk_pop_free, OPENSSL_sk_push, OPENSSL_sk_value,
+};
 use crate::crypto_abi::{
     X509_LOOKUP_ctrl, X509_LOOKUP_ctrl_ex, X509_STORE_add_lookup, X509_STORE_free, X509_STORE_new,
     X509_STORE_up_ref,
@@ -95,13 +104,10 @@ use crate::evp_leaf::EvpMd;
 use crate::evp_leaf::EvpPkey;
 use crate::ffi::guard_ffi;
 use crate::packet::Packet;
-use crate::runtime::bio::bss_sock::BIO_s_socket;
 use crate::runtime::bio::iolib::{BIO_get_rpoll_descriptor, BIO_get_wpoll_descriptor};
 use crate::runtime::bio::sys::memcmp;
 use crate::runtime::bio::{
-    BIO_ctrl, BIO_find_type, BIO_free_all, BIO_int_ctrl, BIO_method_type, BIO_next, BIO_pop,
-    BIO_push, BIO_up_ref, Bio, BioPollDescriptor, BIO_C_GET_FD, BIO_C_SET_FD, BIO_NOCLOSE,
-    BIO_TYPE_DESCRIPTOR,
+    Bio, BioPollDescriptor, BIO_C_GET_FD, BIO_C_SET_FD, BIO_NOCLOSE, BIO_TYPE_DESCRIPTOR,
 };
 use crate::runtime::ex_data::{
     CRYPTO_get_ex_data, CRYPTO_set_ex_data, CryptoExData, CRYPTO_EX_INDEX_SSL,
@@ -112,11 +118,7 @@ use crate::runtime::obj::{NID_sha256, NID_sha512, NID_undef};
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::owned_str::OwnedCStr;
 use crate::runtime::refcount::{down_ref, up_ref, DownRef};
-use crate::runtime::stack::{
-    OPENSSL_sk_dup, OPENSSL_sk_find, OPENSSL_sk_free, OPENSSL_sk_insert, OPENSSL_sk_new_null,
-    OPENSSL_sk_new_reserve, OPENSSL_sk_num, OPENSSL_sk_pop_free, OPENSSL_sk_push, OPENSSL_sk_value,
-    OpenSslStack,
-};
+use crate::runtime::stack::OpenSslStack;
 use crate::runtime::thread::{CRYPTO_THREAD_lock_free, CRYPTO_THREAD_lock_new, CryptoRwlock};
 use crate::ssl::crypto_abi::{
     CRYPTO_calloc, CRYPTO_free, CRYPTO_malloc, CRYPTO_memdup, CRYPTO_realloc, CRYPTO_realloc_array,
@@ -3280,7 +3282,7 @@ pub unsafe extern "C" fn SSL_CTX_new_ex(
                 crate::ssl::ssl_ciph::OSSL_default_cipher_list(),
                 (*ret).cert,
             );
-            if sk.is_null() || crate::runtime::stack::OPENSSL_sk_num(sk) <= 0 {
+            if sk.is_null() || crate::crypto_abi::OPENSSL_sk_num(sk) <= 0 {
                 return ptr::null_mut();
             }
             // `ssl_lib.c:4280`: apply the configuration's `system_default` command set.
@@ -5039,7 +5041,7 @@ pub unsafe extern "C" fn SSL_CTX_ctrl(
                     0
                 } else {
                     // SAFETY: `c.sessions` is non-NULL and the context's live cache.
-                    unsafe { crate::runtime::stack::OPENSSL_sk_num(c.sessions) as c_long }
+                    unsafe { crate::crypto_abi::OPENSSL_sk_num(c.sessions) as c_long }
                 }
             }
             SSL_CTRL_SESS_CONNECT => c.stats.sess_connect.load(Ordering::Relaxed) as c_long,
@@ -11221,14 +11223,14 @@ pub unsafe extern "C" fn SSL_get_cipher_list(s: *const Ssl, n: c_int) -> *const 
             0
         } else {
             // SAFETY: `sk` is non-NULL, so it is a live stack from `SSL_get_ciphers`.
-            unsafe { crate::runtime::stack::OPENSSL_sk_num(sk) }
+            unsafe { crate::crypto_abi::OPENSSL_sk_num(sk) }
         };
         if num <= n {
             return ptr::null();
         }
         // SAFETY: `n` is in range for the stack.
         let c = unsafe {
-            crate::runtime::stack::OPENSSL_sk_value(sk, n)
+            crate::crypto_abi::OPENSSL_sk_value(sk, n)
                 as *const crate::ssl::ssl_ciph_table::SslCipher
         };
         if c.is_null() {
@@ -14400,8 +14402,9 @@ mod downstream_compat_tests {
 
     use super::*;
     use crate::crypto_abi::BIO_free;
+    use crate::crypto_abi::BIO_new_bio_pair;
     use crate::crypto_abi::ERR_clear_error;
-    use crate::runtime::bio::{BIO_new_bio_pair, Bio};
+    use crate::runtime::bio::Bio;
     use crate::ssl::methods::TLS_method;
     use core::ffi::CStr;
 

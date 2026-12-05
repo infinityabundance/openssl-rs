@@ -42,19 +42,19 @@ use crate::crypto_abi::X509_NAME_cmp;
 use crate::crypto_abi::X509_free;
 use crate::crypto_abi::X509_get_subject_name;
 use crate::crypto_abi::X509_up_ref;
+use crate::crypto_abi::{BIO_ctrl, BIO_s_file};
 use crate::crypto_abi::{BIO_free, BIO_new};
+use crate::crypto_abi::{
+    OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_new_reserve, OPENSSL_sk_num,
+    OPENSSL_sk_pop_free, OPENSSL_sk_push, OPENSSL_sk_value,
+};
 use crate::crypto_abi::{X509_NAME_dup, X509_NAME_free};
 use crate::err_shim::raise_with;
 use crate::ffi::guard_ffi;
-use crate::runtime::bio::bss_file::BIO_s_file;
-use crate::runtime::bio::iolib::BIO_ctrl;
 use crate::runtime::bio::{Bio, BIO_CLOSE, BIO_C_SET_FILENAME, BIO_FP_READ};
 use crate::runtime::dir::{OPENSSL_DIR_end, OPENSSL_DIR_read, OpenSslDirCtx};
 use crate::runtime::ex_data::CRYPTO_EX_INDEX_X509_STORE_CTX;
-use crate::runtime::stack::{
-    OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_new_reserve, OPENSSL_sk_num,
-    OPENSSL_sk_pop_free, OPENSSL_sk_push, OPENSSL_sk_value, OpenSslStack,
-};
+use crate::runtime::stack::OpenSslStack;
 use crate::ssl::ssl_lib::{SSL_is_quic, Ssl, SslCtx};
 use crate::x509_leaf::X509Name;
 use crate::x509_leaf::X509;

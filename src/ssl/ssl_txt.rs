@@ -20,14 +20,12 @@ use core::ffi::{c_char, c_int, c_long, c_uint, c_void};
 use core::sync::atomic::Ordering;
 
 use crate::crypto_abi::X509_verify_cert_error_string;
+use crate::crypto_abi::{BIO_ctrl, BIO_dump_indent, BIO_puts, BIO_s_file};
 use crate::crypto_abi::{BIO_free, BIO_new};
 use crate::err_shim::raise_with;
 use crate::ffi::guard_ffi;
-use crate::runtime::bio::bss_file::BIO_s_file;
-use crate::runtime::bio::dump::BIO_dump_indent;
-use crate::runtime::bio::iolib::BIO_ctrl;
 use crate::runtime::bio::print::BIO_printf;
-use crate::runtime::bio::{BIO_puts, Bio, BIO_NOCLOSE};
+use crate::runtime::bio::{Bio, BIO_NOCLOSE};
 use crate::ssl::ssl_ciph::ssl_protocol_to_string;
 use crate::ssl::ssl_lib::{SslSession, SSL_SESS_FLAG_EXTMS};
 

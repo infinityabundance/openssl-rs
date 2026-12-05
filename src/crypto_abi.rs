@@ -1682,6 +1682,677 @@ const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio) -> c_int = BIO_free;
 #[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio) -> c_int = crate::runtime::bio::BIO_free;
 
+// --- Exported stack function ABI --------------------------------------------
+//
+// The SSL tree manipulates `STACK_OF(...)` values through the exported
+// `OPENSSL_sk_*` entry points. `OpenSslStack` and the comparison/free callback
+// shapes are leaf types (`crate::evp_leaf::OpenSslStack` and function pointers
+// over `core::ffi` scalars), so a split libssl artifact reaches them here.
+unsafe extern "C" {
+    /// `_STACK *OPENSSL_sk_new_null(void)`
+    pub(crate) safe fn OPENSSL_sk_new_null() -> *mut crate::evp_leaf::OpenSslStack;
+
+    /// `_STACK *OPENSSL_sk_new_reserve(OPENSSL_sk_compfunc cmp, int n)`
+    ///
+    /// # Safety
+    /// `cmp`, when present, must be a valid comparison callback for the elements.
+    pub(crate) safe fn OPENSSL_sk_new_reserve(
+        cmp: Option<unsafe extern "C" fn(*const c_void, *const c_void) -> c_int>,
+        n: c_int,
+    ) -> *mut crate::evp_leaf::OpenSslStack;
+
+    /// `int OPENSSL_sk_num(const _STACK *st)`
+    ///
+    /// # Safety
+    /// `st` is NULL or a live stack.
+    pub(crate) unsafe fn OPENSSL_sk_num(st: *const crate::evp_leaf::OpenSslStack) -> c_int;
+
+    /// `int OPENSSL_sk_push(_STACK *st, const void *data)`
+    ///
+    /// # Safety
+    /// `st` is NULL or a live stack; `data` is stored without ownership transfer.
+    pub(crate) unsafe fn OPENSSL_sk_push(
+        st: *mut crate::evp_leaf::OpenSslStack,
+        data: *const c_void,
+    ) -> c_int;
+
+    /// `void *OPENSSL_sk_value(const _STACK *st, int i)`
+    ///
+    /// # Safety
+    /// `st` is NULL or a live stack; `i` is an index the caller accepts.
+    pub(crate) unsafe fn OPENSSL_sk_value(
+        st: *const crate::evp_leaf::OpenSslStack,
+        i: c_int,
+    ) -> *mut c_void;
+
+    /// `void OPENSSL_sk_free(_STACK *st)`
+    ///
+    /// # Safety
+    /// `st` is NULL or a stack the caller owns and does not use again.
+    pub(crate) unsafe fn OPENSSL_sk_free(st: *mut crate::evp_leaf::OpenSslStack);
+
+    /// `void OPENSSL_sk_pop_free(_STACK *st, OPENSSL_sk_freefunc func)`
+    ///
+    /// # Safety
+    /// `st` is NULL or owned; `func` releases each element exactly once.
+    pub(crate) unsafe fn OPENSSL_sk_pop_free(
+        st: *mut crate::evp_leaf::OpenSslStack,
+        func: Option<unsafe extern "C" fn(*mut c_void)>,
+    );
+
+    /// `_STACK *OPENSSL_sk_dup(const _STACK *st)`
+    ///
+    /// # Safety
+    /// `st` is NULL or a live stack.
+    pub(crate) unsafe fn OPENSSL_sk_dup(
+        st: *const crate::evp_leaf::OpenSslStack,
+    ) -> *mut crate::evp_leaf::OpenSslStack;
+
+    /// `int OPENSSL_sk_find(_STACK *st, const void *data)`
+    ///
+    /// # Safety
+    /// `st` is NULL or a live stack; `data` is readable for the comparison.
+    pub(crate) unsafe fn OPENSSL_sk_find(
+        st: *mut crate::evp_leaf::OpenSslStack,
+        data: *const c_void,
+    ) -> c_int;
+
+    /// `int OPENSSL_sk_insert(_STACK *st, const void *data, int where)`
+    ///
+    /// # Safety
+    /// `st` is NULL or a live stack; `data` is stored without ownership transfer.
+    pub(crate) unsafe fn OPENSSL_sk_insert(
+        st: *mut crate::evp_leaf::OpenSslStack,
+        data: *const c_void,
+        where_: c_int,
+    ) -> c_int;
+
+    /// `void *OPENSSL_sk_delete(_STACK *st, int loc)`
+    ///
+    /// # Safety
+    /// `st` is NULL or a live stack.
+    pub(crate) unsafe fn OPENSSL_sk_delete(
+        st: *mut crate::evp_leaf::OpenSslStack,
+        loc: c_int,
+    ) -> *mut c_void;
+
+    /// `OPENSSL_sk_compfunc OPENSSL_sk_set_cmp_func(_STACK *st,
+    /// OPENSSL_sk_compfunc cmp)`
+    ///
+    /// # Safety
+    /// `st` is NULL or live; `cmp` is a valid comparison callback when present.
+    pub(crate) unsafe fn OPENSSL_sk_set_cmp_func(
+        st: *mut crate::evp_leaf::OpenSslStack,
+        cmp: Option<unsafe extern "C" fn(*const c_void, *const c_void) -> c_int>,
+    ) -> Option<unsafe extern "C" fn(*const c_void, *const c_void) -> c_int>;
+
+    /// `void OPENSSL_sk_sort(_STACK *st)`
+    ///
+    /// # Safety
+    /// `st` is NULL or a live stack whose comparison callback is valid.
+    pub(crate) unsafe fn OPENSSL_sk_sort(st: *mut crate::evp_leaf::OpenSslStack);
+
+    /// `int OPENSSL_sk_unshift(_STACK *st, const void *data)`
+    ///
+    /// # Safety
+    /// `st` is NULL or a live stack; `data` is stored without transfer.
+    pub(crate) unsafe fn OPENSSL_sk_unshift(
+        st: *mut crate::evp_leaf::OpenSslStack,
+        data: *const c_void,
+    ) -> c_int;
+}
+
+const _: extern "C" fn() -> *mut crate::evp_leaf::OpenSslStack = OPENSSL_sk_new_null;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: extern "C" fn() -> *mut crate::evp_leaf::OpenSslStack =
+    crate::runtime::stack::OPENSSL_sk_new_null;
+const _: extern "C" fn(
+    Option<unsafe extern "C" fn(*const c_void, *const c_void) -> c_int>,
+    c_int,
+) -> *mut crate::evp_leaf::OpenSslStack = OPENSSL_sk_new_reserve;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: extern "C" fn(
+    Option<unsafe extern "C" fn(*const c_void, *const c_void) -> c_int>,
+    c_int,
+) -> *mut crate::evp_leaf::OpenSslStack = crate::runtime::stack::OPENSSL_sk_new_reserve;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::OpenSslStack) -> c_int = OPENSSL_sk_num;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const crate::evp_leaf::OpenSslStack) -> c_int =
+    crate::runtime::stack::OPENSSL_sk_num;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::OpenSslStack, *const c_void) -> c_int =
+    OPENSSL_sk_push;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::OpenSslStack, *const c_void) -> c_int =
+    crate::runtime::stack::OPENSSL_sk_push;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::OpenSslStack, c_int) -> *mut c_void =
+    OPENSSL_sk_value;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const crate::evp_leaf::OpenSslStack, c_int) -> *mut c_void =
+    crate::runtime::stack::OPENSSL_sk_value;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::OpenSslStack) = OPENSSL_sk_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::OpenSslStack) =
+    crate::runtime::stack::OPENSSL_sk_free;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::OpenSslStack,
+    Option<unsafe extern "C" fn(*mut c_void)>,
+) = OPENSSL_sk_pop_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::OpenSslStack,
+    Option<unsafe extern "C" fn(*mut c_void)>,
+) = crate::runtime::stack::OPENSSL_sk_pop_free;
+const _: unsafe extern "C" fn(
+    *const crate::evp_leaf::OpenSslStack,
+) -> *mut crate::evp_leaf::OpenSslStack = OPENSSL_sk_dup;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *const crate::evp_leaf::OpenSslStack,
+) -> *mut crate::evp_leaf::OpenSslStack = crate::runtime::stack::OPENSSL_sk_dup;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::OpenSslStack, *const c_void) -> c_int =
+    OPENSSL_sk_find;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::OpenSslStack, *const c_void) -> c_int =
+    crate::runtime::stack::OPENSSL_sk_find;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::OpenSslStack, *const c_void, c_int) -> c_int =
+    OPENSSL_sk_insert;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::OpenSslStack, *const c_void, c_int) -> c_int =
+    crate::runtime::stack::OPENSSL_sk_insert;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::OpenSslStack, c_int) -> *mut c_void =
+    OPENSSL_sk_delete;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::OpenSslStack, c_int) -> *mut c_void =
+    crate::runtime::stack::OPENSSL_sk_delete;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::OpenSslStack,
+    Option<unsafe extern "C" fn(*const c_void, *const c_void) -> c_int>,
+) -> Option<
+    unsafe extern "C" fn(*const c_void, *const c_void) -> c_int,
+> = OPENSSL_sk_set_cmp_func;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::OpenSslStack,
+    Option<unsafe extern "C" fn(*const c_void, *const c_void) -> c_int>,
+) -> Option<
+    unsafe extern "C" fn(*const c_void, *const c_void) -> c_int,
+> = crate::runtime::stack::OPENSSL_sk_set_cmp_func;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::OpenSslStack) = OPENSSL_sk_sort;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::OpenSslStack) =
+    crate::runtime::stack::OPENSSL_sk_sort;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::OpenSslStack, *const c_void) -> c_int =
+    OPENSSL_sk_unshift;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::OpenSslStack, *const c_void) -> c_int =
+    crate::runtime::stack::OPENSSL_sk_unshift;
+
+// --- Exported BIO function ABI ----------------------------------------------
+//
+// The remaining `BIO_*` functions the SSL tree calls. Every signature names only
+// `crate::evp_leaf::{Bio, BioMethod}` (and their leaf callback types), `core::ffi`
+// scalars or raw pointers.
+unsafe extern "C" {
+    /// `int BIO_read(BIO *b, void *data, int dlen)`
+    ///
+    /// # Safety
+    /// `bio` is NULL or live; `data`/`dlen` describe a writable range.
+    pub(crate) unsafe fn BIO_read(
+        bio: *mut crate::evp_leaf::Bio,
+        data: *mut c_void,
+        dlen: c_int,
+    ) -> c_int;
+
+    /// `int BIO_write(BIO *b, const void *data, int dlen)`
+    ///
+    /// # Safety
+    /// `bio` is NULL or live; `data`/`dlen` describe a readable range.
+    pub(crate) unsafe fn BIO_write(
+        bio: *mut crate::evp_leaf::Bio,
+        data: *const c_void,
+        dlen: c_int,
+    ) -> c_int;
+
+    /// `int BIO_puts(BIO *b, const char *buf)`
+    ///
+    /// # Safety
+    /// `bio` is NULL or live; `buf` is NUL-terminated.
+    pub(crate) unsafe fn BIO_puts(bio: *mut crate::evp_leaf::Bio, buf: *const c_char) -> c_int;
+
+    /// `int BIO_indent(BIO *b, int indent, int max)`
+    ///
+    /// # Safety
+    /// `bio` is NULL or live.
+    pub(crate) unsafe fn BIO_indent(
+        bio: *mut crate::evp_leaf::Bio,
+        indent: c_int,
+        max: c_int,
+    ) -> c_int;
+
+    /// `long BIO_ctrl(BIO *b, int cmd, long larg, void *parg)`
+    ///
+    /// # Safety
+    /// `bio` is NULL or live; `parg` follows the selected control's contract.
+    pub(crate) unsafe fn BIO_ctrl(
+        bio: *mut crate::evp_leaf::Bio,
+        cmd: c_int,
+        larg: c_long,
+        parg: *mut c_void,
+    ) -> c_long;
+
+    /// `long BIO_int_ctrl(BIO *b, int cmd, long larg, int iarg)`
+    ///
+    /// # Safety
+    /// `bio` is NULL or live.
+    pub(crate) unsafe fn BIO_int_ctrl(
+        bio: *mut crate::evp_leaf::Bio,
+        cmd: c_int,
+        larg: c_long,
+        iarg: c_int,
+    ) -> c_long;
+
+    /// `long BIO_callback_ctrl(BIO *b, int cmd, BIO_info_cb *fp)`
+    ///
+    /// # Safety
+    /// `bio` is NULL or live; `fp` follows the selected control's contract.
+    pub(crate) unsafe fn BIO_callback_ctrl(
+        bio: *mut crate::evp_leaf::Bio,
+        cmd: c_int,
+        fp: Option<crate::evp_leaf::BioInfoCb>,
+    ) -> c_long;
+
+    /// `size_t BIO_ctrl_pending(BIO *b)`
+    ///
+    /// # Safety
+    /// `bio` is NULL or live.
+    pub(crate) unsafe fn BIO_ctrl_pending(bio: *mut crate::evp_leaf::Bio) -> usize;
+
+    /// `int BIO_up_ref(BIO *b)`
+    ///
+    /// # Safety
+    /// `bio` is NULL or live and not being released concurrently.
+    pub(crate) unsafe fn BIO_up_ref(bio: *mut crate::evp_leaf::Bio) -> c_int;
+
+    /// `void BIO_free_all(BIO *b)`
+    ///
+    /// # Safety
+    /// `bio` is NULL or a chain the caller owns and does not use again.
+    pub(crate) unsafe fn BIO_free_all(bio: *mut crate::evp_leaf::Bio);
+
+    /// `void BIO_set_data(BIO *b, void *ptr)`
+    ///
+    /// # Safety
+    /// `bio` is NULL or live; ownership of `ptr` follows the BIO's contract.
+    pub(crate) unsafe fn BIO_set_data(bio: *mut crate::evp_leaf::Bio, val: *mut c_void);
+
+    /// `void *BIO_get_data(BIO *b)`
+    ///
+    /// # Safety
+    /// `bio` is NULL or live.
+    pub(crate) unsafe fn BIO_get_data(bio: *mut crate::evp_leaf::Bio) -> *mut c_void;
+
+    /// `void BIO_set_init(BIO *b, int init)`
+    ///
+    /// # Safety
+    /// `bio` is NULL or live.
+    pub(crate) unsafe fn BIO_set_init(bio: *mut crate::evp_leaf::Bio, init: c_int);
+
+    /// `int BIO_get_init(BIO *b)`
+    ///
+    /// # Safety
+    /// `bio` is NULL or live.
+    pub(crate) unsafe fn BIO_get_init(bio: *mut crate::evp_leaf::Bio) -> c_int;
+
+    /// `void BIO_set_shutdown(BIO *b, int shut)`
+    ///
+    /// # Safety
+    /// `bio` is NULL or live.
+    pub(crate) unsafe fn BIO_set_shutdown(bio: *mut crate::evp_leaf::Bio, shut: c_int);
+
+    /// `int BIO_get_shutdown(BIO *b)`
+    ///
+    /// # Safety
+    /// `bio` is NULL or live.
+    pub(crate) unsafe fn BIO_get_shutdown(bio: *mut crate::evp_leaf::Bio) -> c_int;
+
+    /// `void BIO_set_flags(BIO *b, int flags)`
+    ///
+    /// # Safety
+    /// `bio` is NULL or live.
+    pub(crate) unsafe fn BIO_set_flags(bio: *mut crate::evp_leaf::Bio, flags: c_int);
+
+    /// `int BIO_test_flags(const BIO *b, int flags)`
+    ///
+    /// # Safety
+    /// `bio` is NULL or live.
+    pub(crate) unsafe fn BIO_test_flags(bio: *const crate::evp_leaf::Bio, flags: c_int) -> c_int;
+
+    /// `void BIO_clear_flags(BIO *b, int flags)`
+    ///
+    /// # Safety
+    /// `bio` is NULL or live.
+    pub(crate) unsafe fn BIO_clear_flags(bio: *mut crate::evp_leaf::Bio, flags: c_int);
+
+    /// `int BIO_get_retry_reason(BIO *b)`
+    ///
+    /// # Safety
+    /// `bio` is NULL or live.
+    pub(crate) unsafe fn BIO_get_retry_reason(bio: *mut crate::evp_leaf::Bio) -> c_int;
+
+    /// `void BIO_set_retry_reason(BIO *b, int reason)`
+    ///
+    /// # Safety
+    /// `bio` is NULL or live.
+    pub(crate) unsafe fn BIO_set_retry_reason(bio: *mut crate::evp_leaf::Bio, reason: c_int);
+
+    /// `void BIO_copy_next_retry(BIO *b)`
+    ///
+    /// # Safety
+    /// `bio` is NULL or live and part of a chain.
+    pub(crate) unsafe fn BIO_copy_next_retry(bio: *mut crate::evp_leaf::Bio);
+
+    /// `BIO *BIO_push(BIO *b, BIO *append)`
+    ///
+    /// # Safety
+    /// `bio` and `append` are live and `append` is not already chained.
+    pub(crate) unsafe fn BIO_push(
+        bio: *mut crate::evp_leaf::Bio,
+        append: *mut crate::evp_leaf::Bio,
+    ) -> *mut crate::evp_leaf::Bio;
+
+    /// `BIO *BIO_pop(BIO *b)`
+    ///
+    /// # Safety
+    /// `bio` is NULL or live.
+    pub(crate) unsafe fn BIO_pop(bio: *mut crate::evp_leaf::Bio) -> *mut crate::evp_leaf::Bio;
+
+    /// `BIO *BIO_next(BIO *b)`
+    ///
+    /// # Safety
+    /// `bio` is NULL or live.
+    pub(crate) unsafe fn BIO_next(bio: *mut crate::evp_leaf::Bio) -> *mut crate::evp_leaf::Bio;
+
+    /// `void BIO_set_next(BIO *b, BIO *next)`
+    ///
+    /// # Safety
+    /// `bio` and `next` are live and `next` is not already chained.
+    pub(crate) unsafe fn BIO_set_next(
+        bio: *mut crate::evp_leaf::Bio,
+        next: *mut crate::evp_leaf::Bio,
+    );
+
+    /// `BIO *BIO_find_type(BIO *b, int bio_type)`
+    ///
+    /// # Safety
+    /// `bio` is NULL or live.
+    pub(crate) unsafe fn BIO_find_type(
+        bio: *mut crate::evp_leaf::Bio,
+        bio_type: c_int,
+    ) -> *mut crate::evp_leaf::Bio;
+
+    /// `int BIO_method_type(const BIO *b)`
+    ///
+    /// # Safety
+    /// `bio` is NULL or live.
+    pub(crate) unsafe fn BIO_method_type(bio: *const crate::evp_leaf::Bio) -> c_int;
+
+    /// `int BIO_dump_indent(BIO *bp, const void *s, int len, int indent)`
+    ///
+    /// # Safety
+    /// `bp` is live; `s`/`len` describe a readable range.
+    pub(crate) unsafe fn BIO_dump_indent(
+        bp: *mut crate::evp_leaf::Bio,
+        s: *const c_void,
+        len: c_int,
+        indent: c_int,
+    ) -> c_int;
+
+    /// `const BIO_METHOD *BIO_f_buffer(void)`
+    pub(crate) safe fn BIO_f_buffer() -> *const crate::evp_leaf::BioMethod;
+
+    /// `const BIO_METHOD *BIO_s_connect(void)`
+    pub(crate) safe fn BIO_s_connect() -> *const crate::evp_leaf::BioMethod;
+
+    /// `const BIO_METHOD *BIO_s_mem(void)`
+    pub(crate) safe fn BIO_s_mem() -> *const crate::evp_leaf::BioMethod;
+
+    /// `const BIO_METHOD *BIO_s_file(void)`
+    pub(crate) safe fn BIO_s_file() -> *const crate::evp_leaf::BioMethod;
+
+    /// `const BIO_METHOD *BIO_s_socket(void)`
+    pub(crate) safe fn BIO_s_socket() -> *const crate::evp_leaf::BioMethod;
+
+    /// `const BIO_METHOD *BIO_f_zlib(void)`
+    pub(crate) safe fn BIO_f_zlib() -> *const crate::evp_leaf::BioMethod;
+
+    /// `const BIO_METHOD *BIO_f_zstd(void)`
+    pub(crate) safe fn BIO_f_zstd() -> *const crate::evp_leaf::BioMethod;
+
+    /// `const BIO_METHOD *BIO_f_brotli(void)`
+    pub(crate) safe fn BIO_f_brotli() -> *const crate::evp_leaf::BioMethod;
+
+    /// `BIO_METHOD *BIO_meth_new(int type, const char *name)`
+    ///
+    /// # Safety
+    /// `name` is NULL or NUL-terminated.
+    pub(crate) unsafe fn BIO_meth_new(
+        type_: c_int,
+        name: *const c_char,
+    ) -> *mut crate::evp_leaf::BioMethod;
+
+    /// `void BIO_meth_free(BIO_METHOD *biom)`
+    ///
+    /// # Safety
+    /// `biom` is NULL or a method the caller owns.
+    pub(crate) unsafe fn BIO_meth_free(biom: *mut crate::evp_leaf::BioMethod);
+
+    /// `int BIO_meth_set_write(BIO_METHOD *biom, int (*f)(BIO *, const char *, int))`
+    ///
+    /// # Safety
+    /// `biom` is live; `f` is a valid write callback when present.
+    pub(crate) unsafe fn BIO_meth_set_write(
+        biom: *mut crate::evp_leaf::BioMethod,
+        f: Option<crate::evp_leaf::BioWriteFn>,
+    ) -> c_int;
+
+    /// `int BIO_new_bio_pair(BIO **bio1, size_t writebuf1, BIO **bio2,
+    /// size_t writebuf2)`
+    ///
+    /// # Safety
+    /// `bio1_p`/`bio2_p` are writable slots the pair may fill.
+    pub(crate) unsafe fn BIO_new_bio_pair(
+        bio1_p: *mut *mut crate::evp_leaf::Bio,
+        writebuf1: usize,
+        bio2_p: *mut *mut crate::evp_leaf::Bio,
+        writebuf2: usize,
+    ) -> c_int;
+}
+
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, *mut c_void, c_int) -> c_int = BIO_read;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, *mut c_void, c_int) -> c_int =
+    crate::runtime::bio::BIO_read;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, *const c_void, c_int) -> c_int = BIO_write;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, *const c_void, c_int) -> c_int =
+    crate::runtime::bio::BIO_write;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, *const c_char) -> c_int = BIO_puts;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, *const c_char) -> c_int =
+    crate::runtime::bio::BIO_puts;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, c_int, c_int) -> c_int = BIO_indent;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, c_int, c_int) -> c_int =
+    crate::runtime::bio::BIO_indent;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, c_int, c_long, *mut c_void) -> c_long =
+    BIO_ctrl;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, c_int, c_long, *mut c_void) -> c_long =
+    crate::runtime::bio::BIO_ctrl;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, c_int, c_long, c_int) -> c_long =
+    BIO_int_ctrl;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, c_int, c_long, c_int) -> c_long =
+    crate::runtime::bio::BIO_int_ctrl;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::Bio,
+    c_int,
+    Option<crate::evp_leaf::BioInfoCb>,
+) -> c_long = BIO_callback_ctrl;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::Bio,
+    c_int,
+    Option<crate::evp_leaf::BioInfoCb>,
+) -> c_long = crate::runtime::bio::BIO_callback_ctrl;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio) -> usize = BIO_ctrl_pending;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio) -> usize =
+    crate::runtime::bio::BIO_ctrl_pending;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio) -> c_int = BIO_up_ref;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio) -> c_int = crate::runtime::bio::BIO_up_ref;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio) = BIO_free_all;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio) = crate::runtime::bio::BIO_free_all;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, *mut c_void) = BIO_set_data;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, *mut c_void) =
+    crate::runtime::bio::BIO_set_data;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio) -> *mut c_void = BIO_get_data;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio) -> *mut c_void =
+    crate::runtime::bio::BIO_get_data;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, c_int) = BIO_set_init;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, c_int) = crate::runtime::bio::BIO_set_init;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio) -> c_int = BIO_get_init;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio) -> c_int =
+    crate::runtime::bio::BIO_get_init;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, c_int) = BIO_set_shutdown;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, c_int) =
+    crate::runtime::bio::BIO_set_shutdown;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio) -> c_int = BIO_get_shutdown;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio) -> c_int =
+    crate::runtime::bio::BIO_get_shutdown;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, c_int) = BIO_set_flags;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, c_int) =
+    crate::runtime::bio::BIO_set_flags;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::Bio, c_int) -> c_int = BIO_test_flags;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const crate::evp_leaf::Bio, c_int) -> c_int =
+    crate::runtime::bio::BIO_test_flags;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, c_int) = BIO_clear_flags;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, c_int) =
+    crate::runtime::bio::BIO_clear_flags;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio) -> c_int = BIO_get_retry_reason;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio) -> c_int =
+    crate::runtime::bio::BIO_get_retry_reason;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, c_int) = BIO_set_retry_reason;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, c_int) =
+    crate::runtime::bio::BIO_set_retry_reason;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio) = BIO_copy_next_retry;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio) = crate::runtime::bio::BIO_copy_next_retry;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::Bio,
+    *mut crate::evp_leaf::Bio,
+) -> *mut crate::evp_leaf::Bio = BIO_push;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::Bio,
+    *mut crate::evp_leaf::Bio,
+) -> *mut crate::evp_leaf::Bio = crate::runtime::bio::BIO_push;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio) -> *mut crate::evp_leaf::Bio = BIO_pop;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio) -> *mut crate::evp_leaf::Bio =
+    crate::runtime::bio::BIO_pop;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio) -> *mut crate::evp_leaf::Bio = BIO_next;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio) -> *mut crate::evp_leaf::Bio =
+    crate::runtime::bio::BIO_next;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, *mut crate::evp_leaf::Bio) = BIO_set_next;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, *mut crate::evp_leaf::Bio) =
+    crate::runtime::bio::BIO_set_next;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, c_int) -> *mut crate::evp_leaf::Bio =
+    BIO_find_type;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, c_int) -> *mut crate::evp_leaf::Bio =
+    crate::runtime::bio::BIO_find_type;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::Bio) -> c_int = BIO_method_type;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const crate::evp_leaf::Bio) -> c_int =
+    crate::runtime::bio::BIO_method_type;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, *const c_void, c_int, c_int) -> c_int =
+    BIO_dump_indent;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, *const c_void, c_int, c_int) -> c_int =
+    crate::runtime::bio::BIO_dump_indent;
+const _: extern "C" fn() -> *const crate::evp_leaf::BioMethod = BIO_f_buffer;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: extern "C" fn() -> *const crate::evp_leaf::BioMethod = crate::runtime::bio::BIO_f_buffer;
+const _: extern "C" fn() -> *const crate::evp_leaf::BioMethod = BIO_s_connect;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: extern "C" fn() -> *const crate::evp_leaf::BioMethod = crate::runtime::bio::BIO_s_connect;
+const _: extern "C" fn() -> *const crate::evp_leaf::BioMethod = BIO_s_mem;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: extern "C" fn() -> *const crate::evp_leaf::BioMethod =
+    crate::runtime::bio::bss_mem::BIO_s_mem;
+const _: extern "C" fn() -> *const crate::evp_leaf::BioMethod = BIO_s_file;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: extern "C" fn() -> *const crate::evp_leaf::BioMethod = crate::runtime::bio::BIO_s_file;
+const _: extern "C" fn() -> *const crate::evp_leaf::BioMethod = BIO_s_socket;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: extern "C" fn() -> *const crate::evp_leaf::BioMethod =
+    crate::runtime::bio::bss_sock::BIO_s_socket;
+const _: extern "C" fn() -> *const crate::evp_leaf::BioMethod = BIO_f_zlib;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: extern "C" fn() -> *const crate::evp_leaf::BioMethod = crate::runtime::bio::BIO_f_zlib;
+const _: extern "C" fn() -> *const crate::evp_leaf::BioMethod = BIO_f_zstd;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: extern "C" fn() -> *const crate::evp_leaf::BioMethod = crate::runtime::bio::BIO_f_zstd;
+const _: extern "C" fn() -> *const crate::evp_leaf::BioMethod = BIO_f_brotli;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: extern "C" fn() -> *const crate::evp_leaf::BioMethod = crate::runtime::bio::BIO_f_brotli;
+const _: unsafe extern "C" fn(c_int, *const c_char) -> *mut crate::evp_leaf::BioMethod =
+    BIO_meth_new;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(c_int, *const c_char) -> *mut crate::evp_leaf::BioMethod =
+    crate::runtime::bio::BIO_meth_new;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::BioMethod) = BIO_meth_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::BioMethod) = crate::runtime::bio::BIO_meth_free;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::BioMethod,
+    Option<crate::evp_leaf::BioWriteFn>,
+) -> c_int = BIO_meth_set_write;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::BioMethod,
+    Option<crate::evp_leaf::BioWriteFn>,
+) -> c_int = crate::runtime::bio::BIO_meth_set_write;
+const _: unsafe extern "C" fn(
+    *mut *mut crate::evp_leaf::Bio,
+    usize,
+    *mut *mut crate::evp_leaf::Bio,
+    usize,
+) -> c_int = BIO_new_bio_pair;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut *mut crate::evp_leaf::Bio,
+    usize,
+    *mut *mut crate::evp_leaf::Bio,
+    usize,
+) -> c_int = crate::runtime::bio::BIO_new_bio_pair;
+
 // --- Exported ex-data ABI ---------------------------------------------------
 //
 // Ex-data registration, allocation and duplication cross the SSL tree's object

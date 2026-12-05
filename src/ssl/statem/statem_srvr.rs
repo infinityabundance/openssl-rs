@@ -2545,12 +2545,11 @@ pub(crate) unsafe fn tls_process_client_hello(s: *mut Ssl, hs: &[u8]) -> c_int {
         // `ssl3_choose_cipher` (`ssl3_lib.c`): the first TLSv1.3 cipher in the server's list that
         // the client also offered.
         // SAFETY: `ciphers` is a live stack of `const SSL_CIPHER *`.
-        let n = unsafe { crate::runtime::stack::OPENSSL_sk_num(ciphers) };
+        let n = unsafe { crate::crypto_abi::OPENSSL_sk_num(ciphers) };
         for i in 0..n {
             // SAFETY: `i` is in range.
-            let c = unsafe {
-                crate::runtime::stack::OPENSSL_sk_value(ciphers, i) as *const t::SslCipher
-            };
+            let c =
+                unsafe { crate::crypto_abi::OPENSSL_sk_value(ciphers, i) as *const t::SslCipher };
             if c.is_null() {
                 continue;
             }
@@ -2604,7 +2603,7 @@ pub(crate) unsafe fn tls_process_client_hello(s: *mut Ssl, hs: &[u8]) -> c_int {
     // (`s->s3.tmp.peer_ciphers`) from the raw wire ciphers, so `SSL_get_client_ciphers` answers.
     // SAFETY: `clnt_ciphers` is a live byte slice; the stack owns table-row pointers only.
     unsafe {
-        use crate::runtime::stack::{OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_push};
+        use crate::crypto_abi::{OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_push};
         let sk = OPENSSL_sk_new_null();
         if !sk.is_null() {
             // `as_chunks::<2>()` walks whole wire suites only (its remainder is ignored, as the
@@ -3731,11 +3730,10 @@ unsafe fn tls12_choose_cipher(
 ) -> *const t::SslCipher {
     use crate::ssl::ssl_ciph_table as ct;
     // SAFETY: `ciphers` is a live stack.
-    let n = unsafe { crate::runtime::stack::OPENSSL_sk_num(ciphers) };
+    let n = unsafe { crate::crypto_abi::OPENSSL_sk_num(ciphers) };
     for i in 0..n {
         // SAFETY: `i` is in range.
-        let c =
-            unsafe { crate::runtime::stack::OPENSSL_sk_value(ciphers, i) as *const t::SslCipher };
+        let c = unsafe { crate::crypto_abi::OPENSSL_sk_value(ciphers, i) as *const t::SslCipher };
         if c.is_null() {
             continue;
         }
@@ -4121,7 +4119,7 @@ pub(crate) unsafe fn tls12_construct_certificate(s: *mut Ssl) -> c_int {
         0
     } else {
         // SAFETY: `chain` is a live stack.
-        unsafe { crate::runtime::stack::OPENSSL_sk_num(chain) }
+        unsafe { crate::crypto_abi::OPENSSL_sk_num(chain) }
     };
 
     // First pass: collect the live certificates and size every DER blob exactly (the
@@ -4137,7 +4135,7 @@ pub(crate) unsafe fn tls12_construct_certificate(s: *mut Ssl) -> c_int {
     }
     for i in 0..n {
         // SAFETY: `i` is in range.
-        let x = unsafe { crate::runtime::stack::OPENSSL_sk_value(chain, i) as *mut X509 };
+        let x = unsafe { crate::crypto_abi::OPENSSL_sk_value(chain, i) as *mut X509 };
         if x.is_null() {
             continue;
         }
@@ -6772,8 +6770,7 @@ mod tls12_flight_body_tests {
     #[test]
     fn server_hello_done_writes_an_empty_body() {
         use crate::crypto_abi::BIO_new;
-        use crate::runtime::bio::bss_mem::BIO_s_mem;
-        use crate::runtime::bio::{BIO_ctrl_pending, BIO_read};
+        use crate::crypto_abi::{BIO_ctrl_pending, BIO_read, BIO_s_mem};
         use crate::ssl::methods::TLS_method;
         use crate::ssl::ssl_lib::{SSL_CTX_free, SSL_CTX_new, SSL_free, SSL_new};
 
@@ -7046,7 +7043,7 @@ mod adv_probe {
                 "the connection must carry a certificate slot"
             );
             (*cpk).x509 = x;
-            let bio = crate::crypto_abi::BIO_new(crate::runtime::bio::bss_mem::BIO_s_mem());
+            let bio = crate::crypto_abi::BIO_new(crate::crypto_abi::BIO_s_mem());
             assert!(!bio.is_null(), "a memory BIO must be allocatable");
             (*s).wbio = bio; // ownership transferred; `SSL_free` releases it
             assert_eq!(
@@ -7087,6 +7084,7 @@ mod tls12_group_tests {
     use crate::crypto_abi::X509_gmtime_adj;
     use crate::crypto_abi::X509_sign;
     use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free, EVP_PKEY_get_size};
+    use crate::crypto_abi::{BIO_ctrl_pending, BIO_new_bio_pair, BIO_read, BIO_s_mem, BIO_write};
     use crate::crypto_abi::{BIO_free, BIO_new};
     use crate::crypto_abi::{ERR_clear_error, ERR_get_error, ERR_peek_error};
     use crate::crypto_abi::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_pkey};
@@ -7100,9 +7098,6 @@ mod tls12_group_tests {
     use crate::evp_leaf::{RSA_NO_PADDING, RSA_PKCS1_PADDING};
     use crate::rsa::ctrl::EVP_PKEY_CTX_set_rsa_padding;
     use crate::runtime::bio::Bio;
-    use crate::runtime::bio::{
-        bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_new_bio_pair, BIO_read, BIO_write,
-    };
     use crate::runtime::obj as o;
     use crate::ssl::methods::TLS_method;
     use crate::ssl::s3_lib::SSL_get0_group_name;
@@ -9208,11 +9203,11 @@ mod tls12_group_tests {
             return Vec::new();
         }
         // SAFETY: `sk` is live per the caller's contract.
-        let n = unsafe { crate::runtime::stack::OPENSSL_sk_num(sk) };
+        let n = unsafe { crate::crypto_abi::OPENSSL_sk_num(sk) };
         let mut out = Vec::new();
         for i in 0..n {
             // SAFETY: `i` is in range for the stack.
-            let c = unsafe { crate::runtime::stack::OPENSSL_sk_value(sk, i) }
+            let c = unsafe { crate::crypto_abi::OPENSSL_sk_value(sk, i) }
                 as *const crate::ssl::ssl_ciph_table::SslCipher;
             if c.is_null() {
                 continue;
@@ -9860,8 +9855,8 @@ mod client_hello_parse_tests {
     use crate::crypto_abi::BIO_new;
     use crate::crypto_abi::ERR_clear_error;
     use crate::crypto_abi::ERR_get_error;
-    use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_read};
-    use crate::runtime::stack::{OPENSSL_sk_num, OPENSSL_sk_value};
+    use crate::crypto_abi::{BIO_ctrl_pending, BIO_read, BIO_s_mem};
+    use crate::crypto_abi::{OPENSSL_sk_num, OPENSSL_sk_value};
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_ciph_table::SslCipher;
     use crate::ssl::ssl_lib::{
