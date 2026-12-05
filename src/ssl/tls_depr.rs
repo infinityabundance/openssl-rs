@@ -21,12 +21,12 @@
 
 use core::ffi::c_int;
 
+use crate::crypto_abi::openssl_rs_err_raise_with as raise_with;
 use crate::dh::Dh;
 use crate::engine::eng_init::{ENGINE_finish, ENGINE_init};
 use crate::engine::eng_lib::Engine;
 use crate::engine::eng_pkey::ENGINE_get_ssl_client_cert_function;
 use crate::ffi::guard_ffi;
-use crate::runtime::err::raise_with;
 use crate::ssl::ssl_lib::{Ssl, SslCtx, SSL_CTRL_SET_TMP_DH_CB};
 
 /// `ERR_LIB_SSL` — `err.h.in:91`.

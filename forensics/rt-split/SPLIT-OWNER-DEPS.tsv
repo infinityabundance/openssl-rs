@@ -405,11 +405,12 @@ crypto	err	src/crypto_abi.rs	283	const _: extern "C" fn() -> c_int = crate::runt
 crypto	err	src/crypto_abi.rs	285	const _: extern "C" fn() -> c_int = crate::runtime::err::ERR_pop_to_mark;
 crypto	err	src/crypto_abi.rs	287	const _: extern "C" fn() -> c_int = crate::runtime::err::ERR_clear_last_mark;
 crypto	mem	src/crypto_abi.rs	530	) -> c_int = crate::runtime::mem::CRYPTO_set_mem_functions;
-crypto	err	src/crypto_abi.rs	546	crate::runtime::err::openssl_rs_err_set_error;
-crypto	init	src/crypto_abi.rs	559	settings: *const crate::runtime::init::OpenSslInitSettings,
-crypto	init	src/crypto_abi.rs	563	const _: unsafe extern "C" fn(u64, *const crate::runtime::init::OpenSslInitSettings) -> c_int =
-crypto	init	src/crypto_abi.rs	565	const _: unsafe extern "C" fn(u64, *const crate::runtime::init::OpenSslInitSettings) -> c_int =
-crypto	init	src/crypto_abi.rs	566	crate::runtime::init::OPENSSL_init_crypto;
+crypto	err	src/crypto_abi.rs	557	crate::runtime::err::openssl_rs_err_set_error;
+crypto	err	src/crypto_abi.rs	560	crate::runtime::err::openssl_rs_err_raise_with;
+crypto	init	src/crypto_abi.rs	573	settings: *const crate::runtime::init::OpenSslInitSettings,
+crypto	init	src/crypto_abi.rs	577	const _: unsafe extern "C" fn(u64, *const crate::runtime::init::OpenSslInitSettings) -> c_int =
+crypto	init	src/crypto_abi.rs	579	const _: unsafe extern "C" fn(u64, *const crate::runtime::init::OpenSslInitSettings) -> c_int =
+crypto	init	src/crypto_abi.rs	580	crate::runtime::init::OPENSSL_init_crypto;
 crypto	err	src/ct/ct_b64.rs	34	use crate::runtime::err::err_reasons::{
 crypto	err	src/ct/ct_b64.rs	37	use crate::runtime::err::err_sites::ErrSite;
 crypto	err	src/ct/ct_b64.rs	38	use crate::runtime::err::raise_site;
@@ -1115,11 +1116,12 @@ runtime	init	src/runtime/err.rs	88	use crate::runtime::init;
 runtime	mem	src/runtime/err.rs	89	use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
 runtime	dso_shared	src/runtime/err.rs	1142	// `runtime::dso_shared`).
 runtime	dso_shared	src/runtime/err.rs	1143	let state = crate::runtime::dso_shared::err_state_ptr();
-runtime	thread	src/runtime/err.rs	2635	let tid = crate::runtime::thread::CRYPTO_THREAD_get_current_id();
-runtime	mem	src/runtime/err.rs	3200	crate::runtime::mem::CRYPTO_realloc(taken.cast(), 1024, core::ptr::null(), 0)
-runtime	mem	src/runtime/err.rs	3209	crate::runtime::mem::CRYPTO_free(grown, core::ptr::null(), 0);
-runtime	mem	src/runtime/err.rs	3240	unsafe { crate::runtime::mem::CRYPTO_realloc(borrowed.cast(), 1024, core::ptr::null(), 0) };
-runtime	mem	src/runtime/err.rs	3254	crate::runtime::mem::CRYPTO_malloc(4, core::ptr::null(), 0)
+runtime	err	src/runtime/err.rs	1375	/// compiling `runtime::err` into the SSL DSO.
+runtime	thread	src/runtime/err.rs	2657	let tid = crate::runtime::thread::CRYPTO_THREAD_get_current_id();
+runtime	mem	src/runtime/err.rs	3222	crate::runtime::mem::CRYPTO_realloc(taken.cast(), 1024, core::ptr::null(), 0)
+runtime	mem	src/runtime/err.rs	3231	crate::runtime::mem::CRYPTO_free(grown, core::ptr::null(), 0);
+runtime	mem	src/runtime/err.rs	3262	unsafe { crate::runtime::mem::CRYPTO_realloc(borrowed.cast(), 1024, core::ptr::null(), 0) };
+runtime	mem	src/runtime/err.rs	3276	crate::runtime::mem::CRYPTO_malloc(4, core::ptr::null(), 0)
 runtime	err	src/runtime/err_state.rs	48	use crate::runtime::err::{
 runtime	err	src/runtime/err_state.rs	105	/// [`crate::runtime::err::ErrState::clear_data`]: the pointer is the base of one
 runtime	err	src/runtime/err_state.rs	337	use crate::runtime::err::{
@@ -1257,45 +1259,29 @@ crypto	err	src/sm2/sign.rs	1294	crate::runtime::err::ERR_clear_error();
 crypto	err	src/sm2/sign.rs	1298	crate::runtime::err::ERR_peek_error_all(
 crypto	err	src/srp/srp_vfy.rs	57	use crate::runtime::err::err_sites::ErrSite;
 crypto	err	src/srp/srp_vfy.rs	58	use crate::runtime::err::raise_site;
-ssl	err	src/ssl/d1_lib.rs	34	use crate::runtime::err::raise_with;
-ssl	err	src/ssl/d1_srtp.rs	22	use crate::runtime::err::raise_with;
-ssl	err	src/ssl/quic/quic_tls_api.rs	27	use crate::runtime::err::raise_with;
 ssl	err	src/ssl/record/rec_layer_s3.rs	55	use crate::runtime::err::err_reasons::{
 ssl	err	src/ssl/rio/poll_immediate.rs	32	use crate::runtime::err::err_reasons::SSL_R_POLL_REQUEST_NOT_SUPPORTED;
-ssl	err	src/ssl/rio/poll_immediate.rs	33	use crate::runtime::err::raise_with;
 ssl	err	src/ssl/s3_lib.rs	43	use crate::runtime::err::err_reasons::{
-ssl	err	src/ssl/s3_lib.rs	46	use crate::runtime::err::raise_with;
-ssl	err	src/ssl/ssl_asn1.rs	43	use crate::runtime::err::raise_with;
-ssl	err	src/ssl/ssl_cert.rs	46	use crate::runtime::err::raise_with;
-ssl	err	src/ssl/ssl_cert_comp.rs	48	use crate::runtime::err::raise_with;
 ssl	mem	src/ssl/ssl_conf.rs	2194	use crate::runtime::mem::free_probe;
 ssl	dso_shared	src/ssl/ssl_err_legacy.rs	12	use crate::runtime::dso_shared;
 ssl	dso_shared	src/ssl/ssl_init.rs	14	//!   init through libcrypto's exported `OPENSSL_init_crypto` (`runtime::dso_shared`) so that
 ssl	init	src/ssl/ssl_init.rs	29	use crate::runtime::init::{
 ssl	dso_shared	src/ssl/ssl_init.rs	79	if unsafe { crate::runtime::dso_shared::openssl_init_crypto(opts, settings) } == 0 {
 ssl	err	src/ssl/ssl_lib.rs	71	use crate::runtime::err::err_reasons::{
-ssl	err	src/ssl/ssl_lib.rs	80	use crate::runtime::err::raise_with;
 ssl	thread	src/ssl/ssl_lib.rs	95	use crate::runtime::thread::{CRYPTO_THREAD_lock_free, CRYPTO_THREAD_lock_new, CryptoRwlock};
 ssl	dso_shared	src/ssl/ssl_lib.rs	3166	// owner (`runtime::dso_shared`), so that load reaches the shared string table and, after
 ssl	dso_shared	src/ssl/ssl_mcnf.rs	32	use crate::runtime::dso_shared::{conf_ssl_get, conf_ssl_get_cmd, conf_ssl_name_find};
-ssl	err	src/ssl/ssl_mcnf.rs	33	use crate::runtime::err::raise_with;
-ssl	err	src/ssl/ssl_rsa.rs	51	use crate::runtime::err::raise_with;
 ssl	err	src/ssl/ssl_rsa.rs	858	let lib = crate::runtime::err::peek_last_lib();
 ssl	err	src/ssl/ssl_rsa.rs	859	let reason = crate::runtime::err::peek_last_reason();
 ssl	err	src/ssl/ssl_rsa.rs	861	&& reason == crate::runtime::err::err_reasons::PEM_R_NO_START_LINE as core::ffi::c_ulong
-ssl	err	src/ssl/ssl_rsa_legacy.rs	30	use crate::runtime::err::raise_with;
-ssl	err	src/ssl/ssl_sess.rs	133	use crate::runtime::err::raise_with;
 ssl	thread	src/ssl/ssl_sess.rs	144	use crate::runtime::thread::{
-ssl	err	src/ssl/ssl_txt.rs	29	use crate::runtime::err::raise_with;
 ssl	err	src/ssl/statem/statem_clnt.rs	63	use crate::runtime::err::err_reasons::SSL_R_CERTIFICATE_VERIFY_FAILED;
 ssl	err	src/ssl/statem/statem_clnt.rs	3588	crate::runtime::err::err_reasons::SSL_R_INVALID_STATUS_RESPONSE,
 ssl	err	src/ssl/statem/statem_clnt.rs	3599	crate::runtime::err::err_reasons::SSL_R_OCSP_CALLBACK_FAILURE,
 ssl	err	src/ssl/statem/statem_lib.rs	22	use crate::runtime::err::err_reasons::{
 ssl	err	src/ssl/statem/statem_srvr.rs	899	crate::runtime::err::err_reasons::SSL_R_CLIENTHELLO_TLSEXT,
 ssl	err	src/ssl/statem/statem_srvr.rs	2585	crate::runtime::err::err_reasons::SSL_R_NO_SHARED_CIPHER,
-ssl	err	src/ssl/t1_lib.rs	78	use crate::runtime::err::err_reasons::SSL_R_SSL3_EXT_INVALID_MAX_FRAGMENT_LENGTH;
-ssl	err	src/ssl/t1_lib.rs	79	use crate::runtime::err::raise_with;
-ssl	err	src/ssl/tls_depr.rs	29	use crate::runtime::err::raise_with;
+ssl	err	src/ssl/t1_lib.rs	79	use crate::runtime::err::err_reasons::SSL_R_SSL3_EXT_INVALID_MAX_FRAGMENT_LENGTH;
 crypto	err	src/store/store_lib.rs	95	use crate::runtime::err::{
 crypto	err	src/store/store_lib.rs	2523	crate::runtime::err::ERR_clear_error();
 crypto	err	src/store/store_lib.rs	2554	crate::runtime::err::peek_first_reason() as c_int,

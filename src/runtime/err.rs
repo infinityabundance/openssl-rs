@@ -1368,6 +1368,28 @@ pub unsafe extern "C" fn openssl_rs_err_set_error(lib: c_int, reason: c_int, msg
     })
 }
 
+/// Raises a complete error with caller-supplied file and line.
+///
+/// This is the exported counterpart of the private `raise_with`. It exists so
+/// the SSL artifact can reach the error site through a C ABI symbol without
+/// compiling `runtime::err` into the SSL DSO.
+///
+/// # Safety
+/// `file` must be NULL or a NUL-terminated C string valid for the duration of
+/// the call.
+#[no_mangle]
+pub unsafe extern "C" fn openssl_rs_err_raise_with(
+    lib: c_int,
+    reason: c_int,
+    file: *const c_char,
+    line: c_int,
+) {
+    guard_ffi((), || {
+        // SAFETY: `file` is NULL or NUL-terminated per this function's contract.
+        unsafe { raise_with(lib, reason, file, line) };
+    })
+}
+
 /// Detaches the current slot's error data, for the variadic formatter.
 ///
 /// This is the step `ERR_vset_error` performs directly in the authority: the
