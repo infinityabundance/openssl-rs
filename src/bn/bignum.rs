@@ -2625,9 +2625,12 @@ pub(crate) unsafe fn bn_wexpand(a: *mut BigNum, words: c_int) -> *mut BigNum {
 /// **A port, and the only function in this module that is one.** The authority's body sets
 /// `a->top` to `n / BN_BITS2` (or that plus one) *without* correcting it, which is what "fixed
 /// top" means and what lets a caller keep operating on a value whose width it knows. This
-/// representation has no `top` to leave wide — the magnitude is normalised on every store — so
-/// the reachable half of the contract is written and the representational half is named: the
-/// mask is applied, `BN_FLG_FIXED_TOP` is set, and the answer is 0 exactly when the authority's
+/// function preserves that width too: it stores the masked magnitude at exactly
+/// `ceil(n / 64)` limbs, the authority's fixed top (the loop visits that whole width, so a
+/// zeroed top limb is kept rather than trimmed). That makes the stored length the mask's
+/// public geometry — required by `CT-EC-NONCE-LENGTH`, 9 limbs for P-521's 521-bit order —
+/// instead of a value-derived count. The mask is
+/// applied, `BN_FLG_FIXED_TOP` is set, and the answer is 0 exactly when the authority's
 /// `w >= a->top` test refuses, i.e. when the requested width starts at or past the value's own
 /// top limb.
 ///
@@ -2661,12 +2664,23 @@ pub(crate) unsafe fn ossl_bn_mask_bits_fixed_top(a: *mut BigNum, n: c_int) -> c_
     let Some(mask) = limbs::sub_fallible(&pow, &[1u64]) else {
         return 0;
     };
-    let Some(masked) = limbs::and_fallible(&dst.d, &mask) else {
+    // CT-EC-NONCE-LENGTH: keep the masked magnitude at the authority's fixed top,
+    // `ceil(n / 64)` limbs, so the stored length is the mask's public geometry rather
+    // than a value-derived count. This is 9 for P-521's 521-bit order; using the
+    // pre-mask draw width instead would leave a zero limb on the curves whose order is
+    // a whole number of words (P-256, P-384) and break `BN_ucmp` against the range.
+    // The loop visits that whole width; `and_fallible` normalises and would reintroduce
+    // the length channel.
+    let width = (n as usize).div_ceil(64);
+    let Some(mut masked) = crate::bn::alloc::try_zeroed(width, 0u64) else {
         return 0;
     };
+    for (i, slot) in masked.iter_mut().enumerate() {
+        *slot = dst.d.get(i).copied().unwrap_or(0) & mask.get(i).copied().unwrap_or(0);
+    }
     drop(_quiet);
     let neg = dst.neg != 0;
-    if !store(Some(dst), masked, neg) {
+    if !store_consttime_fixed(Some(dst), masked, neg, width) {
         return 0;
     }
     dst.flags |= BN_FLG_FIXED_TOP;
@@ -2902,6 +2916,33 @@ mod tests {
 
             BN_free(a);
             BN_free(b);
+        }
+    }
+
+    /// `CT-EC-NONCE-LENGTH`: masking keeps the magnitude at its **pre-mask** (public
+    /// draw) width even when every bit above the mask is cleared, so a P-521 nonce whose
+    /// top nine bits are zero is not stored one limb short (the `2^-9` channel).
+    #[test]
+    fn the_fixed_top_mask_keeps_the_pre_mask_width() {
+        // A 9-limb value (bits 530 and 0) whose only bit above 520 is bit 530: masking
+        // to 521 bits leaves 1, and the top limb becomes zero. The normalising store
+        // this replaced trimmed the magnitude to a single limb instead.
+        // SAFETY: the object is allocated here and live for every call.
+        unsafe {
+            let a = BN_new();
+            assert_eq!(BN_set_bit(a, 530), 1);
+            assert_eq!(BN_set_bit(a, 0), 1);
+            let width = bn_get_top(a);
+            assert_eq!(width, 9, "the draw's public width is 9 limbs");
+            assert_eq!(ossl_bn_mask_bits_fixed_top(a, 521), 1);
+            assert_eq!(
+                bn_get_top(a),
+                width,
+                "the masked magnitude keeps the pre-mask public width"
+            );
+            assert_eq!(BN_get_word(a), 1, "the value is unchanged");
+            assert_eq!(BN_get_flags(a, BN_FLG_FIXED_TOP), BN_FLG_FIXED_TOP);
+            BN_free(a);
         }
     }
 

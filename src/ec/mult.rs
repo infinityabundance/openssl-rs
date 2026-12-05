@@ -571,7 +571,13 @@ pub(crate) unsafe extern "C" fn ossl_ec_scalar_mul_ladder(
             staged.install(dst);
             BN_set_flags(k, BN_FLG_CONSTTIME);
 
-            if crate::bn::bignum::BN_num_bits(k) > cardinality_bits || BN_is_negative(k) != 0 {
+            // CT-EC-NONCE-LENGTH: `BN_num_bits(k)` scans down to the top non-zero limb
+            // (`rposition`), re-reading the same value-derived length the admission
+            // constructor just normalised away. The constant-time form visits every limb
+            // under a mask, so the same 2^-9 top-limb event is not observable here.
+            if crate::bn::bignum::bn_num_bits_consttime(k) > cardinality_bits
+                || BN_is_negative(k) != 0
+            {
                 /*-
                  * this is an unusual input, and we don't guarantee
                  * constant-timeness

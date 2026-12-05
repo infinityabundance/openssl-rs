@@ -1693,7 +1693,7 @@ mod tests {
     };
     use crate::ec::kmeth::ECDH_compute_key;
     use crate::ec::lib::{EC_GROUP_free, EC_POINT_cmp};
-    use crate::runtime::obj::{NID_X9_62_prime256v1, NID_secp384r1};
+    use crate::runtime::obj::{NID_X9_62_prime256v1, NID_secp384r1, NID_secp521r1};
 
     /// `VALGRIND_MAKE_MEM_UNDEFINED` as the amd64 client request.
     ///
@@ -2045,6 +2045,11 @@ mod tests {
     /// P-384 order. Used by the `CT-ECDSA-FIXEDTOP` cases, which must reach the
     /// generic Montgomery arm (P-384 is not adopted by the typed P-256 path).
     const CT_D384_CANONICAL: [u8; 48] = ct_bytes(0x3f, 37);
+
+    /// A fixed P-521 private scalar: 66 bytes, top byte `0x01`, second `0x42`, so the
+    /// value is below the P-521 order (`0x01ff…`) and reaches the generic Montgomery
+    /// ladder without the variable-time reduction fallback.
+    const CT_D521_CANONICAL: [u8; 66] = ct_bytes(0x01, 65);
 
     /// The fixed synthetic input population for the T12 ctgrind cases.
     ///
@@ -5765,6 +5770,189 @@ mod tests {
             // Declassify the private scalar and the shared secret before comparing:
             // both are this case's authorised outputs, and the comparison must not
             // branch on the taint.
+            untaint_magnitude(priv_key);
+            valgrind_make_mem_defined(produced.as_mut_ptr(), produced.len());
+            assert_eq!(
+                produced, expected,
+                "a tainted-private ECDH secret equals the defined reference"
+            );
+
+            EC_POINT_free(peer_point);
+            EC_POINT_free(public);
+            BN_free(peer);
+            BN_free(d);
+            BN_CTX_free(ctx);
+            EC_KEY_free(ec);
+        }
+    }
+
+    /// ctgrind case for the generic Montgomery ladder on **P-521**: a scalar
+    /// multiplication with the scalar's magnitude and stored-length word tainted,
+    /// so the admission read and the setup guard are measured where the nonce arrives.
+    ///
+    /// Gate: `CTGRIND_TAINT=length valgrind --tool=memcheck --error-exitcode=99
+    /// <test-bin> --exact ec::ecdsa_ossl::tests::ctgrind_p521_scalar_mul_taints_scalar
+    /// --nocapture`.
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn ctgrind_p521_scalar_mul_taints_scalar() {
+        let scalar = CT_D521_CANONICAL;
+        // SAFETY: every pointer below is this case's own object, null-checked.
+        unsafe {
+            let ec = EC_KEY_new_by_curve_name(NID_secp521r1);
+            assert!(!ec.is_null(), "the P-521 key must allocate");
+            let group = EC_KEY_get0_group(ec);
+            assert!(!group.is_null());
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+            let d = fixed_bn(&scalar);
+            assert!(!d.is_null(), "the fixed scalar must convert");
+            let expected = EC_POINT_new(group);
+            let produced = EC_POINT_new(group);
+            assert!(!expected.is_null() && !produced.is_null());
+
+            assert_eq!(
+                EC_POINT_mul(group, expected, d, ptr::null(), ptr::null(), ctx),
+                1,
+                "the reference multiplication must succeed"
+            );
+
+            taint_magnitude(d);
+            assert_eq!(
+                EC_POINT_mul(group, produced, d, ptr::null(), ptr::null(), ctx),
+                1,
+                "the multiplication over a tainted scalar must succeed"
+            );
+
+            untaint_magnitude(d);
+            for b in [(*produced).x, (*produced).y, (*produced).z] {
+                if !b.is_null() {
+                    valgrind_make_mem_defined((*b).d.as_ptr() as *mut u8, (*b).d.len() * 8);
+                }
+            }
+            assert_eq!(
+                EC_POINT_cmp(group, produced, expected, ctx),
+                0,
+                "a tainted-scalar multiplication equals the defined reference"
+            );
+
+            EC_POINT_free(produced);
+            EC_POINT_free(expected);
+            BN_free(d);
+            BN_CTX_free(ctx);
+            EC_KEY_free(ec);
+        }
+    }
+
+    /// ctgrind case for **P-521 signing**: the nonce is drawn from the tainted private
+    /// scalar through the deterministic source, so the KDF's mask store, the ladder
+    /// admission and the setup guard are all on a secret-bearing path.
+    ///
+    /// Gate: `CTGRIND_TAINT=length valgrind --tool=memcheck --error-exitcode=99
+    /// <test-bin> --exact
+    /// ec::ecdsa_ossl::tests::ctgrind_p521_sign_taints_key_and_derived_nonce --nocapture`.
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn ctgrind_p521_sign_taints_key_and_derived_nonce() {
+        let dgst = CT_DIGEST_48;
+        let scalar = CT_D521_CANONICAL;
+        // SAFETY: every pointer below is this case's own object, null-checked.
+        unsafe {
+            let ec = ctgrind_key_on(NID_secp521r1, &scalar);
+            let priv_key = EC_KEY_get0_private_key(ec);
+            assert!(!priv_key.is_null());
+            taint_magnitude(priv_key);
+
+            let sig = {
+                let _source =
+                    crate::rand::rand_lib::deterministic_test_source::arm(0x1212_a1a1_5e5e_f0f0);
+                ECDSA_do_sign(dgst.as_ptr(), dgst.len() as c_int, ec)
+            };
+            assert!(
+                !sig.is_null(),
+                "the P-521 sign over a tainted key must succeed"
+            );
+            {
+                let _public = declare_signature_public(&*sig);
+                assert_eq!(
+                    ECDSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, sig, ec),
+                    1,
+                    "the declassified signature verifies against its key"
+                );
+            }
+
+            ECDSA_SIG_free(sig);
+            EC_KEY_free(ec);
+        }
+    }
+
+    /// ctgrind case for **P-521 ECDH**: the private scalar is tainted and the shared
+    /// x-coordinate leaves through the ladder and affine export.
+    ///
+    /// Gate: `CTGRIND_TAINT=length valgrind --tool=memcheck --error-exitcode=99
+    /// <test-bin> --exact
+    /// ec::ecdsa_ossl::tests::ctgrind_p521_ecdh_taints_private_scalar --nocapture`.
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn ctgrind_p521_ecdh_taints_private_scalar() {
+        let scalar = CT_D521_CANONICAL;
+        let peer_scalar = ct_bytes::<66>(0x01, 41);
+        // SAFETY: every pointer below is this case's own object, null-checked.
+        unsafe {
+            let ec = EC_KEY_new_by_curve_name(NID_secp521r1);
+            assert!(!ec.is_null(), "the P-521 key must allocate");
+            let group = EC_KEY_get0_group(ec);
+            assert!(!group.is_null());
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+            let d = fixed_bn(&scalar);
+            let peer = fixed_bn(&peer_scalar);
+            assert!(!d.is_null() && !peer.is_null());
+            assert_eq!(EC_KEY_set_private_key(ec, d), 1);
+
+            let public = EC_POINT_new(group);
+            let peer_point = EC_POINT_new(group);
+            assert!(!public.is_null() && !peer_point.is_null());
+            assert_eq!(
+                EC_POINT_mul(group, public, d, ptr::null(), ptr::null(), ctx),
+                1
+            );
+            assert_eq!(EC_KEY_set_public_key(ec, public), 1);
+            assert_eq!(
+                EC_POINT_mul(group, peer_point, peer, ptr::null(), ptr::null(), ctx),
+                1
+            );
+
+            let mut expected = [0u8; 66];
+            assert_eq!(
+                ECDH_compute_key(
+                    expected.as_mut_ptr().cast::<c_void>(),
+                    expected.len(),
+                    peer_point,
+                    ec,
+                    None,
+                ),
+                66,
+                "the reference ECDH must produce a 66-byte secret"
+            );
+
+            let priv_key = EC_KEY_get0_private_key(ec);
+            assert!(!priv_key.is_null());
+            taint_magnitude(priv_key);
+
+            let mut produced = [0u8; 66];
+            assert_eq!(
+                ECDH_compute_key(
+                    produced.as_mut_ptr().cast::<c_void>(),
+                    produced.len(),
+                    peer_point,
+                    ec,
+                    None,
+                ),
+                66,
+                "ECDH over a tainted private scalar must succeed"
+            );
+
             untaint_magnitude(priv_key);
             valgrind_make_mem_defined(produced.as_mut_ptr(), produced.len());
             assert_eq!(
