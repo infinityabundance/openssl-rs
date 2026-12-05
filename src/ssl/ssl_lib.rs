@@ -42,6 +42,7 @@ use core::sync::atomic::{AtomicI32, AtomicPtr, AtomicU64, Ordering};
 
 use crate::asn1::string::ASN1_STRING_free;
 use crate::bn::bignum::BigNum;
+use crate::crypto_abi::{ERR_peek_error, ERR_pop_to_mark, ERR_set_mark};
 use crate::crypto_async::async_wait::{
     ASYNC_WAIT_CTX_get_all_fds, ASYNC_WAIT_CTX_get_changed_fds, ASYNC_WAIT_CTX_get_status,
     AsyncWaitCtx, OsslAsyncFd,
@@ -73,7 +74,7 @@ use crate::runtime::err::err_reasons::{
     SSL_R_ERROR_IN_RECEIVED_CIPHER_LIST, SSL_R_ERROR_SETTING_TLSA_BASE_DOMAIN,
     SSL_R_NO_CIPHERS_SPECIFIED,
 };
-use crate::runtime::err::{raise_with, ERR_peek_error, ERR_pop_to_mark, ERR_set_mark};
+use crate::runtime::err::raise_with;
 use crate::runtime::ex_data::{
     CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_get_ex_data, CRYPTO_new_ex_data,
     CRYPTO_set_ex_data, CryptoExData, CRYPTO_EX_INDEX_SSL, CRYPTO_EX_INDEX_SSL_CTX,
@@ -8152,7 +8153,7 @@ pub unsafe extern "C" fn SSL_stateless(s: *mut Ssl) -> c_int {
             if SSL_clear(s) == 0 {
                 return 0;
             }
-            crate::runtime::err::ERR_clear_error();
+            crate::crypto_abi::ERR_clear_error();
             (*s).s3_flags |= TLS1_FLAGS_STATELESS;
             let ret = SSL_accept(s);
             (*s).s3_flags &= !TLS1_FLAGS_STATELESS;
@@ -14391,8 +14392,8 @@ mod downstream_compat_tests {
     #![allow(clippy::panic)]
 
     use super::*;
+    use crate::crypto_abi::ERR_clear_error;
     use crate::runtime::bio::{BIO_free, BIO_new_bio_pair, Bio};
-    use crate::runtime::err::ERR_clear_error;
     use crate::ssl::methods::TLS_method;
     use core::ffi::CStr;
 

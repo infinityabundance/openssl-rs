@@ -583,7 +583,7 @@ pub unsafe extern "C" fn SSL_load_client_CA_file_ex(
         unsafe { BIO_free(in_) };
         if !ret.is_null() {
             // Thread-local error state.
-            crate::runtime::err::ERR_clear_error();
+            crate::crypto_abi::ERR_clear_error();
         }
         ret
     })
@@ -778,7 +778,7 @@ unsafe fn add_uris_recursive(stack: *mut OpenSslStack, uri: *const c_char, depth
             OSSL_STORE_INFO_free(info);
         }
         if ok != 0 {
-            crate::runtime::err::ERR_clear_error();
+            crate::crypto_abi::ERR_clear_error();
         }
         OSSL_STORE_close(ctx);
     }

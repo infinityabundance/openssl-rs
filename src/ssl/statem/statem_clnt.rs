@@ -54,13 +54,13 @@
 use core::ffi::c_int;
 use core::sync::atomic::Ordering;
 
+use crate::crypto_abi::{ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark};
 use crate::packet::{
     WPACKET_close, WPACKET_get_length, WPACKET_put_bytes_u16, WPACKET_put_bytes_u8,
     WPACKET_start_sub_packet_len__, Wpacket,
 };
 use crate::rand::rand_lib::RAND_bytes;
 use crate::runtime::err::err_reasons::SSL_R_CERTIFICATE_VERIFY_FAILED;
-use crate::runtime::err::{ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark};
 use crate::runtime::foreign::OwnedCtx;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
@@ -4788,7 +4788,7 @@ mod server_hello_parse {
     #![allow(clippy::panic, clippy::expect_used)]
 
     use super::*;
-    use crate::runtime::err::{ERR_clear_error, ERR_get_error};
+    use crate::crypto_abi::{ERR_clear_error, ERR_get_error};
     use crate::ssl::crypto_abi::CRYPTO_free;
     use crate::ssl::ssl_lib::{SSL_CTX_free, SSL_CTX_new, SSL_free, SSL_new, SslCtx};
     use core::ffi::c_void;
@@ -5798,9 +5798,9 @@ mod certificate_request_sigalgs {
     #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
     use super::*;
+    use crate::crypto_abi::{ERR_clear_error, ERR_get_error};
     use crate::evp::pkey::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free, EvpPkey};
     use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_new, BIO_read};
-    use crate::runtime::err::{ERR_clear_error, ERR_get_error};
     use crate::runtime::obj as o;
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_lib::{SSL_CTX_free, SSL_CTX_new, SSL_free, SSL_new};
@@ -6248,6 +6248,7 @@ mod dhe_tests {
 
     use super::*;
     use crate::bn::bignum::{BN_bin2bn, BN_bn2bin, BN_free, BigNum};
+    use crate::crypto_abi::{ERR_clear_error, ERR_get_error};
     use crate::evp::digest::{EVP_DigestSign, EVP_DigestSignInit, EVP_MD_CTX_new};
     use crate::evp::legacy_sha::EVP_sha256;
     use crate::evp::pkey::{
@@ -6267,7 +6268,6 @@ mod dhe_tests {
         EVP_PKEY_CTX_set_rsa_pss_saltlen,
     };
     use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_new, BIO_read, BIO_write};
-    use crate::runtime::err::{ERR_clear_error, ERR_get_error};
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_ciph::ssl3_get_cipher_by_id;
     use crate::ssl::ssl_lib::{

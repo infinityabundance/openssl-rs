@@ -1,17 +1,24 @@
-//! The crypto artifact's exported memory ABI, as its consumers see it.
+//! The crypto artifact's exported ABI, as its consumers see it.
 //!
 //! Both the SSL tree (`src/ssl/`) and the crypto tree allocate, duplicate and
 //! cleanse through the C functions `libcrypto` exports (`CRYPTO_malloc`,
-//! `CRYPTO_free`, `OPENSSL_cleanse`, …). In the monolithic default build those
-//! symbols are defined by the memory module in `runtime`; the declarations here
-//! are the same symbols seen from the consumer side. Keeping the reference at
-//! the declared ABI rather than at the implementing Rust module is what lets a
-//! separate crypto artifact provide them: a consumer then links the definitions
-//! instead of naming the module that owns them.
+//! `CRYPTO_free`, `OPENSSL_cleanse`, …), and the SSL tree raises and inspects
+//! errors through the exported `ERR_*` entry points. In the monolithic default
+//! build those symbols are defined by the memory and error modules in
+//! `runtime`; the declarations here are the same symbols seen from the consumer
+//! side. Keeping the reference at the declared ABI rather than at the
+//! implementing Rust module is what lets a separate crypto artifact provide
+//! them: a consumer then links the definitions instead of naming the module that
+//! owns them.
 //!
 //! The declarations add no implementation and no exported symbol. Their calling
 //! convention, argument order and `file`/`line` seam are the definitions' own;
 //! `forensics/rt-split/SPLIT-OWNER-DEPS.tsv` records the edges they replace.
+//!
+//! Only the externally visible entry points are declared. Rust-internal helpers
+//! (`raise_with`, `peek_last_lib`, `peek_last_reason`) and the crate-private
+//! reason constants have no exported equivalent and deliberately stay on the
+//! private module.
 //!
 //! The test-only allocator-injection harness (`ssl::adv_alloc`), the
 //! `free_probe` instrument, and the allocator-installation entry points used
@@ -20,7 +27,7 @@
 //!
 //! SPDX-License-Identifier: Apache-2.0
 
-use core::ffi::{c_char, c_int, c_void};
+use core::ffi::{c_char, c_int, c_ulong, c_void};
 
 extern "C" {
     /// `void *CRYPTO_malloc(size_t num, const char *file, int line)`
@@ -157,6 +164,41 @@ extern "C" {
     pub(crate) fn OPENSSL_cleanse(ptr: *mut c_void, len: usize);
 }
 
+// --- Exported error ABI -----------------------------------------------------
+//
+// The `ERR_*` functions the crypto artifact exports. The SSL tree raises and
+// inspects errors through these symbols, so it names this block rather than the
+// private error module that implements the state. The definitions live in that
+// module; the coercion items below tie each declaration to them.
+unsafe extern "C" {
+    /// `void ERR_clear_error(void)`
+    pub(crate) safe fn ERR_clear_error();
+
+    /// `unsigned long ERR_get_error(void)`
+    pub(crate) safe fn ERR_get_error() -> c_ulong;
+
+    /// `unsigned long ERR_peek_error(void)`
+    pub(crate) safe fn ERR_peek_error() -> c_ulong;
+
+    /// `void ERR_new(void)`
+    pub(crate) safe fn ERR_new();
+
+    /// `void ERR_set_debug(const char *file, int line, const char *func)`
+    ///
+    /// # Safety
+    /// `file` and `func` must each be NULL or a NUL-terminated C string.
+    pub(crate) unsafe fn ERR_set_debug(file: *const c_char, line: c_int, func: *const c_char);
+
+    /// `int ERR_set_mark(void)`
+    pub(crate) safe fn ERR_set_mark() -> c_int;
+
+    /// `int ERR_pop_to_mark(void)`
+    pub(crate) safe fn ERR_pop_to_mark() -> c_int;
+
+    /// `int ERR_clear_last_mark(void)`
+    pub(crate) safe fn ERR_clear_last_mark() -> c_int;
+}
+
 // Compile-time agreement between each declaration above and its `#[no_mangle]`
 // definition in `crate::runtime::mem`.
 //
@@ -218,6 +260,30 @@ const _: unsafe extern "C" fn(*const c_void, *const c_void, usize) -> c_int =
     crate::runtime::mem::CRYPTO_memcmp;
 const _: unsafe extern "C" fn(*mut c_void, usize) = OPENSSL_cleanse;
 const _: unsafe extern "C" fn(*mut c_void, usize) = crate::runtime::mem::OPENSSL_cleanse;
+
+// The same agreement for the exported error ABI: each declaration above is
+// coerced, alongside its `#[no_mangle]` definition in the error module, to
+// one explicit `extern "C" fn` type, so a drift in arity, argument type, return
+// type or calling convention is a compile error. What is not covered is the
+// same as for the memory block: C symbol versioning and visibility, an external
+// implementation, and C widths beyond `c_int`/`c_ulong` on this target.
+const _: extern "C" fn() = ERR_clear_error;
+const _: extern "C" fn() = crate::runtime::err::ERR_clear_error;
+const _: extern "C" fn() -> c_ulong = ERR_get_error;
+const _: extern "C" fn() -> c_ulong = crate::runtime::err::ERR_get_error;
+const _: extern "C" fn() -> c_ulong = ERR_peek_error;
+const _: extern "C" fn() -> c_ulong = crate::runtime::err::ERR_peek_error;
+const _: extern "C" fn() = ERR_new;
+const _: extern "C" fn() = crate::runtime::err::ERR_new;
+const _: unsafe extern "C" fn(*const c_char, c_int, *const c_char) = ERR_set_debug;
+const _: unsafe extern "C" fn(*const c_char, c_int, *const c_char) =
+    crate::runtime::err::ERR_set_debug;
+const _: extern "C" fn() -> c_int = ERR_set_mark;
+const _: extern "C" fn() -> c_int = crate::runtime::err::ERR_set_mark;
+const _: extern "C" fn() -> c_int = ERR_pop_to_mark;
+const _: extern "C" fn() -> c_int = crate::runtime::err::ERR_pop_to_mark;
+const _: extern "C" fn() -> c_int = ERR_clear_last_mark;
+const _: extern "C" fn() -> c_int = crate::runtime::err::ERR_clear_last_mark;
 
 /// Typed facade over the exported [`OPENSSL_cleanse`] for `u8`-typed callers.
 ///

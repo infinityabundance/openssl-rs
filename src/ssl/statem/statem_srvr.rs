@@ -3223,7 +3223,7 @@ pub(crate) unsafe fn ssl_get_ec_curve_nid(pkey: *const crate::evp::pkey::EvpPkey
     // `OSSL_MAX_NAME_SIZE` — `crypto/objects/obj_local.h`.
     const OSSL_MAX_NAME_SIZE: usize = 50;
     let mut gname = [0 as core::ffi::c_char; OSSL_MAX_NAME_SIZE];
-    crate::runtime::err::ERR_set_mark();
+    crate::crypto_abi::ERR_set_mark();
     // SAFETY: `pkey` is live per the contract; `gname` is writable for its whole extent.
     let named = unsafe {
         crate::evp::pkey::EVP_PKEY_get_group_name(
@@ -3234,7 +3234,7 @@ pub(crate) unsafe fn ssl_get_ec_curve_nid(pkey: *const crate::evp::pkey::EvpPkey
         )
     } > 0;
     // A mark was set above; this discards the refused read's error when one was raised.
-    crate::runtime::err::ERR_pop_to_mark();
+    crate::crypto_abi::ERR_pop_to_mark();
     if named {
         // SAFETY: a positive answer means `gname` holds NUL-terminated text.
         return unsafe { crate::runtime::obj::OBJ_txt2nid(gname.as_ptr()) };
@@ -7078,6 +7078,7 @@ mod tls12_group_tests {
     use super::*;
     use core::ffi::{c_int, c_long, c_uint, c_void, CStr};
 
+    use crate::crypto_abi::{ERR_clear_error, ERR_get_error, ERR_peek_error};
     use crate::evp::asymcipher::{EVP_PKEY_encrypt, EVP_PKEY_encrypt_init};
     use crate::evp::legacy_sha::EVP_sha256;
     use crate::evp::pkey::{
@@ -7092,7 +7093,6 @@ mod tls12_group_tests {
         bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_free, BIO_new, BIO_new_bio_pair, BIO_read,
         BIO_write,
     };
-    use crate::runtime::err::{ERR_clear_error, ERR_get_error, ERR_peek_error};
     use crate::runtime::obj as o;
     use crate::ssl::methods::TLS_method;
     use crate::ssl::s3_lib::SSL_get0_group_name;
@@ -9854,9 +9854,9 @@ mod client_hello_parse_tests {
     use super::*;
     use core::ffi::c_long;
 
+    use crate::crypto_abi::ERR_clear_error;
+    use crate::crypto_abi::ERR_get_error;
     use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_new, BIO_read};
-    use crate::runtime::err::ERR_clear_error;
-    use crate::runtime::err::ERR_get_error;
     use crate::runtime::stack::{OPENSSL_sk_num, OPENSSL_sk_value};
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_ciph_table::SslCipher;

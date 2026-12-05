@@ -46,6 +46,7 @@
 use core::ffi::{c_char, c_int, CStr};
 use core::ptr;
 
+use crate::crypto_abi::{ERR_new, ERR_set_debug};
 use crate::runtime::bio::iolib::{BIO_read, BIO_write};
 use crate::runtime::bio::{
     BIO_ctrl, Bio, BIO_CTRL_FLUSH, BIO_FLAGS_IN_EOF, BIO_FLAGS_READ, BIO_FLAGS_WRITE,
@@ -54,7 +55,7 @@ use crate::runtime::err::err_reasons::{
     SSL_R_INVALID_ALERT, SSL_R_NO_RENEGOTIATION, SSL_R_PACKET_LENGTH_TOO_LONG,
     SSL_R_TOO_MANY_WARN_ALERTS, SSL_R_UNEXPECTED_EOF_WHILE_READING, SSL_R_UNKNOWN_ALERT_TYPE,
 };
-use crate::runtime::err::{openssl_rs_err_set_error, ERR_new, ERR_set_debug};
+use crate::runtime::err::openssl_rs_err_set_error;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::ssl::ssl_ciph_table::SSL_OP_IGNORE_UNEXPECTED_EOF;

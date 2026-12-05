@@ -1991,7 +1991,7 @@ mod t1_lib_sigalgs_tests {
 
     use super::*;
 
-    use crate::runtime::err::ERR_clear_error;
+    use crate::crypto_abi::ERR_clear_error;
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_lib::{SSL_CTX_free, SSL_CTX_new, SSL_free, SSL_new};
 
