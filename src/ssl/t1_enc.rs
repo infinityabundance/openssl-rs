@@ -32,12 +32,12 @@
 use core::ffi::{c_int, c_uint};
 use core::ptr;
 
-use crate::evp::cipher::{EVP_CIPHER_fetch, EVP_CIPHER_free, EVP_CIPHER_get_key_length};
-use crate::evp::cipher_ctx::{
+use crate::crypto_abi::{
     EVP_CIPHER_CTX_ctrl, EVP_CIPHER_CTX_free, EVP_CIPHER_CTX_new, EVP_DecryptFinal_ex,
     EVP_DecryptInit_ex, EVP_DecryptUpdate, EVP_EncryptFinal_ex, EVP_EncryptInit_ex,
     EVP_EncryptUpdate,
 };
+use crate::crypto_abi::{EVP_CIPHER_fetch, EVP_CIPHER_free, EVP_CIPHER_get_key_length};
 use crate::evp::digest::EVP_MD_get_size;
 use crate::evp::legacy_sha::{EVP_sha256, EVP_sha384};
 use crate::mac::hmac::HMAC;

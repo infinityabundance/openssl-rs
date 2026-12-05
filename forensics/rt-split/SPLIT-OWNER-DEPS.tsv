@@ -3313,7 +3313,23 @@ crypto	runtime	src/crypto_abi.rs	748	settings: *const crate::runtime::init::Open
 crypto	runtime	src/crypto_abi.rs	752	const _: unsafe extern "C" fn(u64, *const crate::runtime::init::OpenSslInitSettings) -> c_int =
 crypto	runtime	src/crypto_abi.rs	754	const _: unsafe extern "C" fn(u64, *const crate::runtime::init::OpenSslInitSettings) -> c_int =
 crypto	runtime	src/crypto_abi.rs	755	crate::runtime::init::OPENSSL_init_crypto;
-crypto	crypto_abi	src/crypto_abi.rs	759	/// This replaces the private `crate::crypto_abi::cleanse` at its call sites. The two
+crypto	evp	src/crypto_abi.rs	900	// definition in `crate::evp::cipher` and `crate::evp::cipher_ctx`. A drift in
+crypto	evp	src/crypto_abi.rs	900	// definition in `crate::evp::cipher` and `crate::evp::cipher_ctx`. A drift in
+crypto	evp	src/crypto_abi.rs	913	) -> *mut crate::evp_leaf::EvpCipher = crate::evp::cipher::EVP_CIPHER_fetch;
+crypto	evp	src/crypto_abi.rs	916	crate::evp::cipher::EVP_CIPHER_free;
+crypto	evp	src/crypto_abi.rs	920	crate::evp::cipher::EVP_CIPHER_get_key_length;
+crypto	evp	src/crypto_abi.rs	924	crate::evp::cipher::EVP_CIPHER_get_iv_length;
+crypto	evp	src/crypto_abi.rs	927	crate::evp::cipher_ctx::EVP_CIPHER_CTX_new;
+crypto	evp	src/crypto_abi.rs	930	crate::evp::cipher_ctx::EVP_CIPHER_CTX_free;
+crypto	evp	src/crypto_abi.rs	942	) -> c_int = crate::evp::cipher_ctx::EVP_CIPHER_CTX_ctrl;
+crypto	evp	src/crypto_abi.rs	946	crate::evp::cipher_ctx::EVP_CIPHER_CTX_get_iv_length;
+crypto	evp	src/crypto_abi.rs	960	) -> c_int = crate::evp::cipher_ctx::EVP_EncryptInit_ex;
+crypto	evp	src/crypto_abi.rs	974	) -> c_int = crate::evp::cipher_ctx::EVP_DecryptInit_ex;
+crypto	evp	src/crypto_abi.rs	988	) -> c_int = crate::evp::cipher_ctx::EVP_EncryptUpdate;
+crypto	evp	src/crypto_abi.rs	998	) -> c_int = crate::evp::cipher_ctx::EVP_EncryptFinal_ex;
+crypto	evp	src/crypto_abi.rs	1012	) -> c_int = crate::evp::cipher_ctx::EVP_DecryptUpdate;
+crypto	evp	src/crypto_abi.rs	1022	) -> c_int = crate::evp::cipher_ctx::EVP_DecryptFinal_ex;
+crypto	crypto_abi	src/crypto_abi.rs	1026	/// This replaces the private `crate::crypto_abi::cleanse` at its call sites. The two
 crypto	runtime	src/ct/ct_b64.rs	21	use crate::runtime::owned_buf::OwnedBuf;
 crypto	ct	src/ct/ct_b64.rs	25	use crate::ct::ct_log::{CTLOG_new_ex, Ctlog};
 crypto	ct	src/ct/ct_b64.rs	26	use crate::ct::ct_oct::o2i_SCT_signature;
@@ -12096,7 +12112,7 @@ ssl	runtime	src/ssl/ssl_cert_comp.rs	594	use crate::runtime::refcount::REF_DESTR
 ssl	context	src/ssl/ssl_ciph.rs	43	use crate::context::OSSL_LIB_CTX_get_data;
 ssl	crypto_abi	src/ssl/ssl_ciph.rs	44	use crate::crypto_abi::OBJ_nid2sn;
 ssl	crypto_abi	src/ssl/ssl_ciph.rs	45	use crate::crypto_abi::{ERR_pop_to_mark, ERR_set_mark};
-ssl	evp	src/ssl/ssl_ciph.rs	46	use crate::evp::cipher::{EVP_CIPHER_fetch, EVP_CIPHER_free};
+ssl	crypto_abi	src/ssl/ssl_ciph.rs	46	use crate::crypto_abi::{EVP_CIPHER_fetch, EVP_CIPHER_free};
 ssl	evp	src/ssl/ssl_ciph.rs	47	use crate::evp::digest::{EVP_MD_fetch, EVP_MD_free, EvpMd};
 ssl	evp	src/ssl/ssl_ciph.rs	48	use crate::evp::exchange::{EVP_KEYEXCH_fetch, EVP_KEYEXCH_free};
 ssl	evp	src/ssl/ssl_ciph.rs	49	use crate::evp::legacy_evp::EVP_get_digestbyname;
@@ -12168,9 +12184,9 @@ ssl	runtime	src/ssl/ssl_lib.rs	2926	pub(crate) type MemberCStrSlot<'a> = crate::
 ssl	runtime	src/ssl/ssl_lib.rs	3280	if sk.is_null() || crate::runtime::stack::OPENSSL_sk_num(sk) <= 0 {
 ssl	engine	src/ssl/ssl_lib.rs	3390	crate::engine::eng_init::ENGINE_finish((*ctx).client_cert_engine);
 ssl	evp	src/ssl/ssl_lib.rs	3797	crate::evp::digest::EVP_MD_CTX_free((*s).hs_md_ctx.cast());
-ssl	evp	src/ssl/ssl_lib.rs	3798	crate::evp::cipher_ctx::EVP_CIPHER_CTX_free((*s).enc_ctx.cast());
-ssl	evp	src/ssl/ssl_lib.rs	3799	crate::evp::cipher_ctx::EVP_CIPHER_CTX_free((*s).dec_ctx.cast());
-ssl	evp	src/ssl/ssl_lib.rs	3800	crate::evp::cipher::EVP_CIPHER_free((*s).tls13_cipher.cast());
+ssl	crypto_abi	src/ssl/ssl_lib.rs	3798	crate::crypto_abi::EVP_CIPHER_CTX_free((*s).enc_ctx.cast());
+ssl	crypto_abi	src/ssl/ssl_lib.rs	3799	crate::crypto_abi::EVP_CIPHER_CTX_free((*s).dec_ctx.cast());
+ssl	crypto_abi	src/ssl/ssl_lib.rs	3800	crate::crypto_abi::EVP_CIPHER_free((*s).tls13_cipher.cast());
 ssl	evp	src/ssl/ssl_lib.rs	3801	crate::evp::pkey::EVP_PKEY_free((*s).pkey.cast());
 ssl	evp	src/ssl/ssl_lib.rs	3802	crate::evp::pkey::EVP_PKEY_free((*s).peer_tmp.cast());
 ssl	x509	src/ssl/ssl_lib.rs	3813	crate::x509::t_x509::OSSL_STACK_OF_X509_free((*s).peer_chain);
@@ -12535,10 +12551,10 @@ ssl	evp	src/ssl/statem/statem_srvr.rs	4309	let mut pkey: *mut crate::evp::pkey::
 ssl	evp	src/ssl/statem/statem_srvr.rs	4339	use crate::evp::pkey::{EVP_PKEY_free, EVP_PKEY_get1_encoded_public_key};
 ssl	rand	src/ssl/statem/statem_srvr.rs	4478	if unsafe { crate::rand::rand_lib::RAND_bytes(ticket.as_mut_ptr(), TLS12_TICKET_LEN as c_int) }
 ssl	digest	src/ssl/statem/statem_srvr.rs	4515	crate::digest::sha2::SHA256(ticket.as_ptr(), TLS12_TICKET_LEN, digest.as_mut_ptr());
-ssl	evp	src/ssl/statem/statem_srvr.rs	4561	use crate::evp::cipher_ctx::{
+ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	4561	use crate::crypto_abi::{
 ssl	mac	src/ssl/statem/statem_srvr.rs	4564	use crate::mac::hmac::{HMAC_CTX_new, HMAC_Final, HMAC_Update};
 ssl	mac	src/ssl/statem/statem_srvr.rs	4605	let hctx = OwnedCtx::<crate::mac::hmac::HmacCtx>::new(HMAC_CTX_new())?;
-ssl	evp	src/ssl/statem/statem_srvr.rs	4693	use crate::evp::cipher_ctx::{
+ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	4693	use crate::crypto_abi::{
 ssl	mac	src/ssl/statem/statem_srvr.rs	4696	use crate::mac::hmac::{HMAC_CTX_new, HMAC_Final, HMAC_Update};
 ssl	mac	src/ssl/statem/statem_srvr.rs	4719	let Some(hctx) = OwnedCtx::<crate::mac::hmac::HmacCtx>::new(HMAC_CTX_new()) else {
 ssl	mac	src/ssl/statem/statem_srvr.rs	4745	let mlen = crate::mac::hmac::HMAC_size(hctx.as_ptr());
@@ -12613,8 +12629,8 @@ ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	9858	use crate::crypto_abi::ERR_cle
 ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	9859	use crate::crypto_abi::ERR_get_error;
 ssl	runtime	src/ssl/statem/statem_srvr.rs	9860	use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_read};
 ssl	runtime	src/ssl/statem/statem_srvr.rs	9861	use crate::runtime::stack::{OPENSSL_sk_num, OPENSSL_sk_value};
-ssl	evp	src/ssl/t1_enc.rs	35	use crate::evp::cipher::{EVP_CIPHER_fetch, EVP_CIPHER_free, EVP_CIPHER_get_key_length};
-ssl	evp	src/ssl/t1_enc.rs	36	use crate::evp::cipher_ctx::{
+ssl	crypto_abi	src/ssl/t1_enc.rs	35	use crate::crypto_abi::{
+ssl	crypto_abi	src/ssl/t1_enc.rs	40	use crate::crypto_abi::{EVP_CIPHER_fetch, EVP_CIPHER_free, EVP_CIPHER_get_key_length};
 ssl	evp	src/ssl/t1_enc.rs	41	use crate::evp::digest::EVP_MD_get_size;
 ssl	evp	src/ssl/t1_enc.rs	42	use crate::evp::legacy_sha::{EVP_sha256, EVP_sha384};
 ssl	mac	src/ssl/t1_enc.rs	43	use crate::mac::hmac::HMAC;
@@ -12656,8 +12672,8 @@ ssl	x509	src/ssl/t1_trce.rs	44	use crate::x509::t_x509::X509_print_ex;
 ssl	x509	src/ssl/t1_trce.rs	45	use crate::x509::x_name::{d2i_X509_NAME, X509_NAME_free};
 ssl	x509	src/ssl/t1_trce.rs	46	use crate::x509::x_pubkey::d2i_PUBKEY_ex;
 ssl	x509	src/ssl/t1_trce.rs	47	use crate::x509::x_x509::{d2i_X509, X509_free, X509_new_ex};
-ssl	evp	src/ssl/tls13_enc.rs	52	use crate::evp::cipher::{
-ssl	evp	src/ssl/tls13_enc.rs	55	use crate::evp::cipher_ctx::{
+ssl	crypto_abi	src/ssl/tls13_enc.rs	52	use crate::crypto_abi::{
+ssl	crypto_abi	src/ssl/tls13_enc.rs	57	use crate::crypto_abi::{
 ssl	evp	src/ssl/tls13_enc.rs	60	use crate::evp::digest::{
 ssl	evp	src/ssl/tls13_enc.rs	64	use crate::evp::exchange::{EVP_PKEY_derive, EVP_PKEY_derive_init, EVP_PKEY_derive_set_peer};
 ssl	evp	src/ssl/tls13_enc.rs	65	use crate::evp::legacy_sha::{EVP_sha256, EVP_sha384};

@@ -3795,9 +3795,9 @@ unsafe impl CtxDestroy for Ssl {
             BIO_free_all((*s).rbio);
             // Phase 17.2c — release the reduced key-schedule and record-protection state.
             crate::evp::digest::EVP_MD_CTX_free((*s).hs_md_ctx.cast());
-            crate::evp::cipher_ctx::EVP_CIPHER_CTX_free((*s).enc_ctx.cast());
-            crate::evp::cipher_ctx::EVP_CIPHER_CTX_free((*s).dec_ctx.cast());
-            crate::evp::cipher::EVP_CIPHER_free((*s).tls13_cipher.cast());
+            crate::crypto_abi::EVP_CIPHER_CTX_free((*s).enc_ctx.cast());
+            crate::crypto_abi::EVP_CIPHER_CTX_free((*s).dec_ctx.cast());
+            crate::crypto_abi::EVP_CIPHER_free((*s).tls13_cipher.cast());
             crate::evp::pkey::EVP_PKEY_free((*s).pkey.cast());
             crate::evp::pkey::EVP_PKEY_free((*s).peer_tmp.cast());
             // The TLS1.3 hybrid shared secret is secret-bearing and is wiped before the connection

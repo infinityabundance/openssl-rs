@@ -43,7 +43,7 @@ use core::ptr;
 use crate::context::OSSL_LIB_CTX_get_data;
 use crate::crypto_abi::OBJ_nid2sn;
 use crate::crypto_abi::{ERR_pop_to_mark, ERR_set_mark};
-use crate::evp::cipher::{EVP_CIPHER_fetch, EVP_CIPHER_free};
+use crate::crypto_abi::{EVP_CIPHER_fetch, EVP_CIPHER_free};
 use crate::evp::digest::{EVP_MD_fetch, EVP_MD_free, EvpMd};
 use crate::evp::exchange::{EVP_KEYEXCH_fetch, EVP_KEYEXCH_free};
 use crate::evp::legacy_evp::EVP_get_digestbyname;

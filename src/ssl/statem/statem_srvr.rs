@@ -4558,7 +4558,7 @@ const EVP_MAX_IV_LENGTH: usize = 16;
 /// # Safety
 /// `s` is live with a set handshake session.
 unsafe fn construct_stateless_ticket(s: *mut Ssl) -> Option<Vec<u8>> {
-    use crate::evp::cipher_ctx::{
+    use crate::crypto_abi::{
         EVP_CIPHER_CTX_get_iv_length, EVP_CIPHER_CTX_new, EVP_EncryptFinal_ex, EVP_EncryptUpdate,
     };
     use crate::mac::hmac::{HMAC_CTX_new, HMAC_Final, HMAC_Update};
@@ -4690,7 +4690,7 @@ unsafe fn construct_stateless_ticket(s: *mut Ssl) -> Option<Vec<u8>> {
 /// # Safety
 /// `s` is live; `etick` readable for `eticklen`.
 unsafe fn tls13_decrypt_ticket(s: *mut Ssl, etick: &[u8]) -> *mut crate::ssl::ssl_lib::SslSession {
-    use crate::evp::cipher_ctx::{
+    use crate::crypto_abi::{
         EVP_CIPHER_CTX_get_iv_length, EVP_CIPHER_CTX_new, EVP_DecryptFinal_ex, EVP_DecryptUpdate,
     };
     use crate::mac::hmac::{HMAC_CTX_new, HMAC_Final, HMAC_Update};

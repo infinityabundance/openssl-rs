@@ -754,6 +754,273 @@ const _: unsafe extern "C" fn(u64, *const crate::runtime::init::OpenSslInitSetti
 const _: unsafe extern "C" fn(u64, *const crate::runtime::init::OpenSslInitSettings) -> c_int =
     crate::runtime::init::OPENSSL_init_crypto;
 
+// --- Exported cipher ABI ----------------------------------------------------
+//
+// The `EVP_CIPHER_*` and `EVP_CIPHER_CTX_*` entry points the cipher family
+// exports. The SSL tree names this block instead of the implementing
+// `evp::cipher` and `evp::cipher_ctx` modules. The handle types come from the
+// dependency-free `evp_leaf` module, so a declaration here does not recreate the
+// `ssl -> evp` edge the call-site repointing removes.
+unsafe extern "C" {
+    /// `EVP_CIPHER *EVP_CIPHER_fetch(OSSL_LIB_CTX *ctx, const char *algorithm, const char *properties)`
+    ///
+    /// # Safety
+    /// `ctx` must be NULL or a live library context; `algorithm` and
+    /// `properties` must each be NULL or a NUL-terminated C string.
+    pub(crate) unsafe fn EVP_CIPHER_fetch(
+        ctx: *mut c_void,
+        algorithm: *const c_char,
+        properties: *const c_char,
+    ) -> *mut crate::evp_leaf::EvpCipher;
+
+    /// `void EVP_CIPHER_free(EVP_CIPHER *cipher)`
+    ///
+    /// # Safety
+    /// `cipher` must be NULL or a live handle whose ownership is released here.
+    pub(crate) unsafe fn EVP_CIPHER_free(cipher: *mut crate::evp_leaf::EvpCipher);
+
+    /// `int EVP_CIPHER_get_key_length(const EVP_CIPHER *cipher)`
+    ///
+    /// # Safety
+    /// `cipher` must be NULL or a live handle.
+    pub(crate) unsafe fn EVP_CIPHER_get_key_length(
+        cipher: *const crate::evp_leaf::EvpCipher,
+    ) -> c_int;
+
+    /// `int EVP_CIPHER_get_iv_length(const EVP_CIPHER *cipher)`
+    ///
+    /// # Safety
+    /// `cipher` must be NULL or a live handle.
+    pub(crate) unsafe fn EVP_CIPHER_get_iv_length(
+        cipher: *const crate::evp_leaf::EvpCipher,
+    ) -> c_int;
+
+    /// `EVP_CIPHER_CTX *EVP_CIPHER_CTX_new(void)`
+    pub(crate) unsafe fn EVP_CIPHER_CTX_new() -> *mut crate::evp_leaf::EvpCipherCtx;
+
+    /// `void EVP_CIPHER_CTX_free(EVP_CIPHER_CTX *ctx)`
+    ///
+    /// # Safety
+    /// `ctx` must be NULL or a live context whose ownership is released here.
+    pub(crate) unsafe fn EVP_CIPHER_CTX_free(ctx: *mut crate::evp_leaf::EvpCipherCtx);
+
+    /// `int EVP_CIPHER_CTX_ctrl(EVP_CIPHER_CTX *ctx, int type, int arg, void *ptr)`
+    ///
+    /// # Safety
+    /// `ctx` must be live; `ptr` must satisfy the control's own argument contract.
+    pub(crate) unsafe fn EVP_CIPHER_CTX_ctrl(
+        ctx: *mut crate::evp_leaf::EvpCipherCtx,
+        type_: c_int,
+        arg: c_int,
+        ptr_: *mut c_void,
+    ) -> c_int;
+
+    /// `int EVP_CIPHER_CTX_get_iv_length(const EVP_CIPHER_CTX *ctx)`
+    ///
+    /// # Safety
+    /// `ctx` must be NULL or a live context.
+    pub(crate) unsafe fn EVP_CIPHER_CTX_get_iv_length(
+        ctx: *const crate::evp_leaf::EvpCipherCtx,
+    ) -> c_int;
+
+    /// `int EVP_EncryptInit_ex(EVP_CIPHER_CTX *ctx, const EVP_CIPHER *cipher, ENGINE *impl, const unsigned char *key, const unsigned char *iv)`
+    ///
+    /// # Safety
+    /// `ctx` must be live; `cipher`, `impl`, `key` and `iv` follow the
+    /// function's own NULL-or-valid argument contract.
+    pub(crate) unsafe fn EVP_EncryptInit_ex(
+        ctx: *mut crate::evp_leaf::EvpCipherCtx,
+        cipher: *const crate::evp_leaf::EvpCipher,
+        impl_: *mut c_void,
+        key: *const c_uchar,
+        iv: *const c_uchar,
+    ) -> c_int;
+
+    /// `int EVP_DecryptInit_ex(EVP_CIPHER_CTX *ctx, const EVP_CIPHER *cipher, ENGINE *impl, const unsigned char *key, const unsigned char *iv)`
+    ///
+    /// # Safety
+    /// `ctx` must be live; `cipher`, `impl`, `key` and `iv` follow the
+    /// function's own NULL-or-valid argument contract.
+    pub(crate) unsafe fn EVP_DecryptInit_ex(
+        ctx: *mut crate::evp_leaf::EvpCipherCtx,
+        cipher: *const crate::evp_leaf::EvpCipher,
+        impl_: *mut c_void,
+        key: *const c_uchar,
+        iv: *const c_uchar,
+    ) -> c_int;
+
+    /// `int EVP_EncryptUpdate(EVP_CIPHER_CTX *ctx, unsigned char *out, int *outl, const unsigned char *in, int inl)`
+    ///
+    /// # Safety
+    /// `ctx` must be live; `out` must be writable for the produced ciphertext and
+    /// `in` readable for `inl` bytes; `outl` must be writable.
+    pub(crate) unsafe fn EVP_EncryptUpdate(
+        ctx: *mut crate::evp_leaf::EvpCipherCtx,
+        out: *mut c_uchar,
+        outl: *mut c_int,
+        in_: *const c_uchar,
+        inl: c_int,
+    ) -> c_int;
+
+    /// `int EVP_EncryptFinal_ex(EVP_CIPHER_CTX *ctx, unsigned char *out, int *outl)`
+    ///
+    /// # Safety
+    /// `ctx` must be live; `out` must be writable for a block and `outl` writable.
+    pub(crate) unsafe fn EVP_EncryptFinal_ex(
+        ctx: *mut crate::evp_leaf::EvpCipherCtx,
+        out: *mut c_uchar,
+        outl: *mut c_int,
+    ) -> c_int;
+
+    /// `int EVP_DecryptUpdate(EVP_CIPHER_CTX *ctx, unsigned char *out, int *outl, const unsigned char *in, int inl)`
+    ///
+    /// # Safety
+    /// `ctx` must be live; `out` must be writable for the produced plaintext and
+    /// `in` readable for `inl` bytes; `outl` must be writable.
+    pub(crate) unsafe fn EVP_DecryptUpdate(
+        ctx: *mut crate::evp_leaf::EvpCipherCtx,
+        out: *mut c_uchar,
+        outl: *mut c_int,
+        in_: *const c_uchar,
+        inl: c_int,
+    ) -> c_int;
+
+    /// `int EVP_DecryptFinal_ex(EVP_CIPHER_CTX *ctx, unsigned char *out, int *outl)`
+    ///
+    /// # Safety
+    /// `ctx` must be live; `out` must be writable for a block and `outl` writable.
+    pub(crate) unsafe fn EVP_DecryptFinal_ex(
+        ctx: *mut crate::evp_leaf::EvpCipherCtx,
+        out: *mut c_uchar,
+        outl: *mut c_int,
+    ) -> c_int;
+}
+
+// Compile-time agreement between each declaration above and its `#[no_mangle]`
+// definition in `crate::evp::cipher` and `crate::evp::cipher_ctx`. A drift in
+// arity, argument type, return type or calling convention makes either side fail
+// to type-check. `EVP_CIPHER_CTX_new` is a safe `extern "C" fn`; a safe function
+// item coerces to the `unsafe extern "C" fn` type the declaration names.
+const _: unsafe extern "C" fn(
+    *mut c_void,
+    *const c_char,
+    *const c_char,
+) -> *mut crate::evp_leaf::EvpCipher = EVP_CIPHER_fetch;
+const _: unsafe extern "C" fn(
+    *mut c_void,
+    *const c_char,
+    *const c_char,
+) -> *mut crate::evp_leaf::EvpCipher = crate::evp::cipher::EVP_CIPHER_fetch;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpCipher) = EVP_CIPHER_free;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpCipher) =
+    crate::evp::cipher::EVP_CIPHER_free;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpCipher) -> c_int =
+    EVP_CIPHER_get_key_length;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpCipher) -> c_int =
+    crate::evp::cipher::EVP_CIPHER_get_key_length;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpCipher) -> c_int =
+    EVP_CIPHER_get_iv_length;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpCipher) -> c_int =
+    crate::evp::cipher::EVP_CIPHER_get_iv_length;
+const _: unsafe extern "C" fn() -> *mut crate::evp_leaf::EvpCipherCtx = EVP_CIPHER_CTX_new;
+const _: unsafe extern "C" fn() -> *mut crate::evp_leaf::EvpCipherCtx =
+    crate::evp::cipher_ctx::EVP_CIPHER_CTX_new;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpCipherCtx) = EVP_CIPHER_CTX_free;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpCipherCtx) =
+    crate::evp::cipher_ctx::EVP_CIPHER_CTX_free;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpCipherCtx,
+    c_int,
+    c_int,
+    *mut c_void,
+) -> c_int = EVP_CIPHER_CTX_ctrl;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpCipherCtx,
+    c_int,
+    c_int,
+    *mut c_void,
+) -> c_int = crate::evp::cipher_ctx::EVP_CIPHER_CTX_ctrl;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpCipherCtx) -> c_int =
+    EVP_CIPHER_CTX_get_iv_length;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpCipherCtx) -> c_int =
+    crate::evp::cipher_ctx::EVP_CIPHER_CTX_get_iv_length;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpCipherCtx,
+    *const crate::evp_leaf::EvpCipher,
+    *mut c_void,
+    *const c_uchar,
+    *const c_uchar,
+) -> c_int = EVP_EncryptInit_ex;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpCipherCtx,
+    *const crate::evp_leaf::EvpCipher,
+    *mut c_void,
+    *const c_uchar,
+    *const c_uchar,
+) -> c_int = crate::evp::cipher_ctx::EVP_EncryptInit_ex;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpCipherCtx,
+    *const crate::evp_leaf::EvpCipher,
+    *mut c_void,
+    *const c_uchar,
+    *const c_uchar,
+) -> c_int = EVP_DecryptInit_ex;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpCipherCtx,
+    *const crate::evp_leaf::EvpCipher,
+    *mut c_void,
+    *const c_uchar,
+    *const c_uchar,
+) -> c_int = crate::evp::cipher_ctx::EVP_DecryptInit_ex;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpCipherCtx,
+    *mut c_uchar,
+    *mut c_int,
+    *const c_uchar,
+    c_int,
+) -> c_int = EVP_EncryptUpdate;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpCipherCtx,
+    *mut c_uchar,
+    *mut c_int,
+    *const c_uchar,
+    c_int,
+) -> c_int = crate::evp::cipher_ctx::EVP_EncryptUpdate;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpCipherCtx,
+    *mut c_uchar,
+    *mut c_int,
+) -> c_int = EVP_EncryptFinal_ex;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpCipherCtx,
+    *mut c_uchar,
+    *mut c_int,
+) -> c_int = crate::evp::cipher_ctx::EVP_EncryptFinal_ex;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpCipherCtx,
+    *mut c_uchar,
+    *mut c_int,
+    *const c_uchar,
+    c_int,
+) -> c_int = EVP_DecryptUpdate;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpCipherCtx,
+    *mut c_uchar,
+    *mut c_int,
+    *const c_uchar,
+    c_int,
+) -> c_int = crate::evp::cipher_ctx::EVP_DecryptUpdate;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpCipherCtx,
+    *mut c_uchar,
+    *mut c_int,
+) -> c_int = EVP_DecryptFinal_ex;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpCipherCtx,
+    *mut c_uchar,
+    *mut c_int,
+) -> c_int = crate::evp::cipher_ctx::EVP_DecryptFinal_ex;
+
 /// Typed facade over the exported [`OPENSSL_cleanse`] for `u8`-typed callers.
 ///
 /// This replaces the private `crate::crypto_abi::cleanse` at its call sites. The two
