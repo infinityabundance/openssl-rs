@@ -5,6 +5,8 @@ No source, build-script, export or ledger-mechanism change was landed. `RT-ALLOC
 moves `OPEN → BLOCKED` with the exact blocking dependency chain below. This is a
 report, not a promotion: §7 (`SAFETY_DISCHARGED`) is not claimed for anything.
 
+> Compute routing plan (TLS 1.2 PRF, TLS 1.3 HKDF, Finished HMAC, ticket SHA-256): see [`COMPUTE-ROUTING-PLAN.md`](COMPUTE-ROUTING-PLAN.md). Not a status change; `SSL-EXECUTES-HMAC-DIGEST` stays OPEN.
+
 **Update (step 0):** the prerequisite crypto-artifact crate build is now green.
 The measured failure was **26** unresolved `crate::ssl::ssl_ciph_table`
 references, not 19 (14 `E0432` + 12 `E0433`; the earlier count omitted the
