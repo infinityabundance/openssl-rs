@@ -1,0 +1,35 @@
+# Normalising-store sites on secret-marked values, reached by the
+# representative secret-bearing operations in
+# `src/bn/implicit_flow.rs::tests`.
+#
+# Format: `path:line  reason`. Every line needs a reason. A new site fails the
+# test until it is classified here; a stale entry fails too.
+#
+# This file is the observed-site registry, not an approval list. A `BOUNDARY:`
+# reason is a deliberate publication/declassification point; a `FINDING:`
+# reason is a genuine latent implicit-flow source that remains OPEN in
+# docs/TODO-LEDGER.json (CT-IMPLICIT-FLOW-SOURCES). Operations are the ones the
+# test drove. The authority (`bn_correct_top`) also trims at the generic BN
+# stores, so a FINDING is authority-identical, not a crate deviation.
+
+# --- published signature components: deliberate boundary -------------------
+src/dsa/ossl.rs:369  BOUNDARY: DSA published signature component s; mont_scale_order's non-fixed store; authority normalises the returned s at dsa_ossl.c
+src/sm2/sign.rs:441  BOUNDARY: SM2 published signature component s; mont_scale_order's non-fixed store; authority normalises the returned s at sm2_sign.c
+
+# --- documented declassification boundary ---------------------------------
+src/ec/smpl.rs:2922  BOUNDARY: declassify_coordinate, the P-256 engine's typed exit to the exported BIGNUM; length becomes observer-visible only here
+
+# --- genuine latent sources: internal arithmetic on secret-marked values ---
+src/bn/arith.rs:141   FINDING: BN_add normalises a secret-marked sum (dsa-sign, ecdh, sm2-sign); authority bn_correct_top trims too; downstream length read NOT traced
+src/bn/arith.rs:177   FINDING: BN_sub normalises a secret-marked difference (ecdh, sm2-sign); authority trims too; downstream read NOT traced
+src/bn/arith.rs:203   FINDING: BN_uadd normalises a secret-marked sum (ecdh, sm2-sign); authority trims too; downstream read NOT traced
+src/bn/arith.rs:294   FINDING: BN_usub normalises a secret-marked difference (ecdh, sm2-sign); authority trims too; downstream read NOT traced
+src/bn/arith.rs:469   FINDING: BN_mul normalises a secret-marked product (ecdh); authority trims too; downstream read NOT traced
+src/bn/arith.rs:649   FINDING: BN_nnmod normalises a secret-derived remainder (ecdh); authority trims too; downstream read NOT traced
+src/bn/arith.rs:805   FINDING: mod_add_reduced_ct's store_consttime trims a secret-marked modular sum (ecdh, sm2-sign); fixed-pattern scan, value-derived stored length
+src/bn/arith.rs:1292  FINDING: mod_inverse_impl's constant-time branch trims a secret inverse (dsa-sign, ecdh); k^-1 / blinding inverse is internal
+src/bn/arith.rs:1382  FINDING: BN_lshift normalises a secret-derived shift (ecdh, sm2-sign); authority trims too; downstream read NOT traced
+src/bn/bignum.rs:1781 FINDING: from_bytes (BN_bin2bn) normalises secret input bytes (ecdh, sm2-sign); a leading zero byte shortens the stored length
+src/bn/mont.rs:1155   FINDING: BN_from_montgomery normalises a secret-derived residue (sm2-sign); authority trims too; downstream read NOT traced
+src/bn/mont.rs:1347   FINDING: BN_mod_mul_montgomery normalises a secret product (sm2-sign); authority trims too; downstream read NOT traced
+src/bn/mont.rs:1925   FINDING: BN_mod_exp_mont_consttime's store_consttime trims a secret-exponent result (sm2-sign); the fixed_top arm is the safe alternative

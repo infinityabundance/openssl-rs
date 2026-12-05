@@ -2885,6 +2885,7 @@ pub(crate) fn store_coordinate(dst: &mut BigNum, src: &[limbs::Limb]) -> bool {
 /// The write expressed as a safe operation on a `&mut BigNum`; an internal
 /// caller that already owns the destination does not need an `unsafe` block. The
 /// value-derived length and the branchless trim are identical.
+#[cfg_attr(test, track_caller)]
 pub(crate) fn store_coordinate_owned(bn: &mut BigNum, src: &[limbs::Limb]) -> bool {
     if bn.d.capacity() < src.len() && !limbs::reserve_cleansed(&mut bn.d, src.len()) {
         return false;
@@ -2895,6 +2896,15 @@ pub(crate) fn store_coordinate_owned(bn: &mut BigNum, src: &[limbs::Limb]) -> bo
     // conditional jump; the result is byte-identical to the loop trim.
     limbs::normalise_branchless(&mut bn.d);
     bn.neg = 0;
+    // A ladder coordinate carries `BN_FLG_CONSTTIME`; its own write-back is a
+    // normalising store, so name the caller for the implicit-flow tripwire.
+    #[cfg(test)]
+    if bn.flags & (crate::bn::bignum::BN_FLG_SECURE | crate::bn::bignum::BN_FLG_CONSTTIME) != 0 {
+        crate::bn::implicit_flow::probe::record(
+            core::panic::Location::caller(),
+            bn.d.len() != src.len(),
+        );
+    }
     true
 }
 

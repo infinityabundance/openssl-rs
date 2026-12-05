@@ -75,6 +75,11 @@ pub(crate) mod intern;
 // `BN_*` surface. Test-only; defines no export.
 #[cfg(test)]
 mod invariance;
+// Test-only tripwire that records the callers of normalising stores on
+// secret-marked values, so an implicit-flow source can be named and whitelisted.
+// Compiled out of every non-test build.
+#[cfg(test)]
+pub(crate) mod implicit_flow;
 pub mod kron;
 pub mod limbs;
 pub(crate) mod mersenne;

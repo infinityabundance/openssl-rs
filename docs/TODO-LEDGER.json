@@ -11,14 +11,14 @@
     "CLOSED"
   ],
   "summary": {
-    "total": 85,
+    "total": 86,
     "DONE": 56,
-    "OPEN": 20,
+    "OPEN": 21,
     "CLOSED": 3,
     "NOT_RUN": 3,
     "BLOCKED": 3
   },
-  "current_test_floor": "2807 passed / 0 failed / 56 ignored",
+  "current_test_floor": "2808 passed / 0 failed / 56 ignored",
   "items": [
     {
       "id": "CI-CALLBACK",
@@ -633,8 +633,16 @@
       "area": "CT",
       "item": "ctgrind cannot see a length produced by control flow (implicit flow), even with the BigNum stored-length word tainted",
       "status": "DONE",
-      "evidence": "DONE as-recorded (a documented instrument limitation, not a measured discharge and not a constant-time result). Length-word taint reaches a length read from tainted data, not a length produced by control flow. The P-521 nonce is the worked example: after the mask the stored length was a function of the nonce with no tainted value flowing into it, so CTGRIND_TAINT=length reports 13/32/13 contexts before and after and cannot distinguish a real implicit-flow fix from no change. Therefore a count bounds explicit flows only; an implicit-flow fix needs a structural argument plus behavioural equivalence (as EC-NONCE-LENGTH-CHANNEL did with PFP-11 byte identity), and the Minerva-class leaks are implicit by nature and will not appear as context counts. This does not assert the absence of implicit flows. Survey forensics/ct-survey/LENGTH-READ-SURVEY.md, second instrument-limitation section.",
-      "next": "none as a record; any future implicit-flow claim needs a different instrument, or a structural argument plus PFP-11 byte identity, not a length-taint context count."
+      "evidence": "DONE as-recorded (a documented instrument limitation, not a measured discharge and not a constant-time result). Length-word taint reaches a length read from tainted data, not a length produced by control flow. The P-521 nonce is the worked example: after the mask the stored length was a function of the nonce with no tainted value flowing into it, so CTGRIND_TAINT=length reports 13/32/13 contexts before and after and cannot distinguish a real implicit-flow fix from no change. Therefore a count bounds explicit flows only; an implicit-flow fix needs a structural argument plus behavioural equivalence (as EC-NONCE-LENGTH-CHANNEL did with PFP-11 byte identity), and the Minerva-class leaks are implicit by nature and will not appear as context counts. This does not assert the absence of implicit flows. Survey forensics/ct-survey/LENGTH-READ-SURVEY.md, second instrument-limitation section. BUILT 2026-12-05 (staging@4db7f07cc plus working-tree change; receipt forensics/ct-implicit-flow/TRIPWIRE.md, registry forensics/ct-implicit-flow/SITES.whitelist): a test-only tripwire now enumerates the sources structurally without taint analysis. Measured callers of bignum::store (when the destination carries BN_FLG_SECURE or BN_FLG_CONSTTIME), bignum::store_consttime (the constant-time store, unconditionally) and ec::smpl::store_coordinate_owned (when the coordinate is CONSTTIME) across RSA-1024 CRT sign/decrypt, P-256 ECDSA sign, P-256 ECDH, the pinned courts/phase17 DSA key, the SM2 Annex A vector and ffdhe2048 DH agreement: 16 distinct normalise-on-secret sites, 3 deliberate boundaries and 13 untraced latent sources; RSA CRT/decrypt and DH agreement recorded zero. The trim's own branch is visible to ctgrind while a downstream length read is not, so normalise-on-secret events are a lower bound on the implicit-flow class; the width of any leak is not measured. Gate: fmt, clippy -D warnings, full library suite (floor updated separately); docs_consistency exit 0.",
+      "next": "none as a record; source enumeration and the 13 open sources are CT-IMPLICIT-FLOW-SOURCES, and any future implicit-flow fix still needs behavioural equivalence (PFP-11 byte identity), not a length-taint context count."
+    },
+    {
+      "id": "CT-IMPLICIT-FLOW-SOURCES",
+      "area": "CT",
+      "item": "Normalising stores on secret-marked values record 16 distinct sites across the representative secret-bearing operations; 13 latent implicit-flow sources remain untraced downstream",
+      "status": "OPEN",
+      "evidence": "Built 2026-12-05 on staging@4db7f07cc plus the working-tree change; receipt forensics/ct-implicit-flow/TRIPWIRE.md, registry forensics/ct-implicit-flow/SITES.whitelist. The test-only probe in src/bn/implicit_flow.rs (cfg(test) only, no production path) records the #[track_caller] callers of the normalising stores and a test drives RSA-1024 CRT sign and decrypt, P-256 ECDSA sign, P-256 ECDH, the pinned 1024/224 courts/phase17 DSA key, the SM2 Annex A vector and ffdhe2048 DH agreement, then requires the recorded set to equal the checked-in whitelist. 16 distinct sites were recorded; none actually trimmed on this input, so the set is the source context set, not a trim count. 3 are deliberate boundaries: DSA published s src/dsa/ossl.rs:369, SM2 published s src/sm2/sign.rs:441, and the P-256 declassify_coordinate src/ec/smpl.rs:2922. The other 13 are genuine latent sources: src/bn/arith.rs:141 (BN_add), :177 (BN_sub), :203 (BN_uadd), :294 (BN_usub), :469 (BN_mul), :649 (BN_nnmod), :805 (mod_add_reduced_ct), :1292 (mod_inverse_impl consttime), :1382 (BN_lshift); src/bn/bignum.rs:1781 (BN_bin2bn from_bytes); src/bn/mont.rs:1155 (BN_from_montgomery), :1347 (BN_mod_mul_montgomery), :1925 (BN_mod_exp_mont_consttime consttime store). Operations reaching them are printed by the test: dsa-sign, ecdh and sm2-sign; RSA CRT sign/decrypt and DH agreement recorded zero. The authority trims at the same generic BN stores (bn_correct_top), so the 13 are authority-identical rather than crate substitutions; their downstream stored-length read is NOT traced here, so no leak is claimed and none is excluded. This is a source lower bound, not a width measurement.",
+      "next": "Trace the downstream stored-length read for each FINDING site in the operation that reaches it, then either fix the read (fixed-width store) or record an authorised-boundary argument; re-run the whitelist test and the affected ctgrind courts."
     },
     {
       "id": "SPLIT-EXTERN-UNVERIFIED",

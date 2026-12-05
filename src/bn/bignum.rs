@@ -748,8 +748,24 @@ pub(crate) mod replace_probe {
 ///
 /// Answers `false` only for a null destination, which is how the entry points
 /// report "no `r` to write to".
+#[cfg_attr(test, track_caller)]
 pub(crate) fn store(r: Option<&mut BigNum>, mut d: Vec<Limb>, neg: bool) -> bool {
+    // The crate's existing secret marks are the only classification used here:
+    // a destination the caller marked secure or constant-time is confidential,
+    // so a trim of what is stored into it is an implicit-flow source. An
+    // unmarked temporary carrying secret bytes is outside this signal and is
+    // recorded as a limit of the tripwire, not silently assumed safe.
+    #[cfg(test)]
+    let secret = r
+        .as_ref()
+        .is_some_and(|dst| dst.flags & (BN_FLG_SECURE | BN_FLG_CONSTTIME) != 0);
+    #[cfg(test)]
+    let before = d.len();
     limbs::normalise(&mut d);
+    #[cfg(test)]
+    if secret {
+        crate::bn::implicit_flow::probe::record(core::panic::Location::caller(), d.len() != before);
+    }
     match r {
         None => false,
         Some(dst) => {
@@ -782,18 +798,27 @@ pub(crate) fn store(r: Option<&mut BigNum>, mut d: Vec<Limb>, neg: bool) -> bool
 /// asks for `BN_num_bits`, `BN_bn2bin` or `d.len()` observes the result's bit
 /// length, because a fixed-width representation would report a width OpenSSL's
 /// normalised `BIGNUM` does not.
+#[cfg_attr(test, track_caller)]
 pub(crate) fn store_consttime(
     r: Option<&mut BigNum>,
     mut d: Vec<Limb>,
     neg: bool,
     width: usize,
 ) -> bool {
+    // `store_consttime` exists for magnitudes that may be secret (it is the
+    // constant-time entry points' store), so this site is always recorded. The
+    // event is a source of a secret-derived stored length whether or not this
+    // particular value was shorter than `width`.
+    #[cfg(test)]
+    let before = d.len();
     let Some(keep) = limbs::normalise_consttime(&mut d, width) else {
         // The zero-extension allocation was refused; the magnitude is still ours
         // and may be secret, so cleanse it before the ordinary drop.
         cleanse_storage(&mut d);
         return false;
     };
+    #[cfg(test)]
+    crate::bn::implicit_flow::probe::record(core::panic::Location::caller(), keep != before);
     match r {
         None => {
             // No destination to receive a secret-derived magnitude: cleanse it
