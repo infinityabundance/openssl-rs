@@ -295,6 +295,12 @@ count those.
 E0432 60, E0425 57) across **582** sites in `src/ssl` and **615** in `src/apps`,
 **371 distinct paths**, with a dependency-ordered batch estimate of 5.
 
+Items actually referenced from `src/ssl/**` are classified in
+`RUNTIME-CLASSIFICATION.md` (base `66d69a0dc`): **223 distinct items**, by reference
+**STATELESS 317 / STATEFUL 94 / TYPE-ONLY 138 / UNRESOLVED 7**. The STATEFUL 94 are the
+ones that must be externed into libcrypto; the TYPE-ONLY 138 are handles, and the
+STATELESS 317 may compile into both or be satisfied by a shared const.
+
 One tempting reading of that file is wrong. Sharing the runtime layer as a
 common object linked by both DSOs would remove 438 references cheaply — and it
 would **duplicate** `MALLOC_FN`, `STOPPED` and the error queue, giving each DSO
