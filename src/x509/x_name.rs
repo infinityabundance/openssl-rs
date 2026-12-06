@@ -121,24 +121,9 @@ const _: () = {
 
 /// `struct X509_name_st` — `X509_NAME`, now defined in the dependency-free
 /// `crate::x509_leaf` so an artifact can name it without the `x509` tree. The
-/// field order, size and offsets are unchanged; `entries` is stored as
-/// `*mut c_void` in the leaf and reached through the typed accessors below.
+/// field order, size and offsets are unchanged; `entries` names the leaf
+/// `OpenSslStack` type directly.
 pub use crate::x509_leaf::X509Name;
-
-/// Typed access to the leaf's erased `entries` field: the name's own
-/// `STACK_OF(X509_NAME_ENTRY)`. Confining the "this `void *` is a stack"
-/// assumption to one audited accessor keeps it out of every use site.
-impl X509Name {
-    /// The entry stack, as `OPENSSL_sk_*` expects it.
-    pub(crate) fn entries(&self) -> *mut OpenSslStack {
-        self.entries.cast()
-    }
-
-    /// Replace the entry stack.
-    pub(crate) fn set_entries(&mut self, entries: *mut OpenSslStack) {
-        self.entries = entries.cast();
-    }
-}
 
 const _: () = {
     assert!(core::mem::size_of::<X509Name>() == 40);
@@ -388,8 +373,8 @@ unsafe extern "C" fn x509_name_ex_new(val: *mut *mut c_void, it: *const Asn1Item
     }
     // SAFETY: `ret` is this call's own fresh allocation.
     unsafe {
-        (*ret).set_entries(OPENSSL_sk_new_null());
-        if (*ret).entries().is_null() {
+        (*ret).entries = OPENSSL_sk_new_null();
+        if (*ret).entries.is_null() {
             // SAFETY: a compile-time-constant site.
             raise_site(&err_sites::X509_NAME_97);
             CRYPTO_free(ret.cast(), FILE.as_ptr(), LINE_FREE_EX_NEW);
@@ -399,7 +384,7 @@ unsafe extern "C" fn x509_name_ex_new(val: *mut *mut c_void, it: *const Asn1Item
         if (*ret).bytes.is_null() {
             // SAFETY: a compile-time-constant site.
             raise_site(&err_sites::X509_NAME_101);
-            OPENSSL_sk_free((*ret).entries());
+            OPENSSL_sk_free((*ret).entries);
             CRYPTO_free(ret.cast(), FILE.as_ptr(), LINE_FREE_EX_NEW);
             return 0;
         }
@@ -428,7 +413,7 @@ unsafe extern "C" fn x509_name_ex_free(pval: *mut *mut c_void, it: *const Asn1It
     // SAFETY: `a` is live and its three owned blocks are this object's.
     unsafe {
         BUF_MEM_free((*a).bytes);
-        local_sk_name_entry_pop_free((*a).entries());
+        local_sk_name_entry_pop_free((*a).entries);
         CRYPTO_free(
             (*a).canon_enc.cast(),
             FILE.as_ptr(),
@@ -454,10 +439,10 @@ unsafe fn x509_name_encode(a: *mut X509Name) -> c_int {
         return -1;
     }
     // SAFETY: `a` is live.
-    let n = unsafe { OPENSSL_sk_num((*a).entries()) };
+    let n = unsafe { OPENSSL_sk_num((*a).entries) };
     for i in 0..n {
         // SAFETY: `a` is live and `i` is in range.
-        let entry = unsafe { OPENSSL_sk_value((*a).entries(), i).cast::<X509NameEntry>() };
+        let entry = unsafe { OPENSSL_sk_value((*a).entries, i).cast::<X509NameEntry>() };
         // SAFETY: `entry` is a live element of the entries stack.
         if unsafe { (*entry).set } != set {
             // SAFETY: the stack constructor is the caller's contract here.
@@ -631,7 +616,7 @@ unsafe fn x509_name_canon(a: *mut X509Name) -> c_int {
         (*a).canon_enc = ptr::null_mut();
     }
     // SAFETY: `a` is live.
-    if unsafe { OPENSSL_sk_num((*a).entries()) } == 0 {
+    if unsafe { OPENSSL_sk_num((*a).entries) } == 0 {
         // SAFETY: `a` is live and writable.
         unsafe { (*a).canon_enclen = 0 };
         return 1;
@@ -643,10 +628,10 @@ unsafe fn x509_name_canon(a: *mut X509Name) -> c_int {
         return 0;
     }
     // SAFETY: `a` is live.
-    let n = unsafe { OPENSSL_sk_num((*a).entries()) };
+    let n = unsafe { OPENSSL_sk_num((*a).entries) };
     for i in 0..n {
         // SAFETY: `a` is live and `i` is in range.
-        let entry = unsafe { OPENSSL_sk_value((*a).entries(), i).cast::<X509NameEntry>() };
+        let entry = unsafe { OPENSSL_sk_value((*a).entries, i).cast::<X509NameEntry>() };
         // SAFETY: `entry` is live.
         if unsafe { (*entry).set } != set {
             // SAFETY: the stack constructor is the caller's contract.
@@ -808,7 +793,7 @@ unsafe extern "C" fn x509_name_ex_d2i(
             for j in 0..n_inner {
                 let entry = OPENSSL_sk_value(entries, j).cast::<X509NameEntry>();
                 (*entry).set = i;
-                if OPENSSL_sk_push((*nm).entries(), entry.cast::<c_void>()) == 0 {
+                if OPENSSL_sk_push((*nm).entries, entry.cast::<c_void>()) == 0 {
                     X509_NAME_free(nm);
                     OPENSSL_sk_pop_free(outer, Some(free_inner_stack_with_entries));
                     raise_site(&err_sites::X509_NAME_210);
@@ -1133,7 +1118,7 @@ mod tests {
             (*entry).value = ASN1_STRING_type_new(V_ASN1_UTF8STRING);
             ASN1_STRING_set((*entry).value, c"zed".as_ptr().cast(), 3);
             (*entry).set = 0;
-            assert_eq!(OPENSSL_sk_push((*nm).entries(), entry.cast::<c_void>()), 1);
+            assert_eq!(OPENSSL_sk_push((*nm).entries, entry.cast::<c_void>()), 1);
         }
     }
 
@@ -1157,8 +1142,8 @@ mod tests {
             let mut c = buf.as_ptr();
             let nm2 = d2i_X509_NAME(ptr::null_mut(), &raw mut c, len as c_long);
             assert!(!nm2.is_null());
-            assert_eq!(OPENSSL_sk_num((*nm2).entries()), 1);
-            let e2 = OPENSSL_sk_value((*nm2).entries(), 0).cast::<X509NameEntry>();
+            assert_eq!(OPENSSL_sk_num((*nm2).entries), 1);
+            let e2 = OPENSSL_sk_value((*nm2).entries, 0).cast::<X509NameEntry>();
             assert_eq!(OBJ_obj2nid((*e2).object), 13);
             assert_eq!(ASN1_STRING_length((*e2).value), 3);
 

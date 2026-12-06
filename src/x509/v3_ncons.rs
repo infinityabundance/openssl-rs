@@ -1376,7 +1376,7 @@ pub unsafe extern "C" fn NAME_CONSTRAINTS_check(x: *mut X509, nc: *mut NameConst
     let mut name_count: c_int = 0;
     let mut constraint_count: c_int = 0;
     // SAFETY: `x` is live; `altname` is NULL or a live `STACK_OF(GENERAL_NAME)`.
-    let altname = unsafe { (*x).altname() };
+    let altname = unsafe { (*x).altname };
     // SAFETY: `nm` is live; `nc`'s two stacks are NULL or live.
     let (name_num, permit_num, exclude_num) = unsafe {
         (

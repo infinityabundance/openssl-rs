@@ -6,16 +6,15 @@
 //! in the `x509`, `runtime::buffer` or `runtime::obj` trees.
 //!
 //! Each struct keeps the authority's `#[repr(C)]` field order. `X509Name`'s
-//! `entries` field names `runtime::stack::OpenSslStack`, a non-leaf type, so it
-//! is stored as `*mut c_void` here and reached through a typed `pub(crate)`
-//! accessor in `crate::x509::x_name`, the module that owns the invariant. That
-//! confines the "this `void *` is a `STACK_OF(X509_NAME_ENTRY)`" assumption to
-//! one audited accessor instead of every use site. Every other field is either a
-//! scalar or a pointer to a leaf type (`BufMem`, `Asn1Object`, `Asn1String`).
+//! `entries`, and `X509`'s `crldp`/`altname` stacks, name
+//! `crate::evp_leaf::OpenSslStack` directly: that type is defined in the
+//! dependency-free `evp_leaf` module, so these fields need no erased slot or
+//! typed accessor. Every other field is either a scalar or a pointer to a leaf
+//! type (`BufMem`, `Asn1Object`, `Asn1String`, `X509VerifyParam`).
 //!
-//! **ABI note.** Every erased field was already a pointer, so erasing it
+//! **ABI note.** Every restored field was already a pointer, so typing it
 //! preserves the struct's size, alignment and field offsets exactly. No exported
-//! signature changes: the accessors return the original `*mut OpenSslStack`.
+//! signature changes.
 //!
 //! The definitions stay reachable through the re-exports in
 //! `crate::runtime::buffer` (`BufMem`), `crate::runtime::obj` (`Asn1Object`) and
@@ -88,8 +87,8 @@ pub struct X509NameEntry {
 /// `struct X509_name_st` — `X509_NAME`, from `include/crypto/x509.h:39-46`.
 #[repr(C)]
 pub struct X509Name {
-    /// `STACK_OF(X509_NAME_ENTRY) *entries` — erased; see `X509Name::entries`.
-    pub(crate) entries: *mut c_void,
+    /// `STACK_OF(X509_NAME_ENTRY) *entries` — the entry stack.
+    pub(crate) entries: *mut OpenSslStack,
     /// `int modified` — true when `bytes` needs to be rebuilt.
     pub(crate) modified: c_int,
     /// `BUF_MEM *bytes` — the cached encoding; cannot be NULL.
@@ -237,10 +236,10 @@ pub struct X509 {
     pub(crate) akid: *mut c_void,
     /// `X509_POLICY_CACHE *policy_cache` — cached policy tree (type withheld).
     pub(crate) policy_cache: *mut c_void,
-    /// `STACK_OF(DIST_POINT) *crldp` — cached CRL distribution points (type withheld).
-    pub(crate) crldp: *mut c_void,
-    /// `STACK_OF(GENERAL_NAME) *altname` — cached subject alt names (type withheld).
-    pub(crate) altname: *mut c_void,
+    /// `STACK_OF(DIST_POINT) *crldp` — cached CRL distribution points.
+    pub(crate) crldp: *mut OpenSslStack,
+    /// `STACK_OF(GENERAL_NAME) *altname` — cached subject alt names.
+    pub(crate) altname: *mut OpenSslStack,
     /// `NAME_CONSTRAINTS *nc` — cached name constraints (type withheld).
     pub(crate) nc: *mut c_void,
     /// `STACK_OF(IPAddressFamily) *rfc3779_addr` — cached RFC 3779 address blocks.
@@ -658,8 +657,8 @@ pub struct X509StoreCtx {
     pub(crate) crls: *mut OpenSslStack,
     /// `STACK_OF(OCSP_RESPONSE) *ocsp_resp`.
     pub(crate) ocsp_resp: *mut OpenSslStack,
-    /// `X509_VERIFY_PARAM *param` — erased; see `X509StoreCtx`'s typed reads.
-    pub(crate) param: *mut c_void,
+    /// `X509_VERIFY_PARAM *param` — the verification parameters.
+    pub(crate) param: *mut X509VerifyParam,
     /// `void *other_ctx`.
     pub(crate) other_ctx: *mut c_void,
     /// `int (*verify)(X509_STORE_CTX *ctx)`.

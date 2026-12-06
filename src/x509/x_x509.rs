@@ -63,7 +63,6 @@ use crate::asn1::new::{ASN1_item_new, ASN1_item_new_ex};
 use crate::asn1::string::ASN1_OCTET_STRING_free;
 use crate::asn1::x_algor::{X509Algor, X509_ALGOR_it};
 use crate::asn1::x_val::X509_VAL_it;
-use crate::evp_leaf::OpenSslStack;
 use crate::runtime::ex_data::{
     CRYPTO_free_ex_data, CRYPTO_get_ex_data, CRYPTO_new_ex_data, CRYPTO_set_ex_data,
     CRYPTO_EX_INDEX_X509,
@@ -318,13 +317,13 @@ unsafe fn x509_new_post(ret: *mut X509) -> c_int {
         (*ret).skid = ptr::null_mut();
         (*ret).set_akid(ptr::null_mut());
         (*ret).set_policy_cache(ptr::null_mut());
-        (*ret).set_altname(ptr::null_mut());
+        (*ret).altname = ptr::null_mut();
         (*ret).set_nc(ptr::null_mut());
         (*ret).rfc3779_addr = ptr::null_mut();
         (*ret).rfc3779_asid = ptr::null_mut();
         (*ret).distinguishing_id = ptr::null_mut();
         (*ret).set_aux(ptr::null_mut());
-        (*ret).set_crldp(ptr::null_mut());
+        (*ret).crldp = ptr::null_mut();
         if CRYPTO_new_ex_data(
             CRYPTO_EX_INDEX_X509,
             ret.cast::<c_void>(),
@@ -840,36 +839,6 @@ impl X509 {
     /// Install the cached `policy_cache`; the only typed store into the erased slot.
     pub(crate) fn set_policy_cache(&mut self, cache: *mut X509PolicyCache) {
         self.policy_cache = cache.cast();
-    }
-
-    /// `STACK_OF(DIST_POINT) *crldp` — cached CRL distribution points; NULL until decoded.
-    pub(crate) fn crldp(&self) -> *mut OpenSslStack {
-        self.crldp.cast()
-    }
-
-    /// Install the cached `crldp`; the only typed store into the erased slot.
-    pub(crate) fn set_crldp(&mut self, crldp: *mut OpenSslStack) {
-        self.crldp = crldp.cast();
-    }
-
-    /// Take the cached `crldp`, leaving NULL; the typed release path.
-    pub(crate) fn take_crldp(&mut self) -> *mut OpenSslStack {
-        core::mem::replace(&mut self.crldp, ptr::null_mut()).cast()
-    }
-
-    /// `STACK_OF(GENERAL_NAME) *altname` — cached subject alt names; NULL until decoded.
-    pub(crate) fn altname(&self) -> *mut OpenSslStack {
-        self.altname.cast()
-    }
-
-    /// Install the cached `altname`; the only typed store into the erased slot.
-    pub(crate) fn set_altname(&mut self, altname: *mut OpenSslStack) {
-        self.altname = altname.cast();
-    }
-
-    /// Take the cached `altname`, leaving NULL; the typed release path.
-    pub(crate) fn take_altname(&mut self) -> *mut OpenSslStack {
-        core::mem::replace(&mut self.altname, ptr::null_mut()).cast()
     }
 
     /// `NAME_CONSTRAINTS *nc` — the cached name constraints; NULL until decoded.

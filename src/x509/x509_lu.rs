@@ -47,12 +47,10 @@
 //! x509_store_ctx_st` from `include/crypto/x509.h:215-287`. What 11.1 does **not** land is the
 //! context's *lifecycle* (`X509_STORE_CTX_new`/`_free`/`_init`) or its verify roll; those are
 //! 11.2's (`crypto/x509/x509_vfy.c`), so no function that drives them appears here. The members
-//! whose own types are a later stratum's — the ctx's `X509_VERIFY_PARAM *param` (the type is
-//! landed now, but this file keeps the ctx member opaque because its retype belongs to 11.2's
-//! `x509_vfy.c`, which casts it), `X509_POLICY_TREE *tree`, `SSL_DANE *dane`, the `OCSP_RESPONSE`
-//! stack and the twelve `X509_STORE_CTX`-typed callbacks' context parameter — are modelled as
-//! opaque pointers, exactly as the store's callbacks are; every one is a pointer, so the offsets
-//! are exact.
+//! whose own types are a later stratum's — `X509_POLICY_TREE *tree`, `SSL_DANE *dane`, the
+//! `OCSP_RESPONSE` stack and the twelve `X509_STORE_CTX`-typed callbacks' context parameter —
+//! are modelled as opaque pointers, exactly as the store's callbacks are; every one is a
+//! pointer, so the offsets are exact. The ctx's `X509_VERIFY_PARAM *param` is typed.
 //!
 //! ## The substitutions: `OSSL_STACK_OF_X509_free`
 //!
@@ -74,8 +72,7 @@
 //! program does not yet cover these five, and this slice may edit only its two files, so the
 //! printing programme is recorded by result rather than committed). `X509_POLICY_TREE *`,
 //! `SSL_DANE *` and the `OCSP_RESPONSE` stack are unlanded pointer types, modelled as
-//! `*mut c_void`, as is the ctx's `X509_VERIFY_PARAM *param` (retyped to the real type only on
-//! the store, above); each is a pointer, so every offset is exact. The two read-path
+//! `*mut c_void`; each is a pointer, so every offset is exact. The two read-path
 //! members [`X509StoreCtx`] adds beyond the store — `libctx` and `propq` — are read at offsets
 //! 272 and 280.
 //!

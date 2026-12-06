@@ -213,7 +213,7 @@ pub unsafe extern "C" fn X509_NAME_oneline(
 
         len -= 1;
         // SAFETY: `a` is live per the check above.
-        let entries = unsafe { (*a).entries() };
+        let entries = unsafe { (*a).entries };
         // SAFETY: `entries` is the name's own stack, always non-NULL.
         let n_entries = unsafe { OPENSSL_sk_num(entries) };
         let mut i: c_int = 0;

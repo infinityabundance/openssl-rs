@@ -1746,7 +1746,7 @@ pub unsafe extern "C" fn X509_STORE_CTX_cleanup(ctx: *mut X509StoreCtx) {
         }
         if !(*ctx).param.is_null() {
             if (*ctx).parent.is_null() {
-                X509_VERIFY_PARAM_free((*ctx).param.cast());
+                X509_VERIFY_PARAM_free((*ctx).param);
             }
             (*ctx).param = ptr::null_mut();
         }
@@ -1786,7 +1786,7 @@ pub unsafe extern "C" fn X509_STORE_CTX_set_default(
         return 0;
     }
     // SAFETY: `ctx` is live; its `param` is live per the contract.
-    unsafe { X509_VERIFY_PARAM_inherit((*ctx).param.cast(), param) }
+    unsafe { X509_VERIFY_PARAM_inherit((*ctx).param, param) }
 }
 
 /// `int X509_STORE_CTX_purpose_inherit(X509_STORE_CTX *ctx, int def_purpose, int purpose,
@@ -1803,7 +1803,7 @@ pub unsafe extern "C" fn X509_STORE_CTX_purpose_inherit(
     mut trust: c_int,
 ) -> c_int {
     // SAFETY: `ctx` is live per the contract.
-    let param = unsafe { (*ctx).param.cast::<X509VerifyParam>() };
+    let param = unsafe { (*ctx).param };
 
     // If purpose not set use default (`:2647-2655`).
     if purpose == 0 {
@@ -2427,7 +2427,7 @@ pub unsafe extern "C" fn X509_STORE_CTX_get0_param(
     ctx: *const X509StoreCtx,
 ) -> *mut X509VerifyParam {
     // SAFETY: `ctx` is live per the contract.
-    unsafe { (*ctx).param.cast() }
+    unsafe { (*ctx).param }
 }
 
 /// `void X509_STORE_CTX_set0_param(X509_STORE_CTX *ctx, X509_VERIFY_PARAM *param)` —
@@ -2443,8 +2443,8 @@ pub unsafe extern "C" fn X509_STORE_CTX_set0_param(
 ) {
     // SAFETY: `ctx` is live per the contract.
     unsafe {
-        X509_VERIFY_PARAM_free((*ctx).param.cast());
-        (*ctx).param = param.cast();
+        X509_VERIFY_PARAM_free((*ctx).param);
+        (*ctx).param = param;
     }
 }
 
@@ -2469,7 +2469,7 @@ pub unsafe extern "C" fn X509_STORE_CTX_set0_dane(ctx: *mut X509StoreCtx, dane: 
 #[no_mangle]
 pub unsafe extern "C" fn X509_STORE_CTX_set_depth(ctx: *mut X509StoreCtx, depth: c_int) {
     // SAFETY: `ctx` is live; its `param` is live per the contract.
-    unsafe { X509_VERIFY_PARAM_set_depth((*ctx).param.cast(), depth) };
+    unsafe { X509_VERIFY_PARAM_set_depth((*ctx).param, depth) };
 }
 
 /// `void X509_STORE_CTX_set_flags(X509_STORE_CTX *ctx, unsigned long flags)` —
@@ -2481,7 +2481,7 @@ pub unsafe extern "C" fn X509_STORE_CTX_set_depth(ctx: *mut X509StoreCtx, depth:
 #[no_mangle]
 pub unsafe extern "C" fn X509_STORE_CTX_set_flags(ctx: *mut X509StoreCtx, flags: c_ulong) {
     // SAFETY: `ctx` is live; its `param` is live per the contract.
-    unsafe { X509_VERIFY_PARAM_set_flags((*ctx).param.cast(), flags) };
+    unsafe { X509_VERIFY_PARAM_set_flags((*ctx).param, flags) };
 }
 
 /// `void X509_STORE_CTX_set_time(X509_STORE_CTX *ctx, unsigned long flags, time_t t)` —
@@ -2497,7 +2497,7 @@ pub unsafe extern "C" fn X509_STORE_CTX_set_time(
     t: TimeT,
 ) {
     // SAFETY: `ctx` is live; its `param` is live per the contract.
-    unsafe { X509_VERIFY_PARAM_set_time((*ctx).param.cast(), t) };
+    unsafe { X509_VERIFY_PARAM_set_time((*ctx).param, t) };
 }
 
 /// `void X509_STORE_CTX_set_current_reasons(X509_STORE_CTX *ctx, unsigned int
@@ -2577,7 +2577,7 @@ pub(crate) unsafe fn ossl_x509_check_cert_time(
     depth: c_int,
 ) -> c_int {
     // SAFETY: `ctx` is live; its `param` is live per the contract.
-    let param = unsafe { (*ctx).param.cast::<X509VerifyParam>() };
+    let param = unsafe { (*ctx).param };
     // SAFETY: `param` is live.
     let flags = unsafe { X509_VERIFY_PARAM_get_flags(param) };
     // The authority reads `check_time` only when `USE_CHECK_TIME` is set; reading it here is
@@ -2840,7 +2840,7 @@ unsafe fn verify_cb_ocsp(ctx: *mut X509StoreCtx, err: c_int) -> c_int {
 unsafe fn check_auth_level(ctx: *mut X509StoreCtx) -> c_int {
     // SAFETY: `ctx` is live per the contract, so its param and chain are live.
     unsafe {
-        let param = (*ctx).param.cast::<X509VerifyParam>();
+        let param = (*ctx).param;
         if (*param).auth_level <= 0 {
             return 1;
         }
@@ -2894,7 +2894,7 @@ unsafe fn verify_chain(ctx: *mut X509StoreCtx) -> c_int {
     // SAFETY: `ctx` is live and initialised per the contract, so every field and callback slot is
     // live; the callees obey their own contracts.
     unsafe {
-        let param = (*ctx).param.cast::<X509VerifyParam>();
+        let param = (*ctx).param;
         let mut ok = build_chain(ctx);
         if ok <= 0 {
             return ok;
@@ -3058,7 +3058,7 @@ unsafe fn check_purpose(
 ) -> c_int {
     // SAFETY: `ctx` and `x` are live per the contract; the callees obey their own contracts.
     unsafe {
-        let param = (*ctx).param.cast::<X509VerifyParam>();
+        let param = (*ctx).param;
         let mut tr_ok = X509_TRUST_UNTRUSTED;
 
         if depth >= (*ctx).num_untrusted && purpose == (*param).purpose {
@@ -3092,7 +3092,7 @@ unsafe fn check_extensions(ctx: *mut X509StoreCtx) -> c_int {
     // SAFETY: `ctx` is live per the contract, so its param and chain are live; every chain element
     // and every callee is live per its own contract.
     unsafe {
-        let param = (*ctx).param.cast::<X509VerifyParam>();
+        let param = (*ctx).param;
         let mut must_be_ca = -1;
         let mut plen = 0;
         let mut proxy_path_length = 0;
@@ -3211,7 +3211,7 @@ unsafe fn check_extensions(ctx: *mut X509StoreCtx) -> c_int {
                     return 0;
                 }
                 if !(*x).altname.is_null()
-                    && OPENSSL_sk_num((*x).altname()) <= 0
+                    && OPENSSL_sk_num((*x).altname) <= 0
                     && verify_cb_cert(ctx, x, i, X509_V_ERR_EMPTY_SUBJECT_ALT_NAME) == 0
                 {
                     return 0;
@@ -3326,7 +3326,7 @@ unsafe fn check_name_constraints(ctx: *mut X509StoreCtx) -> c_int {
     // SAFETY: `ctx` is live per the contract, so its chain and param are live; every chain element
     // and callee is live per its own contract.
     unsafe {
-        let param = (*ctx).param.cast::<X509VerifyParam>();
+        let param = (*ctx).param;
         let mut i = OPENSSL_sk_num((*ctx).chain) - 1;
         while i >= 0 {
             let x = OPENSSL_sk_value((*ctx).chain, i).cast::<X509>();
@@ -3454,7 +3454,7 @@ unsafe fn check_id(ctx: *mut X509StoreCtx) -> c_int {
     // SAFETY: `ctx` is live per the contract, so its param and cert are live; the callees obey
     // their own contracts.
     unsafe {
-        let vpm = (*ctx).param.cast::<X509VerifyParam>();
+        let vpm = (*ctx).param;
         let x = (*ctx).cert;
 
         if !(*vpm).hosts.is_null()
@@ -3491,7 +3491,7 @@ unsafe fn check_trust(ctx: *mut X509StoreCtx, num_untrusted: c_int) -> c_int {
     // SAFETY: `ctx` is live per the contract; the callees obey their own contracts.
     unsafe {
         let dane = (*ctx).dane.cast::<SslDane>();
-        let param = (*ctx).param.cast::<X509VerifyParam>();
+        let param = (*ctx).param;
         let num = OPENSSL_sk_num((*ctx).chain);
         let mut x: *mut X509 = ptr::null_mut();
         let mut i: c_int = num_untrusted;
@@ -3584,7 +3584,7 @@ unsafe extern "C" fn check_revocation(ctx: *mut c_void) -> c_int {
     // SAFETY: `ctx` is the live context the callback contract promises.
     unsafe {
         let ctx = ctx.cast::<X509StoreCtx>();
-        let param = (*ctx).param.cast::<X509VerifyParam>();
+        let param = (*ctx).param;
         let mut i = 0;
         let mut last = 0;
         let mut ok;
@@ -3813,7 +3813,7 @@ unsafe extern "C" fn check_policy(ctx: *mut c_void) -> c_int {
         if !(*ctx).parent.is_null() {
             return 1;
         }
-        let param = (*ctx).param.cast::<X509VerifyParam>();
+        let param = (*ctx).param;
 
         if (*ctx).bare_ta_signed != 0 && OPENSSL_sk_push((*ctx).chain, ptr::null()) == 0 {
             raise_site(&X509_VFY_2014);
@@ -4001,7 +4001,7 @@ unsafe fn check_cert_crl(ctx: *mut X509StoreCtx) -> c_int {
 unsafe fn check_crl_time(ctx: *mut X509StoreCtx, crl: *mut X509Crl, notify: c_int) -> c_int {
     // SAFETY: `ctx` and `crl` are live per the contract; the time helpers read their operands.
     unsafe {
-        let param = (*ctx).param.cast::<X509VerifyParam>();
+        let param = (*ctx).param;
         let ptime: *mut TimeT = if ((*param).flags & X509_V_FLAG_USE_CHECK_TIME) != 0 {
             &raw mut (*param).check_time
         } else if ((*param).flags & X509_V_FLAG_NO_CHECK_TIME) != 0 {
@@ -4188,7 +4188,7 @@ unsafe fn get_delta_sk(
 ) {
     // SAFETY: every pointer is live per the contract; the callees obey their own contracts.
     unsafe {
-        let param = (*ctx).param.cast::<X509VerifyParam>();
+        let param = (*ctx).param;
         if ((*param).flags & X509_V_FLAG_USE_DELTAS) == 0 {
             return;
         }
@@ -4231,7 +4231,7 @@ unsafe fn get_crl_score(
 ) -> c_int {
     // SAFETY: every pointer is live per the contract; the callees obey their own contracts.
     unsafe {
-        let param = (*ctx).param.cast::<X509VerifyParam>();
+        let param = (*ctx).param;
         let mut crl_score: c_int = 0;
         let mut tmp_reasons = *preasons;
 
@@ -4334,7 +4334,7 @@ unsafe fn crl_akid_check(
             cidx += 1;
         }
 
-        let param = (*ctx).param.cast::<X509VerifyParam>();
+        let param = (*ctx).param;
         if ((*param).flags & X509_V_FLAG_EXTENDED_CRL_SUPPORT) == 0 {
             return;
         }
@@ -4374,7 +4374,7 @@ unsafe fn check_crl_path(ctx: *mut X509StoreCtx, x: *mut X509) -> c_int {
         }
 
         crl_ctx.crls = (*ctx).crls;
-        X509_STORE_CTX_set0_param(&raw mut crl_ctx, (*ctx).param.cast());
+        X509_STORE_CTX_set0_param(&raw mut crl_ctx, (*ctx).param);
 
         crl_ctx.parent = ctx;
         crl_ctx.verify_cb = (*ctx).verify_cb;
@@ -4543,7 +4543,7 @@ unsafe fn crl_crldp_check(
             return 0;
         }
         *preasons = (*crl).idp_reasons as c_uint;
-        let crldp = (*x).crldp();
+        let crldp = (*x).crldp;
         let n = OPENSSL_sk_num(crldp);
         let mut i = 0;
         while i < n {
@@ -4658,7 +4658,7 @@ unsafe extern "C" fn check_crl(ctx: *mut c_void, crl: *mut c_void) -> c_int {
     unsafe {
         let ctx = ctx.cast::<X509StoreCtx>();
         let crl = crl.cast::<X509Crl>();
-        let param = (*ctx).param.cast::<X509VerifyParam>();
+        let param = (*ctx).param;
         let cnum = (*ctx).error_depth;
         let chnum = OPENSSL_sk_num((*ctx).chain) - 1;
         let issuer: *mut X509;
@@ -4747,7 +4747,7 @@ unsafe extern "C" fn cert_crl(ctx: *mut c_void, crl: *mut c_void, x: *mut X509) 
     unsafe {
         let ctx = ctx.cast::<X509StoreCtx>();
         let crl = crl.cast::<X509Crl>();
-        let param = (*ctx).param.cast::<X509VerifyParam>();
+        let param = (*ctx).param;
 
         if ((*param).flags & X509_V_FLAG_IGNORE_CRITICAL) == 0
             && ((*crl).flags as c_uint & EXFLAG_CRITICAL) != 0
@@ -4784,7 +4784,7 @@ unsafe extern "C" fn internal_verify(ctx: *mut c_void) -> c_int {
     // own contracts.
     unsafe {
         let ctx = ctx.cast::<X509StoreCtx>();
-        let param = (*ctx).param.cast::<X509VerifyParam>();
+        let param = (*ctx).param;
 
         if !(*ctx).rpk.is_null() {
             let ok = dispatch_verify(ctx, c_int::from((*ctx).error == X509_V_OK), None);
@@ -4883,7 +4883,7 @@ unsafe fn build_chain(ctx: *mut X509StoreCtx) -> c_int {
     // SAFETY: `ctx` is live per the contract; the callees obey their own contracts.
     unsafe {
         let dane = (*ctx).dane.cast::<SslDane>();
-        let param = (*ctx).param.cast::<X509VerifyParam>();
+        let param = (*ctx).param;
         let mut num = OPENSSL_sk_num((*ctx).chain);
         let mut may_trusted = 0;
         let mut may_alternate = 0;
@@ -5192,7 +5192,7 @@ unsafe fn build_chain(ctx: *mut X509StoreCtx) -> c_int {
 unsafe fn check_key_level(ctx: *mut X509StoreCtx, pkey: *mut EvpPkey) -> c_int {
     // SAFETY: `ctx` is live per the contract; the key-strength helper reads `pkey`.
     unsafe {
-        let param = (*ctx).param.cast::<X509VerifyParam>();
+        let param = (*ctx).param;
         let mut level = (*param).auth_level;
 
         if level <= 0 {
@@ -5258,7 +5258,7 @@ unsafe fn check_curve(cert: *mut X509) -> c_int {
 unsafe fn check_sig_level(ctx: *mut X509StoreCtx, cert: *mut X509) -> c_int {
     // SAFETY: `ctx` and `cert` are live per the contract; the signature helper reads `cert`.
     unsafe {
-        let param = (*ctx).param.cast::<X509VerifyParam>();
+        let param = (*ctx).param;
         let mut level = (*param).auth_level;
 
         if level <= 0 {
@@ -5434,7 +5434,7 @@ pub unsafe extern "C" fn X509_STORE_CTX_init(
             (*ctx).lookup_crls = Some(lookup_crls_cb);
         }
 
-        (*ctx).param = X509_VERIFY_PARAM_new().cast();
+        (*ctx).param = X509_VERIFY_PARAM_new();
         if (*ctx).param.is_null() {
             raise_site(&X509_VFY_2834);
             X509_STORE_CTX_cleanup(ctx);
@@ -5442,9 +5442,9 @@ pub unsafe extern "C" fn X509_STORE_CTX_init(
         }
 
         if store.is_null() {
-            let param = (*ctx).param.cast::<X509VerifyParam>();
+            let param = (*ctx).param;
             (*param).inh_flags |= X509_VP_FLAG_DEFAULT | X509_VP_FLAG_ONCE;
-        } else if X509_VERIFY_PARAM_inherit((*ctx).param.cast(), (*store).param) == 0 {
+        } else if X509_VERIFY_PARAM_inherit((*ctx).param, (*store).param) == 0 {
             X509_STORE_CTX_cleanup(ctx);
             return 0;
         }
@@ -5454,7 +5454,7 @@ pub unsafe extern "C" fn X509_STORE_CTX_init(
             return 0;
         }
 
-        let param = (*ctx).param.cast::<X509VerifyParam>();
+        let param = (*ctx).param;
         if (*param).trust == X509_TRUST_DEFAULT {
             let idx = X509_PURPOSE_get_by_id((*param).purpose);
             let xp = X509_PURPOSE_get0(idx);
@@ -5615,7 +5615,7 @@ pub unsafe extern "C" fn X509_build_chain(
 unsafe fn check_leaf_suiteb(ctx: *mut X509StoreCtx, cert: *mut X509) -> c_int {
     // SAFETY: `ctx` and `cert` are live per the contract; the suite-B check reads both.
     unsafe {
-        let param = (*ctx).param.cast::<X509VerifyParam>();
+        let param = (*ctx).param;
         let err = X509_chain_check_suiteb(ptr::null_mut(), cert, ptr::null_mut(), (*param).flags);
         if err != X509_V_OK && verify_cb_cert(ctx, cert, 0, err) == 0 {
             return 0;

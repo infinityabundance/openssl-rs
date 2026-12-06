@@ -1701,8 +1701,8 @@ impl CacheBuild {
             (*x).sha1_hash = sha1_hash;
             (*x).skid = skid.map_or(ptr::null_mut(), |v| v.into_raw());
             (*x).set_akid(akid.map_or(ptr::null_mut(), |v| v.into_raw()));
-            (*x).set_crldp(crldp.map_or(ptr::null_mut(), |v| v.into_raw()));
-            (*x).set_altname(altname.map_or(ptr::null_mut(), |v| v.into_raw()));
+            (*x).crldp = crldp.map_or(ptr::null_mut(), |v| v.into_raw());
+            (*x).altname = altname.map_or(ptr::null_mut(), |v| v.into_raw());
             (*x).set_nc(nc.map_or(ptr::null_mut(), |v| v.into_raw()));
             (*x).rfc3779_addr =
                 rfc3779_addr.map_or(ptr::null_mut(), |v| v.into_raw().cast::<c_void>());
@@ -1974,8 +1974,14 @@ pub(crate) unsafe fn ossl_x509v3_cache_free(x: *mut X509) {
             ASN1_OCTET_STRING_free,
         ));
         release_cache_value(CacheValue::adopt((*x).take_akid(), AUTHORITY_KEYID_free));
-        release_cache_value(CacheValue::adopt((*x).take_crldp(), release_dist_points));
-        release_cache_value(CacheValue::adopt((*x).take_altname(), GENERAL_NAMES_free));
+        release_cache_value(CacheValue::adopt(
+            core::mem::replace(&mut (*x).crldp, ptr::null_mut()),
+            release_dist_points,
+        ));
+        release_cache_value(CacheValue::adopt(
+            core::mem::replace(&mut (*x).altname, ptr::null_mut()),
+            GENERAL_NAMES_free,
+        ));
         release_cache_value(CacheValue::adopt((*x).take_nc(), NAME_CONSTRAINTS_free));
         release_cache_value(CacheValue::adopt(
             core::mem::replace(&mut (*x).rfc3779_addr, ptr::null_mut()).cast::<OpenSslStack>(),
@@ -2931,7 +2937,7 @@ mod crldp_lazy_tests {
     /// `x` must be a live certificate whose extensions were cached.
     unsafe fn dp_at(x: *mut X509, i: c_int) -> *mut DistPoint {
         // SAFETY: `x` is live; `crldp` is its cached stack.
-        let stack = unsafe { (*x).crldp() };
+        let stack = unsafe { (*x).crldp };
         // SAFETY: `i` is in range per the caller.
         unsafe { OPENSSL_sk_value(stack, i) }.cast::<DistPoint>()
     }
@@ -2966,7 +2972,7 @@ mod crldp_lazy_tests {
     unsafe fn canary_eager_expand(x: *mut X509) -> usize {
         // SAFETY: `x` is live and cached per the contract.
         unsafe {
-            let stack = (*x).crldp();
+            let stack = (*x).crldp;
             let n = OPENSSL_sk_num(stack);
             let mut expanded = 0;
             for i in 0..n {
@@ -3005,7 +3011,7 @@ mod crldp_lazy_tests {
             let x = cert_with_crldp(RDNS, 64, &der);
             assert_eq!(ossl_x509v3_cache_extensions(x), 1);
             // SAFETY: `x` is live and cached.
-            let stack = (*x).crldp();
+            let stack = (*x).crldp;
             // SAFETY: the stack is live.
             assert_eq!(OPENSSL_sk_num(stack), DPS as c_int);
             let mut expanded = 0usize;

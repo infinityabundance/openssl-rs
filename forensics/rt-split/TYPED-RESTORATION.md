@@ -1,8 +1,18 @@
 # Typed restoration of erased fields
 
-Status: **read-only analysis at `e46812d7b`; nothing built or run.** This is a
+Status: **batch A landed (commit-pending) at `68349282e`+worktree; batch A built and tested.** This is a
 planning document for restoring typed pointers where the target type is now a
-leaf type (§0–§7 apply). It changes no source.
+leaf type (§0–§7 apply). Batches B–D change no source yet.
+
+**Batch A (done, commit-pending):** `X509Name.entries`, `X509.crldp`, `X509.altname`,
+`X509StoreCtx.param` now name their leaf types directly. Files touched:
+`src/x509_leaf.rs` (4 field types + docs), `src/x509/x_name.rs` (accessors deleted,
+call sites use the field), `src/x509/x_x509.rs` (six accessors deleted, two call
+sites), `src/x509/x509name.rs`, `src/x509/x509_obj.rs`, `src/x509/v3_crld.rs`,
+`src/x509/v3_ncons.rs`, `src/x509/v3_purp.rs`, `src/x509/x509_vfy.rs` (34 `param`
+casts removed; the plan's `x509_lu.rs` attribution was stale — the sites are in
+`x509_vfy.rs`), `src/x509/x509_lu.rs` (docs only). Gate: fmt, clippy `-D warnings`,
+full `cargo test --lib` 2823 passed / 0 failed / 56 ignored.
 
 Source of the field list: `ERASURE-AUDIT.md` §2 (50 erased fields). Leaf modules
 are `src/evp_leaf.rs`, `src/x509_leaf.rs`, `src/asn1_leaf.rs`, `src/init_leaf.rs`,
@@ -25,10 +35,13 @@ Classification:
 
 | class | named pointer fields | callback slots | total |
 |---|---|---|---|
-| RESTORE | 13 | 19 | **32** |
+| RESTORE | 9 | 19 | **28** |
 | KEEP | 12 | 0 | **12** |
 | UNRESOLVED | 6 | 0 | **6** |
-| **total** | **31** | **19** | **50** |
+| **total** | **27** | **19** | **46** |
+
+Batch A restored 4 of the 13 named-pointer RESTORE fields (32 → 28 restorable,
+50 → 46 erased).
 
 `X509StoreCtx.param` (audit #15) is the audit's only
 `OBLIGATION`; it is in the RESTORE set, so this plan would eliminate the last
@@ -47,10 +60,10 @@ obligation-class erasure.
 | `EvpPkeyCtx.op_sig_signature` | `*mut c_void` | `*mut EvpSignature` | `evp_leaf.rs:813` | `pkey_ctx.rs` setter |
 | `EvpPkeyCtx.engine` | `*mut c_void` | `*mut Engine` | `evp_leaf.rs:968` | `pkey_ctx.rs` setter |
 | `EvpPkeyCtx.rsa_pubexp` | `*mut c_void` | `*mut BigNum` | `evp_leaf.rs:611` | `pkey_ctx.rs` setter |
-| `X509Name.entries` | `*mut c_void` | `*mut OpenSslStack` | `evp_leaf.rs:622` | `x_name.rs:133/138` |
-| `X509.crldp` | `*mut c_void` | `*mut OpenSslStack` | `evp_leaf.rs:622` | `x_x509.rs` get/set |
-| `X509.altname` | `*mut c_void` | `*mut OpenSslStack` | `evp_leaf.rs:622` | `x_x509.rs` get/set |
-| `X509StoreCtx.param` | `*mut c_void` | `*mut X509VerifyParam` | `x509_leaf.rs:455` | none — delete ~20 direct `.cast()` sites |
+| `X509Name.entries` | `*mut c_void` | `*mut OpenSslStack` | `evp_leaf.rs:622` | `x_name.rs:133/138` — **restored (batch A)** |
+| `X509.crldp` | `*mut c_void` | `*mut OpenSslStack` | `evp_leaf.rs:622` | `x_x509.rs` get/set — **restored (batch A)** |
+| `X509.altname` | `*mut c_void` | `*mut OpenSslStack` | `evp_leaf.rs:622` | `x_x509.rs` get/set — **restored (batch A)** |
+| `X509StoreCtx.param` | `*mut c_void` | `*mut X509VerifyParam` | `x509_leaf.rs:455` | none — 34 `.cast()` sites in `x509_vfy.rs` removed — **restored (batch A)** |
 
 `X509Name.entries` note: `x509_leaf.rs:9` still calls `OpenSslStack` non-leaf,
 but `OpenSslStack` moved to `evp_leaf.rs:622` and is already imported at
@@ -113,10 +126,13 @@ carry.
 
 ## 7. Batch order (small, independently verifiable)
 
-1. **A — x509 pointer fields (4).** `X509Name.entries`, `X509.crldp`,
-   `X509.altname`, `X509StoreCtx.param`. Files: `x_name.rs`, `x_x509.rs`,
-   `x509_lu.rs`, plus `x509_leaf.rs`. Deletes 6 accessors and ~20 `param` casts;
-   this is the batch that removes the last `OBLIGATION`.
+1. **A — x509 pointer fields (4).** — **DONE (commit-pending).** `X509Name.entries`,
+   `X509.crldp`, `X509.altname`, `X509StoreCtx.param`. Files: `x_name.rs`, `x_x509.rs`,
+   `x509_vfy.rs` (the `param` casts live here, not `x509_lu.rs`), plus `x509_leaf.rs`
+   (and `x509name.rs`, `x509_obj.rs`, `v3_crld.rs`, `v3_ncons.rs`, `v3_purp.rs` for
+   accessor call sites). Deletes 8 accessors and 34 `param` casts; this is the batch
+   that removes the last `OBLIGATION`. Offsets unchanged; the `x509_leaf.rs` /
+   `x_name.rs` size/offset assertions still pass in the build.
 2. **B — EVP pointer fields (9).** Split by owner module so each is one-file:
    `cipher_ctx` (2), `digest` (1), `pkey` (2), `pkey_ctx` (4). Deletes 10
    accessors.
