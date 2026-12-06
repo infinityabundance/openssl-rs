@@ -436,3 +436,119 @@ Scratch `court/rt-split-scratch-a/`, `court/rt-split-gate.py` and the
 `court/rt-split-*.log` / `court/fmt-*.log` / `court/clippy-gate.log` /
 `court/test-gate.log` receipts are working artefacts and may be removed; no
 tracked source is affected by removing them.
+
+---
+
+## Correction: the 17 `crypto_abi` residual is not an ungated-coercion gap (2026-12-06, HEAD `a07c341ad`)
+
+The "Next candidate clusters" paragraph above (`HEAD 20112b9db`) recorded
+`crypto_abi`'s 17 residual errors as **definition-side coercions that reference
+`crate::rsa` without the SSL-artifact gate**, and proposed repairing them by
+gating those coercion items. A direct audit of the coercion items and a re-run
+of the gated measurement do not support that description. The earlier text is
+retained above unchanged; this section corrects it.
+
+### Audit of the coercion items (`src/crypto_abi.rs`)
+
+Classification used, stated so it is checkable:
+
+- A coercion is a `const _: <fn-type> = <RHS>;` item (the RHS may wrap onto the
+  following lines; the item ends at its `;`).
+- **Declaration-side**: `RHS` is a bare item name (the `extern "C"`
+  declaration), with no `::` path. These must stay ungated: they prove the
+  declaration itself is well formed.
+- **Definition-side**: `RHS` is a module path `crate::<module>::<item>`.
+- An item is gated iff the line immediately before its `const _:` is
+  `#[cfg(not(ossl_rs_artifact_ssl))]`.
+
+At `a07c341ad` there are **606** coercion items: 300 declaration-side and 306
+definition-side. **All 306 definition-side coercions are gated** (the only
+attribute variant present is `#[cfg(not(ossl_rs_artifact_ssl))]`); **0 are
+ungated**. The same classifier on `20112b9db:src/crypto_abi.rs` finds 602
+items, 304 definition-side, **0 ungated** — so the 17 were not ungated
+definition-side coercions at the commit that recorded the claim either.
+
+### What the 17 residual sites actually are
+
+The gated run (71 crypto-only modules gated, the six shared-boundary modules
+ungated, `RUSTFLAGS="--cfg ossl_rs_artifact_ssl"`) reproduces the earlier
+figures exactly: **810** errors (`E0433` 756, `E0432` 54), `src/ssl` 171,
+`src/apps` 615, shared-internal 24 (`crypto_abi` 17, `x509_leaf` 5,
+`evp_leaf` 2) — **libssl-artifact residual = 195**. The 17 `crypto_abi` sites
+split as:
+
+- **8 `extern "C"` declaration-signature sites** naming the crypto-only type
+  `crate::rsa::Rsa`: `609`, `610` (`d2i_RSAPrivateKey_bio`), `2014`, `2020`
+  (`RSA_free`, `RSA_up_ref`), `2065`, `2068` (`d2i_RSAPrivateKey`), `2175`,
+  `2178` (`PEM_read_bio_RSAPrivateKey`).
+- **8 declaration-side mirror sites** whose checked type names
+  `crate::rsa::Rsa`: `1506`/`1507`, `2071`, `2074`, `2097`/`2100`,
+  `2300`/`2303`.
+- **1 ungated re-export**: `3603`
+  `pub(crate) use crate::evp::pkey::evp_pkey_keygen;` — a Rust-ABI helper
+  (not a type, and not an exported C symbol) used by `src/ssl`.
+
+None of the 17 is a definition-side coercion. They are a **type dependency**
+(`Rsa` is a stateful crypto struct named only as an opaque `RSA *` by the C
+ABI) and a **Rust-ABI re-export**. The code comment at `src/crypto_abi.rs`
+2004–2008 already records the type case and defers the only sound removal:
+relocating `Rsa` to a leaf module. Gating the declaration-side mirrors is not
+permitted (they are the declaration-side check), and it would not remove the
+reference anyway: the eight `extern "C"` declarations themselves still name
+`crate::rsa::Rsa`.
+
+### Disposition
+
+No coercion was gated, because none is wrongly ungated; gating the 17 would
+either delete a declaration-side check or move the error into `src/ssl`, not
+remove it. Residual is **195 before and 195 after** this audit, with error
+codes unchanged. Removing these 17 needs its own batch: a leaf relocation of
+`Rsa` (mirroring `evp_leaf`/`x509_leaf`), and either a C-ABI declaration for
+`evp_pkey_keygen` or a leaf for its Rust signature. Both are recorded as open,
+not discharged.
+
+### Declaration ↔ definition parity coverage in a split build
+
+Gating (where it is correctly applied to definition-side coercions) removes
+that compile-time check from the SSL artifact only. The remaining coverage is
+not free and is stated here:
+
+- The **crypto artifact** (and the default monolithic build) compiles every
+  definition-side coercion, because `#[cfg(not(ossl_rs_artifact_ssl))]` holds
+  there. Since `crypto_abi`'s declaration text is identical in both artifacts,
+  a definition that disagreed with the declaration would fail in the crypto
+  build.
+- `forensics/tools/abi_signature_manifest.py` compares the declaration and the
+  definition at **source level**, independent of `cfg`. That is the check that
+  covers the split configuration where the compiler no longer sees both sides
+  together.
+- Residual, honestly: neither check catches a divergence introduced only into
+  the SSL artifact's *copy* of a declaration if the two artifacts are built
+  from different source identities. The same-source-identity requirement (§22)
+  is therefore part of the coverage, not an assumption outside it. Link-time
+  symbol presence does not check arity.
+
+### Gates at `a07c341ad` (unchanged source; this audit edits no `.rs`)
+
+- `cargo fmt --all -- --check`: exit 0.
+- `cargo clippy --all-targets -- -D warnings`: 0 errors, 0 warnings.
+- `cargo test --lib -- --test-threads=4`: **2829 passed; 0 failed; 56 ignored**
+  (floor 2829/0/56 met; ignored unchanged).
+- `python3 forensics/tools/docs_consistency.py`: exit 0.
+- `python3 forensics/tools/abi_signature_manifest.py --check`: **exit 1**,
+  `agree=272 disagree=5 unresolved=29`. The expectation of `disagree=1` does
+  not hold at this HEAD: besides `EVP_PKEY_get0_EC_KEY` (the recorded
+  disagreement, left untouched), the four `PEM_ASN1_{read,read_bio,write,write_bio}`
+  items are flagged because the declaration spells the callback type out while
+  the definition names `crate::asn1::layout::{D2iOfVoid,I2dOfVoid}`. Those
+  aliases expand to exactly the declared types (`src/asn1/layout.rs:172,178`),
+  so the source text differs but the type is the same — a resolver limitation
+  for cross-module aliases, not a signature change, and pre-existing at this
+  HEAD. Recorded as `NOT_FIXED` here.
+
+### Memory / OOM record (§6.1, §24)
+
+- Host `free -g` before the gated checks: **available 28 GiB**; cap =
+  `min(4g, 28 − 8) = 4g`; the court container was already capped at
+  `mem=4294967296`, `memswap=4294967296`; one heavy command at a time; debug
+  info disabled (`CARGO_PROFILE_TEST_DEBUG=0`). No OOM.
