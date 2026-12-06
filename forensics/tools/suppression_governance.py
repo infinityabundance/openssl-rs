@@ -2443,7 +2443,6 @@ def main(argv: list[str] | None = None) -> int:
 
         current = candidate_identity(repo_root)
         as_of = getattr(args, "as_of", None) or current.as_of
-        reviewers = reviewer_register(repo_root)
         population: FindingPopulation | None = None
         if args.command == "reconcile":
             population_path = (
@@ -2465,6 +2464,7 @@ def main(argv: list[str] | None = None) -> int:
             )
 
         if args.command == "register":
+            reviewers = reviewer_register(repo_root)
             admissions = [
                 admit(record, population=population, reviewers=reviewers, as_of=as_of,
                       current=current)
@@ -2498,6 +2498,7 @@ def main(argv: list[str] | None = None) -> int:
                     file=sys.stderr,
                 )
                 return EXIT_USAGE
+            reviewers = reviewer_register(repo_root)
             admissions = [
                 admit(record, population=population, reviewers=reviewers, as_of=as_of,
                       current=current)
@@ -2539,6 +2540,7 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.command == "reconcile":
             assert population is not None
+            reviewers = reviewer_register(repo_root)
             reconciliation = reconcile(
                 population, records, reviewers=reviewers, as_of=as_of, current=current
             )

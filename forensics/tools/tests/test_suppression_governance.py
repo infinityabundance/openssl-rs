@@ -602,9 +602,12 @@ class ProducerTests(unittest.TestCase):
 
 class CommandLineTests(unittest.TestCase):
     def run_cli(self, *arguments):
+        # A closed stdin and an explicit timeout turn an unresponsive child into a
+        # bounded failure with a diagnostic instead of stalling a whole-suite run.
         return subprocess.run(
             [sys.executable, str(TOOL), *arguments],
             capture_output=True, text=True, check=False,
+            stdin=subprocess.DEVNULL, timeout=120,
         )
 
     def test_register_exits_one_and_prints_every_code(self):
