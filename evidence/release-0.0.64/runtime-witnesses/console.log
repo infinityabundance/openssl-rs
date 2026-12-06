@@ -1,0 +1,10 @@
+libcrypto sha256 6efce37e2ac94e1d16c9e3244dfe4bc0d67b0808158341bffe523288d8d7f061
+libssl    sha256 4978ccf4159c0ab164c0f34ec7c33b79abb8369e07b7369569cda8ef2dd25db7
+obj-witness exit=0
+rng-witness exit=0
+init-thread-witness exit=0
+provider-witness exit=0
+allocator-witness default exit=0
+allocator-witness install exit=0
+interposition-probe control exit=0
+interposition-probe shim exit=0

@@ -1,0 +1,48 @@
+handle libcrypto = 0x55c320cad2e0
+handle libssl   = 0x55c320caecd0
+-- objects the loader actually mapped --
+LOADED: linux-vdso.so.1
+LOADED: /lib/x86_64-linux-gnu/libc.so.6
+LOADED: /lib64/ld-linux-x86-64.so.2
+LOADED: /work/artifacts/phase2/install/lib/libcrypto.so.3
+LOADED: /lib/x86_64-linux-gnu/libgcc_s.so.1
+LOADED: /work/artifacts/phase2/install/lib/libssl.so.3
+dlsym(libcrypto,"OSSL_PROVIDER_available") = 0x7f9f0a320480
+dlsym(libssl,   "OSSL_PROVIDER_available") = 0x7f9f0a320480
+dlsym(libcrypto,"OSSL_PROVIDER_load")      = 0x7f9f0a320ce0
+dlsym(libssl,   "OSSL_PROVIDER_load")      = 0x7f9f0a320ce0
+libcrypto base = 0x7f9f0a000000 (/work/artifacts/phase2/install/lib/libcrypto.so.3)
+libssl   base = 0x7f9f09600000 (/work/artifacts/phase2/install/lib/libssl.so.3)
+LOCAL get_provider_store: libcrypto 0x7f9f0a329480 (st_value 0x329480), libssl 0x7f9f098e2470 (st_value 0x2e2470)
+LOCAL OSSL_PROVIDER_available libssl = 0x7f9f098d9470 (st_value 0x2d9470)
+LOCAL OSSL_PROVIDER_load      libssl = 0x7f9f098d9cd0 (st_value 0x2d9cd0)
+LOCAL OSSL_PROVIDER_unload    libssl = 0x7f9f098da330 (st_value 0x2da330)
+LOCAL OSSL_LIB_CTX_get0_global_default libssl = 0x7f9f09a8a110 (st_value 0x48a110)
+-- (a) default libctx --
+OSSL_LIB_CTX_get0_global_default via libcrypto    = 0x7f9f0a90b4c8
+OSSL_LIB_CTX_get0_global_default via libssl LOCAL = 0x7f9f0a90b4c8
+  default ctx EQUAL
+-- (a) provider store accessor --
+get_provider_store(default) via libcrypto    = 0x55c320cb1b30
+get_provider_store(default) via libssl LOCAL = 0x55c320cb1b30
+  provider store(default) EQUAL
+get_provider_store(NULL) via libcrypto       = 0x55c320cb1b30
+get_provider_store(NULL) via libssl LOCAL    = 0x55c320cb1b30
+  provider store(NULL) EQUAL
+-- (b) load visibility (legacy provider) --
+available(legacy) via libcrypto    (before) = 0
+available(legacy) via libssl LOCAL (before) = 0
+load(legacy) via libcrypto = 0x55c320cb3180
+available(legacy) via libcrypto    (after load) = 1
+available(legacy) via libssl LOCAL (after load) = 1
+load(legacy) via libssl LOCAL = 0x55c320cb3180 (SAME as the libcrypto handle)
+available(legacy) via libcrypto    (after unload) = 0
+available(legacy) via libssl LOCAL (after unload) = 0
+load(legacy) via libssl LOCAL only = 0x55c320cb3180
+available(legacy) via libcrypto    (after ssl load) = 1
+available(legacy) via libssl LOCAL (after ssl load) = 1
+-- verdict inputs --
+default_ctx_equal=1 store_equal=1 store_null_equal=1
+seed_before=0/0 after_crypto_load=1/1 after_unload=0/0 after_ssl_load=1/1
+second_load_same_object=1
+VERDICT: shared -- one provider store across libcrypto and libssl via the dso_shared default-libctx bridge

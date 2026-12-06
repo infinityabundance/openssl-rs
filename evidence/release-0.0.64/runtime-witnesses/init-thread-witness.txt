@@ -1,0 +1,94 @@
+libcrypto base = 0x7fc2e3c00000
+libssl    base = 0x7fc2e3200000
+c_init export=0x7fc2e3f1c230  s_init_ssl export=0x7fc2e34d5310  s_local_init=0x7fc2e34d5220  s_local_cleanup=0x7fc2e34d4c60
+c_async_thread export=0x7fc2e3e41210  s_local_async_thread=0x7fc2e33fa200
+
+=== scenario: public-crypto-init ===
+-- scenario: public OPENSSL_init_crypto via libcrypto export --
+  before                 libcrypto: BASE_INITED=0 ASYNC_INITED=0 STOPPED=0 OPTSDONE=0 GLOB_TEVENT_REG=(nil) TEVENT_REG=0 INIT_THREAD_RUNONCE=0
+  before                 libssl   : BASE_INITED=0 ASYNC_INITED=0 STOPPED=0 OPTSDONE=0 GLOB_TEVENT_REG=(nil) TEVENT_REG=0 INIT_THREAD_RUNONCE=0
+  after init #1          libcrypto: BASE_INITED=1 ASYNC_INITED=1 STOPPED=0 OPTSDONE=256 GLOB_TEVENT_REG=(nil) TEVENT_REG=0 INIT_THREAD_RUNONCE=2
+  after init #1          libssl   : BASE_INITED=0 ASYNC_INITED=0 STOPPED=0 OPTSDONE=0 GLOB_TEVENT_REG=(nil) TEVENT_REG=0 INIT_THREAD_RUNONCE=0
+  after init #2 (reinit) libcrypto: BASE_INITED=1 ASYNC_INITED=1 STOPPED=0 OPTSDONE=256 GLOB_TEVENT_REG=(nil) TEVENT_REG=0 INIT_THREAD_RUNONCE=2
+  after init #2 (reinit) libssl   : BASE_INITED=0 ASYNC_INITED=0 STOPPED=0 OPTSDONE=0 GLOB_TEVENT_REG=(nil) TEVENT_REG=0 INIT_THREAD_RUNONCE=0
+  return values: init#1=1 init#2=1
+libcrypto base = 0x7fc2e3c00000
+libssl    base = 0x7fc2e3200000
+c_init export=0x7fc2e3f1c230  s_init_ssl export=0x7fc2e34d5310  s_local_init=0x7fc2e34d5220  s_local_cleanup=0x7fc2e34d4c60
+c_async_thread export=0x7fc2e3e41210  s_local_async_thread=0x7fc2e33fa200
+
+=== scenario: public-ssl-init ===
+-- scenario: public OPENSSL_init_ssl via libssl export --
+  before                 libcrypto: BASE_INITED=0 ASYNC_INITED=0 STOPPED=0 OPTSDONE=0 GLOB_TEVENT_REG=(nil) TEVENT_REG=0 INIT_THREAD_RUNONCE=0
+  before                 libssl   : BASE_INITED=0 ASYNC_INITED=0 STOPPED=0 OPTSDONE=0 GLOB_TEVENT_REG=(nil) TEVENT_REG=0 INIT_THREAD_RUNONCE=0
+  after init_ssl         libcrypto: BASE_INITED=1 ASYNC_INITED=0 STOPPED=0 OPTSDONE=76 GLOB_TEVENT_REG=(nil) TEVENT_REG=0 INIT_THREAD_RUNONCE=2
+  after init_ssl         libssl   : BASE_INITED=0 ASYNC_INITED=0 STOPPED=0 OPTSDONE=0 GLOB_TEVENT_REG=(nil) TEVENT_REG=0 INIT_THREAD_RUNONCE=0
+  OPENSSL_init_ssl return=1
+libcrypto base = 0x7fc2e3c00000
+libssl    base = 0x7fc2e3200000
+c_init export=0x7fc2e3f1c230  s_init_ssl export=0x7fc2e34d5310  s_local_init=0x7fc2e34d5220  s_local_cleanup=0x7fc2e34d4c60
+c_async_thread export=0x7fc2e3e41210  s_local_async_thread=0x7fc2e33fa200
+
+=== scenario: ssl-local-init ===
+-- scenario: libssl LOCAL OPENSSL_init_crypto (0x2d5220) --
+  before                 libcrypto: BASE_INITED=0 ASYNC_INITED=0 STOPPED=0 OPTSDONE=0 GLOB_TEVENT_REG=(nil) TEVENT_REG=0 INIT_THREAD_RUNONCE=0
+  before                 libssl   : BASE_INITED=0 ASYNC_INITED=0 STOPPED=0 OPTSDONE=0 GLOB_TEVENT_REG=(nil) TEVENT_REG=0 INIT_THREAD_RUNONCE=0
+  after local init #1    libcrypto: BASE_INITED=1 ASYNC_INITED=1 STOPPED=0 OPTSDONE=256 GLOB_TEVENT_REG=(nil) TEVENT_REG=0 INIT_THREAD_RUNONCE=2
+  after local init #1    libssl   : BASE_INITED=0 ASYNC_INITED=0 STOPPED=0 OPTSDONE=0 GLOB_TEVENT_REG=(nil) TEVENT_REG=0 INIT_THREAD_RUNONCE=0
+  after local init #2    libcrypto: BASE_INITED=1 ASYNC_INITED=1 STOPPED=0 OPTSDONE=256 GLOB_TEVENT_REG=(nil) TEVENT_REG=0 INIT_THREAD_RUNONCE=2
+  after local init #2    libssl   : BASE_INITED=0 ASYNC_INITED=0 STOPPED=0 OPTSDONE=0 GLOB_TEVENT_REG=(nil) TEVENT_REG=0 INIT_THREAD_RUNONCE=0
+  return values: local#1=1 local#2=1
+libcrypto base = 0x7fc2e3c00000
+libssl    base = 0x7fc2e3200000
+c_init export=0x7fc2e3f1c230  s_init_ssl export=0x7fc2e34d5310  s_local_init=0x7fc2e34d5220  s_local_cleanup=0x7fc2e34d4c60
+c_async_thread export=0x7fc2e3e41210  s_local_async_thread=0x7fc2e33fa200
+
+=== scenario: cleanup ===
+-- scenario: OPENSSL_cleanup then reuse --
+  init via libcrypto export (ASYNC) = 1
+  before cleanup         libcrypto: BASE_INITED=1 ASYNC_INITED=1 STOPPED=0 OPTSDONE=256 GLOB_TEVENT_REG=(nil) TEVENT_REG=0 INIT_THREAD_RUNONCE=2
+  before cleanup         libssl   : BASE_INITED=0 ASYNC_INITED=0 STOPPED=0 OPTSDONE=0 GLOB_TEVENT_REG=(nil) TEVENT_REG=0 INIT_THREAD_RUNONCE=0
+  after cleanup          libcrypto: BASE_INITED=0 ASYNC_INITED=0 STOPPED=1 OPTSDONE=256 GLOB_TEVENT_REG=(nil) TEVENT_REG=2 INIT_THREAD_RUNONCE=2
+  after cleanup          libssl   : BASE_INITED=0 ASYNC_INITED=0 STOPPED=0 OPTSDONE=0 GLOB_TEVENT_REG=(nil) TEVENT_REG=0 INIT_THREAD_RUNONCE=0
+  post-cleanup: OPENSSL_init_crypto(libcrypto)=0 OPENSSL_init_ssl(libssl)=0
+  after reuse attempts   libcrypto: BASE_INITED=0 ASYNC_INITED=0 STOPPED=1 OPTSDONE=256 GLOB_TEVENT_REG=(nil) TEVENT_REG=2 INIT_THREAD_RUNONCE=2
+  after reuse attempts   libssl   : BASE_INITED=0 ASYNC_INITED=0 STOPPED=0 OPTSDONE=0 GLOB_TEVENT_REG=(nil) TEVENT_REG=0 INIT_THREAD_RUNONCE=0
+libcrypto base = 0x7fc2e3c00000
+libssl    base = 0x7fc2e3200000
+c_init export=0x7fc2e3f1c230  s_init_ssl export=0x7fc2e34d5310  s_local_init=0x7fc2e34d5220  s_local_cleanup=0x7fc2e34d4c60
+c_async_thread export=0x7fc2e3e41210  s_local_async_thread=0x7fc2e33fa200
+
+=== scenario: post-cleanup-local-init ===
+-- scenario: after libcrypto cleanup, libssl LOCAL init --
+  after libcrypto cleanup libcrypto: BASE_INITED=0 ASYNC_INITED=0 STOPPED=1 OPTSDONE=256 GLOB_TEVENT_REG=(nil) TEVENT_REG=2 INIT_THREAD_RUNONCE=2
+  after libcrypto cleanup libssl   : BASE_INITED=0 ASYNC_INITED=0 STOPPED=0 OPTSDONE=0 GLOB_TEVENT_REG=(nil) TEVENT_REG=0 INIT_THREAD_RUNONCE=0
+  after libssl local init libcrypto: BASE_INITED=0 ASYNC_INITED=0 STOPPED=1 OPTSDONE=256 GLOB_TEVENT_REG=(nil) TEVENT_REG=2 INIT_THREAD_RUNONCE=2
+  after libssl local init libssl   : BASE_INITED=0 ASYNC_INITED=0 STOPPED=0 OPTSDONE=0 GLOB_TEVENT_REG=(nil) TEVENT_REG=0 INIT_THREAD_RUNONCE=0
+  libssl LOCAL OPENSSL_init_crypto after cleanup = 0
+libcrypto base = 0x7fc2e3c00000
+libssl    base = 0x7fc2e3200000
+c_init export=0x7fc2e3f1c230  s_init_ssl export=0x7fc2e34d5310  s_local_init=0x7fc2e34d5220  s_local_cleanup=0x7fc2e34d4c60
+c_async_thread export=0x7fc2e3e41210  s_local_async_thread=0x7fc2e33fa200
+
+=== scenario: async-threads ===
+-- scenario: thread-event registration through each side --
+  GOT[ASYNC->init] libcrypto=0x7fc2e3f1c230 (local C_INIT=0x7fc2e3f1c230) LOCAL
+  GOT[ASYNC->init] libssl   =0x7fc2e34d5220 (local S_INIT=0x7fc2e34d5220) LOCAL
+  before                 libcrypto: BASE_INITED=0 ASYNC_INITED=0 STOPPED=0 OPTSDONE=0 GLOB_TEVENT_REG=(nil) TEVENT_REG=0 INIT_THREAD_RUNONCE=0
+  before                 libssl   : BASE_INITED=0 ASYNC_INITED=0 STOPPED=0 OPTSDONE=0 GLOB_TEVENT_REG=(nil) TEVENT_REG=0 INIT_THREAD_RUNONCE=0
+  libcrypto ASYNC_init_thread = 1
+  after libcrypto async  libcrypto: BASE_INITED=1 ASYNC_INITED=1 STOPPED=0 OPTSDONE=256 GLOB_TEVENT_REG=0x562be0fe8390 TEVENT_REG=2 INIT_THREAD_RUNONCE=2
+  after libcrypto async  libssl   : BASE_INITED=0 ASYNC_INITED=0 STOPPED=0 OPTSDONE=0 GLOB_TEVENT_REG=(nil) TEVENT_REG=0 INIT_THREAD_RUNONCE=0
+  libcrypto tevent register=0x562be0fe8390 skhands=0x562be0fe83b0 (sk_num=1) lock=0x562be0fe83f0
+  libssl   tevent register = NULL
+  libssl LOCAL ASYNC_init_thread = 1
+  after libssl async     libcrypto: BASE_INITED=1 ASYNC_INITED=1 STOPPED=0 OPTSDONE=256 GLOB_TEVENT_REG=0x562be0fe8390 TEVENT_REG=2 INIT_THREAD_RUNONCE=2
+  after libssl async     libssl   : BASE_INITED=0 ASYNC_INITED=0 STOPPED=0 OPTSDONE=0 GLOB_TEVENT_REG=0x562be0fe8390 TEVENT_REG=0 INIT_THREAD_RUNONCE=0
+  libcrypto tevent register=0x562be0fe8390 skhands=0x562be0fe83b0 (sk_num=1) lock=0x562be0fe83f0
+  libssl   tevent register=0x562be0fe8390 skhands=0x562be0fe83b0 (sk_num=1) lock=0x562be0fe83f0
+  MASTER_KEY: libcrypto=2 libssl=0 ; MASTER_ONCE: libcrypto=2 libssl=0 ; MASTER_KEY_INIT: libcrypto=1 libssl=0
+  DESTRUCTOR_SANE: libcrypto=0 libssl=18446744073709551615 ; DESTRUCTOR_VALUE: libcrypto=0 libssl=0
+libcrypto base = 0x7fc2e3c00000
+libssl    base = 0x7fc2e3200000
+c_init export=0x7fc2e3f1c230  s_init_ssl export=0x7fc2e34d5310  s_local_init=0x7fc2e34d5220  s_local_cleanup=0x7fc2e34d4c60
+c_async_thread export=0x7fc2e3e41210  s_local_async_thread=0x7fc2e33fa200
