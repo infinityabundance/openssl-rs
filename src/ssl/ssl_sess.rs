@@ -137,13 +137,13 @@ use crate::crypto_abi::{
 };
 use crate::err_shim::raise_with;
 use crate::ffi::guard_ffi;
+use crate::mem_coords::SeamFile;
+use crate::refcount::{down_ref, up_ref, DownRef};
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::ex_data::{
     CRYPTO_get_ex_data, CRYPTO_set_ex_data, CRYPTO_EX_INDEX_SSL_SESSION,
 };
-use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_str::OwnedCStr;
-use crate::runtime::refcount::{down_ref, up_ref, DownRef};
 use crate::runtime::thread::{
     CRYPTO_THREAD_read_lock, CRYPTO_THREAD_unlock, CRYPTO_THREAD_write_lock,
 };
@@ -2634,7 +2634,7 @@ unsafe extern "C" fn i2d_session_void(a: *const c_void, pp: *mut *mut u8) -> c_i
 /// `bp` must be a live readable BIO; `x` writable; `cb`/`u` as the PEM layer.
 #[no_mangle]
 pub unsafe extern "C" fn PEM_read_bio_SSL_SESSION(
-    bp: *mut crate::runtime::bio::Bio,
+    bp: *mut crate::evp_leaf::Bio,
     x: *mut *mut SslSession,
     cb: Option<crate::ssl::ssl_lib::PemPasswordCb>,
     u: *mut c_void,
@@ -2661,7 +2661,7 @@ pub unsafe extern "C" fn PEM_read_bio_SSL_SESSION(
 /// `bp` must be a live writable BIO; `x` NULL or a live session.
 #[no_mangle]
 pub unsafe extern "C" fn PEM_write_bio_SSL_SESSION(
-    bp: *mut crate::runtime::bio::Bio,
+    bp: *mut crate::evp_leaf::Bio,
     x: *const SslSession,
 ) -> c_int {
     guard_ffi(0, || {

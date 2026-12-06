@@ -209,6 +209,11 @@ pub mod hpke;
 pub mod http;
 pub mod idea;
 pub mod mac;
+// The shared allocator-coordinate leaf: `SeamFile` is a `*const c_char` newtype
+// with `const` constructors and no state, so both artifacts name it without
+// pulling in the `runtime` tree. `runtime::mem_coords` re-exports it for the
+// existing crypto-tree paths. See `src/mem_coords.rs`.
+pub(crate) mod mem_coords;
 // Phase 8's `crypto/ml_kem/` (FIPS 203): the single translation unit the six keymgmt and KEM rows
 // are built on. The module is new here; no provider row is published by it yet, so it is
 // `pub(crate)` like `crypto/slh_dsa/` was, and reached only by its own tests.
@@ -262,6 +267,12 @@ pub(crate) mod quic_vlint;
 pub mod rand;
 pub mod rc2;
 pub mod rc4;
+// The shared reference-count protocol leaf: the destroying sentinel and its
+// compare-and-swap operate on the caller's `&AtomicI32`, so the leaf holds no
+// state and both artifacts compile it. `runtime::refcount` re-exports it for the
+// existing crypto-tree paths and keeps the protocol tests. See
+// `src/refcount.rs`.
+pub(crate) mod refcount;
 pub mod rsa;
 pub mod runtime;
 pub mod seed;

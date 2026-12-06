@@ -836,3 +836,146 @@ No `void *` erasure was introduced. The rejected clusters, and why:
   `memory.max = 4294967296`, `memory.events oom=0 oom_kill=0` throughout. Debug
   info disabled (`CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_PROFILE_DEV_DEBUG=0`). No
   cgroup OOM and no `RLIMIT_DATA` abort.
+
+## Rust-internal leaf moves: `SeamFile` and the refcount protocol (2026-12-06, HEAD `6eacab0d9`)
+
+The remaining `src/ssl` residual is dominated by Rust-internal helpers and owner
+types that no `crypto_abi` declaration can absorb. This batch classifies the
+eight largest clusters at their definitions and moves only the ones whose
+interior reaches no `static`, `thread_local!`, `OnceLock`/`OnceCell`, allocator
+seam or error queue — directly or transitively. A safe-looking relocation of a
+stateful wrapper would only move the reference, so it is not done.
+
+### Gate used
+
+Pristine `git archive HEAD` at `court/rt-split-scratch-e/` (host filesystem,
+not tmpfs; `forensics/` symlinked so `build.rs` resolves).
+`court/rt-split-gate.py` applied `#[cfg(not(ossl_rs_artifact_ssl))]` to the same
+**71 crypto-only modules**; `crypto_abi`, `evp_leaf`, `asn1_leaf`, `asn1_flags`,
+`err_shim`, `err_reasons` and the new root leaves stayed ungated. Command, inside
+the 4 GiB court:
+
+```
+env PATH=... CARGO_BUILD_JOBS=4 CARGO_PROFILE_TEST_DEBUG=0 \
+  RUSTFLAGS="--cfg ossl_rs_artifact_ssl" \
+  cargo check --lib --manifest-path court/rt-split-scratch-e/Cargo.toml --message-format=short
+```
+
+### Before (`6eacab0d9`)
+
+- Raw whole-check count: **789**. By code `E0433` 737, `E0432` 52 — no other codes.
+- By area: `src/apps` 615, `src/ssl` **150**, shared-internal 24
+  (`crypto_abi` 17, `x509_leaf` 5, `evp_leaf` 2).
+- **libssl-artifact residual = 150 + 24 = 174.**
+
+### Classification (eight clusters)
+
+| sites | cluster | state reached | verdict |
+|---|---|---|---|
+| 19 | `crate::ffi::guard_ffi` | `static PANICS_CAUGHT: AtomicUsize`, `stderr` write, future thread-local `ERR` push | NOT_LEAFABLE |
+| 17 | `crate::runtime::mem_coords::SeamFile` | none: one `*const c_char`, `const` ctors | LEAFABLE → moved |
+| 15 | `crate::runtime::owned_buf::OwnedBuf` | `runtime::mem::CRYPTO_*` seam calls; `runtime::secure` | NOT_LEAFABLE |
+| 8 | `crate::runtime::bio` (module) | module calls `CRYPTO_free`/`CRYPTO_zalloc`, owns BIO method tables | NOT_LEAFABLE as a module; `Bio` already leaf, constants pure |
+| 8 | `crate::runtime::stack::OpenSslStack` | `runtime::err::raise_site*` (thread-local `ERR`), `ffi::guard_ffi` (static) | NOT_LEAFABLE |
+| 5 | `crate::runtime::owned_str::OwnedCStr` | `runtime::mem::CRYPTO_*` seam calls | NOT_LEAFABLE |
+| 6 | `crate::runtime::secret::SecretArray` | `runtime::mem::cleanse` (gated); `cfg(test)` `cleanse_hooks` (thread-local) | NOT_LEAFABLE |
+| 3 | `crate::runtime::refcount` | none in the protocol: operates on the caller's `&AtomicI32` | LEAFABLE → moved |
+
+`runtime::bio` is mixed: the four standalone `Bio` sites are already
+`evp_leaf::Bio` and were repointed; the integer `BIO_*` constants are pure but
+moving their table is a constant relocation, and `owned::{CtxDestroy,OwnedCtx}` /
+`sys::{strlen,memcmp}` stay. The real fix for every NOT_LEAFABLE cluster is
+recorded in `STATEFUL-PLAN.md` (single-owner ABI accessor, not a type move; for
+`guard_ffi`, no change to catch/never-resume or error-code semantics).
+
+### Moves
+
+1. **`SeamFile` (−17).** Moved verbatim from `src/runtime/mem_coords.rs` to the
+   shared leaf `src/mem_coords.rs` (declared at the crate root);
+   `runtime::mem_coords` is now `pub(crate) use crate::mem_coords;`, preserving
+   every existing crypto-tree path. The SSL sites name `crate::mem_coords`.
+   `size_of`/`align_of` const assertions pin the one-pointer layout.
+2. **`refcount` protocol (−3).** The non-test protocol (`RefAtomic`,
+   `REF_DESTROYING`, `DownRef`, `down_ref`, `up_ref`) moved verbatim to
+   `src/refcount.rs`. `src/runtime/refcount.rs` keeps the protocol tests (they
+   construct crypto-tree objects) and re-exports the leaf, so
+   `crate::runtime::refcount::*` and the `runtime::refcount::loom_tests` path are
+   unchanged. The leaf imports only `core`.
+3. **`Bio` repoint (−4).** `t1_trce.rs`, `ssl_rsa_legacy.rs` and two `ssl_sess.rs`
+   signatures now name `crate::evp_leaf::Bio`, which is the same type.
+
+No `#[repr(C)]` type's layout changed; no ABI declaration was added or altered.
+
+### After
+
+- Raw whole-check count: **765** (−24). By code `E0433` 713, `E0432` 52 —
+  **no new codes**.
+- By area: `src/apps` 615 (unchanged), `src/ssl` **126** (−24), shared-internal
+  24 (unchanged).
+- **libssl-artifact residual = 126 + 24 = 150** (−24).
+- Attribution: `crate::runtime::mem_coords::SeamFile` 17→0,
+  `crate::runtime::refcount::*` 3→0 (the fourth source line is `cfg(test)` and
+  is not in the non-test gated check), `crate::runtime::bio::Bio` 4→0. No other
+  symbol's count moved and the two new root leaves produce no unresolved
+  reference of their own.
+
+### Census (`split_owner_deps.py`, regenerated TSVs)
+
+- `ssl → STATEFUL`: **173 → 148** (−25); `ssl → STATELESS`: 497 → 518 (+21);
+  `ssl` total edges 670 → 666 (−4).
+- `mem_coords` (17 edges) and `refcount` (4 edges, including the `cfg(test)`
+  line the census counts) were registered as owner trees and classify
+  `STATELESS`; those 21 edges moved from `STATEFUL` to `STATELESS`. The four
+  `Bio` edges now terminate at the already-shared `crate::evp_leaf::Bio`, which
+  is not a registered census owner tree (the established treatment for every
+  existing `evp_leaf` reference), so they leave the total rather than becoming
+  `STATELESS`. No edges were hidden: total 670 − 4 = 666 is the four `Bio`
+  edges, and `STATEFUL` fell by 21 + 4 = 25.
+
+### ABI manifest (`abi_signature_manifest.py`)
+
+- Before (pristine `git archive HEAD`, `--root court/pristine-head`):
+  `agree=286 disagree=3 unresolved=29`.
+- After: `agree=286 disagree=3 unresolved=29` — **disagree stayed 3**. The
+  three are the recorded `EVP_PKEY_get0_EC_KEY` and
+  `EC_KEY_get0_group`/`EC_GROUP_get_curve_name` disagreements; `--check` exits 1
+  on them, unchanged by this batch.
+
+### Files changed
+
+`src/mem_coords.rs` (new, moved from `src/runtime/mem_coords.rs`),
+`src/refcount.rs` (new), `src/runtime/refcount.rs` (shim + tests),
+`src/runtime/mod.rs`, `src/lib.rs`, and the 17 `src/ssl` files whose
+`SeamFile` import moved (`ssl_lib`, `ssl_sess`, `ssl_cert_comp`, `ssl_ciph`,
+`ssl_conf`, `ssl_rsa`, `ssl_asn1`, `s3_lib`, `t1_enc`, `t1_lib`, `tls13_enc`,
+`tls_srp`, `record/rec_layer_s3`, `statem/{statem_clnt,statem_srvr,extensions_clnt,extensions_srvr}`),
+plus the `refcount` and `Bio` import repoints in `ssl_cert_comp`, `ssl_lib`,
+`ssl_sess`, `t1_trce`, `ssl_rsa_legacy`; `forensics/tools/split_owner_deps.py`
+(the two new owner trees), the regenerated `SPLIT-OWNER-DEPS.tsv` /
+`SPLIT-OWNER-CLASS.tsv`, `STATEFUL-PLAN.md` and this file.
+
+### Gates (this change, default build)
+
+- `cargo fmt --all -- --check`: exit 0.
+- `cargo clippy --all-targets -- -D warnings`: exit 0, 0 errors, 0 warnings.
+- Focused: `cargo test --lib -- mem_coords` **3 passed; 0 failed; 0 ignored**;
+  `cargo test --lib -- runtime::refcount` **21 passed; 0 failed; 0 ignored**.
+- `cargo test --lib -- --test-threads=4`: **2831 passed; 0 failed; 56 ignored**
+  (floor met; ignored unchanged).
+- `python3 forensics/tools/docs_consistency.py`: exit 0.
+- `python3 forensics/tools/split_owner_deps.py --check`: exit 0.
+- `python3 forensics/tools/abi_signature_manifest.py --check`: exit 1,
+  `agree=286 disagree=3 unresolved=29` (the three recorded disagreements).
+
+### Memory / OOM record (§6.1, §24)
+
+- Host `free -g` before each heavy command: **available 25–26 GiB**; cap =
+  `min(4g, available − 8) = 4g`; floor 2g met. The existing court was reused
+  (its `memory.max = 4294967296`); the command's peak is below half of
+  `available`. One heavy command at a time; `CARGO_BUILD_JOBS=4`,
+  `CARGO_PROFILE_TEST_DEBUG=0`, `--test-threads=4`.
+- Court `memory.events`: `oom=0 oom_kill=0`; `memory.peak = 4294967296` (the cap)
+  with `max 414382`. The peak and the `max` counter are cumulative since the
+  court started (≈39 h, shared with earlier sessions), so they are not a
+  per-command RSS attribution; no per-command `memory.peak` reset was performed.
+  No cgroup OOM and no `RLIMIT_DATA` abort.

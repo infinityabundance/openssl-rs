@@ -79,7 +79,7 @@ use crate::evp_leaf::{
 };
 
 use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, OBJ_nid2ln};
-use crate::runtime::mem_coords::SeamFile;
+use crate::mem_coords::SeamFile;
 use crate::runtime::obj::{
     NID_dsaWithSHA1, NID_dsa_with_SHA256, NID_ecdsa_with_SHA1, NID_ecdsa_with_SHA224,
     NID_ecdsa_with_SHA256, NID_ecdsa_with_SHA384, NID_ecdsa_with_SHA512, NID_sha1,

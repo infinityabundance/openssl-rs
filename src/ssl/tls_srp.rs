@@ -33,7 +33,7 @@ use crate::crypto_abi::RAND_priv_bytes_ex;
 use crate::crypto_abi::SRP_create_verifier_BN_ex;
 use crate::crypto_abi::{BN_bin2bn, BN_clear_free, BN_copy, BN_dup, BN_free};
 use crate::ffi::guard_ffi;
-use crate::runtime::mem_coords::SeamFile;
+use crate::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::srp::srp_lib::{SRP_Calc_A, SRP_Calc_B_ex, SRP_get_default_gN};
 #[cfg(test)]

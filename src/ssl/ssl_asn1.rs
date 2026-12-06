@@ -49,7 +49,7 @@ use crate::crypto_abi::{
 };
 use crate::err_shim::raise_with;
 use crate::ffi::guard_ffi;
-use crate::runtime::mem_coords::SeamFile;
+use crate::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::owned_str::OwnedCStr;
 use crate::ssl::ssl_ciph::ssl3_get_cipher_by_id;

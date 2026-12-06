@@ -12,6 +12,11 @@
 //! use of it during release.
 //!
 //! SPDX-License-Identifier: Apache-2.0
+//!
+//! The type lives at the crate root as a shared leaf: the SSL artifact names it
+//! without the `runtime` tree, and `runtime::mem_coords` re-exports it for the
+//! existing crypto-tree paths. Moving it changed no field order, size or
+//! alignment.
 
 use core::ffi::{c_char, CStr};
 
@@ -19,6 +24,13 @@ use core::ffi::{c_char, CStr};
 /// it.
 #[derive(Clone, Copy)]
 pub(crate) struct SeamFile(*const c_char);
+
+// Pin the moved type's layout to its pre-move value: exactly one `*const c_char`
+// in extent and alignment.
+const _: () = {
+    assert!(core::mem::size_of::<SeamFile>() == core::mem::size_of::<*const c_char>());
+    assert!(core::mem::align_of::<SeamFile>() == core::mem::align_of::<*const c_char>());
+};
 
 impl SeamFile {
     /// The authority's NULL coordinate (`CRYPTO_free(..., NULL, ...)`).

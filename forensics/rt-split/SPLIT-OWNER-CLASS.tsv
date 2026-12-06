@@ -16,6 +16,7 @@ engine	STATEFUL	0	src/engine/eng_cnf.rs	63	static
 evp	STATEFUL	0	src/evp/bio_enc.rs	319	static
 ffi	STATEFUL	19	src/ffi/mod.rs	48	static
 mac	STATEFUL	7	src/mac/hmac.rs	59	static
+mem_coords	STATELESS	17	src/mem_coords.rs	-	no state token
 ml_dsa	STATEFUL	0	src/ml_dsa/mod.rs	249	static
 ml_kem	STATEFUL	8	src/ml_kem/mod.rs	302	static
 modes	STATEFUL	0	src/modes/gcm.rs	569	OnceLock
@@ -27,8 +28,9 @@ pkcs12	STATEFUL	0	src/pkcs12/p12_asn.rs	125	static
 pkcs7	STATEFUL	0	src/pkcs7/pk7_asn1.rs	391	static
 provider	STATEFUL	3	src/provider/asymcipher.rs	29	static
 rand	STATEFUL	0	src/rand/rand_lib.rs	277	static
+refcount	STATELESS	4	src/refcount.rs	-	no state token
 rsa	STATEFUL	1	src/rsa/ameth.rs	1708	static
-runtime	STATEFUL	121	src/runtime/alloc.rs	39	thread_local!
+runtime	STATEFUL	96	src/runtime/alloc.rs	39	thread_local!
 sm2	STATEFUL	0	src/sm2/crypt.rs	107	static
 srp	STATEFUL	2	src/srp/srp_lib.rs	28	OnceLock
 store	STATEFUL	2	src/store/store_register.rs	139	static

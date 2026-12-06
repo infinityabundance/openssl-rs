@@ -77,7 +77,7 @@ use crate::evp_leaf::EvpPkey;
 use crate::evp_leaf::{EvpMd, OsslParam};
 #[cfg(test)]
 use crate::mac::hmac::HMAC;
-use crate::runtime::mem_coords::SeamFile;
+use crate::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::secret::SecretArray;
 use crate::ssl::ssl_lib::{Ssl, TLS13_HS_BUF_LEN};

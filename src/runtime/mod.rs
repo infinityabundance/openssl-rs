@@ -64,8 +64,10 @@ pub mod lhash;
 pub mod mem;
 // The static-lifetime allocator coordinate a safe owner constructor accepts.
 // Keeping the pointer in this one type makes a temporary C-string pointer
-// inexpressible through the safe constructors.
-pub(crate) mod mem_coords;
+// inexpressible through the safe constructors. The type lives in the shared
+// leaf `crate::mem_coords` (no state, compiled into both artifacts); this
+// re-export preserves `crate::runtime::mem_coords` for the crypto tree.
+pub(crate) use crate::mem_coords;
 // The one shared validated handle over an object-owned C-string member buffer.
 pub(crate) mod member_slot;
 // Test-only exhaustive lifecycle model for the member-buffer slots (OB-4).

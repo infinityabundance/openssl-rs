@@ -52,7 +52,7 @@ use crate::crypto_abi::{EVP_sha256, EVP_sha384};
 use crate::evp_leaf::OsslParam;
 #[cfg(test)]
 use crate::mac::hmac::HMAC;
-use crate::runtime::mem_coords::SeamFile;
+use crate::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 #[cfg(test)]
 use crate::runtime::secret::SecretArray;

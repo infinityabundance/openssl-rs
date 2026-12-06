@@ -195,7 +195,7 @@ pub unsafe extern "C" fn SSL_CTX_use_RSAPrivateKey_ASN1(
 ///
 /// # Safety
 /// `file` must be NUL-terminated.
-unsafe fn open_file(file: *const c_char) -> *mut crate::runtime::bio::Bio {
+unsafe fn open_file(file: *const c_char) -> *mut crate::evp_leaf::Bio {
     // SAFETY: `BIO_s_file` is a static method table.
     let in_ = unsafe { BIO_new(BIO_s_file()) };
     if in_.is_null() {

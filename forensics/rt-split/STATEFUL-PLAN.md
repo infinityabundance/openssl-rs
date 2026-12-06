@@ -280,3 +280,46 @@ global and only needs an exported accessor, not a rewrite.
   actually repointed.
 - This is a plan, not evidence. No claim of `SAFETY_DISCHARGED` or
   `SAFE_COMPATIBLE` follows from it (RT-ALLOC §12 and AGENTS.md §7 unchanged).
+
+## Rust-internal cluster classification (2026-12-06, HEAD `6eacab0d9`)
+
+The largest remaining `src/ssl` residuals are Rust-internal helpers and owner
+types, not exported C entry points. Each was read at its definition and tested
+against one criterion: **is a `static`, `thread_local!`, `OnceLock`/`OnceCell`,
+or a module-level allocator-seam/error-queue item reachable?** Relocating a thin
+wrapper over such state would only move the reference, so those clusters were
+left in place. Full counts and the gated measurement are in
+`ARCHIVE-SPLIT-BREAKDOWN-2.md` (2026-12-06 section).
+
+| cluster (gated sites) | state reached | verdict |
+|---|---|---|
+| `ffi::guard_ffi` (19) | `static PANICS_CAUGHT: AtomicUsize`; `stderr` write; Phase-3 plan pushes to the thread-local `ERR` queue | NOT_LEAFABLE |
+| `mem_coords::SeamFile` (17) | none — `*const c_char` newtype, `const` ctors | LEAFABLE, moved to `crate::mem_coords` |
+| `owned_buf::OwnedBuf` (15) | `runtime::mem::{CRYPTO_malloc,CRYPTO_zalloc,CRYPTO_malloc_array,CRYPTO_memdup,CRYPTO_free,CRYPTO_clear_free}` (allocator seam); `runtime::secure` | NOT_LEAFABLE |
+| `runtime::bio` module (8 module imports; 23 sites) | module calls `CRYPTO_free`/`CRYPTO_zalloc` and owns BIO method tables | NOT_LEAFABLE as a module; `Bio` already leaf (4 sites repointed to `evp_leaf`), integer `BIO_*` constants pure |
+| `stack::OpenSslStack` (8) | `runtime::err::{raise_site, raise_site_data}` (thread-local `ERR` queue); `ffi::guard_ffi` (static) | NOT_LEAFABLE |
+| `owned_str::OwnedCStr` (5) | `runtime::mem::{CRYPTO_malloc,CRYPTO_strdup,CRYPTO_strndup,CRYPTO_zalloc,CRYPTO_free}` | NOT_LEAFABLE |
+| `secret::SecretArray` (6) | `Drop` calls `runtime::mem::cleanse` (gated); under `cfg(test)` `secret::cleanse_hooks` (thread-local) | NOT_LEAFABLE |
+| `refcount` (3) | none in the protocol — operates on the caller's `&AtomicI32` | LEAFABLE, moved to `crate::refcount` |
+
+### Real fixes for the clusters left in place
+
+- **`guard_ffi`.** Keep the generic catch/never-resume boundary in a leaf, but
+  move the process counter to a single owner (crypto) behind an ABI bump
+  function; ssl names the declaration. Preserve the exact return/error-code and
+  `AssertUnwindSafe` behaviour and add no panic handling.
+- **`OwnedBuf` / `OwnedCStr`.** Re-point the seam calls at the already-declared
+  `crypto_abi::CRYPTO_*` entry points (the single-owner accessor) and route the
+  `secure`-heap admission the same way; then the owner logic has no gated
+  dependency. This is an allocation-routing change, not a type relocation.
+- **`runtime::bio`.** `Bio` is already `evp_leaf::Bio`; the remaining leafable
+  subset is the integer `BIO_*` constant table, which should move to the shared
+  ABI leaf with re-exports from `runtime::bio`. `owned::{CtxDestroy, OwnedCtx}`
+  (allocator seam) and `sys::{strlen,memcmp}` (pure libc declarations) need the
+  same single-owner routing before they can move.
+- **`OpenSslStack`.** Split the layout/reference protocol from the stateful
+  error and panic report; route `raise_site*`/`guard_ffi` through the ABI, then
+  the type and its stack operations are leafable.
+- **`SecretArray`.** Move the pure volatile `mem::cleanse` primitive to a leaf
+  and give the leaf its own test observation (or decouple `cleanse_hooks`); then
+  the array's `Drop` has no gated dependency and the type can move.

@@ -64,9 +64,9 @@ use core::ffi::{c_int, c_uint};
 use core::ptr;
 use core::sync::atomic::Ordering;
 
+use crate::mem_coords::SeamFile;
 use crate::packet::Wpacket;
 use crate::runtime::foreign::OwnedCtx;
-use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::owned_str::OwnedCStr;
 use crate::ssl::ssl_ciph_table as t;

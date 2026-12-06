@@ -46,9 +46,9 @@ use core::sync::atomic::AtomicI32;
 use crate::crypto_abi::{BIO_f_brotli, BIO_f_zlib, BIO_f_zstd};
 use crate::err_shim::raise_with;
 use crate::ffi::guard_ffi;
-use crate::runtime::mem_coords::SeamFile;
+use crate::mem_coords::SeamFile;
+use crate::refcount::{down_ref, up_ref, DownRef};
 use crate::runtime::owned_buf::OwnedBuf;
-use crate::runtime::refcount::{down_ref, up_ref, DownRef};
 use crate::ssl::crypto_abi::CRYPTO_memdup;
 use crate::ssl::ssl_lib::{cert_active_key, Cert, CertKey, Ssl, SslCtx, TLSEXT_COMP_CERT_LIMIT};
 
@@ -591,7 +591,7 @@ const _: () = {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::runtime::refcount::REF_DESTROYING;
+    use crate::refcount::REF_DESTROYING;
 
     /// A record whose count is already retired: the storage is the test's own and stays live, so
     /// both releases legitimately observe `Retired` and neither runs a teardown.

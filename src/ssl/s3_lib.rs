@@ -43,8 +43,8 @@ use crate::err_reasons::{
 };
 use crate::err_shim::raise_with;
 use crate::ffi::guard_ffi;
+use crate::mem_coords::SeamFile;
 use crate::runtime::bio::sys::strlen;
-use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_str::OwnedCStr;
 use crate::ssl::record::rec_layer_s3::{record_layer_read_pending, record_layer_write_pending};
 use crate::ssl::ssl_lib::{Ssl, SslCtx, TicketKeyEvpCb};

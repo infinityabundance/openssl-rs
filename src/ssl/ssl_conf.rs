@@ -82,7 +82,7 @@ use core::sync::atomic::{AtomicU8, Ordering};
 use crate::crypto_abi::CONF_parse_list;
 use crate::crypto_abi::OPENSSL_sk_free;
 use crate::ffi::guard_ffi;
-use crate::runtime::mem_coords::SeamFile;
+use crate::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::stack::OpenSslStack;
 use crate::ssl::crypto_abi::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc};
