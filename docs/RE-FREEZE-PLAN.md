@@ -544,3 +544,79 @@ and both values. `--dry-run` prints the pinned identity next to the requested
 commit so the disagreement is visible without running anything. `--allow-rebase`
 is the explicit opt-in: a write pass first records the rebase as a change of
 identity for review, and never proceeds silently.
+
+## Currency classification, 2026-12-06
+
+**Identity:** `f8653346f08a7938bfa1cd9a0a2de970f8e41769` (`staging`), clean
+tracked tree. **Diagnostic:** `forensics/tools/evidence_currency.py` (Python
+only; no Rust build, no record modified, no test changed). It re-reads every
+recorded `{path, sha256}` pair from git at the commit the record declares and
+classifies the record. A record that declares an identity and carries no
+git-checkable digest is reported as `no-recorded-digests`, never as a pass.
+
+Counts at this identity: **74** records declare a base/source commit (of 1253
+evidence JSON files parsed). Identity fields in use: `baseCommit` 34,
+`sourceIdentity.baseCommit` 25, `source_commit` 9, `baseCommitLong` 4,
+`base_commit` 4, `baseCommitShort` 3, `recorded_at_commit` 2,
+`base_commit_short` 1, `source_commit_full` 1; 25 producer files pin a
+`BASE_COMMIT` constant.
+
+| classification | count | meaning |
+|---|---|---|
+| `current-at-base` | 7 | digests match at the declared base and in the working tree |
+| `drifted-at-head` | 4 | digests match at the declared base but differ at HEAD |
+| `inconsistent-at-base` | **29** | at least one digest does not match at the declared base |
+| `no-recorded-digests` | 32 | identity declared, nothing git can check |
+| `unverifiable` | 2 | every recorded path is outside git |
+| `unresolvable-base` | 0 | declared base does not resolve |
+
+**`inconsistent-at-base` is the defect class. Drift at HEAD is expected**
+whenever `HEAD` is not the declared base, and `--check` does not fail on it.
+The disagreements inside the 29 inconsistent records are 26 `absent-at-base`
+(recorded path did not exist at the declared base, e.g. a producer or sibling
+record that landed in the same commit) and 58 `digest-mismatch-at-base`
+(recorded bytes equal a later identity, not the declared base; the A15
+`evidence/etp3/instruments.json` case matches `HEAD` exactly and not
+`b099cd599`). First ten inconsistent records:
+
+| record | identity field / base | first disagreeing path |
+|---|---|---|
+| `evidence/a12/VERIFICATION.json` | `sourceIdentity.baseCommit` / `1d571da35` | `forensics/tools/independent_verify.py` (absent-at-base) |
+| `evidence/a13/ARTEFACT.json` | `sourceIdentity.baseCommit` / `6b33f1caa` | `forensics/tools/reproducibility.py` (absent-at-base) |
+| `evidence/a13/CLASSIFICATION.json` | `sourceIdentity.baseCommit` / `6b33f1caa` | `evidence/a13/SIGNATURE.json` (absent-at-base) |
+| `evidence/a13/CONTROLS.json` | `sourceIdentity.baseCommit` / `6b33f1caa` | `forensics/tools/reproducibility.py` (absent-at-base) |
+| `evidence/a13/SIGNATURE.json` | `sourceIdentity.baseCommit` / `6b33f1caa` | `forensics/tools/reproducibility.py` (absent-at-base) |
+| `evidence/a14/AUTHORISATION.json` | `sourceIdentity.baseCommit` / `4e9262bf3` | `forensics/tools/authorisation.py` (absent-at-base) |
+| `evidence/a14/CONTROLS.json` | `sourceIdentity.baseCommit` / `4e9262bf3` | `forensics/tools/authorisation.py` (absent-at-base) |
+| `evidence/a14/ROLES.json` | `sourceIdentity.baseCommit` / `4e9262bf3` | `forensics/tools/authorisation.py` (absent-at-base) |
+| `evidence/a15/APPROVALS.json` | `sourceIdentity.baseCommit` / `b099cd599` | `evidence/etp3/instruments.json` (digest-mismatch-at-base) |
+| `evidence/a15/CONTROLS.json` | `sourceIdentity.baseCommit` / `b099cd599` | `evidence/etp3/instruments.json` (digest-mismatch-at-base) |
+
+`--check` exits **1** at this identity (29 inconsistent records); expected drift
+does not fail. `--negative-control` perturbs one recorded digest in memory and
+reports `inconsistent-at-base` / `check_would_fail=True`: **PASS**. The tool is
+the diagnostic only. **It classifies; it does not repair, and it does not
+decide the rebase question.** Whether the suite should verify records at their
+declared base commit or be rebased onto one identity remains **undecided**; the
+tool makes the two outcomes separately observable without choosing between them.
+
+### Correction — the earlier "mechanical re-freeze" caused part of this
+
+Commit `5d0b41066` ("mechanical re-freeze, first tranche") regenerated A15, A17,
+A5 and CBOM **at the working tree** and reported four modules green. Those
+producers do not advance their declared `baseCommit`, so the records came to hold
+bytes from `HEAD` while still declaring an older base. That is exactly the
+`digest-mismatch-at-base` class above, and A15 is the worked example: its
+recorded digest equals `HEAD` and not its declared `b099cd599`.
+
+So the four greens were earned by making the records match `HEAD`, which is what
+`test_thresholds` and friends assert, while the identity each record declares
+became false. The tests were right about bytes and silent about identity, and
+the regeneration passed the first and broke the second.
+
+This is a correction to that receipt, not a defence of it: a regeneration that
+leaves the declared identity behind produces a record that describes no single
+commit. The two honest repairs are to advance the declared base (a rebase
+**decision**, since it changes what the record claims about the code) or to make
+the tests verify at the declared base instead of at `HEAD`. Neither is taken
+here.

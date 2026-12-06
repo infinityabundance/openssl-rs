@@ -4,7 +4,7 @@ Authority: this file and `TODO-LEDGER.json` are the single tracked backlog. Ever
 closed item names its evidence; every open item names its blocker and next action.
 Status ∈ {DONE, IN_PROGRESS, OPEN, BLOCKED, NOT_RUN, CLOSED}.
 
-Last updated: 2026-12-06. Integration head: `staging` @ `52b1a2530`. Summary (counted from the JSON, not by hand): **DONE 75 / OPEN 26 / CLOSED 3 / NOT_RUN 3 / BLOCKED 3** (110 items)
+Last updated: 2026-12-06. Integration head: `staging` @ `52b1a2530`. Summary (counted from the JSON, not by hand): **DONE 75 / OPEN 27 / CLOSED 3 / NOT_RUN 3 / BLOCKED 3** (111 items)
 **2823 passed / 0 failed / 56 ignored**. The per-item counts
 below are the gate at each item's own commit, not the current floor.
 
@@ -156,6 +156,7 @@ below are the gate at each item's own commit, not the current floor.
 | CBOM-SCHEMA | Validate CBOM against official CycloneDX schema | DONE | official CycloneDX 1.6 schema PASS, 0 violations (`cbom_schema_check.py`, 2026-12-05; `CBOM.md` §5.1) |
 | CBOM-DEPS | Hybrid component `dependsOn` | OPEN | root→29 in-tree edges generated; hybrid edges need X448/P-384 ECDH components (`CBOM.md` §3) |
 | QUARANTINE-MLDSA-SIG | Validate quarantined ML-DSA signature model | DONE | `test_mldsa_sig_ref.py` + `src/ml_dsa/tests_acvp.rs`; see `forensics/reference/QUARANTINE-MLDSA-SIG-DECISION.md` |
+| EVIDENCE-CURRENCY-CLASSIFICATION | Classify frozen records by the identity they declare | OPEN | `forensics/tools/evidence_currency.py` at `f8653346f` (Python only, no Rust build): 74 records declare a base/source commit — `current-at-base` 7, `drifted-at-head` 4 (expected), `inconsistent-at-base` **29** (the defect class), `no-recorded-digests` 32, `unverifiable` 2; `--negative-control` PASS, `--check` exit 1. Classifies only: no record repaired, no test changed. Whether the suite verifies records at their declared base commit or is rebased onto one identity is **undecided** |
 
 ## I. Acceptance
 

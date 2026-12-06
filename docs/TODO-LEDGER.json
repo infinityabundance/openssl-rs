@@ -11,10 +11,10 @@
     "CLOSED"
   ],
   "summary": {
-    "total": 110,
+    "total": 111,
     "DONE": 75,
     "IN_PROGRESS": 0,
-    "OPEN": 26,
+    "OPEN": 27,
     "BLOCKED": 3,
     "NOT_RUN": 3,
     "CLOSED": 3
@@ -910,6 +910,14 @@
       "status": "OPEN",
       "evidence": "forensics/tools/abi_surface_fingerprint.py computes a SHA-256 over the 38 source files compiled into both artifacts (src/crypto_abi.rs plus the ungated shared leaves, derived from the one-sided cfg gates in src/lib.rs), records evidence/abi-surface/fingerprint.json (fingerprint 7169786f6689557a47797611fc715343e821f2d998edba185c5be1edd1d66b4e at source b7f29a8e5), and is wired into forensics/tools/docs_consistency.py as split-abi-surface-fingerprint (exit 0). pair_contract_check.py now accepts --fingerprint/--paired-fingerprint and refuses a disagreeing pair (exit 1), with a one-sided or absent manifest as NOT_RUN (exit 2). This binds the source tree, not the built pair: neither artifact records the fingerprint, so a pair built from a different source tree still loads until the build asserts it. See forensics/rt-split/SPLIT-L7.md (the 0.0.65 pairing failure) and RT-INTERNAL-EXPORT-NODE.",
       "next": "At the next canonical build, embed the ABI-surface fingerprint in the internal version-node name (e.g. OPENSSL_RS_INTERNAL_1.0+surface.<12 hex>) so a mismatched libssl/libcrypto pair fails at load, and extend pair_contract_check.py to read and compare the recorded value from the two artifacts."
+    },
+    {
+      "id": "EVIDENCE-CURRENCY-CLASSIFICATION",
+      "area": "EVIDENCE",
+      "item": "Classify frozen records by the identity they declare",
+      "status": "OPEN",
+      "evidence": "forensics/tools/evidence_currency.py at f8653346f (Python only, no Rust build); 74 records declare a base/source commit: current-at-base 7, drifted-at-head 4 (expected drift), inconsistent-at-base 29 (the defect class), no-recorded-digests 32, unverifiable 2, unresolvable-base 0; --negative-control PASS; --check exit 1. Classifies only: no record repaired, no test changed.",
+      "next": "undecided: verify records at their declared base commit, or rebase onto one identity; the tool keeps both outcomes separately observable"
     }
   ]
 }
