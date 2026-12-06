@@ -2642,7 +2642,7 @@ pub unsafe extern "C" fn PEM_read_bio_SSL_SESSION(
     guard_ffi(ptr::null_mut(), || {
         // SAFETY: forwarded per the caller's contract.
         unsafe {
-            crate::pem::pem_oth::PEM_ASN1_read_bio(
+            crate::crypto_abi::PEM_ASN1_read_bio(
                 d2i_session_void,
                 PEM_STRING_SSL_SESSION,
                 bp,
@@ -2667,7 +2667,7 @@ pub unsafe extern "C" fn PEM_write_bio_SSL_SESSION(
     guard_ffi(0, || {
         // SAFETY: forwarded per the caller's contract.
         unsafe {
-            crate::pem::pem_lib::PEM_ASN1_write_bio(
+            crate::crypto_abi::PEM_ASN1_write_bio(
                 Some(i2d_session_void),
                 PEM_STRING_SSL_SESSION,
                 bp,
@@ -2697,7 +2697,7 @@ pub unsafe extern "C" fn PEM_read_SSL_SESSION(
     guard_ffi(ptr::null_mut(), || {
         // SAFETY: forwarded per the caller's contract.
         unsafe {
-            crate::pem::pem_lib::PEM_ASN1_read(
+            crate::crypto_abi::PEM_ASN1_read(
                 d2i_session_void,
                 PEM_STRING_SSL_SESSION,
                 fp,
@@ -2719,7 +2719,7 @@ pub unsafe extern "C" fn PEM_write_SSL_SESSION(fp: *mut c_void, x: *const SslSes
     guard_ffi(0, || {
         // SAFETY: forwarded per the caller's contract.
         unsafe {
-            crate::pem::pem_lib::PEM_ASN1_write(
+            crate::crypto_abi::PEM_ASN1_write(
                 Some(i2d_session_void),
                 PEM_STRING_SSL_SESSION,
                 fp,

@@ -1993,6 +1993,402 @@ const _: unsafe extern "C" fn(*const BigNum, *mut u8) -> c_int = BN_bn2bin;
 #[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*const BigNum, *mut u8) -> c_int = crate::bn::bignum::BN_bn2bin;
 
+// --- Exported legacy-RSA ABI ------------------------------------------------
+//
+// The legacy-`RSA` entry points the SSL tree calls directly: the `RSA` lifecycle,
+// the reference count, the PKCS#1/PSS control setters and the RPK decoder. Each
+// operates only on the object handed to it — the reference count and the key
+// components are fields of that object, not process or thread state — so naming
+// the export here moves no state.
+//
+// `Rsa` is the stateful key object defined in `crate::rsa`; it is named here (as
+// `d2i_RSAPrivateKey_bio` above already names it) because the C ABI only ever
+// passes an opaque `RSA *`. The declaration does not remove the type dependency;
+// that would require relocating the struct to a leaf module, which this batch does
+// not do. The reference from `src/ssl` to the type therefore stays counted.
+unsafe extern "C" {
+    /// `void RSA_free(RSA *r)`
+    ///
+    /// # Safety
+    /// `r` must be NULL or a live `RSA` this library allocated and has not freed.
+    pub(crate) unsafe fn RSA_free(r: *mut crate::rsa::Rsa);
+
+    /// `int RSA_up_ref(RSA *r)` — `rsa_lib.c:193-203`.
+    ///
+    /// # Safety
+    /// `r` must be a live `RSA` object.
+    pub(crate) unsafe fn RSA_up_ref(r: *mut crate::rsa::Rsa) -> c_int;
+
+    /// `int EVP_PKEY_CTX_set_rsa_padding(EVP_PKEY_CTX *ctx, int pad_mode)` —
+    /// `rsa_lib.c:1042-1046`.
+    ///
+    /// # Safety
+    /// `ctx` must be NULL or a live `EVP_PKEY_CTX`.
+    // `EvpPkeyCtx` carries a Rust `Vec`, so `improper_ctypes` treats the pointee as
+    // non-FFI-safe even though the C ABI only ever sees an opaque `EVP_PKEY_CTX *`.
+    // Same limitation documented on `EVP_PKEY_get_bn_param` below.
+    #[allow(improper_ctypes)]
+    pub(crate) unsafe fn EVP_PKEY_CTX_set_rsa_padding(
+        ctx: *mut crate::evp_leaf::EvpPkeyCtx,
+        pad_mode: c_int,
+    ) -> c_int;
+
+    /// `int EVP_PKEY_CTX_set_rsa_mgf1_md(EVP_PKEY_CTX *ctx, const EVP_MD *md)` —
+    /// `rsa_lib.c:1074-1078`.
+    ///
+    /// # Safety
+    /// `ctx` must be NULL or a live `EVP_PKEY_CTX`; `md` NULL or a live digest method.
+    #[allow(improper_ctypes)]
+    pub(crate) unsafe fn EVP_PKEY_CTX_set_rsa_mgf1_md(
+        ctx: *mut crate::evp_leaf::EvpPkeyCtx,
+        md: *const crate::evp_leaf::EvpMd,
+    ) -> c_int;
+
+    /// `int EVP_PKEY_CTX_set_rsa_pss_saltlen(EVP_PKEY_CTX *ctx, int saltlen)` —
+    /// `rsa_lib.c:1082-1086`.
+    ///
+    /// # Safety
+    /// `ctx` must be NULL or a live `EVP_PKEY_CTX`.
+    #[allow(improper_ctypes)]
+    pub(crate) unsafe fn EVP_PKEY_CTX_set_rsa_pss_saltlen(
+        ctx: *mut crate::evp_leaf::EvpPkeyCtx,
+        saltlen: c_int,
+    ) -> c_int;
+
+    /// `RSA *d2i_RSAPrivateKey(RSA **a, const unsigned char **in, long len)` —
+    /// `rsa_asn1.c` (`PKCS1_PRINTABLE` decoder).
+    ///
+    /// # Safety
+    /// `a` must be NULL or a writable slot holding NULL or a live `RSA`; `in_` must
+    /// point to a readable pointer to at least `len` bytes when `len` is positive.
+    pub(crate) unsafe fn d2i_RSAPrivateKey(
+        a: *mut *mut crate::rsa::Rsa,
+        in_: *mut *const c_uchar,
+        len: c_long,
+    ) -> *mut crate::rsa::Rsa;
+}
+
+const _: unsafe extern "C" fn(*mut crate::rsa::Rsa) = RSA_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::rsa::Rsa) = crate::rsa::object::RSA_free;
+const _: unsafe extern "C" fn(*mut crate::rsa::Rsa) -> c_int = RSA_up_ref;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::rsa::Rsa) -> c_int = crate::rsa::object::RSA_up_ref;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx, c_int) -> c_int =
+    EVP_PKEY_CTX_set_rsa_padding;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx, c_int) -> c_int =
+    crate::rsa::ctrl::EVP_PKEY_CTX_set_rsa_padding;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpPkeyCtx,
+    *const crate::evp_leaf::EvpMd,
+) -> c_int = EVP_PKEY_CTX_set_rsa_mgf1_md;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpPkeyCtx,
+    *const crate::evp_leaf::EvpMd,
+) -> c_int = crate::rsa::ctrl::EVP_PKEY_CTX_set_rsa_mgf1_md;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx, c_int) -> c_int =
+    EVP_PKEY_CTX_set_rsa_pss_saltlen;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx, c_int) -> c_int =
+    crate::rsa::ctrl::EVP_PKEY_CTX_set_rsa_pss_saltlen;
+const _: unsafe extern "C" fn(
+    *mut *mut crate::rsa::Rsa,
+    *mut *const c_uchar,
+    c_long,
+) -> *mut crate::rsa::Rsa = d2i_RSAPrivateKey;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut *mut crate::rsa::Rsa,
+    *mut *const c_uchar,
+    c_long,
+) -> *mut crate::rsa::Rsa = crate::rsa::asn1::d2i_RSAPrivateKey;
+
+// --- Exported PEM ABI -------------------------------------------------------
+//
+// The `PEM_*` entry points the SSL tree calls directly. Each operates only on the
+// `BIO`/stream, the output slot and the caller's callback passed to it; the file
+// and cipher types reach only the object handed in. None reads a registry,
+// initialiser, global table or RNG, so naming the export here moves no state.
+//
+// `D2iOfVoid`/`I2dOfVoid` are the leaf callback signatures from
+// `asn1_leaf`'s vocabulary; they are pure function-pointer types with no state.
+pub(crate) type D2iOfVoid =
+    unsafe extern "C" fn(*mut *mut c_void, *mut *const c_uchar, c_long) -> *mut c_void;
+pub(crate) type I2dOfVoid = unsafe extern "C" fn(*const c_void, *mut *mut c_uchar) -> c_int;
+
+unsafe extern "C" {
+    /// `X509 *PEM_read_bio_X509(BIO *bp, X509 **x, pem_password_cb *cb, void *u)`.
+    ///
+    /// # Safety
+    /// `bp` must be a live readable `BIO`; `x` NULL or a writable slot; `cb`/`u`
+    /// follow the authority's callback contract.
+    pub(crate) unsafe fn PEM_read_bio_X509(
+        bp: *mut crate::evp_leaf::Bio,
+        x: *mut *mut crate::x509_leaf::X509,
+        cb: Option<crate::evp_leaf::PemPasswordCb>,
+        u: *mut c_void,
+    ) -> *mut crate::x509_leaf::X509;
+
+    /// `int PEM_write_bio_X509(BIO *out, const X509 *x)`.
+    ///
+    /// # Safety
+    /// `out` must be a live writable `BIO`; `x` must be a live certificate.
+    pub(crate) unsafe fn PEM_write_bio_X509(
+        out: *mut crate::evp_leaf::Bio,
+        x: *const crate::x509_leaf::X509,
+    ) -> c_int;
+
+    /// `X509 *PEM_read_bio_X509_AUX(BIO *bp, X509 **x, pem_password_cb *cb, void *u)`.
+    ///
+    /// # Safety
+    /// As for [`PEM_read_bio_X509`].
+    pub(crate) unsafe fn PEM_read_bio_X509_AUX(
+        bp: *mut crate::evp_leaf::Bio,
+        x: *mut *mut crate::x509_leaf::X509,
+        cb: Option<crate::evp_leaf::PemPasswordCb>,
+        u: *mut c_void,
+    ) -> *mut crate::x509_leaf::X509;
+
+    /// `EVP_PKEY *PEM_read_bio_PrivateKey_ex(BIO *bp, EVP_PKEY **x,
+    /// pem_password_cb *cb, void *u, OSSL_LIB_CTX *libctx, const char *propq)`.
+    ///
+    /// # Safety
+    /// `bp` is live; `x` NULL or a writable slot; `libctx`/`propq` follow the
+    /// authority's contract.
+    pub(crate) unsafe fn PEM_read_bio_PrivateKey_ex(
+        bp: *mut crate::evp_leaf::Bio,
+        x: *mut *mut crate::evp_leaf::EvpPkey,
+        cb: Option<crate::evp_leaf::PemPasswordCb>,
+        u: *mut c_void,
+        libctx: *mut c_void,
+        propq: *const c_char,
+    ) -> *mut crate::evp_leaf::EvpPkey;
+
+    /// `RSA *PEM_read_bio_RSAPrivateKey(BIO *bp, RSA **rsa, pem_password_cb *cb, void *u)`.
+    ///
+    /// # Safety
+    /// `bp` is live; `rsa` NULL or a writable slot.
+    pub(crate) unsafe fn PEM_read_bio_RSAPrivateKey(
+        bp: *mut crate::evp_leaf::Bio,
+        rsa: *mut *mut crate::rsa::Rsa,
+        cb: Option<crate::evp_leaf::PemPasswordCb>,
+        u: *mut c_void,
+    ) -> *mut crate::rsa::Rsa;
+
+    /// `void *PEM_ASN1_read_bio(d2i_of_void *d2i, const char *name, BIO *bp,
+    /// void **x, pem_password_cb *cb, void *u)`.
+    ///
+    /// # Safety
+    /// `d2i` follows the decoder callback contract; `name` is NUL-terminated;
+    /// `bp` is live; `x` is NULL or writable.
+    pub(crate) unsafe fn PEM_ASN1_read_bio(
+        d2i: D2iOfVoid,
+        name: *const c_char,
+        bp: *mut crate::evp_leaf::Bio,
+        x: *mut *mut c_void,
+        cb: Option<crate::evp_leaf::PemPasswordCb>,
+        u: *mut c_void,
+    ) -> *mut c_void;
+
+    /// `int PEM_ASN1_write_bio(i2d_of_void *i2d, const char *name, BIO *bp,
+    /// const void *x, const EVP_CIPHER *enc, const unsigned char *kstr, int klen,
+    /// pem_password_cb *callback, void *u)`.
+    ///
+    /// # Safety
+    /// `i2d` follows the encoder callback contract; `name` is NUL-terminated;
+    /// `bp` is live and writable; `x` is live; `enc` NULL or live; `kstr` is
+    /// readable for `klen` bytes when non-zero.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) unsafe fn PEM_ASN1_write_bio(
+        i2d: Option<I2dOfVoid>,
+        name: *const c_char,
+        bp: *mut crate::evp_leaf::Bio,
+        x: *const c_void,
+        enc: *const crate::evp_leaf::EvpCipher,
+        kstr: *const c_uchar,
+        klen: c_int,
+        callback: Option<crate::evp_leaf::PemPasswordCb>,
+        u: *mut c_void,
+    ) -> c_int;
+
+    /// `void *PEM_ASN1_read(d2i_of_void *d2i, const char *name, FILE *fp,
+    /// void **x, pem_password_cb *cb, void *u)`.
+    ///
+    /// # Safety
+    /// As for [`PEM_ASN1_read_bio`], with a live `FILE *` in `fp`.
+    pub(crate) unsafe fn PEM_ASN1_read(
+        d2i: D2iOfVoid,
+        name: *const c_char,
+        fp: *mut c_void,
+        x: *mut *mut c_void,
+        cb: Option<crate::evp_leaf::PemPasswordCb>,
+        u: *mut c_void,
+    ) -> *mut c_void;
+
+    /// `int PEM_ASN1_write(i2d_of_void *i2d, const char *name, FILE *fp,
+    /// const void *x, const EVP_CIPHER *enc, const unsigned char *kstr, int klen,
+    /// pem_password_cb *callback, void *u)`.
+    ///
+    /// # Safety
+    /// As for [`PEM_ASN1_write_bio`], with a live `FILE *` in `fp`.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) unsafe fn PEM_ASN1_write(
+        i2d: Option<I2dOfVoid>,
+        name: *const c_char,
+        fp: *mut c_void,
+        x: *const c_void,
+        enc: *const crate::evp_leaf::EvpCipher,
+        kstr: *const c_uchar,
+        klen: c_int,
+        callback: Option<crate::evp_leaf::PemPasswordCb>,
+        u: *mut c_void,
+    ) -> c_int;
+}
+
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::Bio,
+    *mut *mut crate::x509_leaf::X509,
+    Option<crate::evp_leaf::PemPasswordCb>,
+    *mut c_void,
+) -> *mut crate::x509_leaf::X509 = PEM_read_bio_X509;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::Bio,
+    *mut *mut crate::x509_leaf::X509,
+    Option<crate::evp_leaf::PemPasswordCb>,
+    *mut c_void,
+) -> *mut crate::x509_leaf::X509 = crate::pem::pem_x509::PEM_read_bio_X509;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, *const crate::x509_leaf::X509) -> c_int =
+    PEM_write_bio_X509;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, *const crate::x509_leaf::X509) -> c_int =
+    crate::pem::pem_x509::PEM_write_bio_X509;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::Bio,
+    *mut *mut crate::x509_leaf::X509,
+    Option<crate::evp_leaf::PemPasswordCb>,
+    *mut c_void,
+) -> *mut crate::x509_leaf::X509 = PEM_read_bio_X509_AUX;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::Bio,
+    *mut *mut crate::x509_leaf::X509,
+    Option<crate::evp_leaf::PemPasswordCb>,
+    *mut c_void,
+) -> *mut crate::x509_leaf::X509 = crate::pem::pem_xaux::PEM_read_bio_X509_AUX;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::Bio,
+    *mut *mut crate::evp_leaf::EvpPkey,
+    Option<crate::evp_leaf::PemPasswordCb>,
+    *mut c_void,
+    *mut c_void,
+    *const c_char,
+) -> *mut crate::evp_leaf::EvpPkey = PEM_read_bio_PrivateKey_ex;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::Bio,
+    *mut *mut crate::evp_leaf::EvpPkey,
+    Option<crate::evp_leaf::PemPasswordCb>,
+    *mut c_void,
+    *mut c_void,
+    *const c_char,
+) -> *mut crate::evp_leaf::EvpPkey = crate::pem::pem_pkey::PEM_read_bio_PrivateKey_ex;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::Bio,
+    *mut *mut crate::rsa::Rsa,
+    Option<crate::evp_leaf::PemPasswordCb>,
+    *mut c_void,
+) -> *mut crate::rsa::Rsa = PEM_read_bio_RSAPrivateKey;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::Bio,
+    *mut *mut crate::rsa::Rsa,
+    Option<crate::evp_leaf::PemPasswordCb>,
+    *mut c_void,
+) -> *mut crate::rsa::Rsa = crate::pem::key_legacy::PEM_read_bio_RSAPrivateKey;
+const _: unsafe extern "C" fn(
+    D2iOfVoid,
+    *const c_char,
+    *mut crate::evp_leaf::Bio,
+    *mut *mut c_void,
+    Option<crate::evp_leaf::PemPasswordCb>,
+    *mut c_void,
+) -> *mut c_void = PEM_ASN1_read_bio;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    D2iOfVoid,
+    *const c_char,
+    *mut crate::evp_leaf::Bio,
+    *mut *mut c_void,
+    Option<crate::evp_leaf::PemPasswordCb>,
+    *mut c_void,
+) -> *mut c_void = crate::pem::pem_oth::PEM_ASN1_read_bio;
+const _: unsafe extern "C" fn(
+    Option<I2dOfVoid>,
+    *const c_char,
+    *mut crate::evp_leaf::Bio,
+    *const c_void,
+    *const crate::evp_leaf::EvpCipher,
+    *const c_uchar,
+    c_int,
+    Option<crate::evp_leaf::PemPasswordCb>,
+    *mut c_void,
+) -> c_int = PEM_ASN1_write_bio;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    Option<I2dOfVoid>,
+    *const c_char,
+    *mut crate::evp_leaf::Bio,
+    *const c_void,
+    *const crate::evp_leaf::EvpCipher,
+    *const c_uchar,
+    c_int,
+    Option<crate::evp_leaf::PemPasswordCb>,
+    *mut c_void,
+) -> c_int = crate::pem::pem_lib::PEM_ASN1_write_bio;
+const _: unsafe extern "C" fn(
+    D2iOfVoid,
+    *const c_char,
+    *mut c_void,
+    *mut *mut c_void,
+    Option<crate::evp_leaf::PemPasswordCb>,
+    *mut c_void,
+) -> *mut c_void = PEM_ASN1_read;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    D2iOfVoid,
+    *const c_char,
+    *mut c_void,
+    *mut *mut c_void,
+    Option<crate::evp_leaf::PemPasswordCb>,
+    *mut c_void,
+) -> *mut c_void = crate::pem::pem_lib::PEM_ASN1_read;
+const _: unsafe extern "C" fn(
+    Option<I2dOfVoid>,
+    *const c_char,
+    *mut c_void,
+    *const c_void,
+    *const crate::evp_leaf::EvpCipher,
+    *const c_uchar,
+    c_int,
+    Option<crate::evp_leaf::PemPasswordCb>,
+    *mut c_void,
+) -> c_int = PEM_ASN1_write;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    Option<I2dOfVoid>,
+    *const c_char,
+    *mut c_void,
+    *const c_void,
+    *const crate::evp_leaf::EvpCipher,
+    *const c_uchar,
+    c_int,
+    Option<crate::evp_leaf::PemPasswordCb>,
+    *mut c_void,
+) -> c_int = crate::pem::pem_lib::PEM_ASN1_write;
+
 // --- Exported BIO function ABI ----------------------------------------------
 //
 // The remaining `BIO_*` functions the SSL tree calls. Every signature names only

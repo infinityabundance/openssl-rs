@@ -19,14 +19,14 @@ use core::ffi::{c_char, c_int, c_long, c_void};
 use core::ptr;
 
 use crate::crypto_abi::d2i_RSAPrivateKey_bio;
+use crate::crypto_abi::PEM_read_bio_RSAPrivateKey;
 use crate::crypto_abi::{BIO_ctrl, BIO_s_file};
 use crate::crypto_abi::{BIO_free, BIO_new};
 use crate::crypto_abi::{EVP_PKEY_assign, EVP_PKEY_new};
+use crate::crypto_abi::{RSA_free, RSA_up_ref};
 use crate::err_shim::raise_with;
 use crate::evp_leaf::EvpPkey;
 use crate::ffi::guard_ffi;
-use crate::pem::key_legacy::PEM_read_bio_RSAPrivateKey;
-use crate::rsa::object::{RSA_free, RSA_up_ref};
 use crate::rsa::Rsa;
 use crate::runtime::bio::{BIO_CLOSE, BIO_C_SET_FILENAME, BIO_FP_READ};
 use crate::ssl::ssl_lib::{Ssl, SslCtx};
@@ -150,7 +150,7 @@ pub unsafe extern "C" fn SSL_use_RSAPrivateKey_ASN1(
     guard_ffi(0, || {
         let mut p = d;
         // SAFETY: `d` is readable for `len` bytes; the RPK decoder allocates.
-        let rsa = unsafe { crate::rsa::asn1::d2i_RSAPrivateKey(ptr::null_mut(), &mut p, len) };
+        let rsa = unsafe { crate::crypto_abi::d2i_RSAPrivateKey(ptr::null_mut(), &mut p, len) };
         if rsa.is_null() {
             raise_ssl(ERR_R_ASN1_LIB, 99);
             return 0;
@@ -178,7 +178,7 @@ pub unsafe extern "C" fn SSL_CTX_use_RSAPrivateKey_ASN1(
         // SAFETY: `d` is readable for `len` bytes.
         let mut p = d;
         // SAFETY: the RPK decoder allocates.
-        let rsa = unsafe { crate::rsa::asn1::d2i_RSAPrivateKey(ptr::null_mut(), &mut p, len) };
+        let rsa = unsafe { crate::crypto_abi::d2i_RSAPrivateKey(ptr::null_mut(), &mut p, len) };
         if rsa.is_null() {
             raise_ssl(ERR_R_ASN1_LIB, 190);
             return 0;

@@ -47,13 +47,11 @@ use crate::crypto_abi::{
     EVP_PKEY_missing_parameters, EVP_PKEY_up_ref,
 };
 use crate::crypto_abi::{OPENSSL_sk_num, OPENSSL_sk_value};
+use crate::crypto_abi::{PEM_read_bio_PrivateKey_ex, PEM_read_bio_X509, PEM_read_bio_X509_AUX};
 use crate::crypto_abi::{X509_check_private_key, X509_get_pubkey};
 use crate::err_shim::raise_with;
 use crate::evp_leaf::EvpPkey;
 use crate::ffi::guard_ffi;
-use crate::pem::pem_pkey::PEM_read_bio_PrivateKey_ex;
-use crate::pem::pem_x509::PEM_read_bio_X509;
-use crate::pem::pem_xaux::PEM_read_bio_X509_AUX;
 use crate::runtime::bio::{Bio, BIO_CLOSE, BIO_C_SET_FILENAME, BIO_FP_READ};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;

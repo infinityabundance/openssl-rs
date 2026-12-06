@@ -2037,11 +2037,11 @@ pub(crate) unsafe fn tls_process_cert_verify(s: *mut Ssl, msg: &[u8], is_server:
     use crate::crypto_abi::EVP_PKEY_CTX_set_signature_md;
     use crate::crypto_abi::X509_get0_pubkey;
     use crate::crypto_abi::{EVP_DigestVerify, EVP_DigestVerifyInit, EVP_MD_CTX_new};
-    use crate::evp_leaf::EvpPkeyCtx;
-    use crate::rsa::ctrl::{
+    use crate::crypto_abi::{
         EVP_PKEY_CTX_set_rsa_mgf1_md, EVP_PKEY_CTX_set_rsa_padding,
         EVP_PKEY_CTX_set_rsa_pss_saltlen,
     };
+    use crate::evp_leaf::EvpPkeyCtx;
     // `RSA_PKCS1_PSS_PADDING` / `RSA_PSS_SALTLEN_DIGEST` — `include/openssl/rsa.h`.
     const RSA_PKCS1_PSS_PADDING: c_int = 6;
     const RSA_PSS_SALTLEN_DIGEST: c_int = -1;
@@ -6295,6 +6295,10 @@ mod dhe_tests {
     use crate::crypto_abi::{
         EVP_PKEY_CTX_new_from_name, EVP_PKEY_CTX_new_from_pkey, EVP_PKEY_CTX_set_signature_md,
     };
+    use crate::crypto_abi::{
+        EVP_PKEY_CTX_set_rsa_mgf1_md, EVP_PKEY_CTX_set_rsa_padding,
+        EVP_PKEY_CTX_set_rsa_pss_saltlen,
+    };
     use crate::crypto_abi::{EVP_PKEY_fromdata, EVP_PKEY_fromdata_init};
     use crate::crypto_abi::{X509_NAME_free, X509_NAME_new};
     use crate::crypto_abi::{
@@ -6306,10 +6310,6 @@ mod dhe_tests {
         OSSL_PARAM_BLD_free, OSSL_PARAM_BLD_new, OSSL_PARAM_BLD_push_BN, OSSL_PARAM_BLD_to_param,
     };
     use crate::params::dup::OSSL_PARAM_free;
-    use crate::rsa::ctrl::{
-        EVP_PKEY_CTX_set_rsa_mgf1_md, EVP_PKEY_CTX_set_rsa_padding,
-        EVP_PKEY_CTX_set_rsa_pss_saltlen,
-    };
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_ciph::ssl3_get_cipher_by_id;
     use crate::ssl::ssl_lib::{

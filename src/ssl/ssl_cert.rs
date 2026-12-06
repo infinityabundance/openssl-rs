@@ -439,7 +439,7 @@ unsafe fn add_file_cert_subjects_to_stack(stack: *mut OpenSslStack, file: *const
     loop {
         let mut x: *mut X509 = ptr::null_mut();
         // SAFETY: `in_` is a live readable BIO.
-        if unsafe { crate::pem::pem_x509::PEM_read_bio_X509(in_, &mut x, None, ptr::null_mut()) }
+        if unsafe { crate::crypto_abi::PEM_read_bio_X509(in_, &mut x, None, ptr::null_mut()) }
             .is_null()
         {
             break;
@@ -524,10 +524,8 @@ pub unsafe extern "C" fn SSL_load_client_CA_file_ex(
         loop {
             let mut x: *mut X509 = ptr::null_mut();
             // SAFETY: `in_` is a live readable BIO.
-            if unsafe {
-                crate::pem::pem_x509::PEM_read_bio_X509(in_, &mut x, None, ptr::null_mut())
-            }
-            .is_null()
+            if unsafe { crate::crypto_abi::PEM_read_bio_X509(in_, &mut x, None, ptr::null_mut()) }
+                .is_null()
             {
                 break;
             }

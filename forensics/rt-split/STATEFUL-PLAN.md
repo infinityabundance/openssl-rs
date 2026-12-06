@@ -17,6 +17,7 @@ replace the figures below.
 | source | batch | `ssl -> STATEFUL` |
 |---|---|---:|
 | `623a7dd2a` | `bn` bucket: ABI declarations for `BigNum` and seven `BN_*` entry points | 237 → **218** |
+| `6d4d1ba5c` + wt | `rsa` and `pem` buckets: ABI declarations for six legacy-RSA and nine `PEM_*` entry points | 218 → **198** |
 
 ### `bn` bucket (`623a7dd2a`)
 
@@ -34,6 +35,34 @@ declarations on the crypto side (`#[cfg(not(ossl_rs_artifact_ssl))]`).
 Deliberately left counted in this bucket: **none**. The `bn` tree itself stays
 `STATEFUL` because `bn_srp.rs` owns state, which is unrelated to these
 argument-only entry points; the batch removes references, not the tree's state.
+
+### `rsa` and `pem` buckets (HEAD `6d4d1ba5c`, working tree)
+
+`rsa` (10 refs) mixed six function entry points with one type dependency.
+Routed through `crypto_abi`: `RSA_free`/`RSA_up_ref` (`rsa::object`),
+`EVP_PKEY_CTX_set_rsa_{padding,mgf1_md,pss_saltlen}` (`rsa::ctrl`) and
+`d2i_RSAPrivateKey` (`rsa::asn1`) — each argument-only, with no registry,
+initialiser, table or RNG state. **Left counted:** the one `rsa::Rsa` type
+reference in `ssl_rsa_legacy.rs:30`. `Rsa` is a genuine stateful key object
+(BIGNUM components, atomic reference count, lock) defined in the stateful `rsa`
+module, not a leaf re-export; re-exporting it from `crypto_abi` would only
+rename the edge, not remove it. Removing the dependency requires relocating the
+`#[repr(C)]` struct to a leaf module, which this batch does not attempt; the
+existing `d2i_RSAPrivateKey_bio` declaration already depends on the type.
+
+`pem` (11 refs) was nine exported `PEM_*` entry points, all argument-only:
+`PEM_read_bio_X509` (three sites), `PEM_read_bio_X509_AUX`,
+`PEM_write_bio_X509`, `PEM_read_bio_PrivateKey_ex`,
+`PEM_read_bio_RSAPrivateKey`, `PEM_ASN1_read_bio`, `PEM_ASN1_write_bio`,
+`PEM_ASN1_read`, `PEM_ASN1_write`. All routed; none left counted. The
+`D2iOfVoid`/`I2dOfVoid` callback types and the `PemPasswordCb`, `Bio`, `X509`,
+`EvpPkey`, `EvpCipher` pointees are leaf types, so the declarations name leaf
+vocabulary — except `Rsa`, noted above. Routing changes only which symbol
+provides the call; the secret-touching private-key parse and its clean-up arms
+stay in the definitions, so the cleansing/lifetime obligation is unchanged.
+
+Source identity `6d4d1ba5c` + working tree: `ssl -> STATEFUL` fell from **218**
+to **198**, with `pem` 11 → 0 and `rsa` 10 → 1.
 
 The `ffi` bucket (19) is larger in isolation but is **not** tractable by this
 pattern: `guard_ffi` is a Rust panic helper with no exported ABI equivalent,

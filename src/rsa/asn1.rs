@@ -840,6 +840,46 @@ mod tests {
         }
     }
 
+    /// The `crypto_abi` legacy-RSA declarations drive the same PKCS#1 private-key
+    /// round trip and reference-count lifecycle the SSL tree uses: encode with the
+    /// direct `i2d_RSAPrivateKey`, decode through the ABI, compare the modulus, then
+    /// take and release an extra reference through the ABI.
+    ///
+    /// In the monolithic build the declared `extern "C"` symbol **is** this module's
+    /// `#[no_mangle]` definition, so this is a link-and-contract check, not an
+    /// independence check. The `RSA_up_ref` answer is the positive half of the
+    /// negative control: a no-op `up_ref` would leave the object at one reference,
+    /// so the second `RSA_free` below would release a freed object, which the
+    /// reference-count gate tolerates only when the first free really decremented
+    /// a live count of two.
+    #[test]
+    fn crypto_abi_rsa_round_trip_and_refcount_match_direct_functions() {
+        // SAFETY: every pointer below is this test's own live object, and `der` is
+        // the block `i2d_RSAPrivateKey` allocated for it.
+        unsafe {
+            let k = small_rsa();
+            let n = i2d_RSAPrivateKey(k, ptr::null_mut());
+            assert!(n > 0);
+            let mut der: *mut c_uchar = ptr::null_mut();
+            assert_eq!(i2d_RSAPrivateKey(k, &mut der), n);
+            let mut cp: *const c_uchar = der;
+            let back =
+                crate::crypto_abi::d2i_RSAPrivateKey(ptr::null_mut(), &mut cp, c_long::from(n));
+            assert!(!back.is_null());
+            let (mut bn, mut be, mut bd) = (ptr::null(), ptr::null(), ptr::null());
+            RSA_get0_key(back, &mut bn, &mut be, &mut bd);
+            assert_eq!(BN_cmp(bn, (*k).n), 0);
+            assert_eq!(BN_cmp(be, (*k).e), 0);
+            assert_eq!(BN_cmp(bd, (*k).d), 0);
+
+            assert_eq!(crate::crypto_abi::RSA_up_ref(back), 1);
+            crate::crypto_abi::RSA_free(back);
+            crate::crypto_abi::RSA_free(back);
+            drop(OwnedBlock::<c_uchar>::from_raw(der, ptr::null(), 0));
+            crate::crypto_abi::RSA_free(k);
+        }
+    }
+
     /// `RSAPrivateKey` carries all nine components plus the version word, and both dups are the
     /// encode-then-decode of their templates.
     #[test]

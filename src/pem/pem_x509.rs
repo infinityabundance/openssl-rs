@@ -146,3 +146,82 @@ pub unsafe extern "C" fn PEM_write_bio_X509(out: *mut Bio, x: *const X509) -> c_
         )
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A real, self-signed P-256 certificate (`CN=pemtest`) produced by the authority's
+    /// `openssl req -x509`. It exercises the success path of the routed `PEM_*_X509`
+    /// entry points rather than their refusal path.
+    const CERT_PEM: &str = "-----BEGIN CERTIFICATE-----\n\
+MIIBVzCB/qADAgECAhQ1n4zylEUT247UIxUuC0DX8CHHlDAKBggqhkjOPQQDAjAS\n\
+MRAwDgYDVQQDDAdwZW10ZXN0MB4XDTI2MTIwNjA1MzczNVoXDTI2MTIwNzA1Mzcz\n\
+NVowEjEQMA4GA1UEAwwHcGVtdGVzdDBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IA\n\
+BG0rRTCQ3JGr4L2VGoQJVDrMK6cilVth4xYPcc7KR1yOZelgGOCACAlX8reCqvx6\n\
+TZgX6l4uwgYULGv28Vy1CNijMjAwMB0GA1UdDgQWBBR+o1chna+rE0FMn2u2HhWq\n\
+WCA2yjAPBgNVHRMBAf8EBTADAQH/MAoGCCqGSM49BAMCA0gAMEUCIAGmpZTPN4Kf\n\
+kXYGe+BZqYDhFTACBn9vekYX7yiJH0ypAiEAsikfaJu1sdt71NoMwzsAbZUt31EW\n\
+dW5JQM9aXhmrIng=\n\
+-----END CERTIFICATE-----\n";
+
+    /// `crypto_abi`'s `PEM_read_bio_X509`/`PEM_write_bio_X509` resolve and agree with
+    /// the direct reader on a real certificate.
+    ///
+    /// In the monolithic build the declared `extern "C"` symbol **is** `pem_x509`'s
+    /// `#[no_mangle]` definition, so this is a link-and-contract check, not an
+    /// independence check. The negative control is the write's return value: an
+    /// encoder that never reached the certificate would answer `0`, not the `1`
+    /// asserted here, and a reader that never reached the decoder would answer NULL.
+    #[test]
+    fn crypto_abi_x509_pem_read_write_matches_direct_functions() {
+        // SAFETY: each BIO is this frame's own memory BIO, each certificate is freed
+        // before the frame ends, and every call's buffers are live for its duration.
+        unsafe {
+            let direct_bio =
+                crate::runtime::bio::BIO_new(crate::runtime::bio::bss_mem::BIO_s_mem());
+            let abi_bio = crate::runtime::bio::BIO_new(crate::runtime::bio::bss_mem::BIO_s_mem());
+            assert!(!direct_bio.is_null() && !abi_bio.is_null());
+            let len = CERT_PEM.len() as c_int;
+            assert_eq!(
+                crate::runtime::bio::BIO_write(direct_bio, CERT_PEM.as_ptr().cast::<c_void>(), len,),
+                len
+            );
+            assert_eq!(
+                crate::runtime::bio::BIO_write(abi_bio, CERT_PEM.as_ptr().cast::<c_void>(), len,),
+                len
+            );
+
+            let direct = crate::pem::pem_x509::PEM_read_bio_X509(
+                direct_bio,
+                ptr::null_mut(),
+                None,
+                ptr::null_mut(),
+            );
+            let via_abi = crate::crypto_abi::PEM_read_bio_X509(
+                abi_bio,
+                ptr::null_mut(),
+                None,
+                ptr::null_mut(),
+            );
+            assert!(
+                !direct.is_null(),
+                "the direct decoder must accept the fixture"
+            );
+            assert!(
+                !via_abi.is_null(),
+                "the ABI decoder must accept the fixture"
+            );
+
+            let out = crate::runtime::bio::BIO_new(crate::runtime::bio::bss_mem::BIO_s_mem());
+            assert!(!out.is_null());
+            assert_eq!(crate::crypto_abi::PEM_write_bio_X509(out, via_abi), 1);
+
+            crate::crypto_abi::X509_free(via_abi);
+            crate::crypto_abi::X509_free(direct);
+            crate::runtime::bio::BIO_free(out);
+            crate::runtime::bio::BIO_free(abi_bio);
+            crate::runtime::bio::BIO_free(direct_bio);
+        }
+    }
+}

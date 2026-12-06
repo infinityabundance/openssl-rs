@@ -3292,12 +3292,12 @@ fn choose_sigalg(
 pub(crate) unsafe fn tls13_construct_cert_verify(s: *mut Ssl, is_server: bool) -> c_int {
     use crate::crypto_abi::EVP_PKEY_CTX_set_signature_md;
     use crate::crypto_abi::{EVP_DigestSign, EVP_DigestSignInit, EVP_MD_CTX_new};
-    use crate::evp_leaf::EvpPkey;
-    use crate::evp_leaf::EvpPkeyCtx;
-    use crate::rsa::ctrl::{
+    use crate::crypto_abi::{
         EVP_PKEY_CTX_set_rsa_mgf1_md, EVP_PKEY_CTX_set_rsa_padding,
         EVP_PKEY_CTX_set_rsa_pss_saltlen,
     };
+    use crate::evp_leaf::EvpPkey;
+    use crate::evp_leaf::EvpPkeyCtx;
     // `RSA_PKCS1_PSS_PADDING` — `include/openssl/rsa.h:321`.
     const RSA_PKCS1_PSS_PADDING: c_int = 6;
     // `RSA_PSS_SALTLEN_DIGEST` — `include/openssl/rsa.h`: salt length equals the digest length,
@@ -3911,12 +3911,12 @@ pub(crate) unsafe fn tls12_verify(
 ) -> bool {
     use crate::crypto_abi::EVP_PKEY_CTX_set_signature_md;
     use crate::crypto_abi::{EVP_DigestVerify, EVP_DigestVerifyInit, EVP_MD_CTX_new};
-    use crate::crypto_abi::{EVP_sha256, EVP_sha384, EVP_sha512};
-    use crate::evp_leaf::EvpPkeyCtx;
-    use crate::rsa::ctrl::{
+    use crate::crypto_abi::{
         EVP_PKEY_CTX_set_rsa_mgf1_md, EVP_PKEY_CTX_set_rsa_padding,
         EVP_PKEY_CTX_set_rsa_pss_saltlen,
     };
+    use crate::crypto_abi::{EVP_sha256, EVP_sha384, EVP_sha512};
+    use crate::evp_leaf::EvpPkeyCtx;
     // `RSA_PKCS1_PSS_PADDING` — `include/openssl/rsa.h:321`; `RSA_PSS_SALTLEN_DIGEST` —
     // `include/openssl/rsa.h:138`.
     const RSA_PKCS1_PSS_PADDING: c_int = 6;
@@ -5172,7 +5172,7 @@ unsafe fn tls12_process_client_key_exchange(s: *mut Ssl, msg: &[u8]) -> c_int {
         // SAFETY: `ctx` is live and `params` is terminated.
         let ok = unsafe {
             crate::crypto_abi::EVP_PKEY_decrypt_init(ctx) > 0
-                && crate::rsa::ctrl::EVP_PKEY_CTX_set_rsa_padding(
+                && crate::crypto_abi::EVP_PKEY_CTX_set_rsa_padding(
                     ctx,
                     crate::evp_leaf::RSA_PKCS1_WITH_TLS_PADDING,
                 ) > 0
@@ -7094,6 +7094,7 @@ mod tls12_group_tests {
     use super::*;
     use core::ffi::{c_int, c_long, c_uint, c_void, CStr};
 
+    use crate::crypto_abi::EVP_PKEY_CTX_set_rsa_padding;
     use crate::crypto_abi::EVP_sha256;
     use crate::crypto_abi::X509_NAME_add_entry_by_txt;
     use crate::crypto_abi::X509_gmtime_adj;
@@ -7111,7 +7112,6 @@ mod tls12_group_tests {
     };
     use crate::evp_leaf::EvpPkey;
     use crate::evp_leaf::{RSA_NO_PADDING, RSA_PKCS1_PADDING};
-    use crate::rsa::ctrl::EVP_PKEY_CTX_set_rsa_padding;
     use crate::runtime::bio::Bio;
     use crate::runtime::obj as o;
     use crate::ssl::methods::TLS_method;
