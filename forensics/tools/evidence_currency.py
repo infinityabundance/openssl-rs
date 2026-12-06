@@ -40,12 +40,24 @@ that declared base (``git show <base>:<path>``) and classifies the record:
     absolute paths) or the declared base does not resolve.  Reported, never
     counted as a pass.
 
+Identity mode
+-------------
+``--identity=base`` (default) takes each record's identity from the commit it
+declares.  ``--identity=introducing`` instead takes it from the commit that
+first added the record (``git log --diff-filter=A``), so each recorded digest is
+checked against the tree at the moment the record entered the repository,
+regardless of what its ``baseCommit`` field names.  The two modes differ exactly
+for records whose declared base predates them (the ``base-predates-record``
+case).  The default is unchanged, so the ``--check`` gate keeps its meaning; the
+``introducing`` result is reported separately and is informational.
+
 What it does not do
 -------------------
 It classifies; it does not repair a record, edit a test, or re-pin anything.  It
 does not decide whether the suite should verify records at their declared base
-commit or whether they should be rebased onto one identity; that is a decision
-about which identity the evidence is supposed to describe.
+commit, at their introducing commit, or whether they should be rebased onto one
+identity; that is a decision about which identity the evidence is supposed to
+describe.
 
 Scope and limits
 ----------------
@@ -466,7 +478,11 @@ def _collect_other_commit_fields(
     return dict(sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))
 
 
-def classify(root: str) -> tuple[Repo, list[RecordResult], dict[str, Any]]:
+def classify(
+    root: str, identity: str = "base"
+) -> tuple[Repo, list[RecordResult], dict[str, Any]]:
+    if identity not in ("base", "introducing"):
+        raise ToolError(f"unknown identity {identity!r}; expected base or introducing")
     repo = Repo(root)
     record_paths = _discover_records(root)
 
@@ -492,17 +508,31 @@ def classify(root: str) -> tuple[Repo, list[RecordResult], dict[str, Any]]:
         declarations_by_record[relpath] = declarations
         chosen_by_record[relpath] = chosen[1]
 
-    # Resolve bases once and batch-read every digest that git can attest.
+    # The identity revision each record is compared against.  Under ``base`` it
+    # is the commit the record declares; under ``introducing`` it is the commit
+    # that first added the record, which exists for every committed record
+    # whatever ``baseCommit`` happens to name.
+    first_added_by_record: dict[str, str | None] = {}
+    if identity == "introducing":
+        for relpath, _record, _field, _declared in with_identity:
+            if relpath not in first_added_by_record:
+                first_added_by_record[relpath] = repo.first_added(relpath)
+
+    # Resolve declared bases once (only needed in ``base`` mode).
     base_cache: dict[str, str | None] = {}
-    for _, _, _, declared in with_identity:
-        if declared not in base_cache:
-            base_cache[declared] = repo.rev_parse(declared)
+    if identity == "base":
+        for _, _, _, declared in with_identity:
+            if declared not in base_cache:
+                base_cache[declared] = repo.rev_parse(declared)
 
     unverifiable_paths: dict[tuple[str, str], bool] = {}
     base_specs: list[str] = []
     per_record_refs: list[tuple[str, str, str | None, list[DigestRef], list[DigestRef], int]] = []
     for relpath, record, field, declared in with_identity:
-        resolved = base_cache.get(declared)
+        if identity == "introducing":
+            resolved = first_added_by_record.get(relpath)
+        else:
+            resolved = base_cache.get(declared)
         refs = _digest_refs(record)
         checkable: list[DigestRef] = []
         skipped = 0
@@ -569,17 +599,19 @@ def classify(root: str) -> tuple[Repo, list[RecordResult], dict[str, Any]]:
     # The declared base is only a usable identity if the record existed there.
     # A record added after its base was written under a pre-work HEAD marker;
     # comparing digests at that base would measure the wrong identity.
-    first_added_by_record: dict[str, str | None] = {}
     predates_by_record: dict[str, bool] = {}
     for relpath, _field, resolved, _refs, _checkable, _skipped in per_record_refs:
         if resolved is None:
-            first_added_by_record[relpath] = None
+            first_added_by_record.setdefault(relpath, None)
             predates_by_record[relpath] = False
             continue
-        first = repo.first_added(relpath)
-        first_added_by_record[relpath] = first
+        if relpath not in first_added_by_record:
+            first_added_by_record[relpath] = repo.first_added(relpath)
+        first = first_added_by_record[relpath]
         # No add commit means we cannot prove the record postdates the base;
         # fall through to the digest comparison rather than hiding a defect.
+        # Under ``introducing`` first == resolved, so a record never predates
+        # its own introducing commit.
         predates_by_record[relpath] = (
             first is not None and not repo.is_ancestor(first, resolved)
         )
@@ -665,6 +697,7 @@ def classify(root: str) -> tuple[Repo, list[RecordResult], dict[str, Any]]:
         "other_commit_fields_observed": _collect_other_commit_fields(root, record_paths, already),
         "tree_clean": repo.is_clean(),
         "head": repo.head,
+        "identity": identity,
     }
     return repo, results, metadata
 
@@ -687,7 +720,10 @@ def summarise(results: list[RecordResult]) -> dict[str, int]:
 
 def _print_summary(results: list[RecordResult], metadata: dict[str, Any]) -> dict[str, int]:
     counts = summarise(results)
-    print(f"HEAD {metadata['head']}  tree={'clean' if metadata['tree_clean'] else 'dirty'}")
+    print(
+        f"HEAD {metadata['head']}  tree={'clean' if metadata['tree_clean'] else 'dirty'}"
+        f"  identity={metadata.get('identity', 'base')}"
+    )
     print(f"records scanned: {metadata['records_scanned']}")
     print(f"records with a declared identity: {len(results)}")
     fields = metadata["identity_fields"]
@@ -739,6 +775,7 @@ def _write_receipt(
         "item": ITEM,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "head": metadata["head"],
+        "identity": metadata.get("identity", "base"),
         "tree_clean": metadata["tree_clean"],
         "scope": SCOPE,
         "identity_fields": metadata["identity_fields"],
@@ -854,9 +891,92 @@ def _negative_control_identity() -> tuple[bool, str]:
     return ok_b and ok_c, detail
 
 
-def negative_control(root: str) -> int:
+def _negative_control_introducing() -> tuple[bool, str]:
+    """Prove ``--identity=introducing`` checks the introducing commit.
+
+    Builds a throwaway git repository where two records declare the same
+    pre-work base at which neither exists.  The first records the digest of the
+    file as introduced and must not classify ``inconsistent-at-base``; the
+    second records a wrong digest and must.  Under the default ``base`` mode
+    both are ``base-predates-record``, so the control also proves the two modes
+    actually differ rather than passing for the same reason.
+    """
+    good = hashlib.sha256(b"original\n").hexdigest()
+    wrong = hashlib.sha256(b"not the file content").hexdigest()
+
+    def git(cwd: str, *args: str) -> str:
+        proc = subprocess.run(
+            ["git", *args], cwd=cwd, capture_output=True, check=False
+        )
+        if proc.returncode != 0:
+            raise ToolError(
+                f"introducing control git {args[0]} failed: "
+                + proc.stderr.decode("utf-8", "replace").strip()
+            )
+        return proc.stdout.decode().strip()
+
+    with tempfile.TemporaryDirectory(prefix="evidence-currency-intro-nc-") as tmp:
+        os.makedirs(os.path.join(tmp, "evidence", "demo"), exist_ok=True)
+        with open(os.path.join(tmp, "data.txt"), "wb") as handle:
+            handle.write(b"original\n")
+        git(tmp, "init", "-q")
+        git(tmp, "config", "user.email", "negative-control@example.invalid")
+        git(tmp, "config", "user.name", "negative control")
+        git(tmp, "add", "-A")
+        git(tmp, "commit", "-q", "-m", "base")
+        base = git(tmp, "rev-parse", "HEAD")
+
+        def write_record(name: str, digest: str) -> None:
+            with open(os.path.join(tmp, "evidence", "demo", name), "w") as handle:
+                json.dump(
+                    {
+                        "sourceIdentity": {"baseCommit": base},
+                        "files": [{"path": "data.txt", "sha256": digest}],
+                    },
+                    handle,
+                )
+
+        # Both records are added after the base, so the default mode calls both
+        # base-predates-record.  good.json agrees with data.txt at its own
+        # introducing commit; bad.json does not.
+        write_record("good.json", good)
+        write_record("bad.json", wrong)
+        git(tmp, "add", "-A")
+        git(tmp, "commit", "-q", "-m", "records")
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            _repo, intro_results, _meta = classify(tmp, identity="introducing")
+            intro_counts = summarise(intro_results)
+            _repo, base_results, _meta = classify(tmp)
+            base_counts = summarise(base_results)
+
+        intro_by_path = {r.path: r.classification for r in intro_results}
+        good_class = intro_by_path.get("evidence/demo/good.json")
+        good_ok = good_class is not None and good_class != "inconsistent-at-base"
+        bad_ok = intro_by_path.get("evidence/demo/bad.json") == "inconsistent-at-base"
+        base_ok = (
+            base_counts.get("base-predates-record") == 2
+            and base_counts.get("inconsistent-at-base") == 0
+        )
+        ok = (
+            intro_counts.get("inconsistent-at-base") == 1
+            and good_ok
+            and bad_ok
+            and base_ok
+        )
+
+    detail = (
+        "introducing control: agreeing record -> "
+        f"{good_class}, wrong-digest record -> "
+        f"inconsistent-at-base (count {intro_counts.get('inconsistent-at-base')}); "
+        f"default base mode base-predates-record={base_counts.get('base-predates-record')}"
+    )
+    return ok, detail
+
+
+def negative_control(root: str, identity: str = "base") -> int:
     """Perturb one recorded digest in memory and confirm it is detected."""
-    repo, results, _metadata = classify(root)
+    repo, results, _metadata = classify(root, identity)
     candidate = next(
         (
             r for r in results
@@ -879,9 +999,12 @@ def negative_control(root: str) -> int:
     chosen = _base_of(declarations)
     assert chosen is not None
     field, declared = chosen
-    resolved = repo.rev_parse(declared)
+    if identity == "introducing":
+        resolved = repo.first_added(candidate.path)
+    else:
+        resolved = repo.rev_parse(declared)
     if resolved is None:
-        print("negative control: declared base does not resolve", file=sys.stderr)
+        print("negative control: identity commit does not resolve", file=sys.stderr)
         return 2
 
     base_paths = repo.tree_paths(resolved)
@@ -926,9 +1049,12 @@ def negative_control(root: str) -> int:
     print(f"negative control: check_would_fail={detected}")
     if detected:
         identity_ok, detail = _negative_control_identity()
+        intro_ok, intro_detail = _negative_control_introducing()
         print(f"negative control: {detail}")
         print(f"negative control: identity_check_ok={identity_ok}")
-        if identity_ok:
+        print(f"negative control: {intro_detail}")
+        print(f"negative control: introducing_check_ok={intro_ok}")
+        if identity_ok and intro_ok:
             print("NEGATIVE-CONTROL: PASS")
             return 0
         print("NEGATIVE-CONTROL: FAIL (identity control did not hold)")
@@ -940,6 +1066,10 @@ def negative_control(root: str) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", default=None, help="repository root (default: cwd)")
+    parser.add_argument(
+        "--identity", choices=("base", "introducing"), default="base",
+        help="identity a record is checked against: the commit it declares "
+             "(base, default) or the commit that first added it (introducing)")
     parser.add_argument("--check", action="store_true",
                         help="exit 1 only if a record that existed at its base "
                              "fails to reproduce (inconsistent-at-base)")
@@ -954,8 +1084,8 @@ def main(argv: list[str] | None = None) -> int:
     root = os.path.abspath(args.root or os.getcwd())
     try:
         if args.negative_control:
-            return negative_control(root)
-        repo, results, metadata = classify(root)
+            return negative_control(root, args.identity)
+        repo, results, metadata = classify(root, args.identity)
     except ToolError as exc:
         print(f"evidence_currency: cannot run: {exc}", file=sys.stderr)
         return 2

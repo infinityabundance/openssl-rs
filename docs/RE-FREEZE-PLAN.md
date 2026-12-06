@@ -717,3 +717,48 @@ throwaway repository in which one record existed at its base with a wrong
 digest and one was added later: the first still classifies
 `inconsistent-at-base` and still fails `--check`, the second classifies
 `base-predates-record` and does not.
+
+## Executed introducing-identity experiment — 2026-12-06
+
+Option C was measured rather than argued. `forensics/tools/evidence_currency.py`
+gained a selectable identity: `--identity=base` (default, semantics unchanged)
+and `--identity=introducing`, which takes each record's identity from the commit
+that first added it (`git log --diff-filter=A -- <path>`) and compares each
+recorded digest against the file at that commit. The default `--check` meaning
+did not shift; the introducing result is informational.
+
+At `d9c60478a`, across the **74** identity-declaring records:
+
+| identity mode | current-at-base | drifted-at-head | base-predates-record | inconsistent-at-base | no-recorded-digests | unverifiable |
+|---|---|---|---|---|---|---|
+| `base` (default) | 2 | 3 | 63 | 5 | 1 | 0 |
+| `introducing` (C) | 19 | 2 | 0 | **19** | 32 | 2 |
+
+Under C, **21 of the 74 are consistent** (19 `current-at-base` + 2
+`drifted-at-head`, where drift from HEAD is expected) and **53 are not**
+(19 `inconsistent-at-base`, 32 `no-recorded-digests`, 2 `unverifiable`). No
+record is `base-predates-record`, because a record always exists at its own
+introducing commit.
+
+The **19 that C does not rescue** — digests that disagree with the files at the
+commit that introduced the record:
+
+`evidence/a11/{CONTROLS,DIFFERENTIAL,SCAN}.json`,
+`evidence/a15/{APPROVALS,CONTROLS,DOMAINS,EVALUATION,THRESHOLDS}.json`,
+`evidence/a16/{CONTROLS,INVENTORY,PROFILE}.json`,
+`evidence/a17/STATUS.json`, `evidence/a19/EVENTS.json`,
+`evidence/a22/{CONTROLS,EXPERIMENTS,RESULTS}.json`,
+`evidence/b3/CAMPAIGNS.json`, `evidence/b4/{CLASSIFICATION,PUBLICATION}.json`.
+
+**C is therefore not a clean fix.** It removes the `base-predates-record`
+ambiguity and makes every record checkable at a real identity, but it leaves a
+residue of **19** records that do not reproduce even at their introducing
+commit; those would still fail a C-based gate and would need regeneration or
+correction. The 32 `no-recorded-digests` and 2 `unverifiable` remain
+unestablished under either mode and are not passes.
+
+A negative control builds a throwaway repository with two records added after
+their declared base: the one whose digest agrees with the file at its
+introducing commit classifies `current-at-base`, the one whose digest is wrong
+classifies `inconsistent-at-base`, and both are `base-predates-record` under the
+default mode. `--negative-control` passes for both modes.
