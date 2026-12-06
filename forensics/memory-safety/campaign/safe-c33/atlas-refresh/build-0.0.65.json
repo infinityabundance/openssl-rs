@@ -1,0 +1,47 @@
+{
+  "receipt": "build-0.0.65",
+  "kind": "candidate-install-build",
+  "crate": "openssl-rs",
+  "version": "0.0.65",
+  "status": "PREPARED",
+  "purpose": "Install-tree identity for the 0.0.65 crate, transcribed from the tracked 0.0.65 build evidence and the canonical builds' candidate receipt.",
+  "derived_from": [
+    "evidence/release-0.0.65/BUILD.md: source commit, crate version, and the libcrypto.so.3 / libssl.so.3 SHA-256 values (identical across both canonical builds)",
+    "court/build65/CANDIDATE-89cd140f.json: artifact sizes, build id and git source tree; the two canonical builds recorded there exited 0",
+    "forensics/tools/phase7_courts.py::_source_tree_digest: the recorded digest rule, recomputed from the git tree at commit b36977a6990a7115d0ca6382b23b2ab64104fbfe (945 files). The method was validated by recomputing build-0.0.54's field from its recorded commit and reproducing 6b1b03255ac69f7b83a15cc89c29ba3dfdfd3a0a772af6077a182a458df0d98f exactly"
+  ],
+  "source_identity": {
+    "measured_source_commit": "b36977a6990a7115d0ca6382b23b2ab64104fbfe",
+    "measured_source_tree_digest": "0a558d48c97f55b65a32d652e2838ee2356b0df79df9358e9f53629cf043583a",
+    "build_source_tree_digest": "0a558d48c97f55b65a32d652e2838ee2356b0df79df9358e9f53629cf043583a",
+    "build_source_tree_digest_rule": "sha256 over canonical JSON of sorted [relpath, size, sha256] for src/, Cargo.toml, Cargo.lock, build.rs (forensics/tools/phase7_courts.py::_source_tree_digest); 945 files at b36977a69",
+    "working_tree_at_build": "clean for src/, Cargo.toml, Cargo.lock and build.rs at b36977a69; court/build65/CANDIDATE-89cd140f.json records only artifacts/ modifications"
+  },
+  "artefacts": {
+    "libcrypto.so.3": {
+      "path": "court/build65/candidate/libcrypto.so.3",
+      "sha256": "012ffd77cffa0de232307e6a53e37721a39e3dcefbe232dc5a309746ff32c250",
+      "size": 70856616,
+      "soname": "libcrypto.so.3",
+      "note": "identical across both canonical builds; equal to libcrypto.so.3.unstripped in court/build65/CANDIDATE-89cd140f.json"
+    },
+    "libssl.so.3": {
+      "path": "court/build65/candidate/libssl.so.3",
+      "sha256": "4b0ce8f762ce1eab91e1456da1504811f716410649ffae550f6596db1d3d66af",
+      "size": 70565544,
+      "soname": "libssl.so.3",
+      "note": "identical across both canonical builds; equal to libssl.so.3.unstripped in court/build65/CANDIDATE-89cd140f.json"
+    }
+  },
+  "measured_candidate": {
+    "build_id": "9965f607423129934e73fc355dd09dbbf7541939",
+    "source_commit": "b36977a6990a7115d0ca6382b23b2ab64104fbfe",
+    "source_tree": "17e31f982ee5fc0a4eaf7662bf831743ebd4152e",
+    "receipt": "court/build65/CANDIDATE-89cd140f.json"
+  },
+  "non_claims": [
+    "This is a build receipt, not a publish receipt: no upload or registry state is asserted.",
+    "No constant-time, downstream, functional or closure evidence is bound by this receipt.",
+    "The source-tree digest is recomputed from the git tree at the recorded commit using the documented rule, not read from a build log; the build was clean for the four enumerated inputs."
+  ]
+}

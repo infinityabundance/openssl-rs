@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import copy
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -47,7 +48,24 @@ class RegistryMutationControls(unittest.TestCase):
         path.write_text(json.dumps(document), encoding="utf-8")
         return path
 
-    def run_validate(self, document, extra: list[str] | None = None):
+    def narrow(self, document, ident: str) -> dict:
+        """Restrict a copy of the register to the instrument under test.
+
+        A mutation control must be decided by the instrument it mutates, not
+        by an unrelated instrument whose installed tool differs in this venue
+        (for example perf).  The control still runs and still asserts the exact
+        refusal; only the unrelated instruments are removed.
+        """
+        narrowed = copy.deepcopy(document)
+        narrowed["instruments"] = [e for e in narrowed["instruments"]
+                                   if e["id"] == ident]
+        self.assertTrue(narrowed["instruments"], f"instrument {ident} not present")
+        return narrowed
+
+    def run_validate(self, document, extra: list[str] | None = None,
+                     ident: str | None = None):
+        if ident is not None:
+            document = self.narrow(document, ident)
         path = self.write(document)
         return subprocess.run(
             [sys.executable, str(QUALIFY), "validate", "--registry", str(path),
@@ -67,6 +85,40 @@ class RegistryMutationControls(unittest.TestCase):
         self.assertIn(code, result.stderr,
                       f"expected {code} in stderr, got:\n{result.stderr}")
 
+    def test_absent_tool_is_reported_not_run(self) -> None:
+        """An instrument whose tool is not installed is NOT_RUN, not a failure.
+
+        The register must still validate (exit 0): an environment gap is not a
+        qualification failure, and it must be recorded by name rather than
+        presenting as a bare rc=127 refusal that hides every later control.
+        """
+        result = self.run_validate(load_registry(), ident="binsec-checkct")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("REGISTER ok", result.stdout)
+        if shutil.which("binsec") is None:
+            self.assertIn("NOT_RUN  binsec-checkct", result.stdout)
+            self.assertIn("'binsec' absent", result.stdout)
+        else:
+            self.assertIn("- binsec-checkct: version", result.stdout)
+            self.assertNotIn("NOT_RUN  binsec-checkct", result.stdout)
+
+    def test_present_but_failing_version_probe_is_not_not_run(self) -> None:
+        """A tool that is present but fails its probe stays a failure.
+
+        This is the distinction the NOT_RUN path must not swallow: the command
+        runs and prints the recorded identity, then exits nonzero.  The tool is
+        present, so this is IQ_VERSION_NONZERO, never NOT_RUN.
+        """
+        document = load_registry()
+        version = self.instrument(document, "binsec-checkct")["version_validation"]
+        version.pop("accept_nonzero_exit", None)
+        version["command"] = (
+            "printf '%s\\n' 'Binsec version 0.11.3'; exit 3"
+        )
+        result = self.run_validate(document, ident="binsec-checkct")
+        self.assert_refused(result, "IQ_VERSION_NONZERO")
+        self.assertNotIn("NOT_RUN", result.stderr)
+
     def test_committed_register_validates(self) -> None:
         result = subprocess.run(
             [sys.executable, str(QUALIFY), "validate",
@@ -80,7 +132,8 @@ class RegistryMutationControls(unittest.TestCase):
         document = load_registry()
         self.instrument(document, "binary-branch-audit")["version_validation"]["observed"] = \
             "objdump from a different decade"
-        self.assert_refused(self.run_validate(document), "IQ_VERSION_MISMATCH")
+        self.assert_refused(self.run_validate(document, ident="binary-branch-audit"),
+                            "IQ_VERSION_MISMATCH")
 
     def _nonzero_probe(self, document) -> dict:
         version = self.instrument(document, "binary-branch-audit")["version_validation"]
@@ -92,7 +145,8 @@ class RegistryMutationControls(unittest.TestCase):
     def test_undeclared_nonzero_version_probe_is_refused(self) -> None:
         document = load_registry()
         self._nonzero_probe(document)
-        self.assert_refused(self.run_validate(document), "IQ_VERSION_NONZERO")
+        self.assert_refused(self.run_validate(document, ident="binary-branch-audit"),
+                            "IQ_VERSION_NONZERO")
 
     def test_declared_justified_nonzero_version_probe_passes(self) -> None:
         document = load_registry()
@@ -101,7 +155,7 @@ class RegistryMutationControls(unittest.TestCase):
         version["nonzero_exit_justification"] = (
             "control: this probe prints its version and then exits nonzero"
         )
-        result = self.run_validate(document)
+        result = self.run_validate(document, ident="binary-branch-audit")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("REGISTER ok", result.stdout)
 
@@ -110,36 +164,41 @@ class RegistryMutationControls(unittest.TestCase):
         version = self._nonzero_probe(document)
         version["accept_nonzero_exit"] = True
         version["nonzero_exit_justification"] = ""
-        self.assert_refused(self.run_validate(document), "IQ_VERSION_JUSTIFICATION")
+        self.assert_refused(self.run_validate(document, ident="binary-branch-audit"),
+                            "IQ_VERSION_JUSTIFICATION")
 
     def test_missing_instrument_path_is_refused(self) -> None:
         document = load_registry()
         self.instrument(document, "dudect")["paths"] = ["courts/phase18/timing/absent.c"]
-        self.assert_refused(self.run_validate(document), "IQ_PATH_MISSING")
+        self.assert_refused(self.run_validate(document, ident="dudect"), "IQ_PATH_MISSING")
 
     def test_unknown_control_is_refused(self) -> None:
         document = load_registry()
         self.instrument(document, "alloc-probe")["sensitivity_control"]["control_id"] = \
             "a-control-that-does-not-exist"
-        self.assert_refused(self.run_validate(document), "IQ_CONTROL_UNKNOWN")
+        self.assert_refused(self.run_validate(document, ident="alloc-probe"),
+                            "IQ_CONTROL_UNKNOWN")
 
     def test_recorded_binding_change_is_refused(self) -> None:
         document = load_registry()
         self.instrument(document, "timecop-supercop")["sensitivity_control"]["binding"]["sha256"] = \
             "0" * 64
-        self.assert_refused(self.run_validate(document), "IQ_RECORD_STALE")
+        self.assert_refused(self.run_validate(document, ident="timecop-supercop"),
+                            "IQ_RECORD_STALE")
 
     def test_recorded_assertion_absence_is_refused(self) -> None:
         document = load_registry()
         control = self.instrument(document, "tsc-smi-fallbacks")["sensitivity_control"]
         control["assertions"] = ["a-string-that-is-not-in-the-bound-runner"]
-        self.assert_refused(self.run_validate(document), "IQ_RECORD_STALE")
+        self.assert_refused(self.run_validate(document, ident="tsc-smi-fallbacks"),
+                            "IQ_RECORD_STALE")
 
     def test_prerequisite_change_is_refused(self) -> None:
         document = load_registry()
         self.instrument(document, "dudect")["sensitivity_control"]["prerequisite"]["sha256"] = \
             "0" * 64
-        self.assert_refused(self.run_validate(document), "IQ_CONTROL_PREREQUISITE")
+        self.assert_refused(self.run_validate(document, ident="dudect"),
+                            "IQ_CONTROL_PREREQUISITE")
 
     def test_disclaimer_must_name_the_limit(self) -> None:
         document = load_registry()
@@ -154,7 +213,8 @@ class RegistryMutationControls(unittest.TestCase):
     def test_recorded_control_may_not_claim_pass(self) -> None:
         document = load_registry()
         self.instrument(document, "timecop-supercop")["sensitivity_control"]["status"] = "PASS"
-        self.assert_refused(self.run_validate(document), "IQ_CONTROL_STATUS")
+        self.assert_refused(self.run_validate(document, ident="timecop-supercop"),
+                            "IQ_CONTROL_STATUS")
 
     def test_duplicate_json_key_is_refused(self) -> None:
         text = REGISTRY.read_text(encoding="utf-8")
@@ -172,7 +232,7 @@ class RegistryMutationControls(unittest.TestCase):
         document = load_registry()
         control = self.instrument(document, "binary-branch-audit")["sensitivity_control"]
         control["observed"]["cases"][0]["exit"] = 7
-        path = self.write(document)
+        path = self.write(self.narrow(document, "binary-branch-audit"))
         result = subprocess.run(
             [sys.executable, str(QUALIFY), "check", "--registry", str(path),
              "--repo-root", str(REPO_ROOT), "--only", "binary-branch-audit"],
