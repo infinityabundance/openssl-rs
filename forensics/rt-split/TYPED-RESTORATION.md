@@ -234,3 +234,41 @@ Minimal sound fix: erase `meth`/`group`/`pub_key`/`priv_key` to `*mut c_void` ac
 `src/ec` (~370 call sites) so the type is `improper_ctypes`-clean and leaf-movable — not a
 bounded batch. Until then the checker reports `disagree=1`; the checker is not weakened and
 no `#[allow(improper_ctypes)]` is added to hide it.
+
+## 11. UNRESOLVED — `crate::rsa::Rsa` leaf relocation (split residual 195)
+
+`ARCHIVE-SPLIT-BREAKDOWN-2.md` records that 8 `extern "C"` declarations and 8
+mirror sites in `crypto_abi` name `crate::rsa::Rsa`, and names "relocating `Rsa`
+to a leaf module" as the only sound removal. It was re-assessed field by field
+(`Rsa` at `src/rsa/mod.rs:228-285`) and is **not leafable verbatim**. It differs
+from DANE (commit `623a7dd2a`), whose every field was already leaf-clean, so a
+verbatim move plus a re-export sufficed; `Rsa`'s pointees are gated crypto types
+an ungated leaf cannot import.
+
+| field | type | pointee defined at | leaf? |
+|---|---|---|---|
+| `meth` | `*const RsaMethod` | `rsa/mod.rs:386`; aliases name `BnCtx` (`bn/ctx.rs:32`), `MontCtx` (`bn/mont.rs:127`), `BnGencb` (`bn/ctx.rs:409`) | **no** (gated `rsa`/`bn`) |
+| `_method_mod_n/_p/_q` | `*mut MontCtx` | `bn/mont.rs:127` (`SecretLimbs`/`Limb`/`MontBackend`; not `#[repr(C)]`) | **no** (gated `bn`) |
+| `pss` | `*mut RsaPssParams` | `rsa/mod.rs:187` (`X509Algor` `x509_leaf.rs:105`, `Asn1String` `asn1_leaf.rs:37`) | yes (movable) |
+| `lock` | `*mut CryptoRwlock` | `runtime/thread.rs:171` (opaque `[u8;0]`; module has 19 state hits) | type-only; module stateful |
+| `engine`, `prime_infos`, `ex_data`, `n..iqmp` | `*mut Engine`/`*mut OpenSslStack`/`CryptoExData`/`*mut BigNum` | `evp_leaf.rs` | yes (name) |
+| `pss_params` | `RsaPssParams30` (ints) | `rsa/mod.rs:157` | yes (movable) |
+| scalars, `AtomicI32`, `*mut c_void` | — | core/primitive | yes |
+
+Two structural blockers:
+
+1. **`RsaMethod`/`MontCtx` are gated-owned.** `RsaMethod`'s callbacks transitively
+   name `BnCtx` (`Vec`-backed owned context), `MontCtx` and `BnGencb`; moving
+   `RsaMethod` would drag the `bn` context machinery into the leaf — not a layout move.
+2. **`improper_ctypes` recursion.** As in §10, the lint recurses through
+   `*mut BigNum` into `Vec<Limb>`. The existing documented block-level
+   `#[allow(improper_ctypes)]` in `crypto_abi.rs` covers the declaration text but does
+   not make the struct nameable in the split build.
+
+Minimal sound alternative (not bounded, deferred): erase `meth`, `_method_mod_n/_p/_q`
+(and, for uniformity, `pss`/`lock`) to `*mut c_void` in the definition, add typed
+accessors in `src/rsa`, then relocate the leaf-closed struct and re-export it. The
+retype touches 110 `_method_mod_*`/`blindings_sa` uses across six `src/rsa` files, plus
+45 `.meth` and 16 `.lock` uses — the same class of change §10 rejects for `EcKey`.
+Until then the 16 declaration/mirror sites stay in the 195 residual; no check is
+weakened and no `#[allow]` is added to hide the type dependency.
