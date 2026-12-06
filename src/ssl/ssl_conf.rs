@@ -81,10 +81,10 @@ use core::sync::atomic::{AtomicU8, Ordering};
 
 use crate::crypto_abi::CONF_parse_list;
 use crate::crypto_abi::OPENSSL_sk_free;
+use crate::evp_leaf::OpenSslStack;
 use crate::ffi_guard::guard_ffi;
 use crate::mem_coords::SeamFile;
 use crate::owned_leaf::OwnedBuf;
-use crate::runtime::stack::OpenSslStack;
 use crate::ssl::crypto_abi::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::ssl::ssl_ciph::{SSL_CTX_set_ciphersuites, SSL_set_ciphersuites};
 use crate::ssl::ssl_ciph_table as t;

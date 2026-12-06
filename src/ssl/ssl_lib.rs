@@ -103,6 +103,7 @@ use crate::err_shim::raise_with;
 use crate::evp_leaf::Engine;
 use crate::evp_leaf::EvpMd;
 use crate::evp_leaf::EvpPkey;
+use crate::evp_leaf::OpenSslStack;
 use crate::ffi_guard::guard_ffi;
 use crate::mem_coords::SeamFile;
 use crate::owned_leaf::OwnedBuf;
@@ -118,7 +119,6 @@ use crate::runtime::ex_data::{
     CRYPTO_EX_INDEX_SSL_CTX,
 };
 use crate::runtime::obj::{NID_sha256, NID_sha512, NID_undef};
-use crate::runtime::stack::OpenSslStack;
 use crate::runtime::thread::{CRYPTO_THREAD_lock_free, CRYPTO_THREAD_lock_new, CryptoRwlock};
 use crate::ssl::crypto_abi::{
     CRYPTO_calloc, CRYPTO_free, CRYPTO_malloc, CRYPTO_memdup, CRYPTO_realloc, CRYPTO_realloc_array,

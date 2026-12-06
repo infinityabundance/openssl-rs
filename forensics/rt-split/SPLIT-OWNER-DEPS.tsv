@@ -7085,12 +7085,12 @@ crypto	runtime	src/evp/skeymgmt.rs	1843	crate::runtime::bio::zero_state::zero_st
 crypto	bn	src/evp_leaf.rs	24	use crate::bn::limbs::Limb;
 crypto	runtime	src/evp_leaf.rs	25	use crate::runtime::thread::CryptoRwlock;
 crypto	bn	src/evp_leaf.rs	666	/// `crate::bn::bignum` owns the representation invariants and re-exports it.
-crypto	asn1	src/evp_leaf.rs	1089	/// `crate::asn1::layout` re-exports it under its original path.
-crypto	dh	src/evp_leaf.rs	1167	/// `BN_MONT_CTX *method_mont_p` — erased; see `crate::dh::Dh::method_mont_p`.
-crypto	dh	src/evp_leaf.rs	1177	/// `const DH_METHOD *meth` — erased; see `crate::dh::Dh::meth`.
-crypto	runtime	src/evp_leaf.rs	1188	// pointer or the leaf `CryptoExData`. `crate::runtime::bio` re-exports the names and
-crypto	runtime	src/evp_leaf.rs	1259	/// the field order is ours. Moved here with [`Bio`]; `crate::runtime::bio` keeps
-crypto	runtime	src/evp_leaf.rs	1390	/// name it; `crate::runtime::bio` re-exports it and keeps the `impl` blocks.
+crypto	asn1	src/evp_leaf.rs	1097	/// `crate::asn1::layout` re-exports it under its original path.
+crypto	dh	src/evp_leaf.rs	1175	/// `BN_MONT_CTX *method_mont_p` — erased; see `crate::dh::Dh::method_mont_p`.
+crypto	dh	src/evp_leaf.rs	1185	/// `const DH_METHOD *meth` — erased; see `crate::dh::Dh::meth`.
+crypto	runtime	src/evp_leaf.rs	1196	// pointer or the leaf `CryptoExData`. `crate::runtime::bio` re-exports the names and
+crypto	runtime	src/evp_leaf.rs	1267	/// the field order is ours. Moved here with [`Bio`]; `crate::runtime::bio` keeps
+crypto	runtime	src/evp_leaf.rs	1398	/// name it; `crate::runtime::bio` re-exports it and keeps the `impl` blocks.
 crypto	dh	src/ffc/backend.rs	33	//! [`crate::dh::backend::ossl_dh_params_fromdata`] depends on when it re-imports a key.
 crypto	bn	src/ffc/backend.rs	39	use crate::bn::bignum::{BN_free, BigNum};
 crypto	evp	src/ffc/backend.rs	40	use crate::evp::pkey_ctx::{
@@ -12356,8 +12356,7 @@ ssl	runtime	src/ssl/d1_lib.rs	34	use crate::runtime::bio::owned::{CtxDestroy, Ow
 ssl	runtime	src/ssl/d1_lib.rs	35	use crate::runtime::bio::BIO_FLAGS_SHOULD_RETRY;
 ssl	runtime	src/ssl/d1_lib.rs	549	crate::runtime::bio::zero_state::zero_state_sweep!(Dtls1State => zero_state_sweep_dtls1_state);
 ssl	crypto_abi	src/ssl/d1_srtp.rs	21	use crate::crypto_abi::{OPENSSL_sk_find, OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_push};
-ssl	ffi_guard	src/ssl/d1_srtp.rs	23	use crate::ffi_guard::guard_ffi;
-ssl	runtime	src/ssl/d1_srtp.rs	24	use crate::runtime::stack::OpenSslStack;
+ssl	ffi_guard	src/ssl/d1_srtp.rs	24	use crate::ffi_guard::guard_ffi;
 ssl	ffi_guard	src/ssl/quic/quic_impl.rs	20	use crate::ffi_guard::guard_ffi;
 ssl	context	src/ssl/quic/quic_tls_api.rs	25	use crate::context::dispatch::{function_ptr_for, OsslDispatch, OSSL_DISPATCH_END};
 ssl	ffi_guard	src/ssl/quic/quic_tls_api.rs	27	use crate::ffi_guard::guard_ffi;
@@ -12398,11 +12397,10 @@ ssl	crypto_abi	src/ssl/ssl_cert.rs	45	use crate::crypto_abi::{BIO_ctrl, BIO_s_fi
 ssl	crypto_abi	src/ssl/ssl_cert.rs	46	use crate::crypto_abi::{BIO_free, BIO_new};
 ssl	crypto_abi	src/ssl/ssl_cert.rs	47	use crate::crypto_abi::{
 ssl	crypto_abi	src/ssl/ssl_cert.rs	51	use crate::crypto_abi::{X509_NAME_dup, X509_NAME_free};
-ssl	ffi_guard	src/ssl/ssl_cert.rs	53	use crate::ffi_guard::guard_ffi;
-ssl	runtime	src/ssl/ssl_cert.rs	54	use crate::runtime::bio::{Bio, BIO_CLOSE, BIO_C_SET_FILENAME, BIO_FP_READ};
-ssl	runtime	src/ssl/ssl_cert.rs	55	use crate::runtime::dir::{OPENSSL_DIR_end, OPENSSL_DIR_read, OpenSslDirCtx};
-ssl	runtime	src/ssl/ssl_cert.rs	56	use crate::runtime::ex_data::CRYPTO_EX_INDEX_X509_STORE_CTX;
-ssl	runtime	src/ssl/ssl_cert.rs	57	use crate::runtime::stack::OpenSslStack;
+ssl	ffi_guard	src/ssl/ssl_cert.rs	54	use crate::ffi_guard::guard_ffi;
+ssl	runtime	src/ssl/ssl_cert.rs	55	use crate::runtime::bio::{Bio, BIO_CLOSE, BIO_C_SET_FILENAME, BIO_FP_READ};
+ssl	runtime	src/ssl/ssl_cert.rs	56	use crate::runtime::dir::{OPENSSL_DIR_end, OPENSSL_DIR_read, OpenSslDirCtx};
+ssl	runtime	src/ssl/ssl_cert.rs	57	use crate::runtime::ex_data::CRYPTO_EX_INDEX_X509_STORE_CTX;
 ssl	crypto_abi	src/ssl/ssl_cert.rs	442	if unsafe { crate::crypto_abi::PEM_read_bio_X509(in_, &mut x, None, ptr::null_mut()) }
 ssl	crypto_abi	src/ssl/ssl_cert.rs	527	if unsafe { crate::crypto_abi::PEM_read_bio_X509(in_, &mut x, None, ptr::null_mut()) }
 ssl	crypto_abi	src/ssl/ssl_cert.rs	589	crate::crypto_abi::ERR_clear_error();
@@ -12447,18 +12445,16 @@ ssl	crypto_abi	src/ssl/ssl_ciph.rs	49	use crate::crypto_abi::{EVP_KEYEXCH_fetch,
 ssl	crypto_abi	src/ssl/ssl_ciph.rs	50	use crate::crypto_abi::{EVP_MD_fetch, EVP_MD_free};
 ssl	crypto_abi	src/ssl/ssl_ciph.rs	51	use crate::crypto_abi::{EVP_SIGNATURE_fetch, EVP_SIGNATURE_free};
 ssl	crypto_abi	src/ssl/ssl_ciph.rs	52	use crate::crypto_abi::{
-ssl	ffi_guard	src/ssl/ssl_ciph.rs	60	use crate::ffi_guard::guard_ffi;
-ssl	mem_coords	src/ssl/ssl_ciph.rs	61	use crate::mem_coords::SeamFile;
-ssl	owned_leaf	src/ssl/ssl_ciph.rs	62	use crate::owned_leaf::OwnedBuf;
-ssl	runtime	src/ssl/ssl_ciph.rs	63	use crate::runtime::obj::NID_undef;
-ssl	runtime	src/ssl/ssl_ciph.rs	64	use crate::runtime::stack::OpenSslStack;
+ssl	ffi_guard	src/ssl/ssl_ciph.rs	61	use crate::ffi_guard::guard_ffi;
+ssl	mem_coords	src/ssl/ssl_ciph.rs	62	use crate::mem_coords::SeamFile;
+ssl	owned_leaf	src/ssl/ssl_ciph.rs	63	use crate::owned_leaf::OwnedBuf;
+ssl	runtime	src/ssl/ssl_ciph.rs	64	use crate::runtime::obj::NID_undef;
 ssl	crypto_abi	src/ssl/ssl_ciph.rs	896	crate::crypto_abi::CONF_parse_list(
 ssl	crypto_abi	src/ssl/ssl_conf.rs	82	use crate::crypto_abi::CONF_parse_list;
 ssl	crypto_abi	src/ssl/ssl_conf.rs	83	use crate::crypto_abi::OPENSSL_sk_free;
-ssl	ffi_guard	src/ssl/ssl_conf.rs	84	use crate::ffi_guard::guard_ffi;
-ssl	mem_coords	src/ssl/ssl_conf.rs	85	use crate::mem_coords::SeamFile;
-ssl	owned_leaf	src/ssl/ssl_conf.rs	86	use crate::owned_leaf::OwnedBuf;
-ssl	runtime	src/ssl/ssl_conf.rs	87	use crate::runtime::stack::OpenSslStack;
+ssl	ffi_guard	src/ssl/ssl_conf.rs	85	use crate::ffi_guard::guard_ffi;
+ssl	mem_coords	src/ssl/ssl_conf.rs	86	use crate::mem_coords::SeamFile;
+ssl	owned_leaf	src/ssl/ssl_conf.rs	87	use crate::owned_leaf::OwnedBuf;
 ssl	runtime	src/ssl/ssl_conf.rs	2195	use crate::runtime::mem::free_probe;
 ssl	runtime	src/ssl/ssl_err_legacy.rs	12	use crate::runtime::dso_shared;
 ssl	ffi_guard	src/ssl/ssl_init.rs	28	use crate::ffi_guard::guard_ffi;
@@ -12491,17 +12487,16 @@ ssl	crypto_abi	src/ssl/ssl_lib.rs	77	use crate::crypto_abi::{
 ssl	crypto_abi	src/ssl/ssl_lib.rs	84	use crate::crypto_abi::{X509_chain_up_ref, X509_check_private_key, X509_get0_pubkey};
 ssl	crypto_async	src/ssl/ssl_lib.rs	85	use crate::crypto_async::async_wait::{
 ssl	ct	src/ssl/ssl_lib.rs	89	use crate::ct::ct_log::{
-ssl	ffi_guard	src/ssl/ssl_lib.rs	106	use crate::ffi_guard::guard_ffi;
-ssl	mem_coords	src/ssl/ssl_lib.rs	107	use crate::mem_coords::SeamFile;
-ssl	owned_leaf	src/ssl/ssl_lib.rs	108	use crate::owned_leaf::OwnedBuf;
-ssl	owned_leaf	src/ssl/ssl_lib.rs	109	use crate::owned_leaf::OwnedCStr;
-ssl	packet	src/ssl/ssl_lib.rs	110	use crate::packet::Packet;
-ssl	refcount	src/ssl/ssl_lib.rs	111	use crate::refcount::{down_ref, up_ref, DownRef};
-ssl	runtime	src/ssl/ssl_lib.rs	112	use crate::runtime::bio::sys::memcmp;
-ssl	runtime	src/ssl/ssl_lib.rs	113	use crate::runtime::bio::{
-ssl	runtime	src/ssl/ssl_lib.rs	116	use crate::runtime::ex_data::{
-ssl	runtime	src/ssl/ssl_lib.rs	120	use crate::runtime::obj::{NID_sha256, NID_sha512, NID_undef};
-ssl	runtime	src/ssl/ssl_lib.rs	121	use crate::runtime::stack::OpenSslStack;
+ssl	ffi_guard	src/ssl/ssl_lib.rs	107	use crate::ffi_guard::guard_ffi;
+ssl	mem_coords	src/ssl/ssl_lib.rs	108	use crate::mem_coords::SeamFile;
+ssl	owned_leaf	src/ssl/ssl_lib.rs	109	use crate::owned_leaf::OwnedBuf;
+ssl	owned_leaf	src/ssl/ssl_lib.rs	110	use crate::owned_leaf::OwnedCStr;
+ssl	packet	src/ssl/ssl_lib.rs	111	use crate::packet::Packet;
+ssl	refcount	src/ssl/ssl_lib.rs	112	use crate::refcount::{down_ref, up_ref, DownRef};
+ssl	runtime	src/ssl/ssl_lib.rs	113	use crate::runtime::bio::sys::memcmp;
+ssl	runtime	src/ssl/ssl_lib.rs	114	use crate::runtime::bio::{
+ssl	runtime	src/ssl/ssl_lib.rs	117	use crate::runtime::ex_data::{
+ssl	runtime	src/ssl/ssl_lib.rs	121	use crate::runtime::obj::{NID_sha256, NID_sha512, NID_undef};
 ssl	runtime	src/ssl/ssl_lib.rs	122	use crate::runtime::thread::{CRYPTO_THREAD_lock_free, CRYPTO_THREAD_lock_new, CryptoRwlock};
 ssl	crypto_abi	src/ssl/ssl_lib.rs	1132	if unsafe { crate::crypto_abi::EVP_PKEY_up_ref(fslot.privatekey.cast()) } == 0 {
 ssl	runtime	src/ssl/ssl_lib.rs	2926	/// A type alias for the one shared [`crate::runtime::member_slot::CStrSlot`]: the
@@ -12560,11 +12555,10 @@ ssl	crypto_abi	src/ssl/ssl_rsa.rs	45	use crate::crypto_abi::{
 ssl	crypto_abi	src/ssl/ssl_rsa.rs	49	use crate::crypto_abi::{OPENSSL_sk_num, OPENSSL_sk_value};
 ssl	crypto_abi	src/ssl/ssl_rsa.rs	50	use crate::crypto_abi::{PEM_read_bio_PrivateKey_ex, PEM_read_bio_X509, PEM_read_bio_X509_AUX};
 ssl	crypto_abi	src/ssl/ssl_rsa.rs	51	use crate::crypto_abi::{X509_check_private_key, X509_get_pubkey};
-ssl	ffi_guard	src/ssl/ssl_rsa.rs	54	use crate::ffi_guard::guard_ffi;
-ssl	mem_coords	src/ssl/ssl_rsa.rs	55	use crate::mem_coords::SeamFile;
-ssl	owned_leaf	src/ssl/ssl_rsa.rs	56	use crate::owned_leaf::OwnedBuf;
-ssl	runtime	src/ssl/ssl_rsa.rs	57	use crate::runtime::bio::{Bio, BIO_CLOSE, BIO_C_SET_FILENAME, BIO_FP_READ};
-ssl	runtime	src/ssl/ssl_rsa.rs	58	use crate::runtime::stack::OpenSslStack;
+ssl	ffi_guard	src/ssl/ssl_rsa.rs	55	use crate::ffi_guard::guard_ffi;
+ssl	mem_coords	src/ssl/ssl_rsa.rs	56	use crate::mem_coords::SeamFile;
+ssl	owned_leaf	src/ssl/ssl_rsa.rs	57	use crate::owned_leaf::OwnedBuf;
+ssl	runtime	src/ssl/ssl_rsa.rs	58	use crate::runtime::bio::{Bio, BIO_CLOSE, BIO_C_SET_FILENAME, BIO_FP_READ};
 ssl	crypto_abi	src/ssl/ssl_rsa.rs	158	let pkey = unsafe { crate::crypto_abi::X509_get0_pubkey(x) };
 ssl	crypto_abi	src/ssl/ssl_rsa.rs	1490	dup_chain = crate::crypto_abi::X509_chain_up_ref(chain);
 ssl	crypto_abi	src/ssl/ssl_rsa_legacy.rs	21	use crate::crypto_abi::d2i_RSAPrivateKey_bio;
@@ -12652,7 +12646,6 @@ ssl	mem_coords	src/ssl/statem/statem_clnt.rs	61	use crate::mem_coords::SeamFile;
 ssl	owned_leaf	src/ssl/statem/statem_clnt.rs	62	use crate::owned_leaf::OwnedBuf;
 ssl	packet	src/ssl/statem/statem_clnt.rs	63	use crate::packet::{
 ssl	runtime	src/ssl/statem/statem_clnt.rs	67	use crate::runtime::foreign::OwnedCtx;
-ssl	runtime	src/ssl/statem/statem_clnt.rs	832	sk: *mut crate::runtime::stack::OpenSslStack,
 ssl	packet	src/ssl/statem/statem_clnt.rs	861	if unsafe { crate::packet::WPACKET_put_bytes_u16(pkt, id as u16) } == 0 {
 ssl	packet	src/ssl/statem/statem_clnt.rs	930	|| crate::packet::WPACKET_memcpy(
 ssl	packet	src/ssl/statem/statem_clnt.rs	992	&& crate::packet::WPACKET_memcpy(pkt, sess_id.as_ptr().cast(), sess_id_len) == 0)
@@ -12811,7 +12804,6 @@ ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	3295	use crate::crypto_abi::{
 ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	3323	let base_id = unsafe { crate::crypto_abi::EVP_PKEY_get_base_id(pkey) };
 ssl	owned_leaf	src/ssl/statem/statem_srvr.rs	3471	let mut pms = crate::owned_leaf::SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
 ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	3588	use crate::crypto_abi::RAND_bytes;
-ssl	runtime	src/ssl/statem/statem_srvr.rs	3728	ciphers: *mut crate::runtime::stack::OpenSslStack,
 ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	3733	let n = unsafe { crate::crypto_abi::OPENSSL_sk_num(ciphers) };
 ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	3736	let c = unsafe { crate::crypto_abi::OPENSSL_sk_value(ciphers, i) as *const t::SslCipher };
 ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	3822	use crate::crypto_abi::EVP_PKEY_CTX_set_signature_md;
@@ -12898,7 +12890,6 @@ ssl	provider	src/ssl/statem/statem_srvr.rs	8324	let cached = crate::provider::ca
 ssl	ec	src/ssl/statem/statem_srvr.rs	8761	use crate::ec::key::EC_KEY_new_by_curve_name;
 ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	8771	let pkey = crate::crypto_abi::EVP_PKEY_new();
 ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	8775	crate::crypto_abi::EVP_PKEY_assign(pkey, EVP_PKEY_EC, ec.cast()),
-ssl	runtime	src/ssl/statem/statem_srvr.rs	9221	unsafe fn cipher_names(sk: *mut crate::runtime::stack::OpenSslStack) -> Vec<String> {
 ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	9226	let n = unsafe { crate::crypto_abi::OPENSSL_sk_num(sk) };
 ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	9230	let c = unsafe { crate::crypto_abi::OPENSSL_sk_value(sk, i) }
 ssl	ec	src/ssl/statem/statem_srvr.rs	9381	use crate::ec::key::{EC_KEY_free, EC_KEY_new_by_curve_name};

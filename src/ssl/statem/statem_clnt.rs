@@ -829,7 +829,7 @@ pub(crate) unsafe fn tls_close_construct_packet(pkt: *mut Wpacket, msglen: *mut 
 /// `s` must be a live connection; `pkt` must be a live packet.
 unsafe fn ssl_cipher_list_to_bytes(
     s: *mut Ssl,
-    sk: *mut crate::runtime::stack::OpenSslStack,
+    sk: *mut crate::evp_leaf::OpenSslStack,
     pkt: *mut Wpacket,
 ) -> c_int {
     // SAFETY: `s` is live; `ssl_set_client_disabled` reads/writes its masks.

@@ -3725,7 +3725,7 @@ unsafe fn cert_slot_present(s: *mut Ssl, slot: usize) -> bool {
 /// `s`/`ciphers`/`clnt_ciphers` are live.
 unsafe fn tls12_choose_cipher(
     s: *mut Ssl,
-    ciphers: *mut crate::runtime::stack::OpenSslStack,
+    ciphers: *mut crate::evp_leaf::OpenSslStack,
     clnt_ciphers: &[u8],
 ) -> *const t::SslCipher {
     use crate::ssl::ssl_ciph_table as ct;
@@ -9218,7 +9218,7 @@ mod tls12_group_tests {
     ///
     /// # Safety
     /// `sk` is NULL or a live cipher stack.
-    unsafe fn cipher_names(sk: *mut crate::runtime::stack::OpenSslStack) -> Vec<String> {
+    unsafe fn cipher_names(sk: *mut crate::evp_leaf::OpenSslStack) -> Vec<String> {
         if sk.is_null() {
             return Vec::new();
         }

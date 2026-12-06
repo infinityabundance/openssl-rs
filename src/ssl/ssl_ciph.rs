@@ -57,11 +57,11 @@ use crate::crypto_abi::{
 use crate::evp_leaf::CompMethod;
 use crate::evp_leaf::EvpCipher;
 use crate::evp_leaf::EvpMd;
+use crate::evp_leaf::OpenSslStack;
 use crate::ffi_guard::guard_ffi;
 use crate::mem_coords::SeamFile;
 use crate::owned_leaf::OwnedBuf;
 use crate::runtime::obj::NID_undef;
-use crate::runtime::stack::OpenSslStack;
 use crate::ssl::ssl_ciph_table as t;
 use crate::ssl::ssl_ciph_table::SslCipher;
 use crate::ssl::ssl_lib::{Cert, SSL_get_ciphers, Ssl, SslCtx};

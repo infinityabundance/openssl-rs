@@ -1244,3 +1244,145 @@ their size/align to the verbatim pre-move values: `OwnedBuf` 32/8, `OwnedStr`
   non-`runtime` other (19) clusters are unchanged.
 - This claims a source-coupling reduction only; it makes no link/load/runtime
   claim about a two-DSO product.
+
+---
+
+## Stack leaf relabel and the `obj` constant cluster (2026-12-06, HEAD `70aaed1dc`)
+
+This batch addresses two of the six remaining `src/ssl` `runtime` clusters:
+`stack` (8 gated sites) and `obj` (9 gated sites). **A gated-compile count is a
+source-coupling metric, not evidence of a working split artifact.**
+
+### Cluster 1 — `runtime::stack::OpenSslStack` (leafable, done)
+
+`OpenSslStack` was already the opaque `#[repr(C)] { _private: [u8; 0] }` handle
+defined in `src/evp_leaf.rs`; `runtime::stack` merely re-exported it. Every
+`OPENSSL_sk_*` entry point the SSL tree calls was already declared in
+`src/crypto_abi.rs`, and `guard_ffi` is already the stateless
+`crate::ffi_guard` leaf. The error-raising path (`raise_site`/`raise_site_data`
+→ `ERR_*`) lives inside the `OPENSSL_sk_*` implementations, which the SSL tree
+never names: it calls the exported entry points, exactly as upstream libssl
+does.
+
+Verdict: **already leaf-resident; no move, no new ABI declaration, no seam
+change.** The eight live sites (and the one `cfg(test)`-only site at
+`statem_srvr.rs:9221`) now name `crate::evp_leaf::OpenSslStack` instead of the
+`runtime::stack` shim. Moving the type to `owned_leaf` would have split it from
+`CryptoExData`/`crypto_abi`, which already reference it in `evp_leaf`;
+`evp_leaf` is the correct ungated home.
+
+Layout pin added in `src/evp_leaf.rs`: `size_of::<OpenSslStack>() == 0`,
+`align_of::<OpenSslStack>() == 1`. The growth/order contract is private in
+`runtime::stack::Inner` and is unchanged: the functions did not move, and the
+same `OPENSSL_sk_*` definitions still run.
+
+### Cluster 2 — `runtime::obj` (pure constants; not reduced — recorded)
+
+The nine gated sites name only `NID_*` **constants**: `NID_undef`, `NID_sha256`,
+`NID_sha512`, the `t1_lib` digest/PKCS list (`NID_sha1`,
+`NID_ecdsa_with_SHA*`, `NID_*WithRSAEncryption`, `NID_ML_DSA_*`, ...), and
+`use crate::runtime::obj as o;` bound to `o::NID_*`. No site reads the NID
+registry; every `o::` use is a `const` numeric.
+
+They are, however, emitted by `forensics/tools/gen_nid_table.py` into
+`src/runtime/obj_table.rs` alongside the immutable static registry tables
+(`SO`, `NID_OBJS`, `SN_ORDER`, `LN_ORDER`, `OBJ_ORDER`, `SIGOID_*`). Extracting
+the constants to a leaf therefore requires a generator change, and here that is
+not a bounded conversion:
+
+- The committed `obj_table.rs` is **stale relative to the current generator**.
+  HEAD's file spells each `Asn1Object` entry over eight lines with `c"..."`
+  literals; the current generator emits one line per entry, and chunks `SO` at
+  12 values/line where the committed file has 16. Re-running `gen_nid_table.py`
+  rewrites ~14,000 lines of unrelated static data (2567 insertions / 14365
+  deletions), which would make this batch's diff unreviewable and would silently
+  "fix" a pre-existing reproducibility divergence inside a conversion batch.
+- Hand-editing a file whose own header says "GENERATED … do not edit by hand" is
+  barred; copying the numbers into a hand-written leaf is barred by the module's
+  documented rule ("say `crate::runtime::obj::NID_undef` rather than copy the
+  number").
+
+Verdict: `obj` stays counted at **9** gated sites. This is not a registry read at
+the sites; it is generated-registry-data ownership. The stale-generator
+divergence is recorded as a standing finding, not fixed here. (The
+`use crate::runtime::obj as o;` at `statem_srvr.rs:7121` and
+`statem_clnt.rs:5837` are `cfg(test)`-only and are also left as-is.)
+
+### Gated measurement (`--cfg ossl_rs_artifact_ssl`, 71 modules gated)
+
+| quantity | before (`70aaed1dc`) | after |
+|---|---:|---:|
+| total errors | 721 | **713** (−8) |
+| `E0433` | 688 | 680 |
+| `E0432` | 33 | 33 |
+| `src/apps` | 615 | 615 |
+| `src/ssl` | 82 | **74** (−8) |
+| shared-internal | 24 | 24 |
+| **libssl-artifact residual** | **106** | **98** (−8) |
+
+No new error codes. Per-cluster `src/ssl` attribution: `stack` 8→0; `bio` 17,
+`obj` 9, `ex_data` 3, `dso_shared` 3, `thread` 2, `foreign` 2, `secret` 1,
+`member_slot` 1, `init` 1, `dir` 1 unchanged; non-`runtime` other 34 unchanged.
+
+### Census (`split_owner_deps.py`, regenerated TSVs)
+
+- `ssl → STATEFUL`: **100 → 91** (−9). The nine are the eight live site lines
+  plus the `cfg(test)` line at `statem_srvr.rs:9221`.
+- `ssl → STATELESS`: 567 (unchanged); `ssl` total owner edges: 667 → **658**
+  (−9), because the nine edges now name `crate::evp_leaf`, a shared leaf that is
+  deliberately not an `OWNER_TREES` entry (as for `ffi_guard`/`*_leaf`).
+- `--check`: exit 0.
+
+### ABI manifest (`abi_signature_manifest.py`)
+
+Before and after identical: `agree=290 disagree=3 unresolved=29`; `--check`
+exits 1 on the recorded `EVP_PKEY_get0_EC_KEY`, `EC_KEY_get0_group`,
+`EC_GROUP_get_curve_name`. **`disagree` stayed 3.**
+
+### `internal_export_check.py`
+
+`6538 exported definitions, 246 non-authority, 7 declared internal, 267
+crypto_abi foreign declarations` — **ok**.
+
+### Seam (hard constraint)
+
+No `#[no_mangle]` `CRYPTO_*` / `OPENSSL_sk_*` / `ERR_*` / `OBJ_*` /
+`OPENSSL_cleanse` definition moved or changed: `src/runtime/stack.rs` and
+`src/crypto_abi.rs` are byte-identical to `HEAD`.
+
+### Gates (this change, default build)
+
+- `cargo fmt --all -- --check`: exit 0.
+- `cargo clippy --all-targets -- -D warnings`: exit 0, 0 errors, 0 warnings.
+- Focused `cargo test --lib stack`: **19 passed; 0 failed**. `cargo test --lib
+  obj`: **103 passed; 0 failed; 4 ignored**.
+- `cargo test --lib -- --test-threads=4`: **2831 passed; 0 failed; 56 ignored**
+  (floor met; ignored unchanged).
+- `python3 forensics/tools/docs_consistency.py`: exit 0.
+- `python3 forensics/tools/split_owner_deps.py --check`: exit 0.
+
+### Memory / OOM record (§6.1, §24)
+
+- Host `free -g` before the heavy commands: **available 24–25 GiB**; cap =
+  `min(4g, available − 8) = 4g`; floor 2g met; one heavy command at a time;
+  `CARGO_BUILD_JOBS=4`, `CARGO_PROFILE_TEST_DEBUG=0`, `--test-threads=4`. The
+  existing court (`openssl-rs-court`) already ran at a 4 GiB cap; reused. No
+  cgroup OOM and no `RLIMIT_DATA` abort (the gated `cargo check` exited 101, the
+  expected resolution failure, not an abort). A leftover interposition probe
+  from a prior session was spinning at 99% of one core; it is not this batch's
+  and was not interrupted.
+
+### Files changed
+
+- `src/evp_leaf.rs` — size/align pin for `OpenSslStack`.
+- `src/ssl/{d1_srtp,ssl_cert,ssl_ciph,ssl_conf,ssl_lib,ssl_rsa}.rs` and
+  `src/ssl/statem/{statem_clnt,statem_srvr}.rs` — name
+  `crate::evp_leaf::OpenSslStack`.
+- `forensics/rt-split/SPLIT-OWNER-{DEPS,CLASS}.tsv` — regenerated.
+
+### Residual (not done here)
+
+- `bio` (17), `obj` (9, above), `packet` (15), runtime-other (14) and
+  non-`runtime` other (34).
+- This claims a source-coupling reduction only; it makes no link/load/runtime
+  claim about a two-DSO product.

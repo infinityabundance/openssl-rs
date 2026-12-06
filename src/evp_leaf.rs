@@ -679,6 +679,14 @@ pub struct BigNum {
 pub struct OpenSslStack {
     _private: [u8; 0],
 }
+// Pin the opaque representation the SSL tree already depends on: `OPENSSL_STACK`
+// is defined inside the stack implementation, so a consumer only ever holds a
+// pointer to it. The size/align are the zero-sized C handle's, not a capacity or
+// order contract (that lives, privately, in `runtime::stack::Inner`).
+const _: () = {
+    assert!(core::mem::size_of::<OpenSslStack>() == 0);
+    assert!(core::mem::align_of::<OpenSslStack>() == 1);
+};
 
 /// The layout-compatible representation of C's `CRYPTO_EX_DATA`.
 ///
