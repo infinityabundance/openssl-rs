@@ -4226,3 +4226,56 @@ const _: unsafe extern "C" fn(*const c_char, *mut usize) -> crate::evp_leaf::Oss
 #[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*const c_char, *mut usize) -> crate::evp_leaf::OsslParam =
     crate::params::OSSL_PARAM_construct_size_t;
+
+// --- Exported SRP verifier ABI ---------------------------------------------
+//
+// The SSL SRP credential surface (`ssl/tls_srp.c`) creates the server verifier
+// through `SRP_create_verifier_BN_ex` (`crypto/srp/srp_vfy.c`). Naming the
+// declared ABI instead of `crate::srp::srp_vfy` removes the `ssl -> srp` edge to
+// the implementing module, so the SSL artifact can resolve the entry point from
+// libcrypto rather than compiling its own copy. `BigNum` is the leaf handle in
+// `evp_leaf`; the definition names the `crate::bn::bignum::BigNum` re-export of
+// the same type, so the coercion below proves the declaration matches.
+unsafe extern "C" {
+    /// `int SRP_create_verifier_BN_ex(const char *user, const char *pass, BIGNUM **salt,
+    /// BIGNUM **verifier, const BIGNUM *N, const BIGNUM *g, OSSL_LIB_CTX *libctx,
+    /// const char *propq)`
+    ///
+    /// # Safety
+    /// `user` and `pass` must be NULL or NUL-terminated; `salt` and `verifier` writable
+    /// slots; `N` and `g` NULL or live `BIGNUM`s; `libctx` NULL or live; `propq` NULL or
+    /// NUL-terminated.
+    #[allow(improper_ctypes)]
+    pub(crate) unsafe fn SRP_create_verifier_BN_ex(
+        user: *const c_char,
+        pass: *const c_char,
+        salt: *mut *mut crate::evp_leaf::BigNum,
+        verifier: *mut *mut crate::evp_leaf::BigNum,
+        n: *const crate::evp_leaf::BigNum,
+        g: *const crate::evp_leaf::BigNum,
+        libctx: *mut c_void,
+        propq: *const c_char,
+    ) -> c_int;
+}
+
+const _: unsafe extern "C" fn(
+    *const c_char,
+    *const c_char,
+    *mut *mut crate::evp_leaf::BigNum,
+    *mut *mut crate::evp_leaf::BigNum,
+    *const crate::evp_leaf::BigNum,
+    *const crate::evp_leaf::BigNum,
+    *mut c_void,
+    *const c_char,
+) -> c_int = SRP_create_verifier_BN_ex;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *const c_char,
+    *const c_char,
+    *mut *mut crate::evp_leaf::BigNum,
+    *mut *mut crate::evp_leaf::BigNum,
+    *const crate::evp_leaf::BigNum,
+    *const crate::evp_leaf::BigNum,
+    *mut c_void,
+    *const c_char,
+) -> c_int = crate::srp::srp_vfy::SRP_create_verifier_BN_ex;
