@@ -716,7 +716,7 @@ unsafe impl CtxDestroy for Rsa {
 /// # Safety
 /// `r` is NULL or a live object, and must not be used again after this call unless a reference
 /// remains.
-#[no_mangle]
+#[allow(non_snake_case)] // the authority's own name; the exported symbol is in `rsa_abi`
 pub unsafe extern "C" fn RSA_free(r: *mut Rsa) {
     if r.is_null() {
         return;
@@ -751,7 +751,7 @@ pub unsafe extern "C" fn RSA_free(r: *mut Rsa) {
 ///
 /// # Safety
 /// `r` is a live object.
-#[no_mangle]
+#[allow(non_snake_case)] // the authority's own name; the exported symbol is in `rsa_abi`
 pub unsafe extern "C" fn RSA_up_ref(r: *mut Rsa) -> c_int {
     // The shared protocol uses the authority's relaxed increment on a live count and refuses a
     // zero, destroying or `i32::MAX` count without changing it.

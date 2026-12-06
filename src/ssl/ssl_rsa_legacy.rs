@@ -25,9 +25,8 @@ use crate::crypto_abi::{BIO_free, BIO_new};
 use crate::crypto_abi::{EVP_PKEY_assign, EVP_PKEY_new};
 use crate::crypto_abi::{RSA_free, RSA_up_ref};
 use crate::err_shim::raise_with;
-use crate::evp_leaf::EvpPkey;
+use crate::evp_leaf::{EvpPkey, RsaHandle};
 use crate::ffi_guard::guard_ffi;
-use crate::rsa::Rsa;
 use crate::runtime::bio::{BIO_CLOSE, BIO_C_SET_FILENAME, BIO_FP_READ};
 use crate::ssl::ssl_lib::{Ssl, SslCtx};
 use crate::ssl::ssl_rsa::{SSL_CTX_use_PrivateKey, SSL_use_PrivateKey};
@@ -70,7 +69,7 @@ fn raise_ssl(reason: c_int, line: c_int) {
 ///
 /// # Safety
 /// `rsa` must be NULL or a live key.
-unsafe fn use_rsa_private_key(rsa: *mut Rsa) -> Option<*mut EvpPkey> {
+unsafe fn use_rsa_private_key(rsa: *mut RsaHandle) -> Option<*mut EvpPkey> {
     if rsa.is_null() {
         raise_ssl(ERR_R_PASSED_NULL_PARAMETER, 42);
         return None;
@@ -103,7 +102,7 @@ unsafe fn use_rsa_private_key(rsa: *mut Rsa) -> Option<*mut EvpPkey> {
 /// # Safety
 /// `ssl` must be live; `rsa` NULL or a live key.
 #[no_mangle]
-pub unsafe extern "C" fn SSL_use_RSAPrivateKey(ssl: *mut Ssl, rsa: *mut Rsa) -> c_int {
+pub unsafe extern "C" fn SSL_use_RSAPrivateKey(ssl: *mut Ssl, rsa: *mut RsaHandle) -> c_int {
     guard_ffi(0, || {
         // SAFETY: the helper validates and raises.
         let Some(pkey) = (unsafe { use_rsa_private_key(rsa) }) else {
@@ -122,7 +121,7 @@ pub unsafe extern "C" fn SSL_use_RSAPrivateKey(ssl: *mut Ssl, rsa: *mut Rsa) -> 
 /// # Safety
 /// `ctx` must be live; `rsa` NULL or a live key.
 #[no_mangle]
-pub unsafe extern "C" fn SSL_CTX_use_RSAPrivateKey(ctx: *mut SslCtx, rsa: *mut Rsa) -> c_int {
+pub unsafe extern "C" fn SSL_CTX_use_RSAPrivateKey(ctx: *mut SslCtx, rsa: *mut RsaHandle) -> c_int {
     guard_ffi(0, || {
         // SAFETY: the helper validates and raises.
         let Some(pkey) = (unsafe { use_rsa_private_key(rsa) }) else {
@@ -242,7 +241,7 @@ pub unsafe extern "C" fn SSL_use_RSAPrivateKey_file(
             return 0;
         }
         let j;
-        let rsa: *mut Rsa;
+        let rsa: *mut RsaHandle;
         // SAFETY: `in_` is a live readable BIO; `ssl` is the caller's.
         unsafe {
             if type_ == SSL_FILETYPE_ASN1 {
@@ -301,7 +300,7 @@ pub unsafe extern "C" fn SSL_CTX_use_RSAPrivateKey_file(
             return 0;
         }
         let j;
-        let rsa: *mut Rsa;
+        let rsa: *mut RsaHandle;
         // SAFETY: `in_` is a live readable BIO; `ctx` is the caller's.
         unsafe {
             if type_ == SSL_FILETYPE_ASN1 {

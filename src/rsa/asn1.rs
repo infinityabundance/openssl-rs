@@ -402,7 +402,7 @@ pub unsafe extern "C" fn i2d_RSAPublicKey(a: *const Rsa, out: *mut *mut c_uchar)
 /// # Safety
 ///
 /// As [`d2i_RSAPublicKey`].
-#[no_mangle]
+#[allow(non_snake_case)] // the authority's own name; the exported symbol is in `rsa_abi`
 pub unsafe extern "C" fn d2i_RSAPrivateKey(
     a: *mut *mut Rsa,
     in_: *mut *const c_uchar,
@@ -867,7 +867,7 @@ mod tests {
                 crate::crypto_abi::d2i_RSAPrivateKey(ptr::null_mut(), &mut cp, c_long::from(n));
             assert!(!back.is_null());
             let (mut bn, mut be, mut bd) = (ptr::null(), ptr::null(), ptr::null());
-            RSA_get0_key(back, &mut bn, &mut be, &mut bd);
+            RSA_get0_key(back.cast::<Rsa>(), &mut bn, &mut be, &mut bd);
             assert_eq!(BN_cmp(bn, (*k).n), 0);
             assert_eq!(BN_cmp(be, (*k).e), 0);
             assert_eq!(BN_cmp(bd, (*k).d), 0);
@@ -876,7 +876,7 @@ mod tests {
             crate::crypto_abi::RSA_free(back);
             crate::crypto_abi::RSA_free(back);
             drop(OwnedBlock::<c_uchar>::from_raw(der, ptr::null(), 0));
-            crate::crypto_abi::RSA_free(k);
+            crate::crypto_abi::RSA_free(k.cast());
         }
     }
 

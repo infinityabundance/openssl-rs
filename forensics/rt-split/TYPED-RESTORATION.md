@@ -287,11 +287,68 @@ retype touches 110 `_method_mod_*`/`blindings_sa` uses across six `src/rsa` file
 Until then the 16 declaration/mirror sites stay in the 195 residual; no check is
 weakened and no `#[allow]` is added to hide the type dependency.
 
-### Status (2026-12-06)
+### Resolution (2026-12-06) — replaced by an opaque handle (16 of 17 sites)
 
-Unchanged: `Rsa` remains UNRESOLVED. The opaque-handle resolution applied to the EC
-accessors (§§10, 12) does not touch RSA, whose definitions still rely on the documented
-block-level `#[allow(improper_ctypes)]`.
+The relocation analysed above is superseded without weakening the checker, following the
+EC resolution in §10. `crypto_abi` now names `*mut crate::evp_leaf::RsaHandle` (and
+`*mut *mut crate::evp_leaf::RsaHandle` for the out-parameter slots) in the five exported
+legacy-RSA declarations and their declaration-side mirrors, so the declaration side no
+longer names the gated `rsa` tree at all. `RsaHandle` is a `#[repr(C)]` zero-sized handle
+(`size_of == 0`, `align_of == 1`) defined beside `EcKeyHandle`/`EcGroupHandle` in
+`src/evp_leaf.rs`, so the `extern "C"` signatures are FFI-safe and no
+`#[allow(improper_ctypes)]` is added.
+
+The exported symbols are defined by handle-typed wrappers in the crypto-only,
+`#[cfg(not(ossl_rs_artifact_ssl))]`-gated `src/rsa_abi.rs`: `d2i_RSAPrivateKey_bio`,
+`RSA_free`, `RSA_up_ref`, `d2i_RSAPrivateKey` and `PEM_read_bio_RSAPrivateKey`. Each
+casts pointer-to-pointer to `crate::rsa::Rsa` and calls the typed interior, which remains
+in `rsa::object`, `rsa::asn1`, `x509::x_all` and `pem::key_legacy` (no longer
+`#[no_mangle]`). A pointer-to-pointer cast carries no pointee-layout obligation, so `Rsa`
+stays private to its owner module; the `RSA_free`/`RSA_up_ref` reference-count protocol
+and every cleansing path in the private-key decoders are unchanged; and the exported
+symbol names, calling conventions and binary signatures are preserved.
+`src/ssl/ssl_rsa_legacy.rs` now carries the handle (it never dereferences `Rsa`), removing
+the only `crate::rsa` name in `src/ssl`.
+
+Gated measurement (`ARCHIVE-SPLIT-BREAKDOWN-2.md` recipe, 71 crypto-only modules gated,
+`RUSTFLAGS="--cfg ossl_rs_artifact_ssl"`), run on the unmodified candidate and on this
+change:
+
+| quantity | before (`3bd1cb66b`) | after |
+|---|---:|---:|
+| total errors | 713 | **696** (−17) |
+| `E0433` / `E0432` | 680 / 33 | 664 / 32 |
+| `src/apps` | 615 | 615 |
+| `src/ssl` | 74 | **73** (−1) |
+| shared-internal | 24 (`crypto_abi` 17) | **8** (`crypto_abi` **1**) |
+| **libssl-artifact residual** | **98** | **81** (−17) |
+
+No new error code appeared (only `E0433`/`E0432` before and after). Per-site attribution
+of the 16 removed `crypto_abi` sites: the eight declaration-signature lines
+`652`, `653`, `2057`, `2063`, `2108`, `2111`, `2218`, `2221` and the eight declaration-side
+mirror lines `1549`, `1550`, `2114`, `2117`, `2140`, `2143`, `2343`, `2346` — exactly the
+`crate::rsa::Rsa` names the measurement reported. The one removed `src/ssl` site is the
+`E0432` `use crate::rsa::Rsa` at `ssl_rsa_legacy.rs:30` (the `crate::runtime` error at the
+same import site remains). `abi_signature_manifest.py --check` is `agree=312`,
+`disagree=0`, `unresolved=10`, exit 0 — unchanged counts with `disagree` still 0.
+
+**Remainder — `evp_pkey_keygen` (1 site).** The one `crypto_abi` site left is not a type:
+`pub(crate) use crate::evp::pkey::evp_pkey_keygen;` (line 3665 after this change, 3663
+before), a Rust-ABI helper (`static` in the authority, `crypto/evp/evp_lib.c:1204`, not
+an exported C symbol) used by `src/ssl`. Neither sound route in the brief is available:
+
+- **(a) C-ABI declaration plus a handle wrapper** would have to export a symbol the
+authority keeps `static`, fabricating a user-visible ABI export. Rejected.
+- **(b) moving the helper somewhere libssl may legitimately name** would relocate
+executable crypto logic into `evp_leaf`, whose documented contract is layout handles only
+(it defines zero functions), or create a new shared boundary plus a new
+`EVP_PKEY_generate` ABI declaration. That is an ownership relocation of a Rust-ABI
+helper, not a representation change, and is left to its own batch.
+
+It therefore stays in place, recorded as one remaining source-coupling error, with no
+fabricated ABI. The earlier reasoning above is retained because it still correctly
+explains why field-by-field relocation of `Rsa` is not viable; only the opaque-handle
+representation was needed.
 
 ## 12. UNRESOLVED — `EC_KEY_get0_group` / `EC_GROUP_get_curve_name` pointer types (checker `disagree=3`)
 

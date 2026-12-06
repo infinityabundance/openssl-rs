@@ -190,6 +190,14 @@ pub mod evp_leaf;
 // `ec` tree. See `src/ec_abi.rs`.
 #[cfg(not(ossl_rs_artifact_ssl))]
 pub(crate) mod ec_abi;
+// Handle-typed exported definitions of the legacy-RSA ABI: the symbols
+// `crypto_abi` declares `d2i_RSAPrivateKey_bio`, `RSA_free`, `RSA_up_ref`,
+// `d2i_RSAPrivateKey` and `PEM_read_bio_RSAPrivateKey` with, cast to the
+// concrete `rsa`/`x509`/`pem` types inside the boundary. Crypto-only, so the SSL
+// artifact never references the gated crypto implementation modules. See
+// `src/rsa_abi.rs`.
+#[cfg(not(ossl_rs_artifact_ssl))]
+pub(crate) mod rsa_abi;
 // Dependency-free `OPENSSL_INIT_SETTINGS` layout leaf: the type an artifact names
 // without pulling in the `runtime::conf` tree.
 pub mod init_leaf;

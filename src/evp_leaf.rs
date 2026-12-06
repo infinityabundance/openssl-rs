@@ -722,6 +722,22 @@ const _: () = {
     assert!(core::mem::align_of::<EcGroupHandle>() == 1);
 };
 
+/// Opaque handle matching the C `RSA *`.
+///
+/// `crypto_abi` declares the legacy-RSA entry points with this handle, and
+/// `crate::rsa_abi` defines those symbols with the same handle, casting to
+/// `crate::rsa::Rsa` only inside the boundary. A pointer-to-pointer cast asserts
+/// nothing about layout, so `Rsa` (whose fields reach the non-`repr(C)` `MontCtx`
+/// and `Vec`-backed contexts) stays private to the gated `rsa` tree.
+#[repr(C)]
+pub struct RsaHandle {
+    _opaque: [u8; 0],
+}
+const _: () = {
+    assert!(core::mem::size_of::<RsaHandle>() == 0);
+    assert!(core::mem::align_of::<RsaHandle>() == 1);
+};
+
 /// The layout-compatible representation of C's `CRYPTO_EX_DATA`.
 ///
 /// The struct is public and caller-allocated, so its field order and size are ABI.

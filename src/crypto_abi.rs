@@ -649,8 +649,8 @@ unsafe extern "C" {
     /// `bp` is live; `rsa` is NULL or a writable slot.
     pub(crate) unsafe fn d2i_RSAPrivateKey_bio(
         bp: *mut crate::evp_leaf::Bio,
-        rsa: *mut *mut crate::rsa::Rsa,
-    ) -> *mut crate::rsa::Rsa;
+        rsa: *mut *mut crate::evp_leaf::RsaHandle,
+    ) -> *mut crate::evp_leaf::RsaHandle;
 
     /// `EVP_PKEY *d2i_PrivateKey_ex_bio(BIO *bp, EVP_PKEY **a, OSSL_LIB_CTX *libctx,
     /// const char *propq)`
@@ -1546,13 +1546,13 @@ const _: unsafe extern "C" fn(
 
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::Bio,
-    *mut *mut crate::rsa::Rsa,
-) -> *mut crate::rsa::Rsa = d2i_RSAPrivateKey_bio;
+    *mut *mut crate::evp_leaf::RsaHandle,
+) -> *mut crate::evp_leaf::RsaHandle = d2i_RSAPrivateKey_bio;
 #[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::Bio,
-    *mut *mut crate::rsa::Rsa,
-) -> *mut crate::rsa::Rsa = crate::x509::x_all::d2i_RSAPrivateKey_bio;
+    *mut *mut crate::evp_leaf::RsaHandle,
+) -> *mut crate::evp_leaf::RsaHandle = crate::rsa_abi::d2i_RSAPrivateKey_bio;
 
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::Bio,
@@ -2044,23 +2044,24 @@ const _: unsafe extern "C" fn(*const BigNum, *mut u8) -> c_int = crate::bn::bign
 // components are fields of that object, not process or thread state — so naming
 // the export here moves no state.
 //
-// `Rsa` is the stateful key object defined in `crate::rsa`; it is named here (as
-// `d2i_RSAPrivateKey_bio` above already names it) because the C ABI only ever
-// passes an opaque `RSA *`. The declaration does not remove the type dependency;
-// that would require relocating the struct to a leaf module, which this batch does
-// not do. The reference from `src/ssl` to the type therefore stays counted.
+// `Rsa` is the stateful key object defined in `crate::rsa`; the C ABI only ever
+// passes an opaque `RSA *`, so the declarations name the zero-sized
+// `crate::evp_leaf::RsaHandle` and the exported symbols are defined by handle-typed
+// wrappers in `crate::rsa_abi` (crypto-only, gated out of the SSL artifact) that
+// cast pointer-to-pointer to `crate::rsa::Rsa`. The declaration therefore no longer
+// names the gated `rsa` tree; `Rsa` stays private to its owner module.
 unsafe extern "C" {
     /// `void RSA_free(RSA *r)`
     ///
     /// # Safety
     /// `r` must be NULL or a live `RSA` this library allocated and has not freed.
-    pub(crate) unsafe fn RSA_free(r: *mut crate::rsa::Rsa);
+    pub(crate) unsafe fn RSA_free(r: *mut crate::evp_leaf::RsaHandle);
 
     /// `int RSA_up_ref(RSA *r)` — `rsa_lib.c:193-203`.
     ///
     /// # Safety
     /// `r` must be a live `RSA` object.
-    pub(crate) unsafe fn RSA_up_ref(r: *mut crate::rsa::Rsa) -> c_int;
+    pub(crate) unsafe fn RSA_up_ref(r: *mut crate::evp_leaf::RsaHandle) -> c_int;
 
     /// `int EVP_PKEY_CTX_set_rsa_padding(EVP_PKEY_CTX *ctx, int pad_mode)` —
     /// `rsa_lib.c:1042-1046`.
@@ -2105,18 +2106,19 @@ unsafe extern "C" {
     /// `a` must be NULL or a writable slot holding NULL or a live `RSA`; `in_` must
     /// point to a readable pointer to at least `len` bytes when `len` is positive.
     pub(crate) unsafe fn d2i_RSAPrivateKey(
-        a: *mut *mut crate::rsa::Rsa,
+        a: *mut *mut crate::evp_leaf::RsaHandle,
         in_: *mut *const c_uchar,
         len: c_long,
-    ) -> *mut crate::rsa::Rsa;
+    ) -> *mut crate::evp_leaf::RsaHandle;
 }
 
-const _: unsafe extern "C" fn(*mut crate::rsa::Rsa) = RSA_free;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::RsaHandle) = RSA_free;
 #[cfg(not(ossl_rs_artifact_ssl))]
-const _: unsafe extern "C" fn(*mut crate::rsa::Rsa) = crate::rsa::object::RSA_free;
-const _: unsafe extern "C" fn(*mut crate::rsa::Rsa) -> c_int = RSA_up_ref;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::RsaHandle) = crate::rsa_abi::RSA_free;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::RsaHandle) -> c_int = RSA_up_ref;
 #[cfg(not(ossl_rs_artifact_ssl))]
-const _: unsafe extern "C" fn(*mut crate::rsa::Rsa) -> c_int = crate::rsa::object::RSA_up_ref;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::RsaHandle) -> c_int =
+    crate::rsa_abi::RSA_up_ref;
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx, c_int) -> c_int =
     EVP_PKEY_CTX_set_rsa_padding;
 #[cfg(not(ossl_rs_artifact_ssl))]
@@ -2137,16 +2139,16 @@ const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx, c_int) -> c_int 
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpPkeyCtx, c_int) -> c_int =
     crate::rsa::ctrl::EVP_PKEY_CTX_set_rsa_pss_saltlen;
 const _: unsafe extern "C" fn(
-    *mut *mut crate::rsa::Rsa,
+    *mut *mut crate::evp_leaf::RsaHandle,
     *mut *const c_uchar,
     c_long,
-) -> *mut crate::rsa::Rsa = d2i_RSAPrivateKey;
+) -> *mut crate::evp_leaf::RsaHandle = d2i_RSAPrivateKey;
 #[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
-    *mut *mut crate::rsa::Rsa,
+    *mut *mut crate::evp_leaf::RsaHandle,
     *mut *const c_uchar,
     c_long,
-) -> *mut crate::rsa::Rsa = crate::rsa::asn1::d2i_RSAPrivateKey;
+) -> *mut crate::evp_leaf::RsaHandle = crate::rsa_abi::d2i_RSAPrivateKey;
 
 // --- Exported PEM ABI -------------------------------------------------------
 //
@@ -2215,10 +2217,10 @@ unsafe extern "C" {
     /// `bp` is live; `rsa` NULL or a writable slot.
     pub(crate) unsafe fn PEM_read_bio_RSAPrivateKey(
         bp: *mut crate::evp_leaf::Bio,
-        rsa: *mut *mut crate::rsa::Rsa,
+        rsa: *mut *mut crate::evp_leaf::RsaHandle,
         cb: Option<crate::evp_leaf::PemPasswordCb>,
         u: *mut c_void,
-    ) -> *mut crate::rsa::Rsa;
+    ) -> *mut crate::evp_leaf::RsaHandle;
 
     /// `void *PEM_ASN1_read_bio(d2i_of_void *d2i, const char *name, BIO *bp,
     /// void **x, pem_password_cb *cb, void *u)`.
@@ -2340,17 +2342,17 @@ const _: unsafe extern "C" fn(
 ) -> *mut crate::evp_leaf::EvpPkey = crate::pem::pem_pkey::PEM_read_bio_PrivateKey_ex;
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::Bio,
-    *mut *mut crate::rsa::Rsa,
+    *mut *mut crate::evp_leaf::RsaHandle,
     Option<crate::evp_leaf::PemPasswordCb>,
     *mut c_void,
-) -> *mut crate::rsa::Rsa = PEM_read_bio_RSAPrivateKey;
+) -> *mut crate::evp_leaf::RsaHandle = PEM_read_bio_RSAPrivateKey;
 #[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::Bio,
-    *mut *mut crate::rsa::Rsa,
+    *mut *mut crate::evp_leaf::RsaHandle,
     Option<crate::evp_leaf::PemPasswordCb>,
     *mut c_void,
-) -> *mut crate::rsa::Rsa = crate::pem::key_legacy::PEM_read_bio_RSAPrivateKey;
+) -> *mut crate::evp_leaf::RsaHandle = crate::rsa_abi::PEM_read_bio_RSAPrivateKey;
 const _: unsafe extern "C" fn(
     D2iOfVoid,
     *const c_char,

@@ -996,7 +996,7 @@ unsafe fn pkey_get_eckey(key: *mut EvpPkey, eckey: *mut *mut EcKey) -> *mut EcKe
 ///
 /// # Safety
 /// `bp` a live readable BIO; `rsa` NULL or a writable slot; `cb`/`u` the pass-phrase pair.
-#[no_mangle]
+#[allow(non_snake_case)] // the authority's own name; the exported symbol is in `rsa_abi`
 pub unsafe extern "C" fn PEM_read_bio_RSAPrivateKey(
     bp: *mut Bio,
     rsa: *mut *mut Rsa,
