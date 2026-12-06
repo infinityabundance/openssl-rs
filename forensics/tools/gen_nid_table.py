@@ -257,11 +257,33 @@ def c_literal(s: str) -> str:
     return 'c"' + "".join(out) + '"'
 
 
-def chunked(items: list[str], per_line: int) -> list[str]:
-    lines = []
-    for i in range(0, len(items), per_line):
-        lines.append("    " + ", ".join(items[i:i + per_line]) + ",")
+def packed(items: list[str], indent: str = "    ", width: int = 99) -> list[str]:
+    """Pack array items exactly as `rustfmt` does.
+
+    `rustfmt` fills an array line greedily but rejects a line that would reach the
+    100-column `max_width`, so the effective ceiling is 99 columns. Emitting the
+    already-packed layout keeps the generated file stable under `cargo fmt`.
+    """
+    lines: list[str] = []
+    current: list[str] = []
+    for item in items:
+        candidate = indent + ", ".join(current + [item]) + ","
+        if current and len(candidate) > width:
+            lines.append(indent + ", ".join(current) + ",")
+            current = [item]
+        else:
+            current.append(item)
+    if current:
+        lines.append(indent + ", ".join(current) + ",")
     return lines
+
+
+def const_lines(name: str, rhs: str) -> list[str]:
+    """One `c_int` const, wrapped after `=` exactly as `rustfmt` wraps it."""
+    line = f"pub(crate) const {name}: c_int = {rhs};"
+    if len(line) <= 100:
+        return [line]
+    return [f"pub(crate) const {name}: c_int =", f"    {rhs};"]
 
 
 # ---------------------------------------------------------------------------
@@ -433,6 +455,10 @@ def main() -> int:
         "//! hostname, absolute path or environment value (`docs/REPRODUCIBILITY.md`",
         "//! §2), and `python3 forensics/tools/gen_nid_table.py` re-run is byte-identical.",
         "//!",
+        "//! The emitted layout is already `rustfmt`'s (arrays packed to the width limit,",
+        "//! struct literals expanded), so regeneration also matches the committed bytes and",
+        "//! `cargo fmt --check` passes without reformatting.",
+        "//!",
         "//! `dead_code` is allowed because this is *data*: the whole authority constant",
         "//! set is emitted for completeness and for later subsystems, whether or not",
         "//! this module references every name yet.",
@@ -466,18 +492,18 @@ def main() -> int:
     out.append("// --- NID_* constants (from the authority's installed obj_mac.h) ---")
     out.append("")
     for name, value in numeric:
-        out.append(f"pub(crate) const {name}: c_int = {value};")
+        out += const_lines(name, str(value))
     out.append("")
     out.append("// Aliases: `obj_mac.h` defines these to another NID.")
     for name, target in aliases:
-        out.append(f"pub(crate) const {name}: c_int = {target};")
+        out += const_lines(name, target)
     out.append("")
 
     # Serialized OID pool.
     out.append("// --- Serialized OID content octets (`so[]`) ---")
     out.append("")
     out.append(f"pub(crate) static SO: [u8; SO_LEN] = [")
-    out += chunked([f"0x{b:02X}" for b in so], 12)
+    out += packed([f"0x{b:02X}" for b in so])
     out.append("];")
     out.append("")
 
@@ -487,23 +513,31 @@ def main() -> int:
     out.append(f"pub(crate) static NID_OBJS: [Asn1Object; NUM_NID] = [")
     for i, e in enumerate(entries):
         if e.sn is None:
-            entry = (
-                "    Asn1Object { sn: core::ptr::null(), ln: core::ptr::null(), "
-                "nid: 0, length: 0, data: core::ptr::null(), flags: 0 },"
-            )
-        elif e.offset is None:
-            entry = (
-                f"    Asn1Object {{ sn: {c_literal(e.sn)}.as_ptr(), "
-                f"ln: {c_literal(e.ln)}.as_ptr(), nid: {i}, length: 0, "
-                f"data: core::ptr::null(), flags: 0 }},"
-            )
+            sn = "core::ptr::null()"
+            ln = "core::ptr::null()"
+            nid = 0
+            length = 0
+            data = "core::ptr::null()"
         else:
-            entry = (
-                f"    Asn1Object {{ sn: {c_literal(e.sn)}.as_ptr(), "
-                f"ln: {c_literal(e.ln)}.as_ptr(), nid: {i}, length: {e.length}, "
-                f"data: &SO[{e.offset}] as *const u8, flags: 0 }},"
-            )
-        out.append(entry)
+            sn = f"{c_literal(e.sn)}.as_ptr()"
+            ln = f"{c_literal(e.ln)}.as_ptr()"
+            nid = i
+            if e.offset is None:
+                length = 0
+                data = "core::ptr::null()"
+            else:
+                length = e.length
+                data = f"&SO[{e.offset}] as *const u8"
+        out += [
+            "    Asn1Object {",
+            f"        sn: {sn},",
+            f"        ln: {ln},",
+            f"        nid: {nid},",
+            f"        length: {length},",
+            f"        data: {data},",
+            "        flags: 0,",
+            "    },",
+        ]
     out.append("];")
     out.append("")
 
@@ -515,15 +549,15 @@ def main() -> int:
     out.append("// entries.")
     out.append("")
     out.append(f"pub(crate) static SN_ORDER: [u16; NUM_SN] = [")
-    out += chunked([str(x) for x in sn_objs], 16)
+    out += packed([str(x) for x in sn_objs])
     out.append("];")
     out.append("")
     out.append(f"pub(crate) static LN_ORDER: [u16; NUM_LN] = [")
-    out += chunked([str(x) for x in ln_objs], 16)
+    out += packed([str(x) for x in ln_objs])
     out.append("];")
     out.append("")
     out.append(f"pub(crate) static OBJ_ORDER: [u16; NUM_OBJ] = [")
-    out += chunked([str(x) for x in obj_objs], 16)
+    out += packed([str(x) for x in obj_objs])
     out.append("];")
     out.append("")
 
@@ -541,7 +575,7 @@ def main() -> int:
     out.append("];")
     out.append("")
     out.append(f"pub(crate) static SIGOID_XREF: [u16; {len(sig_xref)}] = [")
-    out += chunked([str(x) for x in sig_xref], 16)
+    out += packed([str(x) for x in sig_xref])
     out.append("];")
     out.append("")
 

@@ -14,11 +14,15 @@
 //!   - `forensics/authorities/prefix/openssl-3.6.4-production/include/openssl/obj_mac.h` sha256 `cc17d91b8603c09df02b5cb060557484f56e2a04e7d5a2756282e7bf08f059f0`
 //!   - `forensics/authorities/src/openssl-3.6.4/crypto/objects/obj_xref.h` sha256 `3a55ce60108961c7e817c6379dc321d9edb6da60469d192d67788a0a5dd0679a`
 //!
-//! Generator `forensics/tools/gen_nid_table.py` sha256 `8dba26ed29c265678731d99abc63c76062f4ef50c35dfda25102064b393bd70d`
+//! Generator `forensics/tools/gen_nid_table.py` sha256 `e9b27e423f4a7efe53a4e08999d09b8cda1c0d7af51353603594f1bc0baff893`
 //!
 //! The output is deterministic: it contains no wall-clock time, PID,
 //! hostname, absolute path or environment value (`docs/REPRODUCIBILITY.md`
 //! §2), and `python3 forensics/tools/gen_nid_table.py` re-run is byte-identical.
+//!
+//! The emitted layout is already `rustfmt`'s (arrays packed to the width limit,
+//! struct literals expanded), so regeneration also matches the committed bytes and
+//! `cargo fmt --check` passes without reformatting.
 //!
 //! `dead_code` is allowed because this is *data*: the whole authority constant
 //! set is emitted for completeness and for later subsystems, whether or not
