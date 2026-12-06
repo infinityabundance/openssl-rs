@@ -270,6 +270,12 @@ pub(crate) mod quic_vlint_leaf;
 pub(crate) mod packet_leaf;
 // `ml_kem_leaf`: the pure ML-KEM output-size constants.
 pub(crate) mod ml_kem_leaf;
+// `nid_leaf`: the authority's `NID_*` numeric constants, generated separately from
+// the `obj_table` static data so naming a NID does not name the tables.
+pub(crate) mod nid_leaf;
+// `dispatch_leaf`: the `OSSL_DISPATCH` type, terminator and id-checked accessors
+// (pure; `context::dispatch` re-exports them for the existing paths).
+pub(crate) mod dispatch_leaf;
 // Phase 8's `crypto/ml_kem/` (FIPS 203): the single translation unit the six keymgmt and KEM rows
 // are built on. The module is new here; no provider row is published by it yet, so it is
 // `pub(crate)` like `crypto/slh_dsa/` was, and reached only by its own tests.

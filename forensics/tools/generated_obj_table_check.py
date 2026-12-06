@@ -4,8 +4,9 @@
 Why this gate exists
 --------------------
 Several committed sources are machine-generated because they carry authority data
-where a wrong value silently changes semantics: `src/runtime/obj_table.rs`
-(OID/NID), `src/apps/tables.rs` (CLI dispatch/options), `src/compat/layout_generated.rs`
+where a wrong value silently changes semantics: `src/nid_leaf.rs` and
+`src/runtime/obj_table.rs` (NID constants and OID tables, one generator),
+`src/apps/tables.rs` (CLI dispatch/options), `src/compat/layout_generated.rs`
 (repr(C) façades), `src/bn/dh_data.rs` (named-group DH constants), and
 `src/ml_dsa/tables.rs` / `src/ml_kem/tables.rs` (NTT root tables). A committed
 generated file that cannot be regenerated from its generator is a data-integrity
@@ -14,7 +15,7 @@ defect, not a formatting nuisance, so each is regenerated to a scratch path unde
 
 Per-file method
 ---------------
-* `obj_table`, `apps_tables`, `layout_generated`, `ml_dsa_tables`,
+* `obj_table`, `nid_leaf`, `apps_tables`, `layout_generated`, `ml_dsa_tables`,
   `ml_kem_tables` run their Python generator with its output path redirected to a
   scratch file. `apps_tables` internally runs the authority's C preprocessor
   (`cc -E`, not a Rust build); `layout_generated` materialises from the committed
@@ -80,7 +81,9 @@ class Spec:
 
 SPECS: tuple[Spec, ...] = (
     Spec("obj_table", "src/runtime/obj_table.rs", "gen_nid_table",
-         "OUT_PATH", takes_argv=False),
+         "OUT_PATH", (("NID_LEAF_OUT", "nid_leaf.rs"),), takes_argv=False),
+    Spec("nid_leaf", "src/nid_leaf.rs", "gen_nid_table",
+         "NID_LEAF_OUT", (("OUT_PATH", "obj_table.rs"),), takes_argv=False),
     Spec("apps_tables", "src/apps/tables.rs", "gen_cli_tables", "OUT"),
     Spec("layout_generated", "src/compat/layout_generated.rs",
          "gen_abi_facades", "OUT_RUST"),

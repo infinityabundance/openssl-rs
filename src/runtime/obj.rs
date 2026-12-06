@@ -112,6 +112,10 @@ mod obj_table;
 // able to say `crate::runtime::obj::NID_undef` rather than copy the number. It was a private
 // import until 7.3a's `EVP_MD` needed `NID_undef` for the fetch's legacy-NID sentinel.
 pub(crate) use obj_table::*;
+// The `NID_*` constants themselves are generated into `src/nid_leaf.rs` (no static
+// tables); re-export them here so every existing `crate::runtime::obj::NID_*` path still
+// resolves. A consumer that names only a NID can use `crate::nid_leaf::NID_*` directly.
+pub(crate) use crate::nid_leaf::*;
 
 /// `ASN1_OBJECT_FLAG_DYNAMIC` — the object itself is heap-allocated.
 pub(crate) const ASN1_OBJECT_FLAG_DYNAMIC: c_int = 0x01;

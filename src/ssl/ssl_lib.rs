@@ -113,11 +113,11 @@ use crate::evp_leaf::OpenSslStack;
 use crate::evp_leaf::{CryptoExData, CRYPTO_EX_INDEX_SSL, CRYPTO_EX_INDEX_SSL_CTX};
 use crate::ffi_guard::guard_ffi;
 use crate::mem_coords::SeamFile;
+use crate::nid_leaf::{NID_sha256, NID_sha512, NID_undef};
 use crate::owned_leaf::OwnedBuf;
 use crate::owned_leaf::OwnedCStr;
 use crate::packet_leaf::Packet;
 use crate::refcount::{down_ref, up_ref, DownRef};
-use crate::runtime::obj::{NID_sha256, NID_sha512, NID_undef};
 use crate::ssl::crypto_abi::{
     CRYPTO_calloc, CRYPTO_free, CRYPTO_malloc, CRYPTO_memdup, CRYPTO_realloc, CRYPTO_realloc_array,
     CRYPTO_strdup, CRYPTO_zalloc,

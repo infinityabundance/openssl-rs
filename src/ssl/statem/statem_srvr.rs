@@ -3197,7 +3197,7 @@ pub(crate) fn ec_sigalg_for_curve(
     curve_nid: c_int,
 ) -> Option<(u16, *const crate::evp_leaf::EvpMd)> {
     use crate::crypto_abi::{EVP_sha256, EVP_sha384, EVP_sha512};
-    use crate::runtime::obj as o;
+    use crate::nid_leaf as o;
     match curve_nid {
         // `ecdsa_secp256r1_sha256`, `ecdsa_secp384r1_sha384`, `ecdsa_secp521r1_sha512`.
         o::NID_X9_62_prime256v1 => Some((0x0403, EVP_sha256())),
@@ -3240,17 +3240,17 @@ pub(crate) unsafe fn ssl_get_ec_curve_nid(pkey: *const crate::evp_leaf::EvpPkey)
     }
     // SAFETY: `pkey` is live.
     if unsafe { crate::crypto_abi::EVP_PKEY_get_base_id(pkey) } != crate::evp_leaf::EVP_PKEY_EC {
-        return crate::runtime::obj::NID_undef;
+        return crate::nid_leaf::NID_undef;
     }
     // SAFETY: `pkey` is a live EC key; the accessor answers its low-level key or NULL.
     let ec = unsafe { crate::crypto_abi::EVP_PKEY_get0_EC_KEY(pkey) };
     if ec.is_null() {
-        return crate::runtime::obj::NID_undef;
+        return crate::nid_leaf::NID_undef;
     }
     // SAFETY: `ec` is the key `pkey` owns; its group (if any) is live with it.
     let group = unsafe { crate::crypto_abi::EC_KEY_get0_group(ec) };
     if group.is_null() {
-        return crate::runtime::obj::NID_undef;
+        return crate::nid_leaf::NID_undef;
     }
     // SAFETY: `group` is live.
     unsafe { crate::crypto_abi::EC_GROUP_get_curve_name(group) }

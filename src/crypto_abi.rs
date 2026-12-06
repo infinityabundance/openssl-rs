@@ -5034,6 +5034,50 @@ const _: unsafe extern "C" fn(*mut c_void, *mut c_uchar, usize, c_uint) -> c_int
 const _: unsafe extern "C" fn(*mut c_void, *mut c_uchar, usize, c_uint) -> c_int =
     crate::rand::rand_lib::RAND_priv_bytes_ex;
 
+// --- Exported OSSL_LIB_CTX accessor ABI ------------------------------------
+//
+// `ssl_ciph` reads the compression-method slot and `ssl_mcnf` reads/configures
+// the thread-default library context through these exported entry points. Each
+// takes and returns the opaque `OSSL_LIB_CTX *` as `void *`, so the declaration
+// names no gated type and the entry points move no state. The declaration- and
+// definition-side coercions prove the signatures agree; as for the other
+// definition-side checks they are gated out of the SSL artifact build, where the
+// `context` module that defines them is not compiled.
+unsafe extern "C" {
+    /// `void *OSSL_LIB_CTX_get_data(OSSL_LIB_CTX *ctx, int index)`
+    ///
+    /// # Safety
+    /// `ctx` must be NULL or a live `OSSL_LIB_CTX`; `index` selects the slot.
+    pub(crate) unsafe fn OSSL_LIB_CTX_get_data(ctx: *mut c_void, index: c_int) -> *mut c_void;
+
+    /// `void *OSSL_LIB_CTX_set0_default(OSSL_LIB_CTX *libctx)`
+    ///
+    /// # Safety
+    /// `libctx` must be NULL or a live `OSSL_LIB_CTX`; the previous default is returned.
+    pub(crate) unsafe fn OSSL_LIB_CTX_set0_default(libctx: *mut c_void) -> *mut c_void;
+
+    /// `int OSSL_LIB_CTX_get_conf_diagnostics(OSSL_LIB_CTX *ctx)`
+    ///
+    /// # Safety
+    /// `ctx` must be NULL or a live `OSSL_LIB_CTX`.
+    pub(crate) unsafe fn OSSL_LIB_CTX_get_conf_diagnostics(ctx: *mut c_void) -> c_int;
+}
+
+const _: unsafe extern "C" fn(*mut c_void, c_int) -> *mut c_void = OSSL_LIB_CTX_get_data;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut c_void, c_int) -> *mut c_void =
+    crate::context::OSSL_LIB_CTX_get_data;
+
+const _: unsafe extern "C" fn(*mut c_void) -> *mut c_void = OSSL_LIB_CTX_set0_default;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut c_void) -> *mut c_void =
+    crate::context::OSSL_LIB_CTX_set0_default;
+
+const _: unsafe extern "C" fn(*mut c_void) -> c_int = OSSL_LIB_CTX_get_conf_diagnostics;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut c_void) -> c_int =
+    crate::context::OSSL_LIB_CTX_get_conf_diagnostics;
+
 // --- Exported EC group-accessor ABI ----------------------------------------
 //
 // `EC_KEY_get0_group` reads the group field of the key it is handed and

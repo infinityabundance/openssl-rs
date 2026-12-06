@@ -1793,3 +1793,135 @@ expected resolution failure).
 `provider` 1; `runtime::dir` 1; `dh` 1; `srp` 1. Plus the `crypto_abi`
 `evp_pkey_keygen` remainder (1). Each remaining item names its current blocker in the
 re-derived table above; none is claimed discharged.
+
+---
+
+## NID leaf and context leaf/ABI batch (2026-12-06, HEAD `da4339231` + this change)
+
+**A gated-compile error count is a source-coupling metric, not evidence of a working
+split artifact.** Candidate: `da4339231` + this change. Gate: `court/rt-split-scratch-e/`
+refreshed from the working `src/` (changed files copied, `lib.rs` re-gated), the 71
+crypto-only modules gated by `court/rt-split-gate.py`, the shared boundary modules and
+the new leaves (`nid_leaf`, `dispatch_leaf`) **ungated**; inside the court:
+`RUSTFLAGS="--cfg ossl_rs_artifact_ssl" cargo check --lib --manifest-path court/rt-split-scratch-e/Cargo.toml --message-format=short`.
+
+### Target 1 — `runtime::obj` (`NID_*`): generator change, 9 sites
+
+`src/runtime/obj_table.rs` interleaved 1504 `NID_*` constants with the `Asn1Object`
+static tables, so naming any constant named the tables. `forensics/tools/gen_nid_table.py`
+now emits **two** files from the same parsed authority data:
+
+- `src/nid_leaf.rs` — the `NID_*` constants only (`pub(crate) const NID_*: c_int`),
+  with the `c_int` import; no static tables, no `Asn1Object`.
+- `src/runtime/obj_table.rs` — `NUM_*`, `SO`, `NID_OBJS`, the sort orders and the
+  sigoid tables (unchanged content).
+
+`src/runtime/obj.rs` adds `pub(crate) use crate::nid_leaf::*;` beside the existing
+`pub(crate) use obj_table::*;`, so every `crate::runtime::obj::NID_*` path still
+resolves; `src/lib.rs` declares `pub(crate) mod nid_leaf;`. The nine `src/ssl` sites now
+name `crate::nid_leaf`:
+
+| file | sites |
+|---|---:|
+| `ssl/statem/statem_srvr.rs` | 4 (`3200`, `3243`, `3248`, `3253`) |
+| `ssl/t1_lib.rs` | 3 (`84`, `1207`, `1230`) |
+| `ssl/ssl_ciph.rs` | 1 (`64`) |
+| `ssl/ssl_lib.rs` | 1 (`120`) |
+
+**Value identity (semantic, not byte count).** Parsing
+`pub(crate) const (NID_\w+): c_int = (-?\w+);` over the pre-change table and the new leaf:
+**1504 names and values before, 1504 after, maps identical** (`a == b`, 0 only-before,
+0 only-after, 0 value differences). The table suffix from `// --- Serialized OID content
+octets` onward is **byte-identical** to the committed pre-change file (391,092 bytes);
+`grep -c 'pub(crate) const NID_' src/runtime/obj_table.rs` is now **0**.
+
+`forensics/tools/generated_obj_table_check.py` now has a second `Spec` (`nid_leaf`) and
+redirects both generator outputs to scratch for each run, so **both** `src/nid_leaf.rs`
+and `src/runtime/obj_table.rs` are compared byte-for-byte; `--only nid_leaf
+--negative-control` fires on a one-byte perturbation. No output was hand-edited.
+
+### Target 2 — `context`: 3 sites, re-derived and implemented
+
+The recorded reason ("registry/global; `dispatch.rs` has no non-test state — not
+implemented") was **re-verified and holds**: `src/context/dispatch.rs` had only
+`use core::ffi::{c_int, c_long, c_void};` and a `#[cfg(test)]` module; its only `static`
+was inside the tests. The three sites split soundly:
+
+| technique | site | what changed |
+|---|---|---|
+| **(C) leaf** | `quic/quic_tls_api.rs:25` (`function_ptr_for`, `OsslDispatch`, `OSSL_DISPATCH_END`) | whole `dispatch.rs` moved to `src/dispatch_leaf.rs` (no non-test state, `core::ffi` only); `src/context/dispatch.rs` is now `pub use crate::dispatch_leaf::*;`, keeping the existing paths; `src/lib.rs` declares `pub(crate) mod dispatch_leaf;`. |
+| **(A) ABI** | `ssl/ssl_ciph.rs:43` (`OSSL_LIB_CTX_get_data`), `ssl/ssl_mcnf.rs:27` (`OSSL_LIB_CTX_get_conf_diagnostics`, `OSSL_LIB_CTX_set0_default`) | declared in `crypto_abi` as `unsafe extern "C"` with `# Safety`; both take/return the opaque `OSSL_LIB_CTX *` as `*mut c_void`, so no gated type is named. Gated `#[cfg(not(ossl_rs_artifact_ssl))]` definition-side coercions point at `crate::context::*`. The two call sites repointed to `crate::crypto_abi::*`. |
+
+No `#[allow(...)]` added; no shared module gated; no static moved into a leaf; no C export
+fabricated (the leaf is pure Rust and the two functions are already `#[no_mangle]`
+exports); no type erased to `void *` beyond the authority's own opaque-handle form.
+
+### Gated measurement (before → after)
+
+| quantity | before | after |
+|---|---:|---:|
+| raw whole-check | 646 | **634** |
+| `E0433` | 619 | **612** |
+| `E0432` | 27 | **22** |
+| `src/apps` | 615 | 615 |
+| `src/ssl` | 30 | **18** |
+| shared-internal (`crypto_abi`) | 1 | 1 |
+| **libssl residual** | **31** | **19** (−12) |
+
+No new error codes (still only `E0432`/`E0433`). Per-cluster: `runtime::obj` −9,
+`context` −3. `src/ssl` `runtime::obj`/`context` hits are now **0**. The `1` shared-internal
+site is still the recorded `crypto_abi` `evp_pkey_keygen` remainder, untouched.
+
+### Census (`split_owner_deps.py`, regenerated TSVs)
+
+- `ssl → STATEFUL`: **61 → 49** (−12)
+- `ssl → STATELESS`: 547 → **549** (+2: the two new leaves)
+- `ssl` total (old metric): 608 → **598**
+- `ssl → UNRESOLVED`: 0
+
+### Checks
+
+- `abi_signature_manifest.py --check`: exit 0, `agree=323 disagree=0 unresolved=10`
+  (was 320; +3 for the three `OSSL_LIB_CTX_*` declarations). `disagree` stayed 0.
+- `internal_export_check.py --static-only`: exit 0 (`6538 exported definitions, 246
+  non-authority, 7 declared internal, 270 crypto_abi foreign declarations`; was 267, +3).
+- `docs_consistency.py`: exit 0 (the 5 declared kernel non-passes remain non-passes).
+- `generated_obj_table_check.py`: exit 0 (both `obj_table.rs` and `nid_leaf.rs`
+  byte-identical; negative control fires).
+
+### Gates (this change, default build)
+
+- `cargo fmt --all -- --check`: exit 0.
+- `cargo clippy --all-targets -- -D warnings`: exit 0, 0 errors/warnings.
+- `cargo test --lib obj -- --test-threads=4`: 103 passed; 0 failed; 4 ignored.
+- `cargo test --lib -- --test-threads=4`: **2831 passed; 0 failed; 56 ignored**
+  (floor met; ignored unchanged).
+
+### Memory / OOM record (§6.1, §24)
+
+Host `free -g` available 32–34 GiB at every admission. Running court
+`openssl-rs-court` cap `10737418240` B (10 GiB), `--memory-swap` equal;
+`OPENSSL_RS_COURT_DATA=16777216` KiB (16 GiB) per exec; one heavy command at a time;
+`CARGO_BUILD_JOBS=4`, `--test-threads=4`; full suite 137.64 s. No OOM; the gated
+check's exit 101 is the expected resolution failure, not an abort.
+
+### Files changed
+
+- Generator: `forensics/tools/gen_nid_table.py` (two outputs, `NID_LEAF_OUT`).
+- Generated: `src/nid_leaf.rs` (new), `src/runtime/obj_table.rs` (constants removed).
+- `src/lib.rs` (`nid_leaf`, `dispatch_leaf` module declarations).
+- `src/runtime/obj.rs` (re-export `nid_leaf`).
+- `src/context/dispatch.rs` → `src/dispatch_leaf.rs` (+ re-export stub).
+- `src/crypto_abi.rs` (3 `OSSL_LIB_CTX_*` declarations + gated coercions).
+- `src/ssl/{ssl_ciph,ssl_lib,ssl_mcnf,t1_lib}.rs`,
+  `src/ssl/statem/statem_srvr.rs`, `src/ssl/quic/quic_tls_api.rs` — repointed.
+- `forensics/tools/generated_obj_table_check.py`, `forensics/tools/docs_consistency.py`
+  (cover the second generated output).
+- `forensics/rt-split/SPLIT-OWNER-{DEPS,CLASS}.tsv` — regenerated.
+
+### Residual (not done here)
+
+`src/ssl` 18: `mac::hmac` 5; `runtime::dso_shared` 3; `runtime::dir` 1;
+`runtime::secret` 1; `srp` 1; `provider` 2; plus `ssl_lib`/`ssl_cert`/`statem_clnt`
+sites (6). Plus the `crypto_abi` `evp_pkey_keygen` remainder (1). Each remaining item
+still names its blocker in the re-derived table above; none is claimed discharged.

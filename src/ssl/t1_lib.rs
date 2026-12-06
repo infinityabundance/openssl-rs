@@ -80,14 +80,14 @@ use crate::evp_leaf::{
 
 use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, OBJ_nid2ln};
 use crate::mem_coords::SeamFile;
-use crate::owned_leaf::OwnedBuf;
-use crate::runtime::obj::{
+use crate::nid_leaf::{
     NID_dsaWithSHA1, NID_dsa_with_SHA256, NID_ecdsa_with_SHA1, NID_ecdsa_with_SHA224,
     NID_ecdsa_with_SHA256, NID_ecdsa_with_SHA384, NID_ecdsa_with_SHA512, NID_sha1,
     NID_sha1WithRSAEncryption, NID_sha224, NID_sha224WithRSAEncryption, NID_sha256,
     NID_sha256WithRSAEncryption, NID_sha384, NID_sha384WithRSAEncryption, NID_sha512,
     NID_sha512WithRSAEncryption, NID_undef, NID_ML_DSA_44, NID_ML_DSA_65, NID_ML_DSA_87,
 };
+use crate::owned_leaf::OwnedBuf;
 use crate::ssl::ssl_cert::ssl_security;
 use crate::ssl::ssl_ciph_table::{
     SSL_aDSS, SSL_aECDSA, SSL_aPSK, SSL_aRSA, SSL_aSRP, SSL_kDHEPSK, SSL_kECDHE, SSL_kECDHEPSK,
@@ -1204,7 +1204,7 @@ pub(crate) unsafe fn tls1_get_supported_groups(s: *const Ssl) -> &'static [u16] 
 /// `uint16_t tls1_nid2group_id(int nid)` — `t1_lib.c:768-781`, the `nid_to_group` table reduced to
 /// the groups this provider can negotiate.
 pub(crate) fn tls1_nid2group_id(nid: c_int) -> u16 {
-    use crate::runtime::obj as o;
+    use crate::nid_leaf as o;
     match nid {
         o::NID_X25519 => OSSL_TLS_GROUP_ID_x25519,
         o::NID_X448 => OSSL_TLS_GROUP_ID_x448,
@@ -1227,7 +1227,7 @@ pub(crate) const TLSEXT_NID_UNKNOWN: c_int = 0x0100_0000;
 /// `include_unknown` decides between `TLSEXT_nid_unknown | group_id` and `NID_undef`. `group_id` 0
 /// is `NID_undef` before the table search, exactly as the authority checks it first.
 pub(crate) fn tls1_group_id2nid(group_id: u16, include_unknown: bool) -> c_int {
-    use crate::runtime::obj as o;
+    use crate::nid_leaf as o;
     if group_id == 0 {
         return o::NID_undef;
     }
